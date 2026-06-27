@@ -110,7 +110,6 @@ import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.os.Vibrator;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -1270,19 +1269,6 @@ public class AudioManagerTest {
 
     @RequiresFlagsEnabled({
         Flags.FLAG_ASSISTANT_VOLUME_CONTROL,
-        com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC
-    })
-    @RequiresFlagsDisabled(Flags.FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION)
-    @Test
-    public void testAssistantVolume_withModifyAudioSettings() throws Exception {
-        testAssistantVolume(
-                Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED,
-                Manifest.permission.MODIFY_AUDIO_ROUTING);
-    }
-
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ASSISTANT_VOLUME_CONTROL,
-        Flags.FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION,
         com.android.media.audio.Flags.FLAG_STREAM_ASSISTANT_NOT_ALIASED_TO_MUSIC
     })
     @CddTest(requirements = {"3.20.1/C-0-1"})

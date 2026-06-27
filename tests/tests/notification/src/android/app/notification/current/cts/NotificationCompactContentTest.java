@@ -36,7 +36,9 @@ import android.app.Notification.MetricStyle;
 import android.app.Notification.ResolvedBasicCompactContent;
 import android.app.Notification.ResolvedCompactContent;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.graphics.drawable.Icon;
+import android.os.Build;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -416,6 +418,23 @@ public class NotificationCompactContentTest {
         ResolvedBasicCompactContent resolved = resolveBasicCompactContent(n);
 
         assertThat(resolved.getText()).isNull();
+    }
+
+    @Test
+    public void resolveCompactContent_default_oldTargetSdk_choosesSmallIcon() {
+        Notification n =
+                getBuilderWithEverything()
+                        .setSmallIcon(Icon.createWithResource("com.pkg", R.drawable.ic_android))
+                        .build();
+        ApplicationInfo appInfo = new ApplicationInfo(mContext.getApplicationInfo());
+        appInfo.targetSdkVersion = Build.VERSION_CODES.BAKLAVA;
+        Notification.addFieldsFromContext(appInfo, n);
+
+        ResolvedBasicCompactContent resolved = resolveBasicCompactContent(n);
+
+        assertThat(resolved.getIcon().getIcon()).isNotNull();
+        assertThat(resolved.getIcon().getIcon().getResPackage()).isEqualTo("com.pkg");
+        assertThat(resolved.getIcon().getIcon().getResId()).isEqualTo(R.drawable.ic_android);
     }
 
     /**

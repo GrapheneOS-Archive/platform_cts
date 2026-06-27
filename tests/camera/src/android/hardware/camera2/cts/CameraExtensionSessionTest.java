@@ -1984,6 +1984,22 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
                         strength.equals(resultStrength));
             }
 
+            if (Flags.extensionGreenScreen()) {
+                if (mExtensionType ==
+                            CameraExtensionCharacteristics.EXTENSION_SELFIE_SEGMENTATION) {
+                    android.graphics.Path path = result.get(
+                            CaptureResult.EXTENSION_SELFIE_SEGMENTATION_PATH);
+                    mCollector.expectNotNull(
+                            "EXTENSION_SELFIE_SEGMENTATION_PATH must not be null for " +
+                            "EXTENSION_SELFIE_SEGMENTATION", path);
+                } else {
+                    mCollector.expectTrue(
+                            "EXTENSION_SELFIE_SEGMENTATION_PATH must not be present for " +
+                            "non-EXTENSION_SELFIE_SEGMENTATION extensions",
+                            !resultKeys.contains(CaptureResult.EXTENSION_SELFIE_SEGMENTATION_PATH));
+                }
+            }
+
             Integer jpegOrientation = request.get(CaptureRequest.JPEG_ORIENTATION);
             if (jpegOrientation != null) {
                 Integer resultJpegOrientation = result.get(CaptureResult.JPEG_ORIENTATION);

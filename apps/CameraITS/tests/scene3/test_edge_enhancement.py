@@ -89,11 +89,10 @@ def do_capture_and_determine_sharpness(
   sharpness_list = []
   for n in range(_NUM_SAMPLES):
     cap = capture_request_utils.stationary_lens_capture(cam, req, out_surface)
-    img = image_processing_utils.convert_capture_to_rgb_image(cap, props=props)
-    image_processing_utils.write_image(
+    img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap, props=props)
+    image_processing_utils.write_uint8_image(
         img, f'{name_with_log_path}_capture_for_aruco_detection.jpg')
-    img_bgr = cv2.cvtColor(image_processing_utils.convert_image_to_uint8(img),
-                           cv2.COLOR_RGB2BGR)
+    img_bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
     corners, ids, _ = opencv_processing_utils.find_aruco_markers(
         img_bgr, f'{name_with_log_path}_aruco.jpg',
         _NUM_ARUCO_MARKERS, save_images=False)

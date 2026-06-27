@@ -1299,7 +1299,7 @@ def get_chart_boundary_scene3(cap, num_aruco_markers, name_with_log_path):
   """Return chart patch based on ArUco marker location in the first frame.
 
   Args:
-    cap: Capture image
+    cap: A capture object as returned by its_session_utils.do_capture.
     num_aruco_markers: Number of ArUco markers expected in the scene.
     name_with_log_path: Path to save the chart image
 

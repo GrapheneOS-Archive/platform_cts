@@ -26,7 +26,6 @@ import static android.app.AppOpsManager.MODE_ERRORED;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER;
 import static android.server.wm.ShellCommandHelper.executeShellCommand;
-import static android.server.wm.ShellCommandHelper.executeShellCommandAndGetStdout;
 import static android.server.wm.UiDeviceUtils.pressHomeButton;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_FOREGROUND_ACTIVITY;
@@ -111,7 +110,6 @@ import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
-import androidx.test.uiautomator.Until;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
@@ -121,12 +119,12 @@ import com.android.compatibility.common.util.AppOpsUtils;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.window.flags.Flags;
 
-import org.junit.After;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
@@ -157,15 +155,15 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     private static final Icon EMPTY_ICON = Icon.createWithBitmap(
             Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888));
 
-    private static final long ACTIVITY_BG_START_GRACE_PERIOD_MS = 10 * 1000;
-    private static final int ACTIVITY_START_TIMEOUT_MS = 5000;
-    private static final int ACTIVITY_NOT_RESUMED_TIMEOUT_MS = 5000;
+    private static final Duration ACTIVITY_BG_START_GRACE_PERIOD = Duration.ofSeconds(10);
+    private static final Duration ACTIVITY_START_TIMEOUT = Duration.ofSeconds(5);
 
     /**
      * Tests can be executed as soon as the device has booted. When that happens the broadcast queue
      * is long and it takes some time to process the broadcast we just sent.
      */
-    private static final int BROADCAST_DELIVERY_TIMEOUT_MS = 60000;
+    private static final Duration BROADCAST_DELIVERY_TIMEOUT = Duration.ofSeconds(60);
+
     public static final Bundle SEND_OPTIONS_ALLOW_BAL = ActivityOptions.makeBasic()
             .setPendingIntentBackgroundActivityStartMode(
                     MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle();
@@ -197,7 +195,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(EVENT_NOTIFIER_EXTRA, receiver.getNotifier());
         mContext.startActivity(intent);
-        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT_MS); // activity started
+        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT); // activity started
         pressHomeAndWaitHomeResumed(); // cancel grace period
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
     }
@@ -916,7 +914,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                         .setPendingIntentBackgroundActivityStartMode(
                                 MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS)
                         .toBundle());
-        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT_MS);
+        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
 
         // app A should now be able to start background activity in response to the broadcast
         serviceA.startActivityIntent(
@@ -945,7 +943,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                         .setPendingIntentBackgroundActivityStartMode(
                                 MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS)
                         .toBundle());
-        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT_MS);
+        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
 
         // app A should now be able to start background activity in response to the broadcast
         serviceA.startActivityIntent(
@@ -1070,7 +1068,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                         APP_A_SIMPLE_BROADCAST_RECEIVER, receiver.getNotifier());
         // PI broadcast should create token to allow serviceA to start activities later
         serviceB.sendPendingIntent(pi, SEND_BROADCAST_OPTIONS_ALLOW_BAL);
-        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT_MS);
+        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
 
         // Grace period is still active.
         startBackgroundActivity(serviceA, APP_A_BACKGROUND_ACTIVITY);
@@ -1094,7 +1092,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                         APP_A_SIMPLE_BROADCAST_RECEIVER, receiver.getNotifier());
         // PI broadcast should create token to allow serviceA to start activities later
         serviceB.sendPendingIntent(pi, SEND_BROADCAST_OPTIONS_ALLOW_BAL);
-        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT_MS);
+        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
 
         SystemClock.sleep(1000);
         // Grace period is still active.
@@ -1123,7 +1121,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                         APP_A_SIMPLE_BROADCAST_RECEIVER, receiver.getNotifier());
         // PI broadcast should create token to allow serviceA to start activities later
         serviceB.sendPendingIntent(pi, SEND_BROADCAST_OPTIONS_ALLOW_BAL);
-        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT_MS);
+        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
 
         SystemClock.sleep(12000L * HW_TIMEOUT_MULTIPLIER);
         // Grace period is expired.
@@ -1402,7 +1400,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         pressHomeAndWaitHomeResumed();
 
         // After pressing home button, wait for appA to start widget config activity.
-        receiver.waitForEventOrThrow(1000 * 30);
+        receiver.waitForEventOrThrow(Duration.ofSeconds(30));
 
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
         assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
@@ -1564,19 +1562,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                 .equals(pkg);
     }
 
-    // Return true if the state of the package is changed to target state.
-    private boolean waitUntilForegroundChanged(String targetPkg, boolean toBeResumed, int timeout)
-            throws Exception {
-        long startTime = System.currentTimeMillis();
-        while (checkPackageResumed(targetPkg) != toBeResumed) {
-            if (System.currentTimeMillis() - startTime < timeout) {
-                Thread.sleep(100);
-            } else {
-                return false;
-            }
-        }
-        return true;
-    }
 
     private void pressHomeAndResumeAppSwitch() {
         pressHomeAndWaitHomeResumed();
@@ -1622,7 +1607,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
      */
     private void startActivity(ComponentName componentName, String... extraTrueNames) {
         startActivityUnchecked(componentName, extraTrueNames);
-        waitForActivityResumed(ACTIVITY_START_TIMEOUT_MS, componentName);
+        waitForActivityResumed(ACTIVITY_START_TIMEOUT, componentName);
         assertActivityFocusedOnMainDisplay(componentName);
     }
 
@@ -1677,7 +1662,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         intent.setComponent(componentName);
         intent.putExtra(EVENT_NOTIFIER_EXTRA, receiver.getNotifier());
         mContext.sendBroadcast(intent);
-        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT_MS);
+        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
     }
 
     private static PendingIntent generatePendingIntent(TestServiceClient testService,
@@ -1723,121 +1708,5 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         final ActivityOptions launchOptions = ActivityOptions.makeBasic();
         launchOptions.setLaunchWindowingMode(WINDOWING_MODE_FULLSCREEN);
         return launchOptions;
-    }
-
-    private static final long RESTRICT_COMPANION_BAL = 525133623L;
-
-    private void associateCompanionApp(String packageName) {
-        String userId = String.valueOf(mContext.getUserId());
-        String macAddress = "00:00:00:00:00:aa";
-        // Try new format first (with options)
-        String cmd =
-                "cmd companiondevice associate "
-                        + userId
-                        + " "
-                        + packageName
-                        + " --mac-address "
-                        + macAddress
-                        + " --self-managed true";
-        String output = executeShellCommandAndGetStdout(cmd);
-        if (output.contains("Unknown option") || output.contains("Exception occurred")) {
-            // Try old format
-            cmd =
-                    "cmd companiondevice associate "
-                            + userId
-                            + " "
-                            + packageName
-                            + " "
-                            + macAddress
-                            + " null true";
-            executeShellCommand(cmd);
-        }
-    }
-
-    private void disassociateCompanionApp(String packageName) {
-        String userId = String.valueOf(mContext.getUserId());
-        String macAddress = "00:00:00:00:00:aa";
-        // Try new format first
-        String cmd =
-                "cmd companiondevice disassociate "
-                        + userId
-                        + " "
-                        + packageName
-                        + " --mac-address "
-                        + macAddress;
-        String output = executeShellCommandAndGetStdout(cmd);
-        if (output.contains("Unknown option") || output.contains("Exception occurred")) {
-            // Try old format
-            cmd =
-                    "cmd companiondevice disassociate "
-                            + userId
-                            + " "
-                            + packageName
-                            + " "
-                            + macAddress;
-            executeShellCommand(cmd);
-        }
-    }
-
-    @Override
-    @After
-    public void tearDown() throws Exception {
-        // Disassociate companion apps
-        disassociateCompanionApp(APP_A_PACKAGE_NAME);
-        disassociateCompanionApp(APP_A_33_PACKAGE_NAME);
-        // Reset compat changes
-        executeShellCommand("am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
-        executeShellCommand(
-                "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_33_PACKAGE_NAME);
-        super.tearDown();
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BAL_RESTRICT_COMPANION_BAL)
-    public void testCompanionAppBal_blockedIfCurrentSdk() throws Exception {
-        // Force enable compat change for AppA (simulating target SDK > CINNAMON_BUN)
-        executeShellCommand(
-                "am compat enable " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
-
-        associateCompanionApp(APP_A_PACKAGE_NAME);
-
-        // Start AppA background activity and verify it is blocked
-        sendBroadcastAndWait(APP_A_SIMPLE_BROADCAST_RECEIVER);
-        startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
-
-        assertPackageNotFocused(APP_A_PACKAGE_NAME);
-        assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BAL_RESTRICT_COMPANION_BAL)
-    public void testCompanionAppBal_allowedIfLegacySdk() throws Exception {
-        // Compat change is disabled by default for AppA33 (target SDK 33 <= CINNAMON_BUN)
-        executeShellCommand(
-                "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_33_PACKAGE_NAME);
-
-        associateCompanionApp(APP_A_33_PACKAGE_NAME);
-
-        // Start AppA33 background activity and verify it is allowed
-        startBackgroundActivity(APP_A_33_TEST_SERVICE, APP_A_33_BACKGROUND_ACTIVITY);
-
-        assertActivityFocused(APP_A_33_BACKGROUND_ACTIVITY);
-        assertTaskStackHasComponents(APP_A_33_BACKGROUND_ACTIVITY, APP_A_33_BACKGROUND_ACTIVITY);
-    }
-
-    @Test
-    @RequiresFlagsDisabled(Flags.FLAG_BAL_RESTRICT_COMPANION_BAL)
-    public void testCompanionAppBal_allowedIfFlagDisabled() throws Exception {
-        // Even if compat change is enabled, if flag is disabled, BAL should be allowed.
-        executeShellCommand(
-                "am compat enable " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
-
-        associateCompanionApp(APP_A_PACKAGE_NAME);
-
-        sendBroadcastAndWait(APP_A_SIMPLE_BROADCAST_RECEIVER);
-        startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
-
-        assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
-        assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
     }
 }

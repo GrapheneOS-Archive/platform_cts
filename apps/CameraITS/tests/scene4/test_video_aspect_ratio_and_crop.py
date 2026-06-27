@@ -62,6 +62,24 @@ def _print_failed_test_results(failed_ar, failed_fov, failed_crop, quality):
       logging.error('%s', fc)
 
 
+def _print_marginal_test_results(marginal_ar, marginal_fov, marginal_crop, quality):
+  """Print marginal test results."""
+  if marginal_ar or marginal_fov or marginal_crop:
+    logging.warning(its_session_utils.MARGINAL_PASSING_MESSAGE)
+    if marginal_ar:
+      logging.warning('Aspect ratio marginal pass summary for quality: %s', quality)
+      for ma in marginal_ar:
+        logging.warning('%s', ma)
+    if marginal_fov:
+      logging.warning('FoV marginal pass summary for quality: %s', quality)
+      for mf in marginal_fov:
+        logging.warning('%s', str(mf))
+    if marginal_crop:
+      logging.warning('Crop marginal pass summary for quality: %s', quality)
+      for mc in marginal_crop:
+        logging.warning('%s', mc)
+
+
 class VideoAspectRatioAndCropTest(its_base_test.ItsBaseTest):
   """Test aspect ratio/field of view/cropping for each tested fmt.
 
@@ -127,6 +145,9 @@ class VideoAspectRatioAndCropTest(its_base_test.ItsBaseTest):
     failed_ar = []  # Streams failed the aspect ratio test.
     failed_crop = []  # Streams failed the crop test.
     failed_fov = []  # Streams that fail FoV test.
+    marginal_ar = []  # Streams marginally passed the aspect ratio test.
+    marginal_crop = []  # Streams marginally passed the crop test.
+    marginal_fov = []  # Streams marginally passed the FoV test.
 
     with its_session_utils.ItsSession(
         device_id=self.dut.serial,
@@ -250,24 +271,29 @@ class VideoAspectRatioAndCropTest(its_base_test.ItsBaseTest):
 
             # Check pass/fail for fov coverage for all fmts in AR_CHECKED
             img_name_stem = f'{name_with_log_path}_{quality}_w{width}_h{height}'
-            fov_chk_msg = image_fov_utils.check_fov(
+            status_fov, fov_chk_msg = image_fov_utils.check_fov_with_marginal_pass(
                 circle, ref_fov, width, height)
-            if fov_chk_msg:
+            if status_fov == its_session_utils.TestPassingStatus.FAIL:
               img_name = f'{img_name_stem}_fov.jpg'
               fov_chk_quality_msg = f'Quality: {quality} {fov_chk_msg}'
               failed_fov.append(fov_chk_quality_msg)
               image_processing_utils.write_image(
                   last_key_frame/max_img_value, img_name, True)
+            elif status_fov == its_session_utils.TestPassingStatus.MARGINAL:
+              fov_chk_quality_msg = f'Quality: {quality} {fov_chk_msg}'
+              marginal_fov.append(fov_chk_quality_msg)
 
             # Check pass/fail for aspect ratio.
-            ar_chk_msg = image_fov_utils.check_ar(
+            status_ar, ar_chk_msg = image_fov_utils.check_ar_with_marginal_pass(
                 circle, aspect_ratio_gt, width, height,
                 f'{quality}')
-            if ar_chk_msg:
+            if status_ar == its_session_utils.TestPassingStatus.FAIL:
               img_name = f'{img_name_stem}_ar.jpg'
               failed_ar.append(ar_chk_msg)
               image_processing_utils.write_image(
                   last_key_frame/max_img_value, img_name, True)
+            elif status_ar == its_session_utils.TestPassingStatus.MARGINAL:
+              marginal_ar.append(ar_chk_msg)
 
             # Check pass/fail for crop.
             if run_crop_test:
@@ -276,17 +302,21 @@ class VideoAspectRatioAndCropTest(its_base_test.ItsBaseTest):
               crop_thresh_factor = ((min(ref_fov['w'], ref_fov['h']) / 4.0) /
                                     max(ref_fov['circle_w'],
                                         ref_fov['circle_h']))
-              crop_chk_msg = image_fov_utils.check_crop(
+              status_crop, crop_chk_msg = image_fov_utils.check_crop_with_marginal_pass(
                   circle, cc_ct_gt, width, height,
                   f'{quality}', crop_thresh_factor)
-              if crop_chk_msg:
+              if status_crop == its_session_utils.TestPassingStatus.FAIL:
                 crop_img_name = f'{img_name_stem}_crop.jpg'
                 failed_crop.append(crop_chk_msg)
                 image_processing_utils.write_image(last_key_frame/max_img_value,
                                                    crop_img_name, True)
+              elif status_crop == its_session_utils.TestPassingStatus.MARGINAL:
+                marginal_crop.append(crop_chk_msg)
             else:
               logging.debug('Crop test skipped')
 
+      # Print any marginal test results.
+      _print_marginal_test_results(marginal_ar, marginal_fov, marginal_crop, quality)
       # Print any failed test results.
       _print_failed_test_results(failed_ar, failed_fov, failed_crop, quality)
       e_msg = ''

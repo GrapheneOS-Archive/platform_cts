@@ -89,9 +89,9 @@ def _capture_and_save_burst(cam, fmt, gain, exp, af_fd, min_fd, log_path):
 
   # Save the burst images
   for i, cap in enumerate(caps[_START_FRAME:]):
-    img = image_processing_utils.convert_capture_to_rgb_image(cap)
+    img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
     fd_reported = cap['metadata']['android.lens.focusDistance']
-    image_processing_utils.write_image(
+    image_processing_utils.write_uint8_image(
         img,
         f'{name_with_log_path}_frame{i:02d}_fd={fd_reported:.2f}.jpg')
 
@@ -139,9 +139,8 @@ def _process_frame(cap, i, fd, props, white_level, patch_coords,
     return data, None, False
 
   # Calculate ArUco markers centers and inter-marker distance
-  img = image_processing_utils.convert_capture_to_rgb_image(cap)
-  img_bgr = cv2.cvtColor(
-      image_processing_utils.convert_image_to_uint8(img), cv2.COLOR_RGB2BGR)
+  img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
+  img_bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
   aruco_detected = False
   try:
     corners, ids, _ = opencv_processing_utils.find_aruco_markers(
@@ -213,9 +212,9 @@ def take_caps_and_determine_sharpness(
         name_with_log_path, timestamp_init)
 
     if img_bgr is not None:
-      img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB) / 255.0
+      img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
       if aruco_detected and not first_aruco_saved:
-        image_processing_utils.write_image(
+        image_processing_utils.write_uint8_image(
             img_rgb, f'{name_with_log_path}_debug_aruco_initial.jpg')
         first_aruco_saved = True
 
@@ -227,7 +226,7 @@ def take_caps_and_determine_sharpness(
     frame_str = (
         f'_frame{last_aruco_frame_num}'
         if last_aruco_frame_num is not None else '')
-    image_processing_utils.write_image(
+    image_processing_utils.write_uint8_image(
         last_aruco_drawn_img,
         f'{name_with_log_path}_debug_aruco_last_detected{frame_str}.jpg')
   return data_set

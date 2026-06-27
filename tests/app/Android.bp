@@ -48,6 +48,7 @@ android_test {
         "bedstead",
         "telecom_flags_core_java_lib",
         "telecom_module_flags-export-java",
+        "android.companion.virtualdevice.flags-aconfig-java",
     ],
     srcs: [
         "src/**/*.java",

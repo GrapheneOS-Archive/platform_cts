@@ -21,15 +21,26 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertNotNull;
 
 import android.app.ActivityOptions;
+import android.companion.virtualdevice.flags.Flags;
 import android.os.Bundle;
+import android.os.Parcel;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import java.lang.reflect.Method;
+
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class ActivityOptionsTest {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
     public void testActivityOptionsBundle_makeBasic() throws Throwable {
@@ -144,6 +155,71 @@ public class ActivityOptionsTest {
             assertThat(bundle.containsKey(key)).isTrue();
             assertThat(bundle.getInt(key)).isEqualTo(mode);
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
+    public void testLaunchCookie_creationAndParceling() {
+        ActivityOptions.LaunchCookie cookie = new ActivityOptions.LaunchCookie();
+        assertThat(cookie).isNotNull();
+
+        Parcel parcel = Parcel.obtain();
+        try {
+            cookie.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            ActivityOptions.LaunchCookie parceledCookie =
+                    ActivityOptions.LaunchCookie.CREATOR.createFromParcel(parcel);
+            assertThat(parceledCookie).isNotNull();
+            assertThat(parceledCookie).isEqualTo(cookie);
+            assertThat(parceledCookie.hashCode()).isEqualTo(cookie.hashCode());
+        } finally {
+            parcel.recycle();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
+    public void testActivityOptions_setAndGetLaunchCookie() {
+        ActivityOptions options = ActivityOptions.makeBasic();
+        assertThat(options.getLaunchCookie()).isNull();
+
+        ActivityOptions.LaunchCookie cookie = new ActivityOptions.LaunchCookie();
+        options.setLaunchCookie(cookie);
+
+        ActivityOptions.LaunchCookie retrievedCookie = options.getLaunchCookie();
+        assertThat(retrievedCookie).isNotNull();
+        assertThat(retrievedCookie).isEqualTo(cookie);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
+    public void testActivityOptions_setNullLaunchCookie_clearsCookie() {
+        ActivityOptions options = ActivityOptions.makeBasic();
+        ActivityOptions.LaunchCookie cookie = new ActivityOptions.LaunchCookie();
+        options.setLaunchCookie(cookie);
+        assertThat(options.getLaunchCookie()).isEqualTo(cookie);
+
+        options.setLaunchCookie((ActivityOptions.LaunchCookie) null);
+        assertThat(options.getLaunchCookie()).isNull();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
+    public void testActivityOptions_bundleRoundTrip_preservesLaunchCookie() throws Exception {
+        ActivityOptions options = ActivityOptions.makeBasic();
+        ActivityOptions.LaunchCookie cookie = new ActivityOptions.LaunchCookie();
+        options.setLaunchCookie(cookie);
+
+        Bundle bundle = options.toBundle();
+        // Use reflection since fromBundle is annotated with @Hide in the test classpath
+        Method fromBundleMethod = ActivityOptions.class.getMethod("fromBundle", Bundle.class);
+        ActivityOptions recreatedOptions = (ActivityOptions) fromBundleMethod.invoke(null, bundle);
+
+        ActivityOptions.LaunchCookie recreatedCookie = recreatedOptions.getLaunchCookie();
+        assertThat(recreatedCookie).isNotNull();
+        assertThat(recreatedCookie).isEqualTo(cookie);
+        // Distinct object reference, but equal value
+        assertThat(recreatedCookie).isNotSameInstanceAs(cookie);
     }
 
 }

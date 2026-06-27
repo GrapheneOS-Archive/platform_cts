@@ -20,14 +20,4 @@ import com.android.eventlib.premade.EventLibContentRestrictionAppService;
 
 /* This class emulates a service in a content restriction app that implements the ContentRestrictionAppService */
 public class BaseTestContentRestrictionAppService extends EventLibContentRestrictionAppService {
-
-    @Override
-    public void onContentSafetyEnabled() {
-        super.onContentSafetyEnabled();
-    }
-
-    @Override
-    public void onContentSafetyDisabled() {
-        super.onContentSafetyDisabled();
-    }
 }
