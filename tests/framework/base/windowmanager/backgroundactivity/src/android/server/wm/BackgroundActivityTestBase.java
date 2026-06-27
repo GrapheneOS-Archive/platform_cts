@@ -61,6 +61,7 @@ import com.android.compatibility.common.util.AppOpsUtils;
 import org.junit.After;
 import org.junit.Before;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -90,10 +91,10 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
     // This can be long as the activity should start
     static final Duration ACTIVITY_FOCUS_TIMEOUT = Duration.ofSeconds(10);
 
-    private static final int TEST_SERVICE_SETUP_TIMEOUT_MS = 15_000;
-    public static final int FOCUS_LOSS_TIMEOUT_MS = 10_000;
+    private static final Duration TEST_SERVICE_SETUP_TIMEOUT = Duration.ofSeconds(15);
+    public static final Duration FOCUS_LOSS_TIMEOUT = Duration.ofSeconds(10);
     final List<TaskStateDump> mTaskStateDumps = new ArrayList<>();
-    final Instant mTestStartTime = Instant.now();
+    final long mTestStartTimeMs = SystemClock.elapsedRealtime();
 
     record ServiceConnectionCacheKey(ComponentName componentName, UserHandle userHandle) {}
 
@@ -352,7 +353,9 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
 
         ActivityStartVerifier executeAndWaitForFocusLoss(ComponentName activityToLoseFocus) {
             mContext.sendBroadcast(mBroadcastIntent);
-            waitForActivityState(FOCUS_LOSS_TIMEOUT_MS, activityToLoseFocus,
+            waitForActivityState(
+                    FOCUS_LOSS_TIMEOUT,
+                    activityToLoseFocus,
                     WindowManagerState.STATE_PAUSED);
 
             // Reset intents to remove any added flags
@@ -451,12 +454,10 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
         );
         recordTaskStateDump("assertActivityNotFocused " + componentName);
         assertWithMessage(
-                        "activity "
-                                + activityName
-                                + " should NOT be focused within "
+                        "activity " + activityName + " should NOT be focused within "
                                 + timeout
                                 + " but was after "
-                                + (Duration.between(mTestStartTime, Instant.now()))
+                                + (Duration.ofMillis(SystemClock.elapsedRealtime() - mTestStartTimeMs))
                                 + allTaskStateDumps())
                 .that(mWmState.getFocusedActivity())
                 .isNotEqualTo(activityName);
@@ -481,7 +482,7 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
                                 + " should NOT be focused within "
                                 + timeout
                                 + " but was after "
-                                + (Duration.between(mTestStartTime, Instant.now()))
+                                + (Duration.ofMillis(SystemClock.elapsedRealtime() - mTestStartTimeMs))
                                 + allTaskStateDumps())
                 .that(mWmState.getFocusedActivity())
                 .doesNotContain(packageName + "/");
@@ -506,7 +507,7 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
                     bindIntent, futureConnection, Context.BIND_AUTO_CREATE, userhandle);
             assertTrue("Failed to setup " + componentName.toString(), success);
         }
-        ITestService testService = futureConnection.get(TEST_SERVICE_SETUP_TIMEOUT_MS);
+        ITestService testService = futureConnection.get(TEST_SERVICE_SETUP_TIMEOUT.toMillis());
         if (!testService.asBinder().isBinderAlive()) {
             fail("test service process is dead (" + componentName + ")");
         }
@@ -514,8 +515,8 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
     }
 
     private void waitForCondition(Duration timeout, Predicate<WindowManagerStateHelper> predicate) {
-        long endTime = System.currentTimeMillis() + timeout.toMillis();
-        while (endTime > System.currentTimeMillis()) {
+        long endTime = SystemClock.elapsedRealtime() + timeout.toMillis();
+        while (endTime > SystemClock.elapsedRealtime()) {
             recordTaskStateDump("waitForCondition"); // computes mWmState!
             if (predicate.test(mWmState)) {
                 break;
@@ -566,7 +567,7 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
         return String.join("\n", result);
     }
 
-    record TaskStateDump(String name, Instant t, String meta, List<String> taskStates) {}
+    record TaskStateDump(String name, Instant t, long elapsedRealtimeMs, String meta, List<String> taskStates) {}
 
     /**
      * Records the current task state for debugging purposes.
@@ -577,10 +578,16 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
      */
     public void recordTaskStateDump(String name) {
         mWmState.computeState();
-        mTaskStateDumps.add(new TaskStateDump(name, Instant.now(),
-                "focused: " + mWmState.getFocusedActivity()
-                        + " displays: " + mWmState.getDisplays(),
-                mWmState.getRootTasks().stream().map(this::taskToString).toList()));
+        mTaskStateDumps.add(
+                new TaskStateDump(
+                        name,
+                        Instant.now(),
+                        SystemClock.elapsedRealtime(),
+                        "focused: "
+                                + mWmState.getFocusedActivity()
+                                + " displays: "
+                                + mWmState.getDisplays(),
+                        mWmState.getRootTasks().stream().map(this::taskToString).toList()));
     }
 
     /**
@@ -591,7 +598,7 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
     public String allTaskStateDumps() {
         recordTaskStateDump("final");
         StringBuilder sb = new StringBuilder();
-        TaskStateDump lastDump = new TaskStateDump("none", Instant.EPOCH, "none", List.of());
+        TaskStateDump lastDump = new TaskStateDump("none", Instant.EPOCH, 0, "none", List.of());
         for (TaskStateDump dump : mTaskStateDumps) {
             if ("waitForCondition".equals(dump.name) && "waitForCondition".equals(lastDump.name)
                     && dump.meta.equals(lastDump.meta)
@@ -599,7 +606,7 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
                 // this is just waiting for a change that didn't happen yet
                 continue;
             }
-            sb.append("\n----- " + dump.name + " t=" + Duration.between(mTestStartTime, dump.t)
+            sb.append("\n----- " + dump.name + " t=" + Duration.ofMillis(dump.elapsedRealtimeMs - mTestStartTimeMs)
                     + " (" + dump.t + ") -----\n");
             if (!dump.meta.equals(lastDump.meta)) {
                 sb.append(dump.meta + "\n");
@@ -627,5 +634,13 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
         } catch (AssertionError e) {
             throw new AssertionError(e.getMessage() + "\n" + allTaskStateDumps());
         }
+    }
+
+    protected void waitForActivityResumed(Duration timeout, ComponentName activityName) {
+        waitForActivityResumed((int) timeout.toMillis(), activityName);
+    }
+
+    protected void waitForActivityState(Duration timeout, ComponentName activity, String state) {
+        waitForActivityState((int) timeout.toMillis(), activity, state);
     }
 }
