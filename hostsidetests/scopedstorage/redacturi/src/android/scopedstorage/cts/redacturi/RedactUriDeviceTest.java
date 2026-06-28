@@ -43,19 +43,18 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
-
 import android.Manifest;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
 import android.media.ExifInterface;
 import android.net.Uri;
-import android.scopedstorage.cts.lib.ScopedStorageBaseDeviceTest;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.FileUtils;
 import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
+import android.scopedstorage.cts.lib.ScopedStorageBaseDeviceTest;
 import android.system.Os;
 
 import androidx.test.filters.SdkSuppress;
@@ -607,7 +606,10 @@ public class RedactUriDeviceTest extends ScopedStorageBaseDeviceTest {
     private File stageImageFileWithMetadata(String name, int sourceId) throws Exception {
         final File img = new File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), name);
-
+        File parent = img.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
+        }
         try (InputStream in =
                      getContext().getResources().openRawResource(sourceId);
              OutputStream out = new FileOutputStream(img)) {
