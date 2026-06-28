@@ -230,22 +230,27 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
     }
 
     private fun removeAllNonTestUsers(failureMode: FailureMode) {
+        // We must remove all non-test users on all devices though
+        // (except for the first 1 if headless and always the system user)
+        var allowedNonTestUsers = if (users().isHeadlessSystemUserMode()) 1 else 0
         val instrumented = users().instrumented()
-        val initial = users().initial()
-        for (u: UserReference in users().all()) {
+        for (u: UserReference in users()
+                .all()
+                .stream()
+                .sorted(Comparator.comparing { u: Any -> (u == instrumented) }.reversed())
+                .collect(Collectors.toList())
+        ) {
             if (u.isSystem) {
-                continue
-            }
-            // Explicitly spare the initial user in HSUM.
-            // This user (typically User 10) is a full user and must be preserved
-            // to maintain device stability and prevent bricking.
-            if (u == initial) {
                 continue
             }
             if (u.isForTesting()) {
                 continue
             }
-            if (u == instrumented) {
+            if (allowedNonTestUsers > 0) {
+                allowedNonTestUsers--
+                continue
+            }
+            if ((u == instrumented)) {
                 // From U+ we limit non-for-testing users when setting device owner.
                 if (Versions.meetsMinimumSdkVersionRequirement(Versions.U)) {
                     throw IllegalStateException(
