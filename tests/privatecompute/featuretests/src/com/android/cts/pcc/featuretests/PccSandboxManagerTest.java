@@ -16,14 +16,21 @@
 
 package com.android.cts.pcc.featuretests;
 
+import static com.google.common.truth.Truth.assertWithMessage;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import android.app.privatecompute.AuditLogDataEntry;
+import android.app.privatecompute.AuditLogDataQuery;
 import android.app.privatecompute.MigrationException;
 import android.app.privatecompute.MigrationRequestResult;
+import android.app.privatecompute.PccAuditException;
 import android.app.privatecompute.PccSandboxManager;
+import android.app.privatecompute.flags.Flags;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -34,9 +41,15 @@ import android.content.pm.ProviderInfo;
 import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.os.OutcomeReceiver;
+import android.os.ParcelFileDescriptor;
 import android.os.PersistableBundle;
 import android.os.Process;
 import android.os.UserHandle;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.provider.Settings;
+
 import androidx.test.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
@@ -51,11 +64,13 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.File;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 @RunWith(BedsteadJUnit4.class)
 public class PccSandboxManagerTest {
@@ -63,6 +78,9 @@ public class PccSandboxManagerTest {
     private Context mContext;
 
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setup() {
@@ -400,5 +418,265 @@ public class PccSandboxManagerTest {
             assertTrue("Phone UID should be trusted", isTrusted);
         }
     }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testGetAuditModeStatus_untrustedApp_throwsSecurityException() {
+        assertThrows(SecurityException.class, () -> mPccSandboxManager.getAuditModeStatus());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testSetAuditModeStatus_untrustedApp_throwsSecurityException() {
+        OutcomeReceiver<Void, PccAuditException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(Void result) {}
+
+                    @Override
+                    public void onError(PccAuditException error) {}
+                };
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        mPccSandboxManager.setAuditModeStatus(
+                                PccSandboxManager.STATUS_ALL,
+                                mContext.getMainExecutor(),
+                                callback));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testSetAuditModeStatus_nullArguments_throwsException() {
+        OutcomeReceiver<Void, PccAuditException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(Void result) {}
+
+                    @Override
+                    public void onError(PccAuditException error) {}
+                };
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        mPccSandboxManager.setAuditModeStatus(
+                                PccSandboxManager.STATUS_ALL, null, callback));
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        mPccSandboxManager.setAuditModeStatus(
+                                PccSandboxManager.STATUS_ALL, mContext.getMainExecutor(), null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testRegisterAuditModeStatusListener_untrustedApp_throwsSecurityException() {
+        Consumer<Integer> listener = status -> {};
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        mPccSandboxManager.registerAuditModeStatusListener(
+                                mContext.getMainExecutor(), listener));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testRegisterAuditModeStatusListener_nullArguments_throwsException() {
+        Consumer<Integer> listener = status -> {};
+        assertThrows(
+                NullPointerException.class,
+                () -> mPccSandboxManager.registerAuditModeStatusListener(null, listener));
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        mPccSandboxManager.registerAuditModeStatusListener(
+                                mContext.getMainExecutor(), null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testUnregisterAuditModeStatusListener_nullArguments_throwsException() {
+        assertThrows(
+                NullPointerException.class,
+                () -> mPccSandboxManager.unregisterAuditModeStatusListener(null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testExportAuditLogData_untrustedApp_throwsSecurityException() throws Exception {
+        File tempFile = File.createTempFile("audit_export", ".log", mContext.getCacheDir());
+        try (ParcelFileDescriptor pfd =
+                ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_WRITE_ONLY)) {
+            OutcomeReceiver<Void, PccAuditException> callback =
+                    new OutcomeReceiver<>() {
+                        @Override
+                        public void onResult(Void result) {}
+
+                        @Override
+                        public void onError(PccAuditException error) {}
+                    };
+
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            mPccSandboxManager.exportAuditLogData(
+                                    pfd, mContext.getMainExecutor(), callback));
+        } finally {
+            tempFile.delete();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testExportAuditLogData_nullArguments_throwsException() throws Exception {
+        OutcomeReceiver<Void, PccAuditException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(Void result) {}
+
+                    @Override
+                    public void onError(PccAuditException error) {}
+                };
+        File tempFile = File.createTempFile("audit_export", ".log", mContext.getCacheDir());
+        try (ParcelFileDescriptor pfd =
+                ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_WRITE_ONLY)) {
+            assertThrows(
+                    NullPointerException.class,
+                    () ->
+                            mPccSandboxManager.exportAuditLogData(
+                                    null, mContext.getMainExecutor(), callback));
+            assertThrows(
+                    NullPointerException.class,
+                    () -> mPccSandboxManager.exportAuditLogData(pfd, null, callback));
+            assertThrows(
+                    NullPointerException.class,
+                    () ->
+                            mPccSandboxManager.exportAuditLogData(
+                                    pfd, mContext.getMainExecutor(), null));
+        } finally {
+            tempFile.delete();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testGetAuditLogData_untrustedApp_throwsSecurityException() {
+        OutcomeReceiver<List<AuditLogDataEntry>, PccAuditException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<AuditLogDataEntry> result) {}
+
+                    @Override
+                    public void onError(PccAuditException error) {}
+                };
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        mPccSandboxManager.getAuditLogData(
+                                new AuditLogDataQuery.Builder().build(),
+                                mContext.getMainExecutor(),
+                                callback));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testGetAuditLogData_nullArguments_throwsException() {
+        AuditLogDataQuery query = new AuditLogDataQuery.Builder().build();
+        OutcomeReceiver<List<AuditLogDataEntry>, PccAuditException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<AuditLogDataEntry> result) {}
+
+                    @Override
+                    public void onError(PccAuditException error) {}
+                };
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        mPccSandboxManager.getAuditLogData(
+                                null, mContext.getMainExecutor(), callback));
+        assertThrows(
+                NullPointerException.class,
+                () -> mPccSandboxManager.getAuditLogData(query, null, callback));
+        assertThrows(
+                NullPointerException.class,
+                () -> mPccSandboxManager.getAuditLogData(query, mContext.getMainExecutor(), null));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testClearAuditLogs_untrustedApp_throwsSecurityException() {
+        OutcomeReceiver<Void, PccAuditException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(Void result) {}
+
+                    @Override
+                    public void onError(PccAuditException error) {}
+                };
+        assertThrows(
+                SecurityException.class,
+                () -> mPccSandboxManager.clearAuditLogs(mContext.getMainExecutor(), callback));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testClearAuditLogs_nullArguments_throwsException() {
+        OutcomeReceiver<Void, PccAuditException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(Void result) {}
+
+                    @Override
+                    public void onError(PccAuditException error) {}
+                };
+        assertThrows(
+                NullPointerException.class,
+                () -> mPccSandboxManager.clearAuditLogs(null, callback));
+        assertThrows(
+                NullPointerException.class,
+                () -> mPccSandboxManager.clearAuditLogs(mContext.getMainExecutor(), null));
+    }
+
+    private static final String ACCESS_PRIVATE_COMPUTE_AUDIT_DATA =
+            "android.permission.ACCESS_PRIVATE_COMPUTE_AUDIT_DATA";
+    private static final String MODIFY_PRIVATE_COMPUTE_AUDIT_STATE =
+            "android.permission.MODIFY_PRIVATE_COMPUTE_AUDIT_STATE";
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testOnlySettingsPackageHoldsPermissions() throws Exception {
+        PackageManager pm = mContext.getPackageManager();
+        int flags =
+                PackageManager.MATCH_DEFAULT_ONLY
+                        | PackageManager.MATCH_DIRECT_BOOT_AWARE
+                        | PackageManager.MATCH_DIRECT_BOOT_UNAWARE
+                        | PackageManager.MATCH_SYSTEM_ONLY;
+        ResolveInfo resolveInfo = pm.resolveActivity(new Intent(Settings.ACTION_SETTINGS), flags);
+        String settingsPackageName =
+                (resolveInfo != null && resolveInfo.activityInfo != null)
+                        ? resolveInfo.activityInfo.packageName
+                        : "com.android.settings";
+        List<PackageInfo> packages =
+                pm.getPackagesHoldingPermissions(
+                        new String[] {
+                            ACCESS_PRIVATE_COMPUTE_AUDIT_DATA, MODIFY_PRIVATE_COMPUTE_AUDIT_STATE
+                        },
+                        PackageManager.GET_PERMISSIONS);
+
+        for (PackageInfo pkg : packages) {
+            assertWithMessage(
+                            "Package "
+                                    + pkg.packageName
+                                    + " MUST NOT hold ACCESS_PRIVATE_COMPUTE_AUDIT_DATA or"
+                                    + " MODIFY_PRIVATE_COMPUTE_AUDIT_STATE permission. Only the"
+                                    + " Settings ("
+                                    + settingsPackageName
+                                    + ") is allowed.")
+                    .that(pkg.packageName)
+                    .isEqualTo(settingsPackageName);
+        }
+    }
 }
+
 
