@@ -18,11 +18,11 @@
     <target_preparer class="AndroidFilePullerDecorator">
         <option name="file_path_on_device" value="/sys/fs/selinux/policy,/proc/config.gz"/>
         <option name="pulled_file_dir" value="vintf-files/sepolicy,vintf-files/proc_config.gz"/>
-        <option name="property" value="ro.treble.enabled"/>
+        <option name="property" key="ro.treble.enabled" value="true"/>
     </target_preparer>
 
     <target_preparer class="AndroidAtsDynamicConfigPusherDecorator">
-        <option name="target" value="host" />
+        <option name="target" value="HOST" />
         <!-- the name under which to find the configuration -->
         <option name="config_filename" value="cts" />
         <option name="extract_from_resource" value="true" />
