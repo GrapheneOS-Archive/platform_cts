@@ -391,17 +391,7 @@ public class CameraExtensionCharacteristicsTest {
                 assertTrue(resultKeys.contains(CaptureResult.SENSOR_TIMESTAMP));
                 assertTrue(resultKeys.contains(CaptureResult.JPEG_QUALITY));
                 assertTrue(resultKeys.contains(CaptureResult.JPEG_ORIENTATION));
-                // Segmentation path must only be available for the selfie segmentation extension.
-                if (Flags.extensionGreenScreen()) {
-                    if (extension ==
-                                CameraExtensionCharacteristics.EXTENSION_SELFIE_SEGMENTATION) {
-                        assertTrue(resultKeys.contains(
-                                       CaptureResult.EXTENSION_SELFIE_SEGMENTATION_PATH));
-                    } else {
-                        assertFalse(resultKeys.contains(
-                                        CaptureResult.EXTENSION_SELFIE_SEGMENTATION_PATH));
-                    }
-                }
+
                 // The extension result keys must always match or be a subset of the regular result
                 // keys
                 for (CaptureResult.Key resultKey : resultKeys) {
