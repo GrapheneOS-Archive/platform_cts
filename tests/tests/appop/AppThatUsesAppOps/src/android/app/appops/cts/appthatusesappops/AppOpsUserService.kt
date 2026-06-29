@@ -56,7 +56,8 @@ class AppOpsUserService : Service() {
             private val asyncNoted = mutableListOf<AsyncNotedAppOp>()
 
             private fun setNotedAppOpsCollector() {
-                appOpsManager.setOnOpNotedCallback(mainExecutor,
+                appOpsManager.setOnOpNotedCallback(
+                    mainExecutor,
                         object : AppOpsManager.OnOpNotedCallback() {
                             override fun onNoted(op: SyncNotedAppOp) {
                                 noted.add(op to Throwable().stackTrace)
@@ -69,7 +70,8 @@ class AppOpsUserService : Service() {
                             override fun onAsyncNoted(asyncOp: AsyncNotedAppOp) {
                                 asyncNoted.add(asyncOp)
                             }
-                        })
+                        }
+                )
             }
 
             init {
@@ -217,7 +219,8 @@ class AppOpsUserService : Service() {
                 forwardThrowableFrom {
                     client.noteSyncOp()
                     assertThat(noted[0].second.map { it.methodName }).contains(
-                            "callApiThatNotesSyncOpAndCheckStackTrace")
+                            "callApiThatNotesSyncOpAndCheckStackTrace"
+                    )
                 }
             }
 
@@ -251,7 +254,9 @@ class AppOpsUserService : Service() {
                     client.noteTwoSyncOp()
 
                     assertThat(noted.map { it.first.op }).containsExactly(
-                            OPSTR_COARSE_LOCATION, OPSTR_GET_ACCOUNTS)
+                            OPSTR_COARSE_LOCATION,
+                        OPSTR_GET_ACCOUNTS
+                    )
                     assertThat(noted[0].second.map { it.methodName })
                         .contains("callApiThatNotesTwoSyncOpAndCheckLog")
                     assertThat(noted[1].second.map { it.methodName })
@@ -318,7 +323,8 @@ class AppOpsUserService : Service() {
                     eventually {
                         assertThat(asyncNoted[0].notingUid).isEqualTo(testUid)
                         assertThat(asyncNoted[0].message).contains(
-                            "AppOpsLoggingTest\$AppOpsUserClient\$noteAsyncOp")
+                            "AppOpsLoggingTest\$AppOpsUserClient\$noteAsyncOp"
+                        )
                     }
                 }
             }
@@ -334,7 +340,10 @@ class AppOpsUserService : Service() {
                 }
             }
 
-            override fun callApiThatNotesAsyncOpMultipleTimes(client: IAppOpsUserClient, rateLimitCallback: Boolean) {
+            override fun callApiThatNotesAsyncOpMultipleTimes(
+                client: IAppOpsUserClient,
+                rateLimitCallback: Boolean
+            ) {
                 forwardThrowableFrom {
                     client.noteAsyncOpMultipleTimesWithAttribution(TEST_ATTRIBUTION_TAG)
 
