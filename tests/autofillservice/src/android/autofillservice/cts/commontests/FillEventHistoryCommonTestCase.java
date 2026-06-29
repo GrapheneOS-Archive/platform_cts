@@ -401,6 +401,11 @@ public abstract class FillEventHistoryCommonTestCase extends AbstractLoginActivi
         // No onSessionDestroyed() called yet
         assertThat(sReplier.getSessionDestroyedCount()).isEqualTo(0);
 
+        // Clear focus on Activity A before starting Activity B to prevent focus restoration
+        // on resume from triggering an unexpected autofill request, which would block
+        // the replica service thread.
+        clearFocus();
+
         // Launch activity B
         mActivity.startActivity(new Intent(mActivity, CheckoutActivity.class));
         mUiBot.assertShownByRelativeId(ID_CC_NUMBER);
@@ -456,6 +461,7 @@ public abstract class FillEventHistoryCommonTestCase extends AbstractLoginActivi
                         .setRequiredSavableIds(SAVE_DATA_TYPE_PASSWORD, ID_USERNAME, ID_PASSWORD)
                         .build());
 
+        mUiBot.focusByRelativeId(ID_USERNAME);
         sReplier.getNextFillRequest();
         mUiBot.waitForIdleSync();
 
