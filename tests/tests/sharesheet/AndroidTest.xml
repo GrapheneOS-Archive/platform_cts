@@ -43,7 +43,7 @@
         <option name="directory-keys" value="/sdcard/CtsSharesheetTestCases" />
         <option name="directory-keys" value="/sdcard/Android/data/android.sharesheet.cts/cache" />
         <option name="collect-on-run-ended-only" value="true" />
-        <option name="clean-up" value="false" />
+        <option name="clean-up" value="true" />
     </metrics_collector>
 
 </configuration>

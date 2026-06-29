@@ -55,6 +55,8 @@ import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestWatcher;
+import org.junit.runner.Description;
 import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
@@ -78,6 +80,17 @@ public class CtsNfcResolverDeviceTest {
     @ClassRule
     @Rule(order = 1)
     public static final DeviceState sDeviceState = new DeviceState();
+
+    @Rule(order = 2)
+    public TestWatcher mCleanupRule = new TestWatcher() {
+        @Override
+        protected void finished(Description description) {
+            closeSharesheetIfNeeded();
+        }
+    };
+
+    @Rule(order = 3)
+    public TestWatcher mUiStateDumpTestWatcher = new UiStateDumpTestWatcher(TAG);
 
     public static final String TAG = CtsNfcResolverDeviceTest.class.getSimpleName();
 
@@ -173,7 +186,7 @@ public class CtsNfcResolverDeviceTest {
     }
 
     @Test
-    public void testNfcCustomizations_withAppAndActivityTarget() {
+    public void testNfcCustomizations_withAppAndActivityTarget() throws InterruptedException {
         final CountDownLatch appStarted = new CountDownLatch(1);
         final AtomicReference<Intent> targetLaunchIntent = new AtomicReference<>();
 
@@ -201,39 +214,35 @@ public class CtsNfcResolverDeviceTest {
                         && !t.activityInfo.packageName.contains("intentfilterlabeltester"))
                 .collect(Collectors.toList());
 
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            Intent resolverIntent = createNfcResolverIntent(
-                    sendIntent, title, newTargets);
-            resolverIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            TestApis.activities().startActivity(resolverIntent);
+        Intent resolverIntent = createNfcResolverIntent(
+                sendIntent, title, newTargets);
+        resolverIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        TestApis.activities().startActivity(resolverIntent);
 
-            waitAndAssertPkgVisible(mSharesheetPkg);
-            mSharesheet =
-                    mDevice.findObject(By.pkg(mSharesheetPkg).depth(0).displayId(mMyDisplayId));
-            waitForIdle();
+        waitAndAssertPkgVisible(mSharesheetPkg);
+        mSharesheet =
+                mDevice.findObject(By.pkg(mSharesheetPkg).depth(0).displayId(mMyDisplayId));
+        waitForIdle();
 
-            waitAndAssertTextContains(title);
+        waitAndAssertTextContains(title);
 
-            showsApplicationLabel();
-            showsAppAndActivityLabel();
+        showsApplicationLabel();
+        showsAppAndActivityLabel();
 
-            UiObject2 shareTarget = findTextContains(mAppLabel);
-            assertNotNull(shareTarget);
-            // Start the event sequence and wait for results
-            // Must be run last, partial completion closes the Sharesheet
-            shareTarget.click();
+        UiObject2 shareTarget = findTextContains(mAppLabel);
+        assertNotNull(shareTarget);
+        // Start the event sequence and wait for results
+        // Must be run last, partial completion closes the Sharesheet
+        shareTarget.click();
 
-            appStarted.await(1000, TimeUnit.MILLISECONDS);
-            assertEquals(CTS_DATA_TYPE, targetLaunchIntent.get().getType());
-            assertEquals(Intent.ACTION_SEND, targetLaunchIntent.get().getAction());
-        }, () -> {
-            // The Sharesheet may or may not be open depending on test success, close it if it is.
-            closeSharesheetIfNeeded();
-            });
+        appStarted.await(1000, TimeUnit.MILLISECONDS);
+        assertEquals(CTS_DATA_TYPE, targetLaunchIntent.get().getType());
+        assertEquals(Intent.ACTION_SEND, targetLaunchIntent.get().getAction());
     }
 
     @Test
-    public void testNfcCustomizations_withAppAndIntentFilterTarget() {
+    public void testNfcCustomizations_withAppAndIntentFilterTarget()
+            throws InterruptedException {
         final CountDownLatch appStarted = new CountDownLatch(1);
         final AtomicReference<Intent> targetLaunchIntent = new AtomicReference<>();
 
@@ -261,35 +270,30 @@ public class CtsNfcResolverDeviceTest {
                         && !t.activityInfo.packageName.contains("activitylabeltester"))
                 .collect(Collectors.toList());
 
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            Intent resolverIntent = createNfcResolverIntent(
-                    sendIntent, title, newTargets);
-            resolverIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            TestApis.activities().startActivity(resolverIntent);
+        Intent resolverIntent = createNfcResolverIntent(
+                sendIntent, title, newTargets);
+        resolverIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        TestApis.activities().startActivity(resolverIntent);
 
-            waitAndAssertPkgVisible(mSharesheetPkg);
-            mSharesheet =
-                    mDevice.findObject(By.pkg(mSharesheetPkg).depth(0).displayId(mMyDisplayId));
-            waitForIdle();
+        waitAndAssertPkgVisible(mSharesheetPkg);
+        mSharesheet =
+                mDevice.findObject(By.pkg(mSharesheetPkg).depth(0).displayId(mMyDisplayId));
+        waitForIdle();
 
-            waitAndAssertTextContains(title);
+        waitAndAssertTextContains(title);
 
-            showsApplicationLabel();
-            showsAppAndIntentFilterLabel();
+        showsApplicationLabel();
+        showsAppAndIntentFilterLabel();
 
-            UiObject2 shareTarget = findTextContains(mAppLabel);
-            assertNotNull(shareTarget);
-            // Start the event sequence and wait for results
-            // Must be run last, partial completion closes the Sharesheet
-            shareTarget.click();
+        UiObject2 shareTarget = findTextContains(mAppLabel);
+        assertNotNull(shareTarget);
+        // Start the event sequence and wait for results
+        // Must be run last, partial completion closes the Sharesheet
+        shareTarget.click();
 
-            appStarted.await(1000, TimeUnit.MILLISECONDS);
-            assertEquals(CTS_DATA_TYPE, targetLaunchIntent.get().getType());
-            assertEquals(Intent.ACTION_SEND, targetLaunchIntent.get().getAction());
-        }, () -> {
-            // The Sharesheet may or may not be open depending on test success, close it if it is.
-            closeSharesheetIfNeeded();
-            });
+        appStarted.await(1000, TimeUnit.MILLISECONDS);
+        assertEquals(CTS_DATA_TYPE, targetLaunchIntent.get().getType());
+        assertEquals(Intent.ACTION_SEND, targetLaunchIntent.get().getAction());
     }
 
     /*
@@ -442,39 +446,5 @@ public class CtsNfcResolverDeviceTest {
      */
     private interface ThrowingRunnable {
         void run() throws Throwable;
-    }
-
-    /**
-     * Perform the requested {@code execution} (which may throw), but then perform the requested
-     * {@code cleanup} (whether or not the main execution succeeded) before potentially throwing any
-     * exception from the main execution. This is similar to the normal `try/finally` construct,
-     * except that the `finally` (or `cleanup`) step is executed <em>before</em> any stack-unwinding
-     * to try to catch the exception. Note that any re-thrown exception is wrapped as a
-     * {@link RuntimeException} so that clients can skip the checked-exception boilerplate.
-     * TODO: it may be possible to move all our cleanup steps to an `@After` method and avoid this
-     * unusual construct, but we'd have to refactor to unify the cleanup logic across all tests.
-     */
-    private static void runAndExecuteCleanupBeforeAnyThrow(
-            ThrowingRunnable execution, Runnable cleanup) {
-        Throwable exceptionToRethrow = null;
-        try {
-            execution.run();
-        } catch (Throwable mainExecutionException) {
-            exceptionToRethrow = mainExecutionException;
-        } finally {
-            try {
-                cleanup.run();
-            } catch (Throwable cleanupException) {
-                if (exceptionToRethrow == null) {
-                    exceptionToRethrow = cleanupException;
-                } else {
-                    exceptionToRethrow.addSuppressed(cleanupException);
-                }
-            }
-
-            if (exceptionToRethrow != null) {
-                throw new RuntimeException(exceptionToRethrow);
-            }
-        }
     }
 }
