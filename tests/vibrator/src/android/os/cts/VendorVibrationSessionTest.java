@@ -103,13 +103,21 @@ public class VendorVibrationSessionTest {
     }
 
     private static final long CALLBACK_TIMEOUT_MILLIS = 5000;
+
+    // Hidden VibrationAttributes.FLAG_INVALIDATE_SETTINGS_CACHE.
+    private static final int FLAG_INVALIDATE_SETTINGS_CACHE = 1 << 2;
+
     private static final VibrationAttributes TOUCH_ATTRIBUTES =
             new VibrationAttributes.Builder()
                     .setUsage(VibrationAttributes.USAGE_TOUCH)
+                    .setFlags(/* flags= */ FLAG_INVALIDATE_SETTINGS_CACHE,
+                            /* mask= */ FLAG_INVALIDATE_SETTINGS_CACHE)
                     .build();
     private static final VibrationAttributes COMMUNICATION_REQUEST_ATTRIBUTES =
             new VibrationAttributes.Builder()
                     .setUsage(VibrationAttributes.USAGE_COMMUNICATION_REQUEST)
+                    .setFlags(/* flags= */ FLAG_INVALIDATE_SETTINGS_CACHE,
+                            /* mask= */ FLAG_INVALIDATE_SETTINGS_CACHE)
                     .build();
 
     private final Vibrator mVibrator;
