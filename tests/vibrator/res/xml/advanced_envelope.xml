@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<hapticPattern version="2.0">
+    <hapticEffect>
+        <event startTimeMillis="10">
+            <advancedEnvelope initialFrequency="150.0">
+                <controlPoint amplitude="0.8" frequencyHz="150.0" durationMillis="100" />
+                <controlPoint amplitude="0.5" frequencyHz="120.0" durationMillis="150" />
+                <controlPoint amplitude="0.2" frequencyHz="100.0" durationMillis="200" />
+            </advancedEnvelope>
+        </event>
+    </hapticEffect>
+</hapticPattern>
