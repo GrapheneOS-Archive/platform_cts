@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<hapticPattern version="2.0">
+    <hapticEffect>
+        <event startTimeMillis="0">
+            <preset presetEnum="click" scale="0.8" />
+        </event>
+        <event startTimeMillis="10">
+            <preset presetEnum="tick" scale="0.5" />
+        </event>
+        <event startTimeMillis="20">
+            <preset presetEnum="low_tick" scale="1.0" />
+        </event>
+        <event startTimeMillis="50">
+            <basicEnvelope initialSharpness="0.5">
+                <controlPoint intensity="0.8" sharpness="0.6" durationMillis="120" />
+                <controlPoint intensity="0.4" sharpness="0.5" durationMillis="100" />
+                <controlPoint intensity="0.0" sharpness="0.6" durationMillis="30" />
+            </basicEnvelope>
+        </event>
+        <event startTimeMillis="300">
+            <advancedEnvelope initialFrequency="150.0">
+                <controlPoint amplitude="0.5" frequencyHz="200.0" durationMillis="150" />
+                <controlPoint amplitude="0.8" frequencyHz="150.0" durationMillis="100" />
+                <controlPoint amplitude="0.2" frequencyHz="100.0" durationMillis="200" />
+            </advancedEnvelope>
+        </event>
+        <event startTimeMillis="750">
+            <beatingEnvelope sharpness="0.7" beatsPerSecond="10.0">
+                <controlPoint amplitudeScale="1.0" durationMillis="100" />
+                <controlPoint amplitudeScale="0.5" durationMillis="150" />
+                <controlPoint amplitudeScale="0.0" durationMillis="200" />
+            </beatingEnvelope>
+        </event>
+    </hapticEffect>
+</hapticPattern>

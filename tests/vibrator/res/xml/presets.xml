@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<hapticPattern version="2.0">
+    <hapticEffect>
+        <event startTimeMillis="0">
+            <preset presetEnum="click" scale="0.8" />
+        </event>
+        <event startTimeMillis="10">
+            <preset presetEnum="tick" scale="0.5" />
+        </event>
+        <event startTimeMillis="20">
+            <preset presetEnum="low_tick" scale="1.0" />
+        </event>
+    </hapticEffect>
+</hapticPattern>
