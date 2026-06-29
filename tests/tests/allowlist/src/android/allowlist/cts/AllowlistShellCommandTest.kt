@@ -614,6 +614,16 @@ class AllowlistShellCommandTest {
         return stdout + stderr
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackages_registeredStoreAllowlist_succeeds() {
+        val output = runShellCommand(
+            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE} " +
+                    testPackage1.toShellString()
+        )
+        assertThat(output).contains("Added [SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}] to the Shell allowlist 6")
+    }
+
     private fun queryAllowlistPackages(
         allowlistId: Int,
         request: AllowlistRequest,

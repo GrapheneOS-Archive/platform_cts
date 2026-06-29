@@ -672,6 +672,87 @@ class AllowlistManagerTest {
         }
     }
 
+    @ApiTest(
+        apis = ["android.os.allowlist.AllowlistManager#queryAllowlist"]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testQueryAllowlist_registeredStoreMetadata_success() {
+        runWithShellPermissionIdentity {
+            val data = Bundle().apply {
+                putParcelableArrayList(
+                    AllowlistManager.REQUEST_KEY_FILTER_PACKAGES,
+                    arrayListOf(testPackage1)
+                )
+            }
+            val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_TEST, data)
+
+            val metadata = Bundle().apply {
+                putString(
+                    AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME,
+                    "Test Developer"
+                )
+                putString(
+                    AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL,
+                    "https://example.com/developer"
+                )
+                putBoolean(
+                    AllowlistManager.METADATA_KEY_REGISTERED_STORE_IS_RESTRICTED,
+                    true
+                )
+            }
+            val pkgWithMetadata = SignedPackageWithMetadata(testPackage1, metadata)
+
+            val responseData = Bundle().apply {
+                putParcelableArrayList(
+                    AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA,
+                    arrayListOf(pkgWithMetadata)
+                )
+            }
+            val customResponse =
+                AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
+
+            setTestProviderResponse(context, customResponse)
+
+            val latch = CountDownLatch(1)
+            var response: AllowlistResponse? = null
+
+            allowlistManager.queryAllowlist(request, context.mainExecutor) { resp ->
+                response = resp
+                latch.countDown()
+            }
+            assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+            assertThat(response).isNotNull()
+            assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_SUCCESS)
+
+            val returnedPackages = response!!.data.getParcelableArrayList(
+                AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA,
+                SignedPackageWithMetadata::class.java
+            )
+            assertThat(returnedPackages).isNotNull()
+            assertThat(returnedPackages!!.size).isEqualTo(1)
+
+            val returnedPkgWithMetadata = returnedPackages[0]
+            assertThat(returnedPkgWithMetadata.getSignedPackage()).isEqualTo(testPackage1)
+            assertThat(
+                returnedPkgWithMetadata.metadata.getString(
+                    AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME
+                )
+            ).isEqualTo("Test Developer")
+            assertThat(
+                returnedPkgWithMetadata.metadata.getString(
+                    AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL
+                )
+            ).isEqualTo("https://example.com/developer")
+            assertThat(
+                returnedPkgWithMetadata.metadata.getBoolean(
+                    AllowlistManager.METADATA_KEY_REGISTERED_STORE_IS_RESTRICTED,
+                    false
+                )
+            ).isTrue()
+        }
+    }
+
     @Test
     @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testSignedPackageWithMetadata_equalsAndHashCode() {
