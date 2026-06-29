@@ -201,6 +201,7 @@ public class ChoreographerTest {
                 DELAY_PERIOD);
     }
 
+    @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
     @Test
     public void testPostFrameCallbackWithoutDelay() {
         final Choreographer.FrameCallback addedFrameCallback1 =
@@ -252,6 +253,7 @@ public class ChoreographerTest {
         }
     }
 
+    @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
     @Test
     public void testPostFrameCallbackWithDelay() {
         final Choreographer.FrameCallback addedFrameCallback =
@@ -384,6 +386,7 @@ public class ChoreographerTest {
         // Callback #2 is not invoked a second time so the time delta is not checked here.
     }
 
+    @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
     @Test
     public void testPostVsyncCallbackFrameDataPreferredFrameTimelineValid() {
         BasicVsyncCallback callback = new BasicVsyncCallback() {
@@ -438,6 +441,7 @@ public class ChoreographerTest {
         assertTrue(callback.mErrorMessages, callback.mAssertionPassed);
     }
 
+    @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
     @Test
     public void testPostVsyncCallbackFrameDataDeadlineInFuture() {
         // Run multiple attempts in case the system calls the choreographer callback too late, which
@@ -491,6 +495,7 @@ public class ChoreographerTest {
         fail(error.toString());
     }
 
+    @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
     @Test
     public void testPostVsyncCallbackFrameDataExpectedPresentationTimeInFuture() {
         BasicVsyncCallback callback = new BasicVsyncCallback() {
@@ -527,6 +532,7 @@ public class ChoreographerTest {
         assertTrue(callback.mErrorMessages, callback.mAssertionPassed);
     }
 
+    @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
     @Test
     public void testPostVsyncCallbackFrameDelayed() {
         final long sleepTimeMs = NOMINAL_VSYNC_PERIOD * 3;
