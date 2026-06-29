@@ -392,5 +392,20 @@ public class FontManagerTest {
                 .isTrue();
     }
 
+    @Test
+    @RequiresFlagsEnabled(com.android.text.flags.Flags.FLAG_ADD_SUPPLEMENTAL_FONT)
+    @ApiTest(apis = {"android.text.FontConfig.FontFamily#isSupplemental"})
+    public void fontManager_FontFamily_isSupplemental() {
+        FontConfig config = getFontConfig();
+        for (FontConfig.FontFamily family : config.getFontFamilies()) {
+            assertThat(family.isSupplemental()).isFalse();
+        }
+        for (FontConfig.NamedFamilyList namedFamilyList : config.getNamedFamilyLists()) {
+            for (FontConfig.FontFamily family : namedFamilyList.getFamilies()) {
+                assertThat(family.isSupplemental()).isFalse();
+            }
+        }
+    }
+
     // TODO: Add more tests once we sign test fonts.
 }
