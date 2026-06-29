@@ -43,6 +43,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
+import android.content.pm.cts.util.AppLockSupportRule
+import android.content.pm.cts.util.RequiresAppLockSupported
 import android.graphics.drawable.Icon
 import android.net.MacAddress
 import android.os.Bundle
@@ -105,6 +107,10 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     @JvmField
     @Rule
     val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()!!
+
+    @JvmField
+    @Rule
+    val appLockSupportRule = AppLockSupportRule()
 
     @Before
     @Throws(Exception::class)
@@ -269,6 +275,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     }
 
     @Test
+    @RequiresAppLockSupported
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_onAppLockEnabled_notificationRepostedAsRedacted() {
         assumeSecureLockScreenSupported()
@@ -286,6 +293,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     }
 
     @Test
+    @RequiresAppLockSupported
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_onAppLockDisabled_notificationRepostedAsUnredacted() {
         assumeSecureLockScreenSupported()
@@ -302,6 +310,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     }
 
     @Test
+    @RequiresAppLockSupported
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_onAppUnlocked_notificationRepostedAsUnredacted() {
         assumeSecureLockScreenSupported()
@@ -321,6 +330,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     }
 
     @Test
+    @RequiresAppLockSupported
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_onAppRelocked_notificationRepostedAsRedacted() {
         assumeSecureLockScreenSupported()
@@ -347,6 +357,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     }
 
     @Test
+    @RequiresAppLockSupported
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_callStyleNotification_alwaysPostedAsUnredacted() {
         assumeSecureLockScreenSupported()
@@ -376,6 +387,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     }
 
     @Test
+    @RequiresAppLockSupported
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_messagingStyleNotification_notBubbled_messagesAreFullyRedacted() {
         assumeSecureLockScreenSupported()
@@ -405,6 +417,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     }
 
     @Test
+    @RequiresAppLockSupported
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_messagingStyleNotification_bubbled_messagesAndSenderAreRedacted() {
         assumeSecureLockScreenSupported()
@@ -468,6 +481,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     }
 
     @Test
+    @RequiresAppLockSupported
     @RequiresFlagsEnabled(FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_APIS)
     fun testAppLock_assistantGetsUnredactedNotificationWhenLocked() {
         assumeSecureLockScreenSupported()
