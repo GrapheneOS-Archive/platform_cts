@@ -115,6 +115,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     @Before
     @Throws(Exception::class)
     fun setUp() {
+        TestApis.activities().clearAllActivities()
         val userHelper = UserHelper(mContext)
         // TODO(b/380297485): Remove this assumption check once NotificationListeners
         // support visible background users.
@@ -137,6 +138,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
     @After
     fun tearDown() {
         setSmsComponentsEnabled(true)
+        TestApis.activities().clearAllActivities()
     }
 
     /**
@@ -266,9 +268,14 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
 
     private fun waitForNotification(
         searchType: SEARCH_TYPE = SEARCH_TYPE.POSTED,
-        tag: String = groupKey
+        tag: String = groupKey,
+        predicate: ((StatusBarNotification) -> Boolean)? = null
     ): StatusBarNotification {
-        val sbn = mNotificationHelper.findPostedNotification(tag, NOTIFICATION_ID, searchType)
+        var sbn: StatusBarNotification? = null
+        poll {
+            sbn = mNotificationHelper.findPostedNotification(tag, NOTIFICATION_ID, searchType)
+            sbn != null && (predicate == null || predicate(sbn!!))
+        }
         assertWithMessage("Expected to find a notification with tag $tag")
                 .that(sbn).isNotNull()
         return sbn!!
@@ -343,15 +350,28 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
                 mListener.resetData()
                 unlockAppViaPin()
 
-                assertNotificationUnredacted(waitForNotification())
+                assertNotificationUnredacted(
+                    waitForNotification(
+                        predicate = { !it.notification.actions.isNullOrEmpty() }
+                    )
+                )
                 mListener.resetData()
-                UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressHome()
-                poll {
-                    mNotificationHelper.findPostedNotification(groupKey, NOTIFICATION_ID,
-                            SEARCH_TYPE.POSTED) != null
-                }
 
-                assertNotificationRedacted(waitForNotification())
+                val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+                device.pressHome()
+                TestApis.device().sleep()
+                device.waitForIdle()
+
+                try {
+                    assertNotificationRedacted(
+                        waitForNotification(
+                            predicate = { it.notification.actions.isNullOrEmpty() }
+                        )
+                    )
+                } finally {
+                    TestApis.device().wakeUp()
+                    device.waitForIdle()
+                }
             }
         }
     }
@@ -1005,7 +1025,7 @@ class SensitiveNotificationRedactionTest : BaseNotificationManagerTest() {
 
     private fun unlockAppViaPin() {
         val launchIntent = mContext.packageManager.getLaunchIntentForPackage(mContext.packageName)
-        launchIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        launchIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         TestApis.activities().startActivity(launchIntent)
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
