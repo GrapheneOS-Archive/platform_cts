@@ -72,6 +72,15 @@
 
         <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleClientTestBase$SecondCallbackTrackingActivity"/>
 
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecyclePersistableModeTests$PersistableAcrossRebootCallbackTrackingActivity"
+             android:persistableMode="persistAcrossReboots"/>
+
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecyclePersistableModeTests$PersistableNeverCallbackTrackingActivity"
+             android:persistableMode="persistNever"/>
+
+        <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecyclePersistableModeTests$PersistableRootOnlyCallbackTrackingActivity"
+             android:persistableMode="persistRootOnly"/>
+
         <activity android:name="android.server.wm.activity.lifecycle.ActivityLifecycleClientTestBase$TranslucentCallbackTrackingActivity"
              android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
 

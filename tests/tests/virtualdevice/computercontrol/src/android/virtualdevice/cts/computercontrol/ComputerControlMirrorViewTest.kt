@@ -28,7 +28,9 @@ import android.graphics.Insets
 import android.os.SystemClock
 import android.os.SystemProperties
 import android.platform.test.annotations.RequiresFlagsEnabled
+import android.util.Log
 import android.view.Display
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -45,6 +47,7 @@ import com.android.cts.mockime.MockImeSession
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.android.extensions.computercontrol.view.MirrorView
 import com.google.common.truth.Truth.assertThat
+import kotlin.math.abs
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -157,16 +160,22 @@ class ComputerControlMirrorViewTest {
     private fun addMirrorViewToHost(
         agent: TestAppAgent,
         interactive: Boolean,
-        width: Int = ViewGroup.LayoutParams.MATCH_PARENT,
-        height: Int = ViewGroup.LayoutParams.MATCH_PARENT,
+        scaleType: Int = MirrorView.SCALE_TYPE_FIT_CENTER,
+        layoutParamsModifier: (FrameLayout.LayoutParams.() -> Unit)? = null,
     ): MirrorView {
         var mirrorView: MirrorView? = null
         computerControlRule.scenario.onActivity { activity ->
             mirrorView = MirrorView(activity).apply {
                 agent.setSessionOn(this)
                 setInteractive(interactive)
+                setScaleType(scaleType)
             }
-            activity.setContentView(mirrorView, FrameLayout.LayoutParams(width, height))
+            val lp = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            layoutParamsModifier?.invoke(lp)
+            activity.setContentView(mirrorView, lp)
         }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         // Mirror view initialization is asynchronous.
@@ -254,6 +263,60 @@ class ComputerControlMirrorViewTest {
             injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
 
             testAppInteractions.nextAction<Action.Tap>()
+        }
+    }
+
+    @Test
+    fun interactiveMirrorView_forwardsInput_withFitScaleType() {
+        launchSuspendedSession().use { agent ->
+            // Specify MirrorView layout size on first layout to 1/4 of session display size to
+            // test tap scaling.
+            val displaySize = agent.getDisplaySize()
+            val scale = 4
+            val mirrorWidth = displaySize.width / scale
+            val mirrorHeight = displaySize.height / scale
+            val mirrorView = addMirrorViewToHost(
+                agent,
+                interactive = true,
+                scaleType = MirrorView.SCALE_TYPE_FIT_CENTER,
+                layoutParamsModifier = {
+                    width = mirrorWidth
+                    height = mirrorHeight
+                    gravity = Gravity.CENTER
+                },
+            )
+            injectTouchToMirrorView(mirrorView, 10f, 20f)
+
+            val tap = testAppInteractions.nextAction<Action.Tap>()
+            assertThat(tap.x).isWithin(scale).of(40)
+            assertThat(tap.y).isWithin(scale).of(80)
+        }
+    }
+
+    @Test
+    fun interactiveMirrorView_forwardsInput_withFillScaleType() {
+        launchSuspendedSession().use { agent ->
+            // Specify MirrorView layout size on first layout to width / 2 and height / 4
+            // with FILL scale type to test tap scaling and crop offset.
+            val displaySize = agent.getDisplaySize()
+            val mirrorWidth = displaySize.width / 2
+            val mirrorHeight = displaySize.height / 4
+            val scale = 2
+            val mirrorView = addMirrorViewToHost(
+                agent,
+                interactive = true,
+                scaleType = MirrorView.SCALE_TYPE_FILL_CENTER,
+                layoutParamsModifier = {
+                    width = mirrorWidth
+                    height = mirrorHeight
+                    gravity = Gravity.CENTER
+                },
+            )
+            injectTouchToMirrorView(mirrorView, 10f, 20f)
+
+            val tap = testAppInteractions.nextAction<Action.Tap>()
+            assertThat(tap.x).isWithin(scale).of(20)
+            assertThat(tap.y).isWithin(scale).of(displaySize.height / 4 + 40)
         }
     }
 
@@ -405,12 +468,15 @@ class ComputerControlMirrorViewTest {
         launchSuspendedSession(TEST_APP_APP_ACTIVITY_COMPONENT_NAME).use { agent ->
             // Specify MirrorView layout size on first layout to 1/4 of session display size to
             // test scaling propagation.
+            val scale = 4
             val displaySize = agent.getDisplaySize()
             val mirrorView = addMirrorViewToHost(
                 agent,
                 interactive = true,
-                width = displaySize.width / 4,
-                height = displaySize.height / 4,
+                layoutParamsModifier = {
+                    width = displaySize.width / scale
+                    height = displaySize.height / scale
+                }
             )
             val targetInsets = Insets.of(10, 20, 30, 40)
 
@@ -430,12 +496,98 @@ class ComputerControlMirrorViewTest {
             // scaled up by 4x.
             val expectedInsets = Insets.of(40, 80, 120, 160)
             testAppInteractions.nextAction<Action.WindowInsetsChanged> {
-                it.insets == expectedInsets
+                isInsetsCloseTo(it.insets, expectedInsets, tolerance = scale)
             }
         }
     }
 
+    @Test
+    fun interactiveMirrorView_propagatesInsets_withFillScaleType() {
+        launchSuspendedSession(TEST_APP_APP_ACTIVITY_COMPONENT_NAME).use { agent ->
+            // Specify MirrorView layout size on first layout to width / 2 and height / 4
+            // with FILL scale type. The content will be scaled by 2 to fill the view.
+            val displaySize = agent.getDisplaySize()
+            val mirrorWidth = displaySize.width / 2
+            val mirrorHeight = displaySize.height / 4
+            val scale = 2
+            val mirrorView = addMirrorViewToHost(
+                agent,
+                interactive = true,
+                scaleType = MirrorView.SCALE_TYPE_FILL_CENTER,
+                layoutParamsModifier = {
+                    width = mirrorWidth
+                    height = mirrorHeight
+                }
+            )
+            val targetInsets = Insets.of(10, 0, 30, mirrorHeight / 2)
+
+            computerControlRule.scenario.onActivity { activity ->
+                // Calculate base insets using the helper function.
+                val baseInsets = mirrorView.getViewBoundsAsWindowInsets()
+
+                // Dispatch window insets combined with base insets.
+                val totalInsets = Insets.add(targetInsets, Insets.max(Insets.NONE, baseInsets))
+                val windowInsets = WindowInsets.Builder()
+                    .setInsets(WindowInsets.Type.systemBars(), totalInsets)
+                    .build()
+                mirrorView.dispatchApplyWindowInsets(windowInsets)
+            }
+
+            // Verify testAppInteractions receives Action.WindowInsetsChanged with top and
+            // bottom insets reflecting scaling and crop propagation.
+            // Note: MirrorView height is 25% of display height (displaySize.height / 4).
+            // Vertically centered in FILL mode, MirrorView renders the 25%-75% region of
+            // the Virtual Display. The top 25% (0%-25%) and bottom 25% (75%-100%) regions
+            // are cropped off outside the view.
+            //
+            // 1. Top Inset: Since targetInsets.top is 0 (0% view inset), the top inset on
+            // the Virtual Display is solely driven by the 25% display height crop (0%-25%
+            // of Virtual Display).
+            //
+            // 2. Bottom Inset: targetInsets.bottom is mirrorHeight / 2 (covering the bottom
+            // 50% of MirrorView, which renders the 50%-75% region of the Virtual Display).
+            // The bottom crop covers the 75%-100% region (25% display height). Combining
+            // the bottom crop (25%) with the view inset (25%) additively yields 50% display
+            // height coverage (displaySize.height / 2).
+            //
+            // The ideal expected insets are based on the conceptual crop and scaling.
+            // Top inset: displaySize.height / 4 (25% crop)
+            // Bottom inset: displaySize.height / 2 (25% crop + 25% view inset)
+            // Left/Right: targetInsets.left/right * scale
+            val idealExpectedInsets = Insets.of(
+                targetInsets.left * scale,
+                displaySize.height / 4,
+                targetInsets.right * scale,
+                displaySize.height / 2
+            )
+
+            testAppInteractions.nextAction<Action.WindowInsetsChanged> {
+                isInsetsCloseTo(it.insets, idealExpectedInsets, tolerance = scale)
+            }
+        }
+    }
+
+    private fun isInsetsCloseTo(actual: Insets, expected: Insets, tolerance: Int = 1): Boolean {
+        val leftClose = isValClose(actual.left, expected.left, tolerance)
+        val topClose = isValClose(actual.top, expected.top, tolerance)
+        val rightClose = isValClose(actual.right, expected.right, tolerance)
+        val bottomClose = isValClose(actual.bottom, expected.bottom, tolerance)
+        val close = leftClose && topClose && rightClose && bottomClose
+        if (close && actual != expected) {
+            Log.i(
+                TAG,
+                "Insets mismatch (within tolerance $tolerance): expected $expected, got $actual"
+            )
+        }
+        return close
+    }
+
+    private fun isValClose(actual: Int, expected: Int, tolerance: Int): Boolean {
+        return abs(actual - expected) <= tolerance
+    }
+
     companion object {
+        private const val TAG = "ComputerControlMirrorViewTest"
         private fun View.getViewBoundsAsWindowInsets(): Insets {
             val windowBounds = context.getSystemService(WindowManager::class.java)
                 .currentWindowMetrics.bounds

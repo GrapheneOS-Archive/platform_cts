@@ -30,6 +30,7 @@ android_test {
         "ctstestrunner-axt",
         "compatibility-device-util-axt",
         "android.app.appfunctions.flags-aconfig-java",
+        "android.permission.flags-aconfig-java",
         "androidx.test.ext.junit",
     ],
 

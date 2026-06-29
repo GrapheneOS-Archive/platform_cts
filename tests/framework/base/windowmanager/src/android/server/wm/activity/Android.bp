@@ -74,6 +74,7 @@ android_test {
         "*.java",
         "*.kt",
         "lifecycle/*.java",
+        "lifecycle/*.kt",
         ":CtsVerifierMockVrListenerServiceFiles",
     ],
 }

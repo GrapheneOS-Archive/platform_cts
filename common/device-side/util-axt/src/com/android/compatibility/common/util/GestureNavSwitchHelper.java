@@ -24,6 +24,7 @@ import android.content.res.Resources;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.os.Build;
+import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.util.Log;
 import android.view.WindowInsets;
@@ -55,6 +56,11 @@ public final class GestureNavSwitchHelper {
     private static final String STATE_UNKNOWN = "STATE_UNKNOWN";
 
     private static final long OVERLAY_WAIT_TIMEOUT = 10000;
+
+    private static final String SECURE_SETTING_NAVIGATION_MODE = "navigation_mode";
+
+    private static final String NAV_BAR_MODE_3BUTTON_VALUE = "0";
+    private static final String NAV_BAR_MODE_GESTURAL_VALUE = "2";
 
     private final UiDevice mDevice;
     private final WindowManager mWindowManager;
@@ -239,7 +245,52 @@ public final class GestureNavSwitchHelper {
             Log.w(TAG, "Failed to set navigation mode", e);
             return false;
         }
-        return waitForOverlayState(navigationModePkgName, STATE_ENABLED);
+        final boolean overlayStateApplied =
+                waitForOverlayState(navigationModePkgName, STATE_ENABLED);
+        if (!overlayStateApplied) {
+            return false;
+        }
+        final String expectedSettingValue =
+                NAV_BAR_MODE_GESTURAL_OVERLAY.equals(navigationModePkgName)
+                        ? NAV_BAR_MODE_GESTURAL_VALUE
+                        : NAV_BAR_MODE_3BUTTON_VALUE;
+        boolean success = waitForNavigationModeSetting(expectedSettingValue);
+        if (!success) {
+            Log.w(TAG, "SystemUI out of sync. Attempting recovery overlay toggle...");
+            try {
+                mDevice.executeShellCommand(
+                        "cmd overlay disable --user current " + navigationModePkgName);
+                mDevice.executeShellCommand("am wait-for-broadcast-barrier");
+                mDevice.executeShellCommand(
+                        "cmd overlay enable-exclusive --category --user current "
+                                + navigationModePkgName);
+                mDevice.executeShellCommand("am wait-for-broadcast-barrier");
+                success = waitForNavigationModeSetting(expectedSettingValue);
+            } catch (IOException e) {
+                Log.e(TAG, "Recovery toggle failed", e);
+            }
+        }
+        return success;
+    }
+
+    private boolean waitForNavigationModeSetting(@NonNull String expectedValue) {
+        final long startTime = System.currentTimeMillis();
+        while (System.currentTimeMillis() - startTime < OVERLAY_WAIT_TIMEOUT) {
+            try {
+                String value =
+                        mDevice.executeShellCommand(
+                                        "settings get secure " + SECURE_SETTING_NAVIGATION_MODE)
+                                .trim();
+                if (expectedValue.equals(value)) {
+                    return true;
+                }
+            } catch (IOException e) {
+                Log.w(TAG, "Failed to get secure navigation_mode setting", e);
+            }
+            SystemClock.sleep(50);
+        }
+        Log.i(TAG, "waitForNavigationModeSetting, setting was not: " + expectedValue);
+        return false;
     }
 
     private void getCurrentInsetsSize(@NonNull Rect outSize) {
@@ -261,13 +312,26 @@ public final class GestureNavSwitchHelper {
     /** Whether three button navigation mode is enabled. */
     public boolean isThreeButtonMode() {
         return containsNavigationBar()
-                && STATE_ENABLED.equals(getStateForOverlay(NAV_BAR_MODE_3BUTTON_OVERLAY));
+                && STATE_ENABLED.equals(getStateForOverlay(NAV_BAR_MODE_3BUTTON_OVERLAY))
+                && NAV_BAR_MODE_3BUTTON_VALUE.equals(
+                        getSecureSetting(SECURE_SETTING_NAVIGATION_MODE));
     }
 
     /** Whether gesture navigation mode is enabled. */
     public boolean isGestureMode() {
         return containsNavigationBar()
-                && STATE_ENABLED.equals(getStateForOverlay(NAV_BAR_MODE_GESTURAL_OVERLAY));
+                && STATE_ENABLED.equals(getStateForOverlay(NAV_BAR_MODE_GESTURAL_OVERLAY))
+                && NAV_BAR_MODE_GESTURAL_VALUE.equals(
+                        getSecureSetting(SECURE_SETTING_NAVIGATION_MODE));
+    }
+
+    private String getSecureSetting(@NonNull String setting) {
+        try {
+            return mDevice.executeShellCommand("settings get secure " + setting).trim();
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to get secure setting: " + setting, e);
+            return "";
+        }
     }
 
     /**
@@ -286,6 +350,7 @@ public final class GestureNavSwitchHelper {
             if (expectedState.equals(getStateForOverlay(overlayPackage))) {
                 return true;
             }
+            SystemClock.sleep(50);
         }
 
         Log.i(TAG, "waitForOverlayState, overlayPackage: " + overlayPackage + " state was not: "

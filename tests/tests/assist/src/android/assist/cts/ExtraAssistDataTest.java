@@ -41,6 +41,8 @@ import android.util.ArraySet;
 import android.util.Log;
 
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.SystemUtil;
+import android.permission.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -185,14 +187,24 @@ public class ExtraAssistDataTest extends AssistTestBase {
         final AutoResetLatch latch = startSession();
         waitForContext(latch);
 
-        AppFunctionActivityId registeredActivityIdByAppFunction =
-                getRegisteredAppFunctionActivityId(
-                        new AppFunctionName("android.assist.testapp", "stubAppFunction"));
-        assertThat(mAppFunctionActivityId).isEqualTo(registeredActivityIdByAppFunction);
-        AppFunctionName registeredAppFunctionByActivityId =
-                getAppFunctionForActivityId(mAppFunctionActivityId);
-        assertThat(registeredAppFunctionByActivityId)
-                .isEqualTo(new AppFunctionName("android.assist.testapp", "stubAppFunction"));
+        if (Flags.allowlistV2ChangesEnabled()) {
+            SystemUtil.runShellCommand(
+                    "cmd app_function set-temporary-caller " + mContext.getPackageName());
+        }
+        try {
+            AppFunctionActivityId registeredActivityIdByAppFunction =
+                    getRegisteredAppFunctionActivityId(
+                            new AppFunctionName("android.assist.testapp", "stubAppFunction"));
+            assertThat(mAppFunctionActivityId).isEqualTo(registeredActivityIdByAppFunction);
+            AppFunctionName registeredAppFunctionByActivityId =
+                    getAppFunctionForActivityId(mAppFunctionActivityId);
+            assertThat(registeredAppFunctionByActivityId)
+                    .isEqualTo(new AppFunctionName("android.assist.testapp", "stubAppFunction"));
+        } finally {
+            if (Flags.allowlistV2ChangesEnabled()) {
+                SystemUtil.runShellCommand("cmd app_function clear-temporary-caller");
+            }
+        }
     }
 
     /** Returns the {@link AppFunctionActivityId} registered for the {@link AppFunctionName}. */

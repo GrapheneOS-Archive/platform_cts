@@ -41,6 +41,14 @@ public final class LifecycleConstants {
     public static final String ON_TOP_POSITION_GAINED = "ON_TOP_POSITION_GAINED";
     public static final String ON_TOP_POSITION_LOST = "ON_TOP_POSITION_LOST";
     public static final String ON_USER_LEAVE_HINT = "ON_USER_LEAVE_HINT";
+    public static final String ON_CREATE_PERSISTABLE = "ON_CREATE_PERSISTABLE";
+    public static final String ON_CREATE_PERSISTABLE_WITH_DATA = "ON_CREATE_PERSISTABLE_WITH_DATA";
+    public static final String ON_SAVE_INSTANCE_STATE_PERSISTABLE =
+            "ON_SAVE_INSTANCE_STATE_PERSISTABLE";
+    public static final String ON_RESTORE_INSTANCE_STATE_PERSISTABLE_WITH_DATA =
+            "ON_RESTORE_INSTANCE_STATE_PERSISTABLE_WITH_DATA";
+    public static final String ON_POST_CREATE_PERSISTABLE_WITH_DATA =
+            "ON_POST_CREATE_PERSISTABLE_WITH_DATA";
 
     /**
      * Activity launch time is evaluated. It is expected to be less than 5 seconds. Otherwise, it's

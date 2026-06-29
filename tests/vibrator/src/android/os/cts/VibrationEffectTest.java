@@ -545,6 +545,38 @@ public class VibrationEffectTest {
     }
 
     @Test
+    @RequiresFlagsEnabled({FLAG_COMPOSITION_API, FLAG_NORMALIZED_PWLE_EFFECTS})
+    @ApiTest(apis = {"android.os.VibrationEffect.Envelope#create"})
+    public void testEnvelopeCreateWithBasicEnvelopeBuilder() {
+        VibrationEffect.Envelope envelope = VibrationEffect.Envelope.create(
+                new VibrationEffect.BasicEnvelopeBuilder()
+                        .addControlPoint(
+                                /*intensity=*/ 0.2f, /*sharpness=*/ 0.2f, /*durationMillis=*/ 20)
+                        .addControlPoint(
+                                /*intensity=*/ 0.5f, /*sharpness=*/ 0.5f, /*durationMillis=*/ 100)
+                        .addControlPoint(
+                                /*intensity=*/ 0.0f, /*sharpness=*/ 0.2f, /*durationMillis=*/ 50));
+        VibrationEffect effect = new VibrationEffect.Builder()
+                .addEnvelope(100, envelope)
+                .build();
+
+        assertThat(effect).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) effect;
+        assertThat(composed.getSegments()).hasSize(3);
+        assertThat(composed.getSegments().get(0).getStartTimeMillis()).isEqualTo(100);
+        assertThat(composed.getSegments().get(1).getStartTimeMillis()).isEqualTo(-1);
+        assertThat(composed.getSegments().get(2).getStartTimeMillis()).isEqualTo(-1);
+
+        assertArrayEquals(new long[]{20, 100, 50}, getTimings(effect));
+        assertIntensity(0.0f, 0.2f, effect, 0);
+        assertIntensity(0.2f, 0.5f, effect, 1);
+        assertIntensity(0.5f, 0.0f, effect, 2);
+        assertSharpness(0.2f, 0.2f, effect, 0);
+        assertSharpness(0.2f, 0.5f, effect, 1);
+        assertSharpness(0.5f, 0.2f, effect, 2);
+    }
+
+    @Test
     @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
     @ApiTest(apis = {"android.os.VibrationEffect.Builder#addEvents",
             "android.os.VibrationEffect.Builder#build"})

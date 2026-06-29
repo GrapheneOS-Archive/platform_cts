@@ -21,8 +21,11 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.fail;
 
 import android.content.ComponentName;
+import android.content.pm.PackageManager;
 import android.platform.test.annotations.AppModeFull;
 import android.util.Log;
+
+import com.android.bedstead.harrier.annotations.RequireFeature;
 
 import androidx.annotation.Nullable;
 import androidx.test.uiautomator.By;
@@ -54,6 +57,7 @@ import java.util.regex.Pattern;
 @RunWith(BedsteadJUnit4.class)
 @AppModeFull
 @RequireRunOnSystemUser
+@RequireFeature(PackageManager.FEATURE_DEVICE_ADMIN)
 @EnsureHasNoDeviceOwner
 @EnsureHasNoAccounts(onUser = UserType.ANY)
 public class UninstallDeviceAdminAppTest extends UninstallationTestBase {

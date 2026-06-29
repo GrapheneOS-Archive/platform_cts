@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<hapticPattern version="2.0">
+    <hapticEffect>
+        <event startTimeMillis="0">
+            <basicEnvelope initialSharpness="0.5">
+                <controlPoint intensity="0.8" sharpness="0.6" durationMillis="120" />
+                <controlPoint intensity="0.4" sharpness="0.5" durationMillis="100" />
+                <controlPoint intensity="0.0" sharpness="0.4" durationMillis="30" />
+            </basicEnvelope>
+        </event>
+    </hapticEffect>
+</hapticPattern>
