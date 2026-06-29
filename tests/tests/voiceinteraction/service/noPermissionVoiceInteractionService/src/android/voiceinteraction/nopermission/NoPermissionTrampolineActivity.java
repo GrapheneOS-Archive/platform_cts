@@ -42,6 +42,7 @@ public class NoPermissionTrampolineActivity extends Activity {
         // Ensure that when the activity is reused, it always uses the latest intent extras
         // provided by the test suite for consistent test results across iterations.
         setIntent(intent);
+        startInteractionService();
     }
 
     @Override

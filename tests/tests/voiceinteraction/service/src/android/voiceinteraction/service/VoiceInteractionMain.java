@@ -43,6 +43,7 @@ public class VoiceInteractionMain extends Activity {
         // Ensure that when the activity is reused (e.g., across multiple test iterations),
         // it always uses the latest intent extras provided by the test suite.
         setIntent(intent);
+        startInteractionService();
     }
 
     @Override
