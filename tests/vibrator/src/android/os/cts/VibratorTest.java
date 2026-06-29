@@ -62,6 +62,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -523,19 +524,16 @@ public class VibratorTest {
     @Test
     @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
     public void testVibratorPresetDuration() {
-        int[] primitiveDurations = mVibrator.getPrimitiveDurations(PRESET_EFFECTS);
         for (int i = 0; i < PRESET_EFFECTS.length; i++) {
-            int duration = mVibrator.getPresetDuration(PRESET_EFFECTS[i]);
-            assertThat(duration).isEqualTo(primitiveDurations[i]);
-
             if (mVibrator.isPresetSupported(PRESET_EFFECTS[i])) {
+                Duration duration = mVibrator.getPresetDuration(PRESET_EFFECTS[i]);
                 assertWithMessage(
-                        "Expected duration > 0 for supported preset %s", PRESET_EFFECTS[i])
-                        .that(duration).isGreaterThan(0);
+                        "Expected positive duration for supported preset %s", PRESET_EFFECTS[i])
+                        .that(duration.toMillis()).isGreaterThan(0);
             } else {
-                assertWithMessage(
-                        "Expected duration == 0 for unsupported preset %s", PRESET_EFFECTS[i])
-                        .that(duration).isEqualTo(0);
+                final int preset = PRESET_EFFECTS[i];
+                assertThrows(IllegalArgumentException.class,
+                        () -> mVibrator.getPresetDuration(preset));
             }
         }
     }
