@@ -26,7 +26,6 @@ import static org.junit.Assert.fail;
 
 import android.Manifest;
 import android.accessibilityservice.AccessibilityService;
-import android.app.Flags;
 import android.app.StatusBarManager;
 import android.app.StatusBarManager.DisableInfo;
 import android.app.UiAutomation;
@@ -323,7 +322,6 @@ public class StatusBarManagerTest {
         assertThrows(IllegalArgumentException.class, () -> mStatusBarManager.getIcon(SLOT_MUTE));
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_STATUSBAR_API_SHOW_POWER_MENU)
     @ApiTest(apis = {"android.app.StatusBarManager#showPowerMenu"})
     @EnsureDoesNotHavePermission(Manifest.permission.SHOW_POWER_MENU)
     @RequireNotAutomotive(reason = "Power menu is not supported on automotive devices")
@@ -348,7 +346,6 @@ public class StatusBarManagerTest {
 
     @ApiTest(apis = {"android.app.StatusBarManager#showPowerMenu"})
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_STATUSBAR_API_SHOW_POWER_MENU)
     @RequireNotAutomotive(reason = "Power menu is not supported on automotive devices")
     public void testShowPowerMenu_hasPermissionPrivileged_succeeds() throws Exception {
         CountDownLatch latch = new CountDownLatch(1);
@@ -377,7 +374,6 @@ public class StatusBarManagerTest {
 
     @ApiTest(apis = {"android.app.StatusBarManager#showPowerMenu"})
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_STATUSBAR_API_SHOW_POWER_MENU)
     @RequireNotAutomotive(reason = "Power menu is not supported on automotive devices")
     public void testShowPowerMenu_hasPermissionRole_succeeds() throws Exception {
         CountDownLatch latch = new CountDownLatch(1);

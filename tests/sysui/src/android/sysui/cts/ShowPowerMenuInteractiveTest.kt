@@ -20,9 +20,6 @@ import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.StatusBarManager
 import android.os.OutcomeReceiver
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.harrier.DeviceState
@@ -59,10 +56,6 @@ class ShowPowerMenuInteractiveTest {
         }
     }
 
-    @get:Rule
-    val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_STATUSBAR_API_SHOW_POWER_MENU)
     @Test
     @Interactive
     @EnsureHasPermission(Manifest.permission.SHOW_POWER_MENU)
@@ -82,7 +75,6 @@ class ShowPowerMenuInteractiveTest {
         assertTrue(Step.execute(IsPowerMenuVisible::class.java))
     }
 
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_STATUSBAR_API_SHOW_POWER_MENU)
     @Test
     @Interactive
     @EnsureHasPermission(Manifest.permission.SHOW_POWER_MENU)
@@ -108,7 +100,6 @@ class ShowPowerMenuInteractiveTest {
         assertTrue(Step.execute(IsPowerMenuVisible::class.java))
     }
 
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_STATUSBAR_API_SHOW_POWER_MENU)
     @Test
     @Interactive
     @EnsureHasPermission(Manifest.permission.SHOW_POWER_MENU)
