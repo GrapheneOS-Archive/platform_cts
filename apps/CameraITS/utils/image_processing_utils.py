@@ -101,6 +101,7 @@ COLOR_SPACE_DISPLAY_P3 = 'DISPLAY_P3'
 
 WIDE_GAMUT_PIXELS_THRESHOLD = 0.01
 
+
 def plot_lsc_maps(lsc_maps, plot_name, test_name_with_log_path):
   """Plot the lens shading correction maps.
 
@@ -692,13 +693,13 @@ def decompress_ultrahdr_image(ultrahdr_image_path, rgb_hdr_out_path):
   if ORIENTATION_TAG_ID in exif_data:
     # Get the existing rotation value
     rotation_value = exif_data[ORIENTATION_TAG_ID]
-    logging.debug(f'Found existing rotation value: {rotation_value}')
+    logging.debug('Found existing rotation value: %s', rotation_value)
   else:
     # Default to 1 (Normal) if the tag is not found
     rotation_value = 1
     exif_data[ORIENTATION_TAG_ID] = rotation_value
-    logging.debug('Orientation tag not found. '
-                  f'Defaulting to rotation value: {rotation_value}')
+    logging.debug('Orientation tag not found. Defaulting to rotation value: %s',
+                  rotation_value)
 
   img.save(rgb_hdr_out_path, exif=exif_data)
 
@@ -1987,43 +1988,42 @@ def get_slanted_edge_patch(img, img_path, suffix, patch_margin):
 
 
 def image_wide_gamut_percentile(wide_img, color_space):
-    """Check the percentile of wide gamut pixels within a DISPLAY_P3 or SRGB image.
+  """Check the percentile of wide gamut pixels within a DISPLAY_P3 or SRGB image.
 
-      Given an image that should have a wider gamut than SRGB, checks all
-      pixel values to see if any reside outside the SRGB gamut. This is done by
-      converting to CIE xy chromaticities using a Bradford chromatic adaptation for
-      consistency with ICC profiles.
+  Given an image that should have a wider gamut than SRGB, checks all
+  pixel values to see if any reside outside the SRGB gamut. This is done by
+  converting to CIE xy chromaticities using a Bradford chromatic adaptation for
+  consistency with ICC profiles.
 
-      Args:
-        wide_img: The PIL.Image in the DISPLAY_P3 or SRGB color space.
-        color_space: The color space of the image.
+  Args:
+    wide_img: The PIL.Image in the DISPLAY_P3 or SRGB color space.
+    color_space: The color space of the image.
 
-      Returns:
-        True if the gamut percentile of wide_img is greater than that of SRGB.
-        False otherwise.
-    """
-    wide_arr = numpy.array(wide_img)
-    linear_arr = srgb_eotf(wide_arr / float(numpy.iinfo(numpy.uint8).max))
-    if color_space == COLOR_SPACE_SRGB:
-        xyz_D50_arr = numpy.matmul(linear_arr, SRGB_TO_XYZ)
-    elif color_space == COLOR_SPACE_DISPLAY_P3:
-        xyz_D50_arr = numpy.matmul(linear_arr, P3_TO_XYZ)
-    xy_arr = ciexyz_to_xy(xyz_D50_arr)
+  Returns:
+    float; percentile of wide gamut pixels within the image.
+  """
+  wide_arr = numpy.array(wide_img)
+  linear_arr = srgb_eotf(wide_arr / float(numpy.iinfo(numpy.uint8).max))
+  if color_space == COLOR_SPACE_SRGB:
+    xyz_d50_arr = numpy.matmul(linear_arr, SRGB_TO_XYZ)
+  elif color_space == COLOR_SPACE_DISPLAY_P3:
+    xyz_d50_arr = numpy.matmul(linear_arr, P3_TO_XYZ)
+  xy_arr = ciexyz_to_xy(xyz_d50_arr)
 
-    flat_xy = xy_arr.reshape(-1, 2)
-    out_of_gamut_count = 0
-    total_pixels = flat_xy.shape[0]
-    for i, (px, py) in enumerate(flat_xy):
-        # Ignore Black/Dark Pixels.
-        if px == 0 and py == 0:
-            continue
-        if not point_in_triangle(EXPECTED_RX_SRGB, EXPECTED_RY_SRGB,
-                                 EXPECTED_GX_SRGB, EXPECTED_GY_SRGB,
-                                 EXPECTED_BX_SRGB, EXPECTED_BY_SRGB,
-                                 px, py,
-                                 COLORSPACE_TRIANGLE_AREA_TOL):
-            out_of_gamut_count += 1
-    percentile = out_of_gamut_count / total_pixels
-    logging.debug(f'The percentile of pixels out of sRGB range: {percentile}')
-    return percentile
+  flat_xy = xy_arr.reshape(-1, 2)
+  out_of_gamut_count = 0
+  total_pixels = flat_xy.shape[0]
+  for px, py in flat_xy:
+    # Ignore Black/Dark Pixels.
+    if px == 0 and py == 0:
+      continue
+    if not point_in_triangle(EXPECTED_RX_SRGB, EXPECTED_RY_SRGB,
+                             EXPECTED_GX_SRGB, EXPECTED_GY_SRGB,
+                             EXPECTED_BX_SRGB, EXPECTED_BY_SRGB,
+                             px, py,
+                             COLORSPACE_TRIANGLE_AREA_TOL):
+      out_of_gamut_count += 1
+  percentile = out_of_gamut_count / total_pixels
+  logging.debug('The percentile of pixels out of sRGB range: %.2f', percentile)
+  return percentile
 
