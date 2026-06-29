@@ -30,7 +30,9 @@ import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils.assertFunctionEnabledState
+import android.app.appfunctions.testutils.AppFunctionUtils.clearInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.executeAppFunction
+import android.app.appfunctions.testutils.AppFunctionUtils.setInteractionAllowlist
 import android.app.appfunctions.testutils.ConcatStrings
 import android.app.appfunctions.testutils.ConcatStrings.Companion.ACTIVITY_CONCAT_STRINGS_FUNCTION_ID
 import android.app.appfunctions.testutils.ConcatStrings.Companion.CONCAT_STRINGS_FUNCTION_ID
@@ -96,6 +98,11 @@ class AppFunctionActivityScopedRegistrationTest {
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
         )
 
+        setInteractionAllowlist(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        )
+
         assertFunctionEnabledState(
             CtsApp.PACKAGE_NAME,
             ACTIVITY_CONCAT_STRINGS_FUNCTION_ID,
@@ -114,6 +121,7 @@ class AppFunctionActivityScopedRegistrationTest {
 
     @After
     fun tearDown() {
+        clearInteractionAllowlist()
         TestApis.activities().clearAllActivities()
     }
 
