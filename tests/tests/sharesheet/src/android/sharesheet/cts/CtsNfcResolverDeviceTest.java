@@ -44,10 +44,15 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 import com.android.compatibility.common.util.UserHelper;
 
+import com.android.bedstead.nene.TestApis;
+
 import org.junit.Before;
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -64,15 +69,15 @@ import java.util.stream.Collectors;
  * CTS tests for the NFC-customized resolver.
  */
 @RequiresFlagsEnabled(Flags.FLAG_ENABLE_NFC_MAINLINE)
+@EnsureHasPermission(value = {START_ACTIVITIES_FROM_BACKGROUND, SHOW_CUSTOMIZED_RESOLVER})
 @RunWith(AndroidJUnit4.class)
 public class CtsNfcResolverDeviceTest {
-    @Rule
+    @Rule(order = 0)
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    @Rule
-    public AdoptShellPermissionsRule mAdoptShellPermissionsRule = new AdoptShellPermissionsRule(
-            InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-            START_ACTIVITIES_FROM_BACKGROUND, SHOW_CUSTOMIZED_RESOLVER);
+    @ClassRule
+    @Rule(order = 1)
+    public static final DeviceState sDeviceState = new DeviceState();
 
     public static final String TAG = CtsNfcResolverDeviceTest.class.getSimpleName();
 
@@ -200,7 +205,7 @@ public class CtsNfcResolverDeviceTest {
             Intent resolverIntent = createNfcResolverIntent(
                     sendIntent, title, newTargets);
             resolverIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            mContext.startActivity(resolverIntent);
+            TestApis.activities().startActivity(resolverIntent);
 
             waitAndAssertPkgVisible(mSharesheetPkg);
             mSharesheet =
@@ -260,7 +265,7 @@ public class CtsNfcResolverDeviceTest {
             Intent resolverIntent = createNfcResolverIntent(
                     sendIntent, title, newTargets);
             resolverIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            mContext.startActivity(resolverIntent);
+            TestApis.activities().startActivity(resolverIntent);
 
             waitAndAssertPkgVisible(mSharesheetPkg);
             mSharesheet =
