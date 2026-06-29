@@ -566,9 +566,9 @@ public class RemoteViewsTest {
         final RemoteViews unparceled = recreateRemoteViews(remoteViews);
 
         assertNotNull(unparceled.getDrawInstructions());
-        final List<byte[]> originalBytes = drawInstructions.getInstructionsBytes();
+        final List<byte[]> originalBytes = drawInstructions.getDrawInstructionsBytes();
         final List<byte[]> unparceledBytes =
-                unparceled.getDrawInstructions().getInstructionsBytes();
+                unparceled.getDrawInstructions().getDrawInstructionsBytes();
         assertEquals(originalBytes.size(), unparceledBytes.size());
         for (int i = 0; i < originalBytes.size(); i++) {
             assertArrayEquals(originalBytes.get(i), unparceledBytes.get(i));
