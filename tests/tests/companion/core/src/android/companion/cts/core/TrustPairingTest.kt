@@ -20,7 +20,9 @@ import android.Manifest.permission.MANAGE_COMPANION_DEVICES
 import android.Manifest.permission.USE_COMPANION_TRANSPORTS
 import android.annotation.CallSuper
 import android.companion.CompanionDeviceManager
+import android.companion.CompanionDeviceManager.ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED
 import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_TRUST_PAIRING
+import android.companion.CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION
 import android.companion.Flags
 import android.companion.cts.common.CdmMessage
 import android.companion.cts.common.MAC_ADDRESS_A
@@ -83,7 +85,7 @@ class TrustPairingTest : CoreTestBase() {
         }
 
         assertEquals(
-            CompanionDeviceManager.TRUST_PAIRING_TRANSPORT_NOT_ATTACHED,
+            ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED,
             callback.errorCode,
         )
     }
@@ -99,7 +101,7 @@ class TrustPairingTest : CoreTestBase() {
         val callback = RecordingTrustPairingCallback()
 
         withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
-            cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION), context.mainExecutor, callback)
+            cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION), context.mainExecutor, callback)
         }
 
         // 1. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
@@ -116,6 +118,7 @@ class TrustPairingTest : CoreTestBase() {
         context.startIntentSender(callback.pendingIntentSender!!, null, 0, 0, 0)
 
         // 3. Simulate User Clicking "Allow" on the Initiator confirmation dialog
+        confirmationUi.scrollToBottom()
         confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
 
         // 4. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with ACK flag (0x02)
@@ -130,10 +133,10 @@ class TrustPairingTest : CoreTestBase() {
 
         // 6. Verify association becomes trusted and callback.onDeviceTrusted is fired
         assertTrue(waitFor { cdm.myAssociations[0].isTrusted })
-        assertNotNull(callback.trustedAssociation)
+        assertTrue(waitFor { callback.trustedAssociation != null })
         assertNotNull(cdm.myAssociations[0].trustTypes)
         assertEquals(1, cdm.myAssociations[0].trustTypes!!.size)
-        assertEquals(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION, cdm.myAssociations[0].trustTypes!![0])
+        assertEquals(TRUST_TYPE_SCREEN_AUTOMATION, cdm.myAssociations[0].trustTypes!![0])
     }
 
     @Test
@@ -152,6 +155,7 @@ class TrustPairingTest : CoreTestBase() {
         PrimaryCompanionService.waitToTrustPairingResponsePending(expectedAssociationId = associationId)
 
         // 3. Simulate User Clicking "Allow" on the Responder confirmation dialog
+        confirmationUi.scrollToBottom()
         confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
 
         // 4. Verify responder sends out MESSAGE_REQUEST_TRUST_PAIRING with ACK flag (0x02)
@@ -169,7 +173,7 @@ class TrustPairingTest : CoreTestBase() {
         PrimaryCompanionService.waitToDeviceTrusted(expectedAssociationId = associationId)
         assertNotNull(cdm.myAssociations[0].trustTypes)
         assertEquals(1, cdm.myAssociations[0].trustTypes!!.size)
-        assertEquals(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION, cdm.myAssociations[0].trustTypes!![0])
+        assertEquals(TRUST_TYPE_SCREEN_AUTOMATION, cdm.myAssociations[0].trustTypes!![0])
     }
 }
 

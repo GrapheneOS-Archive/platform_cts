@@ -19,6 +19,7 @@ package android.companion.cts.core
 import android.Manifest.permission.MANAGE_COMPANION_DEVICES
 import android.Manifest.permission.USE_COMPANION_TRANSPORTS
 import android.companion.CompanionDeviceManager
+import android.companion.CompanionDeviceManager.ERROR_TRUST_RESUMPTION_FAILED
 import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_TRUST_PAIRING
 import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_TRUST_RESUMPTION
 import android.companion.Flags
@@ -26,6 +27,7 @@ import android.companion.cts.common.CdmMessage
 import android.companion.cts.common.MAC_ADDRESS_A
 import android.companion.cts.common.MessageDemuxer
 import android.companion.cts.common.MessageFeeder
+import android.companion.cts.common.PrimaryCompanionService
 import android.companion.cts.common.waitFor
 import android.companion.cts.uicommon.CompanionDeviceManagerUi
 import android.platform.test.annotations.AppModeFull
@@ -129,5 +131,64 @@ class TrustResumptionTest : CoreTestBase() {
         val resumeMessage = outputResume.getNextMessage(MESSAGE_REQUEST_TRUST_RESUMPTION)
         assertNotNull(resumeMessage)
         assertEquals(32, resumeMessage!!.payload.size)
+    }
+
+    @Test
+    fun test_trustResumption_macMismatch_invokesFailureCallback() {
+        targetApp.associate(MAC_ADDRESS_A)
+        val associationId = cdm.myAssociations[0].id
+        val input = MessageFeeder()
+        val output = MessageDemuxer {}
+        cdm.attachSystemDataTransport(associationId, input, output)
+
+        val callback = RecordingTrustPairingCallback()
+
+        withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
+            cdm.requestDeviceTrustPairing(
+                associationId,
+                null,
+                intArrayOf(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION),
+                context.mainExecutor,
+                callback
+            )
+        }
+
+        // Complete Trust Pairing handshake
+        val initMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
+        assertNotNull(initMessage)
+        input.feedMessage(initMessage!!.success())
+
+        assertTrue(waitFor { callback.pendingIntentSender != null })
+        context.startIntentSender(callback.pendingIntentSender!!, null, 0, 0, 0)
+        confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
+
+        val ackMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
+        assertNotNull(ackMessage)
+        input.feedMessage(ackMessage!!.success())
+
+        val remoteAck = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x02))
+        input.feedMessage(remoteAck)
+
+        assertTrue(waitFor { cdm.myAssociations[0].isTrusted })
+
+        // Re-attach transport to trigger resumption
+        cdm.detachSystemDataTransport(associationId)
+        val inputResume = MessageFeeder()
+        val outputResume = MessageDemuxer {}
+        withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
+            cdm.attachSystemDataTransport(associationId, inputResume, outputResume)
+        }
+
+        val resumeMessage = outputResume.getNextMessage(MESSAGE_REQUEST_TRUST_RESUMPTION)
+        assertNotNull(resumeMessage)
+
+        // Feed back an invalid resumption response (e.g. 32 zeros) to force MAC verification mismatch
+        val invalidToken = CdmMessage(MESSAGE_REQUEST_TRUST_RESUMPTION, 1, ByteArray(32) { 0 })
+        inputResume.feedMessage(invalidToken)
+
+        PrimaryCompanionService.waitToDeviceTrustFailure(
+            associationId,
+            ERROR_TRUST_RESUMPTION_FAILED
+        )
     }
 }
