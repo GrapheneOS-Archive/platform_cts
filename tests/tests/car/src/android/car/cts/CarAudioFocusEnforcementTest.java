@@ -327,15 +327,19 @@ public final class CarAudioFocusEnforcementTest extends AbstractCarTestCase {
             implements EnforceableAudioFocusCallback {
 
         private final List<EnforcedAudioFocusInfo> mEnforcedAudioFocusInfos = new ArrayList<>();
-        CountDownLatch mEnforcementLatch = new CountDownLatch(1);
+        private CountDownLatch mEnforcementLatch = new CountDownLatch(1);
 
         @Override
-        public void onEnforcedAudioFocusChanged(@NonNull List<EnforcedAudioFocusInfo> infos) {
-            mEnforcedAudioFocusInfos.addAll(infos);
+        public synchronized void onEnforcedAudioFocusChanged(
+                @NonNull List<EnforcedAudioFocusInfo> infos) {
+            mEnforcedAudioFocusInfos.addAll(
+                infos.stream()
+                    .filter(info -> info.getUid() == Process.myUid())
+                    .toList());
             mEnforcementLatch.countDown();
         }
 
-        List<EnforcedAudioFocusInfo> getEnforcedInfos() {
+        synchronized List<EnforcedAudioFocusInfo> getEnforcedInfos() {
             return new ArrayList<>(mEnforcedAudioFocusInfos);
         }
 
