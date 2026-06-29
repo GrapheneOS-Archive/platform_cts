@@ -361,6 +361,10 @@ public class ConcurrencyTest extends WifiJUnit4TestBase {
         if (sWasWifiEnabled) {
             enableWifi();
         }
+        if (sWifiP2pChannel != null) {
+            sWifiP2pChannel.close();
+            sWifiP2pChannel = null;
+        }
     }
 
 
