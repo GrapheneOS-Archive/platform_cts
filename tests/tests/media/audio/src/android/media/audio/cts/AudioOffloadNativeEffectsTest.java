@@ -43,6 +43,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.MediaUtils;
+import com.android.compatibility.common.util.PropertyUtil;
 
 import org.junit.After;
 import org.junit.Before;
@@ -56,6 +57,7 @@ public class AudioOffloadNativeEffectsTest {
     private static final String TAG = "AudioOffloadNativeEffectsTest";
 
     private static final int STATUS_OK = 0;
+    private static final int AAUDIO_ERROR_DISCONNECTED = -899;
     private static final int AAUDIO_POLICY_ALWAYS = 3;
     private static final float AUDIOTRACK_DEFAULT_FREQUENCY_HZ = 910.0f;
     private static final float AUDIOTRACK_TEST_FREQUENCY_HZ = 100.0f;
@@ -161,6 +163,10 @@ public class AudioOffloadNativeEffectsTest {
         return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUDIO_OUTPUT);
     }
 
+    private static boolean isAndroid17OrEarlier() {
+        return PropertyUtil.getFirstApiLevel() <= Build.VERSION_CODES.CINNAMON_BUN;
+    }
+
     private int findSupportedPcmOffloadFormat() {
         // Define formats in order of preference.
         final int[] formatsToCheck = {
@@ -231,14 +237,27 @@ public class AudioOffloadNativeEffectsTest {
     }
 
     private int playAndGetRms(float testFrequencyHz) throws InterruptedException {
+        return playAndGetRms(testFrequencyHz, false /* skipOnOffloadDisconnect */);
+    }
+
+    private int playAndGetRms(float testFrequencyHz, boolean skipOnOffloadDisconnect)
+            throws InterruptedException {
         assertNotNull("Visualizer must be initialized first", mVisualizer);
         assertEquals(Visualizer.SUCCESS, mVisualizer.setEnabled(false)); // Reset measurement
         assertEquals(Visualizer.SUCCESS, mVisualizer.setEnabled(true));
 
-        assertEquals(
-                "Native playback failed",
-                STATUS_OK,
-                nativePlayAndSignalEnd(mStreamHandle, testFrequencyHz));
+        final int status = nativePlayAndSignalEnd(mStreamHandle, testFrequencyHz);
+        if (skipOnOffloadDisconnect && isAndroid17OrEarlier()) {
+            // Some Android 17 launch devices can create and enable the DynamicsProcessing effect,
+            // but cannot keep it on the MMAP/offload playback path. The platform may reroute
+            // playback to a non-offload path, which invalidates these offload-specific DPE checks
+            // and AAudio reports as DISCONNECTED. Treat only that signal as unsupported and skip;
+            // other native playback errors should still fail. See b/527071027.
+            assumeTrue(
+                    "Skipping test, DynamicsProcessing is not supported on offloaded playback path",
+                    status != AAUDIO_ERROR_DISCONNECTED);
+        }
+        assertEquals("Native playback failed", STATUS_OK, status);
         SystemClock.sleep(PLAYBACK_COMPLETION_DELAY_MS);
 
         Visualizer.MeasurementPeakRms measurement = new Visualizer.MeasurementPeakRms();
@@ -338,7 +357,8 @@ public class AudioOffloadNativeEffectsTest {
                 mDynamicsProcessing.setPostEqBandAllChannelsTo(testBandIndex, bandConfig);
             }
 
-            final int currRmsMb = playAndGetRms(AUDIOTRACK_TEST_FREQUENCY_HZ);
+            final int currRmsMb = playAndGetRms(AUDIOTRACK_TEST_FREQUENCY_HZ,
+                    true /* skipOnOffloadDisconnect */);
             assumeTrue(
                     "Curr Rms ( "
                             + currRmsMb
@@ -444,7 +464,8 @@ public class AudioOffloadNativeEffectsTest {
         for (float gainDb : DP_TEST_GAINS_DB) {
             mDynamicsProcessing.setInputGainAllChannelsTo(gainDb);
 
-            final int currRmsMb = playAndGetRms(AUDIOTRACK_TEST_FREQUENCY_HZ);
+            final int currRmsMb = playAndGetRms(AUDIOTRACK_TEST_FREQUENCY_HZ,
+                    true /* skipOnOffloadDisconnect */);
             assumeTrue(
                     "Curr Rms ( "
                             + currRmsMb
