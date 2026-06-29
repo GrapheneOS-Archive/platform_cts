@@ -733,7 +733,6 @@ public class PrintServicesTest extends BasePrintTest {
     @Test
     @RequiresFlagsEnabled({
         Flags.FLAG_ENABLE_SETUP_ACTIVITY,
-        com.android.printspooler.flags.Flags.FLAG_UPDATED_BUTTON_LAYOUT
     })
     public void setupActivityBlocksPrinting() throws Throwable {
         ArrayList<String> trackedPrinters = new ArrayList<>();

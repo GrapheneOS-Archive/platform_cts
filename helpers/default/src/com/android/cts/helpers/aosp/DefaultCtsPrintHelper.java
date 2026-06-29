@@ -33,7 +33,6 @@ import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 
 import com.android.cts.helpers.ICtsPrintHelper;
-import com.android.printspooler.flags.Flags;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -515,26 +514,16 @@ public class DefaultCtsPrintHelper implements ICtsPrintHelper {
         try {
             mDevice.wakeUp();
 
-            // If the updated button layout is enabled, use the explicit Cancel button.
-            if (Flags.updatedButtonLayout()) {
-                UiObject2 cancelButton =
-                        mDevice.wait(
-                                Until.findObject(
-                                        By.res("com.android.printspooler:id/cancel_button")),
-                                OPERATION_TIMEOUT_MILLIS);
-                if (cancelButton != null) {
-                    cancelButton.click();
-                    mDevice.waitForIdle();
-                    return;
-                }
-                throw new TestHelperException(
-                        "Cancel button not found when Flags.updatedButtonLayout() is true");
+            // Use the explicit Cancel button.
+            UiObject2 cancelButton =
+                    mDevice.wait(
+                            Until.findObject(By.res("com.android.printspooler:id/cancel_button")),
+                            OPERATION_TIMEOUT_MILLIS);
+            if (cancelButton == null) {
+                throw new TestHelperException("Cancel button not found");
             }
 
-            // For legacy layout, close options first (if open) to prevent BACK from just
-            // collapsing the panel instead of canceling the activity.
-            closePrintOptions();
-            mDevice.pressBack();
+            cancelButton.click();
             mDevice.waitForIdle();
         } catch (RemoteException e) {
             throw new TestHelperException("Failed to cancel printing", e);
