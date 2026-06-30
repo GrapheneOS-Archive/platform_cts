@@ -32,13 +32,13 @@ import java.util.concurrent.TimeUnit;
 public class LocalEventQuerier<E extends Event, F extends EventLogsQuery> implements EventQuerier<E>, Events.EventListener {
     private final EventLogsQuery<E, F> mEventLogsQuery;
     private final Events mEvents;
-    private final BlockingDeque<Event> mFetchedEvents;
+    private final BlockingDeque<Event> mFetchedEvents = new LinkedBlockingDeque<>();
     private static final String LOG_TAG = "LocalEventQuerier";
 
     LocalEventQuerier(Context context, EventLogsQuery<E, F> eventLogsQuery) {
         mEventLogsQuery = eventLogsQuery;
         mEvents = Events.getInstance(context, /* needsHistory= */ true);
-        mFetchedEvents = new LinkedBlockingDeque<>(mEvents.registerEventListener(this));
+        mFetchedEvents.addAll(mEvents.registerEventListener(this));
     }
 
     @Override
