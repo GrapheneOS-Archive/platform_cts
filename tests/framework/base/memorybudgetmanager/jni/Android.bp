@@ -24,6 +24,10 @@ cc_test_library {
     ],
     shared_libs: [
         "libandroid",
+        "liblog",
+    ],
+    header_libs: [
+        "libnativehelper_header_only",
     ],
     static_libs: [
         "libgtest_ndk_c++",
