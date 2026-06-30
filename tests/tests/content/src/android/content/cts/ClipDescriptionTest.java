@@ -106,7 +106,6 @@ public class ClipDescriptionTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = ClipboardManager.class)
     public void testIsStyledText() {
         ClipDescription clipDescription = new ClipDescription(
                 "label", new String[] { ClipDescription.MIMETYPE_TEXT_PLAIN });
@@ -133,7 +132,6 @@ public class ClipDescriptionTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = ClipboardManager.class)
     public void testNotStyledText() {
         ClipDescription clipDescription = new ClipDescription(
                 "label", new String[] { ClipDescription.MIMETYPE_TEXT_PLAIN });

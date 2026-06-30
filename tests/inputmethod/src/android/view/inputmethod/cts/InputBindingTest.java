@@ -23,7 +23,6 @@ import static org.mockito.Mockito.mock;
 
 import android.os.Binder;
 import android.os.Parcel;
-import android.platform.test.annotations.DisabledOnRavenwood;
 import android.platform.test.ravenwood.RavenwoodRule;
 import android.view.inputmethod.InputBinding;
 import android.view.inputmethod.InputConnection;
@@ -44,7 +43,6 @@ public final class InputBindingTest {
     public final RavenwoodRule mRavenwood = new RavenwoodRule();
 
     @Test
-    @DisabledOnRavenwood(blockedBy = {Parcel.class})
     public void testInputBinding() {
         InputConnection conn = mock(InputConnection.class);
         Binder binder = new Binder();

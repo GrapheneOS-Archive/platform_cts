@@ -92,7 +92,6 @@ public class ClipDataTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = android.util.TimeUtils.class)
     public void testToString_metadata() {
         ClipDescription description = new ClipDescription("secret-label",
                 new String[]{"text/plain"});

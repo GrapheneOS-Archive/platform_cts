@@ -619,7 +619,6 @@ public class BitmapColorSpaceTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = HardwareBuffer.class)
     public void p3hardware() {
         BitmapFactory.Options opts = new BitmapFactory.Options();
         opts.inPreferredConfig = Bitmap.Config.HARDWARE;

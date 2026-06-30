@@ -760,7 +760,6 @@ public class BitmapFactoryTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
-    @DisabledOnRavenwood(blockedBy = HardwareBuffer.class)
     public void testMutableHardwareInDecodeResource() {
         Options options = new Options();
         options.inMutable = true;
@@ -769,7 +768,6 @@ public class BitmapFactoryTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
-    @DisabledOnRavenwood(blockedBy = HardwareBuffer.class)
     public void testMutableHardwareInDecodeByteArray() {
         Options options = new Options();
         options.inMutable = true;
@@ -778,7 +776,6 @@ public class BitmapFactoryTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
-    @DisabledOnRavenwood(blockedBy = HardwareBuffer.class)
     public void testMutableHardwareInDecodeFile() {
         Options options = new Options();
         options.inMutable = true;
@@ -787,7 +784,6 @@ public class BitmapFactoryTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
-    @DisabledOnRavenwood(blockedBy = HardwareBuffer.class)
     public void testMutableHardwareInDecodeFileDescriptor() {
         Options options = new Options();
         options.inMutable = true;
@@ -796,7 +792,6 @@ public class BitmapFactoryTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
-    @DisabledOnRavenwood(blockedBy = HardwareBuffer.class)
     public void testMutableHardwareInDecodeResourceStream() {
         Options options = new Options();
         options.inMutable = true;

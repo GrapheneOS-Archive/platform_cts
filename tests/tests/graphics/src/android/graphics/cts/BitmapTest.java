@@ -851,7 +851,6 @@ public class BitmapTest {
     }
 
     @Test(expected = IllegalStateException.class)
-    @DisabledOnRavenwood(blockedBy = HardwareBuffer.class)
     public void testGetHardwareBufferRecycled() {
         Bitmap bitmap = Bitmap.createBitmap(10, 10, Config.ARGB_8888);
         bitmap = bitmap.copy(Config.HARDWARE, false);
@@ -2200,7 +2199,6 @@ public class BitmapTest {
     }
 
     @Test(expected = IllegalStateException.class)
-    @DisabledOnRavenwood(blockedBy = HardwareBuffer.class)
     public void testHardwareSetWidth() {
         Bitmap bitmap = BitmapFactory.decodeResource(mRes, R.drawable.robot, HARDWARE_OPTIONS);
         bitmap.setWidth(30);
@@ -2235,14 +2233,12 @@ public class BitmapTest {
     }
 
     @Test(expected = IllegalStateException.class)
-    @DisabledOnRavenwood(blockedBy = HardwareBuffer.class)
     public void testHardwareSetPixel() {
         Bitmap bitmap = BitmapFactory.decodeResource(mRes, R.drawable.robot, HARDWARE_OPTIONS);
         bitmap.setPixel(1, 1, 0);
     }
 
     @Test(expected = IllegalStateException.class)
-    @DisabledOnRavenwood(blockedBy = HardwareBuffer.class)
     public void testHardwareEraseColor() {
         Bitmap bitmap = BitmapFactory.decodeResource(mRes, R.drawable.robot, HARDWARE_OPTIONS);
         bitmap.eraseColor(0);
