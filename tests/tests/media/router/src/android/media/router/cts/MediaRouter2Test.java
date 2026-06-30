@@ -87,6 +87,7 @@ import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.UserTest;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
+import com.android.compatibility.common.util.PollingCheck;
 
 import com.google.common.truth.Correspondence;
 
@@ -163,6 +164,10 @@ public class MediaRouter2Test {
 
     @Before
     public void setUp() throws Exception {
+        PollingCheck.check(
+                "Service was already running before the test started.",
+                TIMEOUT_MS,
+                () -> StubMediaRoute2ProviderService.getInstance() == null);
         mContext = InstrumentationRegistry.getInstrumentation().getContext();
         mUiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         mResourceReleaser.add(() -> mUiAutomation.dropShellPermissionIdentity());
@@ -183,10 +188,11 @@ public class MediaRouter2Test {
 
     @After
     public void tearDown() {
-        // Clearing RouteListingPreference.
-        mRouter2.setRouteListingPreference(null);
-        mRouter2.clearDeviceSuggestions();
-        mRouter2.unregisterRouteCallback(mRouterDummyCallback);
+        if (mRouter2 != null) {
+            mRouter2.setRouteListingPreference(null);
+            mRouter2.clearDeviceSuggestions();
+            mRouter2.unregisterRouteCallback(mRouterDummyCallback);
+        }
     }
 
     @Test
@@ -1923,6 +1929,51 @@ public class MediaRouter2Test {
         assertThat(params.getInitiallySelectedRouteId()).isEqualTo(initialRouteId);
         assertThat(params.getSessionHints()).hasSize(1);
         assertThat(params.getSessionHints().getString("key")).isEqualTo("value");
+    }
+
+    @RequiresFlagsEnabled(FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    @Test
+    public void releaseSession_withNoActiveDiscoveryPrefs_unbindsService() throws Exception {
+        RouteCallback routeCallback = new RouteCallback() {};
+        RouteDiscoveryPreference preference =
+                new RouteDiscoveryPreference.Builder(List.of(FEATURE_SAMPLE), true).build();
+        mRouter2.registerRouteCallback(mExecutor, routeCallback, preference);
+        PollingCheck.check(
+                "Service didn't start after scan start.",
+                TIMEOUT_MS,
+                () -> StubMediaRoute2ProviderService.getInstance() != null);
+        StubMediaRoute2ProviderService service = StubMediaRoute2ProviderService.getInstance();
+        service.initializeRoutes();
+        service.publishRoutes();
+        Map<String, MediaRoute2Info> routes = waitAndGetRoutes(preference);
+        MediaRoute2Info route = routes.get(ROUTE_ID1);
+        CountDownLatch successLatch = new CountDownLatch(1);
+        RoutingController[] controllerHolder = new RoutingController[1];
+        TransferCallback transferCallback =
+                new TransferCallback() {
+                    @Override
+                    public void onTransfer(
+                            RoutingController oldController, RoutingController newController) {
+                        // Ensure this is the first and only onTransfer call we receive.
+                        assertThat(controllerHolder[0]).isNull();
+                        controllerHolder[0] = newController;
+                        successLatch.countDown();
+                    }
+                };
+        mRouter2.registerTransferCallback(mExecutor, transferCallback);
+        mResourceReleaser.add(() -> mRouter2.unregisterTransferCallback(transferCallback));
+        mRouter2.transferTo(route);
+        boolean transferResult = successLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+
+        mRouter2.unregisterRouteCallback(routeCallback);
+        controllerHolder[0].release();
+
+        assertThat(transferResult).isTrue();
+        PollingCheck.check(
+                "Service didn't stop after releasing the session and removing discovery"
+                        + " preferences.",
+                TIMEOUT_MS,
+                () -> StubMediaRoute2ProviderService.getInstance() == null);
     }
 
     private void setRouteListingPreferenceWithComponentName(ComponentName componentName) {
