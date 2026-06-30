@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.media.midi.MidiDeviceInfo;
@@ -32,12 +29,13 @@ import android.widget.Button;
 import android.widget.TextView;
 
 import com.android.compatibility.common.util.CddTest;
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.midilib.JavaMidiTestModule;
 import com.android.cts.verifier.audio.midilib.MidiTestModule;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
 
 import java.util.Collection;
 import java.util.concurrent.Executor;
@@ -74,16 +72,6 @@ public class UsbMidiAudioActivity extends USBAudioPeripheralPlayerActivity {
 
     private boolean mHasAudioFinishedPlaying;
 
-
-    private static final String KEY_HAS_MIDI = "has_midi";
-    private static final String KEY_CLAIMS_HOST = "claims_host_mode";
-    private static final String KEY_USB_MIDI_LOOPBACK_INPUT = "usb_midi_loopback_input";
-    private static final String KEY_USB_MIDI_LOOPBACK_OUTPUT = "usb_midi_loopback_output";
-    private static final String KEY_HAS_AUDIO_FINISHED_PLAYING = "has_audio_finished_playing";
-    private static final String KEY_USB_AUDIO_OUTPUT_PERIPHERAL = "usb_audio_playback_peripheral";
-    private static final String KEY_USB_AUDIO_OUTPUT_PERIPHERAL_PROFILE =
-            "usb_audio_playback_peripheral_profile";
-
     public UsbMidiAudioActivity() {
         super(false); // Mandated peripheral is not required
     }
@@ -103,10 +91,6 @@ public class UsbMidiAudioActivity extends USBAudioPeripheralPlayerActivity {
         mPlayBtn = (Button) findViewById(R.id.uap_playPlayBtn);
         mPlayBtn.setOnClickListener(mButtonClickListener);
 
-        connectUSBPeripheralUI();
-
-        // Assume the device has host mode unless the user explicitly mentions it does not.
-        mHasHostMode = true;
 
         // MIDI
         mMidiManager = getSystemService(MidiManager.class);
@@ -126,7 +110,12 @@ public class UsbMidiAudioActivity extends USBAudioPeripheralPlayerActivity {
 
         connectMidiDeviceListener();
 
-        calcTestPassed();
+        if (!mHasMIDI) {
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "USB MIDI");
+        } else if (!mHasHostMode) {
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "USB Audio");
+        }
+        updateTestState();
     }
 
     /**
@@ -193,60 +182,46 @@ public class UsbMidiAudioActivity extends USBAudioPeripheralPlayerActivity {
         mUsbMidiTestModule.startLoopbackTest(MidiTestModule.TESTID_USBLOOPBACK);
     }
 
-    boolean calcTestPassed() {
-        boolean hasPassed = false;
-        if (!mHasMIDI || !mHasHostMode) {
-            // If this device doesn't report MIDI support or host mode, it does not need to pass
-            // this test.
-            hasPassed = true;
+    void updateTestState() {
+        if (!mHasMIDI) {
+            markAsSkipped(SkipReason.MIDI_UNSUPPORTED);
+        } else if (!mHasHostMode) {
+            markAsSkipped(SkipReason.USB_HOST_MODE_UNSUPPORTED);
+        } else if (hasRun()) {
+            boolean passed = mUsbMidiTestModule.hasTestPassed() && mHasAudioFinishedPlaying;
+            if (passed) {
+                markAsPassed(null);
+            } else {
+                markAsFailed(null);
+            }
         } else {
-            hasPassed = mUsbMidiTestModule.hasTestPassed() && mHasAudioFinishedPlaying;
+            resetTestStatus();
         }
-
-        getPassButton().setEnabled(hasPassed);
-        return hasPassed;
     }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_USB_MIDI_AUDIO);
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.USB_MIDI_AUDIO_TEST;
     }
 
     @Override
-    public void recordTestResults() {
-        super.recordTestResults();
-        CtsVerifierReportLog reportLog = getReportLog();
-        reportLog.addValue(
-                KEY_HAS_MIDI,
-                mHasMIDI,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_CLAIMS_HOST,
-                mHasHostMode,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_HAS_AUDIO_FINISHED_PLAYING,
-                mHasAudioFinishedPlaying,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_USB_MIDI_LOOPBACK_INPUT,
-                mUsbMidiTestModule.getInputName(),
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_USB_MIDI_LOOPBACK_OUTPUT,
-                mUsbMidiTestModule.getOutputName(),
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_USB_AUDIO_OUTPUT_PERIPHERAL,
-                getConnectedAudioPeripheralName(),
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.submit();
+    public boolean hasRun() {
+        return (mUsbMidiTestModule.getTestStatus() != MidiTestModule.TESTSTATUS_NOTRUN)
+                && mHasAudioFinishedPlaying;
+    }
+
+    @Override
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder =
+                CtsVerifierAudioTestCases.UsbMidiAudioTest.newBuilder()
+                        .setHasMidi(mHasMIDI)
+                        .setClaimsHostMode(mHasHostMode)
+                        .setHasAudioFinishedPlaying(mHasAudioFinishedPlaying)
+                        .setUsbMidiLoopbackInput(mUsbMidiTestModule.getInputName())
+                        .setUsbMidiLoopbackOutput(mUsbMidiTestModule.getOutputName())
+                        .setUsbAudioPlaybackPeripheral(getConnectedAudioPeripheralName());
+
+        recordBuilder.setUsbMidiAudioTest(builder.build());
     }
 
     void scanMidiDevices() {
@@ -300,7 +275,7 @@ public class UsbMidiAudioActivity extends USBAudioPeripheralPlayerActivity {
     void updateTestStateUI() {
         runOnUiThread(new Runnable() {
             public void run() {
-                calcTestPassed();
+                updateTestState();
                 showUsbMidiTestStatus();
             }
         });
@@ -345,6 +320,7 @@ public class UsbMidiAudioActivity extends USBAudioPeripheralPlayerActivity {
     /**
      * Overriding USBAudioPeripheralPlayerActivity to set whether the audio play button is enabled
      */
+    @Override
     public void updateConnectStatus() {
         mPlayBtn.setEnabled(mIsPeripheralAttached);
     }

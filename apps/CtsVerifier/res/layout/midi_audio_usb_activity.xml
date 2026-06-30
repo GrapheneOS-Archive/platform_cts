@@ -23,9 +23,6 @@
         android:paddingRight="10dp"
         android:id="@+id/midiHasMIDILbl"/>
 
-    <!-- USB peripheral support -->
-    <include layout="@layout/uap_usb_confirm"/>
-
     <Space
         android:layout_width="match_parent"
         android:layout_height="15dp"/>
