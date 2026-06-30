@@ -384,6 +384,36 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
     }
 
     /**
+     * Test speed settings persist after seeking for HEVC.
+     */
+    @Test
+    public void testSpeedPersistsAfterSeekHevc() throws Exception {
+        Assume.assumeTrue("First API level is not Android 14 or later.",
+                WAS_LAUNCHED_ON_U_OR_LATER);
+        testSpeedPersistsAfterSeek(HEVC_VIDEO_720P_25FPS, 25);
+    }
+
+    /**
+     * Test speed settings persist after seeking for AVC.
+     */
+    @Test
+    public void testSpeedPersistsAfterSeekAvc() throws Exception {
+        Assume.assumeTrue("First API level is not Android 14 or later.",
+                WAS_LAUNCHED_ON_U_OR_LATER);
+        testSpeedPersistsAfterSeek(AVC_VIDEO_360P_25FPS, 25);
+    }
+
+    /**
+     * Test speed settings persist after seeking for VP9.
+     */
+    @Test
+    public void testSpeedPersistsAfterSeekVp9() throws Exception {
+        Assume.assumeTrue("First API level is not Android 14 or later.",
+                WAS_LAUNCHED_ON_U_OR_LATER);
+        testSpeedPersistsAfterSeek(VP9_VIDEO_360P_30FPS, 30);
+    }
+
+    /**
      * Test speed settings persist after pause/resume for HEVC.
      */
     @Test
@@ -522,16 +552,7 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
             hasRenderedEos.await();
 
             assertFalse(originalPresentationTimes.isEmpty());
-            assertFalse(renderedPresentationTimes.isEmpty());
-            assertFalse(nanoPresentationTimes.isEmpty());
-
-            Collections.sort(originalPresentationTimes);
-            Collections.sort(nanoPresentationTimes);
-
-            long originalDuration = originalPresentationTimes.getLast() -
-                                    originalPresentationTimes.getFirst();
-            long spedUpDuration = (nanoPresentationTimes.getLast() -
-                                nanoPresentationTimes.getFirst()) / 1000;
+            assertPlaybackSpeed(validSpeed, renderedPresentationTimes, nanoPresentationTimes);
 
             double maxSupportedFrameRate = videoCodec.getCodecInfo()
                 .getCapabilitiesForType(videoFormat.getString(MediaFormat.KEY_MIME))
@@ -551,7 +572,6 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
                 assertTrue(renderedPresentationTimes.size() >=
                         (originalPresentationTimes.size() / validSpeed) * 0.98);
             }
-            assertEquals(validSpeed, (float) originalDuration / spedUpDuration, validSpeed * 0.1f);
 
             videoCallback.setShouldProcessBuffers(false);
             audioCallback.setShouldProcessBuffers(false);
@@ -683,40 +703,14 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
             // Simulate a paused state for 500ms
             SystemClock.sleep(500);
 
-            // Record the timestamp key to measure duration and speed post-resume
-            long resumeTimeNs = System.nanoTime();
+            int prePauseRenderCount = renderedPresentationTimes.size();
+            renderedPresentationTimes.clear();
+            nanoPresentationTimes.clear();
 
             // Resume playback
             audioTrack.play();
 
             hasRenderedEos.await();
-
-            assertFalse(originalPresentationTimes.isEmpty());
-            assertFalse(renderedPresentationTimes.isEmpty());
-            assertFalse(nanoPresentationTimes.isEmpty());
-
-            List<Long> originalPtsAfterPauseResume = new ArrayList<>();
-            List<Long> nanoPtsAfterPauseResume = new ArrayList<>();
-            for (int i = 0; i < renderedPresentationTimes.size(); i++) {
-                long nanoTime = nanoPresentationTimes.get(i);
-                if (nanoTime > resumeTimeNs) {
-                    originalPtsAfterPauseResume.add(renderedPresentationTimes.get(i));
-                    nanoPtsAfterPauseResume.add(nanoTime);
-                }
-            }
-
-            assertFalse("No frames rendered after resuming playback",
-                        originalPtsAfterPauseResume.isEmpty());
-            assertFalse("No presentation times recorded after resuming playback",
-                        nanoPtsAfterPauseResume.isEmpty());
-
-            Collections.sort(originalPtsAfterPauseResume);
-            Collections.sort(nanoPtsAfterPauseResume);
-
-            long originalDurationAfterPauseResume =
-                originalPtsAfterPauseResume.getLast() - originalPtsAfterPauseResume.getFirst();
-            long spedUpDurationAfterPauseResume =
-                (nanoPtsAfterPauseResume.getLast() - nanoPtsAfterPauseResume.getFirst()) / 1000;
 
             double maxSupportedFrameRate = videoCodec.getCodecInfo()
                 .getCapabilitiesForType(videoFormat.getString(MediaFormat.KEY_MIME))
@@ -729,17 +723,16 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
             boolean leanbackSupportsRequiredFrameRate = isLeanback
                 && (maxSupportedFrameRate >= frameRatePerSecond * speed);
 
+            assertFalse(originalPresentationTimes.isEmpty());
+
+            int totalRenderCount = prePauseRenderCount + renderedPresentationTimes.size();
             if (leanbackSupportsRequiredFrameRate || speed <= 1.0) {
-                assertTrue(renderedPresentationTimes.size() >=
-                        (originalPresentationTimes.size() * 0.98));
+                assertTrue(totalRenderCount >= (originalPresentationTimes.size() * 0.98));
             } else {
-                assertTrue(renderedPresentationTimes.size() >=
-                        (originalPresentationTimes.size() / speed) * 0.98);
+                assertTrue(totalRenderCount >= (originalPresentationTimes.size() / speed) * 0.98);
             }
-            assertEquals(
-                speed,
-                (float) originalDurationAfterPauseResume / spedUpDurationAfterPauseResume,
-                speed * 0.1f);
+
+            assertPlaybackSpeed(speed, renderedPresentationTimes, nanoPresentationTimes);
 
             videoCallback.setShouldProcessBuffers(false);
             audioCallback.setShouldProcessBuffers(false);
@@ -772,6 +765,210 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
                 audioThread.quitSafely();
             }
         }
+    }
+
+    private void testSpeedPersistsAfterSeek(String fileName,
+            final int frameRatePerSecond) throws Exception {
+        Preconditions.assertTestFileExists(MEDIA_DIR_STRING + fileName);
+
+        MediaExtractor videoExtractor = null;
+        MediaCodec videoCodec = null;
+        MediaExtractor audioExtractor = null;
+        MediaCodec audioCodec = null;
+        AudioTrack audioTrack = null;
+        HandlerThread audioThread = null;
+
+        try {
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            int audioSessionId = audioManager.generateAudioSessionId();
+
+            videoExtractor = createMediaExtractor(fileName);
+            int videoTrackIndex = getFirstTrackWithMimePrefix(MIME_VIDEO_PREFIX, videoExtractor);
+            videoExtractor.selectTrack(videoTrackIndex);
+
+            MediaFormat videoFormat = videoExtractor.getTrackFormat(videoTrackIndex);
+            videoFormat.setFeatureEnabled(MediaCodecInfo.CodecCapabilities.FEATURE_TunneledPlayback,
+                    true);
+            MediaCodecList mcl = new MediaCodecList(MediaCodecList.ALL_CODECS);
+            String codecName = mcl.findDecoderForFormat(videoFormat);
+            Assume.assumeTrue("Codec is not supported on this device",
+                    codecName != null);
+            videoFormat.setInteger(MediaFormat.KEY_AUDIO_SESSION_ID, audioSessionId);
+            videoCodec = MediaCodec.createByCodecName(codecName);
+
+            audioExtractor = createMediaExtractor(fileName);
+            int audioTrackIndex = getFirstTrackWithMimePrefix(MIME_AUDIO_PREFIX, audioExtractor);
+            audioExtractor.selectTrack(audioTrackIndex);
+
+            MediaFormat audioFormat = audioExtractor.getTrackFormat(audioTrackIndex);
+            String mime = audioFormat.getString(MediaFormat.KEY_MIME);
+            audioCodec = MediaCodec.createDecoderByType(mime);
+
+            audioTrack = createAudioTrack(audioFormat, audioSessionId);
+            List<Long> originalPresentationTimes = new ArrayList<>();
+
+            VideoCallback videoCallback = new VideoCallback(
+                    videoExtractor, videoCodec, originalPresentationTimes);
+            videoCodec.setCallback(videoCallback);
+            videoCodec.configure(
+                    videoFormat, getActivity().getSurfaceHolder().getSurface(), null, 0);
+
+            audioThread = new HandlerThread("audioThread");
+            audioThread.start();
+            AudioCallback audioCallback = new AudioCallback(audioCodec, audioExtractor, audioTrack);
+            audioCodec.setCallback(audioCallback, new Handler(audioThread.getLooper()));
+            audioCodec.configure(audioFormat, null, null, 0);
+
+            List<Long> renderedPresentationTimes = new ArrayList<>();
+            List<Long> nanoPresentationTimes = new ArrayList<>();
+            CountDownLatch hasRenderedEos = new CountDownLatch(1);
+            videoCodec.setOnFrameRenderedListener(
+                    (codec, presentationTimeUs, nanoTime) -> {
+                        if (presentationTimeUs == EOS_TIMESTAMP_TUNNEL_MODE) {
+                            hasRenderedEos.countDown();
+                        } else {
+                            renderedPresentationTimes.add(presentationTimeUs);
+                            nanoPresentationTimes.add(nanoTime);
+                        }
+                    },
+                    new Handler(Looper.getMainLooper()));
+
+            videoCallback.setShouldProcessBuffers(false);
+            videoCodec.start();
+            audioCodec.start();
+            videoCallback.setShouldProcessBuffers(true);
+
+            // Speed is hardcoded to 1.50f for all seek persistence tests to ensure consistency.
+            final float speed = 1.50f;
+            audioTrack.setPlaybackParams(
+                new PlaybackParams().setSpeed(speed)
+            );
+
+            boolean isLeanback = mContext.getPackageManager()
+                    .hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+            if (isLeanback) {
+                Bundle params = new Bundle();
+                params.putFloat(MediaFormat.KEY_OPERATING_RATE, speed * frameRatePerSecond);
+                params.putInt(MediaFormat.KEY_PRIORITY, 0);
+                videoCodec.setParameters(params);
+            }
+
+            // Wait for 1 second to give decoder time to start and let the device reach a
+            // stable state for speed and key operating rate to avoid racing conditions.
+            SystemClock.sleep(1000);
+
+            audioTrack.play();
+
+            // Play under successful speed change for 1.0s
+            SystemClock.sleep(1000);
+
+            // Pause playback
+            audioTrack.pause();
+
+            videoCallback.setShouldProcessBuffers(false);
+            audioCallback.setShouldProcessBuffers(false);
+
+            // Simulate a paused state for 500ms
+            SystemClock.sleep(500);
+
+            audioTrack.flush();
+            videoCodec.flush();
+            audioCodec.flush();
+
+            videoCallback.clearBufferQueue();
+
+            // Verify that the pre-seek playback is played at the target speed.
+            assertPlaybackSpeed(speed, renderedPresentationTimes, nanoPresentationTimes);
+
+            // Seek to 5 seconds
+            long seekTimeUs = 5000 * 1000;
+            videoExtractor.seekTo(seekTimeUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+            audioExtractor.seekTo(videoExtractor.getSampleTime(),
+                    MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+
+            originalPresentationTimes.clear();
+            renderedPresentationTimes.clear();
+            nanoPresentationTimes.clear();
+            videoCodec.start();
+            audioCodec.start();
+            audioCallback.setShouldProcessBuffers(true);
+            videoCallback.setShouldProcessBuffers(true);
+
+            audioTrack.play();
+            hasRenderedEos.await();
+
+            assertPlaybackSpeed(speed, renderedPresentationTimes, nanoPresentationTimes);
+
+            double maxSupportedFrameRate = videoCodec.getCodecInfo()
+                .getCapabilitiesForType(videoFormat.getString(MediaFormat.KEY_MIME))
+                .getVideoCapabilities()
+                .getSupportedFrameRatesFor(
+                        videoFormat.getInteger(MediaFormat.KEY_WIDTH),
+                        videoFormat.getInteger(MediaFormat.KEY_HEIGHT))
+                .getUpper();
+
+            boolean leanbackSupportsRequiredFrameRate = isLeanback
+                && (maxSupportedFrameRate >= frameRatePerSecond * speed);
+
+            if (leanbackSupportsRequiredFrameRate || speed <= 1.0) {
+                assertTrue(renderedPresentationTimes.size() >=
+                        (originalPresentationTimes.size() * 0.98));
+            } else {
+                assertTrue(renderedPresentationTimes.size() >=
+                        (originalPresentationTimes.size() / speed) * 0.98);
+            }
+
+            videoCallback.setShouldProcessBuffers(false);
+            audioCallback.setShouldProcessBuffers(false);
+
+            audioTrack.flush();
+            videoCodec.flush();
+            audioCodec.flush();
+
+            videoCallback.clearBufferQueue();
+        } finally {
+            if (audioTrack != null) {
+                audioTrack.stop();
+                audioTrack.release();
+            }
+            if (videoCodec != null) {
+                videoCodec.stop();
+                videoCodec.release();
+            }
+            if (audioCodec != null) {
+                audioCodec.stop();
+                audioCodec.release();
+            }
+            if (videoExtractor != null) {
+                videoExtractor.release();
+            }
+            if (audioExtractor != null) {
+                audioExtractor.release();
+            }
+            if (audioThread != null) {
+                audioThread.quitSafely();
+            }
+        }
+    }
+
+    private void assertPlaybackSpeed(
+            float speed,
+            List<Long> presentationTimes,
+            List<Long> nanoPresentationTimes) {
+
+        assertFalse(presentationTimes.isEmpty());
+        assertFalse(nanoPresentationTimes.isEmpty());
+
+        Collections.sort(presentationTimes);
+        Collections.sort(nanoPresentationTimes);
+
+        long presentationDuration =
+                presentationTimes.getLast() - presentationTimes.getFirst();
+        long spedUpDuration =
+                (nanoPresentationTimes.getLast() - nanoPresentationTimes.getFirst()) / 1000;
+
+        // Check that the playback speed is close to requested speed with a tolerance of 10%.
+        assertEquals(speed, (float) presentationDuration / spedUpDuration, speed * 0.1f);
     }
 
     private void testVariableSpeedPlayback(String fileName,
@@ -876,19 +1073,7 @@ public class VariableSpeedPlaybackTest extends MediaTestBase {
             hasRenderedEos.await();
 
             assertFalse(originalPresentationTimes.isEmpty());
-            assertFalse(renderedPresentationTimes.isEmpty());
-            assertFalse(nanoPresentationTimes.isEmpty());
-
-            Collections.sort(originalPresentationTimes);
-            Collections.sort(nanoPresentationTimes);
-
-            long originalDuration = originalPresentationTimes.getLast() -
-                                    originalPresentationTimes.getFirst();
-            long spedUpDuration = (nanoPresentationTimes.getLast() -
-                                nanoPresentationTimes.getFirst()) / 1000;
-
-            // Check that the playback speed is close to requested speed with a tolerance of 10%.
-            assertEquals(speed, (float) originalDuration / spedUpDuration, speed * 0.1f);
+            assertPlaybackSpeed(speed, renderedPresentationTimes, nanoPresentationTimes);
 
             double maxSupportedFrameRate = videoCodec.getCodecInfo()
                 .getCapabilitiesForType(videoFormat.getString(MediaFormat.KEY_MIME))
