@@ -416,11 +416,36 @@ public final class ApplicationRestrictionsTest {
         assumeTrue(dpc(sDeviceState).componentName() != null ||
                 Flags.appRestrictionsCoexistence());
 
-        Bundle bundle = BundleUtils.createBundle(
-                "setApplicationRestrictions_invalidPackageName_throwsException");
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "setApplicationRestrictions_invalidPackageName_throwsException");
         assertThrows(IllegalArgumentException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
                         dpc(sDeviceState).componentName(), "/../blah", bundle));
+    }
+
+    /**
+     * Test that exception is thrown when invalid type in Bundle.
+     *
+     * @see android.app.admin.BundlePolicyTypeVerifier#checkBundleRestrictions(android.os.Bundle)
+     */
+    @Postsubmit(reason = "New test")
+    @PolicyAppliesTest(policy = ApplicationRestrictions.class)
+    @IncludeRunOnDevicePolicyManagementRoleHolderUser
+    @IncludeRunOnBackgroundDeviceOwnerUser
+    public void setApplicationRestrictions_invalidBundleType_throwsIllegalArgumentException() {
+        Bundle bundle = new Bundle();
+        bundle.putLong("long_value_not_supported_in_bundle_policy_value", 1L);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setApplicationRestrictions(
+                                        dpc(sDeviceState).componentName(),
+                                        sTestApp.packageName(),
+                                        bundle));
     }
 
     @Postsubmit(reason = "New test")
@@ -598,9 +623,10 @@ public final class ApplicationRestrictionsTest {
         ComponentName dmrhAdmin = dpmRoleHolder(sDeviceState).componentName();
         Bundle originalDpcAppRestrictions = dpc(sDeviceState).devicePolicyManager()
                 .getApplicationRestrictions(dpcAdmin, sTestApp.packageName());
-        Bundle originalRoleHolderAppRestrictions = dpmRoleHolder(sDeviceState)
-                .devicePolicyManager()
-                .getApplicationRestrictions(dmrhAdmin, sTestApp.packageName());
+        Bundle originalRoleHolderAppRestrictions =
+                dpmRoleHolder(sDeviceState)
+                        .devicePolicyManager()
+                        .getApplicationRestrictions(dmrhAdmin, sTestApp.packageName());
 
         try (TestAppInstance testApp = sTestApp.install()) {
             dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
