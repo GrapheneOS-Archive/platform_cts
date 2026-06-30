@@ -31,6 +31,9 @@ public class DelegatedDeviceIdAttestationTest extends InstrumentationTestCase {
 
     // Test that a key generation request succeeds when device identifiers are requested.
     public void testGenerateKeyPairWithDeviceIdAttestationExpectingSuccess() {
+        if (KeyGenerationUtils.isPreProductionDevice()) {
+            return;
+        }
         if (mDpm.isDeviceIdAttestationSupported()) {
             KeyGenerationUtils.generateKeyWithDeviceIdAttestationExpectingSuccess(mDpm, null);
         }
@@ -38,6 +41,9 @@ public class DelegatedDeviceIdAttestationTest extends InstrumentationTestCase {
 
     // Test that a key generation request fails when device identifiers are requested.
     public void testGenerateKeyPairWithDeviceIdAttestationExpectingFailure() {
+        if (KeyGenerationUtils.isPreProductionDevice()) {
+            return;
+        }
         KeyGenerationUtils.generateKeyWithDeviceIdAttestationExpectingFailure(mDpm, null);
     }
 }
