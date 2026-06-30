@@ -116,8 +116,23 @@ def _create_format_list():
 
 
 def _print_failed_test_results(failed_ar, failed_fov, failed_crop,
-                               first_api_level, level_3):
-  """Print failed test results."""
+                               first_api_level, level_3,
+                               marginal_messages=None):
+  """Print test results, including marginal passes and failures.
+
+  Args:
+    failed_ar: list of aspect ratio check failure messages.
+    failed_fov: list of field of view check failure messages.
+    failed_crop: list of crop check failure messages.
+    first_api_level: int; first API level of the device.
+    level_3: bool; whether device supports LEVEL_3 capability.
+    marginal_messages: list of marginal pass warning messages.
+  """
+  if marginal_messages:
+    logging.warning(its_session_utils.MARGINAL_PASSING_MESSAGE)
+    for msg in marginal_messages:
+      logging.warning(msg)
+
   if failed_ar:
     logging.error('Aspect ratio test summary')
     logging.error('Images failed in the aspect ratio test:')
@@ -227,6 +242,7 @@ class AspectRatioAndCropTest(its_base_test.ItsBaseTest):
     failed_ar = []  # Streams failed the aspect ratio test.
     failed_crop = []  # Streams failed the crop test.
     failed_fov = []  # Streams that fail FoV test.
+    marginal_messages = []  # Streams that marginally pass.
     format_list = _create_format_list()
 
     with its_session_utils.ItsSession(
@@ -344,37 +360,44 @@ class AspectRatioAndCropTest(its_base_test.ItsBaseTest):
 
             # Check pass/fail for fov coverage for all fmts in AR_CHECKED
             if _is_checked_aspect_ratio(first_api_level, w_iter, h_iter):
-              fov_chk_msg = image_fov_utils.check_fov(
+              status, fov_chk_msg = image_fov_utils.check_fov_with_marginal_pass(
                   circle, ref_fov, w_iter, h_iter)
-              if fov_chk_msg:
+              if status == its_session_utils.TestPassingStatus.FAIL:
                 failed_fov.append(fov_chk_msg)
                 image_processing_utils.write_uint8_image(
                     img, img_name, apply_gamma=True)
+              elif status == its_session_utils.TestPassingStatus.MARGINAL:
+                marginal_messages.append(f'FoV: {fov_chk_msg}')
 
             # Check pass/fail for aspect ratio.
-            ar_chk_msg = image_fov_utils.check_ar(
+            status, ar_chk_msg = image_fov_utils.check_ar_with_marginal_pass(
                 circle, aspect_ratio_gt, w_iter, h_iter,
                 f'{fmt_iter} with {fmt_cmpr}')
-            if ar_chk_msg:
+            if status == its_session_utils.TestPassingStatus.FAIL:
               failed_ar.append(ar_chk_msg)
               image_processing_utils.write_uint8_image(
                   img, img_name, apply_gamma=True)
+            elif status == its_session_utils.TestPassingStatus.MARGINAL:
+              marginal_messages.append(f'Aspect Ratio: {ar_chk_msg}')
 
             # Check pass/fail for crop.
             if run_crop_test:
-              crop_chk_msg = image_fov_utils.check_crop(
+              status, crop_chk_msg = image_fov_utils.check_crop_with_marginal_pass(
                   circle, cc_ct_gt, w_iter, h_iter,
                   f'{fmt_iter} with {fmt_cmpr}', crop_thresh_factor)
-              if crop_chk_msg:
+              if status == its_session_utils.TestPassingStatus.FAIL:
                 failed_crop.append(crop_chk_msg)
                 image_processing_utils.write_uint8_image(
                     img, img_name, apply_gamma=True)
-          else:
-            continue
+              elif status == its_session_utils.TestPassingStatus.MARGINAL:
+                marginal_messages.append(f'Crop: {crop_chk_msg}')
+        else:
+          continue
 
-        # Print any failed test results.
-        _print_failed_test_results(failed_ar, failed_fov, failed_crop,
-                                   first_api_level, level3)
+      # Print any failed test results.
+      _print_failed_test_results(failed_ar, failed_fov, failed_crop,
+                                 first_api_level, level3,
+                                 marginal_messages)
 
 if __name__ == '__main__':
   test_runner.main()
