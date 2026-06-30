@@ -21,6 +21,7 @@ import static androidx.test.InstrumentationRegistry.getInstrumentation;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -450,6 +451,28 @@ public class MmsTest {
     @Test
     public void testDownloadMultimediaMessageWithMessageId() {
         downloadMultimediaMessage(MESSAGE_ID);
+    }
+
+    @Test
+    public void testWapPush_malformedHugeLength_doesNotCrash() {
+        byte[] pduData = new byte[] {
+            // Headers (Send-Req)
+            (byte) 0x8C, (byte) 0x80, // Message-Type: Send-Req
+            (byte) 0x98, (byte) '1', (byte) '2', (byte) '3', (byte) 0x00, // Transaction-ID: "123"
+            (byte) 0x8D, (byte) 0x90, // MMS-Version: 1.0
+            (byte) 0x89, (byte) 0x01, (byte) 0x81, // From: insert-address-token
+            (byte) 0x84, (byte) 0xA3, // Content-Type: multipart/mixed
+
+            // Body (Multipart)
+            (byte) 0x01, // Part count = 1
+            // Part 1
+            (byte) 0x87, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0x7F, // Part Header Length: 0x7FFFFFFF
+            (byte) 0x00, // Part Data Length: 0
+            (byte) 0x83, // Part Content-Type: text/plain
+        };
+
+        PduParser parser = new PduParser(pduData, shouldParseContentDisposition());
+        assertNull(parser.parse());
     }
 
     private void downloadMultimediaMessage(long messageId) {
