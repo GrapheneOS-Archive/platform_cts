@@ -47,6 +47,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 
 /** Base class for supervision CTS tests. */
 @AppModeFull(reason = "The SupervisionManager API is not available in instant apps.")
@@ -62,6 +63,14 @@ open class BaseSupervisionTest {
                 supervisionManager.setSupervisionEnabled(enabled)
             }
             assertThat(supervisionManager.isSupervisionEnabled()).isEqualTo(enabled)
+        }
+    }
+
+    @After
+    fun tearDown() {
+        setSupervisionEnabled(false)
+        callWithShellPermissionIdentity(BYPASS_ROLE_QUALIFICATION) {
+            supervisionManager.setShouldAllowBypassingSupervisionRoleQualification(false)
         }
     }
 
@@ -82,17 +91,12 @@ open class BaseSupervisionTest {
         hasPin: Boolean = true,
         action: () -> Unit = {},
     ) {
-        // Safeguard to clear any leaked supervision state from previous tests.
-        // This ensures the DISALLOW_ADD_USER restriction is lifted, allowing
-        // createSupervisingUser() to succeed without returning null.
-        setSupervisionEnabled(false)
-
-        // Supervising user has to be created before enabling supervision as enabling supervision
-        // will add the DISALLOW_ADD_USER restriction, which prevents users from being created.
         val userHandle = userManager.createSupervisingUser()
 
         try {
-            setSupervisionEnabled(supervisionEnabled)
+            if (supervisionEnabled) {
+                setSupervisionEnabled(true)
+            }
             if (hasPin) {
                 val pin = "1234"
                 val result =
@@ -221,9 +225,17 @@ open class BaseSupervisionTest {
     }
 }
 
+// Corresponds to UserInfo.FLAG_FOR_TESTING
+private const val USER_INFO_FLAG_FOR_TESTING = 0x00008000
+
 private fun UserManager.createSupervisingUser(): UserHandle =
     callWithShellPermissionIdentity(CREATE_USERS) {
-        val userInfo = createUser("Supervising", UserManager.USER_TYPE_PROFILE_SUPERVISING, 0)
+        val userInfo =
+            createUser(
+                "Supervising",
+                UserManager.USER_TYPE_PROFILE_SUPERVISING,
+                USER_INFO_FLAG_FOR_TESTING,
+            )
         assertThat(userInfo).isNotNull()
         assertThat(userInfo?.userHandle).isNotNull()
         userInfo?.userHandle!!

@@ -15,14 +15,27 @@
  */
 package com.android.bedstead.testapp.supervisionapp
 
-import android.app.Activity
 import android.os.Bundle
+import com.android.bedstead.testapp.BaseTestAppActivity
 
 /** Supervision app confirm credentials activity used in CTS tests. */
-class SupervisionConfirmCredentialsActivity : Activity() {
+class SupervisionConfirmCredentialsActivity : BaseTestAppActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Set the override explicitly before super.onCreate() so EventLib can query
+        // PackageManager correctly
+        setOverrideActivityClassName(ACTIVITY_CLASS_NAME)
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onResume() {
+        super.onResume()
         setResult(RESULT_OK)
         finish()
+    }
+
+    companion object {
+        const val ACTIVITY_CLASS_NAME =
+            "com.android.bedstead.testapp.supervisionapp.SupervisionConfirmCredentialsActivity"
     }
 }
