@@ -23,6 +23,7 @@
         <activity android:name="android.app.Activity" />
         <activity android:name=".VirtualDevicePowerTest$TurnScreenOnActivity"
                   android:turnScreenOn="true" />
+        <activity android:name=".VirtualDeviceMirroringTest$TestRotationActivity" />
         <activity android:name=".VirtualDevicePowerTest$TurnScreenOnShowWhenLockedActivity"
                   android:turnScreenOn="true"
                   android:showWhenLocked="true" />
