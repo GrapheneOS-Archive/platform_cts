@@ -57,9 +57,17 @@ public class VoipConnection extends Connection {
     }
 
     @Override
+    public void onAbort() {
+        Log.i(TAG, "onAbort");
+        destroy();
+        VoipConnectionService.removeConnection(this);
+    }
+
+    @Override
     public void onDisconnect() {
         Log.i(TAG, "onDisconnect");
         setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
         destroy();
+        VoipConnectionService.removeConnection(this);
     }
 }
