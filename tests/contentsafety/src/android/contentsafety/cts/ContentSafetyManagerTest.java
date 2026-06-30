@@ -42,6 +42,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.LocusId;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.CancellationSignal;
 import android.os.OutcomeReceiver;
 import android.os.ParcelFileDescriptor;
@@ -107,6 +108,7 @@ public class ContentSafetyManagerTest {
     private static final String CLEAR_FEATURE_BUNDLE_MAP_SHELL_COMMAND =
             "cmd content_safety clear-feature-bundle-map";
     private static final Executor EXECUTOR = Executors.newCachedThreadPool();
+    private static final Uri MOCK_URI = Uri.parse("content://mock");
     private Context mContext;
     private ContentSafetyManager mContentSafetyManager;
     private PackageManager mPackageManager;
@@ -659,7 +661,7 @@ public class ContentSafetyManagerTest {
     public void testRequestContentClassification() throws InterruptedException {
         LocusId locusId = new LocusId("test_locus");
         ClassifiableContent content =
-                new ClassifiableContent.Builder(locusId, "text/plain").build();
+                new ClassifiableContent.Builder(locusId, "text/plain").setUri(MOCK_URI).build();
 
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<ContentClassificationResult> classificationResult = new AtomicReference<>();
@@ -692,7 +694,7 @@ public class ContentSafetyManagerTest {
     public void testRequestContentClassification_withCallback() throws InterruptedException {
         LocusId locusId = new LocusId("test_locus_cb");
         ClassifiableContent content =
-                new ClassifiableContent.Builder(locusId, "text/plain").build();
+                new ClassifiableContent.Builder(locusId, "text/plain").setUri(MOCK_URI).build();
 
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<ContentClassificationResult> classificationResult = new AtomicReference<>();
@@ -718,7 +720,7 @@ public class ContentSafetyManagerTest {
     public void testRequestCheckContent_singleContent_succeeds() throws Exception {
         LocusId locusId = new LocusId("test");
         ClassifiableContent content =
-                new ClassifiableContent.Builder(locusId, "text/plain").build();
+                new ClassifiableContent.Builder(locusId, "text/plain").setUri(MOCK_URI).build();
         verifyCheckContent(List.of(content), ContentClassificationResult.TYPE_ALLOWED);
     }
 
@@ -759,7 +761,7 @@ public class ContentSafetyManagerTest {
                 .isEqualTo(PackageManager.PERMISSION_DENIED);
         LocusId locusId = new LocusId("test");
         ClassifiableContent content =
-                new ClassifiableContent.Builder(locusId, "text/plain").build();
+                new ClassifiableContent.Builder(locusId, "text/plain").setUri(MOCK_URI).build();
         assertThrows(
                 SecurityException.class,
                 () ->
@@ -774,7 +776,7 @@ public class ContentSafetyManagerTest {
         setIsServiceEnabled(false);
         LocusId locusId = new LocusId("test");
         ClassifiableContent content =
-                new ClassifiableContent.Builder(locusId, "text/plain").build();
+                new ClassifiableContent.Builder(locusId, "text/plain").setUri(MOCK_URI).build();
         try {
             verifyCheckContent(List.of(content), ContentClassificationResult.TYPE_UNCLASSIFIED);
         } finally {
