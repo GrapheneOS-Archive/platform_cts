@@ -23,6 +23,7 @@ import static com.android.compatibility.common.util.ActivitiesWatcher.ActivityLi
 
 import android.contentcaptureservice.cts.CtsContentCaptureService.Session;
 import android.platform.test.annotations.AppModeFull;
+import android.view.WindowInsets;
 import android.view.contentcapture.ContentCaptureEvent;
 import android.view.contentcapture.ContentCaptureSessionId;
 
@@ -40,6 +41,8 @@ import org.junit.rules.RuleChain;
 import org.junit.rules.TestRule;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 @AppModeFull(reason = "BlankWithTitleActivityTest is enough")
 public class ResizingEditActivityTest
@@ -85,6 +88,18 @@ public class ResizingEditActivityTest
         enableService();
         final ActivityWatcher watcher = startWatcher();
 
+        final CountDownLatch latch = new CountDownLatch(1);
+        ResizingEditActivity.onRootView(
+                (activity, rootView) -> {
+                    rootView.setOnApplyWindowInsetsListener(
+                            (v, insets) -> {
+                                if (insets.isVisible(WindowInsets.Type.ime())) {
+                                    latch.countDown();
+                                }
+                                return v.onApplyWindowInsets(insets);
+                            });
+                });
+
         final ResizingEditActivity activity = launchActivity();
 
         watcher.waitFor(RESUMED);
@@ -93,12 +108,9 @@ public class ResizingEditActivityTest
             activity.showSoftInputOnExtraInputEditText();
         });
 
-        // Showing the IME is an asynchronous operation which we cannot wait for,
-        // so sleep a little while in order to allow time for the keyboard event
-        // to propagate.
-        try {
-            Thread.currentThread().sleep(sEventWaitTimeoutMs);
-        } catch (Exception ex) { }
+        // Wait for the IME to be shown, up to 10 seconds.
+        // This will return early as soon as the IME is visible.
+        latch.await(10, TimeUnit.SECONDS);
 
         activity.finish();
         watcher.waitFor(DESTROYED);
