@@ -59,7 +59,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @RunWith(Parameterized.class)
 @AppModeFull(reason = "Instant Apps cannot get car related permissions")
@@ -78,6 +79,7 @@ public final class CarAudioFocusEnforcementTest extends AbstractCarTestCase {
     private AudioManager mAudioManager;
     private CarAudioManager mCarAudioManager;
     private PermissionContextImpl mPermissionContext;
+    private ExecutorService mCallbackExecutor;
 
     /**
      * Creates the test with the given audio usage.
@@ -127,8 +129,9 @@ public final class CarAudioFocusEnforcementTest extends AbstractCarTestCase {
                         mCarAudioManager.getEnforceableAudioAttributeUsages(),
                         mAudioUsageToEnforce);
         mEnforceableAudioFocusCallback = new TestEnforceableAudioFocusCallback();
+        mCallbackExecutor = Executors.newSingleThreadExecutor();
         mCarAudioManager.setEnforceableAudioFocusCallback(
-                mContext.getMainExecutor(), mEnforceableAudioFocusCallback);
+                mCallbackExecutor, mEnforceableAudioFocusCallback);
         createAndStartMediaPlayerWithUsage(mAudioUsageToEnforce);
     }
 
@@ -159,6 +162,29 @@ public final class CarAudioFocusEnforcementTest extends AbstractCarTestCase {
             }
             if (mPermissionContext != null) {
                 mPermissionContext.close();
+            }
+
+            var executor = mCallbackExecutor;
+            if (executor != null) {
+                executor.shutdown();
+                try {
+                    if (!executor.awaitTermination(5000, MILLISECONDS)) {
+                        Log.w(TAG, "Timed out while waiting for executor to finish gracefully");
+                        executor.shutdownNow(); // Interrupt workers.
+                        if (!executor.awaitTermination(5000, MILLISECONDS)) {
+                            Log.w(
+                                TAG, "Executor did not terminate even after shutdownNow: " + executor);
+                        }
+                    }
+                } catch (InterruptedException e) {
+                    Log.e(TAG, "Interrupted while waiting for executor to terminate", e);
+
+                    // Make sure we've interrupted workers. Calling this multiple times is a no-op.
+                    executor.shutdownNow();
+
+                    // Preserve interrupt status
+                    Thread.currentThread().interrupt();
+                }
             }
         }
     }
