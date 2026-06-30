@@ -1040,7 +1040,7 @@ public class CtsSharesheetDeviceTest {
      */
     private static boolean meetsResolutionRequirements(UiDevice device) {
         final Point displaySizeDp = device.getDisplaySizeDp();
-        return displaySizeDp.y >= 700; // dp
+        return displaySizeDp.y >= 600; // dp
     }
 
     public void addShortcuts(int size) {
