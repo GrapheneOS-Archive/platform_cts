@@ -1931,6 +1931,51 @@ public class MediaRouter2Test {
         assertThat(params.getSessionHints().getString("key")).isEqualTo("value");
     }
 
+    @RequiresFlagsEnabled(FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    @Test
+    public void releaseSession_withNoActiveDiscoveryPrefs_unbindsService() throws Exception {
+        RouteCallback routeCallback = new RouteCallback() {};
+        RouteDiscoveryPreference preference =
+                new RouteDiscoveryPreference.Builder(List.of(FEATURE_SAMPLE), true).build();
+        mRouter2.registerRouteCallback(mExecutor, routeCallback, preference);
+        PollingCheck.check(
+                "Service didn't start after scan start.",
+                TIMEOUT_MS,
+                () -> StubMediaRoute2ProviderService.getInstance() != null);
+        StubMediaRoute2ProviderService service = StubMediaRoute2ProviderService.getInstance();
+        service.initializeRoutes();
+        service.publishRoutes();
+        Map<String, MediaRoute2Info> routes = waitAndGetRoutes(preference);
+        MediaRoute2Info route = routes.get(ROUTE_ID1);
+        CountDownLatch successLatch = new CountDownLatch(1);
+        RoutingController[] controllerHolder = new RoutingController[1];
+        TransferCallback transferCallback =
+                new TransferCallback() {
+                    @Override
+                    public void onTransfer(
+                            RoutingController oldController, RoutingController newController) {
+                        // Ensure this is the first and only onTransfer call we receive.
+                        assertThat(controllerHolder[0]).isNull();
+                        controllerHolder[0] = newController;
+                        successLatch.countDown();
+                    }
+                };
+        mRouter2.registerTransferCallback(mExecutor, transferCallback);
+        mResourceReleaser.add(() -> mRouter2.unregisterTransferCallback(transferCallback));
+        mRouter2.transferTo(route);
+        boolean transferResult = successLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+
+        mRouter2.unregisterRouteCallback(routeCallback);
+        controllerHolder[0].release();
+
+        assertThat(transferResult).isTrue();
+        PollingCheck.check(
+                "Service didn't stop after releasing the session and removing discovery"
+                        + " preferences.",
+                TIMEOUT_MS,
+                () -> StubMediaRoute2ProviderService.getInstance() == null);
+    }
+
     private void setRouteListingPreferenceWithComponentName(ComponentName componentName) {
         mRouter2.setRouteListingPreference(
                 new RouteListingPreference.Builder()
