@@ -62,9 +62,12 @@ import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.UserHelper;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestWatcher;
+import org.junit.runner.Description;
 import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
@@ -77,6 +80,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
@@ -95,6 +99,17 @@ public class CtsSharesheetDeviceTest {
     public AdoptShellPermissionsRule mAdoptShellPermissionsRule = new AdoptShellPermissionsRule(
             InstrumentationRegistry.getInstrumentation().getUiAutomation(),
             START_ACTIVITIES_FROM_BACKGROUND);
+
+    @Rule(order = 2)
+    public TestWatcher mCleanupRule = new TestWatcher() {
+        @Override
+        protected void finished(Description description) {
+            cleanup();
+        }
+    };
+
+    @Rule(order = 3)
+    public TestWatcher mUiStateDumpTestWatcher = new UiStateDumpTestWatcher(TAG);
 
     public static final String TAG = CtsSharesheetDeviceTest.class.getSimpleName();
 
@@ -117,6 +132,7 @@ public class CtsSharesheetDeviceTest {
     private static final String CTS_ALTERNATE_DATA_TYPE = "test/cts_alternate";
     private static final String CATEGORY_CTS_TEST = "CATEGORY_CTS_TEST";
 
+    private final List<BroadcastReceiver> mRegisteredReceivers = new ArrayList<>();
     private Context mContext;
     private Instrumentation mInstrumentation;
     public UiDevice mDevice;
@@ -231,12 +247,18 @@ public class CtsSharesheetDeviceTest {
         mDevice.wakeUp();
     }
 
+    private void cleanup() {
+        unregisterReceivers();
+        clearShortcuts();
+        closeSharesheet();
+    }
+
     /**
      * To test all features the Sharesheet will need to be opened and closed a few times. To keep
      * total run time low, jam as many tests are possible into each visible test portion.
      */
     @Test
-    public void bulkTest1() {
+    public void bulkTest1() throws Throwable {
         final CountDownLatch appStarted = new CountDownLatch(1);
         final AtomicReference<Intent> targetLaunchIntent = new AtomicReference<>();
 
@@ -245,47 +267,36 @@ public class CtsSharesheetDeviceTest {
             appStarted.countDown();
         });
 
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            launchSharesheet(createShareIntent(false /* do not test preview */,
-                    0 /* do not test EIIs */,
-                    0 /* do not test ECTs */));
-            doesExcludeComponents();
-            showsApplicationLabel();
-            showsAppAndActivityLabel();
-            showsAppAndIntentFilterLabel();
-            isChooserTargetServiceDirectShareDisabled();
+        launchSharesheet(createShareIntent(false /* do not test preview */,
+                0 /* do not test EIIs */,
+                0 /* do not test ECTs */));
+        doesExcludeComponents();
+        showsApplicationLabel();
+        showsAppAndActivityLabel();
+        showsAppAndIntentFilterLabel();
+        isChooserTargetServiceDirectShareDisabled();
 
-            // Must be run last, partial completion closes the Sharesheet
-            firesIntentSenderWithExtraChosenComponent();
+        // Must be run last, partial completion closes the Sharesheet
+        firesIntentSenderWithExtraChosenComponent();
 
-            appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-            assertThat(targetLaunchIntent.get().getType()).isEqualTo(CTS_DATA_TYPE);
-            assertThat(targetLaunchIntent.get().getAction()).isEqualTo(Intent.ACTION_SEND);
-        }, () -> {
-            // The Sharesheet may or may not be open depending on test success, close it if it is.
-            closeSharesheetIfNeeded();
-        });
+        appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertThat(targetLaunchIntent.get().getType()).isEqualTo(CTS_DATA_TYPE);
+        assertThat(targetLaunchIntent.get().getAction()).isEqualTo(Intent.ACTION_SEND);
     }
 
     @Test
-    public void bulkTest2() {
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            addShortcuts(1);
-            launchSharesheet(createShareIntent(false /* do not test preview */,
-                    MAX_EXTRA_INITIAL_INTENTS_SHOWN + 1 /* test EIIs at 1 above cap */,
-                    MAX_EXTRA_CHOOSER_TARGETS_SHOWN + 1 /* test ECTs at 1 above cap */));
-            // Note: EII and ECT cap is not tested here
+    public void bulkTest2() throws Throwable {
+        addShortcuts(1);
+        launchSharesheet(createShareIntent(false /* do not test preview */,
+                MAX_EXTRA_INITIAL_INTENTS_SHOWN + 1 /* test EIIs at 1 above cap */,
+                MAX_EXTRA_CHOOSER_TARGETS_SHOWN + 1 /* test ECTs at 1 above cap */));
+        // Note: EII and ECT cap is not tested here
 
-            showsExtraInitialIntents();
-            if (!mActivityManager.isLowRamDevice()) {
-                showsExtraChooserTargets();
-            }
-            isSharingShortcutDirectShareEnabled();
-
-        }, () -> {
-            closeSharesheet();
-            clearShortcuts();
-        });
+        showsExtraInitialIntents();
+        if (!mActivityManager.isLowRamDevice()) {
+            showsExtraChooserTargets();
+        }
+        isSharingShortcutDirectShareEnabled();
     }
 
     /**
@@ -293,14 +304,12 @@ public class CtsSharesheetDeviceTest {
      * the preview can push app and direct share content offscreen because of its height.
      */
     @Test
-    public void contentPreviewTest() {
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            launchSharesheet(createShareIntent(true /* test content preview */,
-                    0 /* do not test EIIs */,
-                    0 /* do not test ECTs */));
-            showsContentPreviewTitle();
-            showsContentPreviewText();
-        }, () -> closeSharesheet());
+    public void contentPreviewTest() throws Throwable {
+        launchSharesheet(createShareIntent(true /* test content preview */,
+                0 /* do not test EIIs */,
+                0 /* do not test ECTs */));
+        showsContentPreviewTitle();
+        showsContentPreviewText();
     }
 
     // Launch the chooser with an EXTRA_INTENT of type "test/cts" and EXTRA_ALTERNATE_INTENTS with
@@ -308,40 +317,13 @@ public class CtsSharesheetDeviceTest {
     // that target, then in the refinement process, select the "test/cts_alternate" option and
     // then verify that the alternate type is seen by the activity in the end.
     @Test
-    public void testRefinementIntentSender() {
+    public void testRefinementIntentSender() throws Throwable {
         final CountDownLatch broadcastInvoked = new CountDownLatch(1);
         final CountDownLatch chooserCallbackInvoked = new CountDownLatch(1);
         final CountDownLatch appStarted = new CountDownLatch(1);
 
         final AtomicLong chooserCallbackCountdownAtRefinementStart = new AtomicLong();
         final AtomicReference<Intent> refinementRequest = new AtomicReference<>();
-
-        BroadcastReceiver refinementReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                chooserCallbackCountdownAtRefinementStart.set(chooserCallbackInvoked.getCount());
-                refinementRequest.set(intent);
-                // Call back the sharesheet to complete the share.
-                ResultReceiver resultReceiver = intent.getParcelableExtra(
-                        Intent.EXTRA_RESULT_RECEIVER, ResultReceiver.class);
-
-                Intent[] alternates = intent.getParcelableArrayExtra(
-                        Intent.EXTRA_ALTERNATE_INTENTS, Intent.class);
-
-                Bundle bundle = new Bundle();
-                bundle.putParcelable(Intent.EXTRA_INTENT, alternates[0]);
-
-                resultReceiver.send(Activity.RESULT_OK, bundle);
-                broadcastInvoked.countDown();
-            }
-        };
-
-        BroadcastReceiver chooserCallbackReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                chooserCallbackInvoked.countDown();
-            }
-        };
 
         final AtomicReference<String> dataTypeTargetLaunchedWith = new AtomicReference<>();
 
@@ -351,13 +333,30 @@ public class CtsSharesheetDeviceTest {
             appStarted.countDown();
         });
 
-        mContext.registerReceiver(chooserCallbackReceiver,
+        registerReceiver(
                 new IntentFilter(ACTION_INTENT_SENDER_FIRED_ON_CLICK),
-                Context.RECEIVER_EXPORTED);
-        mContext.registerReceiver(
-                refinementReceiver,
+                Context.RECEIVER_EXPORTED,
+                intent -> chooserCallbackInvoked.countDown());
+
+        registerReceiver(
                 new IntentFilter(CHOOSER_REFINEMENT_BROADCAST_ACTION),
-                Context.RECEIVER_EXPORTED);
+                Context.RECEIVER_EXPORTED,
+                intent -> {
+                    chooserCallbackCountdownAtRefinementStart.set(chooserCallbackInvoked.getCount());
+                    refinementRequest.set(intent);
+                    // Call back the sharesheet to complete the share.
+                    ResultReceiver resultReceiver = intent.getParcelableExtra(
+                            Intent.EXTRA_RESULT_RECEIVER, ResultReceiver.class);
+
+                    Intent[] alternates = intent.getParcelableArrayExtra(
+                            Intent.EXTRA_ALTERNATE_INTENTS, Intent.class);
+
+                    Bundle bundle = new Bundle();
+                    bundle.putParcelable(Intent.EXTRA_INTENT, alternates[0]);
+
+                    resultReceiver.send(Activity.RESULT_OK, bundle);
+                    broadcastInvoked.countDown();
+                });
 
         PendingIntent refinement = PendingIntent.getBroadcast(
                 mContext,
@@ -366,92 +365,81 @@ public class CtsSharesheetDeviceTest {
                         .setPackage(mContext.getPackageName()),
                 PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT);
 
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            Intent shareIntent = createShareIntent(false, 0, 0);
-            shareIntent.putExtra(Intent.EXTRA_CHOOSER_REFINEMENT_INTENT_SENDER,
-                    refinement.getIntentSender());
-            Intent alternateIntent = new Intent(Intent.ACTION_SEND);
-            alternateIntent.setType(CTS_ALTERNATE_DATA_TYPE);
-            shareIntent.putExtra(Intent.EXTRA_ALTERNATE_INTENTS, new Intent[]{alternateIntent});
-            launchSharesheet(shareIntent);
-            findTextContains(mAppLabel).click();
-            assertWithMessage("Refinement broadcast not received").that(
-                    broadcastInvoked.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-            assertWithMessage("Chosen target callback not received").that(
-                    chooserCallbackInvoked.await(
-                        BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-            assertWithMessage("Share target didn't start").that(
-                    appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        Intent shareIntent = createShareIntent(false, 0, 0);
+        shareIntent.putExtra(Intent.EXTRA_CHOOSER_REFINEMENT_INTENT_SENDER,
+                refinement.getIntentSender());
+        Intent alternateIntent = new Intent(Intent.ACTION_SEND);
+        alternateIntent.setType(CTS_ALTERNATE_DATA_TYPE);
+        shareIntent.putExtra(Intent.EXTRA_ALTERNATE_INTENTS, new Intent[]{alternateIntent});
+        launchSharesheet(shareIntent);
+        findTextContains(mAppLabel).click();
+        assertWithMessage("Refinement broadcast not received").that(
+                broadcastInvoked.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        assertWithMessage("Chosen target callback not received").that(
+                chooserCallbackInvoked.await(
+                    BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        assertWithMessage("Share target didn't start").that(
+                appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
 
-            assertThat(chooserCallbackCountdownAtRefinementStart.get()).isEqualTo(1);
-            Intent mainIntentForRefinement =
-                    refinementRequest.get().getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
-            assertThat(mainIntentForRefinement.getType()).isEqualTo(CTS_DATA_TYPE);
-            Intent[] alternatesForRefinement =
-                    refinementRequest.get().getParcelableArrayExtra(
-                            Intent.EXTRA_ALTERNATE_INTENTS, Intent.class);
-            assertThat(alternatesForRefinement).hasLength(1);
-            assertThat(alternatesForRefinement[0].getType()).isEqualTo(CTS_ALTERNATE_DATA_TYPE);
-            assertThat(dataTypeTargetLaunchedWith.get()).isEqualTo(CTS_ALTERNATE_DATA_TYPE);
-        }, () -> {
-            mContext.unregisterReceiver(refinementReceiver);
-            mContext.unregisterReceiver(chooserCallbackReceiver);
-            closeSharesheet();
-        });
+        assertThat(chooserCallbackCountdownAtRefinementStart.get()).isEqualTo(1);
+        Intent mainIntentForRefinement =
+                 refinementRequest.get().getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+        assertThat(mainIntentForRefinement.getType()).isEqualTo(CTS_DATA_TYPE);
+        Intent[] alternatesForRefinement =
+                refinementRequest.get().getParcelableArrayExtra(
+                        Intent.EXTRA_ALTERNATE_INTENTS, Intent.class);
+        assertThat(alternatesForRefinement).hasLength(1);
+        assertThat(alternatesForRefinement[0].getType()).isEqualTo(CTS_ALTERNATE_DATA_TYPE);
+        assertThat(dataTypeTargetLaunchedWith.get()).isEqualTo(CTS_ALTERNATE_DATA_TYPE);
     }
 
     @Test
-    public void testRefinementCanOverwritePayloadFields() {
+    public void testRefinementCanOverwritePayloadFields() throws Throwable {
         final CountDownLatch broadcastInvoked = new CountDownLatch(1);
         final CountDownLatch appStarted = new CountDownLatch(1);
         final AtomicReference<Intent> refinementRequest = new AtomicReference<>();
         final AtomicReference<Intent> targetLaunchIntent = new AtomicReference<>();
 
-        final CharSequence originalTextPayload = "original text";
-        final CharSequence refinedTextPayload = "refined text";
+        final String originalTextPayload = "original text";
+        final String refinedTextPayload = "refined text";
         final Uri originalMediaPayload = Uri.parse(
                 "android.resource://android.sharesheet.cts/" + R.drawable.pre_refinement_payload);
         final Uri refinedMediaPayload = Uri.parse(
                 "android.resource://android.sharesheet.cts/" + R.drawable.post_refinement_payload);
-
-        BroadcastReceiver refinementReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                refinementRequest.set(intent);
-                Intent originalTargetIntent = intent.getParcelableExtra(
-                        Intent.EXTRA_INTENT, Intent.class);
-
-                // Replace the payload fields on the initial target.
-                Intent refinedTargetIntent = new Intent(originalTargetIntent);
-                refinedTargetIntent.putExtra(Intent.EXTRA_TEXT, refinedTextPayload);
-                refinedTargetIntent.putExtra(Intent.EXTRA_STREAM, refinedMediaPayload);
-                ClipData refinedClipData = new ClipData(
-                        null,
-                        new String[]{originalTargetIntent.getType()},
-                        new ClipData.Item(refinedTextPayload, null, null, refinedMediaPayload));
-                refinedTargetIntent.setClipData(refinedClipData);
-
-                // Call back the sharesheet to complete the share.
-                ResultReceiver resultReceiver = intent.getParcelableExtra(
-                        Intent.EXTRA_RESULT_RECEIVER, ResultReceiver.class);
-
-                Bundle bundle = new Bundle();
-                bundle.putParcelable(Intent.EXTRA_INTENT, refinedTargetIntent);
-
-                resultReceiver.send(Activity.RESULT_OK, bundle);
-                broadcastInvoked.countDown();
-            }
-        };
 
         CtsSharesheetDeviceActivity.setOnIntentReceivedConsumer(intent -> {
             targetLaunchIntent.set(intent);
             appStarted.countDown();
         });
 
-        mContext.registerReceiver(
-                refinementReceiver,
+        registerReceiver(
                 new IntentFilter(CHOOSER_REFINEMENT_BROADCAST_ACTION),
-                Context.RECEIVER_EXPORTED);
+                Context.RECEIVER_EXPORTED,
+                intent -> {
+                    refinementRequest.set(intent);
+                    Intent originalTargetIntent = intent.getParcelableExtra(
+                            Intent.EXTRA_INTENT, Intent.class);
+
+                    // Replace the payload fields on the initial target.
+                    Intent refinedTargetIntent = new Intent(originalTargetIntent);
+                    refinedTargetIntent.putExtra(Intent.EXTRA_TEXT, refinedTextPayload);
+                    refinedTargetIntent.putExtra(Intent.EXTRA_STREAM, refinedMediaPayload);
+                    ClipData refinedClipData = new ClipData(
+                            null,
+                            new String[]{originalTargetIntent.getType()},
+                            new ClipData.Item(refinedTextPayload, null, null, refinedMediaPayload));
+                    refinedTargetIntent.setClipData(refinedClipData);
+
+                    // Call back the sharesheet to complete the share.
+                    ResultReceiver resultReceiver = intent.getParcelableExtra(
+                            Intent.EXTRA_RESULT_RECEIVER, ResultReceiver.class);
+
+                    Bundle bundle = new Bundle();
+                    bundle.putParcelable(Intent.EXTRA_INTENT, refinedTargetIntent);
+
+                    resultReceiver.send(Activity.RESULT_OK, bundle);
+                    broadcastInvoked.countDown();
+                });
 
         PendingIntent refinement = PendingIntent.getBroadcast(
                 mContext,
@@ -460,52 +448,47 @@ public class CtsSharesheetDeviceTest {
                         .setPackage(mContext.getPackageName()),
                 PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT);
 
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            Intent sendIntent = createMatchingIntent();
-            sendIntent.putExtra(Intent.EXTRA_TEXT, originalTextPayload);
-            sendIntent.putExtra(Intent.EXTRA_STREAM, originalMediaPayload);
+        Intent sendIntent = createMatchingIntent();
+        sendIntent.putExtra(Intent.EXTRA_TEXT, originalTextPayload);
+        sendIntent.putExtra(Intent.EXTRA_STREAM, originalMediaPayload);
 
-            Intent wrappedShareIntent = Intent.createChooser(sendIntent, null, null);
-            wrappedShareIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            wrappedShareIntent.putExtra(Intent.EXTRA_CHOOSER_REFINEMENT_INTENT_SENDER,
-                    refinement.getIntentSender());
-            launchSharesheet(wrappedShareIntent);
+        Intent wrappedShareIntent = Intent.createChooser(sendIntent, null, null);
+        wrappedShareIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        wrappedShareIntent.putExtra(Intent.EXTRA_CHOOSER_REFINEMENT_INTENT_SENDER,
+                refinement.getIntentSender());
+        launchSharesheet(wrappedShareIntent);
 
-            findTextContains(mAppLabel).click();
-            assertThat(
-                broadcastInvoked.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-            assertThat(
-                appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        findTextContains(mAppLabel).click();
+        assertThat(
+            broadcastInvoked.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        assertThat(
+            appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
 
-            Intent originalTargetForRefinement =
-                    refinementRequest.get().getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
-            assertThat(
-                    originalTargetForRefinement.getCharSequenceExtra(Intent.EXTRA_TEXT)).isEqualTo(
-                    originalTextPayload);
-            assertThat(originalTargetForRefinement.getParcelableExtra(Intent.EXTRA_STREAM,
-                    Uri.class)).isEqualTo(originalMediaPayload);
-            ClipData.Item originalClipItem = originalTargetForRefinement.getClipData().getItemAt(0);
-            assertThat(originalClipItem.getText()).isEqualTo(originalTextPayload);
-            assertThat(originalClipItem.getUri()).isEqualTo(originalMediaPayload);
+        Intent originalTargetForRefinement =
+                refinementRequest.get().getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+        assertThat(originalTargetForRefinement
+                        .getCharSequenceExtra(Intent.EXTRA_TEXT)
+                        .toString())
+                .isEqualTo(originalTextPayload);
+        assertThat(originalTargetForRefinement.getParcelableExtra(Intent.EXTRA_STREAM,
+                Uri.class)).isEqualTo(originalMediaPayload);
+        ClipData.Item originalClipItem = originalTargetForRefinement.getClipData().getItemAt(0);
+        assertThat(originalClipItem.getText().toString()).isEqualTo(originalTextPayload);
+        assertThat(originalClipItem.getUri()).isEqualTo(originalMediaPayload);
 
-            assertThat(
-                    targetLaunchIntent.get().getCharSequenceExtra(Intent.EXTRA_TEXT)).isEqualTo(
-                    refinedTextPayload);
-            assertThat(
-                    targetLaunchIntent.get().getParcelableExtra(Intent.EXTRA_STREAM,
-                            Uri.class)).isEqualTo(refinedMediaPayload);
-            assertThat(targetLaunchIntent.get().getClipData().getItemCount()).isEqualTo(1);
-            ClipData.Item refinedClipItem = targetLaunchIntent.get().getClipData().getItemAt(0);
-            assertThat(refinedClipItem.getText()).isEqualTo(refinedTextPayload);
-            assertThat(refinedClipItem.getUri()).isEqualTo(refinedMediaPayload);
-        }, () -> {
-            mContext.unregisterReceiver(refinementReceiver);
-            closeSharesheet();
-        });
+        assertThat(targetLaunchIntent.get().getCharSequenceExtra(Intent.EXTRA_TEXT).toString())
+                .isEqualTo(refinedTextPayload);
+        assertThat(
+                targetLaunchIntent.get().getParcelableExtra(Intent.EXTRA_STREAM,
+                        Uri.class)).isEqualTo(refinedMediaPayload);
+        assertThat(targetLaunchIntent.get().getClipData().getItemCount()).isEqualTo(1);
+        ClipData.Item refinedClipItem = targetLaunchIntent.get().getClipData().getItemAt(0);
+        assertThat(refinedClipItem.getText().toString()).isEqualTo(refinedTextPayload);
+        assertThat(refinedClipItem.getUri()).isEqualTo(refinedMediaPayload);
     }
 
     @Test
-    public void testShortcutSelection() {
+    public void testShortcutSelection() throws Throwable {
         assumeFalse(
                 "Direct share not required on low RAM devices", mActivityManager.isLowRamDevice());
 
@@ -520,23 +503,18 @@ public class CtsSharesheetDeviceTest {
             appStarted.countDown();
         });
 
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            Intent shareIntent = createShareIntent(false, 0, 0);
-            launchSharesheet(shareIntent);
-            isSharingShortcutDirectShareEnabled();
-            findTextContains(mSharingShortcutLabel).click();
-            assertWithMessage("Shortcut app didn't start").that(
-                    appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-            // The intent carries the shortcut ID that was registered with ShortcutManager.
-            assertThat(shortcutIdTargetLaunchedWith.get()).isEqualTo(testShortcutId);
-        }, () -> {
-            closeSharesheet();
-            clearShortcuts();
-        });
+        Intent shareIntent = createShareIntent(false, 0, 0);
+        launchSharesheet(shareIntent);
+        isSharingShortcutDirectShareEnabled();
+        findTextContains(mSharingShortcutLabel).click();
+        assertWithMessage("Shortcut app didn't start").that(
+                appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        // The intent carries the shortcut ID that was registered with ShortcutManager.
+        assertThat(shortcutIdTargetLaunchedWith.get()).isEqualTo(testShortcutId);
     }
 
     @Test
-    public void testShortcutSelectionRefinedToAlternate() {
+    public void testShortcutSelectionRefinedToAlternate() throws Throwable {
         assumeFalse(
                 "Direct share not required on low RAM devices", mActivityManager.isLowRamDevice());
 
@@ -550,33 +528,6 @@ public class CtsSharesheetDeviceTest {
         final AtomicLong chooserCallbackCountdownAtRefinementStart = new AtomicLong();
         final AtomicReference<Intent> refinementRequest = new AtomicReference<>();
 
-        BroadcastReceiver refinementReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                chooserCallbackCountdownAtRefinementStart.set(chooserCallbackInvoked.getCount());
-                refinementRequest.set(intent);
-                // Call back the sharesheet to complete the share.
-                ResultReceiver resultReceiver = intent.getParcelableExtra(
-                        Intent.EXTRA_RESULT_RECEIVER, ResultReceiver.class);
-
-                Intent[] alternates = intent.getParcelableArrayExtra(
-                        Intent.EXTRA_ALTERNATE_INTENTS, Intent.class);
-
-                Bundle bundle = new Bundle();
-                bundle.putParcelable(Intent.EXTRA_INTENT, alternates[0]);
-
-                resultReceiver.send(Activity.RESULT_OK, bundle);
-                broadcastInvoked.countDown();
-            }
-        };
-
-        BroadcastReceiver chooserCallbackReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                chooserCallbackInvoked.countDown();
-            }
-        };
-
         final AtomicReference<String> shortcutIdTargetLaunchedWith = new AtomicReference<>();
         final AtomicReference<String> dataTypeTargetLaunchedWith = new AtomicReference<>();
 
@@ -586,14 +537,30 @@ public class CtsSharesheetDeviceTest {
             appStarted.countDown();
         });
 
-        mContext.registerReceiver(chooserCallbackReceiver,
+        registerReceiver(
                 new IntentFilter(ACTION_INTENT_SENDER_FIRED_ON_CLICK),
-                Context.RECEIVER_EXPORTED);
+                Context.RECEIVER_EXPORTED,
+                intent -> chooserCallbackInvoked.countDown());
 
-        mContext.registerReceiver(
-                refinementReceiver,
+        registerReceiver(
                 new IntentFilter(CHOOSER_REFINEMENT_BROADCAST_ACTION),
-                Context.RECEIVER_EXPORTED);
+                Context.RECEIVER_EXPORTED,
+                intent -> {
+                    chooserCallbackCountdownAtRefinementStart.set(chooserCallbackInvoked.getCount());
+                    refinementRequest.set(intent);
+                    // Call back the sharesheet to complete the share.
+                    ResultReceiver resultReceiver = intent.getParcelableExtra(
+                            Intent.EXTRA_RESULT_RECEIVER, ResultReceiver.class);
+
+                    Intent[] alternates = intent.getParcelableArrayExtra(
+                            Intent.EXTRA_ALTERNATE_INTENTS, Intent.class);
+
+                    Bundle bundle = new Bundle();
+                    bundle.putParcelable(Intent.EXTRA_INTENT, alternates[0]);
+
+                    resultReceiver.send(Activity.RESULT_OK, bundle);
+                    broadcastInvoked.countDown();
+                });
 
         PendingIntent refinement = PendingIntent.getBroadcast(
                 mContext,
@@ -602,83 +569,67 @@ public class CtsSharesheetDeviceTest {
                         .setPackage(mContext.getPackageName()),
                 PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_CANCEL_CURRENT);
 
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            Intent shareIntent = createShareIntent(false, 0, 0);
-            shareIntent.putExtra(Intent.EXTRA_CHOOSER_REFINEMENT_INTENT_SENDER,
-                    refinement.getIntentSender());
-            Intent alternateIntent = new Intent(Intent.ACTION_SEND);
-            alternateIntent.setType(CTS_ALTERNATE_DATA_TYPE);
-            shareIntent.putExtra(Intent.EXTRA_ALTERNATE_INTENTS, new Intent[]{alternateIntent});
-            launchSharesheet(shareIntent);
-            isSharingShortcutDirectShareEnabled();
-            findTextContains(mSharingShortcutLabel).click();
-            assertThat(
-                broadcastInvoked.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-            assertThat(chooserCallbackInvoked.await(
-                           BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-            assertThat(
-                appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        Intent shareIntent = createShareIntent(false, 0, 0);
+        shareIntent.putExtra(Intent.EXTRA_CHOOSER_REFINEMENT_INTENT_SENDER,
+                refinement.getIntentSender());
+        Intent alternateIntent = new Intent(Intent.ACTION_SEND);
+        alternateIntent.setType(CTS_ALTERNATE_DATA_TYPE);
+        shareIntent.putExtra(Intent.EXTRA_ALTERNATE_INTENTS, new Intent[]{alternateIntent});
+        launchSharesheet(shareIntent);
+        isSharingShortcutDirectShareEnabled();
+        findTextContains(mSharingShortcutLabel).click();
+        assertThat(
+            broadcastInvoked.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        assertThat(chooserCallbackInvoked.await(
+                       BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        assertThat(
+            appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
 
-            Intent mainIntentForRefinement =
-                    refinementRequest.get().getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
-            assertThat(mainIntentForRefinement.getType()).isEqualTo(CTS_DATA_TYPE);
-            Intent[] alternatesForRefinement =
-                    refinementRequest.get().getParcelableArrayExtra(
-                            Intent.EXTRA_ALTERNATE_INTENTS, Intent.class);
-            assertThat(alternatesForRefinement).hasLength(1);
-            assertThat(alternatesForRefinement[0].getType()).isEqualTo(CTS_ALTERNATE_DATA_TYPE);
-            // The intent carries the shortcut ID that was registered with ShortcutManager.
-            assertThat(shortcutIdTargetLaunchedWith.get()).isEqualTo(testShortcutId);
-            // Ensure that the app was started with the alternate type chosen by refinement.
-            assertThat(dataTypeTargetLaunchedWith.get()).isEqualTo(CTS_ALTERNATE_DATA_TYPE);
-        }, () -> {
-            mContext.unregisterReceiver(refinementReceiver);
-            mContext.unregisterReceiver(chooserCallbackReceiver);
-            closeSharesheet();
-            clearShortcuts();
-        });
+        Intent mainIntentForRefinement =
+                refinementRequest.get().getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+        assertThat(mainIntentForRefinement.getType()).isEqualTo(CTS_DATA_TYPE);
+        Intent[] alternatesForRefinement =
+                refinementRequest.get().getParcelableArrayExtra(
+                        Intent.EXTRA_ALTERNATE_INTENTS, Intent.class);
+        assertThat(alternatesForRefinement).hasLength(1);
+        assertThat(alternatesForRefinement[0].getType()).isEqualTo(CTS_ALTERNATE_DATA_TYPE);
+        // The intent carries the shortcut ID that was registered with ShortcutManager.
+        assertThat(shortcutIdTargetLaunchedWith.get()).isEqualTo(testShortcutId);
+        // Ensure that the app was started with the alternate type chosen by refinement.
+        assertThat(dataTypeTargetLaunchedWith.get()).isEqualTo(CTS_ALTERNATE_DATA_TYPE);
     }
 
     // Launch the chooser with an EXTRA_INTENT of type "test/cts" and EXTRA_ALTERNATE_INTENTS with
     // one of "test/cts_alternate". Ensure that the "alternate type" app, which only accepts
     // "test/cts_alternate" shows up and can be chosen.
     @Test
-    public void testAlternateTargetsShown() {
+    public void testAlternateTargetsShown() throws Throwable {
         final CountDownLatch chooserCallbackInvoked = new CountDownLatch(1);
         final AtomicReference<ComponentName> chosenComponent = new AtomicReference<>();
 
-        BroadcastReceiver chooserCallbackReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                chosenComponent.set(intent.getParcelableExtra(
-                        Intent.EXTRA_CHOSEN_COMPONENT, ComponentName.class));
-                chooserCallbackInvoked.countDown();
-            }
-        };
-
-        mContext.registerReceiver(chooserCallbackReceiver,
+        registerReceiver(
                 new IntentFilter(ACTION_INTENT_SENDER_FIRED_ON_CLICK),
-                Context.RECEIVER_EXPORTED);
+                Context.RECEIVER_EXPORTED,
+                intent -> {
+                    chosenComponent.set(intent.getParcelableExtra(
+                            Intent.EXTRA_CHOSEN_COMPONENT, ComponentName.class));
+                    chooserCallbackInvoked.countDown();
+                });
 
 
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            Intent shareIntent = createShareIntent(false, 0, 0);
-            Intent alternateIntent = new Intent(Intent.ACTION_SEND);
-            alternateIntent.setType(CTS_ALTERNATE_DATA_TYPE);
-            shareIntent.putExtra(Intent.EXTRA_ALTERNATE_INTENTS, new Intent[]{alternateIntent});
-            launchSharesheet(shareIntent);
-            findTextContains(mContext.getString(R.string.test_alternate_app_label)).click();
-            assertWithMessage("Chosen component callback not received").that(
-                    chooserCallbackInvoked.await(
-                        BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-            assertThat(chosenComponent.get().getPackageName()).isEqualTo(
-                    "android.sharesheet.cts.packages.alternatetype");
-            assertThat(chosenComponent.get().getClassName()).isEqualTo(
-                    "android.sharesheet.cts.packages.LabelTestActivity");
-        }, () -> {
-            mContext.unregisterReceiver(chooserCallbackReceiver);
-            closeSharesheet();
-        });
+        Intent shareIntent = createShareIntent(false, 0, 0);
+        Intent alternateIntent = new Intent(Intent.ACTION_SEND);
+        alternateIntent.setType(CTS_ALTERNATE_DATA_TYPE);
+        shareIntent.putExtra(Intent.EXTRA_ALTERNATE_INTENTS, new Intent[]{alternateIntent});
+        launchSharesheet(shareIntent);
+        findTextContains(mContext.getString(R.string.test_alternate_app_label)).click();
+        assertWithMessage("Chosen component callback not received").that(
+                chooserCallbackInvoked.await(
+                    BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        assertThat(chosenComponent.get().getPackageName()).isEqualTo(
+                "android.sharesheet.cts.packages.alternatetype");
+        assertThat(chosenComponent.get().getClassName()).isEqualTo(
+                "android.sharesheet.cts.packages.LabelTestActivity");
     }
 
     @Test
@@ -709,27 +660,25 @@ public class CtsSharesheetDeviceTest {
         Intent shareIntent = createShareIntent(false, 0, 0);
         shareIntent.putExtra(Intent.EXTRA_CHOOSER_TARGETS, new ChooserTarget[]{chooserTarget});
 
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            launchSharesheet(shareIntent);
+        launchSharesheet(shareIntent);
 
-            UiObject2 chooserTargetButton = mSharesheet.wait(
-                    Until.findObject(By.textContains("ChooserTarget").displayId(mMyDisplayId)),
-                    WAIT_AND_ASSERT_FOUND_TIMEOUT_MS);
-            assertWithMessage("Couldn't find app-provided ChooserTarget").that(
-                    chooserTargetButton).isNotNull();
-            Log.d(TAG, "clicking on the chooser target");
-            chooserTargetButton.click();
+        UiObject2 chooserTargetButton = mSharesheet.wait(
+                Until.findObject(By.textContains("ChooserTarget").displayId(mMyDisplayId)),
+                WAIT_AND_ASSERT_FOUND_TIMEOUT_MS);
+        assertWithMessage("Couldn't find app-provided ChooserTarget").that(
+                chooserTargetButton).isNotNull();
+        Log.d(TAG, "clicking on the chooser target");
+        chooserTargetButton.click();
 
-            assertWithMessage("ChooserTarget app didn't start").that(
-                    appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-            assertThat(targetLaunchIntent.get().getBooleanExtra("FROM_CHOOSER_TARGET",
-                    false)).isTrue();
-        }, this::closeSharesheet);
+        assertWithMessage("ChooserTarget app didn't start").that(
+                appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        assertThat(targetLaunchIntent.get().getBooleanExtra("FROM_CHOOSER_TARGET",
+                false)).isTrue();
     }
 
     @Test
     @ApiTest(apis = "android.content.Intent#EXTRA_CHOOSER_TARGETS")
-    public void testChooserTargetsRefinement() {
+    public void testChooserTargetsRefinement() throws Throwable {
         assumeFalse(
                 "EXTRA_CHOOSER_TARGETS not required on low RAM devices",
                 mActivityManager.isLowRamDevice());
@@ -744,30 +693,25 @@ public class CtsSharesheetDeviceTest {
             appStarted.countDown();
         });
 
-        BroadcastReceiver refinementReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                // Call back the sharesheet to complete the share.
-                ResultReceiver resultReceiver = intent.getParcelableExtra(
-                        Intent.EXTRA_RESULT_RECEIVER, ResultReceiver.class);
-
-                Intent mainIntent = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
-                refinementInput.set(mainIntent);
-                Intent refinedIntent = new Intent(mainIntent);
-                refinedIntent.putExtra("REFINED", true);
-
-                Bundle bundle = new Bundle();
-                bundle.putParcelable(Intent.EXTRA_INTENT, refinedIntent);
-
-                resultReceiver.send(Activity.RESULT_OK, bundle);
-                broadcastInvoked.countDown();
-            }
-        };
-
-        mContext.registerReceiver(
-                refinementReceiver,
+        registerReceiver(
                 new IntentFilter(CHOOSER_REFINEMENT_BROADCAST_ACTION),
-                Context.RECEIVER_EXPORTED);
+                Context.RECEIVER_EXPORTED,
+                intent -> {
+                    // Call back the sharesheet to complete the share.
+                    ResultReceiver resultReceiver = intent.getParcelableExtra(
+                            Intent.EXTRA_RESULT_RECEIVER, ResultReceiver.class);
+
+                    Intent mainIntent = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+                    refinementInput.set(mainIntent);
+                    Intent refinedIntent = new Intent(mainIntent);
+                    refinedIntent.putExtra("REFINED", true);
+
+                    Bundle bundle = new Bundle();
+                    bundle.putParcelable(Intent.EXTRA_INTENT, refinedIntent);
+
+                    resultReceiver.send(Activity.RESULT_OK, bundle);
+                    broadcastInvoked.countDown();
+                });
 
         PendingIntent refinement = PendingIntent.getBroadcast(
                 mContext,
@@ -791,47 +735,37 @@ public class CtsSharesheetDeviceTest {
         shareIntent.putExtra(Intent.EXTRA_CHOOSER_REFINEMENT_INTENT_SENDER,
                 refinement.getIntentSender());
 
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            launchSharesheet(shareIntent);
+        launchSharesheet(shareIntent);
 
-            UiObject2 chooserTargetButton = mSharesheet.wait(
-                    Until.findObject(By.textContains("ChooserTarget").displayId(mMyDisplayId)),
-                    WAIT_AND_ASSERT_FOUND_TIMEOUT_MS);
-            assertThat(chooserTargetButton).isNotNull();
-            Log.d(TAG, "clicking on the chooser target");
-            chooserTargetButton.click();
+        UiObject2 chooserTargetButton = mSharesheet.wait(
+                Until.findObject(By.textContains("ChooserTarget").displayId(mMyDisplayId)),
+                WAIT_AND_ASSERT_FOUND_TIMEOUT_MS);
+        assertThat(chooserTargetButton).isNotNull();
+        Log.d(TAG, "clicking on the chooser target");
+        chooserTargetButton.click();
 
-            assertWithMessage("Didn't receive refinement callback").that(
-                    broadcastInvoked.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-            assertWithMessage("App didn't start after refinement").that(
-                    appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-            assertThat(targetLaunchIntent.get().getBooleanExtra("FROM_CHOOSER_TARGET",
-                    false)).isTrue();
-            assertThat(targetLaunchIntent.get().getBooleanExtra("REFINED", false)).isTrue();
-            assertThat(
-                    refinementInput.get().getBooleanExtra("FROM_CHOOSER_TARGET", false)).isTrue();
-        }, () -> {
-            mContext.unregisterReceiver(refinementReceiver);
-            closeSharesheet();
-        });
+        assertWithMessage("Didn't receive refinement callback").that(
+                broadcastInvoked.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        assertWithMessage("App didn't start after refinement").that(
+                appStarted.await(ACTIVITY_START_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+        assertThat(targetLaunchIntent.get().getBooleanExtra("FROM_CHOOSER_TARGET",
+                false)).isTrue();
+        assertThat(targetLaunchIntent.get().getBooleanExtra("REFINED", false)).isTrue();
+        assertThat(
+                refinementInput.get().getBooleanExtra("FROM_CHOOSER_TARGET", false)).isTrue();
     }
 
     @Test
     @ApiTest(apis = "android.content.Intent#EXTRA_CHOOSER_CUSTOM_ACTIONS")
-    public void testCustomAction() {
+    public void testCustomAction() throws Throwable {
         final CountDownLatch broadcastInvoked = new CountDownLatch(1);
-        BroadcastReceiver customActionReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                broadcastInvoked.countDown();
-                Log.d(TAG, "custom action invoked");
-            }
-        };
-
-        mContext.registerReceiver(
-                customActionReceiver,
+        registerReceiver(
                 new IntentFilter(CHOOSER_CUSTOM_ACTION_BROADCAST_ACTION),
-                Context.RECEIVER_EXPORTED);
+                Context.RECEIVER_EXPORTED,
+                intent -> {
+                    broadcastInvoked.countDown();
+                    Log.d(TAG, "custom action invoked");
+                });
 
         PendingIntent customAction = PendingIntent.getBroadcast(
                 mContext,
@@ -854,34 +788,23 @@ public class CtsSharesheetDeviceTest {
                 createChooserAction("act5", fakeCustomAction),
         };
         shareIntent.putExtra(Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS, actions);
-        runAndExecuteCleanupBeforeAnyThrow(() -> {
-            launchSharesheet(shareIntent);
-            // 5 actions should be provided to the user, but it's possible that some require
-            // scrolling which we currently can't do in this test, so just verify the existence
-            // of the first two and click the third, which we expect to be at least partially
-            // visible.
-            waitAndAssertTextContains(actions[0].getLabel().toString());
-            waitAndAssertTextContains(actions[1].getLabel().toString());
-            clickText(actions[2].getLabel().toString());
+        launchSharesheet(shareIntent);
+        // 5 actions should be provided to the user, but it's possible that some require
+        // scrolling which we currently can't do in this test, so just verify the existence
+        // of the first two and click the third, which we expect to be at least partially
+        // visible.
+        waitAndAssertTextContains(actions[0].getLabel().toString());
+        waitAndAssertTextContains(actions[1].getLabel().toString());
+        clickText(actions[2].getLabel().toString());
 
-            assertWithMessage("Custom action not invoked").that(
-                    broadcastInvoked.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-        }, () -> {
-            mContext.unregisterReceiver(customActionReceiver);
-            closeSharesheet();
-        });
+        assertWithMessage("Custom action not invoked").that(
+                broadcastInvoked.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
     }
 
     @Test
     @ApiTest(apis = "android.content.Intent#EXTRA_CHOOSER_MODIFY_SHARE_ACTION")
-    public void testModifyShare() {
+    public void testModifyShare() throws Throwable {
         final CountDownLatch broadcastInvoked = new CountDownLatch(1);
-        BroadcastReceiver modifyShareActionReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                broadcastInvoked.countDown();
-            }
-        };
         PendingIntent modifyShare = PendingIntent.getBroadcast(
                 mContext,
                 1,
@@ -901,41 +824,28 @@ public class CtsSharesheetDeviceTest {
         ).build();
         shareIntent.putExtra(Intent.EXTRA_CHOOSER_MODIFY_SHARE_ACTION, modifyShareAction);
 
-        runAndExecuteCleanupBeforeAnyThrow(
-                () -> {
-                    mContext.registerReceiver(
-                            modifyShareActionReceiver,
-                            new IntentFilter(CHOOSER_CUSTOM_ACTION_BROADCAST_ACTION),
-                            Context.RECEIVER_EXPORTED);
-                    launchSharesheet(shareIntent);
-                    clickText(modifyShareLabel);
-                    assertWithMessage("Modify share action not invoked").that(
-                            broadcastInvoked.await(
-                                BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-                },
-                () -> {
-                    mContext.unregisterReceiver(modifyShareActionReceiver);
-                    closeSharesheet();
-                }
-        );
+        registerReceiver(
+                new IntentFilter(CHOOSER_CUSTOM_ACTION_BROADCAST_ACTION),
+                Context.RECEIVER_EXPORTED,
+                intent -> broadcastInvoked.countDown());
+        launchSharesheet(shareIntent);
+        clickText(modifyShareLabel);
+        assertWithMessage("Modify share action not invoked").that(
+                broadcastInvoked.await(
+                    BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
     }
 
     @Test
     @ApiTest(apis = "android.content.Intent#EXTRA_METADATA_TEXT")
-    public void textSharesheetMetadata() {
+    public void textSharesheetMetadata() throws Throwable {
         CharSequence testMetadataText = "Metadata test text";
         Intent shareIntent = createShareIntent(
                 true, 0, 0
         );
         shareIntent.putExtra(Intent.EXTRA_METADATA_TEXT, testMetadataText);
-        runAndExecuteCleanupBeforeAnyThrow(
-                () -> {
-                    launchSharesheet(shareIntent);
-                    waitAndAssertTextContains(
-                            testMetadataText.toString());
-                },
-                this::closeSharesheetIfNeeded
-        );
+        launchSharesheet(shareIntent);
+        waitAndAssertTextContains(
+                testMetadataText.toString());
     }
 
     /*
@@ -1017,7 +927,7 @@ public class CtsSharesheetDeviceTest {
      * Tests API compliance for Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER and related APIs
      * UI assumption: target labels are clickable, clicking opens target
      */
-    private void firesIntentSenderWithExtraChosenComponent() {
+    private void firesIntentSenderWithExtraChosenComponent() throws Exception {
         // To receive the extra chosen component a target must be clicked. Clicking the target
         // will close the Sharesheet. Run this last in any sequence of tests.
 
@@ -1032,22 +942,18 @@ public class CtsSharesheetDeviceTest {
         final Intent[] response = {null}; // Must be final so use an array
 
         // Listen for the PendingIntent broadcast on click
-        BroadcastReceiver br = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                response[0] = intent;
-                latch.countDown();
-            }
-        };
-        mContext.registerReceiver(br, new IntentFilter(ACTION_INTENT_SENDER_FIRED_ON_CLICK),
-                Context.RECEIVER_EXPORTED_UNAUDITED);
+        registerReceiver(
+                new IntentFilter(ACTION_INTENT_SENDER_FIRED_ON_CLICK),
+                Context.RECEIVER_EXPORTED_UNAUDITED,
+                intent -> {
+                    response[0] = intent;
+                    latch.countDown();
+                });
 
         // Start the event sequence and wait for results
         shareTarget.click();
 
-        runAndExecuteCleanupBeforeAnyThrow(
-                () -> latch.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS),
-                () -> mContext.unregisterReceiver(br));
+        latch.await(BROADCAST_TIMEOUT_MS, TimeUnit.MILLISECONDS);
 
         // Finally validate the received Intent
         validateChosenComponentIntent(response[0], clickedComponent);
@@ -1146,7 +1052,9 @@ public class CtsSharesheetDeviceTest {
     }
 
     public void clearShortcuts() {
-        mShortcutManager.removeAllDynamicShortcuts();
+        if (mShortcutManager != null) {
+            mShortcutManager.removeAllDynamicShortcuts();
+        }
     }
 
     private List<ShortcutInfo> createShortcuts(int size) {
@@ -1176,17 +1084,19 @@ public class CtsSharesheetDeviceTest {
         waitForIdle();
     }
 
-    private void closeSharesheetIfNeeded() {
-        if (isSharesheetVisible()) closeSharesheet();
-    }
-
     private void closeSharesheet() {
+        if (mSharesheetPkg == null || mDevice == null) {
+            return;
+        }
         mDevice.pressHome();
         waitAndAssertPkgNotVisible(mSharesheetPkg);
         waitForIdle();
     }
 
     private boolean isSharesheetVisible() {
+        if (mSharesheetPkg == null || mDevice == null) {
+            return false;
+        }
         // This method intentionally does not wait, looks to see if visible on method call
         try {
             return mDevice.findObject(By.pkg(mSharesheetPkg).depth(0).displayId(mMyDisplayId))
@@ -1365,47 +1275,26 @@ public class CtsSharesheetDeviceTest {
                 WAIT_AND_ASSERT_FOUND_TIMEOUT_MS);
     }
 
-    /**
-     * A {@link Runnable}-like interface that's declared to throw checked exceptions. This is
-     * provided for convenience in writing inline ("lambda") blocks, so that test code doesn't need
-     * extra boilerplate to handle every possible site of a checked exception (since we're going to
-     * end up propagating these exceptions as test failures anyways).
-     */
-    private interface ThrowingRunnable {
-        void run() throws Throwable;
+    private void registerReceiver(IntentFilter filter, int flags, Consumer<Intent> consumer) {
+        BroadcastReceiver receiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                consumer.accept(intent);
+            }
+        };
+        mContext.registerReceiver(receiver, filter, flags);
+        mRegisteredReceivers.add(receiver);
     }
 
-    /**
-     * Perform the requested {@code execution} (which may throw), but then perform the requested
-     * {@code cleanup} (whether or not the main execution succeeded) before potentially throwing any
-     * exception from the main execution. This is similar to the normal `try/finally` construct,
-     * except that the `finally` (or `cleanup`) step is executed <em>before</em> any stack-unwinding
-     * to try to catch the exception. Note that any re-thrown exception is wrapped as a
-     * {@link RuntimeException} so that clients can skip the checked-exception boilerplate.
-     * TODO: it may be possible to move all our cleanup steps to an `@After` method and avoid this
-     * unusual construct, but we'd have to refactor to unify the cleanup logic across all tests.
-     */
-    private static void runAndExecuteCleanupBeforeAnyThrow(
-            ThrowingRunnable execution, Runnable cleanup) {
-        Throwable exceptionToRethrow = null;
-        try {
-            execution.run();
-        } catch (Throwable mainExecutionException) {
-            exceptionToRethrow = mainExecutionException;
-        } finally {
+    private void unregisterReceivers() {
+        if (mContext == null) return;
+        for (BroadcastReceiver receiver : mRegisteredReceivers) {
             try {
-                cleanup.run();
-            } catch (Throwable cleanupException) {
-                if (exceptionToRethrow == null) {
-                    exceptionToRethrow = cleanupException;
-                } else {
-                    exceptionToRethrow.addSuppressed(cleanupException);
-                }
-            }
-
-            if (exceptionToRethrow != null) {
-                throw new RuntimeException(exceptionToRethrow);
+                mContext.unregisterReceiver(receiver);
+            } catch (IllegalArgumentException e) {
+                // Ignore if already unregistered
             }
         }
+        mRegisteredReceivers.clear();
     }
 }
