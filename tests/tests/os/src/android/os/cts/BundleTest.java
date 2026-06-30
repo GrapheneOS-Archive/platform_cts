@@ -36,7 +36,6 @@ import android.os.Bundle;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
 import android.os.Parcelable;
-import android.platform.test.annotations.DisabledOnRavenwood;
 import android.platform.test.ravenwood.RavenwoodRule;
 import android.text.Spannable;
 import android.text.SpannableString;
@@ -294,7 +293,6 @@ public class BundleTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SpannableString.class)
     public void testGetCharSequence() {
         initSpannable();
         final CharSequence cS = "Bruce Lee";
@@ -311,7 +309,6 @@ public class BundleTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SpannableString.class)
     public void testGetCharSequenceArray() {
         initSpannable();
         assertNull(mBundle.getCharSequenceArray(KEY1));
@@ -334,7 +331,6 @@ public class BundleTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = SpannableString.class)
     public void testGetCharSequenceArrayList() {
         initSpannable();
         assertNull(mBundle.getCharSequenceArrayList(KEY1));

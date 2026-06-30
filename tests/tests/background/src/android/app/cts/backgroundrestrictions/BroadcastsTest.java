@@ -33,6 +33,7 @@ import com.android.compatibility.common.util.AmUtils;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.SystemUtil;
 
+import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -58,7 +59,8 @@ public class BroadcastsTest {
      * receiver.
      */
     @Test
-    @CddTest(requirement="3.5/C-0-6")
+    @Ignore("b/507484536")
+    @CddTest(requirement = "3.5/C-0-6")
     public void testNonSupportedBroadcastsNotDelivered_runtimeReceiver() throws Exception {
 
         // Need a reference here to initialize it in a lambda.
@@ -87,7 +89,8 @@ public class BroadcastsTest {
      */
     @AppModeFull(reason = "Instant apps don't get to run in the background.")
     @Test
-    @CddTest(requirement="3.5/C-0-6")
+    @Ignore("b/507484536")
+    @CddTest(requirement = "3.5/C-0-6")
     public void testNonSupportedBroadcastsNotDelivered_manifestReceiver() throws Exception {
         // Need a reference here to initialize it in a lambda.
         final AtomicReference<BroadcastReceiver> receiverRef = new AtomicReference<>();

@@ -248,7 +248,6 @@ public class MessageQueueTest {
 
     /** Check that FD events are handled in the correct order when a message is received. */
     @Test
-    @DisabledOnRavenwood(blockedBy = android.os.ParcelFileDescriptor.class)
     public void testInterleavedMessageAndFdEvent() throws Exception {
         final HandlerThread thread = new HandlerThread("testInterleavedMessageAndFdEvent");
         thread.start();
@@ -606,7 +605,6 @@ public class MessageQueueTest {
 
 
     @Test
-    @DisabledOnRavenwood(blockedBy = android.os.ParcelFileDescriptor.class)
     public void testRegisterFileDescriptorCallbackThrowsWhenFdIsNull() {
         MessageQueue queue = Looper.getMainLooper().getQueue();
         try {
@@ -624,7 +622,6 @@ public class MessageQueueTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = android.os.ParcelFileDescriptor.class)
     public void testRegisterFileDescriptorCallbackThrowsWhenCallbackIsNull() throws Exception {
         MessageQueue queue = Looper.getMainLooper().getQueue();
         ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
@@ -640,7 +637,6 @@ public class MessageQueueTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = android.os.ParcelFileDescriptor.class)
     public void testUnregisterFileDescriptorCallbackThrowsWhenFdIsNull() throws Exception {
         MessageQueue queue = Looper.getMainLooper().getQueue();
         try {
@@ -652,7 +648,6 @@ public class MessageQueueTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = android.os.ParcelFileDescriptor.class)
     public void testUnregisterFileDescriptorCallbackDoesNothingWhenFdNotRegistered()
             throws Exception {
         MessageQueue queue = Looper.getMainLooper().getQueue();
@@ -664,7 +659,6 @@ public class MessageQueueTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = android.os.ParcelFileDescriptor.class)
     public void testFileDescriptorCallbacks() throws Throwable {
         // Prepare a special looper that we can catch exceptions from.
         AssertableHandlerThread thread = new AssertableHandlerThread();
@@ -797,7 +791,6 @@ public class MessageQueueTest {
      * This test exercises special logic in Looper.cpp for EPOLL_CTL_DEL handling EBADF.
      */
     @Test
-    @DisabledOnRavenwood(blockedBy = android.os.ParcelFileDescriptor.class)
     public void testPathologicalFileDescriptorReuseCallbacks1() throws Throwable {
         // Prepare a special looper that we can catch exceptions from.
         AssertableHandlerThread thread = new AssertableHandlerThread();

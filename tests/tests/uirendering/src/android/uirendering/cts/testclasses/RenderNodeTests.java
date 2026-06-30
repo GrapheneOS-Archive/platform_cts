@@ -32,6 +32,7 @@ import android.graphics.ColorMatrixColorFilter;
 import android.graphics.ColorSpace;
 import android.graphics.HardwareBufferRenderer;
 import android.graphics.LinearGradient;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.RecordingCanvas;
@@ -42,7 +43,11 @@ import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.hardware.HardwareBuffer;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.uirendering.cts.R;
+import android.uirendering.cts.bitmapverifiers.AlphaBlurPixelVerifier;
 import android.uirendering.cts.bitmapverifiers.BitmapVerifier;
 import android.uirendering.cts.bitmapverifiers.BlurPixelVerifier;
 import android.uirendering.cts.bitmapverifiers.ColorVerifier;
@@ -50,7 +55,9 @@ import android.uirendering.cts.bitmapverifiers.RectVerifier;
 import android.uirendering.cts.bitmapverifiers.RegionVerifier;
 import android.uirendering.cts.bitmapverifiers.SamplePointVerifier;
 import android.uirendering.cts.testinfrastructure.ActivityTestBase;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -58,6 +65,10 @@ import androidx.annotation.Nullable;
 import androidx.test.filters.MediumTest;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.compatibility.common.util.ApiTest;
+import com.android.graphics.hwui.flags.Flags;
+
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -70,6 +81,8 @@ import java.util.concurrent.TimeUnit;
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class RenderNodeTests extends ActivityTestBase {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
     public void testDefaults() {
@@ -631,30 +644,401 @@ public class RenderNodeTests extends ActivityTestBase {
     public void testRenderEffectOnParentInvalidatesWhenChildChanges() {
         final CountDownLatch latch = new CountDownLatch(1);
         createTest()
-                .addLayout(R.layout.frame_layout, (view) -> {
-                    FrameLayout root = view.findViewById(R.id.frame_layout);
-                    root.setRenderEffect(
-                            RenderEffect.createBlurEffect(
-                                    30f, 30f, null, Shader.TileMode.CLAMP)
-                    );
-                    View innerView = new View(view.getContext());
-                    innerView.setLayoutParams(
-                            new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
-                    innerView.setBackgroundColor(Color.BLUE);
-                    root.addView(innerView);
-                    root.getViewTreeObserver().registerFrameCommitCallback(
-                            new Runnable() {
-                                @Override
-                                public void run() {
-                                    innerView.setBackgroundColor(Color.RED);
-                                    latch.countDown();
-                                    root.getViewTreeObserver().unregisterFrameCommitCallback(this);
-                                }
-                            }
-                    );
-                }, true, latch)
-                .runWithVerifier(new ColorVerifier(Color.RED)
-            );
+                .addLayout(
+                        R.layout.frame_layout,
+                        (view) -> {
+                            FrameLayout root = view.findViewById(R.id.frame_layout);
+                            root.setRenderEffect(
+                                    RenderEffect.createBlurEffect(
+                                            30f, 30f, null, Shader.TileMode.CLAMP));
+                            View innerView = new View(view.getContext());
+                            innerView.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            innerView.setBackgroundColor(Color.BLUE);
+                            root.addView(innerView);
+                            root.getViewTreeObserver()
+                                    .registerFrameCommitCallback(
+                                            new Runnable() {
+                                                @Override
+                                                public void run() {
+                                                    innerView.setBackgroundColor(Color.RED);
+                                                    latch.countDown();
+                                                    root.getViewTreeObserver()
+                                                            .unregisterFrameCommitCallback(this);
+                                                }
+                                            });
+                        },
+                        true,
+                        latch)
+                .runWithVerifier(new ColorVerifier(Color.RED));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.view.View#setBackdropRenderEffect"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testViewBackdropBlurEffect() {
+        final int blurRadius = 10;
+        final Rect insetBounds =
+                new Rect(blurRadius, blurRadius, TEST_WIDTH - blurRadius, TEST_HEIGHT - blurRadius);
+        createTest()
+                .addLayout(
+                        R.layout.frame_layout,
+                        (view) -> {
+                            FrameLayout root = view.findViewById(R.id.frame_layout);
+                            FrameLayout innerView = new FrameLayout(view.getContext());
+                            innerView.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            innerView.setBackground(new TestDrawable());
+                            View backdropView = new View(view.getContext());
+                            backdropView.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            backdropView.setBackgroundColor(Color.TRANSPARENT);
+                            backdropView.setBackdropRenderEffect(
+                                    RenderEffect.createBlurEffect(
+                                            blurRadius, blurRadius, null, Shader.TileMode.DECAL));
+                            innerView.addView(backdropView);
+                            root.addView(innerView);
+                        },
+                        true)
+                .runWithVerifier(
+                        new BlurPixelVerifier(Color.BLUE, Color.WHITE, insetBounds, blurRadius));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.graphics.Outline#setOuterShadowOnly"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testViewWithOuterShadowOnly() {
+        final float elevation = 10f;
+        final int margin = 10;
+        final Rect insetBounds =
+                new Rect(margin, margin, TEST_WIDTH - margin, TEST_HEIGHT - margin);
+        createTest()
+                .addLayout(
+                        R.layout.frame_layout,
+                        (view) -> {
+                            FrameLayout root = view.findViewById(R.id.frame_layout);
+                            FrameLayout innerView = new FrameLayout(view.getContext());
+                            innerView.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            innerView.setBackgroundColor(Color.BLUE);
+                            View outerShadowView = new View(view.getContext());
+                            FrameLayout.LayoutParams lp =
+                                    new FrameLayout.LayoutParams(
+                                            TEST_WIDTH - (2 * margin),
+                                            TEST_HEIGHT - (2 * margin),
+                                            Gravity.CENTER);
+                            outerShadowView.setLayoutParams(lp);
+                            outerShadowView.setBackgroundColor(Color.TRANSPARENT);
+                            outerShadowView.setOutlineProvider(
+                                    new ViewOutlineProvider() {
+                                        @Override
+                                        public void getOutline(View view, Outline outline) {
+                                            outline.setRect(
+                                                    0, 0, view.getWidth(), view.getHeight());
+                                            outline.setOuterShadowOnly(true);
+                                        }
+                                    });
+                            outerShadowView.setClipToOutline(true);
+                            outerShadowView.setElevation(elevation);
+                            innerView.addView(outerShadowView);
+                            root.addView(innerView);
+                        },
+                        true)
+                .runWithVerifier(
+                        new RegionVerifier()
+                                .addVerifier(insetBounds, new ColorVerifier(Color.BLUE)));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.view.View#setBackdropRenderEffect"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testViewBackdropBlurEffectWithHardwareLayer() {
+        final int blurRadius = 10;
+        final Rect insetBounds =
+                new Rect(blurRadius, blurRadius, TEST_WIDTH - blurRadius, TEST_HEIGHT - blurRadius);
+        createTest()
+                .addLayout(
+                        R.layout.frame_layout,
+                        (view) -> {
+                            FrameLayout root = view.findViewById(R.id.frame_layout);
+                            FrameLayout outerView = new FrameLayout(view.getContext());
+                            outerView.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            outerView.setBackground(new TestDrawable());
+                            FrameLayout innerView = new FrameLayout(view.getContext());
+                            innerView.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            innerView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                            View backdropView = new View(view.getContext());
+                            backdropView.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            backdropView.setBackgroundColor(Color.TRANSPARENT);
+                            backdropView.setBackdropRenderEffect(
+                                    RenderEffect.createBlurEffect(
+                                            blurRadius, blurRadius, null, Shader.TileMode.DECAL));
+                            innerView.addView(backdropView);
+                            outerView.addView(innerView);
+                            root.addView(outerView);
+                        },
+                        true)
+                .runWithVerifier(
+                        new BlurPixelVerifier(Color.BLUE, Color.WHITE, insetBounds, blurRadius));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.view.View#setBackdropRenderEffect"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testViewBackdropBlurEffectWithMultipleHardwareLayers() {
+        final int blurRadius = 10;
+        final Rect insetBounds =
+                new Rect(blurRadius, blurRadius, TEST_WIDTH - blurRadius, TEST_HEIGHT - blurRadius);
+        createTest()
+                .addLayout(
+                        R.layout.frame_layout,
+                        (view) -> {
+                            FrameLayout root = view.findViewById(R.id.frame_layout);
+                            FrameLayout outerView = new FrameLayout(view.getContext());
+                            outerView.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            outerView.setBackground(new TestDrawable());
+                            FrameLayout innerView1 = new FrameLayout(view.getContext());
+                            innerView1.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            innerView1.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                            FrameLayout innerView2 = new FrameLayout(view.getContext());
+                            innerView2.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            innerView2.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                            View backdropView = new View(view.getContext());
+                            backdropView.setLayoutParams(
+                                    new FrameLayout.LayoutParams(TEST_WIDTH, TEST_HEIGHT));
+                            backdropView.setBackgroundColor(Color.TRANSPARENT);
+                            backdropView.setBackdropRenderEffect(
+                                    RenderEffect.createBlurEffect(
+                                            blurRadius, blurRadius, null, Shader.TileMode.DECAL));
+                            innerView2.addView(backdropView);
+                            innerView1.addView(innerView2);
+                            outerView.addView(innerView1);
+                            root.addView(outerView);
+                        },
+                        true)
+                .runWithVerifier(
+                        new BlurPixelVerifier(Color.BLUE, Color.WHITE, insetBounds, blurRadius));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.graphics.RenderNode#setBackdropRenderEffect"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testBackdropBlurWithAlphaLayer() {
+        final int blurRadius = 10;
+        final Rect fullBounds = new Rect(0, 0, TEST_WIDTH, TEST_HEIGHT);
+        final Rect insetBounds =
+                new Rect(blurRadius, blurRadius, TEST_WIDTH - blurRadius, TEST_HEIGHT - blurRadius);
+
+        final RenderNode childNode = new RenderNode(null);
+        childNode.setBackdropRenderEffect(
+                RenderEffect.createBlurEffect(blurRadius, blurRadius, null, Shader.TileMode.DECAL));
+        childNode.setPosition(0, 0, TEST_WIDTH, TEST_HEIGHT);
+
+        final RenderNode parentNode = new RenderNode(null);
+        parentNode.setPosition(0, 0, TEST_WIDTH, TEST_HEIGHT);
+        parentNode.setAlpha(0.5f);
+        parentNode.setHasOverlappingRendering(true);
+        {
+            Canvas recordingCanvas = parentNode.beginRecording();
+            recordingCanvas.drawRenderNode(childNode);
+            parentNode.endRecording();
+        }
+        createTest()
+                .addCanvasClientWithoutUsingPicture(
+                        (canvas, width, height) -> {
+                            Paint paint = new Paint();
+                            paint.setColor(Color.WHITE);
+                            canvas.drawRect(fullBounds, paint);
+                            paint.setColor(Color.BLUE);
+                            canvas.drawRect(insetBounds, paint);
+                            canvas.drawRenderNode(parentNode);
+                        },
+                        true)
+                .runWithVerifier(
+                        new AlphaBlurPixelVerifier(
+                                Color.BLUE, Color.WHITE, insetBounds, blurRadius, 0.5f));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.graphics.RenderNode#setBackdropRenderEffect"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testBackdropBlurRenderEffect() {
+        final int blurRadius = 10;
+        final Rect fullBounds = new Rect(0, 0, TEST_WIDTH, TEST_HEIGHT);
+        final Rect insetBounds =
+                new Rect(blurRadius, blurRadius, TEST_WIDTH - blurRadius, TEST_HEIGHT - blurRadius);
+
+        final RenderNode renderNode = new RenderNode(null);
+        renderNode.setBackdropRenderEffect(
+                RenderEffect.createBlurEffect(blurRadius, blurRadius, null, Shader.TileMode.DECAL));
+        renderNode.setPosition(0, 0, TEST_WIDTH, TEST_HEIGHT);
+
+        createTest()
+                .addCanvasClientWithoutUsingPicture(
+                        (canvas, width, height) -> {
+                            Paint paint = new Paint();
+                            paint.setColor(Color.WHITE);
+                            canvas.drawRect(fullBounds, paint);
+                            paint.setColor(Color.BLUE);
+                            canvas.drawRect(insetBounds, paint);
+                            canvas.drawRenderNode(renderNode);
+                        },
+                        true)
+                .runWithVerifier(
+                        new BlurPixelVerifier(Color.BLUE, Color.WHITE, insetBounds, blurRadius));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.graphics.RenderNode#setBackdropRenderEffect"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testBackdropShaderRenderEffect() {
+        LinearGradient gradient =
+                new LinearGradient(
+                        0f,
+                        0f,
+                        0f,
+                        TEST_HEIGHT,
+                        new int[] {Color.RED, Color.BLUE},
+                        null,
+                        Shader.TileMode.CLAMP);
+
+        RenderEffect shaderEffect = RenderEffect.createShaderEffect(gradient);
+        final RenderNode renderNode = new RenderNode(null);
+        renderNode.setBackdropRenderEffect(shaderEffect);
+        renderNode.setPosition(0, 0, TEST_WIDTH, TEST_HEIGHT);
+
+        createTest()
+                .addCanvasClientWithoutUsingPicture(
+                        (canvas, width, height) -> {
+                            canvas.drawRect(0, 0, TEST_WIDTH, TEST_HEIGHT, new Paint());
+                            canvas.drawRenderNode(renderNode);
+                        },
+                        true)
+                .runWithVerifier(
+                        new SamplePointVerifier(
+                                new Point[] {new Point(0, 0), new Point(0, TEST_HEIGHT - 1)},
+                                new int[] {Color.RED, Color.BLUE}));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.graphics.RenderNode#setBackdropRenderEffect"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testBackdropRuntimeShaderRenderEffect() {
+        RuntimeShader shader = new RuntimeShader(sRedBlueInversionShader);
+        RenderEffect runtimeEffect = RenderEffect.createRuntimeShaderEffect(shader, "inputShader");
+        final RenderNode renderNode = new RenderNode(null);
+        renderNode.setBackdropRenderEffect(runtimeEffect);
+        renderNode.setPosition(0, 0, TEST_WIDTH, TEST_HEIGHT);
+
+        createTest()
+                .addCanvasClientWithoutUsingPicture(
+                        (canvas, width, height) -> {
+                            Paint paint = new Paint();
+                            paint.setColor(Color.BLUE);
+                            canvas.drawRect(0, 0, TEST_WIDTH, TEST_HEIGHT, paint);
+                            canvas.drawRenderNode(renderNode);
+                        },
+                        true)
+                .runWithVerifier(new ColorVerifier(Color.RED));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.graphics.RenderNode#setBackdropRenderEffect"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testBackdropColorFilterRenderEffect() {
+        Bitmap bitmap = Bitmap.createBitmap(TEST_WIDTH, TEST_HEIGHT, Bitmap.Config.ARGB_8888);
+        Canvas bitmapCanvas = new Canvas(bitmap);
+        Paint paint = new Paint();
+        paint.setColor(Color.BLUE);
+        bitmapCanvas.drawRect(0, 0, TEST_WIDTH, TEST_HEIGHT, paint);
+        RenderEffect bitmapEffect =
+                RenderEffect.createBitmapEffect(
+                        bitmap, null, new Rect(0, 0, TEST_WIDTH, TEST_HEIGHT));
+        RenderEffect colorFilterEffect =
+                RenderEffect.createColorFilterEffect(
+                        new BlendModeColorFilter(Color.RED, BlendMode.SRC_OVER), bitmapEffect);
+        final RenderNode renderNode = new RenderNode(null);
+        renderNode.setBackdropRenderEffect(colorFilterEffect);
+        renderNode.setPosition(0, 0, TEST_WIDTH, TEST_HEIGHT);
+
+        createTest()
+                .addCanvasClientWithoutUsingPicture(
+                        (canvas, width, height) -> {
+                            canvas.drawRect(0, 0, TEST_WIDTH, TEST_HEIGHT, new Paint());
+                            canvas.drawRenderNode(renderNode);
+                        },
+                        true)
+                .runWithVerifier(new ColorVerifier(Color.RED));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.graphics.RenderNode#setBackdropRenderEffect"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testBackdropOffsetRenderEffect() {
+        Bitmap bitmap = Bitmap.createBitmap(TEST_WIDTH, TEST_HEIGHT, Bitmap.Config.ARGB_8888);
+        Canvas bitmapCanvas = new Canvas(bitmap);
+        Paint paint = new Paint();
+        paint.setColor(Color.BLUE);
+        bitmapCanvas.drawRect(0, 0, bitmap.getWidth(), bitmap.getHeight(), paint);
+
+        final int offsetX = 20;
+        final int offsetY = 20;
+        RenderEffect bitmapEffect = RenderEffect.createBitmapEffect(bitmap);
+        RenderEffect offsetEffect = RenderEffect.createOffsetEffect(offsetX, offsetY, bitmapEffect);
+        final RenderNode renderNode = new RenderNode(null);
+        renderNode.setBackdropRenderEffect(offsetEffect);
+        renderNode.setPosition(0, 0, TEST_WIDTH, TEST_HEIGHT);
+
+        createTest()
+                .addCanvasClientWithoutUsingPicture(
+                        (canvas, width, height) -> {
+                            Paint canvasClientPaint = new Paint();
+                            canvasClientPaint.setColor(Color.RED);
+                            canvas.drawRect(0, 0, width, height, canvasClientPaint);
+                            canvas.drawRenderNode(renderNode);
+                        },
+                        true)
+                .runWithVerifier(
+                        new RegionVerifier()
+                                .addVerifier(
+                                        new Rect(0, 0, TEST_WIDTH - 1, offsetY - 1),
+                                        new ColorVerifier(Color.RED))
+                                .addVerifier(
+                                        new Rect(
+                                                offsetX + 1,
+                                                offsetY + 1,
+                                                TEST_WIDTH - 1,
+                                                TEST_HEIGHT - 1),
+                                        new ColorVerifier(Color.BLUE))
+                                .addVerifier(
+                                        new Rect(0, 0, offsetX - 1, TEST_HEIGHT - 1),
+                                        new ColorVerifier(Color.RED)));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.graphics.RenderNode#setBackdropRenderEffect"})
+    @RequiresFlagsEnabled(Flags.FLAG_SET_BACKDROP_RENDER_EFFECT_API)
+    public void testBackdropBitmapRenderEffect() {
+        Bitmap bitmap = Bitmap.createBitmap(TEST_WIDTH, TEST_HEIGHT, Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(Color.BLUE);
+
+        final RenderNode renderNode = new RenderNode(null);
+        renderNode.setBackdropRenderEffect(RenderEffect.createBitmapEffect(bitmap));
+        renderNode.setPosition(0, 0, TEST_WIDTH, TEST_HEIGHT);
+
+        createTest()
+                .addCanvasClientWithoutUsingPicture(
+                        (canvas, width, height) -> {
+                            canvas.drawRenderNode(renderNode);
+                        },
+                        true)
+                .runWithVerifier(new ColorVerifier(Color.BLUE));
     }
 
     private static class TestDrawable extends Drawable {

@@ -20,7 +20,6 @@ import static org.junit.Assert.assertEquals;
 
 import android.keystore.cts.util.ImportedKey;
 import android.keystore.cts.util.TestUtils;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.security.keystore.KeyGenParameterSpec;
@@ -157,7 +156,6 @@ public class KeyInfoTest {
         assertEquals(maxUsageCount, remainingUsageCount);
     }
 
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_KEYINFO_UNLOCKED_DEVICE_REQUIRED)
     @Test
     public void testUnlockedDeviceRequiredKey() throws Exception {
         for (boolean required : new boolean[]{false, true}) {

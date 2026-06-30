@@ -136,6 +136,7 @@ sealed class CompanionService<T : CompanionService<T>>(
 
     val receivedTrustPairingPending: Queue<Int> = ConcurrentLinkedQueue()
     val receivedDeviceTrusted: Queue<Int> = ConcurrentLinkedQueue()
+    val receivedDeviceTrustFailure: Queue<Pair<Int, Int>> = ConcurrentLinkedQueue()
 
     override fun onTrustPairingResponsePending(
         associationInfo: AssociationInfo,
@@ -155,6 +156,16 @@ sealed class CompanionService<T : CompanionService<T>>(
         super.onDeviceTrusted(associationInfo)
         Log.i(TAG, "$this.onDeviceTrusted() associationId=${associationInfo.id}")
         receivedDeviceTrusted.offer(associationInfo.id)
+    }
+
+    override fun onDeviceTrustFailure(
+        associationInfo: AssociationInfo,
+        errorCode: Int
+    ) {
+        super.onDeviceTrustFailure(associationInfo, errorCode)
+        Log.i(TAG, "$this.onDeviceTrustFailure()" +
+                " associationId=${associationInfo.id}, errorCode=$errorCode")
+        receivedDeviceTrustFailure.offer(associationInfo.id to errorCode)
     }
 
     // For now, we need to "post" a Runnable that sets isBound to false to the Main Thread's
@@ -369,6 +380,24 @@ sealed class InstanceHolder<T : CompanionService<T>> {
             )
         }
         instance?.receivedDeviceTrusted?.remove(expectedAssociationId)
+    }
+
+    fun waitToDeviceTrustFailure(
+        expectedAssociationId: Int,
+        expectedErrorCode: Int,
+        timeout: Duration = 2.seconds
+    ) {
+        val expected = expectedAssociationId to expectedErrorCode
+        val found = waitFor(timeout) {
+            instance?.receivedDeviceTrustFailure?.contains(expected) == true
+        }
+
+        if (!found) {
+            throw AssertionError(
+                "onDeviceTrustFailure with id=$expectedAssociationId and code=$expectedErrorCode has not been received."
+            )
+        }
+        instance?.receivedDeviceTrustFailure?.remove(expected)
     }
 }
 

@@ -127,6 +127,7 @@ import org.junit.runners.Parameterized;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -1781,6 +1782,27 @@ public class ExtendedCameraCharacteristicsTest extends Camera2AndroidTestCase {
                     arrayContains(outputFormats, ImageFormat.RAW_PRIVATE) ||
                     arrayContains(outputFormats, ImageFormat.RAW12);
 
+            for (int format : outputFormats) {
+                Size[] highResSizes = configs.getHighResolutionOutputSizes(format);
+                Size[] sizes = configs.getOutputSizes(format);
+                List<Size> allSizes = new ArrayList<>();
+                Collections.addAll(allSizes, highResSizes);
+                Collections.addAll(allSizes, sizes);
+
+                for (Size size : allSizes) {
+                    long minDuration = configs.getOutputMinFrameDuration(format, size);
+                    assertTrue(
+                            "Need positive min frame duration for "
+                                    + "format "
+                                    + format
+                                    + " for size "
+                                    + size
+                                    + " minDuration "
+                                    + minDuration,
+                            minDuration > 0);
+                }
+            }
+
             if (supportsRawOutput) {
                 Size binningFactor = c.get(CameraCharacteristics.SENSOR_INFO_BINNING_FACTOR);
                 assertTrue("SENSOR_INFO_BINNING_FACTOR must be advertised by a sensor that " +
@@ -1943,9 +1965,12 @@ public class ExtendedCameraCharacteristicsTest extends Camera2AndroidTestCase {
                                     depthSize.getWidth() > 0 && depthSize.getHeight() > 0);
                             long minFrameDuration = configs.getOutputMinFrameDuration(
                                     ImageFormat.DEPTH16, depthSize);
-                            mCollector.expectTrue("Non-negative min frame duration for depth size "
-                                    + depthSize + " expected, got " + minFrameDuration,
-                                    minFrameDuration >= 0);
+                            mCollector.expectTrue(
+                                    "Positive min frame duration for depth size "
+                                            + depthSize
+                                            + " expected, got "
+                                            + minFrameDuration,
+                                    minFrameDuration > 0);
                             long stallDuration = configs.getOutputStallDuration(
                                     ImageFormat.DEPTH16, depthSize);
                             mCollector.expectTrue("Non-negative stall duration for depth size "
@@ -1985,9 +2010,12 @@ public class ExtendedCameraCharacteristicsTest extends Camera2AndroidTestCase {
                                     depthCloudSize.getHeight() == 1);
                             long minFrameDuration = configs.getOutputMinFrameDuration(
                                     ImageFormat.DEPTH_POINT_CLOUD, depthCloudSize);
-                            mCollector.expectTrue("Non-negative min frame duration for depth size "
-                                    + depthCloudSize + " expected, got " + minFrameDuration,
-                                    minFrameDuration >= 0);
+                            mCollector.expectTrue(
+                                    "Positive min frame duration for depth size "
+                                            + depthCloudSize
+                                            + " expected, got "
+                                            + minFrameDuration,
+                                    minFrameDuration > 0);
                             long stallDuration = configs.getOutputStallDuration(
                                     ImageFormat.DEPTH_POINT_CLOUD, depthCloudSize);
                             mCollector.expectTrue("Non-negative stall duration for depth size "
@@ -2015,9 +2043,13 @@ public class ExtendedCameraCharacteristicsTest extends Camera2AndroidTestCase {
                                     depthJpegSize.getWidth() > 0 && depthJpegSize.getHeight() > 0);
                             long minFrameDuration = configs.getOutputMinFrameDuration(
                                     ImageFormat.DEPTH_JPEG, depthJpegSize);
-                            mCollector.expectTrue("Non-negative min frame duration for depth jpeg" +
-                                   " size " + depthJpegSize + " expected, got " + minFrameDuration,
-                                    minFrameDuration >= 0);
+                            mCollector.expectTrue(
+                                    "Positive min frame duration for depth jpeg"
+                                            + " size "
+                                            + depthJpegSize
+                                            + " expected, got "
+                                            + minFrameDuration,
+                                    minFrameDuration > 0);
                             long stallDuration = configs.getOutputStallDuration(
                                     ImageFormat.DEPTH_JPEG, depthJpegSize);
                             mCollector.expectTrue("Non-negative stall duration for depth jpeg size "
@@ -2751,16 +2783,15 @@ public class ExtendedCameraCharacteristicsTest extends Camera2AndroidTestCase {
                             break;
                     }
                     long minDuration = config.getOutputMinFrameDuration(format, size);
-                    if (arrayContains(actualCapabilities,
-                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)) {
-                        assertTrue("MANUAL_SENSOR capability, need positive min frame duration for"
-                                + "format " + format + " for size " + size + " minDuration " +
-                                minDuration,
-                                minDuration > 0);
-                    } else {
-                        assertTrue("Need non-negative min frame duration for format " + format,
-                                minDuration >= 0);
-                    }
+                    assertTrue(
+                            "Need positive min frame duration for"
+                                    + "format "
+                                    + format
+                                    + " for size "
+                                    + size
+                                    + " minDuration "
+                                    + minDuration,
+                            minDuration > 0);
 
                     if (Flags.cameraHeifGainmap() && (format == ImageFormat.HEIC_ULTRAHDR)) {
                         //  Currently ImageReader cannot map HEIC_ULTRAHDR without explicit
@@ -2861,15 +2892,9 @@ public class ExtendedCameraCharacteristicsTest extends Camera2AndroidTestCase {
                             stallDuration == 0);
 
                     long minDuration = config.getOutputMinFrameDuration(SurfaceTexture.class, size);
-                    if (arrayContains(actualCapabilities,
-                                    CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)) {
-                        assertTrue("MANUAL_SENSOR capability, need positive min frame duration for"
-                                + "opaque format",
-                                minDuration > 0);
-                    } else {
-                        assertTrue("Need non-negative min frame duration for opaque format ",
-                                minDuration >= 0);
-                    }
+                    assertTrue(
+                            "Need positive min frame duration for" + "opaque format",
+                            minDuration > 0);
                     st.setDefaultBufferSize(size.getWidth(), size.getHeight());
 
                     assertTrue(

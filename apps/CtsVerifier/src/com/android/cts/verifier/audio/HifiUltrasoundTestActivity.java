@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -37,12 +34,8 @@ import android.widget.LinearLayout.LayoutParams;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
-import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
 
 import com.androidplot.ui.AnchorPosition;
 import com.androidplot.ui.DynamicTableModel;
@@ -56,33 +49,19 @@ import com.androidplot.xy.XYLegendWidget;
 import com.androidplot.xy.XYPlot;
 import com.androidplot.xy.XYSeries;
 import com.androidplot.xy.XYStepMode;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
 
 import java.util.Arrays;
 
-public class HifiUltrasoundTestActivity extends PassFailButtons.Activity {
+public class HifiUltrasoundTestActivity extends AudioTestBaseActivity {
 
   public enum Status {
     START, RECORDING, DONE, PLAYER
   }
 
   private static final String TAG = "HifiUltrasoundTestActivity";
-
-  // ReportLog Schema
-  private static final String SECTION_HIFI_ULTRASOUND_TEST = "hifi_ultrasound_test";
-  private static final String KEY_MIC_SUPPORT = "mic_support";
-  private static final String KEY_SPKR_SUPPORT = "speaker_support";
-  private static final String KEY_RECORD_DB_VALUES = "record_db_values";
-  private static final String KEY_RECORD_NOISE_DB_VALUES = "record_noise_db_values";
-  private static final String KEY_RECORD_THRESHOLD = "record_threshold";
-  private static final String KEY_RECORD_DATA = "record_data";
-  private static final String KEY_RECORD_SAMPLE_RATE = "recording_sample_rate";
-  private static final String KEY_RECORD_SILENCE_THRESHOLD = "recording_silence_threshold";
-  private static final String KEY_TEST_RESULT = "test_result";
-  private static final String KEY_AUDIO_TRACK_STREAM_TYPE = "audio_track_stream_type";
-  private static final String KEY_AUDIO_TRACK_SAMPLE_RATE = "audio_track_sample_rate";
-  private static final String KEY_AUDIO_TRACK_CHANNEL_CONFIG = "audio_track_channel_config";
-  private static final String KEY_AUDIO_TRACK_AUDIO_FORMAT = "audio_track_audio_format";
-  private static final String KEY_AUDIO_TRACK_BUFFER_SIZE = "audio_track_buffer_size";
 
   private WavAnalyzerTask mWavAnalyzerTask = null;
 
@@ -134,8 +113,6 @@ public class HifiUltrasoundTestActivity extends PassFailButtons.Activity {
     setContentView(R.layout.hifi_ultrasound);
     setInfoResources(R.string.hifi_ultrasound_test, R.string.hifi_ultrasound_test_info, -1);
     setPassFailButtonClickListeners();
-    getPassButton().setEnabled(false);
-    mRequireReportLogToPass = true;
 
     info = (TextView) findViewById(R.id.info_text);
     info.setMovementMethod(new ScrollingMovementMethod());
@@ -150,13 +127,13 @@ public class HifiUltrasoundTestActivity extends PassFailButtons.Activity {
     Log.d(TAG, "PROPERTY_SUPPORT_SPEAKER_NEAR_ULTRASOUND = " + spkrSupport);
 
     if (!micSupport) {
-      getPassButton().setEnabled(true);
-      getPassButton().performClick();
+      showSkipDialog(R.string.skip_reason_lacks_support_template, "microphone near ultrasound");
       info.append(getResources().getString(R.string.hifi_ultrasound_test_mic_no_support));
     }
     if (!spkrSupport) {
       info.append(getResources().getString(R.string.hifi_ultrasound_test_spkr_no_support));
     }
+    updateTestState();
 
     layoutInflater = (LayoutInflater) getBaseContext().getSystemService(
         LAYOUT_INFLATER_SERVICE);
@@ -358,101 +335,57 @@ public class HifiUltrasoundTestActivity extends PassFailButtons.Activity {
   }
 
   @Override
-  public void recordTestResults() {
-      CtsVerifierReportLog reportLog = getReportLog();
-      reportLog.addValue(
-              KEY_MIC_SUPPORT,
-              micSupport,
-              ResultType.NEUTRAL,
-              ResultUnit.NONE);
-      reportLog.addValue(
-              KEY_SPKR_SUPPORT,
-              spkrSupport,
-              ResultType.NEUTRAL,
-              ResultUnit.NONE);
+  public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+      return AudioMetricsRecord.MetricsRecordCase.HIFI_ULTRASOUND_TEST;
+  }
+
+  @Override
+  public boolean hasRun() {
+      return !micSupport || status == Status.DONE;
+  }
+
+  @Override
+  public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+      var builder = CtsVerifierAudioTestCases.HiFiUltrasoundTest.newBuilder()
+              .setMicSupport(micSupport)
+              .setSpeakerSupport(spkrSupport);
 
       if (mWavAnalyzerTask != null) {
-          reportLog.addValue(
-                  KEY_RECORD_THRESHOLD,
-                  mWavAnalyzerTask.getThreshold(),
-                  ResultType.NEUTRAL,
-                  ResultUnit.NONE);
-          reportLog.addValues(
-                  KEY_RECORD_DB_VALUES,
-                  mWavAnalyzerTask.getDB(),
-                  ResultType.NEUTRAL,
-                  ResultUnit.NONE);
-          reportLog.addValues(
-                  KEY_RECORD_NOISE_DB_VALUES,
-                  mWavAnalyzerTask.getNoiseDB(),
-                  ResultType.NEUTRAL,
-                  ResultUnit.NONE);
-          reportLog.addValue(
-                  KEY_TEST_RESULT,
-                  mWavAnalyzerTask.getResult() ? 1 : 0,
-                  ResultType.NEUTRAL,
-                  ResultUnit.NONE);
-          reportLog.addValue(
-                  KEY_RECORD_SILENCE_THRESHOLD,
-                  mWavAnalyzerTask.getSilenceThreshold(),
-                  ResultType.NEUTRAL,
-                  ResultUnit.NONE);
-          reportLog.addValue(
-                  KEY_RECORD_SAMPLE_RATE,
-                  mWavAnalyzerTask.getSampleRate(),
-                  ResultType.NEUTRAL,
-                  ResultUnit.NONE);
+          builder.setRecordThreshold(mWavAnalyzerTask.getThreshold())
+                  .setRecordingSilenceThreshold(mWavAnalyzerTask.getSilenceThreshold())
+                  .setRecordingSampleRate((int) mWavAnalyzerTask.getSampleRate())
+                  .setTestResult(mWavAnalyzerTask.getResult() ? 1 : 0);
+
+          if (mWavAnalyzerTask.getDB() != null) {
+              for (double val : mWavAnalyzerTask.getDB()) {
+                  builder.addRecordDbValues(val);
+              }
+          }
+          if (mWavAnalyzerTask.getNoiseDB() != null) {
+              for (double val : mWavAnalyzerTask.getNoiseDB()) {
+                  builder.addRecordNoiseDbValues(val);
+              }
+          }
       }
 
-      if (audioTrack != null) {
-          reportLog.addValue(
-                  KEY_AUDIO_TRACK_STREAM_TYPE,
-                  AudioDeviceUtils.streamTypeToString(audioTrack.getStreamType()),
-                  ResultType.NEUTRAL,
-                  ResultUnit.NONE);
-          reportLog.addValue(
-                  KEY_AUDIO_TRACK_SAMPLE_RATE,
-                  audioTrack.getSampleRate(),
-                  ResultType.NEUTRAL,
-                  ResultUnit.NONE);
-          reportLog.addValue(
-                  KEY_AUDIO_TRACK_CHANNEL_CONFIG,
-                  AudioDeviceUtils.channelConfigToString(audioTrack.getChannelConfiguration()),
-                  ResultType.NEUTRAL,
-                  ResultUnit.NONE);
-          reportLog.addValue(
-                  KEY_AUDIO_TRACK_AUDIO_FORMAT,
-                  AudioDeviceUtils.audioFormatToString(audioTrack.getAudioFormat()),
-                  ResultType.NEUTRAL,
-                  ResultUnit.NONE);
-          reportLog.addValue(
-                  KEY_AUDIO_TRACK_BUFFER_SIZE,
-                  audioTrack.getBufferSizeInFrames(),
-                  ResultType.NEUTRAL,
-                  ResultUnit.FRAMES);
+      recordBuilder.setHifiUltrasoundTest(builder.build());
+  }
+
+  private void updateTestState() {
+      if (!micSupport) {
+          markAsSkipped(SkipReason.MIC_NEAR_ULTRASOUND_UNSUPPORTED);
+          return;
       }
 
-      reportLog.submit();
-  }
-
-  @Override
-  public String getTestId() {
-        return setTestNameSuffix(getDisplayMode(), getClass().getName());
-  }
-
-  @Override
-  public boolean requiresReportLog() {
-      return true;
-  }
-
-  @Override
-  public String getReportFileName() {
-      return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
-  }
-
-  @Override
-  public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_HIFI_ULTRASOUND_TEST);
+      if (hasRun()) {
+          if (mWavAnalyzerTask != null && mWavAnalyzerTask.getResult()) {
+              markAsPassed(null);
+          } else {
+              markAsFailed(null);
+          }
+      } else {
+          resetTestStatus();
+      }
   }
 
   /**
@@ -535,9 +468,7 @@ public class HifiUltrasoundTestActivity extends PassFailButtons.Activity {
     protected void onPostExecute(String result) {
       info.append(result);
       recorderButton.setEnabled(true);
-      if (wavAnalyzer.getResult()) {
-        getPassButton().setEnabled(true);
-      }
+      updateTestState();
       recorderButton.setText(R.string.hifi_ultrasound_test_plot);
     }
 

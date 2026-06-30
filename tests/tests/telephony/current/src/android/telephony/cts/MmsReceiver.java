@@ -30,6 +30,8 @@ import android.util.Log;
  */
 public class MmsReceiver extends BroadcastReceiver {
     private static final String TAG = "android.telephony.cts.MmsReceiver";
+    private static final String ACTION_WAP_PUSH_DELIVER_DEFAULT_APP =
+      "CTS_WAP_PUSH_DELIVER_DEFAULT_APP_ACTION";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -38,8 +40,8 @@ public class MmsReceiver extends BroadcastReceiver {
         Log.i(TAG, "onReceive intent action " + intent.getAction());
         switch (intent.getAction()) {
             case Telephony.Sms.Intents.WAP_PUSH_DELIVER_ACTION: {
-                // Send broadcast for MmsTest cases
-                context.sendBroadcast(new Intent(MmsTest.ACTION_WAP_PUSH_DELIVER_DEFAULT_APP));
+          // Send broadcast for MmsTest cases
+          context.sendBroadcast(new Intent(ACTION_WAP_PUSH_DELIVER_DEFAULT_APP));
                 break;
             }
         }

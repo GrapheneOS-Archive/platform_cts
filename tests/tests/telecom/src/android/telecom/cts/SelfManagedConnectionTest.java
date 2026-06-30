@@ -32,13 +32,16 @@ import android.graphics.Color;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.AsyncTask;
+import android.os.Build;
 import android.os.IBinder;
 import android.os.UserHandle;
 import android.telecom.Call;
+import androidx.annotation.RequiresApi;
 import android.telecom.Connection;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
+import android.telecom.flags.Flags;
 import android.telecom.VideoProfile;
 import android.telecom.cts.carmodetestapp.CtsCarModeInCallServiceControl;
 import android.telecom.cts.carmodetestapp.ICtsCarModeInCallServiceControl;
@@ -662,6 +665,31 @@ public class SelfManagedConnectionTest extends BaseTelecomTestWithMockServices {
         connection.disconnectAndDestroy();
         assertIsInCall(false);
         mContext.unbindService(controlConn);
+    }
+
+    /**
+     * Verify that self-managed (VoIP) calls cannot possess Connection.PROPERTY_IS_TETHERED_CALL
+     * and that the Telecom server dynamically strips this bitwise property representation.
+     */
+    @RequiresApi(Build.VERSION_CODES.N_MR1)
+    public void testSelfManagedCallStripsTetheredProperty() throws Exception {
+        if (!mShouldTestTelecom || !Flags.supportTetheredCallProperty()) {
+            return;
+        }
+
+        SelfManagedConnection connection = placeAndVerifySelfManagedCall();
+        assertNotNull(connection);
+
+        // Attempt to set PROPERTY_IS_TETHERED_CALL on the self-managed connection object
+        connection.setConnectionProperties(Connection.PROPERTY_IS_TETHERED_CALL);
+        TestUtils.waitOnAllHandlers(getInstrumentation());
+
+        // Assert that the Dialer client's Call.Details does not possess the tethered call property
+        Call call = getInCallService().getLastCall();
+        assertNotNull(call);
+        assertFalse(call.getDetails().hasProperty(Call.Details.PROPERTY_IS_TETHERED_CALL));
+
+        connection.disconnectAndDestroy();
     }
 
     private TestServiceConnection setUpControl(String action, ComponentName componentName) {

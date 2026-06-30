@@ -3275,7 +3275,7 @@ public class CaptureRequestTest extends Camera2SurfaceViewTestCase {
         CaptureRequest.Builder requestBuilder =
                 mCamera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
         requestBuilder.set(CaptureRequest.SCALER_CROP_REGION, defaultCropRegion);
-        if (Flags.zoomMethod() && useZoomRatioMethod) {
+        if (useZoomRatioMethod) {
             requestBuilder.set(CaptureRequest.CONTROL_ZOOM_METHOD,
                     CameraMetadata.CONTROL_ZOOM_METHOD_ZOOM_RATIO);
         }

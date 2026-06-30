@@ -220,7 +220,8 @@ class AppOpsLoggingTest {
     }
 
     private fun setNotedAppOpsCollector() {
-        appOpsManager.setOnOpNotedCallback(Executor { it.run() },
+        appOpsManager.setOnOpNotedCallback(
+            Executor { it.run() },
                 object : OnOpNotedCallback() {
                     override fun onNoted(op: SyncNotedAppOp) {
                         Log.i("OPALA", "sync op: $, stack: $".format(op, Throwable().stackTrace))
@@ -236,7 +237,8 @@ class AppOpsLoggingTest {
                         Log.i("OPALA", "async op: $".format(asyncOp))
                         asyncNoted.add(asyncOp)
                     }
-                })
+                }
+        )
     }
 
     private inline fun rethrowThrowableFrom(r: () -> Unit) {
@@ -260,8 +262,13 @@ class AppOpsLoggingTest {
 
     @Test
     fun selfNoteAndCheckAttribution() {
-        appOpsManager.noteOpNoThrow(OPSTR_COARSE_LOCATION, myUid, myPackage, TEST_ATTRIBUTION_TAG,
-                null)
+        appOpsManager.noteOpNoThrow(
+            OPSTR_COARSE_LOCATION,
+            myUid,
+            myPackage,
+            TEST_ATTRIBUTION_TAG,
+                null
+        )
 
         assertThat(selfNoted.map { it.first.attributionTag }).containsExactly(TEST_ATTRIBUTION_TAG)
     }
@@ -270,7 +277,8 @@ class AppOpsLoggingTest {
     fun disableCollectedAndNoteSyncOpAndCheckLog() {
         rethrowThrowableFrom {
             testService.disableCollectorAndCallSyncOpsWhichWillNotBeCollected(
-                    AppOpsUserClient(context))
+                    AppOpsUserClient(context)
+            )
         }
     }
 
@@ -278,7 +286,8 @@ class AppOpsLoggingTest {
     fun disableCollectedAndNoteASyncOpAndCheckLog() {
         rethrowThrowableFrom {
             testService.disableCollectorAndCallASyncOpsWhichWillBeCollected(
-                    AppOpsUserClient(context))
+                    AppOpsUserClient(context)
+            )
         }
     }
 
@@ -300,7 +309,8 @@ class AppOpsLoggingTest {
     fun noteSyncOpFromNativeCodeAndCheckLog() {
         rethrowThrowableFrom {
             testService.callApiThatNotesSyncOpFromNativeCodeAndCheckLog(
-                    AppOpsUserClient(context))
+                    AppOpsUserClient(context)
+            )
         }
     }
 
@@ -308,7 +318,8 @@ class AppOpsLoggingTest {
     fun noteSyncOpFromNativeCodeAndCheckMessage() {
         rethrowThrowableFrom {
             testService.callApiThatNotesSyncOpFromNativeCodeAndCheckMessage(
-                    AppOpsUserClient(context))
+                    AppOpsUserClient(context)
+            )
         }
     }
 
@@ -323,7 +334,8 @@ class AppOpsLoggingTest {
     fun callsBackIntoServiceAndCheckLog() {
         rethrowThrowableFrom {
             testService.callApiThatCallsBackIntoServiceAndCheckLog(
-                AppOpsUserClient(context, testService))
+                AppOpsUserClient(context, testService)
+            )
         }
     }
 
@@ -415,8 +427,10 @@ class AppOpsLoggingTest {
      */
     @Test
     fun getWifiScanResults() {
-        assumeTrue("Device does not support WiFi feature",
-                context.packageManager.hasSystemFeature(FEATURE_WIFI))
+        assumeTrue(
+            "Device does not support WiFi feature",
+                context.packageManager.hasSystemFeature(FEATURE_WIFI)
+        )
 
         val wifiManager = context.createAttributionContext(TEST_ATTRIBUTION_TAG)
             .getSystemService(WifiManager::class.java)!!
@@ -436,8 +450,10 @@ class AppOpsLoggingTest {
     @Test
     @RequireRunNotOnVisibleBackgroundNonProfileUser
     fun getBTScanResults() {
-        assumeTrue("Device does not support bluetooth",
-                context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH))
+        assumeTrue(
+            "Device does not support bluetooth",
+                context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH)
+        )
 
         val testContext = context.createAttributionContext(TEST_ATTRIBUTION_TAG)
         val btAdapter = testContext.getSystemService(BluetoothManager::class.java)!!.adapter
@@ -470,8 +486,10 @@ class AppOpsLoggingTest {
      */
     @Test
     fun scanLEBluetooth() {
-        assumeTrue("Device does not support LE bluetooth",
-                context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH_LE))
+        assumeTrue(
+            "Device does not support LE bluetooth",
+                context.packageManager.hasSystemFeature(FEATURE_BLUETOOTH_LE)
+        )
 
         val testContext = context.createAttributionContext(TEST_ATTRIBUTION_TAG)
         val btAdapter = testContext.getSystemService(BluetoothManager::class.java)!!.adapter
@@ -513,14 +531,18 @@ class AppOpsLoggingTest {
         val locationManager = context.createAttributionContext(TEST_ATTRIBUTION_TAG)
             .getSystemService(LocationManager::class.java)!!
 
-        assumeTrue("Device does not have a network provider",
-            locationManager.getProviders(true).contains(LocationManager.NETWORK_PROVIDER))
+        assumeTrue(
+            "Device does not have a network provider",
+            locationManager.getProviders(true).contains(LocationManager.NETWORK_PROVIDER)
+        )
 
         val location = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
         assumeTrue("Could not get last known location", location != null)
 
-        assertThat(noted.map { it.first.op }).containsAnyOf(OPSTR_COARSE_LOCATION,
-            OPSTR_FINE_LOCATION)
+        assertThat(noted.map { it.first.op }).containsAnyOf(
+            OPSTR_COARSE_LOCATION,
+            OPSTR_FINE_LOCATION
+        )
         assertThat(noted[0].first.attributionTag).isEqualTo(TEST_ATTRIBUTION_TAG)
         assertThat(noted[0].second.map { it.methodName }).contains("getLastKnownLocation")
     }
@@ -533,8 +555,10 @@ class AppOpsLoggingTest {
         val locationManager = context.createAttributionContext(TEST_ATTRIBUTION_TAG)
             .getSystemService(LocationManager::class.java)!!
 
-        assumeTrue("Device does not have a network provider",
-            locationManager.getProviders(true).contains(LocationManager.NETWORK_PROVIDER))
+        assumeTrue(
+            "Device does not have a network provider",
+            locationManager.getProviders(true).contains(LocationManager.NETWORK_PROVIDER)
+        )
 
         val gotLocationChangeCallback = CompletableFuture<Unit>()
 
@@ -548,8 +572,11 @@ class AppOpsLoggingTest {
             }
         }
 
-        locationManager.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, locationListener,
-                Looper.getMainLooper())
+        locationManager.requestSingleUpdate(
+            LocationManager.NETWORK_PROVIDER,
+            locationListener,
+                Looper.getMainLooper()
+        )
 
         try {
             gotLocationChangeCallback.get(TIMEOUT_MILLIS, MILLISECONDS)
@@ -568,7 +595,8 @@ class AppOpsLoggingTest {
                 assertThat(asyncNoted[0].attributionTag).isEqualTo(TEST_ATTRIBUTION_TAG)
                 assertThat(asyncNoted[0].message).contains(locationListener::class.java.name)
                 assertThat(asyncNoted[0].message).contains(
-                    Integer.toString(System.identityHashCode(locationListener)))
+                    Integer.toString(System.identityHashCode(locationListener))
+                )
             }
         }
     }
@@ -595,13 +623,21 @@ class AppOpsLoggingTest {
 
         context.registerReceiver(proximityAlertReceiver, IntentFilter(PROXIMITY_ALERT_ACTION))
         try {
-            val proximityAlertReceiverPendingIntent = PendingIntent.getBroadcast(context, 0,
+            val proximityAlertReceiverPendingIntent = PendingIntent.getBroadcast(
+                context,
+                0,
                 Intent(PROXIMITY_ALERT_ACTION).setPackage(myPackage)
                     .setFlags(Intent.FLAG_RECEIVER_FOREGROUND),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_ONE_SHOT)
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_ONE_SHOT
+            )
 
-            locationManager.addProximityAlert(0.0, 0.0, Float.MAX_VALUE, TIMEOUT_MILLIS,
-                proximityAlertReceiverPendingIntent)
+            locationManager.addProximityAlert(
+                0.0,
+                0.0,
+                Float.MAX_VALUE,
+                TIMEOUT_MILLIS,
+                proximityAlertReceiverPendingIntent
+            )
             try {
                 try {
                     gotProximityAlert.get(TIMEOUT_MILLIS, MILLISECONDS)
@@ -614,10 +650,13 @@ class AppOpsLoggingTest {
                     assertThat(asyncNoted[0].attributionTag).isEqualTo(TEST_ATTRIBUTION_TAG)
 
                     assertThat(asyncNoted[0].message).contains(
-                        proximityAlertReceiverPendingIntent::class.java.name)
+                        proximityAlertReceiverPendingIntent::class.java.name
+                    )
                     assertThat(asyncNoted[0].message).contains(
                         Integer.toHexString(
-                            System.identityHashCode(proximityAlertReceiverPendingIntent)))
+                            System.identityHashCode(proximityAlertReceiverPendingIntent)
+                        )
+                    )
                 }
             } finally {
                 locationManager.removeProximityAlert(proximityAlertReceiverPendingIntent)
@@ -732,8 +771,12 @@ class AppOpsLoggingTest {
     fun recordAudioNativeLowLatencyShared() {
         assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
 
-        nativeStartStopAudioRecord(isShared = true, isLowLatency = true,
-                packageName = context.packageName, attributionTag = TEST_ATTRIBUTION_TAG)
+        nativeStartStopAudioRecord(
+            isShared = true,
+            isLowLatency = true,
+                packageName = context.packageName,
+            attributionTag = TEST_ATTRIBUTION_TAG
+        )
 
         eventually {
             assertThat(asyncNoted[0].op).isEqualTo(OPSTR_RECORD_AUDIO)
@@ -749,8 +792,12 @@ class AppOpsLoggingTest {
     fun recordAudioNativeLowLatencyExclusive() {
         assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
 
-        nativeStartStopAudioRecord(isShared = false, isLowLatency = true,
-                packageName = context.packageName, attributionTag = TEST_ATTRIBUTION_TAG)
+        nativeStartStopAudioRecord(
+            isShared = false,
+            isLowLatency = true,
+                packageName = context.packageName,
+            attributionTag = TEST_ATTRIBUTION_TAG
+        )
 
         eventually {
             assertThat(asyncNoted[0].op).isEqualTo(OPSTR_RECORD_AUDIO)
@@ -766,8 +813,12 @@ class AppOpsLoggingTest {
     fun recordAudioNativeShared() {
         assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
 
-        nativeStartStopAudioRecord(isShared = true, isLowLatency = false,
-                packageName = context.packageName, attributionTag = TEST_ATTRIBUTION_TAG)
+        nativeStartStopAudioRecord(
+            isShared = true,
+            isLowLatency = false,
+                packageName = context.packageName,
+            attributionTag = TEST_ATTRIBUTION_TAG
+        )
 
         eventually {
             assertThat(asyncNoted[0].op).isEqualTo(OPSTR_RECORD_AUDIO)
@@ -789,7 +840,11 @@ class AppOpsLoggingTest {
         val outputSize: Size = config.getOutputSizes(outputFormat)[0]
         val handler = Handler(context.mainLooper)
         val imageReader = ImageReader.newInstance(
-            outputSize.width, outputSize.height, outputFormat, 2)
+            outputSize.width,
+            outputSize.height,
+            outputFormat,
+            2
+        )
 
         val cameraDeviceCallback = object : CameraDevice.StateCallback() {
 
@@ -809,7 +864,8 @@ class AppOpsLoggingTest {
                             override fun onConfigureFailed(session: CameraCaptureSession) {
                                 Log.i("AppOpsLoggingTest", "CameraCaptureSession configure failed")
                             }
-                        })
+                        }
+                )
 
                 imageReader.setOnImageAvailableListener({
                     Log.i("AppOpsLoggingTest", "Image available")
@@ -892,9 +948,12 @@ class AppOpsLoggingTest {
     @Test
     fun startActivity() {
         context.createAttributionContext(TEST_ATTRIBUTION_TAG).startActivity(
-                Intent().setComponent(ComponentName(TEST_SERVICE_PKG,
-                        TEST_SERVICE_PKG + ".AutoClosingActivity"))
-                        .setFlags(FLAG_ACTIVITY_NEW_TASK))
+                Intent().setComponent(ComponentName(
+                    TEST_SERVICE_PKG,
+                        TEST_SERVICE_PKG + ".AutoClosingActivity"
+                ))
+                        .setFlags(FLAG_ACTIVITY_NEW_TASK)
+        )
 
         assertThat(noted[0].first.op).isEqualTo(OPSTR_FINE_LOCATION)
         assertThat(noted[0].first.attributionTag).isEqualTo(TEST_ATTRIBUTION_TAG)
@@ -930,12 +989,23 @@ class AppOpsLoggingTest {
         }
 
         val testContext = context.createAttributionContext(TEST_ATTRIBUTION_TAG)
-        testContext.registerReceiver(receiver, IntentFilter(PRIVATE_ACTION),
-                Context.RECEIVER_EXPORTED)
+        testContext.registerReceiver(
+            receiver,
+            IntentFilter(PRIVATE_ACTION),
+            Context.RECEIVER_EXPORTED
+        )
 
         try {
-            context.sendOrderedBroadcast(Intent(PRIVATE_ACTION), READ_CONTACTS, OPSTR_READ_CONTACTS,
-                    null, null, RESULT_OK, null, null)
+            context.sendOrderedBroadcast(
+                Intent(PRIVATE_ACTION),
+                READ_CONTACTS,
+                OPSTR_READ_CONTACTS,
+                    null,
+                null,
+                RESULT_OK,
+                null,
+                null
+            )
             waitForBroadcasts()
 
             eventually {
@@ -951,8 +1021,16 @@ class AppOpsLoggingTest {
 
     @Test
     fun receiveBroadcastManifestReceiver() {
-        context.sendOrderedBroadcast(Intent(PUBLIC_ACTION).setPackage(myPackage), READ_CONTACTS,
-                OPSTR_READ_CONTACTS, null, null, RESULT_OK, null, null)
+        context.sendOrderedBroadcast(
+            Intent(PUBLIC_ACTION).setPackage(myPackage),
+            READ_CONTACTS,
+                OPSTR_READ_CONTACTS,
+            null,
+            null,
+            RESULT_OK,
+            null,
+            null
+        )
         waitForBroadcasts()
 
         eventually {
@@ -1010,7 +1088,9 @@ class AppOpsLoggingTest {
     @Test
     fun checkAttributionsAreUserVisible() {
         val pi = context.packageManager.getPackageInfo(
-                TEST_SERVICE_PKG, PackageManager.PackageInfoFlags.of(GET_ATTRIBUTIONS_LONG))
+                TEST_SERVICE_PKG,
+            PackageManager.PackageInfoFlags.of(GET_ATTRIBUTIONS_LONG)
+        )
         assertThat(pi.applicationInfo?.areAttributionsUserVisible()).isTrue()
     }
 
@@ -1039,10 +1119,14 @@ class AppOpsLoggingTest {
         private val myPackage = context.packageName
 
         private lateinit var latch: CountDownLatch
-        private val notedWatcher = object: AppOpsManager.OnOpNotedListener {
+        private val notedWatcher = object : AppOpsManager.OnOpNotedListener {
             override fun onOpNoted(
-                op: String, uid: Int, packageName: String, attributionTag: String?,
-                flag: Int, result: Int
+                op: String,
+                uid: Int,
+                packageName: String,
+                attributionTag: String?,
+                flag: Int,
+                result: Int
             ) {
                 latch.countDown()
             }
@@ -1050,22 +1134,37 @@ class AppOpsLoggingTest {
 
         override fun noteSyncOp() {
             runWithShellPermissionIdentity {
-                appOpsManager.noteOpNoThrow(OPSTR_COARSE_LOCATION, getCallingUid(),
-                        TEST_SERVICE_PKG, null, null)
+                appOpsManager.noteOpNoThrow(
+                    OPSTR_COARSE_LOCATION,
+                    getCallingUid(),
+                        TEST_SERVICE_PKG,
+                    null,
+                    null
+                )
             }
         }
 
         override fun noteSyncOpWithAttribution(attributionTag: String) {
             runWithShellPermissionIdentity {
-                appOpsManager.noteOpNoThrow(OPSTR_COARSE_LOCATION, getCallingUid(),
-                    TEST_SERVICE_PKG, attributionTag, null)
+                appOpsManager.noteOpNoThrow(
+                    OPSTR_COARSE_LOCATION,
+                    getCallingUid(),
+                    TEST_SERVICE_PKG,
+                    attributionTag,
+                    null
+                )
             }
         }
 
         override fun callBackIntoService() {
             runWithShellPermissionIdentity {
-                appOpsManager.noteOpNoThrow(OPSTR_FINE_LOCATION, getCallingUid(),
-                    TEST_SERVICE_PKG, null, null)
+                appOpsManager.noteOpNoThrow(
+                    OPSTR_FINE_LOCATION,
+                    getCallingUid(),
+                    TEST_SERVICE_PKG,
+                    null,
+                    null
+                )
             }
 
             testService?.callApiThatNotesSyncOpAndClearLog(this)
@@ -1073,8 +1172,13 @@ class AppOpsLoggingTest {
 
         override fun noteNonPermissionSyncOp() {
             runWithShellPermissionIdentity {
-                appOpsManager.noteOpNoThrow(OPSTR_ACCESS_ACCESSIBILITY, getCallingUid(),
-                        TEST_SERVICE_PKG, null, null)
+                appOpsManager.noteOpNoThrow(
+                    OPSTR_ACCESS_ACCESSIBILITY,
+                    getCallingUid(),
+                        TEST_SERVICE_PKG,
+                    null,
+                    null
+                )
             }
         }
 
@@ -1085,18 +1189,33 @@ class AppOpsLoggingTest {
 
         override fun noteTwoSyncOp() {
             runWithShellPermissionIdentity {
-                appOpsManager.noteOpNoThrow(OPSTR_COARSE_LOCATION, getCallingUid(),
-                        TEST_SERVICE_PKG, null, null)
+                appOpsManager.noteOpNoThrow(
+                    OPSTR_COARSE_LOCATION,
+                    getCallingUid(),
+                        TEST_SERVICE_PKG,
+                    null,
+                    null
+                )
 
-                appOpsManager.noteOpNoThrow(OPSTR_GET_ACCOUNTS, getCallingUid(), TEST_SERVICE_PKG,
-                    null, null)
+                appOpsManager.noteOpNoThrow(
+                    OPSTR_GET_ACCOUNTS,
+                    getCallingUid(),
+                    TEST_SERVICE_PKG,
+                    null,
+                    null
+                )
             }
         }
 
         override fun noteSyncOpOneway() {
             runWithShellPermissionIdentity {
-                appOpsManager.noteOpNoThrow(OPSTR_COARSE_LOCATION, getCallingUid(),
-                        TEST_SERVICE_PKG, null, null)
+                appOpsManager.noteOpNoThrow(
+                    OPSTR_COARSE_LOCATION,
+                    getCallingUid(),
+                        TEST_SERVICE_PKG,
+                    null,
+                    null
+                )
             }
         }
 
@@ -1116,8 +1235,13 @@ class AppOpsLoggingTest {
             }
             handler.post {
                 runWithShellPermissionIdentity {
-                    appOpsManager.noteOpNoThrow(OPSTR_COARSE_LOCATION, callingUid, TEST_SERVICE_PKG,
-                        null, null)
+                    appOpsManager.noteOpNoThrow(
+                        OPSTR_COARSE_LOCATION,
+                        callingUid,
+                        TEST_SERVICE_PKG,
+                        null,
+                        null
+                    )
                     assertThat(latch.await(TIMEOUT_MILLIS, MILLISECONDS)).isTrue()
                 }
             }
@@ -1128,8 +1252,13 @@ class AppOpsLoggingTest {
 
             handler.post {
                 runWithShellPermissionIdentity {
-                    appOpsManager.noteOpNoThrow(OPSTR_COARSE_LOCATION, callingUid, TEST_SERVICE_PKG,
-                        attributionTag, null)
+                    appOpsManager.noteOpNoThrow(
+                        OPSTR_COARSE_LOCATION,
+                        callingUid,
+                        TEST_SERVICE_PKG,
+                        attributionTag,
+                        null
+                    )
                 }
             }
         }
@@ -1139,8 +1268,13 @@ class AppOpsLoggingTest {
 
             handler.post {
                 runWithShellPermissionIdentity {
-                    appOpsManager.noteOpNoThrow(OPSTR_COARSE_LOCATION, callingUid, TEST_SERVICE_PKG,
-                            null, "custom msg")
+                    appOpsManager.noteOpNoThrow(
+                        OPSTR_COARSE_LOCATION,
+                        callingUid,
+                        TEST_SERVICE_PKG,
+                            null,
+                        "custom msg"
+                    )
                 }
             }
         }
@@ -1162,8 +1296,11 @@ class AppOpsLoggingTest {
                 runWithShellPermissionIdentity {
                     repeat(5) {
                         appOpsManager.noteOpNoThrow(
-                            OPSTR_COARSE_LOCATION, callingUid, TEST_SERVICE_PKG,
-                            attributionTag, "custom msg"
+                            OPSTR_COARSE_LOCATION,
+                            callingUid,
+                            TEST_SERVICE_PKG,
+                            attributionTag,
+                            "custom msg"
                         )
                     }
                     assertThat(latch.await(TIMEOUT_MILLIS, MILLISECONDS)).isTrue()

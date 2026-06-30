@@ -986,7 +986,6 @@ public class IntentTest {
     }
 
     @Test
-    @DisabledOnRavenwood(blockedBy = PackageManager.class)
     public void testResolveActivityShortcutMatch() {
         final Intent intent = new Intent("android.content.cts.action.TEST_ACTION");
         intent.setComponent(

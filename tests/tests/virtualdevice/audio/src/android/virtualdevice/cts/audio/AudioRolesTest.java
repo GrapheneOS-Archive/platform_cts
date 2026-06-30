@@ -75,6 +75,7 @@ public class AudioRolesTest {
     private VirtualDevice mVirtualDevice;
     private Context mVirtualDeviceContext;
     private int mRecordingSessionId;
+    private SpeechRecognizer mSpeechRecognizer;
 
     @Before
     public void setUp() {
@@ -117,10 +118,10 @@ public class AudioRolesTest {
             getInstrumentation()
                     .runOnMainSync(
                             () -> {
-                                SpeechRecognizer recognizer =
+                                mSpeechRecognizer =
                                         SpeechRecognizer.createSpeechRecognizer(
                                                 mVirtualDeviceContext);
-                                recognizer.setRecognitionListener(
+                                mSpeechRecognizer.setRecognitionListener(
                                         new RecognitionListener() {
                                             @Override
                                             public void onReadyForSpeech(Bundle params) {}
@@ -149,7 +150,7 @@ public class AudioRolesTest {
                                             @Override
                                             public void onEvent(int eventType, Bundle params) {}
                                         });
-                                recognizer.startListening(intent);
+                                mSpeechRecognizer.startListening(intent);
                             });
 
             AudioRecordingConfiguration config =
@@ -161,6 +162,9 @@ public class AudioRolesTest {
 
         } finally {
             audioManager.unregisterAudioRecordingCallback(observer);
+            if (mSpeechRecognizer != null) {
+                getInstrumentation().runOnMainSync(() -> mSpeechRecognizer.destroy());
+            }
         }
     }
 

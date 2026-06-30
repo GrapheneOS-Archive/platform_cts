@@ -35,7 +35,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.DynamicConfigDeviceSide;
-
+import com.android.compatibility.common.util.SystemUtil;
 import com.google.common.base.Suppliers;
 
 import org.junit.AfterClass;
@@ -79,7 +79,8 @@ public abstract class AbstractApiTest {
     private Collection<String> expectedFailures = Collections.emptyList();
 
     @AfterClass
-    public static void closeResourceStore() {
+    public static void tearDown() {
+        SystemUtil.runShellCommand("settings delete global hidden_api_blacklist_exemptions");
         ResourceStore.close();
     }
 
@@ -125,6 +126,14 @@ public abstract class AbstractApiTest {
         Bundle instrumentationArgs = InstrumentationRegistry.getArguments();
 
         // Check that the device is in the correct state for running this test.
+        String expectedExemptions = getExpectedBlocklistExemptions();
+        if (expectedExemptions == null) {
+            SystemUtil.runShellCommand(getInstrumentation(), "settings delete global hidden_api_blacklist_exemptions");
+        } else {
+            SystemUtil.runShellCommand(getInstrumentation(), "settings put global hidden_api_blacklist_exemptions " + expectedExemptions);
+        }
+        SystemUtil.runShellCommand(getInstrumentation(), "settings delete global hidden_api_policy");
+
         assertEquals(
                 String.format("Device in bad state: %s is not as expected",
                         Settings.Global.HIDDEN_API_BLACKLIST_EXEMPTIONS),
