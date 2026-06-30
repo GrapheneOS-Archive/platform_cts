@@ -16,6 +16,7 @@
 
 package android.app.appops.cts.appthatusesappops
 
+import android.app.Activity.RESULT_OK
 import android.app.AppOpsManager
 import android.app.AppOpsManager.OPSTR_COARSE_LOCATION
 import android.app.AppOpsManager.OPSTR_FINE_LOCATION
@@ -94,6 +95,25 @@ class AppOpsUserService : Service() {
 
                     throw IllegalArgumentException("\n" + sw.toString() + "called by")
                 }
+            }
+
+            override fun sendOrderedBroadcast(
+                action: String,
+                targetPackage: String,
+                permission: String?,
+                op: String?
+            ) {
+                val intent = Intent(action).setPackage(targetPackage)
+                this@AppOpsUserService.sendOrderedBroadcast(
+                    intent,
+                    permission,
+                    op,
+                    null,
+                    null,
+                    RESULT_OK,
+                    null,
+                    null
+                )
             }
 
             override fun disableCollectorAndCallSyncOpsWhichWillNotBeCollected(

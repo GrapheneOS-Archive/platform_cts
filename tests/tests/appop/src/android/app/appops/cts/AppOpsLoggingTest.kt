@@ -18,7 +18,6 @@ package android.app.appops.cts
 
 import android.Manifest.permission.READ_CONTACTS
 import android.Manifest.permission.READ_LOGS
-import android.app.Activity.RESULT_OK
 import android.app.AppOpsManager
 import android.app.AppOpsManager.MODE_ALLOWED
 import android.app.AppOpsManager.OPSTR_ACCESS_ACCESSIBILITY
@@ -996,15 +995,11 @@ class AppOpsLoggingTest {
         )
 
         try {
-            context.sendOrderedBroadcast(
-                Intent(PRIVATE_ACTION),
+            testService.sendOrderedBroadcast(
+                PRIVATE_ACTION,
+                myPackage,
                 READ_CONTACTS,
-                OPSTR_READ_CONTACTS,
-                    null,
-                null,
-                RESULT_OK,
-                null,
-                null
+                OPSTR_READ_CONTACTS
             )
             waitForBroadcasts()
 
@@ -1021,15 +1016,11 @@ class AppOpsLoggingTest {
 
     @Test
     fun receiveBroadcastManifestReceiver() {
-        context.sendOrderedBroadcast(
-            Intent(PUBLIC_ACTION).setPackage(myPackage),
+        testService.sendOrderedBroadcast(
+            PUBLIC_ACTION,
+            myPackage,
             READ_CONTACTS,
-                OPSTR_READ_CONTACTS,
-            null,
-            null,
-            RESULT_OK,
-            null,
-            null
+            OPSTR_READ_CONTACTS
         )
         waitForBroadcasts()
 
