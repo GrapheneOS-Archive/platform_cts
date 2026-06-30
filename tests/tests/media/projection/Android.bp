@@ -31,6 +31,7 @@ java_defaults {
         "ctstestrunner-axt",
         "cts-mediaprojection-common",
         "cts-wm-util",
+        "CtsVirtualDeviceCommonLib",
         "desktop-test-lib",
         "frameworks-base-testutils",
         "flag-junit",

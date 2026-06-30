@@ -21,18 +21,26 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
 
+import android.app.ActivityOptions.LaunchCookie;
+import android.companion.virtualdevice.flags.Flags;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplayConfig;
 import android.os.Parcel;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.DisplayMetrics;
 import android.view.DisplayCutout;
 import android.view.Surface;
 
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.compatibility.common.util.ApiTest;
+
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -40,6 +48,9 @@ import java.util.Set;
 
 @RunWith(AndroidJUnit4.class)
 public class VirtualDisplayConfigTest {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final String NAME = "VirtualDisplayConfigTest";
     private static final int WIDTH = 720;
@@ -215,5 +226,20 @@ public class VirtualDisplayConfigTest {
                     .setDefaultBrightness(0.3f)
                     .build();
         });
+    }
+
+    @Test
+    @ApiTest(apis = {
+            "android.hardware.display.VirtualDisplayConfig#getTaskToMirror",
+            "android.hardware.display.VirtualDisplayConfig.Builder#setTaskToMirror"
+    })
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
+    public void getTaskToMirror_returnsSetCookie() {
+        LaunchCookie launchCookie = new LaunchCookie();
+        VirtualDisplayConfig config =
+                new VirtualDisplayConfig.Builder(NAME, WIDTH, HEIGHT, DENSITY)
+                        .setTaskToMirror(launchCookie)
+                        .build();
+        assertThat(config.getTaskToMirror()).isEqualTo(launchCookie);
     }
 }
