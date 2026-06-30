@@ -204,6 +204,9 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
     private static WifiManager sWifiManager;
     private static ConnectivityManager sConnectivityManager;
+    private static final Set<Network> sWifiNetworks = new ArraySet<>();
+    private static final Object sWifiNetworksLock = new Object();
+    private static ConnectivityManager.NetworkCallback sWifiNetworkCallback;
     private static TetheringManager sTetheringManager;
     private static MySync sMySync;
     private static List<ScanResult> sScanResults = null;
@@ -460,6 +463,31 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         }
         sWifiManager =  sContext.getSystemService(WifiManager.class);
         sConnectivityManager = sContext.getSystemService(ConnectivityManager.class);
+        sWifiNetworkCallback =
+                new ConnectivityManager.NetworkCallback() {
+                    @Override
+                    public void onAvailable(Network network) {
+                        synchronized (sWifiNetworksLock) {
+                            sWifiNetworks.add(network);
+                        }
+                        synchronized (sMySync) {
+                            sMySync.notifyAll();
+                        }
+                    }
+
+                    @Override
+                    public void onLost(Network network) {
+                        synchronized (sWifiNetworksLock) {
+                            sWifiNetworks.remove(network);
+                        }
+                        synchronized (sMySync) {
+                            sMySync.notifyAll();
+                        }
+                    }
+                };
+        sConnectivityManager.registerNetworkCallback(
+                new NetworkRequest.Builder().addTransportType(TRANSPORT_WIFI).build(),
+                sWifiNetworkCallback);
         sTetheringManager = sContext.getSystemService(TetheringManager.class);
         assertThat(sWifiManager).isNotNull();
         assertThat(sTetheringManager).isNotNull();
@@ -500,6 +528,13 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             setWifiEnabled(true);
         }
         sContext.unregisterReceiver(sReceiver);
+        if (sConnectivityManager != null && sWifiNetworkCallback != null) {
+            sConnectivityManager.unregisterNetworkCallback(sWifiNetworkCallback);
+            sWifiNetworkCallback = null;
+        }
+        synchronized (sWifiNetworksLock) {
+            sWifiNetworks.clear();
+        }
         ShellIdentityUtils.invokeWithShellPermissions(
                 () -> sWifiManager.setScanThrottleEnabled(sWasScanThrottleEnabled));
         ShellIdentityUtils.invokeWithShellPermissions(
@@ -553,8 +588,7 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         synchronized (sMySync) {
             long timeout = System.currentTimeMillis() + TEST_WAIT_DURATION_MS;
             int expected = (enabled ? STATE_WIFI_ENABLED : STATE_WIFI_DISABLED);
-            while (System.currentTimeMillis() < timeout
-                    && sMySync.expectedState != expected) {
+            while (System.currentTimeMillis() < timeout && sMySync.expectedState != expected) {
                 sMySync.wait(WAIT_MSEC);
             }
         }
@@ -585,21 +619,31 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         }
     }
 
+    private static boolean isWifiConnected() {
+        synchronized (sWifiNetworksLock) {
+            return !sWifiNetworks.isEmpty();
+        }
+    }
+
     private void waitForNetworkInfoState(NetworkInfo.State state, int timeoutMillis)
             throws Exception {
+        if (state != NetworkInfo.State.CONNECTED && state != NetworkInfo.State.DISCONNECTED) {
+            throw new IllegalArgumentException("Only CONNECTED and DISCONNECTED are supported");
+        }
         long timeout = System.currentTimeMillis() + timeoutMillis;
-        NetworkInfo ni = null;
         while (System.currentTimeMillis() < timeout) {
-            ni = sConnectivityManager.getNetworkInfo(ConnectivityManager.TYPE_WIFI);
-            if (ni != null && ni.getState() == state) {
+            boolean isState =
+                    (state == NetworkInfo.State.CONNECTED) ? isWifiConnected() : !isWifiConnected();
+            if (isState) {
                 return;
             }
             synchronized (sMySync) {
                 sMySync.wait(WAIT_MSEC);
             }
         }
-        // Use the last captured 'ni' to avoid a race condition from a new query.
-        assertEquals(state, ni != null ? ni.getState() : NetworkInfo.State.UNKNOWN);
+        assertEquals(
+                state,
+                isWifiConnected() ? NetworkInfo.State.CONNECTED : NetworkInfo.State.DISCONNECTED);
     }
 
     private void waitForConnection(int timeoutMillis) throws Exception {
