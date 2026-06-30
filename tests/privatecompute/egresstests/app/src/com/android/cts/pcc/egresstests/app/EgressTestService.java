@@ -45,10 +45,12 @@ public class EgressTestService extends EgressReceiverService {
         final String queryId = request.getQuery().getQueryId();
 
         final String responsePayload = "mock_response_for_" + queryId;
+        final byte[] metadata = EgressTestConstants.getTestMetadata();
         final AssistantQueryResponse response =
                 new AssistantQueryResponse.Builder()
                         .setQueryId(queryId)
                         .setQueryResponse(responsePayload)
+                        .setMetadata(metadata)
                         .build();
 
         if (EgressTestConstants.DELAY_QUERY_STRING.equals(queryString)) {
