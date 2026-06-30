@@ -104,6 +104,10 @@ public class MultisensoryManagerTest {
     }
 
     private boolean verifyTokenDelivered(int tokenConstant) throws InterruptedException {
+        // In a device without haptics, playing a token is a no-op
+        if (!mVibrator.hasVibrator()) {
+            return true;
+        }
         // Ensure the vibrator and audio are idle before starting each token
         mVibratorStateListener.waitForIdle();
         mVibratorStateListener.reset();
@@ -111,8 +115,7 @@ public class MultisensoryManagerTest {
 
         mUnderTest.playToken(tokenConstant);
 
-        // In a device without haptics, playing a token is a no-op
-        boolean hapticsOk = !mVibrator.hasVibrator() || mVibratorStateListener.awaitAnyVibration();
+        boolean hapticsOk = mVibratorStateListener.awaitAnyVibration();
         String audioResource =
                 MultisensoryManager.getSoundResourceForToken(
                         mContext.getContentResolver(), tokenConstant);
