@@ -33,16 +33,26 @@ import static org.mockito.Mockito.verify;
 import android.Manifest;
 import android.app.Instrumentation;
 import android.graphics.Rect;
+import android.os.LocaleList;
 import android.platform.test.annotations.AppModeSdkSandbox;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.ActionMode;
 import android.view.Menu;
 import android.view.MenuInflater;
+import android.view.MenuItem;
 import android.view.View;
+import android.view.flags.Flags;
 
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SmallTest;
 import androidx.test.rule.ActivityTestRule;
 import androidx.test.runner.AndroidJUnit4;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.Until;
 
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 
@@ -51,12 +61,17 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.regex.Pattern;
+
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 @AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class ActionModeTest {
     private Instrumentation mInstrumentation;
     private ActionModeCtsActivity mActivity;
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Rule(order = 0)
     public AdoptShellPermissionsRule mAdoptShellPermissionsRule = new AdoptShellPermissionsRule(
@@ -170,6 +185,97 @@ public class ActionModeTest {
 
         actionMode.onWindowFocusChanged(true);
         actionMode.onWindowFocusChanged(false);
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+        Flags.FLAG_FORWARD_TEXT_SELECTION_TO_SYSTEMUI,
+        "android.permission.flags.system_selection_toolbar_session_enabled"
+    })
+    public void testSetTextSelection() throws Throwable {
+        ActionMode.Callback2 callback = createActionModeCallback();
+
+        ActionMode[] mode = new ActionMode[1];
+
+        mActivityRule.runOnUiThread(
+                () -> {
+                    mode[0] = mActivity.startActionMode(callback, ActionMode.TYPE_FLOATING);
+                    mode[0].setTextSelection(
+                            "testuser@example.com", 0, 20, LocaleList.getDefault());
+                    mode[0].invalidate();
+                });
+        mInstrumentation.waitForIdleSync();
+
+        UiDevice device = UiDevice.getInstance(mInstrumentation);
+        UiObject2 mockActionItem =
+                device.wait(Until.findObject(By.text(Pattern.compile("(?i)Email"))), 5000);
+        assertNotNull(mockActionItem);
+
+        mActivityRule.runOnUiThread(() -> mode[0].finish());
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+        Flags.FLAG_FORWARD_TEXT_SELECTION_TO_SYSTEMUI,
+        "android.permission.flags.system_selection_toolbar_session_enabled"
+    })
+    public void testClearTextSelection() throws Throwable {
+        ActionMode.Callback2 callback = createActionModeCallback();
+
+        ActionMode[] mode = new ActionMode[1];
+
+        mActivityRule.runOnUiThread(
+                () -> {
+                    mode[0] = mActivity.startActionMode(callback, ActionMode.TYPE_FLOATING);
+                    mode[0].setTextSelection(
+                            "testuser@example.com", 0, 20, LocaleList.getDefault());
+                    mode[0].invalidate();
+                });
+        mInstrumentation.waitForIdleSync();
+
+        UiDevice device = UiDevice.getInstance(mInstrumentation);
+        UiObject2 mockActionItem =
+                device.wait(Until.findObject(By.text(Pattern.compile("(?i)Email"))), 5000);
+        assertNotNull(mockActionItem);
+
+        mActivityRule.runOnUiThread(
+                () -> {
+                    mode[0].clearTextSelection();
+                });
+        mInstrumentation.waitForIdleSync();
+
+        // The item should disappear
+        assertTrue(device.wait(Until.gone(By.text(Pattern.compile("(?i)Email"))), 5000));
+
+        mActivityRule.runOnUiThread(() -> mode[0].finish());
+    }
+
+    private ActionMode.Callback2 createActionModeCallback() {
+        return new ActionMode.Callback2() {
+            @Override
+            public boolean onCreateActionMode(ActionMode mode, Menu menu) {
+                menu.add("Dummy");
+                return true;
+            }
+
+            @Override
+            public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
+                return true;
+            }
+
+            @Override
+            public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+                return false;
+            }
+
+            @Override
+            public void onDestroyActionMode(ActionMode mode) {}
+
+            @Override
+            public void onGetContentRect(ActionMode mode, View view, Rect outRect) {
+                outRect.set(0, 0, 100, 100);
+            }
+        };
     }
 
     protected static class MockActionMode extends ActionMode {
