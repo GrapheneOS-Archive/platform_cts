@@ -35,10 +35,18 @@
             android:name="com.android.eventlib.QueryService"
             android:exported="true"
             android:process=":remote" />
+        <!-- The Bedstead ConnectedApps connector service.
+             Running this connector service in the ":remote" process allows Bedstead and EventLib
+             to interact with and find activities hosted in this process. -->
+        <service
+            android:name="com.android.bedstead.testapp.TestAppConnector_Service"
+            android:exported="true"
+            android:process=":remote" />
         <activity
             android:name="com.android.bedstead.testapp.supervisionapp.SupervisionConfirmCredentialsActivity"
             android:exported="true"
-            android:label="Test Supervision App">
+            android:label="Test Supervision App"
+            android:process=":remote">
             <intent-filter>
                 <action android:name="android.app.supervision.action.CONFIRM_SUPERVISION_APPROVAL" />
                 <category android:name="android.intent.category.DEFAULT" />

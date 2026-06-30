@@ -16,38 +16,16 @@
 
 package android.supervision.cts
 
-import android.app.UiAutomation
-import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
+import com.android.bedstead.nene.TestApis
 
 /**
- * When [UiAutomation.dropShellPermissionIdentity] is called, all previously adopted permissions are
- * cleared. This will also clear any previous permissions adopted with the [EnsureHasPermission]
- * annotation. When calling this method, [permissions] are adopted while executing [block].
- * Afterward, it restores the previously adopted permissions.
+ * Adopts the specified [permissions] using Bedstead's permission management system. This ensures
+ * compatibility with previouly set permissions, including Bedstead's [EnsureHasPermission] and
+ * previous calls to this method, preventing Bedstead from wiping out adopted shell permissions
+ * during active test execution.
  */
 fun <T> callWithShellPermissionIdentity(vararg permissions: String, block: () -> T): T {
-    val uiAutomation = getInstrumentation().getUiAutomation()
-    val adoptedPermissions = uiAutomation.getAdoptedShellPermissions()
-    try {
-        uiAutomation.adoptPermissions(adoptedPermissions + permissions.toSet())
+    TestApis.permissions().withPermission(*permissions).use {
         return block()
-    } finally {
-        uiAutomation.restorePermissions(adoptedPermissions)
-    }
-}
-
-private fun UiAutomation.adoptPermissions(permissionsToAdopt: Set<String>) {
-    if (permissionsToAdopt.isEmpty()) {
-        adoptShellPermissionIdentity()
-    } else {
-        adoptShellPermissionIdentity(*permissionsToAdopt.toTypedArray())
-    }
-}
-
-private fun UiAutomation.restorePermissions(adoptedPermissions: Set<String>) {
-    if (adoptedPermissions.isEmpty()) {
-        dropShellPermissionIdentity()
-    } else {
-        adoptPermissions(adoptedPermissions)
     }
 }

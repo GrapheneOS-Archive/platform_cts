@@ -25,7 +25,6 @@ import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.nene.TestApis
 import com.android.compatibility.common.util.ApiTest
 import com.google.common.truth.Truth.assertThat
-import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,13 +40,6 @@ import org.testng.Assert.assertThrows
         ]
 )
 class SupervisionRoleTest : BaseSupervisionTest() {
-
-    @After
-    fun tearDown() {
-        callWithShellPermissionIdentity(BYPASS_ROLE_QUALIFICATION) {
-            supervisionManager.setShouldAllowBypassingSupervisionRoleQualification(false)
-        }
-    }
 
     @Test
     fun setShouldAllowBypassingSupervisionRoleQualification_noPermission_throwsException() {
