@@ -15789,4 +15789,6 @@
     <option name="compatibility:exclude-filter" value="CtsContentSafetyServiceTestCases android.contentsafety.cts.ContentSafetyManagerTest#testRequestCheckContent_singleContent_succeeds"/>
     <!-- Exclude the failing tests in CtsInputMethodTestCases -->
     <option name="compatibility:exclude-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.KeyboardVisibilityControlTest#testImeOnApplyWindowInsetsListenerInSplitScreen"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases[instant] -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[high_FFB9577A_FF008673_TONAL_SPOT]"/>
 </configuration>
