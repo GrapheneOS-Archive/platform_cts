@@ -87,6 +87,7 @@ import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.UserTest;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
+import com.android.compatibility.common.util.PollingCheck;
 
 import com.google.common.truth.Correspondence;
 
@@ -163,6 +164,10 @@ public class MediaRouter2Test {
 
     @Before
     public void setUp() throws Exception {
+        PollingCheck.check(
+                "Service was already running before the test started.",
+                TIMEOUT_MS,
+                () -> StubMediaRoute2ProviderService.getInstance() == null);
         mContext = InstrumentationRegistry.getInstrumentation().getContext();
         mUiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         mResourceReleaser.add(() -> mUiAutomation.dropShellPermissionIdentity());
@@ -183,10 +188,11 @@ public class MediaRouter2Test {
 
     @After
     public void tearDown() {
-        // Clearing RouteListingPreference.
-        mRouter2.setRouteListingPreference(null);
-        mRouter2.clearDeviceSuggestions();
-        mRouter2.unregisterRouteCallback(mRouterDummyCallback);
+        if (mRouter2 != null) {
+            mRouter2.setRouteListingPreference(null);
+            mRouter2.clearDeviceSuggestions();
+            mRouter2.unregisterRouteCallback(mRouterDummyCallback);
+        }
     }
 
     @Test
