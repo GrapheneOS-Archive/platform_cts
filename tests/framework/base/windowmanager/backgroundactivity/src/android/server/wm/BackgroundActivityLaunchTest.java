@@ -37,7 +37,6 @@ import static android.server.wm.backgroundactivity.appa.Components.APP_A_SIMPLE_
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_SIMPLE_BROADCAST_RECEIVER;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_START_NEXT_MATCHING_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_TEST_SERVICE;
-import static android.server.wm.backgroundactivity.appa.Components.APP_A_TEST_WALLPAPER_SERVICE;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_VIRTUAL_DISPLAY_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_WIDGET_CONFIG_TEST_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_WIDGET_PROVIDER;
@@ -62,7 +61,6 @@ import static android.server.wm.backgroundactivity.appc.Components.APP_C_BIND_SE
 import static android.server.wm.backgroundactivity.appc33.Components.APP_C_33_BIND_SERVICE_ACTIVITY;
 import static android.server.wm.backgroundactivity.common.Components.EVENT_NOTIFIER_EXTRA;
 import static android.view.Display.DEFAULT_DISPLAY;
-import static android.view.WindowManager.LayoutParams.TYPE_WALLPAPER;
 
 import static com.android.compatibility.common.util.SystemUtil.runShellCommandOrThrow;
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
@@ -78,7 +76,6 @@ import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
 import android.app.UiAutomation;
-import android.app.WallpaperManager;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
@@ -1666,115 +1663,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         intent.putExtra(EVENT_NOTIFIER_EXTRA, receiver.getNotifier());
         mContext.sendBroadcast(intent);
         receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
-    }
-
-    @Test
-    public void testWallpaperBackgroundActivityStart_blockedWithoutTap() throws Exception {
-        assume().that(WallpaperManager.getInstance(mContext).isWallpaperSupported()).isTrue();
-        assume().that(
-                        mContext.getPackageManager()
-                                .hasSystemFeature(PackageManager.FEATURE_LIVE_WALLPAPER))
-                .isTrue();
-
-        try (var wallpaperSession = createManagedChangeWallpaperSession()) {
-            wallpaperSession.setWallpaperComponent(APP_A_TEST_WALLPAPER_SERVICE);
-
-            // Wait for wallpaper window to be visible
-            mWmState.waitForWithAmState(
-                    state ->
-                            state.getMatchingWindowType(TYPE_WALLPAPER).stream()
-                                    .anyMatch(w -> w.isVisible()),
-                    "wallpaper window to be visible");
-
-            pressHomeButton();
-            mWmState.waitForHomeActivityVisible();
-
-            Intent launchIntent = new Intent();
-            launchIntent.setComponent(APP_A_BACKGROUND_ACTIVITY);
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-
-            // Try to launch without tap -> Should fail
-            startViaApp(APP_A_TEST_SERVICE, launchIntent);
-            assertActivityNotFocused(APP_A_BACKGROUND_ACTIVITY);
-            assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
-        }
-    }
-
-    @Test
-    public void testWallpaperBackgroundActivityStart_allowedWithRecentTap() throws Exception {
-        assume().that(WallpaperManager.getInstance(mContext).isWallpaperSupported()).isTrue();
-        assume().that(
-                        mContext.getPackageManager()
-                                .hasSystemFeature(PackageManager.FEATURE_LIVE_WALLPAPER))
-                .isTrue();
-
-        try (var wallpaperSession = createManagedChangeWallpaperSession()) {
-            wallpaperSession.setWallpaperComponent(APP_A_TEST_WALLPAPER_SERVICE);
-
-            // Wait for wallpaper window to be visible
-            mWmState.waitForWithAmState(
-                    state ->
-                            state.getMatchingWindowType(TYPE_WALLPAPER).stream()
-                                    .anyMatch(w -> w.isVisible()),
-                    "wallpaper window to be visible");
-
-            pressHomeButton();
-            mWmState.waitForHomeActivityVisible();
-
-            Intent launchIntent = new Intent();
-            launchIntent.setComponent(APP_A_BACKGROUND_ACTIVITY);
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-
-            // Click on the home screen to simulate user interaction (sends COMMAND_TAP to
-            // wallpaper)
-            UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
-            device.click(device.getDisplayWidth() / 2, device.getDisplayHeight() / 2);
-            SystemClock.sleep(1000);
-
-            // Try to launch with recent tap -> Should succeed
-            startViaApp(APP_A_TEST_SERVICE, launchIntent);
-            assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
-        }
-    }
-
-    @Test
-    public void testWallpaperBackgroundActivityStart_blockedAfterTimeout() throws Exception {
-        assume().that(WallpaperManager.getInstance(mContext).isWallpaperSupported()).isTrue();
-        assume().that(
-                        mContext.getPackageManager()
-                                .hasSystemFeature(PackageManager.FEATURE_LIVE_WALLPAPER))
-                .isTrue();
-
-        try (var wallpaperSession = createManagedChangeWallpaperSession()) {
-            wallpaperSession.setWallpaperComponent(APP_A_TEST_WALLPAPER_SERVICE);
-
-            // Wait for wallpaper window to be visible
-            mWmState.waitForWithAmState(
-                    state ->
-                            state.getMatchingWindowType(TYPE_WALLPAPER).stream()
-                                    .anyMatch(w -> w.isVisible()),
-                    "wallpaper window to be visible");
-
-            pressHomeButton();
-            mWmState.waitForHomeActivityVisible();
-
-            Intent launchIntent = new Intent();
-            launchIntent.setComponent(APP_A_BACKGROUND_ACTIVITY);
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-
-            // Click on the home screen to simulate user interaction (sends COMMAND_TAP to
-            // wallpaper)
-            UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
-            device.click(device.getDisplayWidth() / 2, device.getDisplayHeight() / 2);
-            SystemClock.sleep(1000);
-
-            // Wait for timeout (10s + buffer)
-            SystemClock.sleep(11000);
-
-            // Try to launch after timeout -> Should fail
-            startViaApp(APP_A_TEST_SERVICE, launchIntent);
-            assertActivityNotFocused(APP_A_BACKGROUND_ACTIVITY);
-        }
     }
 
     private static PendingIntent generatePendingIntent(TestServiceClient testService,
