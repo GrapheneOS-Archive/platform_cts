@@ -42,6 +42,7 @@ import com.android.interactive.steps.agenticon.GetCanSetTaskAgentStep
 import com.android.interactive.steps.agenticon.GetSettingValueStep
 import com.android.interactive.steps.agenticon.GoToSettingsAndToggleOffStep
 import com.android.interactive.steps.agenticon.GoToSettingsAndToggleOnStep
+import com.android.interactive.steps.agenticon.VerifyAliasActivityAfterIconClickStep
 import com.android.interactive.steps.agenticon.VerifyAnimatedIconStep
 import com.android.interactive.steps.agenticon.VerifyEventTextVisibleAndClickStep
 import com.android.interactive.steps.agenticon.VerifyExampleActivityAfterIconClickStep
@@ -177,6 +178,39 @@ class AgentTaskInteractiveTest {
 
         val passed = Step.execute(VerifyAnimatedIconStep::class.java)
         assertTrue("Tester verified that the animated icon is spinning", passed)
+    }
+
+    @Test
+    @Interactive
+    @ApiTest(apis = ["android.app.StatusBarManager#setAgentTask"])
+    fun testSetAgentTaskState_nullRequest_resetsToDefault() {
+        Step.execute(EnableSettingStep::class.java)
+        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
+
+        val intent = Intent(context, ExampleActivity::class.java)
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val icon = Icon.createWithResource(context, R.drawable.ic_test_spinning)
+        val state = AgentTaskState.Builder(icon, "Animated Icon State", pendingIntent).build()
+        val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
+
+        statusBarManager.setAgentTask(update, executor, emptyReceiver)
+
+        val passed = Step.execute(VerifyAnimatedIconStep::class.java)
+        assertTrue("Tester verified that the animated icon is spinning", passed)
+
+        statusBarManager.setAgentTask(null, executor, emptyReceiver)
+
+        val textVisible = Step.execute(VerifyIconVisibleStep::class.java)
+        assertTrue("Tester verified that the icon is visible", textVisible)
+
+        val clickedAndOpened = Step.execute(VerifyAliasActivityAfterIconClickStep::class.java)
+        assertTrue("Tester verified clicking icon opened AliasActivity", clickedAndOpened)
     }
 
     @Test
