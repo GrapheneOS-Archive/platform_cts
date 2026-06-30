@@ -382,7 +382,6 @@ class AllowlistShellCommandTest {
         )
     }
 
-
     @Test
     fun testClearShellAllowlist_allowlistCleared() {
         runShellCommand(
@@ -622,6 +621,19 @@ class AllowlistShellCommandTest {
                     testPackage1.toShellString()
         )
         assertThat(output).contains("Added [SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}] to the Shell allowlist 6")
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED,
+        Flags.FLAG_SEARCH_ENGINE_ROLE_ENABLED
+    )
+    fun testAddPackages_searchEngineAllowlist_succeeds() {
+        val output = runShellCommand(
+            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_SEARCH_ENGINE} " +
+                    testPackage1.toShellString()
+        )
+        assertThat(output).contains("Added [SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}] to the Shell allowlist 7")
     }
 
     private fun queryAllowlistPackages(
