@@ -16,6 +16,7 @@
 
 package android.util.cts;
 
+import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 
@@ -183,4 +184,30 @@ public class SparseLongArrayTest {
         assertEquals(Long.MIN_VALUE, sparseArray.valueAt(3));
     }
 
+    @Test
+    public void testCompute() {
+        SparseLongArray sparseArray = new SparseLongArray();
+
+        // Test case 1: Key does not exist.
+        // It should insert the new key-value pair and return the new value.
+        long value1 = sparseArray.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isEqualTo(0L);
+            assertThat(key).isEqualTo(1L);
+            return 10L;
+        });
+        assertThat(value1).isEqualTo(10L);
+        assertThat(sparseArray.size()).isEqualTo(1);
+        assertThat(sparseArray.get(1)).isEqualTo(10L);
+
+        // Test case 2: Key exists.
+        // It should update the existing value and return the new value.
+        long value2 = sparseArray.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isEqualTo(10L);
+            assertThat(key).isEqualTo(1L);
+            return 20L;
+        });
+        assertThat(value2).isEqualTo(20L);
+        assertThat(sparseArray.size()).isEqualTo(1);
+        assertThat(sparseArray.get(1)).isEqualTo(20L);
+    }
 }
