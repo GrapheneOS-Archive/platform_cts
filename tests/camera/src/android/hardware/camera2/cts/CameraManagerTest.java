@@ -920,6 +920,7 @@ public class CameraManagerTest extends Camera2ParameterizedTestCase {
     }
 
     @Test
+    @AppModeFull(reason = "Instant apps can't access dnd service")
     public void testCameraManagerWithDnD() throws Exception {
         String[] cameras = getCameraIdsUnderTest();
         if (cameras.length == 0) {
