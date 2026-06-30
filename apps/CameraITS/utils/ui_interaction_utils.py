@@ -59,6 +59,10 @@ CAPTURE_MODE_TOGGLE_BUTTON_JCA_RES_ID = 'CaptureModeToggleButton'
 QUICK_SET_RATIO_3_4_RESOURCE_ID = 'QuickSettingsRatio3:4Button'
 QUICK_SET_RATIO_9_16_RESOURCE_ID = 'QuickSettingsRatio9:16Button'
 QUICK_SET_RATIO_1_1_RESOURCE_ID = 'QuickSettingsRatio1:1Button'
+CAPTURE_BUTTON_RESOURCE_ID = 'CaptureButton'
+# JCA_PATH ui/components/capture/src/main/java/com/google/jetpackcamera/ui/components/capture/TestTags.kt  pylint: disable=line-too-long
+
+# JCA_PATH ui/debug/src/main/java/com/google/jetpackcamera/ui/debug/TestTags.kt  pylint: disable=line-too-long
 UI_PHYSICAL_CAMERA_RESOURCE_ID = 'PhysicalCameraIdTag'
 UI_ZOOM_RATIO_TEXT_RESOURCE_ID = 'ZoomRatioTag'
 UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID = 'DebugOverlayButton'
@@ -71,8 +75,7 @@ UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_TEXT_FIELD_RESOURCE_ID = (
 UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_SET_BUTTON_RESOURCE_ID = (
     'DebugOverlaySetZoomRatioSetButton'
 )
-CAPTURE_BUTTON_RESOURCE_ID = 'CaptureButton'
-# JCA_PATH ui/components/capture/src/main/java/com/google/jetpackcamera/ui/components/capture/TestTags.kt  pylint: disable=line-too-long
+# JCA_PATH ui/debug/src/main/java/com/google/jetpackcamera/ui/debug/TestTags.kt  pylint: disable=line-too-long
 
 # JCA_PATH feature/settings/src/main/java/com/google/jetpackcamera/settings/ui/TestTags.kt  pylint: disable=line-too-long
 SETTINGS_BACK_BUTTON_RESOURCE_ID = 'BackButton'
