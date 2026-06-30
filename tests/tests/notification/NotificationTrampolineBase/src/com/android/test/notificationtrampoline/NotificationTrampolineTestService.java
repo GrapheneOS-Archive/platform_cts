@@ -171,7 +171,7 @@ public class NotificationTrampolineTestService extends Service {
 
     private void postNotification(int notificationId, PendingIntent intent) {
         NotificationChannel notificationChannel = new NotificationChannel(NOTIFICATION_CHANNEL_ID,
-                NOTIFICATION_CHANNEL_ID, NotificationManager.IMPORTANCE_DEFAULT);
+                NOTIFICATION_CHANNEL_ID, NotificationManager.IMPORTANCE_LOW);
         mNotificationManager.createNotificationChannel(notificationChannel);
         // If group summary hasn't been initialized, create one. All posted notifications will be
         // added to this group.
