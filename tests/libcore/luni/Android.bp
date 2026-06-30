@@ -66,6 +66,27 @@ android_test {
     ],
 }
 
+android_ravenwood_test {
+    name: "CtsLibcoreTestCasesRavenwood",
+    defaults: ["cts_support_defaults"],
+    platform_apis: true,
+    static_libs: [
+        "core-tests-ravenwood",
+
+        // Jars containing expectations files.
+        "libcore-expectations-knownfailures-jar",
+        "libcore-expectations-virtualdeviceknownfailures-jar",
+    ],
+    jni_libs: [
+        "libjavacoretests-ravenwood",
+    ],
+    java_resources: [
+        "ravenwood.properties",
+    ],
+    ravenizer: {
+        strip_mockito: true,
+    },
+}
 
 android_test {
     name: "CtsConscryptTestCases",
