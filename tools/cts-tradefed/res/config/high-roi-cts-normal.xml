@@ -9942,11 +9942,6 @@
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.insight.InsightCollectionTest#testInsightCollection_parcelUnparcel_differentInsightTypes"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.insight.InsightCollectionTest#testInsightCollection_parcelUnparcel_sameInsightType"/>
     <!-- CtsPhotoPickerTest -->
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentResolutionTest#testActionGetContentResolvesToDocumentsUi_audio"/>
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentResolutionTest#testActionGetContentResolvesToDocumentsUi_image"/>
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentResolutionTest#testActionGetContentResolvesToDocumentsUi_pdf"/>
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentResolutionTest#testActionGetContentResolvesToDocumentsUi_video"/>
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentResolutionTest#testActionGetContentResolvesToDocumentsUi_wildcard"/>
     <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionPickImagesOnlyTest#testDoesNotRespectExtraAllowMultiple"/>
     <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionPickImagesOnlyTest#testExtraMimeTypeFilter"/>
     <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionPickImagesOnlyTest#testExtraPickerAccentColorInvalidColorInput"/>
