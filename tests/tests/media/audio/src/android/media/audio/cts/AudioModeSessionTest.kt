@@ -47,6 +47,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.AdoptShellPermissionsRule
 import com.android.compatibility.common.util.FrameworkSpecificTest
+import com.android.media.audio.Flags.callCentralizationImpl
 import com.android.media.mediatestutils.withDefer
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executors
@@ -551,5 +552,18 @@ class AudioModeSessionTest {
         override fun close() {
             channel.close()
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_MULTI_DEVICE_SUPPORT_API)
+    fun testGetModeSessionSupport() {
+        val support = audioManager.modeSessionSupport
+        val validMask = AudioManager.MODE_SESSION_SUPPORT_MULTI_DEVICE or
+                AudioManager.MODE_SESSION_SUPPORT_CONCURRENT
+        assertThat(support and validMask.inv()).isEqualTo(0)
+
+        val expectedMultiDeviceSupport = callCentralizationImpl()
+        val hasMultiDeviceSupport = (support and AudioManager.MODE_SESSION_SUPPORT_MULTI_DEVICE) != 0
+        assertThat(hasMultiDeviceSupport).isEqualTo(expectedMultiDeviceSupport)
     }
 }
