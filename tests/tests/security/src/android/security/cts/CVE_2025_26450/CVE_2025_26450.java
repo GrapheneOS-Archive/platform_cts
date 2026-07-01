@@ -117,51 +117,67 @@ public class CVE_2025_26450 extends StsExtraBusinessLogicTestCase {
                                 channels[0],
                                 looper);
 
-                // Retrieve the private method 'onInputEvent()' from 'ImeInputEventReceiver' via
-                // reflection for invocation.
-                Method onInputEventMethod = null;
-                for (Method method : ImeInputEventReceiverClass.getDeclaredMethods()) {
-                    if (method.getName().equals("onInputEvent")) {
-                        onInputEventMethod = method;
-                        method.setAccessible(true);
-                        break;
+                try (AutoCloseable receiverCloseable =
+                        () -> {
+                            Method disposeMethod = ImeInputEventReceiverClass.getMethod("dispose");
+                            disposeMethod.setAccessible(true);
+                            InstrumentationRegistry.getInstrumentation()
+                                    .runOnMainSync(
+                                            () -> {
+                                                try {
+                                                    disposeMethod.invoke(imeReceiverObject);
+                                                } catch (Exception e) {
+                                                    throw new RuntimeException(e);
+                                                }
+                                            });
+                        }) {
+                    // Retrieve the private method 'onInputEvent()' from 'ImeInputEventReceiver' via
+                    // reflection for invocation.
+                    Method onInputEventMethod = null;
+                    for (Method method : ImeInputEventReceiverClass.getDeclaredMethods()) {
+                        if (method.getName().equals("onInputEvent")) {
+                            onInputEventMethod = method;
+                            method.setAccessible(true);
+                            break;
+                        }
                     }
-                }
 
-                // Ensure uptime is at least 'DEFAULT_MAX_POLL_TIME_MS' to avoid future timestamps.
-                long uptime = SystemClock.uptimeMillis();
-                if (uptime < DEFAULT_MAX_POLL_TIME_MS) {
-                    SystemClock.sleep(DEFAULT_MAX_POLL_TIME_MS - uptime);
-                }
+                    // Ensure uptime is at least 'DEFAULT_MAX_POLL_TIME_MS' to avoid future
+                    // timestamps.
+                    long uptime = SystemClock.uptimeMillis();
+                    if (uptime < DEFAULT_MAX_POLL_TIME_MS) {
+                        SystemClock.sleep(DEFAULT_MAX_POLL_TIME_MS - uptime);
+                    }
 
-                // Set event 'downTime' and  'eventTime' far enough to exceed
-                // 'KEY_EVENT_ALLOW_PERIOD_MS', with a margin to accommodate any future increase in
-                // the threshold.
-                long eventTime = SystemClock.uptimeMillis() - DEFAULT_MAX_POLL_TIME_MS;
-                KeyEvent injectedKeyEvent =
-                        new KeyEvent(
-                                eventTime, // downTime
-                                eventTime, // eventTime
-                                KeyEvent.ACTION_DOWN, // action
-                                KeyEvent.KEYCODE_A, // code
-                                0, // repeat
-                                KeyEvent.META_CTRL_ON // metaState
-                                        | KeyEvent.META_ALT_ON
-                                        | KeyEvent.META_FUNCTION_ON
-                                        | KeyEvent.META_META_ON,
-                                331730488, // deviceID
-                                0 // scanCode
-                                );
-                onInputEventMethod.invoke(imeReceiverObject, injectedKeyEvent);
+                    // Set event 'downTime' and  'eventTime' far enough to exceed
+                    // 'KEY_EVENT_ALLOW_PERIOD_MS', with a margin to accommodate any future increase
+                    // in the threshold.
+                    long eventTime = SystemClock.uptimeMillis() - DEFAULT_MAX_POLL_TIME_MS;
+                    KeyEvent injectedKeyEvent =
+                            new KeyEvent(
+                                    eventTime, // downTime
+                                    eventTime, // eventTime
+                                    KeyEvent.ACTION_DOWN, // action
+                                    KeyEvent.KEYCODE_A, // code
+                                    0, // repeat
+                                    KeyEvent.META_CTRL_ON // metaState
+                                            | KeyEvent.META_ALT_ON
+                                            | KeyEvent.META_FUNCTION_ON
+                                            | KeyEvent.META_META_ON,
+                                    331730488, // deviceID
+                                    0 // scanCode
+                                    );
+                    onInputEventMethod.invoke(imeReceiverObject, injectedKeyEvent);
 
-                // Without fix 'dispatchKeyEvent()' will be called by passing 'injectedKeyEvent' as
-                // an argument leading to failure of test.
-                for (KeyEvent event : capturedEvents) {
-                    assertWithMessage(
-                                    "Vulnerable to b/331730488 !!! 'KeyEvent' can be injected to"
-                                        + " IME.")
-                            .that(event.getDeviceId())
-                            .isNotEqualTo(injectedKeyEvent.getDeviceId());
+                    // Without fix 'dispatchKeyEvent()' will be called by passing 'injectedKeyEvent'
+                    // as an argument leading to failure of test.
+                    for (KeyEvent event : capturedEvents) {
+                        assertWithMessage(
+                                        "Vulnerable to b/331730488 !!! 'KeyEvent' can be injected"
+                                                + " to IME.")
+                                .that(event.getDeviceId())
+                                .isNotEqualTo(injectedKeyEvent.getDeviceId());
+                    }
                 }
             }
         } catch (Exception e) {
