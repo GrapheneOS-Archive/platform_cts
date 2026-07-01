@@ -46,11 +46,15 @@ import android.os.Parcelable
 import android.os.Process
 import android.text.format.DateFormat
 import android.util.Log
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import java.io.IOException
@@ -79,6 +83,8 @@ class CompanionDeviceTestAppActivity : Activity() {
     val nearbyCheckbox by lazy { findViewById<CheckBox>(R.id.nearbyCheckbox) }
     val aiAgentCheckbox by lazy { findViewById<CheckBox>(R.id.aiAgentCheckbox) }
 
+    val transportTypeSpinner by lazy { findViewById<Spinner>(R.id.transportTypeSpinner) }
+
     val cdm: CompanionDeviceManager by lazy {
         getSystemService(CompanionDeviceManager::class.java)!!
     }
@@ -100,6 +106,42 @@ class CompanionDeviceTestAppActivity : Activity() {
         setContentView(R.layout.main_activity)
 
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refresh() }
+
+        data class TransportType(val name: String, val value: Int) {
+            override fun toString(): String = name
+        }
+
+        val transportTypes =
+            arrayOf(
+                TransportType("Default", 0),
+                TransportType("Raw", 1),
+                TransportType("Secure", 2),
+            )
+        val adapter =
+            ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, transportTypes)
+        transportTypeSpinner.adapter = adapter
+        transportTypeSpinner.onItemSelectedListener =
+            object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    id: Long,
+                ) {
+                    try {
+                        val transportType = (parent?.getItemAtPosition(position) as TransportType)
+                        cdm.overrideTransportType(transportType.value)
+                        Log.i(TAG, "Transport type overridden to $transportType")
+                        cdm.myAssociations.forEach { associationInfo ->
+                            cdm.detachSystemDataTransport(associationInfo.id)
+                        }
+                    } catch (e: Exception) {
+                        toast("Failed to override transport type: ${e.message}")
+                    }
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
 
         findViewById<Button>(R.id.associateButton).setOnClickListener {
             associate {
