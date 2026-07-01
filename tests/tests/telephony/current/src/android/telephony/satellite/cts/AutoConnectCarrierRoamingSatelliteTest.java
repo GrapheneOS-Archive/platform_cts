@@ -1173,6 +1173,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                     CarrierConfigManager.KEY_CARRIER_ROAMING_SATELLITE_DEFAULT_SERVICES_INT_ARRAY,
                     new int[0]);
             overrideCarrierConfig(subId, bundle);
+            listener.waitForExpectedNtnAvailableServices(intArray1, 5);
 
             try {
                 PollingCheck.check(
@@ -1327,6 +1328,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                     CarrierConfigManager.KEY_CARRIER_ROAMING_SATELLITE_DEFAULT_SERVICES_INT_ARRAY,
                     new int[0]);
             overrideCarrierConfig(subId, bundle);
+            listener.waitForExpectedNtnAvailableServices(intArray1, 5);
 
             try {
                 PollingCheck.check(
