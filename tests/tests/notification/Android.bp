@@ -35,6 +35,7 @@ android_test {
         "notification_flags_lib",
         "bedstead",
         "sts-device-util",
+        "CtsContentPackageManagerUtils",
     ],
     libs: [
         "android.test.runner.stubs.test",
