@@ -29,10 +29,16 @@ import android.graphics.fonts.FontFileUpdateRequest;
 import android.graphics.fonts.FontStyle;
 import android.graphics.fonts.FontVariationAxis;
 import android.os.ParcelFileDescriptor;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.filters.SmallTest;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.compatibility.common.util.ApiTest;
+
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -44,6 +50,9 @@ import java.util.List;
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 public final class FontFamilyUpdateRequestTest {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
     public void font() {
@@ -163,5 +172,31 @@ public final class FontFamilyUpdateRequestTest {
                         .build();
         assertThat(request.getFontFileUpdateRequests()).containsExactly(fontFileUpdateRequest);
         assertThat(request.getFontFamilies()).containsExactly(fontFamily1, fontFamily2).inOrder();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(com.android.text.flags.Flags.FLAG_ADD_SUPPLEMENTAL_FONT)
+    @ApiTest(
+            apis = {
+                "android.graphics.fonts.FontFamilyUpdateRequest.FontFamily.Builder#Builder",
+                "android.graphics.fonts.FontFamilyUpdateRequest.FontFamily#isSupplemental"
+            })
+    public void fontFamily_supplementalFontFamily() throws Exception {
+        FontFamilyUpdateRequest.Font font1 =
+                new FontFamilyUpdateRequest.Font.Builder(
+                                "Test", new FontStyle(FONT_WEIGHT_NORMAL, FONT_SLANT_UPRIGHT))
+                        .build();
+        FontFamilyUpdateRequest.Font font2 =
+                new FontFamilyUpdateRequest.Font.Builder(
+                                "Test", new FontStyle(FONT_WEIGHT_NORMAL, FONT_SLANT_ITALIC))
+                        .build();
+        FontFamilyUpdateRequest.FontFamily fontFamily =
+                new FontFamilyUpdateRequest.FontFamily.Builder(
+                                Collections.singletonList(font1), /* isSupplemental= */ true)
+                        .addFont(font2)
+                        .build();
+
+        assertThat(fontFamily.getFonts()).containsExactly(font1, font2).inOrder();
+        assertThat(fontFamily.isSupplemental()).isTrue();
     }
 }
