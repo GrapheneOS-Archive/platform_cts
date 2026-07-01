@@ -39,6 +39,8 @@ import org.junit.runner.RunWith;
 import java.io.IOException;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Base class for CTS multi-user backup/restore host-side tests. */
 @RunWith(DeviceJUnit4ClassRunner.class)
@@ -109,14 +111,12 @@ public abstract class BaseMultiUserBackupHostSideTest extends BaseBackupHostSide
         String output =
                 mBackupUtils.executeShellCommandAndReturnOutput(
                         String.format("pm create-user --profileOf %d %s", parentId, profileName));
-        try {
-            // Expected output is "Success: created user id <id>"
-            String userId = output.substring(output.lastIndexOf(" ")).trim();
-            return Integer.parseInt(userId);
-        } catch (NumberFormatException e) {
-            CLog.d("Failed to parse user id when creating a profile user");
-            throw new RuntimeException(output, e);
+        Matcher matcher = Pattern.compile("Success: created user id (\\d+)").matcher(output);
+        if (matcher.find()) {
+            return Integer.parseInt(matcher.group(1));
         }
+        CLog.d("Failed to create a profile user, output: %s", output);
+        throw new RuntimeException("Failed to create profile user. Output: " + output);
     }
 
     /** Start the user. */
