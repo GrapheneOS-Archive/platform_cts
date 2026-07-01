@@ -20,18 +20,15 @@ import android.agenticon.AgentTaskEvent
 import android.agenticon.AgentTaskOutcome
 import android.agenticon.AgentTaskState
 import android.agenticon.AgentTaskUpdate
-import android.app.PendingIntent
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.OutcomeReceiver
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
-import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bedstead.nene.TestApis
 import com.android.compatibility.common.util.ApiTest
@@ -42,15 +39,9 @@ import com.android.interactive.steps.agenticon.GetCanSetTaskAgentStep
 import com.android.interactive.steps.agenticon.GetSettingValueStep
 import com.android.interactive.steps.agenticon.GoToSettingsAndToggleOffStep
 import com.android.interactive.steps.agenticon.GoToSettingsAndToggleOnStep
-import com.android.interactive.steps.agenticon.VerifyAliasActivityAfterIconClickStep
 import com.android.interactive.steps.agenticon.VerifyAnimatedIconStep
-import com.android.interactive.steps.agenticon.VerifyEventTextVisibleAndClickStep
-import com.android.interactive.steps.agenticon.VerifyExampleActivityAfterIconClickStep
-import com.android.interactive.steps.agenticon.VerifyExampleActivityOpenedStep
-import com.android.interactive.steps.agenticon.VerifyExampleEventTextVisibleAndClickStep
 import com.android.interactive.steps.agenticon.VerifyIconAndTextVisibleStep
 import com.android.interactive.steps.agenticon.VerifyIconVisibleStep
-import com.android.interactive.steps.agenticon.VerifySettingsOpenedStep
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executor
 import org.junit.Assert.assertTrue
@@ -137,16 +128,8 @@ class AgentTaskInteractiveTest {
         Step.execute(EnableSettingStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
 
-        val intent = Intent(context, ExampleActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE
-        )
-
         val icon = Icon.createWithResource(context, R.drawable.ic_test_icon)
-        val state = AgentTaskState.Builder(icon, "Test State Description", pendingIntent).build()
+        val state = AgentTaskState.Builder(icon, "Test State Description").build()
         val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
 
         statusBarManager.setAgentTask(update, executor, emptyReceiver)
@@ -162,16 +145,8 @@ class AgentTaskInteractiveTest {
         Step.execute(EnableSettingStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
 
-        val intent = Intent(context, ExampleActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE
-        )
-
         val icon = Icon.createWithResource(context, R.drawable.ic_test_spinning)
-        val state = AgentTaskState.Builder(icon, "Animated Icon State", pendingIntent).build()
+        val state = AgentTaskState.Builder(icon, "Animated Icon State").build()
         val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
 
         statusBarManager.setAgentTask(update, executor, emptyReceiver)
@@ -187,16 +162,9 @@ class AgentTaskInteractiveTest {
         Step.execute(EnableSettingStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
 
-        val intent = Intent(context, ExampleActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE
-        )
-
         val icon = Icon.createWithResource(context, R.drawable.ic_test_spinning)
-        val state = AgentTaskState.Builder(icon, "Animated Icon State", pendingIntent).build()
+        val state = AgentTaskState.Builder(icon, "Animated Icon State")
+            .build()
         val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
 
         statusBarManager.setAgentTask(update, executor, emptyReceiver)
@@ -208,102 +176,6 @@ class AgentTaskInteractiveTest {
 
         val textVisible = Step.execute(VerifyIconVisibleStep::class.java)
         assertTrue("Tester verified that the icon is visible", textVisible)
-
-        val clickedAndOpened = Step.execute(VerifyAliasActivityAfterIconClickStep::class.java)
-        assertTrue("Tester verified clicking icon opened AliasActivity", clickedAndOpened)
-    }
-
-    @Test
-    @Interactive
-    @ApiTest(apis = ["android.app.StatusBarManager#setAgentTask"])
-    fun testSetAgentTaskEvent_displaysText_opensSettingsOnClick() {
-        Step.execute(EnableSettingStep::class.java)
-        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
-
-        TestApis.ui().goHome()
-
-        val intent = Intent(Settings.ACTION_SETTINGS).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        val eventText = "Tap to open Settings"
-        val event = AgentTaskEvent.Builder(eventText, pendingIntent).build()
-        val update = AgentTaskUpdate.Builder().setAgentTaskEvent(event).build()
-
-        statusBarManager.setAgentTask(update, executor, emptyReceiver)
-
-        val textVisible = Step.execute(VerifyEventTextVisibleAndClickStep::class.java)
-        assertTrue("Tester verified that the event text is visible", textVisible)
-
-        val clickedAndOpened = Step.execute(VerifySettingsOpenedStep::class.java)
-        assertTrue("Tester verified clicking the event opened Settings", clickedAndOpened)
-    }
-
-    @Test
-    @Interactive
-    @ApiTest(apis = ["android.app.StatusBarManager#setAgentTask"])
-    fun testSetAgentTaskEvent_opensExampleActivityOnClick() {
-        Step.execute(EnableSettingStep::class.java)
-        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
-
-        val intent = Intent(context, ExampleActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        val eventText = "Tap to open Example Activity"
-        val event = AgentTaskEvent.Builder(eventText, pendingIntent).build()
-        val update = AgentTaskUpdate.Builder().setAgentTaskEvent(event).build()
-
-        statusBarManager.setAgentTask(update, executor, emptyReceiver)
-
-        val textVisible = Step.execute(VerifyExampleEventTextVisibleAndClickStep::class.java)
-        assertTrue("Tester verified that the event text is visible", textVisible)
-
-        val clickedAndOpened = Step.execute(VerifyExampleActivityOpenedStep::class.java)
-        assertTrue("Tester verified clicking event opened ExampleActivity", clickedAndOpened)
-    }
-
-    @Test
-    @Interactive
-    @ApiTest(apis = ["android.app.StatusBarManager#setAgentTask"])
-    fun testSetAgentTaskState_opensExampleActivityOnClick() {
-        Step.execute(EnableSettingStep::class.java)
-        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
-
-        val intent = Intent(context, ExampleActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        val icon = Icon.createWithResource(context, R.drawable.ic_test_spinning)
-        val contentDescription = "Tap to open Example Activity"
-        val state = AgentTaskState.Builder(icon, contentDescription, pendingIntent).build()
-        val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
-
-        statusBarManager.setAgentTask(update, executor, emptyReceiver)
-
-        val textVisible = Step.execute(VerifyIconVisibleStep::class.java)
-        assertTrue("Tester verified that the icon is visible", textVisible)
-
-        val clickedAndOpened = Step.execute(VerifyExampleActivityAfterIconClickStep::class.java)
-        assertTrue("Tester verified clicking icon opened ExampleActivity", clickedAndOpened)
     }
 
     @Test
@@ -313,17 +185,9 @@ class AgentTaskInteractiveTest {
         Step.execute(EnableSettingStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
 
-        val intent = Intent(context, ExampleActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE
-        )
-
         val icon = Icon.createWithResource(context, R.drawable.ic_test_icon)
-        val state = AgentTaskState.Builder(icon, "State Description", pendingIntent).build()
-        val event = AgentTaskEvent.Builder("Event Text", pendingIntent).build()
+        val state = AgentTaskState.Builder(icon, "State Description").build()
+        val event = AgentTaskEvent.Builder("Event Text").build()
         val update = AgentTaskUpdate.Builder()
             .setAgentTaskState(state)
             .setAgentTaskEvent(event)

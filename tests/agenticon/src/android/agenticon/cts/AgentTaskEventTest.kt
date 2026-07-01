@@ -76,11 +76,12 @@ class AgentTaskEventTest {
     ]
     )
     fun testBuilder_validArgs_succeeds() {
-        val event = AgentTaskEvent.Builder(text, activityPendingIntent).build()
+        val event = AgentTaskEvent.Builder(text)
+            .build()
 
         assertThat(event).isNotNull()
         assertThat(event.text).isEqualTo(text)
-        assertThat(event.clickAction).isEqualTo(activityPendingIntent)
+        assertThat(event.clickAction).isNull()
         assertThat(event.icon).isNull()
         assertThat(event.textBackground).isNull()
     }
@@ -93,10 +94,7 @@ class AgentTaskEventTest {
     )
     fun testBuilder_nullRequiredArgs_throwsNPE() {
         assertThrows(NullPointerException::class.java) {
-            AgentTaskEvent.Builder(nullValue(), activityPendingIntent)
-        }
-        assertThrows(NullPointerException::class.java) {
-            AgentTaskEvent.Builder(text, nullValue())
+            AgentTaskEvent.Builder(nullValue<CharSequence>())
         }
     }
 
@@ -104,11 +102,13 @@ class AgentTaskEventTest {
     @ApiTest(
         apis = [
         "android.agenticon.AgentTaskEvent.Builder#setIcon",
-        "android.agenticon.AgentTaskEvent.Builder#setTextBackground"
+        "android.agenticon.AgentTaskEvent.Builder#setTextBackground",
+        "android.agenticon.AgentTaskEvent.Builder#setClickAction"
     ]
     )
     fun testBuilder_setters_work() {
-        val event = AgentTaskEvent.Builder(text, activityPendingIntent)
+        val event = AgentTaskEvent.Builder(text)
+            .setClickAction(activityPendingIntent)
             .setIcon(icon)
             .setTextBackground(background)
             .build()
@@ -123,19 +123,23 @@ class AgentTaskEventTest {
     @ApiTest(
         apis = [
         "android.agenticon.AgentTaskEvent.Builder#setIcon",
-        "android.agenticon.AgentTaskEvent.Builder#setTextBackground"
+        "android.agenticon.AgentTaskEvent.Builder#setTextBackground",
+        "android.agenticon.AgentTaskEvent.Builder#setClickAction"
     ]
     )
     fun testBuilder_settersNull_work() {
-        val event = AgentTaskEvent.Builder(text, activityPendingIntent)
+        val event = AgentTaskEvent.Builder(text)
+            .setClickAction(activityPendingIntent)
             .setIcon(icon)
             .setTextBackground(background)
             .setIcon(null)
             .setTextBackground(null)
+            .setClickAction(null)
             .build()
 
         assertThat(event.icon).isNull()
         assertThat(event.textBackground).isNull()
+        assertThat(event.clickAction).isNull()
     }
 
     @Test
@@ -145,7 +149,8 @@ class AgentTaskEventTest {
     ]
     )
     fun testBuilder_copyConstructor_works() {
-        val originalBuilder = AgentTaskEvent.Builder(text, activityPendingIntent)
+        val originalBuilder = AgentTaskEvent.Builder(text)
+            .setClickAction(activityPendingIntent)
             .setIcon(icon)
             .setTextBackground(background)
 
@@ -167,7 +172,8 @@ class AgentTaskEventTest {
     ]
     )
     fun testParcelable_works() {
-        val event = AgentTaskEvent.Builder(text, activityPendingIntent)
+        val event = AgentTaskEvent.Builder(text)
+            .setClickAction(activityPendingIntent)
             .setIcon(icon)
             .setTextBackground(background)
             .build()
@@ -189,23 +195,11 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
-        "android.agenticon.AgentTaskEvent.Builder#Builder"
-    ]
-    )
-    fun testBuilder_invalidBroadcastPendingIntent_throwsException() {
-        assertThrows(IllegalArgumentException::class.java) {
-            AgentTaskEvent.Builder(text, broadcastPendingIntent)
-        }
-    }
-
-    @Test
-    @ApiTest(
-        apis = [
         "android.agenticon.AgentTaskEvent.Builder#setClickAction"
     ]
     )
     fun testBuilder_setClickAction_invalidBroadcast_throwsException() {
-        val builder = AgentTaskEvent.Builder(text, activityPendingIntent)
+        val builder = AgentTaskEvent.Builder(text)
         assertThrows(IllegalArgumentException::class.java) {
             builder.setClickAction(broadcastPendingIntent)
         }
