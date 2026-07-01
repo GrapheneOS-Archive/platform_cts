@@ -6253,8 +6253,6 @@ public class ImsServiceTest {
     @Ignore("RegistrationManager.RegistrationCallback#onUnregistered(ImsReasonInfo,int,int)"
             + " is hidden. Internal use only.")
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ADD_RAT_RELATED_SUGGESTED_ACTION_TO_IMS_REGISTRATION)
     public void testMmTelManagerRegistrationBlockWithRatSuggestedAction() throws Exception {
         if (!ImsUtils.shouldTestImsService()) {
             return;
