@@ -56,12 +56,13 @@
       <uses-library android:name="android.test.runner"/>
       <activity android:name=".UidStateForceActivity" />
       <receiver android:name=".PublicActionReceiver"
-                android:exported="false">
+                android:exported="true">
           <intent-filter>
               <action android:name="android.app.appops.cts.PUBLIC_ACTION" />
           </intent-filter>
       </receiver>
       <receiver android:name=".ProtectedActionReceiver"
+                android:process=":receiver"
                 android:exported="false"
                 android:permission="android.permission.READ_CONTACTS">
           <intent-filter>

@@ -18,7 +18,11 @@ package com.android.eventlib.premade
 import android.app.contentsafety.ClassifiableContent
 import android.app.contentsafety.ContentClassificationResult
 import android.content.Intent
+import android.os.ParcelFileDescriptor
 import android.service.contentsafety.ContentSafetyAppService
+import android.system.Os
+import android.system.OsConstants
+import android.system.ErrnoException
 import com.android.eventlib.events.contentrestrictionappservice.ContentRestrictionAppServiceOnClassifyContentEvent
 import com.android.eventlib.events.services.ServiceBoundEvent
 import com.android.eventlib.events.services.ServiceCreatedEvent
@@ -53,10 +57,48 @@ open class EventLibContentRestrictionAppService : ContentSafetyAppService() {
     }
 
     override fun onClassifyContent(content: ClassifiableContent): ContentClassificationResult {
+        var rawBytes: ByteArray? = null
+        content.data?.let { pfd ->
+            try {
+                val bytesList = mutableListOf<Byte>()
+                val buffer = ByteArray(1024)
+                var offset = 0L
+                var usePread = true
+                try {
+                    while (true) {
+                        val read = Os.pread(pfd.fileDescriptor, buffer, 0, buffer.size, offset)
+                        if (read <= 0) break
+                        for (i in 0 until read) {
+                            bytesList.add(buffer[i])
+                        }
+                        offset += read
+                    }
+                } catch (e: ErrnoException) {
+                    if (e.errno == OsConstants.ESPIPE) {
+                        usePread = false
+                    } else {
+                        throw e
+                    }
+                }
+
+                if (usePread) {
+                    rawBytes = bytesList.toByteArray()
+                } else {
+                    ParcelFileDescriptor.AutoCloseInputStream(pfd).use { stream ->
+                        rawBytes = stream.readBytes()
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore reading errors during event logging
+            }
+        }
         ContentRestrictionAppServiceOnClassifyContentEvent.logger(this, getClassName(), content)
+            .setRawBytes(rawBytes)
             .log()
         return ContentClassificationResult(
-            content.id, ContentClassificationResult.TYPE_UNCLASSIFIED)
+            content.id,
+            ContentClassificationResult.TYPE_UNCLASSIFIED,
+        )
     }
 
     override fun dump(fd: FileDescriptor?, writer: PrintWriter, args: Array<String?>) {

@@ -20,11 +20,9 @@ import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.bluetooth.BluetoothAdapter.BluetoothHciVendorSpecificCallback
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.bluetooth.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import org.junit.Before
@@ -277,7 +275,6 @@ class BluetoothHciVendorSpecificTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_REPORT_VENDOR_EVENTS_FROM_ACL)
     @Test
     fun register_withAclHandleSet() {
         val callback = mock<BluetoothHciVendorSpecificCallback>()
@@ -389,7 +386,6 @@ class BluetoothHciVendorSpecificTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_REPORT_VENDOR_EVENTS_FROM_ACL)
     @Test
     fun unregister_withAclHandleSetRegistered() {
         val callback = mock<BluetoothHciVendorSpecificCallback>()
@@ -463,7 +459,6 @@ class BluetoothHciVendorSpecificTest {
     // In order to trigger the callbacks, there is no alternative to a direct call on mock
     // TODO: Remove this test once the flag is fully rolled out.
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_REPORT_VENDOR_EVENTS_FROM_ACL)
     fun fakeCallbackCoverage_onAclEvent() {
         val callback = mock<BluetoothHciVendorSpecificCallback>()
         callback.onAclEvent(0, ByteArray(0))

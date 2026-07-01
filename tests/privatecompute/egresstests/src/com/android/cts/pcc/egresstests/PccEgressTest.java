@@ -16,15 +16,11 @@
 
 package com.android.cts.pcc.egresstests;
 
-import static android.app.privatecompute.PccEgressException.STATUS_FAILURE_CALLER_NOT_PCC;
-import static android.app.privatecompute.PccEgressException.STATUS_FAILURE_INDICATOR_UNAVAILABLE;
-import static android.app.privatecompute.PccEgressException.STATUS_FAILURE_INVALID_REQUEST;
-import static android.app.privatecompute.PccEgressException.STATUS_FAILURE_MISSING_CONSENT;
-import static android.app.privatecompute.PccEgressException.STATUS_FAILURE_NO_RESPONSE_FROM_PROXY;
-import static android.app.privatecompute.PccEgressException.STATUS_FAILURE_REQUEST_TOO_LARGE;
-import static android.app.privatecompute.PccEgressException.STATUS_FAILURE_UNABLE_TO_DELIVER_REQUEST;
-import static android.app.privatecompute.PccEgressException.STATUS_FAILURE_UNKNOWN;
+import static android.app.privatecompute.PccEgressException.ERROR_NO_RESPONSE_FROM_EGRESS_SERVICE;
+import static android.app.privatecompute.PccEgressException.ERROR_UNABLE_TO_DELIVER_REQUEST;
+import static android.app.privatecompute.PccEgressException.ERROR_UNKNOWN;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -82,7 +78,7 @@ public class PccEgressTest {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final String HELPER_APP_PACKAGE = "com.android.cts.pcc.egresstests.app";
-    private static final ComponentName PROXY_SERVICE_COMPONENT =
+    private static final ComponentName EGRESS_SERVICE_COMPONENT =
             new ComponentName(HELPER_APP_PACKAGE, HELPER_APP_PACKAGE + ".EgressTestService");
 
     private Context mContext;
@@ -104,11 +100,15 @@ public class PccEgressTest {
                 SystemUtil.runShellCommand(
                         "cmd pcc_sandbox add-allowed-package " + HELPER_APP_PACKAGE);
         String enableTrustResult =
-                SystemUtil.runShellCommand("cmd pcc_sandbox enable-trust-instrumented-clients");
+                SystemUtil.runShellCommand(
+                        "cmd pcc_sandbox enable-trust-instrumented-clients "
+                                + HELPER_APP_PACKAGE);
+        assertTrue(
+                "Output does not contain expected enable-trust message: " + enableTrustResult,
+                enableTrustResult.contains("Enabled trusting instrumented client"));
         assertEquals(
                 "Added " + HELPER_APP_PACKAGE + " to allowed packages",
                 addAllowedPackageResult.trim());
-        assertEquals("Enabled trusting instrumented clients", enableTrustResult.trim());
     }
 
     @After
@@ -117,7 +117,8 @@ public class PccEgressTest {
             // Clean up whitelists
             SystemUtil.runShellCommand(
                     "cmd pcc_sandbox remove-allowed-package " + HELPER_APP_PACKAGE);
-            SystemUtil.runShellCommand("cmd pcc_sandbox disable-trust-instrumented-clients");
+            SystemUtil.runShellCommand(
+                "cmd pcc_sandbox disable-trust-instrumented-clients " + HELPER_APP_PACKAGE);
         } finally {
             // Restore assistant role holder
             removeAssistantRoleHolder(HELPER_APP_PACKAGE);
@@ -156,23 +157,23 @@ public class PccEgressTest {
     }
 
     @Test
-    public void testUnderstanderServerProxyServiceIsDeclared() {
+    public void testAssistantEgressServiceIsDeclared() {
         final Intent intent = new Intent(EgressReceiverService.SERVICE_INTERFACE);
-        intent.setComponent(PROXY_SERVICE_COMPONENT);
+        intent.setComponent(EGRESS_SERVICE_COMPONENT);
 
         final ResolveInfo resolveInfo =
                 mContext.getPackageManager()
                         .resolveService(intent, PackageManager.MATCH_DEFAULT_ONLY);
         assertNotNull(
-                "PccEgressProxy service component should be declared in manifest", resolveInfo);
+                "EgressReceiverService component should be declared in manifest", resolveInfo);
         assertEquals(
-                "android.permission.BIND_PCC_EGRESS_PROXY", resolveInfo.serviceInfo.permission);
+                "android.permission.BIND_PCC_EGRESS_SERVICE", resolveInfo.serviceInfo.permission);
     }
 
     @Test
-    public void testUnderstanderServerProxyServiceBindWithoutPermissionFails() {
+    public void testAssistantEgressServiceBindWithoutPermissionFails() {
         final Intent intent = new Intent(EgressReceiverService.SERVICE_INTERFACE);
-        intent.setComponent(PROXY_SERVICE_COMPONENT);
+        intent.setComponent(EGRESS_SERVICE_COMPONENT);
 
         final ServiceConnection connection =
                 new ServiceConnection() {
@@ -216,14 +217,17 @@ public class PccEgressTest {
     public void testAssistantQueryResponseGetters() {
         final String expectedQueryId = "qid_123";
         final String expectedResponsePayload = "test_response_payload";
+        final byte[] expectedMetadata = new byte[] {0x05, 0x06};
 
         final AssistantQueryResponse response =
                 new AssistantQueryResponse.Builder()
                         .setQueryId(expectedQueryId)
                         .setQueryResponse(expectedResponsePayload)
+                        .setMetadata(expectedMetadata)
                         .build();
         assertEquals(expectedQueryId, response.getQueryId());
         assertEquals(expectedResponsePayload, response.getQueryResponse());
+        assertArrayEquals(expectedMetadata, response.getMetadata());
     }
 
     @Test
@@ -234,22 +238,18 @@ public class PccEgressTest {
                 new AssistantQueryResponse.Builder()
                         .setQueryResponse(expectedResponsePayload)
                         .build();
-        assertEquals(null, response.getQueryId());
+        assertNull(response.getQueryId());
         assertEquals(expectedResponsePayload, response.getQueryResponse());
+        assertNull(response.getMetadata());
     }
 
     @Test
     public void testPccEgressExceptionGetters() {
         final int[] codes =
                 new int[] {
-                    STATUS_FAILURE_MISSING_CONSENT,
-                    STATUS_FAILURE_CALLER_NOT_PCC,
-                    STATUS_FAILURE_REQUEST_TOO_LARGE,
-                    STATUS_FAILURE_UNABLE_TO_DELIVER_REQUEST,
-                    STATUS_FAILURE_INDICATOR_UNAVAILABLE,
-                    STATUS_FAILURE_NO_RESPONSE_FROM_PROXY,
-                    STATUS_FAILURE_INVALID_REQUEST,
-                    STATUS_FAILURE_UNKNOWN
+                    ERROR_UNABLE_TO_DELIVER_REQUEST,
+                    ERROR_NO_RESPONSE_FROM_EGRESS_SERVICE,
+                    ERROR_UNKNOWN
                 };
 
         for (int code : codes) {
@@ -268,34 +268,77 @@ public class PccEgressTest {
                 new AssistantQueryRequest.Query.Builder("qstr", "sid").setQueryId("qid").build();
         final AssistantQueryRequest request = new AssistantQueryRequest.Builder(query).build();
 
-        final CountDownLatch latch = new CountDownLatch(1);
-        final AtomicReference<Throwable> errorPayload = new AtomicReference<>(null);
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        manager.egressData(
+                                request,
+                                mContext.getMainExecutor(),
+                                new OutcomeReceiver<AssistantQueryResponse, PccEgressException>() {
+                                    @Override
+                                    public void onResult(AssistantQueryResponse result) {}
 
-        manager.egressData(
-                request,
-                mContext.getMainExecutor(),
-                new OutcomeReceiver<AssistantQueryResponse, PccEgressException>() {
-                    @Override
-                    public void onResult(AssistantQueryResponse result) {
-                        latch.countDown();
-                    }
+                                    @Override
+                                    public void onError(PccEgressException error) {}
+                                }));
+    }
 
-                    @Override
-                    public void onError(PccEgressException error) {
-                        errorPayload.set(error);
-                        latch.countDown();
-                    }
-                });
+    @Test
+    public void testEgressThrowsNpeOnNullRequest() {
+        final PccSandboxManager manager = mContext.getSystemService(PccSandboxManager.class);
+        assertNotNull(manager);
 
-        latch.await(5, TimeUnit.SECONDS);
-        assertNotNull(
-                "Direct egressData call from unprivileged package should throw a SecurityException"
-                        + " wrapped inside OutcomeReceiver error",
-                errorPayload.get());
-        assertTrue(errorPayload.get() instanceof PccEgressException);
-        assertEquals(
-                STATUS_FAILURE_CALLER_NOT_PCC,
-                ((PccEgressException) errorPayload.get()).getStatusCode());
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        manager.egressData(
+                                null,
+                                mContext.getMainExecutor(),
+                                new OutcomeReceiver<AssistantQueryResponse, PccEgressException>() {
+                                    @Override
+                                    public void onResult(AssistantQueryResponse result) {}
+
+                                    @Override
+                                    public void onError(PccEgressException error) {}
+                                }));
+    }
+
+    @Test
+    public void testEgressThrowsNpeOnNullExecutor() {
+        final PccSandboxManager manager = mContext.getSystemService(PccSandboxManager.class);
+        assertNotNull(manager);
+
+        final AssistantQueryRequest.Query query =
+                new AssistantQueryRequest.Query.Builder("qstr", "sid").setQueryId("qid").build();
+        final AssistantQueryRequest request = new AssistantQueryRequest.Builder(query).build();
+
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        manager.egressData(
+                                request,
+                                null,
+                                new OutcomeReceiver<AssistantQueryResponse, PccEgressException>() {
+                                    @Override
+                                    public void onResult(AssistantQueryResponse result) {}
+
+                                    @Override
+                                    public void onError(PccEgressException error) {}
+                                }));
+    }
+
+    @Test
+    public void testEgressThrowsNpeOnNullCallback() {
+        final PccSandboxManager manager = mContext.getSystemService(PccSandboxManager.class);
+        assertNotNull(manager);
+
+        final AssistantQueryRequest.Query query =
+                new AssistantQueryRequest.Query.Builder("qstr", "sid").setQueryId("qid").build();
+        final AssistantQueryRequest request = new AssistantQueryRequest.Builder(query).build();
+
+        assertThrows(
+                NullPointerException.class,
+                () -> manager.egressData(request, mContext.getMainExecutor(), null));
     }
 
     @Test
@@ -336,6 +379,9 @@ public class PccEgressTest {
             assertNotNull("Response must not be null", responseRef.get());
             assertEquals(
                     "mock_response_for_test_query_E2E_111", responseRef.get().getQueryResponse());
+            assertArrayEquals(
+                    EgressTestConstants.getTestMetadata(), responseRef.get().getMetadata());
+
         } finally {
             if (connection[0] != null) {
                 mContext.unbindService(connection[0]);
@@ -375,7 +421,14 @@ public class PccEgressTest {
                     });
 
             assertTrue("Egress flow timed out", latch.await(10, TimeUnit.SECONDS));
-            assertEquals(STATUS_FAILURE_REQUEST_TOO_LARGE, errorRef.get().getStatusCode());
+            assertNotNull("Egress error was null", errorRef.get());
+            assertEquals(ERROR_UNKNOWN, errorRef.get().getStatusCode());
+            assertTrue(
+                    "Expected 'IllegalArgumentException' in error message: "
+                            + errorRef.get().getMessage(),
+                    errorRef.get().getMessage().contains("IllegalArgumentException"));
+            assertTrue("Expected size limit error message but got: " + errorRef.get().getMessage(),
+                    errorRef.get().getMessage().contains("size exceeds maximum allowed limit"));
         } finally {
             if (connection[0] != null) {
                 mContext.unbindService(connection[0]);
@@ -412,11 +465,12 @@ public class PccEgressTest {
                     });
 
             assertTrue("Egress flow timed out", latch.await(10, TimeUnit.SECONDS));
-            int expectedError =
-                    mOriginalAssistant.isEmpty()
-                            ? STATUS_FAILURE_UNABLE_TO_DELIVER_REQUEST
-                            : STATUS_FAILURE_INVALID_REQUEST;
-            assertEquals(expectedError, errorRef.get().getStatusCode());
+            assertNotNull("Egress error was null", errorRef.get());
+            assertEquals(ERROR_UNKNOWN, errorRef.get().getStatusCode());
+            assertTrue(
+                    "Expected 'IllegalArgumentException' in error message: "
+                            + errorRef.get().getMessage(),
+                    errorRef.get().getMessage().contains("IllegalArgumentException"));
         } finally {
             if (connection[0] != null) {
                 mContext.unbindService(connection[0]);
@@ -490,7 +544,15 @@ public class PccEgressTest {
             assertTrue("Second Egress flow timed out", latch2.await(10, TimeUnit.SECONDS));
             assertNull("Second Egress must fail but succeeded", responseRef2.get());
             assertNotNull("Second Egress error was null", errorRef2.get());
-            assertEquals(STATUS_FAILURE_INVALID_REQUEST, errorRef2.get().getStatusCode());
+            assertEquals(ERROR_UNKNOWN, errorRef2.get().getStatusCode());
+            assertTrue(
+                    "Expected 'IllegalArgumentException' in error message: "
+                            + errorRef2.get().getMessage(),
+                    errorRef2.get().getMessage().contains("IllegalArgumentException"));
+            assertTrue(
+                    "Expected session ID reuse error message but got: "
+                            + errorRef2.get().getMessage(),
+                    errorRef2.get().getMessage().contains("Egress session ID reuse detected"));
         } finally {
             if (connection[0] != null) {
                 mContext.unbindService(connection[0]);
@@ -540,7 +602,7 @@ public class PccEgressTest {
             assertNotNull("Egress must fail due to watchdog timeout", errorRef.get());
 
             // Verify it failed with the correct watchdog timeout status code
-            assertEquals(STATUS_FAILURE_NO_RESPONSE_FROM_PROXY, errorRef.get().getStatusCode());
+            assertEquals(ERROR_NO_RESPONSE_FROM_EGRESS_SERVICE, errorRef.get().getStatusCode());
         } finally {
             if (connection[0] != null) {
                 mContext.unbindService(connection[0]);

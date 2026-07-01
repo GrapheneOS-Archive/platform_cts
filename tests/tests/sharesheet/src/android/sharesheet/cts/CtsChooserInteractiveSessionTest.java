@@ -109,22 +109,7 @@ public class CtsChooserInteractiveSessionTest {
     private String mCurrentTestName;
 
     @Rule(order = 2)
-    public TestWatcher mTestWatcher = new TestWatcher() {
-        @Override
-        protected void starting(org.junit.runner.Description description) {
-            mCurrentTestName = description.getMethodName();
-        }
-
-        @Override
-        protected void failed(Throwable e, org.junit.runner.Description description) {
-            captureDebugState("failure");
-        }
-
-        @Override
-        protected void succeeded(org.junit.runner.Description description) {
-            clearDebugFilesForCurrentTest();
-        }
-    };
+    public TestWatcher mUiStateDumpTestWatcher = new UiStateDumpTestWatcher(TAG);
 
     public UiDevice mDevice;
     private Context mContext;
@@ -602,89 +587,5 @@ public class CtsChooserInteractiveSessionTest {
                                         WAIT_AND_ASSERT_FOUND_TIMEOUT_MS)
                                 .isEnabled())
                 .isEqualTo(isEnabled);
-    }
-
-    private void captureDebugState(String stepName) {
-        if (mCurrentTestName == null) {
-            Log.w(TAG, "Test name is not set, skipping debug capture");
-            return;
-        }
-        File dir = ensureDebugDumpDir();
-        if (dir == null) {
-            return;
-        }
-
-        String timestamp =
-                LocalDateTime.now(ZoneId.systemDefault())
-                        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSS", Locale.US));
-        String baseName = mCurrentTestName + "_" + stepName + "_" + timestamp;
-
-        captureScreenshot(dir, baseName);
-        captureWindowHierarchy(dir, baseName);
-    }
-
-    private File ensureDebugDumpDir() {
-        synchronized (this) {
-            if (mDebugDumpDir == null) {
-                mDebugDumpDir = mContext.getExternalCacheDir();
-            }
-        }
-        try {
-            if (!mDebugDumpDir.exists() && !mDebugDumpDir.mkdirs()) {
-                Log.e(TAG, "Failed to create directory: " + mDebugDumpDir);
-                return null;
-            }
-            return mDebugDumpDir;
-        } catch (Throwable t) {
-            Log.e(TAG, "Error creating debug directory: " + mDebugDumpDir, t);
-            return null;
-        }
-    }
-
-    private void captureScreenshot(File dir, String baseName) {
-        try {
-            File screenshotFile = new File(dir, baseName + "_screenshot.png");
-            mDevice.takeScreenshot(screenshotFile);
-        } catch (Throwable t) {
-            Log.e(TAG, "Failed to capture screenshot: " + baseName, t);
-        }
-    }
-
-    private void captureWindowHierarchy(File dir, String baseName) {
-        try {
-            File dumpFile = new File(dir, baseName + "_hierarchy.xml");
-            mDevice.dumpWindowHierarchy(dumpFile);
-        } catch (Throwable t) {
-            Log.e(TAG, "Failed to capture window hierarchy: " + baseName, t);
-        }
-    }
-
-    private void clearDebugFilesForCurrentTest() {
-        try {
-            if (mDebugDumpDir != null) {
-                deleteDirectoryQuietly(mDebugDumpDir);
-            }
-        } catch (Throwable t) {
-            Log.e(TAG, "Failed to clear debug files for test: " + mCurrentTestName, t);
-        }
-    }
-
-    private static void deleteDirectoryQuietly(File file) {
-        if (file == null || !file.exists()) {
-            return;
-        }
-        try {
-            if (file.isDirectory()) {
-                File[] children = file.listFiles();
-                if (children != null) {
-                    for (File child : children) {
-                        deleteDirectoryQuietly(child);
-                    }
-                }
-            }
-            file.delete();
-        } catch (Throwable t) {
-            Log.e(TAG, "Failed to delete: " + file, t);
-        }
     }
 }

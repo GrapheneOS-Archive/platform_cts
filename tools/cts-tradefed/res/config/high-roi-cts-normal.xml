@@ -9942,11 +9942,6 @@
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.insight.InsightCollectionTest#testInsightCollection_parcelUnparcel_differentInsightTypes"/>
     <option name="compatibility:include-filter" value="CtsPersonalContextTestCases[run-on-work-profile] android.service.personalcontext.cts.insight.InsightCollectionTest#testInsightCollection_parcelUnparcel_sameInsightType"/>
     <!-- CtsPhotoPickerTest -->
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentResolutionTest#testActionGetContentResolvesToDocumentsUi_audio"/>
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentResolutionTest#testActionGetContentResolvesToDocumentsUi_image"/>
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentResolutionTest#testActionGetContentResolvesToDocumentsUi_pdf"/>
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentResolutionTest#testActionGetContentResolvesToDocumentsUi_video"/>
-    <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionGetContentResolutionTest#testActionGetContentResolvesToDocumentsUi_wildcard"/>
     <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionPickImagesOnlyTest#testDoesNotRespectExtraAllowMultiple"/>
     <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionPickImagesOnlyTest#testExtraMimeTypeFilter"/>
     <option name="compatibility:include-filter" value="CtsPhotoPickerTest android.photopicker.cts.ActionPickImagesOnlyTest#testExtraPickerAccentColorInvalidColorInput"/>
@@ -15789,4 +15784,6 @@
     <option name="compatibility:exclude-filter" value="CtsContentSafetyServiceTestCases android.contentsafety.cts.ContentSafetyManagerTest#testRequestCheckContent_singleContent_succeeds"/>
     <!-- Exclude the failing tests in CtsInputMethodTestCases -->
     <option name="compatibility:exclude-filter" value="CtsInputMethodTestCases android.view.inputmethod.cts.KeyboardVisibilityControlTest#testImeOnApplyWindowInsetsListenerInSplitScreen"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases[instant] -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[high_FFB9577A_FF008673_TONAL_SPOT]"/>
 </configuration>

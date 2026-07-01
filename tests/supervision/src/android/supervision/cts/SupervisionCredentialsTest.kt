@@ -33,6 +33,8 @@ import com.android.bedstead.harrier.annotations.RequireNotTv
 import com.android.bedstead.harrier.annotations.RequireNotWatch
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
+import com.android.bedstead.testapp.TestAppInstance
+import com.android.bedstead.testapp.supervisionapp.SupervisionConfirmCredentialsActivity
 import com.android.compatibility.common.util.ApiTest
 import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.android.xts.root.annotations.RequireRootInstrumentation
@@ -103,22 +105,16 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
     @RequireFlagsEnabled(Flags.FLAG_ENABLE_CONFIRM_SUPERVISION_APPROVAL_API)
     @EnsureHasPermission(QUERY_USERS, CREATE_USERS)
     fun supervisionCredentialsNotSet_singleApprovalMethod_launchApprovalActivity() {
-        withSupervisionApps(1) { apps ->
-            withSupervisingUser(hasPin = false) {
+        withSupervisingUser(hasPin = false, supervisionEnabled = false) {
+            withSupervisionApps(1) { apps ->
                 val intent =
                     supervisionManager.createConfirmSupervisionCredentialsIntent()
                         ?: fail("createConfirmSupervisionCredentialsIntent() returned null")
 
                 startActivityForResult(intent) {
-                    val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-                    val testSupervisionAppButton =
-                        device.wait(
-                            Until.findObject(
-                                By.res("android:id/title").text("Test Supervision App")
-                            ),
-                            UI_TIMEOUT_MS,
-                        ) ?: fail("Test Supervision App option is missing")
-                    testSupervisionAppButton.click()
+                    // There's only one approval method, so the Supervision App activity should be
+                    // launched immediately, without user action.
+                    verifySupervisionConfirmCredentialsActivityStarted(apps[0])
                 }
             }
         }
@@ -131,33 +127,45 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
     @RequireFlagsEnabled(Flags.FLAG_ENABLE_CONFIRM_SUPERVISION_APPROVAL_API)
     @EnsureHasPermission(QUERY_USERS, CREATE_USERS)
     fun supervisionCredentialsSet_otherApprovalMethodsAvailable_launchApprovalActivity() {
-        withSupervisionApps(1) { apps ->
-            withSupervisingUser(hasPin = true) {
+        withSupervisingUser(hasPin = true, supervisionEnabled = false) {
+            withSupervisionApps(1) { apps ->
                 val intent =
                     supervisionManager.createConfirmSupervisionCredentialsIntent()
                         ?: fail("createConfirmSupervisionCredentialsIntent() returned null")
                 startActivityForResult(intent) {
-                    // Verify other options button is present and click on it
+                    // Verify another way button is present and click on it
                     val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-                    val otherOptionsButton =
-                        device.wait(
-                            Until.findObject(By.res("com.android.settings:id/other_options")),
-                            UI_TIMEOUT_MS,
-                        ) ?: fail("Other options button is missing")
-                    otherOptionsButton.click()
+                    val verifyAnotherWayButton =
+                        device.wait(Until.findObject(By.res("fallback_button")), UI_TIMEOUT_MS)
+                            ?: fail("Verify another way fallback button is missing")
+                    verifyAnotherWayButton.click()
 
                     // Verify Test Supervision App option is present and click on it
                     val testSupervisionAppButton =
                         device.wait(
-                            Until.findObject(
-                                By.res("android:id/title").text("Test Supervision App")
-                            ),
+                            Until.findObject(By.textContains("Test Supervision App")),
                             UI_TIMEOUT_MS,
                         ) ?: fail("Test Supervision App option is missing")
                     testSupervisionAppButton.click()
+
+                    verifySupervisionConfirmCredentialsActivityStarted(apps[0])
                 }
             }
         }
+    }
+
+    /** Verifies that the Supervision Confirm Credentials Activity was launched. */
+    private fun verifySupervisionConfirmCredentialsActivityStarted(app: TestAppInstance) {
+        val activityStartedEvent =
+            assertThat(
+                    app.events()
+                        .activityStarted()
+                        .whereActivity()
+                        .activityClass()
+                        .className()
+                        .isEqualTo(SupervisionConfirmCredentialsActivity.ACTIVITY_CLASS_NAME)
+                )
+                .eventOccurredWithin(TIMEOUT)
     }
 
     private fun verifyCreateConfirmSupervisionCredentialsIntentIsValid() {
@@ -177,7 +185,6 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
             { activity -> activity.startActivityForResult(intent, requestCode) },
             { activity ->
                 action()
-
                 try {
                     val result = activity.blockForActivityResult()
                     assertThat(result.requestCode).isEqualTo(requestCode)

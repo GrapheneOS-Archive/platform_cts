@@ -14,21 +14,13 @@
  * limitations under the License.
  */
 
-package android.server.wm.backgroundactivity.appa;
+package com.android.interactive.steps.agenticon
 
-import android.service.wallpaper.WallpaperService;
-import android.view.SurfaceHolder;
+import com.android.interactive.steps.YesNoStep
 
-public class TestWallpaperService extends WallpaperService {
-    @Override
-    public Engine onCreateEngine() {
-        return new TestEngine();
-    }
-
-    private class TestEngine extends Engine {
-        @Override
-        public void onCreate(SurfaceHolder surfaceHolder) {
-            super.onCreate(surfaceHolder);
-        }
-    }
-}
+/**
+ * Verifies that clicking on the agent task icon opens the alias default activity.
+ */
+class VerifyAliasActivityAfterIconClickStep : YesNoStep(
+    "Please tap on the arrow icon. Did it open Alias Activity?"
+)

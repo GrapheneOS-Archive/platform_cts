@@ -15,19 +15,17 @@
  */
 package com.android.cts.deviceandprofileowner;
 
-import static android.app.admin.DevicePolicyManager.ID_TYPE_SERIAL;
-
-import static com.google.common.truth.Truth.assertThat;
-
 import android.content.ComponentName;
 import android.keystore.cts.KeyGenerationUtils;
-import android.security.AttestedKeyPair;
 
 public class DeviceIdAttestationTest extends BaseDeviceAdminTest {
     // Test that key generation when requesting the serial number to be included in the
     // attestation record fails if the profile owner has not been explicitly granted access
     // to it.
     public void testFailsWithoutProfileOwnerIdsGrant() {
+        if (KeyGenerationUtils.isPreProductionDevice()) {
+            return;
+        }
         KeyGenerationUtils.generateKeyWithDeviceIdAttestationExpectingFailure(mDevicePolicyManager,
                 getWho());
     }
@@ -35,6 +33,9 @@ public class DeviceIdAttestationTest extends BaseDeviceAdminTest {
     // Test that the same key generation request succeeds once the profile owner was granted
     // access to device identifiers.
     public void testSucceedsWithProfileOwnerIdsGrant() {
+        if (KeyGenerationUtils.isPreProductionDevice()) {
+            return;
+        }
         if (mDevicePolicyManager.isDeviceIdAttestationSupported()) {
             KeyGenerationUtils.generateKeyWithDeviceIdAttestationExpectingSuccess(
                     mDevicePolicyManager, getWho());

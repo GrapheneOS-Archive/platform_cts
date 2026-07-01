@@ -58,11 +58,10 @@ def _get_regions_of_interest(props, cam, test_name_with_log_path):
   cap = cam.do_capture(req, largest_yuv)
 
   # Save image and convert to numpy array
-  img = image_processing_utils.convert_capture_to_rgb_image(
+  img = image_processing_utils.convert_capture_to_rgb_uint8_image(
       cap, props=props)
   img_path = f'{test_name_with_log_path}_aruco_markers.jpg'
-  image_processing_utils.write_image(img, img_path)
-  img = image_processing_utils.convert_image_to_uint8(img)
+  image_processing_utils.write_uint8_image(img, img_path)
 
   # Find blue, yellow, and light regions from scene8
   chart_path = f'{test_name_with_log_path}_chart_boundary.jpg'
@@ -206,11 +205,10 @@ class ColorCorrectionModeCct(its_base_test.ItsBaseTest):
       # First three images were captures with varying color temperatures
       for i in range(len(_COLOR_TEMPERATURE_TEST_VALUES)):
         # Save image and convert to numpy array
-        img = image_processing_utils.convert_capture_to_rgb_image(
+        img = image_processing_utils.convert_capture_to_rgb_uint8_image(
             caps[i], props=props)
         img_path = f'{test_name_with_log_path}_scene8_{i}.jpg'
-        image_processing_utils.write_image(img, img_path)
-        img = image_processing_utils.convert_image_to_uint8(img)
+        image_processing_utils.write_uint8_image(img, img_path)
 
         light_ratio = _get_ratio(
             img, regions['regionLight'], match_ar[0], match_ar[1],
@@ -224,11 +222,10 @@ class ColorCorrectionModeCct(its_base_test.ItsBaseTest):
     # Last 4 images were captured with varying color tints
     for i in range(len(caps) - len(_COLOR_TINT_TEST_VALUES), len(caps)):
       # Save image and convert to numpy array
-      img = image_processing_utils.convert_capture_to_rgb_image(
+      img = image_processing_utils.convert_capture_to_rgb_uint8_image(
           caps[i], props=props)
       img_path = f'{test_name_with_log_path}_scene8_{i}.jpg'
-      image_processing_utils.write_image(img, img_path)
-      img = image_processing_utils.convert_image_to_uint8(img)
+      image_processing_utils.write_uint8_image(img, img_path)
 
       # Captures at idx 0-2 were for testing color temp, therefore captures
       # at idx 3 and 4 are the first two images for testing color tint

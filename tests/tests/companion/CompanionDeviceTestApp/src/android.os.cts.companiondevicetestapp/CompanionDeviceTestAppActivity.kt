@@ -19,13 +19,12 @@ package android.os.cts.companiondevicetestapp
 import android.Manifest.permission.CALL_PHONE
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothServerSocket
-import android.bluetooth.BluetoothSocket
-import android.companion.cts.companiondevicetestapp.R
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothServerSocket
+import android.bluetooth.BluetoothSocket
 import android.bluetooth.le.ScanResult
-import java.io.IOException
+import android.companion.AssociationInfo
 import android.companion.AssociationRequest
 import android.companion.AssociationRequest.DEVICE_PROFILE_FITNESS_TRACKER
 import android.companion.AssociationRequest.DEVICE_PROFILE_GLASSES
@@ -34,6 +33,7 @@ import android.companion.AssociationRequest.DEVICE_PROFILE_WATCH
 import android.companion.AssociationRequest.PERMISSION_GROUP_NEARBY
 import android.companion.BluetoothDeviceFilter
 import android.companion.CompanionDeviceManager
+import android.companion.cts.companiondevicetestapp.R
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -43,21 +43,21 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Parcelable
-import android.os.ParcelFileDescriptor
-import android.companion.AssociationInfo
 import android.os.Process
 import android.text.format.DateFormat
 import android.util.Log
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.LinearLayout.VERTICAL
 import android.widget.RadioButton
 import android.widget.RadioGroup
-import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import java.io.IOException
 import java.util.Locale
 import java.util.regex.Pattern
 
@@ -70,7 +70,9 @@ class CompanionDeviceTestAppActivity : Activity() {
     val notificationsStatus by lazy { findViewById<TextView>(R.id.notificationsStatus) }
     val bypassStatus by lazy { findViewById<TextView>(R.id.bypassStatus) }
     val associateNumber by lazy { findViewById<TextView>(R.id.associateNumber) }
-    val associationListRadioGroup by lazy { findViewById<RadioGroup>(R.id.associationListRadioGroup) }
+    val associationListRadioGroup by lazy {
+        findViewById<RadioGroup>(R.id.associationListRadioGroup)
+    }
 
     val nameFilter by lazy { findViewById<EditText>(R.id.nameFilter) }
     val singleCheckbox by lazy { findViewById<CheckBox>(R.id.singleCheckbox) }
@@ -81,12 +83,12 @@ class CompanionDeviceTestAppActivity : Activity() {
     val nearbyCheckbox by lazy { findViewById<CheckBox>(R.id.nearbyCheckbox) }
     val aiAgentCheckbox by lazy { findViewById<CheckBox>(R.id.aiAgentCheckbox) }
 
+    val transportTypeSpinner by lazy { findViewById<Spinner>(R.id.transportTypeSpinner) }
+
     val cdm: CompanionDeviceManager by lazy {
         getSystemService(CompanionDeviceManager::class.java)!!
     }
-    val bt: BluetoothAdapter by lazy {
-        getSystemService(BluetoothManager::class.java)!!.adapter
-    }
+    val bt: BluetoothAdapter by lazy { getSystemService(BluetoothManager::class.java)!!.adapter }
 
     var device: BluetoothDevice? = null
 
@@ -104,6 +106,42 @@ class CompanionDeviceTestAppActivity : Activity() {
         setContentView(R.layout.main_activity)
 
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refresh() }
+
+        data class TransportType(val name: String, val value: Int) {
+            override fun toString(): String = name
+        }
+
+        val transportTypes =
+            arrayOf(
+                TransportType("Default", 0),
+                TransportType("Raw", 1),
+                TransportType("Secure", 2),
+            )
+        val adapter =
+            ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, transportTypes)
+        transportTypeSpinner.adapter = adapter
+        transportTypeSpinner.onItemSelectedListener =
+            object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    id: Long,
+                ) {
+                    try {
+                        val transportType = (parent?.getItemAtPosition(position) as TransportType)
+                        cdm.overrideTransportType(transportType.value)
+                        Log.i(TAG, "Transport type overridden to $transportType")
+                        cdm.myAssociations.forEach { associationInfo ->
+                            cdm.detachSystemDataTransport(associationInfo.id)
+                        }
+                    } catch (e: Exception) {
+                        toast("Failed to override transport type: ${e.message}")
+                    }
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
 
         findViewById<Button>(R.id.associateButton).setOnClickListener {
             associate {
@@ -128,18 +166,20 @@ class CompanionDeviceTestAppActivity : Activity() {
                 if (aiAgentCheckbox.isChecked) {
                     setRemoteAiAgentSupported(true)
                 }
-                addDeviceFilter(BluetoothDeviceFilter.Builder().apply {
-                    if (!nameFilter.text.isEmpty()) {
-                        setNamePattern(Pattern.compile(".*${nameFilter.text}.*"))
-                    }
-                }.build())
+                addDeviceFilter(
+                    BluetoothDeviceFilter.Builder()
+                        .apply {
+                            if (!nameFilter.text.isEmpty()) {
+                                setNamePattern(Pattern.compile(".*${nameFilter.text}.*"))
+                            }
+                        }
+                        .build()
+                )
             }
         }
 
         findViewById<Button>(R.id.requestNotificationsButton).setOnClickListener {
-            cdm.requestNotificationAccess(
-                    ComponentName(this, NotificationListener::class.java)
-            )
+            cdm.requestNotificationAccess(ComponentName(this, NotificationListener::class.java))
         }
 
         findViewById<Button>(R.id.disassociateButton).setOnClickListener {
@@ -177,9 +217,7 @@ class CompanionDeviceTestAppActivity : Activity() {
             cdm.myAssociations.firstNotNullOf { associationInfo ->
                 val associationId = associationInfo.id
                 toast("requestSystemDataTransfer $associationId")
-                val intentSender = cdm.buildPermissionTransferUserConsentIntent(
-                        associationId
-                )
+                val intentSender = cdm.buildPermissionTransferUserConsentIntent(associationId)
                 if (intentSender != null) {
                     startIntentSender(intentSender, null, 0, 0, 0)
                 }
@@ -187,41 +225,55 @@ class CompanionDeviceTestAppActivity : Activity() {
         }
 
         findViewById<Button>(R.id.startAdvertisingButton).setOnClickListener {
-            startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE), REQUEST_CODE_DISCOVERABLE)
+            startActivityForResult(
+                Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE),
+                REQUEST_CODE_DISCOVERABLE,
+            )
         }
 
-        findViewById<Button>(R.id.connectAndAttachButton).setOnClickListener {
-            connectAndAttach()
-        }
+        findViewById<Button>(R.id.connectAndAttachButton).setOnClickListener { connectAndAttach() }
 
-        findViewById<Button>(R.id.beginPermissionsSyncButton).setOnClickListener {
-            startPermSync()
-        }
+        findViewById<Button>(R.id.beginPermissionsSyncButton).setOnClickListener { startPermSync() }
 
         findViewById<Button>(R.id.requestTrustPairingButton).setOnClickListener {
             cdm.myAssociations.firstNotNullOfOrNull { associationInfo ->
                 val associationId = associationInfo.id
                 toast("requestDeviceTrustPairing $associationId")
-                cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION, CompanionDeviceManager.TRUST_TYPE_PROACTIVE_ASSISTANCE), mainExecutor, object : CompanionDeviceManager.TrustPairingCallback() {
-                    override fun onTrustPairingPending(intentSender: IntentSender) {
-                        toast("Launching trust pairing dialog")
-                        startIntentSender(intentSender, null, 0, 0, 0)
-                    }
-                    override fun onTrustPairingCanceledFromRemote(association: AssociationInfo, cancelIntentSender: IntentSender) {
-                        toast("Trust pairing canceled from remote")
-                        try {
-                            startIntentSender(cancelIntentSender, null, 0, 0, 0)
-                        } catch (e: Exception) {
-                            toast("Failed to launch trust pairing cancel: ${e.message}")
+                cdm.requestDeviceTrustPairing(
+                    associationId,
+                    null,
+                    intArrayOf(
+                        CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION,
+                        CompanionDeviceManager.TRUST_TYPE_PROACTIVE_ASSISTANCE,
+                    ),
+                    mainExecutor,
+                    object : CompanionDeviceManager.TrustPairingCallback() {
+                        override fun onTrustPairingPending(intentSender: IntentSender) {
+                            toast("Launching trust pairing dialog")
+                            startIntentSender(intentSender, null, 0, 0, 0)
                         }
-                    }
-                    override fun onDeviceTrusted(association: AssociationInfo) {
-                        toast("Device trusted!")
-                    }
-                    override fun onFailure(errorCode: Int) {
-                        toast("Trust pairing failed: $errorCode")
-                    }
-                })
+
+                        override fun onTrustPairingCanceledFromRemote(
+                            association: AssociationInfo,
+                            cancelIntentSender: IntentSender,
+                        ) {
+                            toast("Trust pairing canceled from remote")
+                            try {
+                                startIntentSender(cancelIntentSender, null, 0, 0, 0)
+                            } catch (e: Exception) {
+                                toast("Failed to launch trust pairing cancel: ${e.message}")
+                            }
+                        }
+
+                        override fun onDeviceTrusted(association: AssociationInfo) {
+                            toast("Device trusted!")
+                        }
+
+                        override fun onFailure(errorCode: Int) {
+                            toast("Trust pairing failed: $errorCode")
+                        }
+                    },
+                )
             }
         }
     }
@@ -229,22 +281,20 @@ class CompanionDeviceTestAppActivity : Activity() {
     @Suppress("DEPRECATION")
     private fun associate(initReq: AssociationRequest.Builder.() -> Unit) {
         cdm.associate(
-            AssociationRequest.Builder()
-                .apply { initReq() }
-                .build(),
-                object : CompanionDeviceManager.Callback() {
-                    override fun onFailure(error: CharSequence?) {
-                        toast("error: $error")
-                    }
+            AssociationRequest.Builder().apply { initReq() }.build(),
+            object : CompanionDeviceManager.Callback() {
+                override fun onFailure(error: CharSequence?) {
+                    toast("error: $error")
+                }
 
-                    override fun onDeviceFound(chooserLauncher: IntentSender) {
-                        toast("launching $chooserLauncher")
-                        chooserLauncher.let {
-                            startIntentSenderForResult(it, REQUEST_CODE_CDM, null, 0, 0, 0)
-                        }
+                override fun onDeviceFound(chooserLauncher: IntentSender) {
+                    toast("launching $chooserLauncher")
+                    chooserLauncher.let {
+                        startIntentSenderForResult(it, REQUEST_CODE_CDM, null, 0, 0, 0)
                     }
-                },
-                mainHandler
+                }
+            },
+            mainHandler,
         )
     }
 
@@ -279,10 +329,16 @@ class CompanionDeviceTestAppActivity : Activity() {
         super.onStart()
 
         serverThread = BluetoothServerThread()
-        if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
+        if (
+            checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) ==
+                PackageManager.PERMISSION_GRANTED
+        ) {
             serverThread?.start()
         } else {
-            requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), REQUEST_CODE_BLUETOOTH_CONNECT_PERMISSION)
+            requestPermissions(
+                arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT),
+                REQUEST_CODE_BLUETOOTH_CONNECT_PERMISSION,
+            )
         }
     }
 
@@ -302,7 +358,11 @@ class CompanionDeviceTestAppActivity : Activity() {
         mainHandler.removeCallbacksAndMessages(null)
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_CODE_BLUETOOTH_CONNECT_PERMISSION) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
@@ -317,7 +377,8 @@ class CompanionDeviceTestAppActivity : Activity() {
             toast("No valid association to connect")
             return
         }
-        val macAddress = associationInfo.deviceMacAddress!!.toString().uppercase(Locale.getDefault())
+        val macAddress =
+            associationInfo.deviceMacAddress!!.toString().uppercase(Locale.getDefault())
         val clientDevice = bt.getRemoteDevice(macAddress)
         toast("Connecting to $macAddress...")
         try {
@@ -328,9 +389,12 @@ class CompanionDeviceTestAppActivity : Activity() {
             cdm.attachSystemDataTransport(
                 associationInfo.id,
                 socket.inputStream,
-                socket.outputStream
+                socket.outputStream,
             )
-            Log.i(TAG, "Socket connected and attached on client for association ${associationInfo.id}")
+            Log.i(
+                TAG,
+                "Socket connected and attached on client for association ${associationInfo.id}",
+            )
         } catch (e: IOException) {
             Log.e(TAG, "Failed to connect rfcomm socket", e)
             toast("Failed to connect rfcomm socket: ${e.message}")
@@ -344,24 +408,31 @@ class CompanionDeviceTestAppActivity : Activity() {
             return
         }
         val assocId = associationInfo.id
-        cdm.startSystemDataTransfer(assocId, mainExecutor, object : android.os.OutcomeReceiver<Void, android.companion.CompanionException> {
-            override fun onResult(result: Void?) {
-                Log.v(TAG, "Success!")
-                toast("Permission sync: Success")
-            }
+        cdm.startSystemDataTransfer(
+            assocId,
+            mainExecutor,
+            object : android.os.OutcomeReceiver<Void, android.companion.CompanionException> {
+                override fun onResult(result: Void?) {
+                    Log.v(TAG, "Success!")
+                    toast("Permission sync: Success")
+                }
 
-            override fun onError(error: android.companion.CompanionException) {
-                Log.v(TAG, "Failure!", error)
-                toast("Permission sync: Failed - ${error.message}")
-                mainHandler.postDelayed({
-                    try {
-                        cdm.detachSystemDataTransport(assocId)
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Failed to detach after error", e)
-                    }
-                }, 3000)
-            }
-        })
+                override fun onError(error: android.companion.CompanionException) {
+                    Log.v(TAG, "Failure!", error)
+                    toast("Permission sync: Failed - ${error.message}")
+                    mainHandler.postDelayed(
+                        {
+                            try {
+                                cdm.detachSystemDataTransport(assocId)
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Failed to detach after error", e)
+                            }
+                        },
+                        3000,
+                    )
+                }
+            },
+        )
     }
 
     private inner class BluetoothServerThread : Thread() {
@@ -380,9 +451,13 @@ class CompanionDeviceTestAppActivity : Activity() {
                         cdm.attachSystemDataTransport(
                             associationInfo.id,
                             socket.inputStream,
-                            socket.outputStream
+                            socket.outputStream,
                         )
-                        Log.i(TAG, "Socket connected and attached on server for association ${associationInfo.id}")
+                        Log.i(
+                            TAG,
+                            "Socket connected and attached on server for " +
+                                "association ${associationInfo.id}",
+                        )
                     }
                 }
             } catch (e: IOException) {
@@ -410,28 +485,34 @@ class CompanionDeviceTestAppActivity : Activity() {
     private fun refresh() {
         associationStatus.text = "Have associations: ${cdm.associations.isNotEmpty()}"
 
-        permissionStatus.text = "Phone granted: ${
+        permissionStatus.text =
+            "Phone granted: ${
             checkPermission(CALL_PHONE, Process.myPid(), Process.myUid()) ==
                     PackageManager.PERMISSION_GRANTED}"
 
-        mainHandler.postDelayed({
-            notificationsStatus.text = "Notifications granted: ${
+        mainHandler.postDelayed(
+            {
+                notificationsStatus.text =
+                    "Notifications granted: ${
                 if (cdm.associations.isEmpty()) {
                     false
                 } else {
                     try {
                         cdm.hasNotificationAccess(
                                 ComponentName.createRelative(
-                                        this, NotificationListener::class.java.name))
+                                        this, NotificationListener::class.java.name,))
                     } catch (e: Exception) {
                         toast("" + e.message)
                         false
                     }
                 }
             }"
-        }, 1000)
+            },
+            1000,
+        )
 
-        associateNumber.text = "Association Number: ${
+        associateNumber.text =
+            "Association Number: ${
             cdm.associations.size
         }"
 
@@ -439,8 +520,9 @@ class CompanionDeviceTestAppActivity : Activity() {
         val currentCheckedId = associationListRadioGroup.checkedRadioButtonId
         var currentCheckedMac: String? = null
         if (currentCheckedId != -1) {
-            currentCheckedMac = associationListRadioGroup
-                .findViewById<RadioButton>(currentCheckedId)?.tag as? String
+            currentCheckedMac =
+                associationListRadioGroup.findViewById<RadioButton>(currentCheckedId)?.tag
+                    as? String
         }
 
         associationListRadioGroup.removeAllViews()
@@ -450,28 +532,31 @@ class CompanionDeviceTestAppActivity : Activity() {
             val macAddress = associationInfo.deviceMacAddress?.toString() ?: "Unknown Address"
             val displayName = associationInfo.displayName ?: "Unknown Name"
 
-            val profileString = when (associationInfo.deviceProfile) {
-                DEVICE_PROFILE_WATCH -> "Watch"
-                DEVICE_PROFILE_GLASSES -> "Glasses"
-                DEVICE_PROFILE_MEDICAL -> "Medical"
-                null -> "Non-Profile Device"
-                else -> associationInfo.deviceProfile
-            }
+            val profileString =
+                when (associationInfo.deviceProfile) {
+                    DEVICE_PROFILE_WATCH -> "Watch"
+                    DEVICE_PROFILE_GLASSES -> "Glasses"
+                    DEVICE_PROFILE_MEDICAL -> "Medical"
+                    null -> "Non-Profile Device"
+                    else -> associationInfo.deviceProfile
+                }
 
             val key = macAddress.uppercase(Locale.getDefault())
             val timestampMillis = associationTimeMap[key]
 
-            val timeString = if (timestampMillis != null && timestampMillis > 0) {
-                DateFormat.format("yyyy-MM-dd HH:mm:ss", timestampMillis).toString()
-            } else {
-                "Unknown Time (Not in this app session)"
-            }
+            val timeString =
+                if (timestampMillis != null && timestampMillis > 0) {
+                    DateFormat.format("yyyy-MM-dd HH:mm:ss", timestampMillis).toString()
+                } else {
+                    "Unknown Time (Not in this app session)"
+                }
 
-            val radioButton = RadioButton(this).apply {
-                text = "$displayName ($macAddress) - [$profileString] - [$timeString]"
-                tag = macAddress
-                id = index
-            }
+            val radioButton =
+                RadioButton(this).apply {
+                    text = "$displayName ($macAddress) - [$profileString] - [$timeString]"
+                    tag = macAddress
+                    id = index
+                }
             associationListRadioGroup.addView(radioButton)
 
             if (macAddress == currentCheckedMac) {
@@ -490,7 +575,8 @@ class CompanionDeviceTestAppActivity : Activity() {
         const val REQUEST_CODE_BLUETOOTH_CONNECT_PERMISSION = 103
 
         const val SERVICE_NAME = "CDMPermissionsSyncBluetoothSecure"
-        val SERVICE_UUID: java.util.UUID = java.util.UUID.fromString("7606c653-6dc3-4a61-9870-07652896cc1c")
+        val SERVICE_UUID: java.util.UUID =
+            java.util.UUID.fromString("7606c653-6dc3-4a61-9870-07652896cc1c")
     }
 }
 

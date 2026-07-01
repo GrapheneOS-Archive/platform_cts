@@ -61,7 +61,7 @@ public class EgressTriggerService extends Service {
                         try {
                             callback.onError(
                                     new PccEgressException(
-                                            PccEgressException.STATUS_FAILURE_UNKNOWN,
+                                            PccEgressException.ERROR_UNKNOWN,
                                             "PccSandboxManager not found"));
                         } catch (RemoteException re) {
                             Log.e(TAG, "Failed to report startup error", re);
@@ -104,8 +104,9 @@ public class EgressTriggerService extends Service {
                         try {
                             callback.onError(
                                     new PccEgressException(
-                                            PccEgressException.STATUS_FAILURE_UNKNOWN,
-                                            e.getMessage()));
+                                            PccEgressException.ERROR_UNKNOWN,
+                                            e.getClass().getName() + ": " + e.getMessage()));
+
                         } catch (RemoteException re) {
                             Log.e(TAG, "Failed to report execution error", re);
                         }

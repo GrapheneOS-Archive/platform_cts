@@ -145,16 +145,33 @@ class BluetoothLeBroadcastSinkTest {
 
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
+    fun startSearchingForSources_withoutCallback_throwsIllegalStateException() {
+        assertFailsWith<IllegalStateException> { service.startSearchingForSources(emptyList()) }
+        val settings = ScanSettings.Builder().build()
+        assertFailsWith<IllegalStateException> {
+            service.startSearchingForSources(emptyList(), settings)
+        }
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    fun stopSearchingForSources_withoutCallback_throwsIllegalStateException() {
+        assertFailsWith<IllegalStateException> { service.stopSearchingForSources() }
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
     fun startAndStopSearchingForSources() {
         service.registerCallback(executor, callback)
         try {
             // Start searching
-            service.startSearchingForSources(emptyList())
+            assertThat(service.startSearchingForSources(emptyList()))
+                .isEqualTo(BluetoothStatusCodes.SUCCESS)
             verify(callback, timeout(PROXY_TIMEOUT.toMillis())).onSearchStarted()
             assertThat(service.isSearchInProgress()).isTrue()
 
             // Stop searching
-            service.stopSearchingForSources()
+            assertThat(service.stopSearchingForSources()).isEqualTo(BluetoothStatusCodes.SUCCESS)
             verify(callback, timeout(PROXY_TIMEOUT.toMillis()))
                 .onSearchStopped(BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST)
             assertThat(service.isSearchInProgress()).isFalse()
@@ -173,12 +190,13 @@ class BluetoothLeBroadcastSinkTest {
                 ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
 
             // Start searching with custom settings
-            service.startSearchingForSources(emptyList(), settings)
+            assertThat(service.startSearchingForSources(emptyList(), settings))
+                .isEqualTo(BluetoothStatusCodes.SUCCESS)
             verify(callback, timeout(PROXY_TIMEOUT.toMillis())).onSearchStarted()
             assertThat(service.isSearchInProgress()).isTrue()
 
             // Stop searching
-            service.stopSearchingForSources()
+            assertThat(service.stopSearchingForSources()).isEqualTo(BluetoothStatusCodes.SUCCESS)
             verify(callback, timeout(PROXY_TIMEOUT.toMillis()))
                 .onSearchStopped(BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST)
             assertThat(service.isSearchInProgress()).isFalse()
@@ -194,15 +212,13 @@ class BluetoothLeBroadcastSinkTest {
         service.registerCallback(executor, callback)
         try {
             // 1. Start search successfully
-            service.startSearchingForSources(emptyList())
+            assertThat(service.startSearchingForSources(emptyList()))
+                .isEqualTo(BluetoothStatusCodes.SUCCESS)
             verify(callback, timeout(PROXY_TIMEOUT.toMillis())).onSearchStarted()
 
-            // 2. Try starting again
-            service.startSearchingForSources(emptyList())
-
-            // 3. Verify callback receives the expected state-machine error
-            verify(callback, timeout(PROXY_TIMEOUT.toMillis()))
-                .onSearchStartFailed(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
+            // 2. Try starting again and verify return code
+            assertThat(service.startSearchingForSources(emptyList()))
+                .isEqualTo(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
         } finally {
             service.stopSearchingForSources()
             service.unregisterCallback(callback)
@@ -214,12 +230,9 @@ class BluetoothLeBroadcastSinkTest {
     fun stopSearchingForSources_notSearching_fails() {
         service.registerCallback(executor, callback)
         try {
-            // Try stopping when not searching
-            service.stopSearchingForSources()
-
-            // Verify callback receives the expected target-state error
-            verify(callback, timeout(PROXY_TIMEOUT.toMillis()))
-                .onSearchStopFailed(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
+            // Try stopping when not searching and verify return code
+            assertThat(service.stopSearchingForSources())
+                .isEqualTo(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
         } finally {
             service.unregisterCallback(callback)
         }
@@ -271,11 +284,60 @@ class BluetoothLeBroadcastSinkTest {
 
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    fun unsyncSourceStream_invalidBroadcastId_throwsIllegalArgumentException() {
+    fun unsyncSourceStream_invalidBroadcastId_returnsErrorBadParameters() {
         service.registerCallback(executor, callback)
         try {
-            assertFailsWith<IllegalArgumentException> { service.unsyncSourceStream(-1) }
-            assertFailsWith<IllegalArgumentException> { service.unsyncSourceStream(0x1000000) }
+            assertThat(service.unsyncSourceStream(-1))
+                .isEqualTo(BluetoothStatusCodes.ERROR_BAD_PARAMETERS)
+            assertThat(service.unsyncSourceStream(0x1000000))
+                .isEqualTo(BluetoothStatusCodes.ERROR_BAD_PARAMETERS)
+        } finally {
+            service.unregisterCallback(callback)
+        }
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    fun syncSourceStream_withoutCallback_throwsIllegalStateException() {
+        val settings =
+            BluetoothLeBroadcastSinkSettings.Builder()
+                .setBroadcastId(1)
+                .setSelectedChannels(1L)
+                .build()
+
+        assertFailsWith<IllegalStateException> { service.syncSourceStream(settings) }
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    fun unsyncSourceStream_withoutCallback_throwsIllegalStateException() {
+        assertFailsWith<IllegalStateException> { service.unsyncSourceStream(1) }
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    fun syncSourceStream_validParameters_returnsErrorInvalidBroadcastId() {
+        service.registerCallback(executor, callback)
+        try {
+            val settings =
+                BluetoothLeBroadcastSinkSettings.Builder()
+                    .setBroadcastId(1)
+                    .setSelectedChannels(1L)
+                    .build()
+            assertThat(service.syncSourceStream(settings))
+                .isEqualTo(BluetoothStatusCodes.ERROR_LE_BROADCAST_INVALID_BROADCAST_ID)
+        } finally {
+            service.unregisterCallback(callback)
+        }
+    }
+
+    @CddTest(requirements = ["7.4.3/C-2-1"])
+    @Test
+    fun unsyncSourceStream_validParameters_returnsErrorAlreadyInTargetState() {
+        service.registerCallback(executor, callback)
+        try {
+            assertThat(service.unsyncSourceStream(1))
+                .isEqualTo(BluetoothStatusCodes.ERROR_ALREADY_IN_TARGET_STATE)
         } finally {
             service.unregisterCallback(callback)
         }

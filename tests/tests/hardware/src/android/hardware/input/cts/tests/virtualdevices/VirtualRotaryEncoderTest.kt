@@ -16,7 +16,6 @@
 package android.hardware.input.cts.tests.virtualdevices
 
 import android.annotation.SuppressLint
-import android.companion.virtualdevice.flags.Flags
 import android.hardware.input.InputManager
 import android.hardware.input.VirtualRotaryEncoder
 import android.hardware.input.VirtualRotaryEncoderScrollEvent

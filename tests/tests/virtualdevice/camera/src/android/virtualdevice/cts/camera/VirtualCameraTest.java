@@ -1016,7 +1016,6 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CAMERA_MULTIPLE_INPUT_STREAMS)
     public void virtualCamera_streamId_matchesCreationOrder() throws Exception {
         setupVirtualDeviceCameraManager();
 
@@ -1172,10 +1171,7 @@ public class VirtualCameraTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_VIRTUAL_CAMERA_CLOSE_SESSION,
-        Flags.FLAG_CAMERA_MULTIPLE_INPUT_STREAMS,
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_CLOSE_SESSION)
     public void virtualCamera_closeSession_closesCurrentSession_multiStream() throws Exception {
         setupVirtualDeviceCameraManager();
 

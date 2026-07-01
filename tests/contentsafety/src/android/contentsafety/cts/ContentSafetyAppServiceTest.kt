@@ -17,21 +17,26 @@
 package android.contentsafety.cts
 
 import android.app.contentsafety.ClassifiableContent
+import android.app.contentsafety.ContentClassificationCallback
 import android.app.contentsafety.ContentClassificationResult
 import android.app.contentsafety.flags.Flags
 import android.content.LocusId
-import android.os.OutcomeReceiver
+import android.net.Uri
+import android.os.ParcelFileDescriptor
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.bedstead.testapp.TestAppInstance
 import com.android.compatibility.common.util.ApiTest
 import com.android.eventlib.EventLogs
 import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.google.common.truth.Truth.assertThat
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,25 +68,20 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
             val events = app.events()
 
             val locusId = LocusId("test_locus")
-            val content = ClassifiableContent.Builder(locusId, "text/plain").build()
+            val content =
+                ClassifiableContent.Builder(locusId, "text/plain")
+                    .setUri(Uri.parse("content://dummy"))
+                    .build()
 
             val resultLatch = CountDownLatch(1)
             val classificationResult = AtomicReference<ContentClassificationResult>()
-            val classificationError = AtomicReference<Exception>()
 
             contentSafetyManager.requestContentClassification(
                 content,
                 context.mainExecutor,
-                object : OutcomeReceiver<ContentClassificationResult, Exception> {
-                    override fun onResult(result: ContentClassificationResult) {
-                        classificationResult.set(result)
-                        resultLatch.countDown()
-                    }
-
-                    override fun onError(error: Exception) {
-                        classificationError.set(error)
-                        resultLatch.countDown()
-                    }
+                ContentClassificationCallback { result ->
+                    classificationResult.set(result)
+                    resultLatch.countDown()
                 },
             )
 
@@ -89,10 +89,174 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
             assertThat(classificationResult.get()).isNotNull()
             assertThat(classificationResult.get().type)
                 .isEqualTo(ContentClassificationResult.TYPE_UNCLASSIFIED)
-            assertThat(classificationError.get()).isNull()
 
             assertThat(events.serviceBound()).eventOccurred()
             assertThat(events.classifyContent()).eventOccurred()
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.service.contentsafety.ContentSafetyAppService#onBind",
+                "android.service.contentsafety.ContentSafetyAppService#onClassifyContent",
+            ]
+    )
+    @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
+    @EnsureHasDevicePolicyManagerRoleHolder
+    fun testContentClassification_withFile_singleApp_succeeds() {
+        withContentRestrictionApps(count = 1) { apps -> classifyContentWithFile(apps) }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.service.contentsafety.ContentSafetyAppService#onBind",
+                "android.service.contentsafety.ContentSafetyAppService#onClassifyContent",
+            ]
+    )
+    @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
+    @EnsureHasDevicePolicyManagerRoleHolder
+    fun testContentClassification_withFile_multipleApps_succeeds() {
+        withContentRestrictionApps(count = 2) { apps -> classifyContentWithFile(apps) }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.service.contentsafety.ContentSafetyAppService#onBind",
+                "android.service.contentsafety.ContentSafetyAppService#onClassifyContent",
+            ]
+    )
+    @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
+    @EnsureHasDevicePolicyManagerRoleHolder
+    fun testContentClassification_withPipeWritingAfterClassification_singleApp_succeeds() {
+        withContentRestrictionApps(count = 1) { apps ->
+            classifyContentWithPipe(apps, writeBefore = false)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.service.contentsafety.ContentSafetyAppService#onBind",
+                "android.service.contentsafety.ContentSafetyAppService#onClassifyContent",
+            ]
+    )
+    @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
+    @EnsureHasDevicePolicyManagerRoleHolder
+    fun testContentClassification_withPipeWritingBeforeClassification_singleApp_succeeds() {
+        withContentRestrictionApps(count = 1) { apps ->
+            classifyContentWithPipe(apps, writeBefore = true)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.service.contentsafety.ContentSafetyAppService#onBind",
+                "android.service.contentsafety.ContentSafetyAppService#onClassifyContent",
+            ]
+    )
+    @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
+    @EnsureHasDevicePolicyManagerRoleHolder
+    fun testContentClassification_withPipeWritingAfterClassification_multipleApps_succeeds() {
+        withContentRestrictionApps(count = 2) { apps ->
+            classifyContentWithPipe(apps, writeBefore = false)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.service.contentsafety.ContentSafetyAppService#onBind",
+                "android.service.contentsafety.ContentSafetyAppService#onClassifyContent",
+            ]
+    )
+    @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
+    @EnsureHasDevicePolicyManagerRoleHolder
+    fun testContentClassification_withPipeWritingBeforeClassification_multipleApps_succeeds() {
+        withContentRestrictionApps(count = 2) { apps ->
+            classifyContentWithPipe(apps, writeBefore = true)
+        }
+    }
+
+    private fun classifyContentWithFile(apps: List<TestAppInstance>) {
+        val expectedData = "test_longer_data_".repeat(150)
+        val tempFile =
+            File.createTempFile("cts", "pfd").apply {
+                deleteOnExit()
+                writeText(expectedData)
+            }
+        val pfd = ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY)
+        val content =
+            ClassifiableContent.Builder(LocusId("locus"), "text/plain").setData(pfd).build()
+
+        requestClassificationAndWait(content)
+        verifyAppEvents(apps, expectedBytes = expectedData)
+    }
+
+    private fun classifyContentWithPipe(apps: List<TestAppInstance>, writeBefore: Boolean) {
+        val pipe = ParcelFileDescriptor.createPipe()
+        if (writeBefore) {
+            ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use {
+                it.write("test".toByteArray())
+            }
+        }
+        val content =
+            ClassifiableContent.Builder(LocusId("locus"), "text/plain").setData(pipe[0]).build()
+
+        requestClassificationAndWait(content) {
+            pipe[0].close()
+            if (!writeBefore) {
+                ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use {
+                    it.write("test".toByteArray())
+                }
+            }
+        }
+        verifyAppEvents(apps, expectedBytes = "test")
+    }
+
+    private fun requestClassificationAndWait(
+        content: ClassifiableContent,
+        afterRequestAction: () -> Unit = {},
+    ) {
+        val resultLatch = CountDownLatch(1)
+        val classificationResult = AtomicReference<ContentClassificationResult>()
+
+        contentSafetyManager.requestContentClassification(
+            content,
+            context.mainExecutor,
+            ContentClassificationCallback { result ->
+                classificationResult.set(result)
+                resultLatch.countDown()
+            },
+        )
+
+        afterRequestAction()
+
+        assertThat(resultLatch.await(TIMEOUT_SEC, TimeUnit.SECONDS)).isTrue()
+        assertThat(classificationResult.get()).isNotNull()
+        assertThat(classificationResult.get().type)
+            .isEqualTo(ContentClassificationResult.TYPE_UNCLASSIFIED)
+    }
+
+    private fun verifyAppEvents(apps: List<TestAppInstance>, expectedBytes: String? = null) {
+        runBlocking {
+            apps.forEachParallel { app ->
+                assertThat(app.events().serviceBound()).eventOccurred()
+                val event = app.events().classifyContent().poll()
+                assertThat(event).isNotNull()
+                if (expectedBytes != null) {
+                    assertThat(event.rawBytes).isEqualTo(expectedBytes.toByteArray())
+                }
+            }
         }
     }
 }

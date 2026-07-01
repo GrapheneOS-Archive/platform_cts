@@ -27,9 +27,9 @@
             </intent-filter>
         </activity>
 
-        <!-- The Assistant Egress Proxy Service extending PccEgressProxyService -->
+        <!-- The Assistant Egress Service extending EgressReceiverService -->
         <service android:name=".EgressTestService"
-                 android:permission="android.permission.BIND_PCC_EGRESS_PROXY"
+                 android:permission="android.permission.BIND_PCC_EGRESS_SERVICE"
                  android:exported="true">
             <intent-filter>
                 <action android:name="android.app.privatecompute.EgressReceiverService" />

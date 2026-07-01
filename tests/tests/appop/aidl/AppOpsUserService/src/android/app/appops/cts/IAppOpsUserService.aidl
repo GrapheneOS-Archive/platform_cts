@@ -19,6 +19,7 @@ package android.app.appops.cts;
 import android.app.appops.cts.IAppOpsUserClient;
 
 interface IAppOpsUserService {
+    void sendOrderedBroadcast(String action, String targetPackage, String permission, String op);
     void disableCollectorAndCallSyncOpsWhichWillNotBeCollected(in IAppOpsUserClient client);
     void disableCollectorAndCallASyncOpsWhichWillBeCollected(in IAppOpsUserClient client);
     void callApiThatNotesSyncOpAndCheckLog(in IAppOpsUserClient client);

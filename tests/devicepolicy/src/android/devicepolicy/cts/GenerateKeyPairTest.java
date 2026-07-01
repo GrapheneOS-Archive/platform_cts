@@ -37,6 +37,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.keystore.cts.Attestation;
 import android.keystore.cts.AuthorizationList;
+import android.keystore.cts.KeyGenerationUtils;
 import android.os.Build;
 import android.security.AttestedKeyPair;
 import android.security.KeyChain;
@@ -278,6 +279,8 @@ public final class GenerateKeyPairTest {
             @IntTestParameter({ID_TYPE_SERIAL, ID_TYPE_IMEI, ID_TYPE_MEID})
                     int deviceIdAttestationFlags)
             throws Exception {
+        assumeFalse(
+                "Skip test on pre-production devices", KeyGenerationUtils.isPreProductionDevice());
         boolean useStrongBox = "StrongBox".equals(useStrongBoxStr);
         if (useStrongBox) {
             assumeTrue("Device declares no StrongBox support", hasStrongBox());
@@ -357,6 +360,8 @@ public final class GenerateKeyPairTest {
             @IntTestParameter({ID_TYPE_SERIAL, ID_TYPE_IMEI, ID_TYPE_MEID})
                     int deviceIdAttestationFlags)
             throws Exception {
+        assumeFalse(
+                "Skip test on pre-production devices", KeyGenerationUtils.isPreProductionDevice());
         boolean useStrongBox = "StrongBox".equals(useStrongBoxStr);
         if (useStrongBox) {
             assumeTrue("Device declares no StrongBox support", hasStrongBox());
@@ -436,6 +441,8 @@ public final class GenerateKeyPairTest {
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = KeyManagementWithDeviceIdAttestation.class)
     public void generateKeyPair_uniqueDeviceAttestation_differentCerts() throws Exception {
+        assumeFalse(
+                "Skip test on pre-production devices", KeyGenerationUtils.isPreProductionDevice());
         assumeTrue("Device declares no StrongBox support", hasStrongBox());
         assumeTrue(
                 "Device does not support unique device attestation",
@@ -507,6 +514,8 @@ public final class GenerateKeyPairTest {
     @CanSetPolicyTest(policy = KeyManagementWithDeviceIdAttestation.class)
     public void generateKeyPair_uniqueDeviceAttestation_unsupported_throwsException()
             throws Exception {
+        assumeFalse(
+                "Skip test on pre-production devices", KeyGenerationUtils.isPreProductionDevice());
         assumeTrue("Device declares no StrongBox support", hasStrongBox());
         assumeFalse(
                 "Device supports unique device attestation",

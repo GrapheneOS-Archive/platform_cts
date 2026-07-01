@@ -39,6 +39,7 @@ android_test {
         "compatibility-device-util-axt",
         "cts-wm-util",
         "android.app.ondeviceintelligence-aconfig-java",
+        "android.app.privatecompute.flags-aconfig-java",
         "android-common",
         "android-support-v4",
         "libprotobuf-java-nano",
