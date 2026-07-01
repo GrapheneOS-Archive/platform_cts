@@ -20,7 +20,6 @@ package android.telephony.euicc.cts;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
 
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -31,8 +30,6 @@ import android.telephony.UiccAccessRule;
 import android.telephony.euicc.DownloadableSubscription;
 
 import androidx.test.runner.AndroidJUnit4;
-
-import com.android.internal.telephony.flags.Flags;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -75,9 +72,7 @@ public class DownloadableSubscriptionTest {
         dsb.setAccessRules(EMPTY_ACCESS_RULES);
         dsb.setCarrierName(CARRIER_NAME);
 
-        if (Flags.downloadableSubscriptionIncludeCarrierIdentifierInternal()) {
-            dsb.setCarrierIdentifier(CARRIER_IDENTIFIER);
-        }
+        dsb.setCarrierIdentifier(CARRIER_IDENTIFIER);
         mDownloadableSubscription = dsb.build();
     }
 
@@ -102,9 +97,7 @@ public class DownloadableSubscriptionTest {
         assertNull(emptySubscription.getConfirmationCode());
         assertNull(emptySubscription.getCarrierName());
 
-        if (Flags.downloadableSubscriptionIncludeCarrierIdentifierInternal()) {
-            assertNull(emptySubscription.getCarrierIdentifier());
-        }
+        assertNull(emptySubscription.getCarrierIdentifier());
 
         Parcel parcel = Parcel.obtain();
         emptySubscription.writeToParcel(parcel, emptySubscription.describeContents());
@@ -125,9 +118,7 @@ public class DownloadableSubscriptionTest {
                 downloadableSubscriptionFromParcel.getAccessRules() == null
                         || downloadableSubscriptionFromParcel.getAccessRules().isEmpty());
 
-        if (Flags.downloadableSubscriptionIncludeCarrierIdentifierInternal()) {
-            assertNull(downloadableSubscriptionFromParcel.getCarrierIdentifier());
-        }
+        assertNull(downloadableSubscriptionFromParcel.getCarrierIdentifier());
     }
 
     @Test
@@ -147,10 +138,6 @@ public class DownloadableSubscriptionTest {
 
     @Test
     public void testWriteToParcelManually() {
-        assumeTrue(
-                "Skipping test: downloadableSubscriptionIncludeCarrierIdentifierInternal flag is"
-                        + " OFF",
-                Flags.downloadableSubscriptionIncludeCarrierIdentifierInternal());
         // write object to parcel
         Parcel parcel = Parcel.obtain();
         parcel.writeString(ACTIVATION_CODE);
@@ -172,8 +159,6 @@ public class DownloadableSubscriptionTest {
         assertEquals(CARRIER_NAME, ds.getCarrierName());
         assertEquals(EMPTY_ACCESS_RULES, ds.getAccessRules());
 
-        if (Flags.downloadableSubscriptionIncludeCarrierIdentifierInternal()) {
-            assertEquals(CARRIER_IDENTIFIER, ds.getCarrierIdentifier());
-        }
+        assertEquals(CARRIER_IDENTIFIER, ds.getCarrierIdentifier());
     }
 }
