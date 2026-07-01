@@ -18,6 +18,7 @@ package com.android.cts.verifier.audio;
 
 import android.content.Intent;
 import android.graphics.Color;
+import android.media.AudioAttributes;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -46,6 +47,7 @@ import com.android.cts.verifier.audio.audiolib.WaveScopeView;
 import com.android.cts.verifier.libs.ui.HtmlFormatter;
 import com.android.cts.verifier.libs.ui.PlainTextFormatter;
 import com.android.cts.verifier.libs.ui.TextFormatter;
+
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
 import org.hyphonate.megaaudio.common.BuilderBase;
@@ -56,7 +58,6 @@ import org.hyphonate.megaaudio.player.AudioSource;
 import org.hyphonate.megaaudio.player.AudioSourceProvider;
 import org.hyphonate.megaaudio.recorder.AudioSinkProvider;
 import org.hyphonate.megaaudio.recorder.sinks.AppCallback;
-
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -328,6 +329,7 @@ public abstract class AudioDataPathsBaseActivity
         int mOutChannelCount;
         int mOutChannelMask = 0;
         int mOutPerformanceMode;
+        AudioAttributes mOutAudioAttributes;
         //TODO - Add usage and content types to output stream
 
         // captured signal
@@ -611,6 +613,10 @@ public abstract class AudioDataPathsBaseActivity
             mSinkProvider = sinkProvider;
         }
 
+        void setOutputAudioAttributes(AudioAttributes audioAttributes) {
+            mOutAudioAttributes = audioAttributes;
+        }
+
         void setInputPreset(int preset) {
             mInputPreset = preset;
         }
@@ -800,6 +806,7 @@ public abstract class AudioDataPathsBaseActivity
                 mDuplexAudioManager.setPlayerSharingMode(mTransferType == TRANSFER_MMAP_EXCLUSIVE
                         ? BuilderBase.SHARING_MODE_EXCLUSIVE : BuilderBase.SHARING_MODE_SHARED);
                 mDuplexAudioManager.setPlayerPerformanceMode(mOutPerformanceMode);
+                mDuplexAudioManager.setPlayerAudioAttributes(mOutAudioAttributes);
 
                 // Recorder
                 mDuplexAudioManager.setRecorderRouteDevice(mInDeviceInfo);
