@@ -21,6 +21,7 @@ import android.Manifest.permission.INTERACT_ACROSS_USERS
 import android.Manifest.permission.MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES
 import android.Manifest.permission.TEST_BIOMETRIC
 import android.app.Instrumentation
+import android.companion.CompanionDeviceManager
 import android.companion.DeviceId
 import android.content.Context
 import android.hardware.biometrics.BiometricManager
@@ -117,6 +118,9 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
     @Before
     fun setUp() {
+        assumeTrue("Device must support CompanionDeviceManager",
+            context.getSystemService(CompanionDeviceManager::class.java) != null)
+
         biometricManager = context.getSystemService(BiometricManager::class.java)
         assertThat(biometricManager).isNotNull()
 
