@@ -22,6 +22,9 @@
 
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_LOCK_TASK" />
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_RESET_PASSWORD" />
+    <uses-permission android:name="android.permission.QUERY_APP_USAGE" />
+    <uses-permission android:name="android.permission.FORCE_STOP_PACKAGES" />
+    <uses-permission android:name="android.permission.SET_TIME" />
 
     <application>
         <uses-library android:name="android.test.runner" />

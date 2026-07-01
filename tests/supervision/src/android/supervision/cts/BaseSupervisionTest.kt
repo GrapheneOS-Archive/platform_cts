@@ -154,6 +154,35 @@ open class BaseSupervisionTest {
         }
     }
 
+    /**
+     * Installs and executes the given [action] with a test app specified by
+     * [packageName].
+     *
+     * Once the [action] completes or fails, the test app is automatically
+     * uninstalled to ensure a clean test environment.
+     *
+     * @param packageName The package name of the test app to install.
+     * @param action The block of code to execute, receiving the
+     *     [TestAppInstance] of the installed app.
+     */
+    fun withTestApp(
+        packageName: String,
+        action: (app: TestAppInstance) -> Unit
+    ) {
+        val provider = TestAppProvider()
+        val app: TestApp = provider.query()
+            .wherePackageName().isEqualTo(packageName).get()
+
+        installAndWaitForBroadcast(app)
+        val appInstance = app.instance(TestApis.users().instrumented())
+
+        try {
+            action(appInstance)
+        } finally {
+            uninstallAndWaitForBroadcast(appInstance)
+        }
+    }
+
     suspend fun <T> Iterable<T>.forEachParallel(action: suspend (T) -> Unit) = coroutineScope {
         map { item -> launch(Dispatchers.IO) { action(item) } }.joinAll()
     }

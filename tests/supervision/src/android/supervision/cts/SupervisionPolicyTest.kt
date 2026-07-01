@@ -23,9 +23,7 @@ import android.content.pm.PackageManager
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.nene.TestApis
-import com.android.bedstead.testapp.TestApp
 import com.android.bedstead.testapp.TestAppInstance
-import com.android.bedstead.testapp.TestAppProvider
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.supervision.waitForSupervisionRoleHolderRemoved
 import com.android.compatibility.common.util.supervision.withSupervisionRoleHeld
@@ -250,19 +248,6 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         assertThat(onPolicyChangedEvent).eventOccurredWithin(TIMEOUT)
         assertThat(supervisionApp.supervisionManager().getPolicies()).contains(expectedPolicy)
         assertThat(getApplicationEnabledState(policy.packageName)).isEqualTo(expectedEnabledState)
-    }
-
-    private fun withTestApp(packageName: String, action: (app: TestAppInstance) -> Unit) {
-        val app: TestApp = TestAppProvider().query().wherePackageName().isEqualTo(packageName).get()
-
-        installAndWaitForBroadcast(app)
-        val appInstance = app.instance(TestApis.users().instrumented())
-
-        try {
-            action(appInstance)
-        } finally {
-            uninstallAndWaitForBroadcast(appInstance)
-        }
     }
 
     private fun maybeWaitForPackageBroadcast(
