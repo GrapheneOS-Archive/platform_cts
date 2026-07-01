@@ -100,11 +100,9 @@ public class PccEgressTest {
                 SystemUtil.runShellCommand(
                         "cmd pcc_sandbox add-allowed-package " + HELPER_APP_PACKAGE);
         String enableTrustResult =
-                SystemUtil.runShellCommand("cmd pcc_sandbox enable-trust-instrumented-clients")
-                        + "\n"
-                        + SystemUtil.runShellCommand(
-                                "cmd pcc_sandbox enable-trust-instrumented-clients "
-                                        + HELPER_APP_PACKAGE);
+                SystemUtil.runShellCommand(
+                        "cmd pcc_sandbox enable-trust-instrumented-clients "
+                                + HELPER_APP_PACKAGE);
         assertTrue(
                 "Output does not contain expected enable-trust message: " + enableTrustResult,
                 enableTrustResult.contains("Enabled trusting instrumented client"));
@@ -119,7 +117,8 @@ public class PccEgressTest {
             // Clean up whitelists
             SystemUtil.runShellCommand(
                     "cmd pcc_sandbox remove-allowed-package " + HELPER_APP_PACKAGE);
-            SystemUtil.runShellCommand("cmd pcc_sandbox disable-trust-instrumented-clients");
+            SystemUtil.runShellCommand(
+                "cmd pcc_sandbox disable-trust-instrumented-clients " + HELPER_APP_PACKAGE);
         } finally {
             // Restore assistant role holder
             removeAssistantRoleHolder(HELPER_APP_PACKAGE);
