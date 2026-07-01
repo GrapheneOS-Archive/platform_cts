@@ -37,6 +37,8 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.os.Trace;
 import android.util.Log;
+import android.view.KeyCharacterMap;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -110,7 +112,25 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
         mStatus.setText(R.string.usb_accessory_test_step1);
         getPassButton().setEnabled(false);
 
+        final KeyCharacterMap kcm = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
         mInputTextField = findViewById(R.id.input_text_field);
+        // Disable IME to prevent interception
+        mInputTextField.setInputType(android.text.InputType.TYPE_NULL);
+        mInputTextField.setOnKeyListener(
+                new View.OnKeyListener() {
+                    @Override
+                    public boolean onKey(View v, int keyCode, KeyEvent event) {
+                        int unicodeChar = kcm.get(keyCode, event.getMetaState());
+                        if (unicodeChar > 0) {
+                            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                                mInputTextField.append(String.valueOf((char) unicodeChar));
+                            }
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+
         mInputTextField.setVisibility(View.GONE);
 
         AccessoryAttachmentHandler.addObserver(this);
