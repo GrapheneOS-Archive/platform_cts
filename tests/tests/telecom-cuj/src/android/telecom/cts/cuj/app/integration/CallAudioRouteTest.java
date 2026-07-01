@@ -512,12 +512,14 @@ public class CallAudioRouteTest extends BaseAppVerifier {
                         AudioManager.AUDIOFOCUS_LOSS,
                         AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
                         AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK);
+
+        answerViaInCallServiceAndVerify(mt, VideoProfile.STATE_AUDIO_ONLY);
+        verifyCallIsInState(mt, STATE_ACTIVE);
+
         if (!result) {
             // Verify that audio focus is acquired when audio focus is explicitly active.
             // It's possible that vibration is turned on in which case we don't acquire audio
-            // focus.
-            answerViaInCallServiceAndVerify(mt, VideoProfile.STATE_AUDIO_ONLY);
-            verifyCallIsInState(mt, STATE_ACTIVE);
+            // focus during ringing.
             waitForAndVerifyMusicFocus(
                     true,
                     AudioManager.AUDIOFOCUS_LOSS,
