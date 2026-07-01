@@ -956,6 +956,86 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
     )
     @Test
     @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testParseCrossDeviceAuth_simulatedAuto_phoneUnlockedAtConnection_stillValidAfterTimeout() {
+        val deviceId = DeviceId.Builder()
+            .setCustomId(TEST_DEVICE_ID)
+            .build()
+        val requestingPackageName = context.packageName
+        val now = Instant.ofEpochMilli(SystemClock.elapsedRealtime())
+
+        TestApis.permissions().withPermission(
+            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES,
+            INTERACT_ACROSS_USERS,
+            TEST_BIOMETRIC
+        ).use {
+            try {
+                // Phone is unlocked at connection time
+                biometricManager.setLastAuthenticationTimeForTest(
+                    SystemClock.elapsedRealtime()
+                )
+
+                val deviceProps = CrossDeviceAuthenticationSourceDeviceInfo.Builder(UUID.randomUUID())
+                    .setPackageName(requestingPackageName)
+                    .setCurrentSignatures(getTestPackageSignatures())
+                    .setWasCallingPackageInForeground(true)
+                    .setTimestamp(now)
+                    .setDevicePc(false)
+                    .setDeviceWatch(false)
+                    .setDeviceAutomotive(true)
+                    .setDeviceSecure(true)
+                    .setDeviceLocked(false)
+                    .build()
+
+                val createOutcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+                authenticationPolicyManager.createTestCrossDeviceAuthenticationRequest(
+                    deviceProps,
+                    deviceId,
+                    DIRECT_EXECUTOR,
+                    createOutcomeReceiver
+                )
+
+                val request = createOutcomeReceiver.awaitOutcome()
+                assertThat(request).isNotNull()
+
+                // Simulate phone strong auth timeout by setting last auth time to 2 hours ago
+                biometricManager.setLastAuthenticationTimeForTest(
+                    SystemClock.elapsedRealtime() - TimeUnit.HOURS.toMillis(2)
+                )
+
+                // Parse request should succeed because trust was established at connection
+                val parseOutcomeReceiver =
+                    TestCrossDeviceOutcomeReceiver<CrossDeviceAuthenticatedMessage>()
+                authenticationPolicyManager.parseCrossDeviceAuthenticationRequest(
+                    request,
+                    requestingPackageName,
+                    DIRECT_EXECUTOR,
+                    parseOutcomeReceiver
+                )
+
+                val parsedMessage = parseOutcomeReceiver.awaitOutcome()
+                assertThat(parsedMessage).isNotNull()
+                assertThat(parsedMessage.deviceId).isEqualTo(deviceId)
+                assertThat(parsedMessage.timestamp.toEpochMilli())
+                    .isEqualTo(now.toEpochMilli())
+                assertThat(parsedMessage.callingPackage.packageName)
+                    .isEqualTo(requestingPackageName)
+            } finally {
+                biometricManager.setLastAuthenticationTimeForTest(-1)
+            }
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#createTestCrossDeviceAuthenticationRequest"),
+                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
+                        "#parseCrossDeviceAuthenticationRequest"),
+            ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
     fun testParseCrossDeviceAuth_simulatedAuto_failure_phoneLocked() {
         val deviceId = DeviceId.Builder()
             .setCustomId(TEST_DEVICE_ID)
