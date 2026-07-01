@@ -155,7 +155,7 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
         "DPC_TYPE_PROFILE_OWNER_ON_USER0, APPLIED_BY_PROFILE_OWNER_ON_USER0",
         "DPC_TYPE_MANAGED_PROFILE_OWNER_OF_PERSONAL_OWNED_DEVICE, APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE",
         "DPC_TYPE_UNAFFILIATED_FULL_USER_PROFILE_OWNER, APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER",
-        "DPC_TYPE_AFFILIATED_FULL_USER_PROFILE_OWNER, APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER",
+        "DPC_TYPE_AFFILIATED_FULL_USER_PROFILE_OWNER, APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER",
     )
     fun scopeUser_allowedDpcTypes_generatesCorrespondingAppliedByStatement(
         dpcType: DpcType,
@@ -298,7 +298,7 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 @EnterprisePolicy(
                     dpc =
                         [
-                            APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER or APPLIES_GLOBALLY,
+                            APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER or APPLIES_GLOBALLY,
                             APPLIED_BY_DEVICE_OWNER or APPLIES_GLOBALLY,
                             APPLIED_BY_FINANCED_DEVICE_OWNER or APPLIES_GLOBALLY,
                             APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_GLOBALLY,
@@ -465,7 +465,7 @@ class EnterprisePolicyTestFileGeneratorTest : TestFileGeneratorTestBase() {
                 @EnterprisePolicy(
                     dpc =
                         [
-                            APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER or APPLIES_TO_LOGIN_SCREEN,
+                            APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER or APPLIES_TO_LOGIN_SCREEN,
                             APPLIED_BY_DEVICE_OWNER or APPLIES_TO_LOGIN_SCREEN,
                             APPLIED_BY_FINANCED_DEVICE_OWNER or APPLIES_TO_LOGIN_SCREEN,
                             APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_TO_LOGIN_SCREEN,
