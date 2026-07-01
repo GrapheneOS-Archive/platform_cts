@@ -1722,6 +1722,14 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             sMockModemManager.notifyEmergencyNumberList(
                     SLOT_ID_0, new String[] {sTestEmergencyNumbers[1]});
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
+
             // Set messaging provider as CONCIERGE for current country
             String networkOperator =
                     sTelephonyManager.createForSubscriptionId(subId).getNetworkOperator();
@@ -1742,6 +1750,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     CarrierConfigManager
                             .KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_REDIRECTION_DESTINATION_STRING,
                     redirectionNumber);
+            bundle.putBoolean(
+                    CarrierConfigManager.KEY_CARRIER_USE_IMS_FIRST_FOR_EMERGENCY_BOOL,
+                    true);
             overrideCarrierConfig(subId, bundle);
 
             MockEmergencyRegResult regResult =
@@ -1756,14 +1767,6 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             "",
                             "");
             sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
-            assertTrue(
-                    "Timed out waiting for test emergency number configuration",
-                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(LOG_TAG, "testE911ToT911Handover_AutoConnect_Concierge_DS: bind to InCallService");
             bindImsService(SLOT_ID_0);
@@ -1883,6 +1886,14 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             sMockModemManager.notifyEmergencyNumberList(
                     SLOT_ID_0, new String[] {sTestEmergencyNumbers[1]});
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
+
             // Set messaging provider as CONCIERGE for current country
             String networkOperator =
                     sTelephonyManager.createForSubscriptionId(subId).getNetworkOperator();
@@ -1899,6 +1910,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     CarrierConfigManager
                             .KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_PER_COUNTRY_BUNDLE,
                     providerBundle);
+            bundle.putBoolean(
+                    CarrierConfigManager.KEY_CARRIER_USE_IMS_FIRST_FOR_EMERGENCY_BOOL,
+                    true);
             overrideCarrierConfig(subId, bundle);
 
             MockEmergencyRegResult regResult =
@@ -1913,14 +1927,6 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             "",
                             "");
             sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
-            assertTrue(
-                    "Timed out waiting for test emergency number configuration",
-                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(
                     LOG_TAG,
@@ -2042,6 +2048,14 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             sMockModemManager.notifyEmergencyNumberList(
                     SLOT_ID_0, new String[] {sTestEmergencyNumbers[1]});
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
+
             // Set messaging provider as LOCAL_PSAP for current country
             String networkOperator =
                     sTelephonyManager.createForSubscriptionId(subId).getNetworkOperator();
@@ -2058,6 +2072,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     CarrierConfigManager
                             .KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_PER_COUNTRY_BUNDLE,
                     providerBundle);
+            bundle.putBoolean(
+                    CarrierConfigManager.KEY_CARRIER_USE_IMS_FIRST_FOR_EMERGENCY_BOOL,
+                    true);
             overrideCarrierConfig(subId, bundle);
 
             MockEmergencyRegResult regResult =
@@ -2072,14 +2089,6 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             "",
                             "");
             sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
-            assertTrue(
-                    "Timed out waiting for test emergency number configuration",
-                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(
                     LOG_TAG,
@@ -2200,6 +2209,14 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
             sMockModemManager.notifyEmergencyNumberList(
                     SLOT_ID_0, new String[] {sTestEmergencyNumbers[1]});
 
+            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
+            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
+            assertTrue(
+                    "Timed out waiting for test emergency number configuration",
+                    testCb.waitForTestEmergencyNumberConfigured());
+
             // Set messaging provider as UNSUPPORTED for current country
             String networkOperator =
                     sTelephonyManager.createForSubscriptionId(subId).getNetworkOperator();
@@ -2216,6 +2233,9 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                     CarrierConfigManager
                             .KEY_CARRIER_ROAMING_SATELLITE_EMERGENCY_MESSAGING_PROVIDER_PER_COUNTRY_BUNDLE,
                     providerBundle);
+            bundle.putBoolean(
+                    CarrierConfigManager.KEY_CARRIER_USE_IMS_FIRST_FOR_EMERGENCY_BOOL,
+                    true);
             overrideCarrierConfig(subId, bundle);
 
             MockEmergencyRegResult regResult =
@@ -2230,14 +2250,6 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
                             "",
                             "");
             sMockModemManager.setEmergencyRegResult(SLOT_ID_0, regResult);
-
-            testCb.setTestEmergencyNumber(sTestEmergencyNumbers[1]);
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                    sTelephonyManager, (tm) -> tm.registerTelephonyCallback(Runnable::run, testCb));
-            setupForEmergencyCalling(SLOT_ID_0, sTestEmergencyNumbers[1], true);
-            assertTrue(
-                    "Timed out waiting for test emergency number configuration",
-                    testCb.waitForTestEmergencyNumberConfigured());
 
             logd(
                     LOG_TAG,
