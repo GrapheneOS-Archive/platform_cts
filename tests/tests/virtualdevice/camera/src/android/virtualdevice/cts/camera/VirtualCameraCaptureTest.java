@@ -881,10 +881,7 @@ public class VirtualCameraCaptureTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        Flags.FLAG_CAMERA_MULTIPLE_INPUT_STREAMS,
-        Flags.FLAG_VIRTUAL_CAMERA_NOTIFY_ERROR
-    })
+    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_CAMERA_NOTIFY_ERROR)
     public void captureImage_multistream_notifyRequestError_reportsFailure() throws Exception {
         int streamWidth = 1280;
         int streamHeight = 720;
@@ -1151,7 +1148,6 @@ public class VirtualCameraCaptureTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CAMERA_MULTIPLE_INPUT_STREAMS)
     public void virtualCamera_camera_multiple_input_streams() throws Exception {
         int imageCount = 5;
         int streamWidth = 1280;
@@ -1212,7 +1208,6 @@ public class VirtualCameraCaptureTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CAMERA_MULTIPLE_INPUT_STREAMS)
     public void virtualCamera_camera_multiple_input_streams_disabled_in_config() {
         int imageCount = 5;
         int streamWidth = 1280;
