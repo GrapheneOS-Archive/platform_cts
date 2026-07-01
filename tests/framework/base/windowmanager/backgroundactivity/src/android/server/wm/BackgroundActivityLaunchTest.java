@@ -1670,11 +1670,8 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
     @Test
     public void testWallpaperBackgroundActivityStart_blockedWithoutTap() throws Exception {
-        assume().that(WallpaperManager.getInstance(mContext).isWallpaperSupported()).isTrue();
-        assume().that(
-                        mContext.getPackageManager()
-                                .hasSystemFeature(PackageManager.FEATURE_LIVE_WALLPAPER))
-                .isTrue();
+        assumeLiveWallpaperSupported();
+        assumeNotWatch();
 
         try (var wallpaperSession = createManagedChangeWallpaperSession()) {
             wallpaperSession.setWallpaperComponent(APP_A_TEST_WALLPAPER_SERVICE);
@@ -1702,11 +1699,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
     @Test
     public void testWallpaperBackgroundActivityStart_allowedWithRecentTap() throws Exception {
-        assume().that(WallpaperManager.getInstance(mContext).isWallpaperSupported()).isTrue();
-        assume().that(
-                        mContext.getPackageManager()
-                                .hasSystemFeature(PackageManager.FEATURE_LIVE_WALLPAPER))
-                .isTrue();
+        assumeLiveWallpaperSupported();
 
         try (var wallpaperSession = createManagedChangeWallpaperSession()) {
             wallpaperSession.setWallpaperComponent(APP_A_TEST_WALLPAPER_SERVICE);
@@ -1739,11 +1732,8 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
     @Test
     public void testWallpaperBackgroundActivityStart_blockedAfterTimeout() throws Exception {
-        assume().that(WallpaperManager.getInstance(mContext).isWallpaperSupported()).isTrue();
-        assume().that(
-                        mContext.getPackageManager()
-                                .hasSystemFeature(PackageManager.FEATURE_LIVE_WALLPAPER))
-                .isTrue();
+        assumeLiveWallpaperSupported();
+        assumeNotWatch();
 
         try (var wallpaperSession = createManagedChangeWallpaperSession()) {
             wallpaperSession.setWallpaperComponent(APP_A_TEST_WALLPAPER_SERVICE);
@@ -1775,6 +1765,52 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
             startViaApp(APP_A_TEST_SERVICE, launchIntent);
             assertActivityNotFocused(APP_A_BACKGROUND_ACTIVITY);
         }
+    }
+
+    @Test
+    public void testWallpaperBackgroundActivityStart_allowedWithoutTapOnWatch() throws Exception {
+        assumeLiveWallpaperSupported();
+        assumeWatch();
+
+        try (var wallpaperSession = createManagedChangeWallpaperSession()) {
+            wallpaperSession.setWallpaperComponent(APP_A_TEST_WALLPAPER_SERVICE);
+
+            // Wait for wallpaper window to be visible
+            mWmState.waitForWithAmState(
+                    state ->
+                            state.getMatchingWindowType(TYPE_WALLPAPER).stream()
+                                    .anyMatch(w -> w.isVisible()),
+                    "wallpaper window to be visible");
+
+            pressHomeButton();
+            mWmState.waitForHomeActivityVisible();
+
+            Intent launchIntent = new Intent();
+            launchIntent.setComponent(APP_A_BACKGROUND_ACTIVITY);
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+
+            // Try to launch without tap -> Should succeed on Wear OS
+            startViaApp(APP_A_TEST_SERVICE, launchIntent);
+            assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        }
+    }
+
+    private void assumeLiveWallpaperSupported() {
+        assume().that(WallpaperManager.getInstance(mContext).isWallpaperSupported()).isTrue();
+        assume().that(
+                        mContext.getPackageManager()
+                                .hasSystemFeature(PackageManager.FEATURE_LIVE_WALLPAPER))
+                .isTrue();
+    }
+
+    private void assumeWatch() {
+        assume().that(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH))
+                .isTrue();
+    }
+
+    private void assumeNotWatch() {
+        assume().that(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH))
+                .isFalse();
     }
 
     private static PendingIntent generatePendingIntent(TestServiceClient testService,
