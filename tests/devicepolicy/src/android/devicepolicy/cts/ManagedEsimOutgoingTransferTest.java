@@ -21,6 +21,7 @@ import static android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE;
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 
 import static com.google.common.truth.Truth.assertThat;
+import static org.junit.Assert.assertThrows;
 
 import android.annotation.Nullable;
 import android.app.admin.PolicyIdentifier;
@@ -96,18 +97,17 @@ public final class ManagedEsimOutgoingTransferTest {
     @Test
     @CanSetPolicyTest(policy = ManagedEsimOutgoingTransferPolicyScopeDevice.class)
     @Postsubmit(reason = "new test")
-    public void isOutgoingEsimTransferAllowed_unmanagedSubscription_returnsTrue() {
+    public void isOutgoingEsimTransferAllowed_unknownSubscription_throwsException() {
         try {
             setManagedEsimOutgoingTransferPolicy(
                     PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED);
 
-            int unmanagedSubId = 12345; // Arbitrary unmanaged subscription ID.
+            int unknownSubId = 12345; // Arbitrary unknown subscription ID.
 
-            boolean isAllowed =
+            assertThrows(IllegalArgumentException.class, () ->
                     dpc(sDeviceState)
                             .devicePolicyManager()
-                            .isOutgoingEsimTransferAllowed(unmanagedSubId);
-            assertThat(isAllowed).isTrue();
+                            .isOutgoingEsimTransferAllowed(unknownSubId));
         } finally {
             setManagedEsimOutgoingTransferPolicy(null);
         }
