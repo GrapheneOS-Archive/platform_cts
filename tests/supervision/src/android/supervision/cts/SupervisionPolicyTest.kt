@@ -32,6 +32,7 @@ import com.android.compatibility.common.util.supervision.withSupervisionRoleHeld
 import com.android.eventlib.EventLogs
 import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.google.common.truth.Truth.assertThat
+import java.time.Duration
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -62,7 +63,7 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
             ]
     )
     fun setPolicy_packagePolicy_blocked_successfullyHidesApp() {
-        verifySetPackageUsagePolicy(PackageUsagePolicy.TYPE_BLOCKED)
+        verifySetPackageUsagePolicy(PackageUsagePolicy.TYPE_BLOCKED, expectedEnabledState = false)
     }
 
     @Test
@@ -79,7 +80,7 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
             ]
     )
     fun setPolicy_packagePolicy_allowed_successfullyUnhidesApp() {
-        verifySetPackageUsagePolicy(PackageUsagePolicy.TYPE_ALLOWED)
+        verifySetPackageUsagePolicy(PackageUsagePolicy.TYPE_ALLOWED, expectedEnabledState = true)
     }
 
     @Test
@@ -114,8 +115,18 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
                             )
                             .build()
 
-                    setAndVerifyPackageUsagePolicy(policy1, supervisionApp)
-                    setAndVerifyPackageUsagePolicy(policy2, supervisionApp)
+                    setAndVerifyPackageUsagePolicy(
+                        policy1,
+                        supervisionApp,
+                        expectEnabled = false,
+                        expectSuspended = false,
+                    )
+                    setAndVerifyPackageUsagePolicy(
+                        policy2,
+                        supervisionApp,
+                        expectEnabled = true,
+                        expectSuspended = false,
+                    )
                 }
             }
         }
@@ -154,8 +165,18 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
                         .build()
 
                 val (app1, app2) = apps
-                setAndVerifyPackageUsagePolicy(policy1, app1)
-                setAndVerifyPackageUsagePolicy(policy2, app2)
+                setAndVerifyPackageUsagePolicy(
+                    policy1,
+                    app1,
+                    expectEnabled = true,
+                    expectSuspended = false,
+                )
+                setAndVerifyPackageUsagePolicy(
+                    policy2,
+                    app2,
+                    expectEnabled = true,
+                    expectSuspended = false,
+                )
             }
         }
     }
@@ -215,7 +236,12 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
                             PackageUsagePolicy.TYPE_BLOCKED,
                         )
                         .build()
-                setAndVerifyPackageUsagePolicy(policy, supervisionApp)
+                setAndVerifyPackageUsagePolicy(
+                    policy,
+                    supervisionApp,
+                    expectEnabled = false,
+                    expectSuspended = false,
+                )
                 assertThat(getApplicationEnabledState(testApp.packageName())).isFalse()
 
                 waitForBroadcast(testApp.packageName(), Intent.ACTION_PACKAGE_ADDED) {
@@ -263,11 +289,58 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         }
     }
 
-    private fun verifySetPackageUsagePolicy(type: Int) {
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.supervision.PackageUsagePolicy.Builder#setPackageName",
+                "android.app.supervision.PackageUsagePolicy.Builder#setType",
+                "android.app.supervision.PackageUsagePolicy.Builder#setTimeLimit",
+                "android.app.supervision.PackageUsagePolicy#getPackageName",
+                "android.app.supervision.PackageUsagePolicy#getType",
+                "android.app.supervision.PackageUsagePolicy#getTimeLimit",
+                "android.app.supervision.Policy.Builder#build",
+                "android.app.supervision.SupervisionAppService#onPolicyChanged",
+                "android.app.supervision.SupervisionManager#getPolicies",
+                "android.app.supervision.SupervisionManager#setPolicy",
+            ]
+    )
+    @RequireFlagsEnabled(Flags.FLAG_ENABLE_SUPERVISION_PACKAGE_USAGE_APIS)
+    fun setPolicy_packageUsagePolicy_timeLimit_successfullyApplied() {
+        withTestApp(MULTIPLE_ACTIVITIES_TEST_APP_PACKAGE_NAME) { testApp ->
+            withSupervisionApps(count = 1) { (supervisionApp) ->
+                val policy =
+                    PackageUsagePolicy.Builder(
+                            testApp.packageName(),
+                            PackageUsagePolicy.TYPE_TIME_LIMIT,
+                        )
+                        .setTimeLimit(Duration.ZERO)
+                        .build()
+                setAndVerifyPackageUsagePolicy(
+                    policy,
+                    supervisionApp,
+                    expectEnabled = true,
+                    expectSuspended = true,
+                )
+                // TODO(b/479504075): Assert that the notification is shown.
+            }
+        }
+    }
+
+    private fun verifySetPackageUsagePolicy(
+        type: Int,
+        expectedEnabledState: Boolean,
+        expectSuspended: Boolean = false,
+    ) {
         withTestApp(MULTIPLE_ACTIVITIES_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 1) { (supervisionApp) ->
                 val policy = PackageUsagePolicy.Builder(testApp.packageName(), type).build()
-                setAndVerifyPackageUsagePolicy(policy, supervisionApp)
+                setAndVerifyPackageUsagePolicy(
+                    policy,
+                    supervisionApp,
+                    expectedEnabledState,
+                    expectSuspended,
+                )
             }
         }
     }
@@ -275,19 +348,15 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
     private fun setAndVerifyPackageUsagePolicy(
         policy: PackageUsagePolicy,
         supervisionApp: TestAppInstance,
+        expectEnabled: Boolean,
+        expectSuspended: Boolean,
     ) {
-        val expectedEnabledState =
-            when (policy.type) {
-                PackageUsagePolicy.TYPE_ALLOWED -> true
-                PackageUsagePolicy.TYPE_BLOCKED -> false
-                else -> throw IllegalArgumentException("Unsupported policy type: ${policy.type}")
-            }
         // If the app is already in the expected state, then no broadcast will be sent.
-        val expectBroadcast = getApplicationEnabledState(policy.packageName) != expectedEnabledState
+        val expectBroadcast = getApplicationEnabledState(policy.packageName) != expectEnabled
         val expectedPolicy =
             PackageUsagePolicy.Builder(policy).setVersion(policy.version + 1).build()
 
-        maybeWaitForPackageBroadcast(expectBroadcast, expectedEnabledState, policy.packageName) {
+        maybeWaitForPackageBroadcast(expectBroadcast, expectEnabled, policy.packageName) {
             supervisionApp.supervisionManager().setPolicy(policy)
         }
 
@@ -295,7 +364,9 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
             supervisionApp.events().policyChanged().wherePolicy().isEqualTo(expectedPolicy)
         assertThat(onPolicyChangedEvent).eventOccurredWithin(TIMEOUT)
         assertThat(supervisionApp.supervisionManager().getPolicies()).contains(expectedPolicy)
-        assertThat(getApplicationEnabledState(policy.packageName)).isEqualTo(expectedEnabledState)
+        assertThat(getApplicationEnabledState(policy.packageName)).isEqualTo(expectEnabled)
+        assertThat(context.packageManager.isPackageSuspended(policy.packageName))
+            .isEqualTo(expectSuspended)
     }
 
     private fun withTestApp(packageName: String, action: (app: TestAppInstance) -> Unit) {
