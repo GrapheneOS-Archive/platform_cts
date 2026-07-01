@@ -18,6 +18,7 @@ package android.ondeviceintelligence.cts;
 
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_25Q4;
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q2;
+import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_INTENT_CLASSIFICATION;
 import static android.content.Context.RECEIVER_EXPORTED;
 import static android.ondeviceintelligence.cts.CtsIsolatedInferenceService.constructException;
 import static android.ondeviceintelligence.cts.CtsIsolatedInferenceService.constructTokenInfo;
@@ -29,8 +30,8 @@ import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.fail;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
@@ -50,16 +51,16 @@ import android.app.ondeviceintelligence.ProcessingCallback;
 import android.app.ondeviceintelligence.ProcessingSignal;
 import android.app.ondeviceintelligence.StreamingProcessingCallback;
 import android.app.ondeviceintelligence.TokenInfo;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionModel;
+import android.app.ondeviceintelligence.contentprotection.ProtectionRequest;
+import android.app.ondeviceintelligence.contentprotection.ProtectionResponse;
 import android.app.ondeviceintelligence.embedding.EmbeddingModel;
 import android.app.ondeviceintelligence.embedding.EmbeddingRequest;
 import android.app.ondeviceintelligence.embedding.EmbeddingResponse;
-import android.app.ondeviceintelligence.embedding.EmbeddingVector;
-import android.app.ondeviceintelligence.imagedescription.ImageDescriptionModel;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionCallback;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionModel;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionRequest;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionResponse;
-import android.app.ondeviceintelligence.imagedescription.ImageDescriptionResponse.ImageDescription;
-import android.graphics.Bitmap;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -80,20 +81,18 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
 import android.provider.Settings;
-import android.service.ondeviceintelligence.OnDeviceSandboxedInferenceService.LifecycleListener;
 import android.service.ondeviceintelligence.OnDeviceIntelligenceService;
+import android.service.ondeviceintelligence.OnDeviceSandboxedInferenceService.LifecycleListener;
 import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.test.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.DeviceConfigStateChangerRule;
 
-import java.io.IOException;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -102,6 +101,7 @@ import org.junit.rules.TestRule;
 import org.junit.runner.RunWith;
 import org.junit.runners.model.Statement;
 
+import java.io.IOException;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -1250,12 +1250,16 @@ public class OnDeviceIntelligenceManagerTest {
         assertThat(receivedInfo.getEndTimeMillis()).isEqualTo(3);
     }
 
-    //===================== Tests for Model Listener ============================================
+    // ===================== Tests for Model Listener ============================================
     @Test
     @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_25Q4)
-    @ApiTest(apis = {
-            "android.app.ondeviceintelligence.OnDeviceIntelligenceManager#registerInferenceServiceLifecycleListener",
-            "android.app.ondeviceintelligence.OnDeviceIntelligenceManager#unregisterInferenceServiceLifecycleListener"})
+    @ApiTest(
+            apis = {
+                "android.app.ondeviceintelligence.OnDeviceIntelligenceManager"
+                        + "#registerInferenceServiceLifecycleListener",
+                "android.app.ondeviceintelligence.OnDeviceIntelligenceManager"
+                        + "#unregisterInferenceServiceLifecycleListener"
+            })
     public void lifecycleListenerCallbacksAreInvoked() throws Exception {
         getInstrumentation()
                 .getUiAutomation()
@@ -1312,8 +1316,11 @@ public class OnDeviceIntelligenceManagerTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_25Q4)
-    @ApiTest(apis = {
-            "android.app.ondeviceintelligence.OnDeviceIntelligenceManager#registerInferenceServiceLifecycleListener"})
+    @ApiTest(
+            apis = {
+                "android.app.ondeviceintelligence.OnDeviceIntelligenceManager"
+                        + "#registerInferenceServiceLifecycleListener"
+            })
     public void lifecycleListener_multipleListenersCanBeRegistered() throws Exception {
         getInstrumentation()
                 .getUiAutomation()
@@ -2304,6 +2311,130 @@ public class OnDeviceIntelligenceManagerTest {
                 });
         assertThat(latch.await(5, SECONDS)).isTrue();
     }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testFetchContentProtectionModel() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch latch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.fetchContentProtectionModel(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(ContentProtectionModel result) {
+                        assertThat(result.getModelSignature())
+                                .isEqualTo("test-content-protection-model");
+                        assertThat(result.getSupportedSensitivityCategories())
+                                .asList()
+                                .containsExactly(
+                                        ProtectionResponse.CATEGORY_HEALTH,
+                                        ProtectionResponse.CATEGORY_FINANCE);
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("fetchContentProtectionModel failed: " + error);
+                    }
+                });
+        assertThat(latch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testScanContent_notSensitive() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch latch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.fetchContentProtectionModel(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(ContentProtectionModel model) {
+                        Content content =
+                                new Content(List.of(Part.createText("this is safe content")));
+                        try (ProtectionRequest request = new ProtectionRequest(content)) {
+                            model.scanContent(
+                                    request,
+                                    null,
+                                    EXECUTOR,
+                                    new OutcomeReceiver<>() {
+                                        @Override
+                                        public void onResult(ProtectionResponse result) {
+                                            assertThat(result.isSensitive()).isFalse();
+                                            assertThat(result.getDetectedCategories()).isEmpty();
+                                            latch.countDown();
+                                        }
+
+                                        @Override
+                                        public void onError(OnDeviceIntelligenceException error) {
+                                            fail("scanContent failed: " + error);
+                                        }
+                                    });
+                        } catch (IOException e) {
+                            fail("Error closing ProtectionRequest: " + e);
+                        }
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("fetchContentProtectionModel failed: " + error);
+                    }
+                });
+        assertThat(latch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testScanContent_sensitive() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch latch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.fetchContentProtectionModel(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(ContentProtectionModel model) {
+                        Content content =
+                                new Content(List.of(Part.createText("sensitive content")));
+                        try (ProtectionRequest request = new ProtectionRequest(content)) {
+                            model.scanContent(
+                                    request,
+                                    null,
+                                    EXECUTOR,
+                                    new OutcomeReceiver<>() {
+                                        @Override
+                                        public void onResult(ProtectionResponse result) {
+                                            assertThat(result.isSensitive()).isTrue();
+                                            assertThat(result.getDetectedCategories())
+                                                    .asList()
+                                                    .containsExactly(
+                                                            ProtectionResponse.CATEGORY_HEALTH);
+                                            latch.countDown();
+                                        }
+
+                                        @Override
+                                        public void onError(OnDeviceIntelligenceException error) {
+                                            fail("scanContent failed: " + error);
+                                        }
+                                    });
+                        } catch (IOException e) {
+                            fail("Error closing ProtectionRequest: " + e);
+                        }
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("fetchContentProtectionModel failed: " + error);
+                    }
+                });
+        assertThat(latch.await(5, SECONDS)).isTrue();
+    }
+
     public static void clearTestableOnDeviceIntelligenceService() {
         runShellCommand("cmd on_device_intelligence set-temporary-services");
     }
