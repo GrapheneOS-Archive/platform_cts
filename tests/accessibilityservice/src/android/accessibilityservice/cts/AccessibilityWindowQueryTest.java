@@ -120,6 +120,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Queue;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -775,6 +776,7 @@ public class AccessibilityWindowQueryTest {
         try (ActivityScenario<NonDefaultDisplayActivity> scenario =
                 ActivityScenario.launch(NonDefaultDisplayActivity.class, options.toBundle())) {
             scenario.moveToState(Lifecycle.State.RESUMED);
+            assumeFreeformMode(scenario);
             sUiAutomation.waitForIdle(TIMEOUT_WINDOW_STATE_IDLE, DEFAULT_TIMEOUT_MS);
 
             final AtomicReference<AccessibilityWindowInfo> captionBarWindowRef =
@@ -827,6 +829,7 @@ public class AccessibilityWindowQueryTest {
         try (ActivityScenario<NonDefaultDisplayActivity> scenario =
                 ActivityScenario.launch(NonDefaultDisplayActivity.class, options.toBundle())) {
             scenario.moveToState(Lifecycle.State.RESUMED);
+            assumeFreeformMode(scenario);
             sUiAutomation.waitForIdle(TIMEOUT_WINDOW_STATE_IDLE, DEFAULT_TIMEOUT_MS);
 
             final View[] dialogView = new View[1];
@@ -904,6 +907,20 @@ public class AccessibilityWindowQueryTest {
             com.google.common.truth.Truth.assertThat(controlledWindowIds)
                     .containsExactly(activityWindow.getId(), dialogWindow.getId());
         }
+    }
+
+    private void assumeFreeformMode(ActivityScenario<?> scenario) {
+        final AtomicBoolean isFreeform = new AtomicBoolean(false);
+        scenario.onActivity(
+                activity -> {
+                    isFreeform.set(
+                            activity.getResources()
+                                            .getConfiguration()
+                                            .windowConfiguration
+                                            .getWindowingMode()
+                                    == WINDOWING_MODE_FREEFORM);
+                });
+        assumeTrue("Device did not launch activity in freeform mode", isFreeform.get());
     }
 
     @Test
