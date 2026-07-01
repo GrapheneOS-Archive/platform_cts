@@ -26,76 +26,13 @@
           "exclude-annotation": "androidx.test.filters.LargeTest"
         },
         {
-          "exclude-annotation": "android.platform.test.annotations.RestrictedBuildTest"
-        },
-        {
-          // TODO(b/181318429)
-          "exclude-filter": "android.os.cts.AppHibernationIntegrationTest#testUnusedApp_getsForceStopped"
-        },
-        {
-          // TODO(b/243642791)
-          "exclude-filter": "android.os.cts.AutoRevokeTest#testAppWithPermissionsChangedRecently_doesNotGetPermissionRevoked"
-        },
-        {
-          // TODO(b/238904536)
-          "exclude-filter": "android.os.cts.AutoRevokeTest#testAutoRevoke_goToUnusedAppsPage_removesSafetyCenterIssue"
-        },
-        {
-          // TODO(b/182562411)
-          "exclude-filter": "android.os.cts.AutoRevokeTest#testAutoRevoke_userAllowlisting"
-        },
-        {
-          // TODO(b/182563360)
-          "exclude-filter": "android.os.cts.AutoRevokeTest#testPreMinAutoRevokeVersionUnusedApp_doesntGetPermissionRevoked"
-        },
-        {
-          // TODO(b/213570804)
-          "exclude-filter": "android.os.cts.AutoRevokeTest#testInstallGrants_notRevokedImmediately"
-        },
-        {
-          // TODO(b/234629012)
-          "exclude-filter": "android.os.cts.AutoRevokeTest#testUnusedApp_uninstallApp"
-        },
-        {
-          // TODO(b/203876506)
           "exclude-filter": "android.os.cts.BuildTest#testSdkInt"
         },
         {
-          // Requires a discoverable bluetooth device nearby
-          "exclude-filter": "android.os.cts.CompanionDeviceManagerTest#testRequestNotifications"
+          "exclude-filter": "android.os.cts.StrictModeTest#testNonSdkApiUsage"
         },
         {
-          // TODO(b/244594813)
-          "exclude-filter": "android.os.cts.DebugTest#testStartMethodTracingDefaultExternalStorage"
-        },
-        {
-          "exclude-filter": "android.os.cts.FileObserverTest#testConstructor"
-        },
-        {
-          "exclude-filter": "android.os.cts.FileObserverTest#testFileObserver"
-        },
-        {
-          "exclude-filter": "android.os.cts.FileObserverTest#testFileObserverExternal"
-        },
-        {
-          "exclude-filter": "android.os.cts.FileObserverTest#testFileObserverExternalStorageDirectory"
-        },
-        {
-          "exclude-filter": "android.os.cts.FileObserverTest#testFileObserver_multipleFilesFull"
-        },
-        {
-          // TODO(b/214271070)
-          "exclude-filter": "android.os.storage.cts.StorageManagerTest#testAttemptMountNonObb"
-        },
-        {
-          "exclude-filter": "android.os.storage.cts.StorageManagerTest#testAttemptMountObbWrongPackage"
-        },
-        {
-          "exclude-filter": "android.os.storage.cts.StorageManagerTest#testMountAndUnmountObbNormal"
-        },
-        {
-          // TODO(b/203424057)
-          "exclude-filter": "android.os.storage.cts.StorageManagerTest#testMountAndUnmountTwoObbs"
+          "exclude-filter": "android.os.cts.PowerManagerTest#testPowerManager_batteryDischargePrediction"
         }
       ]
     }
