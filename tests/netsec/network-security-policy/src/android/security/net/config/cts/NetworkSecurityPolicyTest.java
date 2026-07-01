@@ -300,22 +300,21 @@ public class NetworkSecurityPolicyTest {
     ///////////////////////////////////////////////////////////////////////////////////////////////
 
     @Test
-    // TODO(b/450001346): Update test when the default ECH mode changes.
     public void testGetInstance_domainEncryption() {
         assertEquals(
-                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mNetworkSecurityConfigPolicy.getDomainEncryptionMode("base.com"));
         assertEquals(
-                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mNetworkSecurityConfigPolicy.getDomainEncryptionMode("localhost"));
         assertEquals(
-                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mNetworkSecurityConfigPolicy.getDomainEncryptionMode("ip6-localhost"));
         assertEquals(
                 NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_DISABLED,
                 mNetworkSecurityConfigPolicy.getDomainEncryptionMode("android.com"));
         assertEquals(
-                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mNetworkSecurityConfigPolicy.getDomainEncryptionMode("sub.android.com"));
         assertEquals(
                 NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_DISABLED,
@@ -326,7 +325,6 @@ public class NetworkSecurityPolicyTest {
     }
 
     @Test
-    // TODO(b/450001346): Update test when the default ECH mode changes.
     @RequiresFlagsEnabled(FLAG_DYNAMIC_NETWORK_SECURITY_POLICY)
     public void testBuilder_domainEncryption_inheritedPolicy() {
         NetworkSecurityPolicy inheritedPolicy =
@@ -343,34 +341,32 @@ public class NetworkSecurityPolicyTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_DYNAMIC_NETWORK_SECURITY_POLICY)
-    // TODO(b/450001346): Update test when the default ECH mode changes.
     public void testBuilder_domainEncryption_emptyPolicy() {
         assertEquals(
-                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mEmptyPolicy.getDomainEncryptionMode("base.com"));
         assertEquals(
-                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mEmptyPolicy.getDomainEncryptionMode("localhost"));
         assertEquals(
-                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mEmptyPolicy.getDomainEncryptionMode("ip6-localhost"));
         assertEquals(
-                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mEmptyPolicy.getDomainEncryptionMode("android.com"));
         assertEquals(
-                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mEmptyPolicy.getDomainEncryptionMode("sub.android.com"));
         assertEquals(
-                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mEmptyPolicy.getDomainEncryptionMode("google.com"));
         assertEquals(
-                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_OPPORTUNISTIC,
+                NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED,
                 mEmptyPolicy.getDomainEncryptionMode("sub.google.com"));
     }
 
     @Test
     @RequiresFlagsEnabled(FLAG_DYNAMIC_NETWORK_SECURITY_POLICY)
-    // TODO(b/450001346): Update test when the default ECH mode changes.
     public void testBuilder_domainEncryption_localhostOverride() {
         NetworkSecurityPolicy localhostOverridePolicy =
                 new NetworkSecurityPolicy.Builder(mContext)
@@ -398,7 +394,6 @@ public class NetworkSecurityPolicyTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_DYNAMIC_NETWORK_SECURITY_POLICY)
-    // TODO(b/450001346): Update test when the default ECH mode changes.
     public void testBuilder_domainEncryption_baseConfigOverride() {
         NetworkSecurityPolicy baseOverridePolicy =
                 new NetworkSecurityPolicy.Builder(mContext)
@@ -432,7 +427,6 @@ public class NetworkSecurityPolicyTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_DYNAMIC_NETWORK_SECURITY_POLICY)
-    // TODO(b/450001346): Update test when the default ECH mode changes.
     public void testBuilder_domainEncryption_domainOverrides() {
         NetworkSecurityPolicy domainOverridesPolicy =
                 new NetworkSecurityPolicy.Builder(mContext)
