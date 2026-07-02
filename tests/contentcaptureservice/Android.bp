@@ -23,6 +23,7 @@ android_test {
     static_libs: [
         "android.view.contentcapture.flags-aconfig-java",
         "android.view.contentprotection.flags-aconfig-java",
+        "android.service.personalcontext.flags-aconfig-java",
         "androidx.annotation_annotation",
         "androidx.test.ext.junit",
         "compatibility-device-util-axt",
@@ -36,7 +37,11 @@ android_test {
     srcs: [
         "src/**/*.java",
         "src/**/*.aidl",
+        "RefinerApp/src/**/*.aidl",
     ],
+    aidl: {
+        local_include_dirs: ["RefinerApp/src"],
+    },
     // Tag this module as a cts test artifact
     test_suites: [
         "cts",
@@ -45,6 +50,7 @@ android_test {
     sdk_version: "test_current",
     data: [
         ":CtsOutsideOfPackageActivity",
+        ":CtsContentCaptureRefinerApp",
     ],
     per_testcase_directory: true,
 }
