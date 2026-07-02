@@ -23,7 +23,12 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
 
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.telephony.SubscriptionManager;
+
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.ShellIdentityUtils;
+import com.android.telephony.flags.Flags;
 
 import org.junit.Ignore;
 import org.junit.Test;
@@ -246,5 +251,33 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                 () ->
                         sTelephonyManager.setPreferredOpportunisticDataSubscription(
                                 DEFAULT_SUBSCRIPTION_ID, false, Runnable::run, result -> {}));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ONS_MAINLINE_API)
+    @ApiTest(apis = "android.telephony.SubscriptionManager#getPreferredDataSubscriptionId")
+    public void testGetPreferredDataSubscriptionId_returnsOpptSubWhenSet() throws Throwable {
+        // By default, preferred data sub should be default sub ID
+        int initialPreferredSubId = ShellIdentityUtils.invokeMethodWithShellPermissions(
+                sSubscriptionManager, SubscriptionManager::getPreferredDataSubscriptionId);
+        assertThat(initialPreferredSubId).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+
+        // Set preferred opportunistic data subscription to the oppt sub
+        setPreferredOpptDataSubWithShellPermissions(
+                sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+
+        // Verify getPreferredDataSubscriptionId returns the oppt sub ID
+        int preferredSubId = ShellIdentityUtils.invokeMethodWithShellPermissions(
+                sSubscriptionManager, SubscriptionManager::getPreferredDataSubscriptionId);
+        assertThat(preferredSubId).isEqualTo(sOpptSubId);
+
+        // Reset to default
+        setPreferredOpptDataSubWithShellPermissions(
+                DEFAULT_SUBSCRIPTION_ID, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+
+        // Verify it returns default sub ID again
+        int finalPreferredSubId = ShellIdentityUtils.invokeMethodWithShellPermissions(
+                sSubscriptionManager, SubscriptionManager::getPreferredDataSubscriptionId);
+        assertThat(finalPreferredSubId).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
     }
 }

@@ -61,6 +61,7 @@ android_test {
         "android.telephony.mockmodem",
         "CtsTelecomUtilLib",
         "telephony_flags_core_java_lib",
+        "telephony_module_flags_exported_lib",
         "flag-junit",
         "telecom_flags_core_java_lib",
         "telecom_module_flags-export-java",
