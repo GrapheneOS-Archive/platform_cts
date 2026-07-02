@@ -19,6 +19,9 @@
         package="android.memorybudgetmanager.cts">
     <application>
         <uses-library android:name="android.test.runner" />
+        <service android:name=".IsolatedTestService"
+                 android:isolatedProcess="true"
+                 android:exported="false" />
     </application>
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
             android:targetPackage="android.memorybudgetmanager.cts"
