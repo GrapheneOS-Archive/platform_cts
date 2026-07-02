@@ -110,6 +110,16 @@ class BluetoothGattCallbackTest {
             BluetoothStatusCodes.SUCCESS,
         )
 
+        if (Flags.gattConnectionUpdate()) {
+            callbacks.onConnectionUpdated(
+                bluetoothGatt,
+                0,
+                0,
+                0,
+                BluetoothGatt.GATT_SUCCESS,
+            )
+        }
+
         if (Flags.gattOffloadApi()) {
             callbacks.onCharacteristicsOffloaded(
                 bluetoothGatt,

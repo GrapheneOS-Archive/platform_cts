@@ -92,6 +92,15 @@ class BluetoothGattServerCallbackTest {
         callbacks.onSubrateChange(device, BluetoothGatt.SUBRATE_MODE_BALANCED, GATT_SUCCESS)
         callbacks.onSubrateChange(device, BluetoothGatt.SUBRATE_MODE_HIGH, GATT_SUCCESS)
 
+        if (Flags.gattConnectionUpdate()) {
+            callbacks.onConnectionUpdated(
+                device,
+                0,
+                0,
+                0,
+                GATT_SUCCESS,
+            )
+        }
         if (Flags.gattOffloadApi()) {
             callbacks.onCharacteristicsOffloaded(
                 device,
