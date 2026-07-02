@@ -42,11 +42,12 @@ class PersistsAcrossRebootsTest : BaseHostJUnit4Test() {
      */
     @Test
     @ApiTest(
-        apis = [
-            "android.app.Activity#onSaveInstanceState",
-            "android.app.Activity#onCreate",
-            "android.R.attr#persistableMode",
-        ]
+        apis =
+            [
+                "android.app.Activity#onSaveInstanceState",
+                "android.app.Activity#onCreate",
+                "android.R.attr#persistableMode",
+            ]
     )
     fun testPersistsAcrossReboots() {
         assertTrue(runDeviceTests(TEST_PKG, TEST_CLASS, TEST_METHOD_PREBOOT))
@@ -63,6 +64,28 @@ class PersistsAcrossRebootsTest : BaseHostJUnit4Test() {
         assertTrue(runDeviceTests(TEST_PKG, TEST_CLASS, TEST_METHOD_POSTBOOT))
     }
 
+    /**
+     * Tests that a document activity launched with FLAG_ACTIVITY_NEW_DOCUMENT persists state across
+     * reboots.
+     */
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.Activity#onSaveInstanceState",
+                "android.app.Activity#onCreate",
+                "android.R.attr#persistableMode",
+                "android.content.Intent#FLAG_ACTIVITY_NEW_DOCUMENT",
+            ]
+    )
+    fun testDocumentPersistsAcrossReboots() {
+        assertTrue(runDeviceTests(TEST_PKG, TEST_DOC_CLASS, TEST_METHOD_DOC_PREBOOT))
+
+        device.frameworkReboot()
+
+        assertTrue(runDeviceTests(TEST_PKG, TEST_DOC_CLASS, TEST_METHOD_DOC_POSTBOOT))
+    }
+
     private fun getTestActivityTaskId(): Int? {
         assertTrue(runDeviceTests(TEST_PKG, TASK_CHECK_TEST_CLASS, TASK_CHECK_TEST_METHOD))
         val testRunResult = getLastDeviceRunResults()
@@ -76,8 +99,11 @@ class PersistsAcrossRebootsTest : BaseHostJUnit4Test() {
         private const val APP_PKG = "com.android.cts.windowmanager.deviceside"
         private const val TEST_PKG = "$APP_PKG.test"
         private const val TEST_CLASS = "$APP_PKG.PersistAcrossRebootsActivityTest"
+        private const val TEST_DOC_CLASS = "$APP_PKG.DocumentPersistAcrossRebootsActivityTest"
         private const val TEST_METHOD_PREBOOT = "testShowDefaultValue_preReboot"
         private const val TEST_METHOD_POSTBOOT = "testShowPersistedValue_postReboot"
+        private const val TEST_METHOD_DOC_PREBOOT = "testShowDefaultDocumentValue_preReboot"
+        private const val TEST_METHOD_DOC_POSTBOOT = "testShowPersistedDocumentValue_postReboot"
 
         private const val TASK_CHECK_TEST_CLASS = "$APP_PKG.RebootsActivityTaskCheckTest"
         private const val TASK_CHECK_TEST_METHOD = "checkActivityTask"

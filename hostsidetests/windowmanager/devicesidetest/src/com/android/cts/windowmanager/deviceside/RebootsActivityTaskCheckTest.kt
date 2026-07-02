@@ -22,7 +22,6 @@ import android.server.wm.WindowManagerStateHelper
 import android.view.Display
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.cts.windowmanager.deviceside.PersistAcrossRebootsActivityTest.Companion.PERSIST_ACROSS_REBOOTS_COMPONENT
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -41,7 +40,7 @@ class RebootsActivityTaskCheckTest {
 
     private fun getTestActivityTaskId(): Int? {
         wmState.waitForAppTransitionIdleOnDisplay(Display.DEFAULT_DISPLAY)
-        val activity = wmState.getActivity(PERSIST_ACROSS_REBOOTS_COMPONENT)
+        val activity = wmState.getActivity(Components.PERSIST_ACROSS_REBOOTS_ACTIVITY)
         return activity?.task?.taskId
     }
 
