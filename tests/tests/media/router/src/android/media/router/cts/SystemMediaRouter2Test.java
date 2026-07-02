@@ -59,6 +59,7 @@ import android.media.RoutingSessionInfo;
 import android.media.cts.ResourceReleaser;
 import android.os.Process;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.TextUtils;
@@ -71,6 +72,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 import com.android.compatibility.common.util.PollingCheck;
+import com.android.media.flags.Flags;
 
 import com.google.common.truth.Correspondence;
 import com.google.common.truth.Expect;
@@ -228,6 +230,40 @@ public class SystemMediaRouter2Test {
     public void testGetInstanceReturnsSameInstance() {
         assertThat(MediaRouter2.getInstance(mContext, mContext.getPackageName()))
                 .isSameInstanceAs(mSystemRouter2ForCts);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void testGetInstance_withSystemPackageName() {
+        MediaRouter2 systemRouter =
+                MediaRouter2.getInstance(mContext, MediaRouter2.PACKAGE_NAME_SYSTEM);
+
+        assertThat(systemRouter).isNotNull();
+        assertThat(
+                        systemRouter
+                                .getSystemController()
+                                .getRoutingSessionInfo()
+                                .getClientPackageName())
+                .isEqualTo(MediaRouter2.PACKAGE_NAME_SYSTEM);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void systemRouter_doesNotSeeRemoteRoutes() throws Exception {
+        MediaRouter2 systemRouter =
+                MediaRouter2.getInstance(mContext, MediaRouter2.PACKAGE_NAME_SYSTEM);
+        mAppRouter2.registerRouteCallback(
+                mExecutor,
+                mAppRouterPlaceHolderCallback,
+                new RouteDiscoveryPreference.Builder(List.of(FEATURE_SAMPLE), true).build());
+        mRouteCallbacks.add(mAppRouterPlaceHolderCallback);
+        Map<String, MediaRoute2Info> routes = waitAndGetRoutes(FEATURE_SAMPLE);
+
+        assertThat(routes).isNotEmpty();
+        for (MediaRoute2Info route : systemRouter.getRoutes()) {
+            assertThat(route.isSystemRoute()).isTrue();
+            assertThat(route.getFeatures()).doesNotContain(FEATURE_SAMPLE);
+        }
     }
 
     @Test

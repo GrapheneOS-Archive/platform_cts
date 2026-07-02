@@ -108,25 +108,7 @@ public class PrivilegedMediaRoutingTestsUtils {
      * Requests a scan and waits for the {@link PrivilegedRouteProviderService} to be active.
      *
      * @param context The context to use.
-     * @param registerDiscoveryPreference Whether to register discovery preferences on the local
-     *     router.
-     * @return The scan state.
-     */
-    public static ScanState requestScanAndWaitForService(
-            Context context,
-            boolean registerDiscoveryPreference) {
-        return requestScanAndWaitForService(
-                context,
-                registerDiscoveryPreference,
-                Set.of(
-                        MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION,
-                        MediaRoute2Info.ROUTING_TYPE_DISPLAY_MIRRORING));
-    }
-
-    /**
-     * Requests a scan and waits for the {@link PrivilegedRouteProviderService} to be active.
-     *
-     * @param context The context to use.
+     * @param proxyRouter The MediaRouter2 instance to request the scan.
      * @param registerDiscoveryPreference Whether to register discovery preferences on the local
      *     router.
      * @param routingTypes The routing types to request for scanning.
@@ -134,6 +116,7 @@ public class PrivilegedMediaRoutingTestsUtils {
      */
     public static ScanState requestScanAndWaitForService(
             Context context,
+            MediaRouter2 proxyRouter,
             boolean registerDiscoveryPreference,
             Set<Integer> routingTypes) {
         MediaRouter2 localRouter = null;
@@ -154,8 +137,6 @@ public class PrivilegedMediaRoutingTestsUtils {
                             .setRoutingTypes(routingTypes)
                             .build());
         }
-        MediaRouter2 proxyRouter = MediaRouter2.getInstance(context, context.getPackageName());
-        Objects.requireNonNull(proxyRouter, "Failed to get proxy MediaRouter2 instance");
         MediaRouter2.ScanToken scanToken =
                 proxyRouter.requestScan(
                         new MediaRouter2.ScanRequest.Builder()
