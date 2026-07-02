@@ -80,7 +80,8 @@ data class AbsInfo(
  * @property id A unique identifier for the device.
  * @property name The name of the device.
  * @property vid The vendor ID of the device manufacturer.
- * @property pid The product ID of the device.
+ * @property pid The product ID of the device. Strongly consider adding the value you use to
+ *           [VirtualInputDevicePids] or using an existing one from that file.
  * @property bus The bus type the device is connected to (e.g., "usb", "bluetooth").
  * @property port The specific port on the bus (e.g., "usb:1", "bluetooth:hci0:1").
  * @property configuration A list of [ConfigurationItem] objects specifying how to configure the

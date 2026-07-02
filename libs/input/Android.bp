@@ -33,3 +33,13 @@ java_library_static {
         "com.android.input.flags-aconfig-java",
     ],
 }
+
+java_library_host {
+    name: "cts-input-lib-constants",
+    srcs: [
+        "src/com/android/cts/input/VirtualInputDevicePids.kt",
+    ],
+    kotlincflags: [
+        "-Werror",
+    ],
+}

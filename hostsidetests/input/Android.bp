@@ -51,6 +51,7 @@ java_test_host {
         "com.android.hardware.input-aconfig-java",
         "CompatChangeGatingTestBase",
         "cts-host-utils",
+        "cts-input-lib-constants",
         "cts-statsd-atom-host-test-utils",
         "flag-junit-host",
         "hamcrest-library",

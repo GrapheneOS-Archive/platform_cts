@@ -53,7 +53,7 @@ private fun createMouseRegisterCommand(): UinputRegisterCommand {
         id = 1,
         name = "Test Mouse (USB)",
         vid = 0x18d1,
-        pid = 0xabcd,
+        pid = VirtualInputDevicePids.MOUSE,
         bus = "usb",
         port = "usb:1",
         configuration = configurationItems,
