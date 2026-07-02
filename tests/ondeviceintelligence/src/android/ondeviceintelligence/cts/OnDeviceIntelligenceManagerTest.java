@@ -18,6 +18,7 @@ package android.ondeviceintelligence.cts;
 
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_25Q4;
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q2;
+import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q4;
 import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_INTENT_CLASSIFICATION;
 import static android.content.Context.RECEIVER_EXPORTED;
 import static android.ondeviceintelligence.cts.CtsIsolatedInferenceService.constructException;
@@ -46,6 +47,7 @@ import android.app.ondeviceintelligence.InferenceInfo;
 import android.app.ondeviceintelligence.ModelDownloadCallback;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceManager;
+import android.app.ondeviceintelligence.GatewaySession;
 import android.app.ondeviceintelligence.Part;
 import android.app.ondeviceintelligence.ProcessingCallback;
 import android.app.ondeviceintelligence.ProcessingSignal;
@@ -72,6 +74,8 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.IBinder;
 import android.os.OutcomeReceiver;
+import android.os.Parcel;
+import android.os.RemoteException;
 import android.os.PersistableBundle;
 import android.os.Process;
 import android.os.UserHandle;
@@ -81,6 +85,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
 import android.provider.Settings;
+import android.service.ondeviceintelligence.OnDeviceIntelligenceGatewayService;
 import android.service.ondeviceintelligence.OnDeviceIntelligenceService;
 import android.service.ondeviceintelligence.OnDeviceSandboxedInferenceService.LifecycleListener;
 import android.text.TextUtils;
@@ -121,7 +126,7 @@ import java.util.function.Consumer;
  */
 @RunWith(AndroidJUnit4.class)
 @AppModeFull(reason = "PM will not recognize OnDeviceIntelligenceManagerService in instantMode.")
-public class OnDeviceIntelligenceManagerTest {
+public class OnDeviceIntelligenceManagerTest extends BaseOnDeviceIntelligenceTest {
     public static final String TEST_FILE_NAME = "test_file.txt";
     public static final String TEST_KEY = "test_key";
     public static final String TEST_CONTENT = "test_content";
@@ -140,21 +145,12 @@ public class OnDeviceIntelligenceManagerTest {
 
 
     private static final String TAG = OnDeviceIntelligenceManagerTest.class.getSimpleName();
-    public static final String CTS_PACKAGE_NAME =
-            android.ondeviceintelligence.cts.CtsIntelligenceService.class.getPackageName();
-    public static final String CTS_INTELLIGENCE_SERVICE_NAME =
-            CTS_PACKAGE_NAME + "/"
-                    + android.ondeviceintelligence.cts.CtsIntelligenceService.class.getCanonicalName();
-    public static final String CTS_INFERENCE_SERVICE_NAME =
-            CTS_PACKAGE_NAME + "/"
-                    + android.ondeviceintelligence.cts.CtsIsolatedInferenceService.class.getCanonicalName();
     public static final String CTS_DEFAULT_INTELLIGENCE_SERVICE_NAME =
             CTS_PACKAGE_NAME + "/"
                     + android.ondeviceintelligence.cts.CtsDefaultIntelligenceService.class.getCanonicalName();
     public static final String CTS_DEFAULT_INFERENCE_SERVICE_NAME =
             CTS_PACKAGE_NAME + "/"
                     + android.ondeviceintelligence.cts.CtsDefaultInferenceService.class.getCanonicalName();
-    private static final int TEMPORARY_SERVICE_DURATION = 20000;
     public static final String NAMESPACE_ON_DEVICE_INTELLIGENCE = "ondeviceintelligence";
     public static final String KEY_SERVICE_ENABLED = "service_enabled";
 
@@ -172,15 +168,8 @@ public class OnDeviceIntelligenceManagerTest {
     public static final int REQUEST_TYPE_TRIGGER_MODEL_LOAD = 1011;
     public static final int REQUEST_TYPE_TRIGGER_MODEL_UNLOAD = 1012;
 
-    private static final Executor EXECUTOR = Executors.newSingleThreadExecutor();
     private static final String MODEL_LOADED_BROADCAST_ACTION =
             "android.service.ondeviceintelligence.MODEL_LOADED";
-
-    private Context mContext;
-    public OnDeviceIntelligenceManager mOnDeviceIntelligenceManager;
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
     private final ProcessingCallback mNoOpProcessingCallback = new ProcessingCallback() {
         @Override
         public void onResult(@NonNull Bundle result) {
@@ -201,17 +190,10 @@ public class OnDeviceIntelligenceManagerTest {
 
 
     @Before
+    @Override
     public void setUp() throws Exception {
-        mContext = getInstrumentation().getContext();
-        mOnDeviceIntelligenceManager = mContext.getSystemService(OnDeviceIntelligenceManager.class);
-        clearTestableOnDeviceIntelligenceService();
+        super.setUp();
         setTestableDeviceConfigNamespace(TEST_OD_NAMESPACE);
-        bindToTestableOnDeviceIntelligenceServices();
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
     }
 
     @Test
@@ -2435,15 +2417,7 @@ public class OnDeviceIntelligenceManagerTest {
         assertThat(latch.await(5, SECONDS)).isTrue();
     }
 
-    public static void clearTestableOnDeviceIntelligenceService() {
-        runShellCommand("cmd on_device_intelligence set-temporary-services");
-    }
 
-    public void bindToTestableOnDeviceIntelligenceServices() {
-        setTestableOnDeviceIntelligenceServiceNames(
-                new String[]{CTS_INTELLIGENCE_SERVICE_NAME, CTS_INFERENCE_SERVICE_NAME});
-        assertThat(CTS_INFERENCE_SERVICE_NAME).contains(getOnDeviceIntelligencePackageName());
-    }
 
     private void updateSecureSettings() {
         Settings.Secure.putLong(mContext.getContentResolver(),
@@ -2459,29 +2433,7 @@ public class OnDeviceIntelligenceManagerTest {
                 Settings.Secure.ON_DEVICE_INTELLIGENCE_IDLE_TIMEOUT_MS, HOURS.toMillis(1));
     }
 
-    private String getOnDeviceIntelligencePackageName() {
-        return mOnDeviceIntelligenceManager.getRemoteServicePackageName();
-    }
 
-    private boolean isServiceOverlayConfigured() {
-        String sanboxedServiceComponentName = mContext.getResources()
-                .getString(
-                        mContext.getResources()
-                                .getIdentifier(
-                                        "config_defaultOnDeviceSandboxedInferenceService",
-                                        "string",
-                                        "android"));
-        String intelligenceServiceComponentName = mContext.getResources()
-                .getString(
-                        mContext.getResources()
-                                .getIdentifier(
-                                        "config_defaultOnDeviceIntelligenceService",
-                                        "string",
-                                        "android"));
-
-        return !TextUtils.isEmpty(sanboxedServiceComponentName) || !TextUtils.isEmpty(
-                intelligenceServiceComponentName);
-    }
 
     private static boolean isSystemUser() {
         return Process.myUserHandle().equals(UserHandle.SYSTEM);
@@ -2490,21 +2442,17 @@ public class OnDeviceIntelligenceManagerTest {
     public static void setTestableBroadcastKeys(String[] broadcastKeys, String packageName) {
         runShellCommand(
                 "cmd on_device_intelligence set-model-broadcasts %s %s %s %d",
-                broadcastKeys[0], broadcastKeys[1], packageName, TEMPORARY_SERVICE_DURATION);
+                broadcastKeys[0], broadcastKeys[1], packageName, TEMPORARY_SERVICE_DURATION_MS);
     }
 
 
     public static void setTestableDeviceConfigNamespace(String configNamespace) {
         runShellCommand(
                 "cmd on_device_intelligence set-deviceconfig-namespace %s %d", configNamespace,
-                TEMPORARY_SERVICE_DURATION);
+                TEMPORARY_SERVICE_DURATION_MS);
     }
 
-    public static void setTestableOnDeviceIntelligenceServiceNames(String[] serviceNames) {
-        runShellCommand(
-                "cmd on_device_intelligence set-temporary-services %s %s %d",
-                serviceNames[0], serviceNames[1], TEMPORARY_SERVICE_DURATION);
-    }
+
 
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.METHOD)
