@@ -61,7 +61,18 @@ public class SteadyTimestampCodec implements AutoCloseable {
     private final AtomicReference<MediaCodec> mEncoderRef;
 
     private final AtomicReference<Boolean> mCodecRunning = new AtomicReference<>(false);
-    private final LinkedBlockingDeque<byte[]> mBufferQueue = new LinkedBlockingDeque<>();
+    private static class BufferData {
+        final byte[] data;
+        final MediaCodec.BufferInfo info;
+        BufferData(byte[] data, MediaCodec.BufferInfo bufferInfo) {
+            this.data = data;
+            this.info = new MediaCodec.BufferInfo();
+            // Offset is 0 because we copied only the valid data segment.
+            this.info.set(0, bufferInfo.size, bufferInfo.presentationTimeUs, bufferInfo.flags);
+        }
+    }
+
+    private final LinkedBlockingDeque<BufferData> mBufferQueue = new LinkedBlockingDeque<>();
     private final int mWidth;
     private final int mHeight;
     private final int mFps;
@@ -181,7 +192,7 @@ public class SteadyTimestampCodec implements AutoCloseable {
                 assertThat(outputBuffer).isNotNull();
                 byte[] bytes = new byte[outputBuffer.remaining()];
                 outputBuffer.get(bytes);
-                mBufferQueue.offer(bytes);
+                mBufferQueue.offer(new BufferData(bytes, bufferInfo));
                 mediaCodec.releaseOutputBuffer(i, false);
             }
         };
@@ -259,18 +270,22 @@ public class SteadyTimestampCodec implements AutoCloseable {
                             return;
                         }
                         try {
-                            byte[] bytes = mBufferQueue.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+                            BufferData bufferData = mBufferQueue.poll(
+                                    TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
                             if (!mCodecRunning.get()) {
                                 return;
                             }
-                            if (bytes == null) {
+                            if (bufferData == null) {
                                 Log.w(TAG, "Decoder: onInputBufferAvailable() no data queued");
                                 return;
                             }
                             ByteBuffer inputBuffer = mediaCodec.getInputBuffer(i);
                             assertThat(inputBuffer).isNotNull();
-                            inputBuffer.put(bytes);
-                            mediaCodec.queueInputBuffer(i, 0, bytes.length, 0, 0);
+                            inputBuffer.clear();
+                            inputBuffer.put(bufferData.data);
+                            mediaCodec.queueInputBuffer(
+                                    i, 0, bufferData.info.size,
+                                    bufferData.info.presentationTimeUs, bufferData.info.flags);
                         } catch (InterruptedException e) {
                             Log.e(
                                     TAG,
