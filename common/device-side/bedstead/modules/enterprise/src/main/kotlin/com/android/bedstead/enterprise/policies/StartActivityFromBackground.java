@@ -16,16 +16,17 @@
 
 package com.android.bedstead.enterprise.policies;
 
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 
-/**
- * Policy for background activity start exemptions
- */
-@EnterprisePolicy(dpc = {
-        APPLIED_BY_DEVICE_OWNER | APPLIED_BY_AFFILIATED_PROFILE_OWNER | APPLIES_TO_OWN_USER})
-public final class StartActivityFromBackground {
-}
+/** Policy for background activity start exemptions */
+@EnterprisePolicy(
+        dpc = {
+            APPLIED_BY_DEVICE_OWNER
+                    | APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
+                    | APPLIES_TO_OWN_USER
+        })
+public final class StartActivityFromBackground {}

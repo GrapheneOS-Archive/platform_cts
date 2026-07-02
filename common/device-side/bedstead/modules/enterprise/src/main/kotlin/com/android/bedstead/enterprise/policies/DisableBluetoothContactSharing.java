@@ -16,7 +16,7 @@
 
 package com.android.bedstead.enterprise.policies;
 
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 
@@ -25,13 +25,15 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 /**
  * Policy for bluetooth contact sharing.
  *
- * This is used by methods such as
- * {@code android.app.admin.DevicePolicyManager#setBluetoothContactSharingDisabled(ComponentName, boolean)},
- * {@code android.app.admin.DevicePolicyManager#getBluetoothContactSharingDisabled(UserHandle)}
+ * <p>This is used by methods such as {@code
+ * android.app.admin.DevicePolicyManager#setBluetoothContactSharingDisabled(ComponentName,
+ * boolean)}, {@code
+ * android.app.admin.DevicePolicyManager#getBluetoothContactSharingDisabled(UserHandle)}
  */
 @EnterprisePolicy(
-        dpc = {APPLIED_BY_PROFILE_OWNER
-                | APPLIED_BY_AFFILIATED_PROFILE_OWNER
-                | APPLIES_TO_OWN_USER})
-public final class DisableBluetoothContactSharing {
-}
+        dpc = {
+            APPLIED_BY_PROFILE_OWNER
+                    | APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
+                    | APPLIES_TO_OWN_USER
+        })
+public final class DisableBluetoothContactSharing {}
