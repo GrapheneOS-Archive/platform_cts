@@ -41,7 +41,6 @@ import com.android.cts.input.inputeventmatchers.withAxisValue
 import com.android.cts.input.inputeventmatchers.withKeyAction
 import com.android.cts.input.inputeventmatchers.withKeyCode
 import com.android.cts.input.inputeventmatchers.withMotionAction
-import com.android.hardware.input.Flags.FLAG_CONTROLLER_REMAPPING
 import com.android.input.flags.Flags.FLAG_DEVICE_ASSOCIATIONS
 import org.hamcrest.Matchers.allOf
 import org.junit.After
@@ -53,7 +52,7 @@ import org.junit.runner.RunWith
 
 @MediumTest
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(FLAG_DEVICE_ASSOCIATIONS, FLAG_CONTROLLER_REMAPPING)
+@RequiresFlagsEnabled(FLAG_DEVICE_ASSOCIATIONS)
 class ControllerButtonToAxisRemappingTest {
     @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
