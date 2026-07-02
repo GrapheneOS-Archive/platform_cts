@@ -48,5 +48,21 @@
                 <action android:name="android.computercontrol.testapp.action.REMOVE_REMOTE_CALLBACK" />
             </intent-filter>
         </receiver>
+        <activity
+            android:name=".app.DeviceAssociationActivity"
+            android:exported="true"
+            android:label="DeviceAssociationActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".app.DeviceAssociationService"
+            android:exported="true" />
+        <provider
+            android:name=".app.DeviceAssociationProvider"
+            android:authorities="android.computercontrol.testapp.provider"
+            android:exported="true" />
     </application>
 </manifest>
