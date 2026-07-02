@@ -2948,7 +2948,6 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
                 "android.view.accessibility.AccessibilityNodeInfo#getStructuredDataInfo",
                 "android.view.accessibility.AccessibilityNodeInfo#MathInfo",
             })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_MATH_API)
     public void testMathInfo() {
         AccessibilityNodeInfo.MathInfo mathInfo =
                 new AccessibilityNodeInfo.MathInfo(
@@ -3626,7 +3625,6 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
                 "android.view.accessibility.AccessibilityNodeInfo#getStructuredDataInfo",
                 "android.view.accessibility.AccessibilityNodeInfo.MathInfo#MathInfo",
             })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_MATH_API)
     @Test
     public void testMathInfo_clearing() throws Exception {
         final AccessibilityNodeInfo.MathInfo mathInfo =
