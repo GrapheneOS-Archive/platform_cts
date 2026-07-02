@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
@@ -34,7 +31,6 @@ import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.wavelib.DspBufferComplex;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
@@ -44,8 +40,11 @@ import com.android.cts.verifier.audio.wavelib.DspWindow;
 import com.android.cts.verifier.audio.wavelib.PipeShort;
 import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.FrequencyBand;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.FrequencyPath;
 
 /**
  * Tests Audio built in Microphone response using external speakers and USB reference microphone.
@@ -72,6 +71,9 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
     private static final int TEST_COUNT = 3;
     private int mCurrentTest = TEST_NONE;
     private boolean mTestsDone[] = new boolean[TEST_COUNT];
+    private Results mResultsBuiltIn;
+    private Results mResultsBase;
+    private Results mResultsUsbNoise;
 
     private static final int TEST_DURATION_DEFAULT = 2000;
     private static final int TEST_DURATION_NOISE = TEST_DURATION_DEFAULT;
@@ -92,6 +94,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
     Button mButtonPlayUsbNoise;
 
     TextView mGlobalResultText;
+    TextView mUsbStatusText;
 
     private boolean mIsRecording = false;
     private final Object mRecordingLock = new Object();
@@ -155,6 +158,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
         showWait(mProgressUsbNoise, false);
 
         mGlobalResultText = (TextView) findViewById(R.id.frequency_mic_test_global_result);
+        mUsbStatusText = (TextView) findViewById(R.id.audio_frequency_mic_usb_status);
 
         mSPlayer = new SoundPlayerObject();
         mSPlayer.setSoundWithResId(mContext, R.raw.stereo_mono_white_noise_48);
@@ -171,7 +175,6 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
         mWindow = new DspWindow(DspWindow.WINDOW_HANNING, mBlockSizeSamples, overlap);
 
         setPassFailButtonClickListeners();
-        getPassButton().setEnabled(false);
         setInfoResources(R.string.audio_frequency_mic_test,
                 R.string.frequency_mic_info, -1);
 
@@ -217,7 +220,33 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
                 30.0, -50.0,      /* start top,bottom value */
                 30.0, -50.0      /* stop top,bottom value */);
 
-        connectRefMicUI();
+        updateTestState();
+        if (mSupportsUsbMic) {
+            Log.i(TAG, "Device supports USB reference microphone.");
+            showSkipDialog(R.string.skip_reason_non_mandatory_test);
+        } else {
+            Log.i(TAG, "Device lacks support for USB reference microphone.");
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "USB Microphone");
+        }
+    }
+
+    @Override
+    protected void updateConnectStatus() {
+        if (!mSupportsUsbMic) {
+            enableTestUI(false);
+            mUsbStatusText.setText("");
+            return;
+        }
+
+        boolean hasUsbMic = getUsbMic() != null;
+
+        enableTestUI(hasUsbMic);
+
+        if (hasUsbMic) {
+            mUsbStatusText.setText(getString(R.string.audio_frequency_ref_mic_detected));
+        } else {
+            mUsbStatusText.setText(getString(R.string.audio_frequency_ref_mic_connect));
+        }
     }
 
     //
@@ -469,6 +498,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
             switch (msg.what) {
             case TEST_STARTED:
                 showWait(testId, true);
+                resetTestStatus();
                 break;
             case TEST_MESSAGE:
                     showMessage(testId, str);
@@ -556,6 +586,47 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
             }
             return true;
         }
+
+        public FrequencyPath toProto() {
+            var pathBuilder = FrequencyPath.newBuilder();
+            for (int b = 0; b < mBands; b++) {
+                pathBuilder.addBands(FrequencyBand.newBuilder()
+                        .setLevel((float) mAverageEnergyPerBand[b])
+                        .setPointsInBound(mInBoundPointsPerBand[b])
+                        .setPointsTotal(mPointsPerBand[b])
+                        .build());
+            }
+            if (mValuesLog != null) {
+                for (double val : mValuesLog) {
+                    pathBuilder.addMagnitudeSpectrumLog((float) val);
+                }
+            }
+            return pathBuilder.build();
+        }
+    }
+
+    private void updateTestState() {
+        if (!mSupportsUsbMic) {
+            markAsSkipped(SkipReason.USB_MIC_UNSUPPORTED);
+            return;
+        }
+
+        if (!hasRun()) {
+            resetTestStatus();
+        } else {
+            boolean pass =
+                    mResultsBuiltIn != null
+                            && mResultsBase != null
+                            && mResultsUsbNoise != null
+                            && mResultsBuiltIn.testAll()
+                            && mResultsBase.testAll()
+                            && mResultsUsbNoise.testAll();
+            if (pass) {
+                markAsPassed(null);
+            } else {
+                markAsFailedButNotMandated("The test is non-mandatory (for now)");
+            }
+        }
     }
 
     private void computeAllResults() {
@@ -575,6 +646,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
             sb.append("Please execute all tests for results\n");
         }
         mGlobalResultText.setText(sb.toString());
+        updateTestState();
     }
 
     private String computeResults() {
@@ -582,28 +654,24 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
 
         sb.append("\n");
 
-        Results resultsBuiltIn = new Results(getTestString(TEST_NOISE), TEST_NOISE);
-        if (computeResultsForVector(mFreqAverageNoise, resultsBuiltIn, false, bandSpecsArray)) {
-            sb.append(resultsBuiltIn.toString());
+        mResultsBuiltIn = new Results(getTestString(TEST_NOISE), TEST_NOISE);
+        if (computeResultsForVector(mFreqAverageNoise, mResultsBuiltIn, false, bandSpecsArray)) {
+            sb.append(mResultsBuiltIn.toString());
             sb.append("\n");
-            storeTestResults(resultsBuiltIn);
         }
 
-        Results resultsBase = new Results(getTestString(TEST_USB_BACKGROUND), TEST_USB_BACKGROUND);
-        if (computeResultsForVector(mFreqAverageUsbBackground, resultsBase, true,
+        mResultsBase = new Results(getTestString(TEST_USB_BACKGROUND), TEST_USB_BACKGROUND);
+        if (computeResultsForVector(mFreqAverageUsbBackground, mResultsBase, true,
                 baseBandSpecsArray)) {
-            sb.append(resultsBase.toString());
+            sb.append(mResultsBase.toString());
             sb.append("\n");
-            storeTestResults(resultsBase);
         }
 
-        Results resultsUsbNoise = new Results(getTestString(TEST_USB_NOISE), TEST_USB_NOISE);
-        if (computeResultsForVector(mFreqAverageUsbNoise, resultsUsbNoise, false,
+        mResultsUsbNoise = new Results(getTestString(TEST_USB_NOISE), TEST_USB_NOISE);
+        if (computeResultsForVector(mFreqAverageUsbNoise, mResultsUsbNoise, false,
                 bandSpecsArray)) {
-            sb.append(resultsUsbNoise.toString());
+            sb.append(mResultsUsbNoise.toString());
             sb.append("\n");
-            storeTestResults(resultsUsbNoise);
-            getPassButton().setEnabled(true);
         }
         return sb.toString();
     }
@@ -695,46 +763,42 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
     /**
      * Store test results in log
      */
-    private static final String SECTION_AUDIOFREQUENCYMIC =
-            "audio_frequency_mic";
-
-    private static final String KEY_BAND_SPECS = "band_specs";
-    private static final String KEY_BASE_BAND_SPECS = "base_band_specs";
+    @Override
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.AUDIO_FREQUENCY_MIC;
+    }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIOFREQUENCYMIC);
+    public boolean hasRun() {
+        boolean allDone = true;
+        for (int i = 0; i < TEST_COUNT; i++) {
+            allDone &= mTestsDone[i];
+        }
+        return allDone;
     }
 
-    private void storeTestResults(Results results) {
-        try {
-            CtsVerifierReportLog reportLog = getReportLog();
-            JSONArray bandsArray = new JSONArray();
-            JSONObject resultsObject = new JSONObject();
-            for (int b = 0; b < mBands; b++) {
-                JSONObject bandObject = new JSONObject();
-                bandObject.put(KEY_LEVEL, results.mAverageEnergyPerBand[b]);
-                bandObject.put(KEY_POINTS_IN_BOUND, results.mInBoundPointsPerBand[b]);
-                bandObject.put(KEY_POINTS_TOTAL, results.mPointsPerBand[b]);
-                bandsArray.put(bandObject);
-            }
-            resultsObject.put(KEY_BANDS, bandsArray);
-            resultsObject.put(KEY_MAGNITUDE_SPECTRUM_LOG, new JSONArray(results.mValuesLog));
-            reportLog.addValue(results.mLabel, resultsObject);
-        } catch (Exception e) {
-            Log.e(TAG, LOG_ERROR_STR, e);
-            appendResultsToScreen(results.mTestId, LOG_ERROR_STR);
+    @Override
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder =
+                CtsVerifierAudioTestCases.AudioFrequencyMic.newBuilder()
+                        .setUserReportedRefMic(mSupportsUsbMic);
+
+        if (mResultsBuiltIn != null) {
+            builder.setBuiltInNoise(mResultsBuiltIn.toProto());
+        }
+        if (mResultsBase != null) {
+            builder.setUsbBackground(mResultsBase.toProto());
+        }
+        if (mResultsUsbNoise != null) {
+            builder.setUsbNoise(mResultsUsbNoise.toProto());
         }
 
-        Log.v(TAG, "Results Recorded");
+        builder.addAllBandSpecs(bandSpecsToProto(bandSpecsArray));
+        builder.addAllBaseBandSpecs(bandSpecsToProto(baseBandSpecsArray));
+
+        recordBuilder.setAudioFrequencyMic(builder.build());
     }
 
-    @Override // PassFailButtons
-    public void recordTestResults() {
-        recordBandSpecs(KEY_BAND_SPECS, bandSpecsArray);
-        recordBandSpecs(KEY_BASE_BAND_SPECS, baseBandSpecsArray);
-        getReportLog().submit();
-    }
 
     private void startRecording(AudioDeviceInfo mic) {
         synchronized (mRecordingLock) {
@@ -922,5 +986,4 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
             }
         }
     }
-
 }

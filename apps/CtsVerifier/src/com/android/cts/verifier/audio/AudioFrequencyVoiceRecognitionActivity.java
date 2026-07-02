@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.AudioDeviceInfo;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -32,7 +29,6 @@ import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.wavelib.DspBufferComplex;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
@@ -41,8 +37,11 @@ import com.android.cts.verifier.audio.wavelib.DspFftServer;
 import com.android.cts.verifier.audio.wavelib.DspWindow;
 import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.FrequencyBand;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.FrequencyPath;
 
 /**
  * Tests Audio built in Microphone response for Voice Recognition audio source feature.
@@ -111,6 +110,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
     private Button mButtonPlayUsbNoise;
 
     private TextView mGlobalResultText;
+    private TextView mUsbStatusText;
 
     private short[] mAudioShortArray2;
 
@@ -261,6 +261,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
 
         setButtonPlayStatus(-1);
         mGlobalResultText = (TextView) findViewById(R.id.vr_test_global_result);
+        mUsbStatusText = (TextView) findViewById(R.id.audio_frequency_voice_recognition_usb_status);
 
         //Init FFT stuff
         mAudioShortArray2 = new short[BLOCK_SIZE_SAMPLES *2];
@@ -273,7 +274,6 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
         mWindow = new DspWindow(DspWindow.WINDOW_HANNING, BLOCK_SIZE_SAMPLES, overlap);
 
         setPassFailButtonClickListeners();
-        getPassButton().setEnabled(false);
         setInfoResources(R.string.audio_frequency_voice_recognition_test,
                 R.string.audio_frequency_voice_recognition_info, -1);
 
@@ -328,7 +328,33 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
         mResultsMic = new Results("mic_response", TEST_NOISE, BANDS_MIC);
         mResultsTone = new Results("tone_response", TEST_TONE, BANDS_TONE);
         mResultsBack = new Results("background_response", TEST_USB_BACKGROUND, BANDS_BACKGROUND);
-        connectRefMicUI();
+        updateTestState();
+        if (mSupportsUsbMic) {
+            Log.i(TAG, "Device supports USB reference microphone.");
+            showSkipDialog(R.string.skip_reason_non_mandatory_test);
+        } else {
+            Log.i(TAG, "Device lacks support for USB reference microphone.");
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "USB Microphone");
+        }
+    }
+
+    @Override
+    protected void updateConnectStatus() {
+        if (!mSupportsUsbMic) {
+            enableTestUI(false);
+            mUsbStatusText.setText("");
+            return;
+        }
+
+        boolean hasUsbMic = getUsbMic() != null;
+
+        enableTestUI(hasUsbMic);
+
+        if (hasUsbMic) {
+            mUsbStatusText.setText(getString(R.string.audio_frequency_ref_mic_detected));
+        } else {
+            mUsbStatusText.setText(getString(R.string.audio_frequency_ref_mic_connect));
+        }
     }
 
     //
@@ -496,6 +522,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
             sb.append("Please execute all tests for results\n");
         }
         mGlobalResultText.setText(sb.toString());
+        updateTestState();
     }
 
     private void processSpectrum(Results results, AudioBandSpecs[] bandsSpecs, int anchorBand) {
@@ -643,10 +670,6 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
         }
         sb.append("\n");
 
-        storeTestResults(mResultsTone);
-        storeTestResults(mResultsMic);
-        storeTestResults(mResultsBack);
-
         boolean allTestsPassed = false;
         if (mResultsMic.testAll() && mResultsTone.testAll() && toneTestSuccess &&
                 mResultsBack.testAll()) {
@@ -658,14 +681,6 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
             sb.append(strFailed);
         }
         sb.append("\n");
-
-        // NOTE: The requirements for this test are a SHOULD or STRONGLY RECOMMEND in the CDD
-        // Allow a pass even if not all tests pass.
-        boolean allTestsRun = true;
-        for (boolean done : mTestsDone) {
-            allTestsRun &= done;
-        }
-        getPassButton().setEnabled(allTestsRun);
         return sb.toString();
     }
 
@@ -811,6 +826,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
             switch (msg.what) {
                 case TEST_STARTED:
                     showWait(testId, true);
+                    resetTestStatus();
                     break;
                 case TEST_MESSAGE:
                     showMessage(testId, str);
@@ -895,6 +911,45 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
             }
             return true;
         }
+
+        public FrequencyPath toProto() {
+            var pathBuilder = FrequencyPath.newBuilder();
+            for (int b = 0; b < mBandCount; b++) {
+                pathBuilder.addBands(
+                        FrequencyBand.newBuilder()
+                                .setLevel((float) mAverageEnergyPerBand[b])
+                                .setPointsInBound(mInBoundPointsPerBand[b])
+                                .setPointsTotal(mPointsPerBand[b])
+                                .build());
+            }
+            if (mValuesLog != null) {
+                for (double val : mValuesLog) {
+                    pathBuilder.addMagnitudeSpectrumLog((float) val);
+                }
+            }
+            return pathBuilder.build();
+        }
+    }
+
+    private void updateTestState() {
+        if (!mSupportsUsbMic) {
+            markAsSkipped(SkipReason.USB_MIC_UNSUPPORTED);
+            return;
+        }
+
+        if (hasRun()) {
+            boolean pass =
+                    mResultsMic.testAll() && mResultsTone.testAll() && mResultsBack.testAll();
+            if (pass) {
+                markAsPassed(null);
+            } else {
+                // NOTE: The requirements for the test are a SHOULD or STRONGLY RECOMMEND in the CDD
+                // Allow a pass even if not all tests pass.
+                markAsFailedButNotMandated("The test is non-mandatory (for now)");
+            }
+        } else {
+            resetTestStatus();
+        }
     }
 
     //append results
@@ -921,50 +976,41 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
         }
     }
 
-    /**
-     * Store test results in log
-     */
-    private static final String SECTION_AUDIOFREQUENCYVOICERECOGNITION =
-            "audio_frequency_voice_recognition";
-
-    private static final String KEY_BAND_SPECS_TONE = "band_specs_tone";
-    private static final String KEY_BAND_SPECS_MIC = "band_specs_mic";
-    private static final String KEY_BAND_SPECS_BACK = "band_specs_back";
+    @Override
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.AUDIO_FREQUENCY_VOICE_RECOGNITION;
+    }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIOFREQUENCYVOICERECOGNITION);
+    public boolean hasRun() {
+        boolean allDone = true;
+        for (int i = 0; i < TEST_COUNT; i++) {
+            allDone &= mTestsDone[i];
+        }
+        return allDone;
     }
 
-    private void storeTestResults(Results results) {
-        try {
-            CtsVerifierReportLog reportLog = getReportLog();
-            JSONArray bandsArray = new JSONArray();
-            JSONObject resultsObject = new JSONObject();
-            for (int b = 0; b < results.mBandCount; b++) {
-                JSONObject bandObject = new JSONObject();
-                bandObject.put(KEY_LEVEL, results.mAverageEnergyPerBand[b]);
-                bandObject.put(KEY_POINTS_IN_BOUND, results.mInBoundPointsPerBand[b]);
-                bandObject.put(KEY_POINTS_TOTAL, results.mPointsPerBand[b]);
-                bandsArray.put(bandObject);
-            }
-            resultsObject.put(KEY_BANDS, bandsArray);
-            resultsObject.put(KEY_MAGNITUDE_SPECTRUM_LOG, new JSONArray(results.mValuesLog));
-            reportLog.addValue(results.mLabel, resultsObject);
-        } catch (Exception e) {
-            Log.e(TAG, LOG_ERROR_STR, e);
-            appendResultsToScreen(results.mTestId, LOG_ERROR_STR);
+    @Override
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder =
+                CtsVerifierAudioTestCases.AudioFrequencyVoiceRecognition.newBuilder()
+                        .setUserReportedRefMic(mSupportsUsbMic);
+
+        if (mResultsTone != null) {
+            builder.setToneResponse(mResultsTone.toProto());
+        }
+        if (mResultsMic != null) {
+            builder.setMicResponse(mResultsMic.toProto());
+        }
+        if (mResultsBack != null) {
+            builder.setBackgroundResponse(mResultsBack.toProto());
         }
 
-        Log.v(TAG, "Results Recorded");
-    }
+        builder.addAllBandSpecsTone(bandSpecsToProto(mBandSpecsTone));
+        builder.addAllBandSpecsMic(bandSpecsToProto(mBandSpecsMic));
+        builder.addAllBandSpecsBack(bandSpecsToProto(mBandSpecsBack));
 
-    @Override // PassFailButtons
-    public void recordTestResults() {
-        recordBandSpecs(KEY_BAND_SPECS_TONE, mBandSpecsTone);
-        recordBandSpecs(KEY_BAND_SPECS_MIC, mBandSpecsMic);
-        recordBandSpecs(KEY_BAND_SPECS_BACK, mBandSpecsBack);
-        getReportLog().submit();
+        recordBuilder.setAudioFrequencyVoiceRecognition(builder.build());
     }
 
     private void showToneRMS() {

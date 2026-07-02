@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
@@ -38,13 +35,13 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import com.android.compatibility.common.util.CddTest;
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.DisplayUtils;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
 import com.android.cts.verifier.audio.wavelib.DspBufferMath;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -144,7 +141,7 @@ public class AudioPlaybackParametersActivity
         enablePlayButtons(false);
 
         setPassFailButtonClickListeners();
-        getPassButton().setEnabled(false);
+        updateTestState();
 
         setInfoResources(R.string.audio_playback_params_test,
                 R.string.audio_playback_params_info, -1);
@@ -1123,35 +1120,38 @@ public class AudioPlaybackParametersActivity
         }
     }
 
-    private static final String SECTION_PLAYBACK_PARAMS = "playback_params_activity";
-    private static final String KEY_RESULT_CODE = "result_code";
-    private static final String KEY_CORRELATION = "correlation";
-    private static final String KEY_CORRELATION_OFFLOAD = "correlation_offload";
-
-    @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_PLAYBACK_PARAMS);
+    private void updateTestState() {
+        if (!hasRun()) {
+            resetTestStatus();
+            return;
+        }
+        boolean passed = mTestNonOffloadPassed && mTestOffloadPassed;
+        if (passed) {
+            markAsPassed(null);
+        } else {
+            markAsFailed(null);
+        }
     }
 
     @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
-        reportLog.addValue(
-                KEY_RESULT_CODE,
-                mResultCode,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_CORRELATION,
-                mCorrelation,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_CORRELATION_OFFLOAD,
-                mCorrelationOffload,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-        reportLog.submit();
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.PLAYBACK_PARAMS_ACTIVITY;
+    }
+
+    @Override
+    public boolean hasRun() {
+        return mResultCode != RESULT_CODE_NOT_RUN;
+    }
+
+    @Override
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder =
+                CtsVerifierAudioTestCases.PlaybackParamsActivity.newBuilder()
+                        .setResultCode(mResultCode)
+                        .setCorrelation((float) mCorrelation)
+                        .setCorrelationOffload((float) mCorrelationOffload);
+
+        recordBuilder.setPlaybackParamsActivity(builder.build());
     }
 
     private AudioTestRunner.AudioTestRunnerMessageHandler mMessageHandler =
@@ -1161,7 +1161,7 @@ public class AudioPlaybackParametersActivity
             super.testStarted(testId, str);
             Log.v(TAG, "Test Started! " + testId + " str:"+str);
             showView(mProgress, true);
-            getPassButton().setEnabled(false);
+            resetTestStatus();
             mResultText.setText("test in progress..");
         }
 
@@ -1178,9 +1178,7 @@ public class AudioPlaybackParametersActivity
             Log.v(TAG, "Test EndedOk. " + testId + " str:" + str);
             showView(mProgress, false);
             mResultText.setText("test completed. " + str);
-            if (mResultCode == RESULT_CODE_OK && mTestNonOffloadPassed && mTestOffloadPassed) {
-                getPassButton().setEnabled(true);
-            }
+            updateTestState();
             enableTestButtons(true);
             enablePlayButtons(true);
         }
@@ -1191,6 +1189,7 @@ public class AudioPlaybackParametersActivity
             Log.v(TAG, "Test EndedError. " + testId + " str:"+str);
             showView(mProgress, false);
             mResultText.setText("test failed. " + str);
+            updateTestState();
             enableTestButtons(true);
             enablePlayButtons(true);
         }

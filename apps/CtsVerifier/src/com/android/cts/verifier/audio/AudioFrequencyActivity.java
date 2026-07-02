@@ -24,16 +24,16 @@ import android.media.AudioManager;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
-import android.view.View.OnClickListener;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
+import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
 import com.android.cts.verifier.audio.wavelib.DspBufferComplex;
 import com.android.cts.verifier.audio.wavelib.DspWindow;
-import com.android.cts.verifier.PassFailButtons;
-import com.android.cts.verifier.R;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -41,13 +41,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
 /**
  * Audio Frequency Test base activity
  */
-public class AudioFrequencyActivity extends PassFailButtons.Activity {
+public abstract class AudioFrequencyActivity extends AudioTestBaseActivity {
     private static final String TAG = "AudioFrequencyActivity";
     private static final boolean DEBUG = true;
 
@@ -61,11 +58,7 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
     protected Map<Integer, List<AudioDeviceInfo>> mSinkDeviceInfos = new HashMap<>();
 
     public int mMaxLevel = 0;
-
-    //
-    // TODO - These should be refactored into a RefMicActivity class
-    // i.e. AudioFrequencyActivity <- RefMicActivity
-    private OnBtnClickListener mBtnClickListener = new OnBtnClickListener();
+    protected boolean mSupportsUsbMic = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,6 +69,9 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
         mAudioManager = (AudioManager)getSystemService(AUDIO_SERVICE);
         mConnectListener = new ConnectListener();
         scanPeripheralList(mAudioManager.getDevices(AudioManager.GET_DEVICES_ALL));
+
+        mSupportsUsbMic =
+                AudioDeviceUtils.supportsUsbMic(this) == AudioDeviceUtils.SUPPORTSDEVICE_YES;
     }
 
     @Override
@@ -85,102 +81,41 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        updateConnectStatus();
+    }
+
+    @Override
     public void onStop() {
         mAudioManager.unregisterAudioDeviceCallback(mConnectListener);
         super.onStop();
     }
 
-    //
-    // Common UI Handling
-    protected void connectRefMicUI() {
-        findViewById(R.id.refmic_tests_yes_btn).setOnClickListener(mBtnClickListener);
-        findViewById(R.id.refmic_tests_no_btn).setOnClickListener(mBtnClickListener);
-        findViewById(R.id.refmic_test_info_btn).setOnClickListener(mBtnClickListener);
-
-        enableTestUI(false);
-    }
-
-    private void showRefMicInfoDialog() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.ref_mic_dlg_caption)
-                .setMessage(R.string.ref_mic_dlg_text)
-                .setPositiveButton(R.string.audio_general_ok, null)
-                .show();
-    }
-
-    private class OnBtnClickListener implements OnClickListener {
-        @Override
-        public void onClick(View v) {
-            int id = v.getId();
-            if (id == R.id.refmic_tests_yes_btn) {
-                recordRefMicStatus(true);
-                enableTestUI(true);
-                // disable test button so that they will now run the test(s)
-                getPassButton().setEnabled(false);
-            } else if (id == R.id.refmic_tests_no_btn) {
-                recordRefMicStatus(false);
-                enableTestUI(false);
-                // Allow the user to "pass" the test.
-                getPassButton().setEnabled(true);
-            } else if (id == R.id.refmic_test_info_btn) {
-                showRefMicInfoDialog();
-            }
-        }
-    }
-
-    private static final String KEY_USER_REPORTED_REF_MIC = "user_reported_ref_mic";
-    private static final String KEY_USER_REPORTED_HEADSET_PORT = "user_reported_headset_port";
-    protected static final String KEY_LEVEL = "level";
-    protected static final String KEY_POINTS_IN_BOUND = "points_in_bound";
-    protected static final String KEY_POINTS_TOTAL = "points_total";
-    protected static final String KEY_MAGNITUDE_SPECTRUM_LOG = "magnitude_spectrum_log";
-    protected static final String KEY_BANDS = "bands";
-    private static final String KEY_FREQ_START = "freq_start";
-    private static final String KEY_FREQ_STOP = "freq_stop";
-    private static final String KEY_RIPPLE_START_TOP = "ripple_start_top";
-    private static final String KEY_RIPPLE_START_BOTTOM = "ripple_start_bottom";
-    private static final String KEY_RIPPLE_STOP_TOP = "ripple_stop_top";
-    private static final String KEY_RIPPLE_STOP_BOTTOM = "ripple_stop_bottom";
-    private static final String KEY_OFFSET = "offset";
-
     protected static final String LOG_ERROR_STR = "Could not log metric.";
     private static final double SINE_CREST_FACTOR = Math.sqrt(2.0);
     private static final double WHITE_NOISE_CREST_FACTOR = 4.0;
 
-    private void recordRefMicStatus(boolean has) {
-        getReportLog().addValue(
-                KEY_USER_REPORTED_REF_MIC,
-                has,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-    }
-
-    protected void recordHeadsetPortFound(boolean found) {
-        getReportLog().addValue(
-                KEY_USER_REPORTED_HEADSET_PORT,
-                found,
-                ResultType.NEUTRAL,
-                ResultUnit.NONE);
-    }
-
-    protected void recordBandSpecs(String label, AudioBandSpecs[] bandSpecs) {
-        try {
-            JSONArray bandsArray = new JSONArray();
-            for (int b = 0; b < bandSpecs.length; b++) {
-                JSONObject bandObject = new JSONObject();
-                bandObject.put(KEY_FREQ_START, bandSpecs[b].mFreqStart);
-                bandObject.put(KEY_FREQ_STOP, bandSpecs[b].mFreqStop);
-                bandObject.put(KEY_RIPPLE_START_TOP, bandSpecs[b].mRippleStartTop);
-                bandObject.put(KEY_RIPPLE_START_BOTTOM, bandSpecs[b].mRippleStartBottom);
-                bandObject.put(KEY_RIPPLE_STOP_TOP, bandSpecs[b].mRippleStopTop);
-                bandObject.put(KEY_RIPPLE_STOP_BOTTOM, bandSpecs[b].mRippleStopBottom);
-                bandObject.put(KEY_OFFSET, bandSpecs[b].mOffset);
-                bandsArray.put(bandObject);
+    protected List<CtsVerifierAudioTestCases.AudioBandSpecs> bandSpecsToProto(
+            AudioBandSpecs[] specs) {
+        List<CtsVerifierAudioTestCases.AudioBandSpecs> list = new ArrayList<>();
+        if (specs != null) {
+            for (AudioBandSpecs spec : specs) {
+                if (spec != null) {
+                    list.add(
+                            CtsVerifierAudioTestCases.AudioBandSpecs.newBuilder()
+                                    .setFreqStart((int) spec.mFreqStart)
+                                    .setFreqStop((int) spec.mFreqStop)
+                                    .setRippleStartTop((int) spec.mRippleStartTop)
+                                    .setRippleStartBottom((int) spec.mRippleStartBottom)
+                                    .setRippleStopTop((int) spec.mRippleStopTop)
+                                    .setRippleStopBottom((int) spec.mRippleStopBottom)
+                                    .setOffset((float) spec.mOffset)
+                                    .build());
+                }
             }
-            getReportLog().addValues(label, bandsArray);
-        } catch (Exception e) {
-            Log.e(TAG, LOG_ERROR_STR, e);
         }
+        return list;
     }
 
     //
@@ -190,15 +125,6 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
 
     }
 
-    @Override
-    public boolean requiresReportLog() {
-        return true;
-    }
-
-    @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
-    }
 
     void enableLayout(int layoutId, boolean enable) {
         ViewGroup group = (ViewGroup)findViewById(layoutId);
@@ -380,6 +306,7 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
             // Log.i(TAG, "onAudioDevicesAdded() num:" + addedDevices.length);
 
             scanPeripheralList(mAudioManager.getDevices(AudioManager.GET_DEVICES_ALL));
+            updateConnectStatus();
         }
 
         @Override
@@ -387,8 +314,9 @@ public class AudioFrequencyActivity extends PassFailButtons.Activity {
             // Log.i(TAG, "onAudioDevicesRemoved() num:" + removedDevices.length);
 
             scanPeripheralList(mAudioManager.getDevices(AudioManager.GET_DEVICES_ALL));
+            updateConnectStatus();
         }
     }
 
-//    abstract public void updateConnectStatus();
+    protected void updateConnectStatus() {}
 }
