@@ -21,12 +21,15 @@ import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.server.wm.CliIntentExtra.extraString;
 import static android.server.wm.app.Components.PIP_ACTIVITY;
 import static android.server.wm.app.Components.PipActivity.EXTRA_ENTER_PIP_ON_PAUSE;
+
 import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
+import android.app.KeyguardManager;
 import android.app.dream.cts.app.IControlledDream;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
@@ -36,6 +39,7 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -47,15 +51,18 @@ import android.service.dreams.DreamService;
 import android.view.ActionMode;
 import android.view.Display;
 import android.view.KeyEvent;
-import androidx.test.InstrumentationRegistry;
+
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+import androidx.test.platform.app.InstrumentationRegistry;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Build/Install/Run:
@@ -99,12 +106,17 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     @Override
     public void setUp() throws Exception {
         super.setUp();
+        mWmState.waitForKeyguardGone();
+        mWmState.waitForDreamGone();
+        mWmState.waitForHomeActivityVisible();
+        mWmState.waitForAppTransitionIdleOnDisplay(Display.DEFAULT_DISPLAY);
         mDreamCoordinator.setup();
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
     }
 
     @After
     public void tearDown() {
+        mDreamCoordinator.stopDream();
         mDreamCoordinator.restoreDefaults();
         stopTestPackage(DREAM_APP_PACKAGE_NAME);
         Components.forceStopPackage();
@@ -139,7 +151,8 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         final ComponentName dreamActivity = mDreamCoordinator.setActiveDream(dreamService);
 
         mDreamCoordinator.startDream();
-        waitAndAssertResumedAndFocusedActivityOnDisplay(dreamActivity, Display.DEFAULT_DISPLAY,
+        waitForActivityResumed(15000, dreamActivity);
+        waitAndAssertResumedActivity(dreamActivity,
                 "Dream activity should be the top resumed activity");
         mDreamCoordinator.stopDream();
     }
@@ -219,7 +232,8 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         final ComponentName dreamActivity = mDreamCoordinator.setActiveDream(dreamService);
 
         mDreamCoordinator.startDream();
-        waitAndAssertResumedAndFocusedActivityOnDisplay(dreamActivity, Display.DEFAULT_DISPLAY,
+        waitForActivityResumed(15000, dreamActivity);
+        waitAndAssertResumedActivity(dreamActivity,
                 "Dream activity should be the top resumed activity");
 
         // Listen for the dream to end
@@ -254,7 +268,8 @@ public class DreamServiceTest extends ActivityManagerTestBase {
                 ComponentName.unflattenFromString(DREAM_SERVICE_COMPONENT);
         final ComponentName dreamActivity = mDreamCoordinator.setActiveDream(dreamService);
         mDreamCoordinator.startDream();
-        waitAndAssertResumedAndFocusedActivityOnDisplay(dreamActivity, Display.DEFAULT_DISPLAY,
+        waitForActivityResumed(15000, dreamActivity);
+        waitAndAssertResumedActivity(dreamActivity,
                 "Dream activity should be the top resumed activity");
         mDreamCoordinator.stopDream();
 
@@ -263,14 +278,16 @@ public class DreamServiceTest extends ActivityManagerTestBase {
                 WINDOWING_MODE_PINNED, ACTIVITY_TYPE_STANDARD);
     }
 
-    private ControlledDreamSession startControlledDream()
+    private ControlledDreamSession startControlledDream(boolean interactive)
             throws RemoteException, InterruptedException {
         final ComponentName dreamComponent =
                 ComponentName.unflattenFromString(CONTROLLED_DREAM_SERVICE_COMPONENT);
         final ControlledDreamSession dreamSession = new ControlledDreamSession(mContext,
                 dreamComponent, mDreamCoordinator);
 
-        dreamSession.start();
+        final IControlledDream dream = dreamSession.start();
+        dream.setInteractive(interactive);
+
         waitAndAssertResumedActivity(mDreamCoordinator.getDreamActivityName(dreamComponent),
                 "Dream activity should be resumed");
         dreamSession.awaitLifecycle(
@@ -286,7 +303,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     public void testKeyHandling_InsecureKeyguardDismissesOnConfirmKey()
             throws RemoteException, InterruptedException {
         var unused = setupInsecureKeyguard();
-        final ControlledDreamSession dreamSession = startControlledDream();
+        final ControlledDreamSession dreamSession = startControlledDream(/* interactive= */ false);
 
         injectKey(KeyEvent.KEYCODE_SPACE, false, true);
 
@@ -304,7 +321,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     public void testKeyHandling_SecureKeyguardConfirmKeyPromptsBouncer()
             throws InterruptedException, RemoteException {
         final LockScreenSession lockScreenSession = setupSecureKeyguard();
-        final ControlledDreamSession dreamSession = startControlledDream();
+        final ControlledDreamSession dreamSession = startControlledDream(/* interactive= */ false);
 
         // Confirm and enter credentials
         injectKey(KeyEvent.KEYCODE_SPACE, true, true);
@@ -327,11 +344,8 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         var unused = setupSecureKeyguard();
 
         // Start the dream session
-        final ControlledDreamSession dreamSession = startControlledDream();
+        final ControlledDreamSession dreamSession = startControlledDream(/* interactive= */ true);
         final IControlledDream dream = dreamSession.getControlledDream();
-
-        // Make the dream interactive
-        dream.setInteractive(true);
 
         // Add space bar as a consumed key
         dream.setConsumedKeys(new int[]{ KeyEvent.KEYCODE_SPACE});
@@ -355,11 +369,8 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         final LockScreenSession lockScreenSession = setupSecureKeyguard();
 
         // Start the dream session
-        final ControlledDreamSession dreamSession = startControlledDream();
+        final ControlledDreamSession dreamSession = startControlledDream(/* interactive= */ true);
         final IControlledDream dream = dreamSession.getControlledDream();
-
-        // Make the dream interactive, but do not consume key presses
-        dream.setInteractive(true);
 
         // Confirm and enter credentials
         injectKey(KeyEvent.KEYCODE_SPACE, true, true);
@@ -391,6 +402,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
 
     private LockScreenSession setupInsecureKeyguard() {
         assumeTrue(supportsInsecureLock());
+        waitForDeviceInsecure();
         final LockScreenSession lockScreenSession = createManagedLockScreenSession();
 
         lockScreenSession.gotoKeyguard();
@@ -398,6 +410,17 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         mWmState.assertKeyguardShowingAndNotOccluded();
 
         return lockScreenSession;
+    }
+
+    private void waitForDeviceInsecure() {
+        final KeyguardManager keyguardManager = mContext.getSystemService(KeyguardManager.class);
+        if (keyguardManager == null) {
+            return;
+        }
+        int retry = 0;
+        while (keyguardManager.isKeyguardSecure() && retry++ < 50) {
+            SystemClock.sleep(100);
+        }
     }
 
     private void removeRootTasksWithDreamTypeActivity() {

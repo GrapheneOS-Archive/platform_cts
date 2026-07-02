@@ -76,6 +76,10 @@ public class DreamOverlayTest extends ActivityManagerTestBase {
 
     @Before
     public void setup() {
+        mWmState.waitForKeyguardGone();
+        mWmState.waitForDreamGone();
+        mWmState.waitForHomeActivityVisible();
+        mWmState.waitForAppTransitionIdleOnDisplay(Display.DEFAULT_DISPLAY);
         mDreamCoordinator.setup();
         mDreamCoordinator.setDreamOverlay(ComponentName.unflattenFromString(
                 DREAM_OVERLAY_SERVICE_COMPONENT));
