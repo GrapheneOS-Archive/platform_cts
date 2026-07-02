@@ -1155,8 +1155,15 @@ public class TestHelper {
             mConnectivityManager.registerNetworkCallback(builder.build(), testNetworkCallback);
             // Wait for connection to complete & ensure we are connected to some network capable
             // of providing internet access.
-            assertThat(testNetworkCallback.waitForAnyCallback(DURATION_NETWORK_CONNECTION_MILLIS))
-                    .isTrue();
+            boolean isConnected = false;
+            for (int i = 0; i < (DURATION_NETWORK_CONNECTION_MILLIS / DURATION_MILLIS); i++) {
+                ShellIdentityUtils.invokeWithShellPermissions(() -> mWifiManager.startScan());
+                if (testNetworkCallback.waitForAnyCallback(DURATION_MILLIS)) {
+                    isConnected = true;
+                    break;
+                }
+            }
+            assertThat(isConnected).isTrue();
             assertThat(testNetworkCallback.onAvailableCalled).isTrue();
         } finally {
             mConnectivityManager.unregisterNetworkCallback(testNetworkCallback);
