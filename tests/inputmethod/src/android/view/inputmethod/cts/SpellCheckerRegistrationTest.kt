@@ -126,7 +126,7 @@ class SpellCheckerRegistrationTest {
         componentName: ComponentName,
         shouldLoad: Boolean
     ) {
-        val tsm = context.getSystemService(TextServicesManager::class.java)!!
+        val tsm = context.getSystemService(TextServicesManager::class.java)
         Assume.assumeNotNull(tsm)
 
         try {
