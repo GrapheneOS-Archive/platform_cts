@@ -19,6 +19,7 @@ package com.android.cts.verifier.audio;
 import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
+import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.os.Bundle;
 import android.view.View;
@@ -73,6 +74,12 @@ public class AudioDataPathsUSBInterfaceActivity extends AudioDataPathsBaseActivi
                 SparseChannelAudioSourceProvider.CHANNELMASK_LEFT);
         AudioSourceProvider rightSineSourceProvider = new SparseChannelAudioSourceProvider(
                 SparseChannelAudioSourceProvider.CHANNELMASK_RIGHT);
+        // Set SPATIALIZATION_BEHAVIOR_NEVER to disable the virtualizer on the test path and
+        // allow a clean measurement for cross talk tests.
+        final AudioAttributes neverSpatializeAttributes =
+                new AudioAttributes.Builder()
+                        .setSpatializationBehavior(AudioAttributes.SPATIALIZATION_BEHAVIOR_NEVER)
+                        .build();
 
         AudioSinkProvider analysisSinkProvider =
                 new AppCallbackAudioSinkProvider(mAnalysisCallbackHandler);
@@ -102,6 +109,7 @@ public class AudioDataPathsUSBInterfaceActivity extends AudioDataPathsBaseActivi
                 AudioDeviceInfo.TYPE_USB_DEVICE, 48000, 2,
                 AudioDeviceInfo.TYPE_USB_DEVICE, 48000, 2);
         testModule.setSources(leftSineSourceProvider, analysisSinkProvider);
+        testModule.setOutputAudioAttributes(neverSpatializeAttributes);
         testModule.setDescription("Dev:2:L Dev:2 [Cross Talk]");
         testModule.setAnalysisChannel(1);
         testModule.setAnalysisType(TestModule.TYPE_SIGNAL_ABSENCE);
@@ -111,6 +119,7 @@ public class AudioDataPathsUSBInterfaceActivity extends AudioDataPathsBaseActivi
                 AudioDeviceInfo.TYPE_USB_DEVICE, 48000, 2,
                 AudioDeviceInfo.TYPE_USB_DEVICE, 48000, 2);
         testModule.setSources(rightSineSourceProvider, analysisSinkProvider);
+        testModule.setOutputAudioAttributes(neverSpatializeAttributes);
         testModule.setDescription("Dev:2:R Dev:2 [Cross Talk]");
         testModule.setAnalysisChannel(0);
         testModule.setAnalysisType(TestModule.TYPE_SIGNAL_ABSENCE);
