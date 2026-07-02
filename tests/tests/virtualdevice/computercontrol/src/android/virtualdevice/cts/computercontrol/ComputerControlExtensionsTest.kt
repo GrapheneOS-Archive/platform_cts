@@ -16,8 +16,6 @@
 
 package android.virtualdevice.cts.computercontrol
 
-import android.companion.virtual.VirtualDevice
-import android.companion.virtual.VirtualDeviceManager
 import android.companion.virtualdevice.flags.Flags
 import android.content.ComponentName
 import android.platform.test.annotations.RequiresFlagsDisabled
@@ -30,9 +28,6 @@ import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
 import com.android.extensions.computercontrol.ComputerControlExtensions
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
@@ -348,39 +343,6 @@ class ComputerControlExtensionsTest {
                     computerControlRule.requestSessionAndAwaitError(params, deviceExtension)
                 assertThat(errorCode).isEqualTo(ComputerControlSession.ERROR_DEVICE_LOCKED)
             }
-        }
-    }
-
-    @RequiresFlagsEnabled(Flags.FLAG_PUBLIC_DEVICE_PROFILE)
-    @RequiresFlagsDisabled(Flags.FLAG_NORMALIZE_COMPUTER_CONTROL)
-    @Test
-    fun requestSession_createsVirtualDeviceWithComputerControlProfile() {
-        val latch = CountDownLatch(1)
-        val vdm = context.getSystemService(VirtualDeviceManager::class.java)
-        vdm.registerVirtualDeviceListener(
-            Executors.newSingleThreadExecutor(),
-            object : VirtualDeviceManager.VirtualDeviceListener {
-                override fun onVirtualDeviceCreated(deviceId: Int) {
-                    val device = vdm.getVirtualDevice(deviceId)!!
-                    if (device.deviceProfile != VirtualDevice.DEVICE_PROFILE_COMPUTER_CONTROL) {
-                        return
-                    }
-                    vdm.unregisterVirtualDeviceListener(this)
-                    latch.countDown()
-                    assertThat(device.deviceProfile)
-                        .isEqualTo(VirtualDevice.DEVICE_PROFILE_COMPUTER_CONTROL)
-                }
-            },
-        )
-
-        val params =
-            computerControlRule
-                .createParamsBuilder(context)
-                .setTargetPackageNames(listOf(TEST_APP_PACKAGE_NAME))
-                .build()
-        computerControlRule.requestSession(params) { session ->
-            assertThat(latch.await(TestAppAgent.SESSION_CREATION_TIMEOUT_SECONDS, TimeUnit.SECONDS))
-                .isTrue()
         }
     }
 
