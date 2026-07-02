@@ -40,6 +40,10 @@
         <option name="run-command" value="input keyevent KEYCODE_WAKEUP" />
         <option name="run-command" value="wm dismiss-keyguard" />
         <option name="run-command" value="cmd statusbar collapse" />
+        <!-- disable DeprecatedAbi warning -->
+        <!-- TODO(b/529338133): Remove when the deprecated ABI warning is disabled by default -->
+        <option name="run-command" value="setprop debug.wm.disable_deprecated_abi_dialog 1" />
+        <option name="teardown-command" value="setprop debug.wm.disable_deprecated_abi_dialog 0" />
         <!-- TODO(b/285554134): Remove once underlying issue is fixed-->
         <option name="run-command" value="wm set-ignore-orientation-request false" />
         <option name="run-command" value="wm set-letterbox-style --isEducationEnabled false" />
