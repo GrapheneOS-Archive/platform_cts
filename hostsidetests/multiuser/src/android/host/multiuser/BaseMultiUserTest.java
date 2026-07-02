@@ -68,6 +68,7 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
 
     protected static final long LOGCAT_POLL_INTERVAL_MS = 1000; // 1 second
     protected static final long USER_REMOVAL_COMPLETE_TIMEOUT_MS = 8 * 60 * 1000; // 8 minutes
+    protected static final long USER_SERVICE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 
     protected static final String USER_TYPE_FULL_SECONDARY = "android.os.usertype.full.SECONDARY";
     protected static final String USER_TYPE_FULL_GUEST = "android.os.usertype.full.GUEST";
@@ -83,8 +84,30 @@ public abstract class BaseMultiUserTest extends BaseHostJUnit4Test {
     @Rule
     public final TestName mTestNameRule = new TestName();
 
+    protected void waitForUserService() throws Exception {
+        long startTime = System.currentTimeMillis();
+        String output = null;
+        while (System.currentTimeMillis() - startTime < USER_SERVICE_TIMEOUT_MS) {
+            output = getDevice().executeShellCommand("cmd user list");
+            if (output != null && output.toLowerCase().contains("users:")) {
+                return;
+            }
+            long elapsed = System.currentTimeMillis() - startTime;
+            CLog.i("Waiting for user service... (elapsed: %d s)", elapsed / 1000);
+            RunUtil.getDefault().sleep(2000);
+        }
+        assertWithMessage("User service not ready after " + USER_SERVICE_TIMEOUT_MS
+                + "ms. Last output: " + output).fail();
+    }
+
+    protected void reboot() throws Exception {
+        getDevice().reboot();
+        waitForUserService();
+    }
+
     @Before
     public void setUp() throws Exception {
+        waitForUserService();
         mInitialUserId = getDevice().getCurrentUser();
         mPrimaryUserId = getDevice().getPrimaryUserId();
 
