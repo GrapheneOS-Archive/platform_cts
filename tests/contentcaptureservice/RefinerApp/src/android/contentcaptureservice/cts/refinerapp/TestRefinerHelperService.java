@@ -22,6 +22,7 @@ import android.os.IBinder;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.service.personalcontext.hint.ContextHint;
+import android.service.personalcontext.hint.ContextHintWrapper;
 import android.util.Log;
 
 public class TestRefinerHelperService extends Service {
@@ -41,7 +42,7 @@ public class TestRefinerHelperService extends Service {
         int n = sCallbacks.beginBroadcast();
         for (int i = 0; i < n; i++) {
             try {
-                sCallbacks.getBroadcastItem(i).onHintReceived(hint.toBundle());
+                sCallbacks.getBroadcastItem(i).onHintReceived(new ContextHintWrapper(hint));
             } catch (RemoteException e) {
                 Log.e(TAG, "Error calling callback", e);
             }

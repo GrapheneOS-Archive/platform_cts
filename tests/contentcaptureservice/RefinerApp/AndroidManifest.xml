@@ -16,6 +16,11 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="android.contentcaptureservice.cts.refinerapp">
+
+    <queries>
+        <package android:name="android.contentcaptureservice.cts" />
+    </queries>
+
     <application android:testOnly="true">
         <service android:name=".TestRefinerService"
              android:label="TestRefinerService"

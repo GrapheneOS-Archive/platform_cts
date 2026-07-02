@@ -1,7 +1,7 @@
 package android.contentcaptureservice.cts.refinerapp;
 
-import android.os.Bundle;
+import android.service.personalcontext.hint.ContextHintWrapper;
 
 interface ITestRefinerCallback {
-    void onHintReceived(in Bundle hintBundle);
+    void onHintReceived(in ContextHintWrapper wrapper);
 }

@@ -191,6 +191,17 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".processing.EphemeralMemoryActivity"
+             android:label="EphemeralMemory"
+             android:taskAffinity=".processing.EphemeralMemoryActivity"
+             android:theme="@android:style/Theme.NoTitleBar"
+             android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
         <service android:name=".processing.CtsConfigurationProviderService"
              android:label="CtsConfigurationProviderService"
              android:permission="android.permission.BIND_CONTENT_CAPTURE_PROCESSING_CONFIGURATION_PROVIDER"

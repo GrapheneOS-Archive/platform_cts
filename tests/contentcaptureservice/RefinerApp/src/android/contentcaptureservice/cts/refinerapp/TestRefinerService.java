@@ -31,9 +31,15 @@ public class TestRefinerService extends HintRefinerService {
     @Override
     public HintFilter onInitializeFilter() {
         Log.d(TAG, "onInitializeFilter()");
-        return new HintFilter.Builder()
-                .addHintType(ContentCaptureConversationHint.class, HintFilter.FILTER_TYPE_ALLOWED)
-                .build();
+    return new HintFilter.Builder()
+        .addHintType(ContentCaptureConversationHint.class, HintFilter.FILTER_TYPE_ALLOWED)
+        .addHintType(
+            android.service.personalcontext.hint.RecentViewHint.class,
+            HintFilter.FILTER_TYPE_ALLOWED)
+        .addHintType(
+            android.service.personalcontext.hint.UserInputHint.class,
+            HintFilter.FILTER_TYPE_ALLOWED)
+        .build();
     }
 
     @Override

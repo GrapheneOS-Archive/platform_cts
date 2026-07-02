@@ -29,7 +29,7 @@ import java.util.List;
 /** CTS implementation of ContentCaptureProcessingConfigurationProviderService. */
 public class CtsConfigurationProviderService extends ContentCaptureProcessingConfigurationProviderService {
 
-    public static final java.util.concurrent.CountDownLatch sRulesFetchedLatch =
+    public static java.util.concurrent.CountDownLatch sRulesFetchedLatch =
             new java.util.concurrent.CountDownLatch(1);
 
     @NonNull
