@@ -28,21 +28,13 @@ import android.util.Log;
 import android.view.KeyEvent;
 import android.widget.TextView;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.R; // needed to access resource in CTSVerifier project namespace.
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
 
 public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivity {
     private static final String TAG = "USBAudioPeripheralButtonsActivity";
-
-    // ReportLog Schema
-    private static final String SECTION_USB_AUDIO_PERIPHERAL_BUTTONS =
-            "usb_audio_peripheral_buttons";
-    private static final String KEY_BTN_PLAY_PAUSE = "button_play_pause";
-    private static final String KEY_BTN_VOLUME_UP = "button_volume_up";
-    private static final String KEY_BTN_VOLUME_DOWN = "button_volume_down";
-    private static final String KEY_DEVICE_NAME = "device_name";
 
     // State
     private boolean mHasBtnA;
@@ -97,7 +89,10 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
 
         showDisableAssistantDialog();
 
-        connectUSBPeripheralUI();
+        if (!mHasHostMode) {
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "USB Audio");
+        }
+        updateTestState();
     }
 
     private void showButtonsState() {
@@ -116,11 +111,15 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
         mBtnCStatusTxt.setText(getString(
             mHasBtnC ? R.string.uapButtonsRecognized : R.string.uapButtonsNotRecognized));
 
-        calculateMatch();
+        updateTestState();
     }
 
-    private void calculateMatch() {
-        if (mIsPeripheralAttached) {
+    private void updateTestState() {
+        if (!mHasHostMode) {
+            markAsSkipped(SkipReason.USB_HOST_MODE_UNSUPPORTED);
+            return;
+        }
+        if (hasRun()) {
             boolean interceptedVolume =
                     getResources()
                             .getBoolean(
@@ -129,16 +128,16 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
                                                     "config_handleVolumeKeysInWindowManager",
                                                     "bool",
                                                     "android"));
-            if (interceptedVolume) {
-                mHasPassedTest = mHasBtnA;
+
+            boolean hasPassedTest = interceptedVolume ? mHasBtnA : mHasBtnA && mHasBtnB && mHasBtnC;
+            Log.i(TAG, "match:" + hasPassedTest + " interceptedVolume:" + interceptedVolume);
+            if (hasPassedTest) {
+                markAsPassed(null);
             } else {
-                mHasPassedTest = mHasBtnA && mHasBtnB && mHasBtnC;
+                markAsFailed(null);
             }
-            Log.i(TAG, "match:" + mHasPassedTest);
-            getPassButton().setEnabled(mHasPassedTest);
         } else {
-            mHasPassedTest = false;
-            getPassButton().setEnabled(false);
+            resetTestStatus();
         }
     }
 
@@ -163,7 +162,7 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
         }
 
         showButtonsState();
-        calculateMatch();
+        updateTestState();
 
         return super.onKeyDown(keyCode, event);
     }
@@ -171,10 +170,11 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
     //
     // USBAudioPeripheralActivity
     //
+    @Override
     public void updateConnectStatus() {
         mHasBtnA = mHasBtnB = mHasBtnC = false;
         showButtonsState();
-        calculateMatch();
+        updateTestState();
     }
 
     @Override
@@ -183,28 +183,26 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
     }
 
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_USB_AUDIO_PERIPHERAL_BUTTONS);
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.USB_AUDIO_PERIPHERAL_BUTTONS;
     }
 
     @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
-        reportLog.addValue(KEY_BTN_PLAY_PAUSE, mHasBtnA, ResultType.NEUTRAL, ResultUnit.NONE);
-        reportLog.addValue(KEY_BTN_VOLUME_UP, mHasBtnB, ResultType.NEUTRAL, ResultUnit.NONE);
-        reportLog.addValue(KEY_BTN_VOLUME_DOWN, mHasBtnC, ResultType.NEUTRAL, ResultUnit.NONE);
+    public boolean hasRun() {
+        return mIsPeripheralAttached;
+    }
 
-        String deviceName = "";
-        if (mIsPeripheralAttached) {
-            if (mOutputDevInfo != null) {
-                deviceName = mOutputDevInfo.getProductName().toString();
-            } else if (mInputDevInfo != null) {
-                deviceName = mInputDevInfo.getProductName().toString();
-            }
-        }
-        reportLog.addValue(KEY_DEVICE_NAME, deviceName, ResultType.NEUTRAL, ResultUnit.NONE);
+    @Override
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var builder =
+                CtsVerifierAudioTestCases.UsbAudioPeripheralButtons.newBuilder()
+                        .setClaimsHostMode(mHasHostMode)
+                        .setButtonPlayPause(mHasBtnA)
+                        .setButtonVolumeUp(mHasBtnB)
+                        .setButtonVolumeDown(mHasBtnC)
+                        .setDeviceName(getConnectedAudioPeripheralName());
 
-        reportLog.submit();
+        recordBuilder.setUsbAudioPeripheralButtons(builder.build());
     }
 }
 
