@@ -570,3 +570,41 @@ TEST(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingPackageAndProce
                                           AMEMORY_BUDGET_MANAGER_EVENT_PROCESS,
                                   2, 4);
 }
+
+class LogcatPrinter : public ::testing::EmptyTestEventListener {
+    void OnTestPartResult(const ::testing::TestPartResult& result) override {
+        if (result.failed()) {
+            const char* file_name = result.file_name() ? result.file_name() : "unknown";
+            ALOGE("FAILURE in %s:%d\n%s", file_name, result.line_number(), result.summary());
+        }
+    }
+    void OnTestEnd(const ::testing::TestInfo& test_info) override {
+        if (test_info.result()->Failed()) {
+            ALOGE("TEST %s.%s FAILED", test_info.test_suite_name(), test_info.name());
+        } else {
+            ALOGI("TEST %s.%s PASSED", test_info.test_suite_name(), test_info.name());
+        }
+    }
+};
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_android_memorybudgetmanager_cts_IsolatedTestService_nRunGTests(JNIEnv* env, jclass /*clazz*/) {
+    static bool gtest_initialized = false;
+    if (!gtest_initialized) {
+        int argc = 1;
+        char* argv[] = {(char*)"isolated_test"};
+        ::testing::InitGoogleTest(&argc, argv);
+
+        // Add logcat printer
+        ::testing::UnitTest::GetInstance()->listeners().Append(new LogcatPrinter);
+
+        gtest_initialized = true;
+    }
+
+    int result = RUN_ALL_TESTS();
+    if (result == 0) {
+        return nullptr;
+    } else {
+        return env->NewStringUTF("GTest failed in isolated process. Check logcat for details.");
+    }
+}
