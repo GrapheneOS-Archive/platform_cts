@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
@@ -31,11 +28,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.android.compatibility.common.util.CddTest;
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMmapOffloadTest;
 
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.common.StreamBase;
@@ -49,7 +46,7 @@ import java.util.Set;
 
 /** CTS Verifier test for MMAP PCM offload support (CDD 5.5.4/C-1-1,C-1-2). */
 @CddTest(requirements = {"5.5.4/C-1-1,C-1-2"})
-public class AudioMmapOffloadTestActivity extends PassFailButtons.Activity {
+public class AudioMmapOffloadTestActivity extends AudioTestBaseActivity {
     private static final String TAG = "AudioMmapOffloadTest";
 
     private static final int[] SAMPLE_RATES = {44100, 48000};
@@ -105,7 +102,7 @@ public class AudioMmapOffloadTestActivity extends PassFailButtons.Activity {
                         Set.of(AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE),
                         "USB"));
 
-        getPassButton().setEnabled(false);
+        updateTestState();
     }
 
     @Override
@@ -143,14 +140,7 @@ public class AudioMmapOffloadTestActivity extends PassFailButtons.Activity {
         for (TestRunner runner : mRunners) {
             runner.updateUI();
         }
-        checkFinalTestResult();
-    }
-
-    void checkFinalTestResult() {
-        if (mRunners.stream()
-                .allMatch(runner -> isTestResultAccepted(runner.mTestResult.mResult))) {
-            getPassButton().setEnabled(true);
-        }
+        updateTestState();
     }
 
     private static class TestResult {
@@ -255,7 +245,7 @@ public class AudioMmapOffloadTestActivity extends PassFailButtons.Activity {
                                                 @Override
                                                 public void run() {
                                                     updateUI();
-                                                    checkFinalTestResult();
+                                                    updateTestState();
                                                 }
                                             });
                                 }
@@ -297,16 +287,7 @@ public class AudioMmapOffloadTestActivity extends PassFailButtons.Activity {
             return new TestResult(result, capacity);
         }
 
-        void reportResult(CtsVerifierReportLog reportLog) {
-            reportLog.addValue(KEY_TEST_PATH, mDeviceDesc, ResultType.NEUTRAL, ResultUnit.NONE);
-            reportLog.addValue(
-                    KEY_RESULT_CODE, mTestResult.mResult, ResultType.NEUTRAL, ResultUnit.NONE);
-            reportLog.addValue(
-                    KEY_BUFFER_CAPACITY,
-                    mTestResult.mBufferCapacityInFrames,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-        }
+
     }
 
     private class AudioDeviceConnectionCallback extends AudioDeviceCallback {
@@ -321,26 +302,48 @@ public class AudioMmapOffloadTestActivity extends PassFailButtons.Activity {
         }
     }
 
-    private static final String SECTION_MMAP_OFFLOAD = "mmap_offload_activity";
-    private static final String KEY_TEST_PATH = "test_path";
-    private static final String KEY_RESULT_CODE = "result_code";
-    private static final String KEY_BUFFER_CAPACITY = "capacity";
-
     @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_MMAP_OFFLOAD);
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.MMAP_OFFLOAD_TEST;
     }
 
     @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
-        if (reportLog == null) {
-            Log.e(TAG, "Failed to report log due to null report log");
-            return;
-        }
+    public boolean hasRun() {
+        return mRunners.stream()
+                .filter(runner -> runner.mLayout.getVisibility() == View.VISIBLE)
+                .allMatch(runner -> runner.mTestResult.mResult != TEST_NOT_TESTED);
+    }
+
+    @Override
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var activityBuilder = AudioMmapOffloadTest.newBuilder();
+
         for (TestRunner runner : mRunners) {
-            runner.reportResult(reportLog);
+            var runnerBuilder =
+                    AudioMmapOffloadTest.RunnerResult.newBuilder()
+                            .setTestPath(runner.mDeviceDesc != null ? runner.mDeviceDesc : "")
+                            .setResultCode(runner.mTestResult.mResult)
+                            .setBufferCapacityInFrames(runner.mTestResult.mBufferCapacityInFrames);
+
+            activityBuilder.addRunnerResults(runnerBuilder.build());
         }
-        reportLog.submit();
+
+        recordBuilder.setMmapOffloadTest(activityBuilder.build());
+    }
+
+    private void updateTestState() {
+        if (hasRun()) {
+            boolean allPassed =
+                    mRunners.stream()
+                            .filter(runner -> runner.mLayout.getVisibility() == View.VISIBLE)
+                            .allMatch(runner -> isTestResultAccepted(runner.mTestResult.mResult));
+            if (allPassed) {
+                markAsPassed(null);
+            } else {
+                markAsFailed(null);
+            }
+        } else {
+            resetTestStatus();
+        }
     }
 }
