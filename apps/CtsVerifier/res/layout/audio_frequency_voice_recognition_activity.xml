@@ -32,7 +32,11 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <include layout="@layout/audio_refmic_layout"/>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/audio_frequency_ref_mic_connect"
+                android:id="@+id/audio_frequency_voice_recognition_usb_status"/>
 
             <LinearLayout
                 android:layout_width="match_parent"

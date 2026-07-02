@@ -62,13 +62,15 @@ import java.util.function.Predicate;
 public class PrivilegedMediaRoutingDeviceTest {
 
     private Context mContext;
-    private MediaRouter2 mProxyRouter;
-    private PrivilegedMediaRoutingTestsUtils.ScanState mScanState;
+    private MediaRouter2 mAppProxyRouter;
+    private MediaRouter2 mSystemProxyRouter;
+    private PrivilegedMediaRoutingTestsUtils.ScanState mAppProxyScanState;
+    private PrivilegedMediaRoutingTestsUtils.ScanState mSystemProxyScanState;
 
     @Before
     public void setUp() {
         mContext = InstrumentationRegistry.getInstrumentation().getContext();
-        mProxyRouter = MediaRouter2.getInstance(mContext, mContext.getPackageName());
+        mAppProxyRouter = MediaRouter2.getInstance(mContext, mContext.getPackageName());
         assertWithMessage("Service is running before the test started.")
                 .that(PrivilegedRouteProviderService.getInstance())
                 .isNull();
@@ -76,8 +78,11 @@ public class PrivilegedMediaRoutingDeviceTest {
 
     @After
     public void tearDown() {
-        PrivilegedMediaRoutingTestsUtils.cleanup(mScanState, mProxyRouter);
-        mScanState = null;
+        PrivilegedMediaRoutingTestsUtils.cleanup(mAppProxyScanState, mAppProxyRouter);
+        PrivilegedMediaRoutingTestsUtils.cleanup(mSystemProxyScanState, mSystemProxyRouter);
+        mSystemProxyRouter = null;
+        mAppProxyScanState = null;
+        mSystemProxyScanState = null;
         PollingCheck.waitFor(
                 PrivilegedMediaRoutingTestsUtils.TIMEOUT_MS,
                 () -> PrivilegedRouteProviderService.getInstance() == null);
@@ -85,9 +90,10 @@ public class PrivilegedMediaRoutingDeviceTest {
 
     @Test
     public void requestScan_discoversRoutes() {
-        mScanState =
+        mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
+                        mAppProxyRouter,
                         /* registerDiscoveryPreference= */ false,
                         Set.of(
                                 ROUTING_TYPE_AUDIO_PROJECTION,
@@ -96,7 +102,7 @@ public class PrivilegedMediaRoutingDeviceTest {
                                 ROUTING_TYPE_DISPLAY_EXTENSION,
                                 ROUTING_TYPE_APP_PROJECTION));
 
-        mScanState.service.notifyRoutes(
+        mAppProxyScanState.service.notifyRoutes(
                 List.of(
                         AUDIO_PROJECTION_ROUTE,
                         DISPLAY_MIRRORING_ROUTE,
@@ -106,7 +112,7 @@ public class PrivilegedMediaRoutingDeviceTest {
 
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mProxyRouter,
+                        mAppProxyRouter,
                         Set.of(
                                 ROUTE_NAME_AUDIO_PROJECTION,
                                 ROUTE_NAME_DISPLAY_MIRRORING,
@@ -119,21 +125,27 @@ public class PrivilegedMediaRoutingDeviceTest {
 
     @Test
     public void cancelScanRequest_stopsRouteDiscovery() {
-        mScanState =
+        mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
-                        mContext, /* registerDiscoveryPreference= */ false);
-        mScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE, DISPLAY_MIRRORING_ROUTE));
+                        mContext,
+                        mAppProxyRouter,
+                        /* registerDiscoveryPreference= */ false,
+                        Set.of(
+                                MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION,
+                                MediaRoute2Info.ROUTING_TYPE_DISPLAY_MIRRORING));
+        mAppProxyScanState.service.notifyRoutes(
+                List.of(AUDIO_PROJECTION_ROUTE, DISPLAY_MIRRORING_ROUTE));
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mProxyRouter,
+                        mAppProxyRouter,
                         Set.of(ROUTE_NAME_AUDIO_PROJECTION, ROUTE_NAME_DISPLAY_MIRRORING),
                         /* throwIfNotFound= */ true);
         assertThat(discoveredRoutes).hasSize(2);
-        MediaRouter2 proxyRouter = mProxyRouter;
+        MediaRouter2 proxyRouter = mAppProxyRouter;
 
-        PrivilegedMediaRoutingTestsUtils.cleanup(mScanState, mProxyRouter);
+        PrivilegedMediaRoutingTestsUtils.cleanup(mAppProxyScanState, mAppProxyRouter);
 
-        mScanState = null;
+        mAppProxyScanState = null;
         PollingCheck.waitFor(
                 PrivilegedMediaRoutingTestsUtils.TIMEOUT_MS,
                 () -> proxyRouter.getRoutes().stream().noneMatch(this::isPrivilegedRoute));
@@ -141,17 +153,18 @@ public class PrivilegedMediaRoutingDeviceTest {
 
     @Test
     public void requestScan_routeWithNonOverlappingRoutingTypes_doesNotShowUp() {
-        mScanState =
+        mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
+                        mAppProxyRouter,
                         /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_AUDIO_PROJECTION));
 
-        mScanState.service.notifyRoutes(List.of(DISPLAY_MIRRORING_ROUTE));
+        mAppProxyScanState.service.notifyRoutes(List.of(DISPLAY_MIRRORING_ROUTE));
 
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mProxyRouter,
+                        mAppProxyRouter,
                         Set.of(ROUTE_NAME_DISPLAY_MIRRORING),
                         /* throwIfNotFound= */ false);
         assertThat(discoveredRoutes).isEmpty();
@@ -159,17 +172,18 @@ public class PrivilegedMediaRoutingDeviceTest {
 
     @Test
     public void requestScan_routeWithRoutingTypesOverlap_showsUp() {
-        mScanState =
+        mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
+                        mAppProxyRouter,
                         /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_AUDIO_PROJECTION));
 
-        mScanState.service.notifyRoutes(List.of(MULTI_TYPE_ROUTE));
+        mAppProxyScanState.service.notifyRoutes(List.of(MULTI_TYPE_ROUTE));
 
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mProxyRouter,
+                        mAppProxyRouter,
                         Set.of(MULTI_TYPE_ROUTE.getName().toString()),
                         /* throwIfNotFound= */ true);
         assertThat(discoveredRoutes).hasSize(1);
@@ -181,29 +195,30 @@ public class PrivilegedMediaRoutingDeviceTest {
 
     @Test
     public void transferTo_withAudioProjectionRoute_transfersSuccessfully() throws Exception {
-        mScanState =
+        mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
+                        mAppProxyRouter,
                         /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_AUDIO_PROJECTION));
-        mScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE));
+        mAppProxyScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE));
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mProxyRouter,
+                        mAppProxyRouter,
                         Set.of(ROUTE_NAME_AUDIO_PROJECTION),
                         /* throwIfNotFound= */ true);
         MediaRoute2Info route = discoveredRoutes.iterator().next();
 
-        Runnable action = () -> mProxyRouter.transferTo(route);
+        Runnable action = () -> mAppProxyRouter.transferTo(route);
         Predicate<RoutingController> condition =
                 c -> c.getSelectedRoutes().stream().anyMatch(r -> r.getId().equals(route.getId()));
         performActionAndWaitForSystemControllerCondition(
-                mProxyRouter,
+                mAppProxyRouter,
                 action,
                 condition,
                 "Timed out transferring to audio projection route");
 
-        RoutingController systemController = mProxyRouter.getSystemController();
+        RoutingController systemController = mAppProxyRouter.getSystemController();
         assertThat(systemController.getSelectedRoutes()).hasSize(1);
         assertThat(systemController.getSelectedRoutes().get(0).getId()).isEqualTo(route.getId());
         systemController.release();
@@ -211,15 +226,16 @@ public class PrivilegedMediaRoutingDeviceTest {
 
     @Test
     public void transferTo_withNonTransferableRoute_fails() throws Exception {
-        mScanState =
+        mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
+                        mAppProxyRouter,
                         /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_DISPLAY_MIRRORING));
-        mScanState.service.notifyRoutes(List.of(DISPLAY_MIRRORING_ROUTE));
+        mAppProxyScanState.service.notifyRoutes(List.of(DISPLAY_MIRRORING_ROUTE));
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mProxyRouter,
+                        mAppProxyRouter,
                         Set.of(ROUTE_NAME_DISPLAY_MIRRORING),
                         /* throwIfNotFound= */ true);
         MediaRoute2Info route = discoveredRoutes.iterator().next();
@@ -233,38 +249,39 @@ public class PrivilegedMediaRoutingDeviceTest {
                         latch.countDown();
                     }
                 };
-        mProxyRouter.registerTransferCallback(Runnable::run, transferCallback);
+        mAppProxyRouter.registerTransferCallback(Runnable::run, transferCallback);
 
-        mProxyRouter.transferTo(route);
+        mAppProxyRouter.transferTo(route);
 
         latch.await(PrivilegedMediaRoutingTestsUtils.TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        mProxyRouter.unregisterTransferCallback(transferCallback);
+        mAppProxyRouter.unregisterTransferCallback(transferCallback);
         assertThat(failedRoutes).hasSize(1);
         assertThat(failedRoutes.get(0).getId()).isEqualTo(route.getId());
     }
 
     @Test
     public void selectRoute_withSelectableRoute_selectsSuccessfully() throws Exception {
-        mScanState =
+        mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
+                        mAppProxyRouter,
                         /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_DISPLAY_MIRRORING));
-        mScanState.service.notifyRoutes(List.of(DISPLAY_MIRRORING_ROUTE));
+        mAppProxyScanState.service.notifyRoutes(List.of(DISPLAY_MIRRORING_ROUTE));
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mProxyRouter,
+                        mAppProxyRouter,
                         Set.of(ROUTE_NAME_DISPLAY_MIRRORING),
                         /* throwIfNotFound= */ true);
         MediaRoute2Info route = discoveredRoutes.iterator().next();
 
-        Runnable action = () -> mProxyRouter.getSystemController().selectRoute(route);
+        Runnable action = () -> mAppProxyRouter.getSystemController().selectRoute(route);
         Predicate<RoutingController> condition =
                 c -> c.getSelectedRoutes().stream().anyMatch(r -> r.getId().equals(route.getId()));
         performActionAndWaitForSystemControllerCondition(
-                mProxyRouter, action, condition, "Timed out selecting selectable route");
+                mAppProxyRouter, action, condition, "Timed out selecting selectable route");
 
-        RoutingController systemController = mProxyRouter.getSystemController();
+        RoutingController systemController = mAppProxyRouter.getSystemController();
         assertThat(systemController.getSelectedRoutes()).hasSize(1);
         assertThat(systemController.getSelectedRoutes().get(0).getId()).isEqualTo(route.getId());
         systemController.release();
@@ -272,15 +289,16 @@ public class PrivilegedMediaRoutingDeviceTest {
 
     @Test
     public void selectRoute_withNonSelectableRoute_fails() throws Exception {
-        mScanState =
+        mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
+                        mAppProxyRouter,
                         /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_AUDIO_PROJECTION));
-        mScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE));
+        mAppProxyScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE));
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mProxyRouter,
+                        mAppProxyRouter,
                         Set.of(ROUTE_NAME_AUDIO_PROJECTION),
                         /* throwIfNotFound= */ true);
         MediaRoute2Info route = discoveredRoutes.iterator().next();
@@ -289,51 +307,52 @@ public class PrivilegedMediaRoutingDeviceTest {
                 new MediaRouter2.ControllerCallback() {
                     @Override
                     public void onControllerUpdated(@NonNull RoutingController controller) {
-                        if (controller.getId().equals(mProxyRouter.getSystemController().getId())
+                        if (controller.getId().equals(mAppProxyRouter.getSystemController().getId())
                                 && controller.getSelectedRoutes().stream()
                                         .anyMatch(r -> r.getId().equals(route.getId()))) {
                             latch.countDown();
                         }
                     }
                 };
-        mProxyRouter.registerControllerCallback(Runnable::run, controllerCallback);
+        mAppProxyRouter.registerControllerCallback(Runnable::run, controllerCallback);
 
-        mProxyRouter.getSystemController().selectRoute(route);
+        mAppProxyRouter.getSystemController().selectRoute(route);
         boolean selected = latch.await(1, TimeUnit.SECONDS);
-        mProxyRouter.unregisterControllerCallback(controllerCallback);
+        mAppProxyRouter.unregisterControllerCallback(controllerCallback);
 
         assertThat(selected).isFalse();
-        RoutingController systemController = mProxyRouter.getSystemController();
+        RoutingController systemController = mAppProxyRouter.getSystemController();
         assertThat(
                         systemController.getSelectedRoutes().stream()
                                 .anyMatch(r -> r.getId().equals(route.getId())))
                 .isFalse();
-        assertThat(mScanState.service.getSessions()).isEmpty();
+        assertThat(mAppProxyScanState.service.getSessions()).isEmpty();
     }
 
     @Test
     public void releaseController_releasesSession() throws Exception {
-        mScanState =
+        mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
+                        mAppProxyRouter,
                         /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_AUDIO_PROJECTION));
-        mScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE));
+        mAppProxyScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE));
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mProxyRouter,
+                        mAppProxyRouter,
                         Set.of(ROUTE_NAME_AUDIO_PROJECTION),
                         /* throwIfNotFound= */ true);
         MediaRoute2Info route = discoveredRoutes.iterator().next();
-        Runnable action = () -> mProxyRouter.transferTo(route);
+        Runnable action = () -> mAppProxyRouter.transferTo(route);
         Predicate<RoutingController> condition =
                 c -> c.getSelectedRoutes().stream().anyMatch(r -> r.getId().equals(route.getId()));
         performActionAndWaitForSystemControllerCondition(
-                mProxyRouter,
+                mAppProxyRouter,
                 action,
                 condition,
                 "Timed out transferring to audio projection route");
-        RoutingController systemController = mProxyRouter.getSystemController();
+        RoutingController systemController = mAppProxyRouter.getSystemController();
         assertThat(systemController.getSelectedRoutes()).hasSize(1);
         assertThat(systemController.getSelectedRoutes().get(0).getId()).isEqualTo(route.getId());
 
@@ -341,101 +360,134 @@ public class PrivilegedMediaRoutingDeviceTest {
         Predicate<RoutingController> releaseCondition =
                 c -> c.getSelectedRoutes().stream().noneMatch(r -> r.getId().equals(route.getId()));
         performActionAndWaitForSystemControllerCondition(
-                mProxyRouter,
+                mAppProxyRouter,
                 releaseAction,
                 releaseCondition,
                 "Timed out releasing routing controller");
 
-        RoutingController cleanSystemController = mProxyRouter.getSystemController();
+        RoutingController cleanSystemController = mAppProxyRouter.getSystemController();
         assertThat(
                         cleanSystemController.getSelectedRoutes().stream()
                                 .noneMatch(r -> r.getId().equals(route.getId())))
                 .isTrue();
-        assertThat(mScanState.service.getSessions()).isEmpty();
+        assertThat(mAppProxyScanState.service.getSessions()).isEmpty();
     }
 
     @Test
     public void transferToPreviousRoute_releasesSession() throws Exception {
-        mScanState =
+        mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
+                        mAppProxyRouter,
                         /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_AUDIO_PROJECTION));
-        mScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE));
+        mAppProxyScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE));
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mProxyRouter,
+                        mAppProxyRouter,
                         Set.of(ROUTE_NAME_AUDIO_PROJECTION),
                         /* throwIfNotFound= */ true);
         MediaRoute2Info route = discoveredRoutes.iterator().next();
-        MediaRoute2Info systemRoute = mProxyRouter.getSystemController().getSelectedRoutes().get(0);
-        Runnable action = () -> mProxyRouter.transferTo(route);
+        MediaRoute2Info systemRoute =
+                mAppProxyRouter.getSystemController().getSelectedRoutes().get(0);
+        Runnable action = () -> mAppProxyRouter.transferTo(route);
         Predicate<RoutingController> condition =
                 c -> c.getSelectedRoutes().stream().anyMatch(r -> r.getId().equals(route.getId()));
         performActionAndWaitForSystemControllerCondition(
-                mProxyRouter,
+                mAppProxyRouter,
                 action,
                 condition,
                 "Timed out transferring to audio projection route");
-        RoutingController systemController = mProxyRouter.getSystemController();
+        RoutingController systemController = mAppProxyRouter.getSystemController();
         assertThat(systemController.getSelectedRoutes()).hasSize(1);
         assertThat(systemController.getSelectedRoutes().get(0).getId()).isEqualTo(route.getId());
 
-        Runnable transferBackAction = () -> mProxyRouter.transferTo(systemRoute);
+        Runnable transferBackAction = () -> mAppProxyRouter.transferTo(systemRoute);
         Predicate<RoutingController> transferBackCondition =
                 c ->
                         c.getSelectedRoutes().stream()
                                 .anyMatch(r -> r.getId().equals(systemRoute.getId()));
         performActionAndWaitForSystemControllerCondition(
-                mProxyRouter,
+                mAppProxyRouter,
                 transferBackAction,
                 transferBackCondition,
                 "Timed out transferring back to system route");
 
-        RoutingController cleanSystemController = mProxyRouter.getSystemController();
+        RoutingController cleanSystemController = mAppProxyRouter.getSystemController();
         assertThat(cleanSystemController.getSelectedRoutes()).hasSize(1);
         assertThat(cleanSystemController.getSelectedRoutes().get(0).getId())
                 .isEqualTo(systemRoute.getId());
-        assertThat(mScanState.service.getSessions()).isEmpty();
+        assertThat(mAppProxyScanState.service.getSessions()).isEmpty();
     }
 
     @Test
     public void releaseSessionByProvider_releasesSession() throws Exception {
-        mScanState =
+        mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
+                        mAppProxyRouter,
                         /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_AUDIO_PROJECTION));
-        mScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE));
+        mAppProxyScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE));
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
-                        mProxyRouter,
+                        mAppProxyRouter,
                         Set.of(ROUTE_NAME_AUDIO_PROJECTION),
                         /* throwIfNotFound= */ true);
         MediaRoute2Info route = discoveredRoutes.iterator().next();
-        Runnable action = () -> mProxyRouter.transferTo(route);
+        Runnable action = () -> mAppProxyRouter.transferTo(route);
         Predicate<RoutingController> condition =
                 c -> c.getSelectedRoutes().stream().anyMatch(r -> r.getId().equals(route.getId()));
         performActionAndWaitForSystemControllerCondition(
-                mProxyRouter,
+                mAppProxyRouter,
                 action,
                 condition,
                 "Timed out transferring to audio projection route");
-        RoutingController systemController = mProxyRouter.getSystemController();
+        RoutingController systemController = mAppProxyRouter.getSystemController();
         assertThat(systemController.getSelectedRoutes()).hasSize(1);
         assertThat(systemController.getSelectedRoutes().get(0).getId()).isEqualTo(route.getId());
-        String sessionId = mScanState.service.getSessions().keySet().iterator().next();
+        String sessionId = mAppProxyScanState.service.getSessions().keySet().iterator().next();
 
-        Runnable releaseAction = () -> mScanState.service.releaseSession(sessionId);
+        Runnable releaseAction = () -> mAppProxyScanState.service.releaseSession(sessionId);
         Predicate<RoutingController> releaseCondition =
                 c -> c.getSelectedRoutes().stream().noneMatch(r -> r.getId().equals(route.getId()));
         performActionAndWaitForSystemControllerCondition(
-                mProxyRouter,
+                mAppProxyRouter,
                 releaseAction,
                 releaseCondition,
                 "Timed out releasing session by provider");
 
-        assertThat(mScanState.service.getSessions()).isEmpty();
+        assertThat(mAppProxyScanState.service.getSessions()).isEmpty();
+    }
+
+    @Test
+    public void systemProxyRouter_cannotSeeAppProjectionRoute() throws Exception {
+        mSystemProxyRouter = MediaRouter2.getInstance(mContext, MediaRouter2.PACKAGE_NAME_SYSTEM);
+
+        mSystemProxyScanState =
+                PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
+                        mContext,
+                        mSystemProxyRouter,
+                        /* registerDiscoveryPreference= */ false,
+                        Set.of(
+                                ROUTING_TYPE_AUDIO_PROJECTION,
+                                ROUTING_TYPE_DISPLAY_MIRRORING,
+                                ROUTING_TYPE_APP_PROJECTION));
+        mSystemProxyScanState.service.notifyRoutes(
+                List.of(AUDIO_PROJECTION_ROUTE, DISPLAY_MIRRORING_ROUTE, APP_PROJECTION_ROUTE));
+        var discoveredRoutes =
+                PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
+                        mSystemProxyRouter,
+                        Set.of(ROUTE_NAME_AUDIO_PROJECTION, ROUTE_NAME_DISPLAY_MIRRORING),
+                        /* throwIfNotFound= */ true);
+        var appProjectionRoutes =
+                PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
+                        mSystemProxyRouter,
+                        Set.of(ROUTE_NAME_APP_PROJECTION),
+                        /* throwIfNotFound= */ false);
+
+        assertThat(discoveredRoutes).hasSize(2);
+        assertThat(appProjectionRoutes).isEmpty();
     }
 
     private boolean isPrivilegedRoute(MediaRoute2Info route) {

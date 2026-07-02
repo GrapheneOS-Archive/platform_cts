@@ -1145,8 +1145,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         try {
             // Get NTN available services immediately after registering
             assertTrue(
-                    "Timed out waiting for NTN available services changed after config override",
-                    listener.waitForNtnAvailableServicesChanged(1));
+                    "Timed out waiting for initial NTN available services",
+                    listener.waitForNtnAvailableServicesChanged(false, new int[0]));
             listener.clearModeChanges();
 
             PersistableBundle bundle = new PersistableBundle();
@@ -1162,8 +1162,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             overrideCarrierConfig(subId, bundle);
 
             assertTrue(
-                    "Timed out waiting for NTN available services changed after config override",
-                    listener.waitForNtnAvailableServicesChanged(1));
+                    "Timed out waiting for NTN available services to update to [3, 5]",
+                    listener.waitForNtnAvailableServicesChanged(true, new int[] {3, 5}));
 
             int[] availableServices =
                     sSatelliteManager.getCarrierRoamingNtnAvailableServices(subId);

@@ -16,11 +16,10 @@
 
 package com.android.bedstead.enterprise.policies;
 
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CANNOT_BE_APPLIED_BY_ROLE_HOLDER;
-import static com.android.bedstead.permissions.CommonPermissions.MANAGE_DEVICE_POLICY_STATUS_BAR;
 
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 
@@ -29,13 +28,14 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
  *
  * <p>See {@link android.app.admin.DevicePolicyManager#setStatusBarDisabled}.
  */
-@EnterprisePolicy(dpc = {
-        APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER | CANNOT_BE_APPLIED_BY_ROLE_HOLDER,
-        APPLIED_BY_AFFILIATED_PROFILE_OWNER | APPLIES_TO_OWN_USER
-                | CANNOT_BE_APPLIED_BY_ROLE_HOLDER
+@EnterprisePolicy(
+        dpc = {
+            APPLIED_BY_DEVICE_OWNER | APPLIES_TO_OWN_USER | CANNOT_BE_APPLIED_BY_ROLE_HOLDER,
+            APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
+                    | APPLIES_TO_OWN_USER
+                    | CANNOT_BE_APPLIED_BY_ROLE_HOLDER
         })
 // Permission access is not enabled
 //        permissions = @EnterprisePolicy.Permission(
 //                appliedWith = MANAGE_DEVICE_POLICY_STATUS_BAR, appliesTo = APPLIES_TO_OWN_USER))
-public final class StatusBarDisabled {
-}
+public final class StatusBarDisabled {}

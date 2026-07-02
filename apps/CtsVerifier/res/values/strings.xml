@@ -5981,20 +5981,26 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_frequency_line_test_btn">Test</string>
     <string name="audio_frequency_line_results_text">Results...</string>
 
+    <string name="audio_frequency_loopback_usb_headset_detected">USB headset detected. Please confirm Loopback Plug Ready.</string>
+    <string name="audio_frequency_loopback_usb_device_detected">USB device detected. Please confirm Loopback Plug Ready.</string>
+    <string name="audio_frequency_loopback_analog_headset_detected">Analog headset detected. Please confirm Loopback Plug Ready.</string>
+    <string name="audio_frequency_loopback_plug_confirmed">Loopback Plug confirmed. Press Test.</string>
+    <string name="audio_frequency_ref_mic_detected">USB reference microphone detected. Ready to test.</string>
+    <string name="audio_frequency_ref_mic_connect">Please connect the USB reference microphone.</string>
+
     <!-- Audio Frequency Speaker Test -->
     <string name="audio_frequency_speaker_test">Audio Frequency Speaker Test</string>
     <string name="audio_frequency_speaker_info">
-        This test requires an external USB reference microphone. Please connect the USB microphone and proceed with the instructions on the screen.
-        The system will measure frequency response of the left and right speakers (if there are two speakers), or the response of the mono speaker twice.
-       </string>
-    <string name="audio_frequency_speaker_instructions">
-          Please connect an USB reference microphone and press "USB Reference microphone ready"
+        This test requires an external USB reference microphone. Please connect the USB microphone and proceed with the instructions below.\n\n
+        The system will measure frequency response of the left and right speakers (if there are two speakers), or the response of the mono speaker twice.\n\n
+        Setup Steps:\n
+        1. Connect a USB reference microphone.\n
+        2. Place the device in a quiet room.\n
+        3. Position the USB microphone 20 cm perpendicular to the center of the screen.\n
+        4. Press \"Test\".
     </string>
-    <string name="audio_frequency_speaker_usb_status">Waiting for USB microphone...</string>
-    <string name="audio_frequency_speaker_mic_ready_btn">USB Reference microphone ready</string>
     <string name="audio_frequency_speaker_mic_ready_text">USB Audio device detected\n\nPlease set up Device Under test
     in quiet room, and Microphone 20 cms perpendicular to center of screen, then press TEST</string>
-    <string name="audio_frequency_speaker_mic_not_ready_text">"No USB Audio device detected. Please reconnect."</string>
     <string name="audio_frequency_speaker_test_btn">Test</string>
     <string name="audio_frequency_speaker_results_text">Results...</string>
 

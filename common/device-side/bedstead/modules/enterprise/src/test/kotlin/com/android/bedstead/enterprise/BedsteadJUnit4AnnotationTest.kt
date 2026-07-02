@@ -37,7 +37,6 @@ import com.android.bedstead.enterprise.annotations.canSetPolicyTest
 import com.android.bedstead.enterprise.annotations.cannotSetPolicyTest
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnFinancedDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance
-import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAdditionalUserWithInitialUserController
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAffiliatedDeviceOwnerSecondaryUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnCloneProfileAlongsideOrganizationOwnedProfile
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnFinancedDeviceOwnerUser
@@ -45,7 +44,6 @@ import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnPri
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnProfileOwnerAdditionalUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnSingleDeviceOwnerUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnSystemDeviceOwnerUser
-import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnUserController
 import com.android.bedstead.enterprise.annotations.policyAppliesTest
 import com.android.bedstead.enterprise.annotations.policyDoesNotApplyTest
 import com.android.bedstead.enterprise.annotations.usesEnterprisePolicies
@@ -601,25 +599,5 @@ class BedsteadJUnit4AnnotationTest {
             }
 
         assertThat(exception).hasMessageThat().contains("Exactly 1 of policy/scope must be set")
-    }
-
-    @Test
-    fun cannotSetPolicyTest_noUserControllerInDpc_doesNotReturnUserControllerState() {
-        val parameterizedAnnotations =
-            annotationGenerator.getParameterizedAnnotations(
-                arrayOf(
-                    cannotSetPolicyTest(
-                        policy =
-                            arrayOf(
-                                AppliedByAffiliatedProfileOwnerAppliesToParentPolicy::class.java
-                            )
-                    )
-                ),
-                classAnnotations = listOf(),
-            )
-
-        assertThat(parameterizedAnnotations).doesNotContain(includeRunOnUserController())
-        assertThat(parameterizedAnnotations)
-            .doesNotContain(includeRunOnAdditionalUserWithInitialUserController())
     }
 }

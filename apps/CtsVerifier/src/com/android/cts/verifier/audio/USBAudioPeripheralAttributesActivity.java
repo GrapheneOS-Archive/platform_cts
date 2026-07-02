@@ -25,6 +25,8 @@ import com.android.cts.verifier.R; // needed to access resource in CTSVerifier p
 import com.android.cts.verifier.audio.audiolib.AudioUtils;
 import com.android.cts.verifier.audio.peripheralprofile.ListsHelper;
 import com.android.cts.verifier.audio.peripheralprofile.PeripheralProfile;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 
 @CddTest(requirement = "7.7.2/H-1-1,H-4-4,H-4-5,H-4-6,H-4-7")
 public class USBAudioPeripheralAttributesActivity extends USBAudioPeripheralActivity {
@@ -69,19 +71,6 @@ public class USBAudioPeripheralAttributesActivity extends USBAudioPeripheralActi
 
         setPassFailButtonClickListeners();
         setInfoResources(R.string.usbaudio_attribs_test, R.string.usbaudio_attribs_info, -1);
-
-        connectUSBPeripheralUI();
-    }
-
-    //
-    // USBAudioPeripheralActivity
-    //
-    @Override
-    protected void setUsbAudioStatus(boolean supportsUsbAudio) {
-        super.setUsbAudioStatus(supportsUsbAudio);
-        if (!supportsUsbAudio) {
-            mTestStatusTx.setText("Pass - No USB Host Mode Support.");
-        }
     }
 
     // Helpers
@@ -292,8 +281,31 @@ public class USBAudioPeripheralAttributesActivity extends USBAudioPeripheralActi
             mTestStatusTx.setText("No Peripheral or No Matching Profile.");
         }
 
-        mHasPassedTest = (outPass && inPass);
+        boolean hasPassedTest = (outPass && inPass);
         // Headset not publicly available, violates CTS Verifier additional equipment guidelines.
-        getPassButton().setEnabled(mHasPassedTest);
+        if (hasPassedTest) {
+            markAsPassed(null);
+        } else {
+            markAsFailed(null);
+        }
+    }
+
+    @Override
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        // When the test is reenabled, we need to return the corresponding MetricsRecordCase or
+        // override the getTestName() method to return the test name to avoid the test crash.
+        return AudioMetricsRecord.MetricsRecordCase.METRICSRECORD_NOT_SET;
+    }
+
+    @Override
+    public boolean hasRun() {
+        // The test is currently removed from AndroidManifest.xml and waiting for refactor.
+        // So return true to skip this test for now.
+        return true;
+    }
+
+    @Override
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        // No metrics to report
     }
 }

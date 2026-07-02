@@ -21,15 +21,10 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.hardware.display.DisplayManager;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.Display;
 
 import androidx.test.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
-
-import com.android.server.display.feature.flags.Flags;
 
 import junitparams.JUnitParamsRunner;
 import junitparams.Parameters;
@@ -49,9 +44,6 @@ public class HdrSdrRatioTest extends TestBase {
     private Display[] mDisplays;
 
     @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    @Rule
     public ActivityTestRule<HdrContentActivity> mHdrContentActivity =
             new ActivityTestRule<>(
                     HdrContentActivity.class,
@@ -65,7 +57,6 @@ public class HdrSdrRatioTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HIGHEST_HDR_SDR_RATIO_API)
     public void testGetHighestHdrSdrRatio_DisplaysSupportingHdr() {
         for (Display display : mDisplays) {
             if (display.isHdrSdrRatioAvailable()) {
@@ -75,7 +66,6 @@ public class HdrSdrRatioTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HIGHEST_HDR_SDR_RATIO_API)
     public void testGetHighestHdrSdrRatio_DisplaysNotSupportingHdr() {
         for (Display display : mDisplays) {
             if (!display.isHdrSdrRatioAvailable()) {
@@ -85,7 +75,6 @@ public class HdrSdrRatioTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_HIGHEST_HDR_SDR_RATIO_API)
     @Parameters({"0.0001", "0.001", "0.01", "0.1", "0.5", "1.0"})
     public void testGetHighestHdrSdrRatio_HdrContentOnScreen(float brightness) {
         runShellCommand("cmd display set-brightness " + brightness);

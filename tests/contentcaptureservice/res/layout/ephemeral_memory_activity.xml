@@ -1,5 +1,6 @@
-/*
- * Copyright (C) 2024 The Android Open Source Project
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -12,13 +13,18 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- */
+-->
 
-package com.android.bedstead.enterprise
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_view"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical" >
 
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_PROFILE
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_PARENT
+      <EditText
+          android:id="@+id/search_input"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:text="Initial Search" />
 
-@EnterprisePolicy(dpc = [APPLIED_BY_AFFILIATED_PROFILE_OWNER_PROFILE or APPLIES_TO_PARENT])
-class AppliedByAffiliatedProfileOwnerAppliesToParentPolicy
+</LinearLayout>

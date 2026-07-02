@@ -31,7 +31,6 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
         >
-            <include layout="@layout/audio_wired_query_layout" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -40,6 +39,13 @@
                 android:gravity="bottom"
                 android:id="@+id/info_text"
                 android:text="@string/audio_frequency_line_instructions" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:id="@+id/audio_frequency_line_loopback_status"/>
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -51,9 +57,7 @@
                     android:id="@+id/audio_frequency_line_plug_ready_btn"
                     android:text="@string/audio_frequency_line_plug_ready_btn"
                     android:nextFocusForward="@+id/audio_frequency_line_test_btn"
-                    android:nextFocusUp="@+id/audio_general_headset_yes"
                     android:nextFocusDown="@+id/audio_frequency_line_test_btn"
-                    android:nextFocusLeft="@+id/audio_general_headset_yes"
                     android:nextFocusRight="@+id/audio_frequency_line_test_btn"/>
 
                 <LinearLayout

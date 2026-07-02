@@ -636,6 +636,53 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
             return true;
         }
 
+        public boolean waitForNtnAvailableServicesChanged(
+                boolean checkValues, int[] expectedServices) {
+            long startTime = System.currentTimeMillis();
+            while (System.currentTimeMillis() - startTime < TIMEOUT) {
+                if (checkValues) {
+                    synchronized (mLock) {
+                        if (Arrays.equals(mAvailableServices, expectedServices)) {
+                            logd(
+                                    TAG,
+                                    "waitForNtnAvailableServicesChanged: "
+                                            + "expected services matched: "
+                                            + Arrays.toString(expectedServices));
+                            return true;
+                        }
+                    }
+                }
+                try {
+                    long delay = TIMEOUT - (System.currentTimeMillis() - startTime);
+                    if (delay <= 0) {
+                        loge(TAG, "waitForNtnAvailableServicesChanged: timeout (delay <= 0)");
+                        return false;
+                    }
+                    if (!mAvailableServicesSemaphore.tryAcquire(delay, TimeUnit.MILLISECONDS)) {
+                        loge(
+                                TAG,
+                                "waitForNtnAvailableServicesChanged: "
+                                        + "timeout waiting for semaphore");
+                        return false;
+                    }
+                    if (!checkValues) {
+                        logd(
+                                TAG,
+                                "waitForNtnAvailableServicesChanged: "
+                                        + "event received (no value check)");
+                        return true;
+                    }
+                } catch (InterruptedException e) {
+                    loge(
+                            TAG,
+                            "waitForNtnAvailableServicesChanged: " + "InterruptedException: " + e);
+                    return false;
+                }
+            }
+            loge(TAG, "waitForNtnAvailableServicesChanged: timeout reached");
+            return false;
+        }
+
         public boolean getNtnMode() {
             synchronized (mLock) {
                 return mActive;

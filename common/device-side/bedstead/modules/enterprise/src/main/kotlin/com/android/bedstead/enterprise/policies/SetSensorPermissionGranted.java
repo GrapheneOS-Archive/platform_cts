@@ -16,7 +16,7 @@
 
 package com.android.bedstead.enterprise.policies;
 
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CANNOT_BE_APPLIED_BY_ROLE_HOLDER;
@@ -26,11 +26,13 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 /**
  * Policies around setting the grant state of a sensor permission.
  *
- * <p>This is used by
- * {@code DevicePolicyManager#setPermissionGrantState(ComponentName, String, String, int)} when
- * granting sensor permissions.
+ * <p>This is used by {@code DevicePolicyManager#setPermissionGrantState(ComponentName, String,
+ * String, int)} when granting sensor permissions.
  */
-@EnterprisePolicy(dpc = APPLIED_BY_DEVICE_OWNER | APPLIED_BY_AFFILIATED_PROFILE_OWNER
-        | APPLIES_TO_OWN_USER | CANNOT_BE_APPLIED_BY_ROLE_HOLDER)
-public final class SetSensorPermissionGranted {
-}
+@EnterprisePolicy(
+        dpc =
+                APPLIED_BY_DEVICE_OWNER
+                        | APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
+                        | APPLIES_TO_OWN_USER
+                        | CANNOT_BE_APPLIED_BY_ROLE_HOLDER)
+public final class SetSensorPermissionGranted {}

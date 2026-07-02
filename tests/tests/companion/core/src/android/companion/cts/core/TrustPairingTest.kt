@@ -24,6 +24,7 @@ import android.companion.CompanionDeviceManager.ERROR_TRUST_PAIRING_TRANSPORT_NO
 import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_TRUST_PAIRING
 import android.companion.CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION
 import android.companion.Flags
+import android.companion.OutOfBandPairingRequest
 import android.companion.cts.common.CdmMessage
 import android.companion.cts.common.MAC_ADDRESS_A
 import android.companion.cts.common.MessageDemuxer
@@ -174,6 +175,63 @@ class TrustPairingTest : CoreTestBase() {
         assertNotNull(cdm.myAssociations[0].trustTypes)
         assertEquals(1, cdm.myAssociations[0].trustTypes!!.size)
         assertEquals(TRUST_TYPE_SCREEN_AUTOMATION, cdm.myAssociations[0].trustTypes!![0])
+    }
+
+    @Test
+    fun test_requestDeviceTrustPairing_initiatorFlow_withOob() {
+        targetApp.associate(MAC_ADDRESS_A)
+        val associationId = cdm.myAssociations[0].id
+        val input = MessageFeeder()
+        val output = MessageDemuxer {}
+        cdm.attachSystemDataTransport(associationId, input, output)
+
+        val callback = RecordingTrustPairingCallback()
+        val oobRequest = OutOfBandPairingRequest.Builder()
+            .setBluetooth(true)
+            .build()
+
+        withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
+            cdm.requestDeviceTrustPairing(associationId, oobRequest, intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION), context.mainExecutor, callback)
+        }
+
+        // 1. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
+        val initMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
+        assertNotNull(initMessage)
+        assertEquals(0x01.toByte(), initMessage!!.payload[0])
+
+        // Simulate remote device replying with MESSAGE_RESPONSE_SUCCESS
+        input.feedMessage(initMessage!!.success())
+
+        // 2. Verify callback.onTrustPairingPending was invoked
+        assertTrue(waitFor { callback.pendingIntentSender != null })
+        assertNotNull(callback.pendingIntentSender)
+        context.startIntentSender(callback.pendingIntentSender!!, null, 0, 0, 0)
+
+        // 3. Simulate User Clicking "Allow" on the Initiator confirmation dialog
+        confirmationUi.scrollToBottom()
+        confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
+
+        // 4. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with ACK flag (0x02)
+        val ackMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
+        assertNotNull(ackMessage)
+        assertEquals(0x02.toByte(), ackMessage!!.payload[0])
+        input.feedMessage(ackMessage!!.success())
+
+        // 5. Simulate remote device sending its own ACK (0x02) back to initiator
+        val remoteAck = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x02))
+        input.feedMessage(remoteAck)
+
+        // 6. Verify association becomes trusted and callback.onDeviceTrusted is fired
+        assertTrue(waitFor { cdm.myAssociations[0].isTrusted })
+        assertTrue(waitFor { callback.trustedAssociation != null })
+        assertNotNull(cdm.myAssociations[0].trustTypes)
+        assertEquals(1, cdm.myAssociations[0].trustTypes!!.size)
+        assertEquals(TRUST_TYPE_SCREEN_AUTOMATION, cdm.myAssociations[0].trustTypes!![0])
+
+        // 7. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with OOB_REQ flag (0x04) after trust is established
+        val oobReqMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
+        assertNotNull(oobReqMessage)
+        assertEquals(0x04.toByte(), oobReqMessage!!.payload[0])
     }
 }
 

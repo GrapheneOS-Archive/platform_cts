@@ -19,11 +19,13 @@ package android.display.cts;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
 import android.app.Instrumentation;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -48,6 +50,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
+import com.android.compatibility.common.util.FeatureUtil;
 import com.android.server.display.feature.flags.Flags;
 
 import org.junit.After;
@@ -147,6 +150,8 @@ public class DisplayEventTest extends TestBase {
 
     @Test
     public void testDisplayStateChangedEvent() {
+        assumeTrue(notInConcurrentDisplayState());
+        assumeScreenOffSupported();
         registerDisplayListener((int) DisplayManager.EVENT_TYPE_DISPLAY_STATE);
 
         // Change the display state
@@ -221,6 +226,15 @@ public class DisplayEventTest extends TestBase {
                         && display.getState() == Display.STATE_ON))
                 .count();
         return invalidDisplayStatesCount == 0;
+    }
+
+    private void assumeScreenOffSupported() {
+        assumeFalse(
+                "Skipping test: Automotive main display is always on",
+                FeatureUtil.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
+        assumeFalse(
+                "Skipping test: TVs may start screen saver instead of turning screen off",
+                FeatureUtil.hasSystemFeature(PackageManager.FEATURE_LEANBACK));
     }
 
     private void registerDisplayListener(int eventFlagMask) {

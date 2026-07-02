@@ -1681,6 +1681,24 @@ public class SubscriptionManagerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(com.android.telephony.flags.Flags.FLAG_ENABLE_ONS_MAINLINE_API)
+    @ApiTest(apis = "android.telephony.SubscriptionManager#getPreferredDataSubscriptionId")
+    public void testGetPreferredDataSubscriptionId() {
+        // Verify with permission: should succeed and return a valid subscription ID
+        int preferredSubId = ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
+                (sm) -> sm.getPreferredDataSubscriptionId());
+        assertTrue(preferredSubId >= SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+
+        // Verify without permission: should throw SecurityException
+        try {
+            mSm.getPreferredDataSubscriptionId();
+            fail("getPreferredDataSubscriptionId should fail without READ_PRIVILEGED_PHONE_STATE");
+        } catch (SecurityException expected) {
+            // Expected
+        }
+    }
+
+    @Test
     public void testRestoreAllSimSpecificSettingsFromBackup() throws Throwable {
         int activeDataSubId = SubscriptionManager.getActiveDataSubscriptionId();
         assertNotEquals(activeDataSubId, SubscriptionManager.INVALID_SUBSCRIPTION_ID);

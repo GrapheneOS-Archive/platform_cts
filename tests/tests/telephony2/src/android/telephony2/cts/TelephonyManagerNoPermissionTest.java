@@ -24,9 +24,11 @@ import static org.junit.Assume.assumeTrue;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.OutcomeReceiver;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.telephony.SignalStrength;
 import android.telephony.TelephonyManager;
 import android.telephony.cts.util.TelephonyUtils;
 
@@ -132,5 +134,24 @@ public class TelephonyManagerNoPermissionTest {
         } catch (SecurityException se) {
             // expected
         }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REQUEST_SIGNAL_STRENGTH)
+    @Test
+    public void testSignalStrengthRequiresReadPhoneState() throws Exception {
+        assumeTrue(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    mTelephonyManager.requestSignalStrengthUpdate(
+                            Runnable::run,
+                            new OutcomeReceiver<SignalStrength, Exception>() {
+                                @Override
+                                public void onResult(SignalStrength ignored) {}
+
+                                @Override
+                                public void onError(Exception e) {}
+                            });
+                });
     }
 }

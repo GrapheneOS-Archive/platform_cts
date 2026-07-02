@@ -119,15 +119,12 @@ public @interface EnterprisePolicy {
                     | APPLIED_BY_SINGLE_DEVICE_OWNER;
     /** A policy that can be applied by a profile owner of an unaffiliated profile. */
     int APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE = 1 << 9;
-    /** A policy that can be applied by a profile owner of an affiliated profile */
-    int APPLIED_BY_AFFILIATED_PROFILE_OWNER_PROFILE = 1 << 10;
     /** A policy that can be applied by a profile owner of an organization owned profile */
     int APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE = 1 << 11;
 
     /** A policy that can be applied by a profile owner of an affiliated or unaffiliated profile. */
     int APPLIED_BY_PROFILE_OWNER_PROFILE =
             APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
-                    | APPLIED_BY_AFFILIATED_PROFILE_OWNER_PROFILE
                     | APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE;
     /**
      * A policy that can be applied by a Profile Owner for a User (not Profile) with no Device
@@ -139,8 +136,12 @@ public @interface EnterprisePolicy {
      * secondary user.
      */
     int APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER = 1 << 13;
-    /** A policy that can be applied by a profile owner of an affiliated user. */
-    int APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER = 1 << 14;
+
+    /** A policy that can be applied by a profile owner of an affiliated full user. */
+    int APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER = 1 << 14;
+
+    /** Kept for generated tests, will be cleaned up soon. */
+    int APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER = APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 
     /**
      * A policy that can be applied by an affiliated or unaffiliated profile owner on a User (not
@@ -149,10 +150,9 @@ public @interface EnterprisePolicy {
     int APPLIED_BY_PROFILE_OWNER_USER =
             APPLIED_BY_PROFILE_OWNER_ON_USER0
                     | APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
-                    | APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER;
+                    | APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 
     /** A policy that can be applied by an affiliated profile owner on a user or profile. */
-    int APPLIED_BY_AFFILIATED_PROFILE_OWNER = APPLIED_BY_AFFILIATED_PROFILE_OWNER_PROFILE | APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER;
     /** A policy that can be applied by a profile owner, affiliate or unaffiliated, running on a user or profile. */
     int APPLIED_BY_PROFILE_OWNER =
             APPLIED_BY_PROFILE_OWNER_PROFILE
@@ -186,10 +186,9 @@ public @interface EnterprisePolicy {
             APPLIED_BY_SYSTEM_DEVICE_OWNER
                     | APPLIED_BY_SINGLE_DEVICE_OWNER
                     | APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
-                    | APPLIED_BY_AFFILIATED_PROFILE_OWNER_PROFILE
                     | APPLIED_BY_PROFILE_OWNER_ON_USER0
+                    | APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
                     | APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
-                    | APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
                     | APPLIED_BY_FINANCED_DEVICE_OWNER
                     | APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
                     | APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE

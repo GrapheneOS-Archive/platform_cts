@@ -105,7 +105,12 @@ public class PrivilegedMediaRoutingPermissionDeviceTest {
         // that they are not made visible.
         mScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
-                        mContext, /* registerDiscoveryPreference= */ true);
+                        mContext,
+                        mProxyRouter,
+                        /* registerDiscoveryPreference= */ true,
+                        Set.of(
+                                MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION,
+                                MediaRoute2Info.ROUTING_TYPE_DISPLAY_MIRRORING));
 
         mScanState.service.notifyRoutes(List.of(AUDIO_PROJECTION_ROUTE, DISPLAY_MIRRORING_ROUTE));
 

@@ -16,13 +16,10 @@
 
 package com.android.bedstead.enterprise.policies;
 
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 
-/**
- * Policy for applying user restrictions which are only usable by profile owners.
- */
-@EnterprisePolicy(dpc = { APPLIED_BY_AFFILIATED_PROFILE_OWNER })
-public final class AffiliatedProfileOwnerOnlyUserRestrictions {
-}
+/** Policy for applying user restrictions which are only usable by affiliated profile owners. */
+@EnterprisePolicy(dpc = {APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER})
+public final class AffiliatedProfileOwnerOnlyUserRestrictions {}

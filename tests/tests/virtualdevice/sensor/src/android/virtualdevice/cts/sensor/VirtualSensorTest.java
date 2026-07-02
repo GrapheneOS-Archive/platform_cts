@@ -48,7 +48,6 @@ import android.companion.virtual.sensor.VirtualSensorConfig;
 import android.companion.virtual.sensor.VirtualSensorDirectChannelCallback;
 import android.companion.virtual.sensor.VirtualSensorDirectChannelWriter;
 import android.companion.virtual.sensor.VirtualSensorEvent;
-import android.companion.virtualdevice.flags.Flags;
 import android.content.Context;
 import android.hardware.HardwareBuffer;
 import android.hardware.Sensor;
@@ -60,7 +59,6 @@ import android.hardware.SensorManager;
 import android.os.MemoryFile;
 import android.os.SharedMemory;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.system.ErrnoException;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
 
@@ -484,7 +482,6 @@ public class VirtualSensorTest {
         mVirtualDeviceSensorManager.unregisterListener(mSensorEventListener);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_SENSOR_ADDITIONAL_INFO)
     @Test
     public void sendAdditionalInfo_notSupported() {
         mVirtualSensor = setUpVirtualSensor(
@@ -502,7 +499,6 @@ public class VirtualSensorTest {
                 mVirtualSensor.sendAdditionalInfo(info));
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_VIRTUAL_SENSOR_ADDITIONAL_INFO)
     @Test
     public void sendAdditionalInfo_reachesRegisteredListeners() {
         mVirtualSensor = setUpVirtualSensor(

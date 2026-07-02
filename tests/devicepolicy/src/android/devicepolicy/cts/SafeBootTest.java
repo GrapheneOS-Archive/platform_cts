@@ -16,6 +16,10 @@
 
 package android.devicepolicy.cts;
 
+import static android.app.admin.policy.AdvancedSecurityOverrides.SAFE_BOOT;
+import static android.app.admin.policy.AdvancedSecurityOverrides.SAFE_BOOT_ALLOWED;
+import static android.app.admin.policy.AdvancedSecurityOverrides.SAFE_BOOT_DISALLOWED;
+
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.nene.userrestrictions.CommonUserRestrictions.DISALLOW_SAFE_BOOT;
 
@@ -23,15 +27,20 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.testng.Assert.assertThrows;
 
+import android.app.admin.DevicePolicyManager;
+import android.app.admin.RemoteDevicePolicyManager;
+import android.app.admin.flags.Flags;
+
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestriction;
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DisallowSafeBoot;
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.DisallowSafeBoot;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.interactive.Step;
@@ -40,6 +49,7 @@ import com.android.interactive.annotations.NotFullyAutomated;
 import com.android.interactive.steps.PauseStep;
 import com.android.interactive.steps.sysui.OpenPowerMenuStep;
 
+import org.junit.After;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
@@ -48,16 +58,22 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class SafeBootTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
+
+    @After
+    public void teardown() {
+        dpm().setPolicy_integer(SAFE_BOOT, DevicePolicyManager.POLICY_SCOPE_DEVICE, null);
+    }
 
     @CannotSetPolicyTest(policy = DisallowSafeBoot.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_SAFE_BOOT")
     public void setUserRestriction_disallowSafeBoot_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_SAFE_BOOT));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpm().addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_SAFE_BOOT));
     }
 
     @PolicyAppliesTest(policy = DisallowSafeBoot.class)
@@ -65,14 +81,12 @@ public final class SafeBootTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_SAFE_BOOT")
     public void setUserRestriction_disallowSafeBoot_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SAFE_BOOT);
+            dpm().addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SAFE_BOOT);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SAFE_BOOT))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SAFE_BOOT);
+            dpm().clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SAFE_BOOT);
         }
     }
 
@@ -81,15 +95,13 @@ public final class SafeBootTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_SAFE_BOOT")
     public void setUserRestriction_disallowSafeBoot_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SAFE_BOOT);
+            dpm().addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SAFE_BOOT);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SAFE_BOOT))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SAFE_BOOT);
+            dpm().clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SAFE_BOOT);
         }
     }
 
@@ -104,9 +116,9 @@ public final class SafeBootTest {
 
         Step.execute(PauseStep.class);
 
-//        Step.execute(HoldRebootButtonFor5Seconds.class);
-//
-//        assertThat(Step.execute(CanYouRebootIntoSafeMode.class)).isTrue();
+        //        Step.execute(HoldRebootButtonFor5Seconds.class);
+        //
+        //        assertThat(Step.execute(CanYouRebootIntoSafeMode.class)).isTrue();
     }
 
     @EnsureHasUserRestriction(DISALLOW_SAFE_BOOT)
@@ -120,9 +132,53 @@ public final class SafeBootTest {
 
         Step.execute(PauseStep.class);
 
-//        Step.execute(HoldRebootButtonFor5Seconds.class);
-//
-//        assertThat(Step.execute(CanYouRebootIntoSafeMode.class)).isFalse();
+        //        Step.execute(HoldRebootButtonFor5Seconds.class);
+        //
+        //        assertThat(Step.execute(CanYouRebootIntoSafeMode.class)).isFalse();
     }
 
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPolicy")
+    @Postsubmit(reason = "new test")
+    @PolicyAppliesTest(policy = SafeBootPolicyScopeDevice.class)
+    @RequireFlagsEnabled({Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_SAFE_BOOT})
+    public void setSafeBoot_disallowed_setsRestriction() {
+        dpm().setPolicy_integer(
+                        SAFE_BOOT, DevicePolicyManager.POLICY_SCOPE_DEVICE, SAFE_BOOT_DISALLOWED);
+
+        assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SAFE_BOOT)).isTrue();
+    }
+
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPolicy")
+    @Postsubmit(reason = "new test")
+    @PolicyAppliesTest(policy = SafeBootPolicyScopeDevice.class)
+    @RequireFlagsEnabled({Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_SAFE_BOOT})
+    public void setSafeBoot_allowed_clearsRestriction() {
+        dpm().setPolicy_integer(
+                        SAFE_BOOT, DevicePolicyManager.POLICY_SCOPE_DEVICE, SAFE_BOOT_DISALLOWED);
+
+        dpm().setPolicy_integer(
+                        SAFE_BOOT, DevicePolicyManager.POLICY_SCOPE_DEVICE, SAFE_BOOT_ALLOWED);
+
+        assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SAFE_BOOT)).isFalse();
+    }
+
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPolicy")
+    @CannotSetPolicyTest(
+            policy = SafeBootPolicyScopeDevice.class,
+            includeNonDeviceAdminStates = false)
+    @Postsubmit(reason = "new test")
+    @RequireFlagsEnabled({Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_SAFE_BOOT})
+    public void setSafeBoot_notAllowed_throwsException() {
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpm().setPolicy_integer(
+                                        SAFE_BOOT,
+                                        DevicePolicyManager.POLICY_SCOPE_DEVICE,
+                                        SAFE_BOOT_DISALLOWED));
+    }
+
+    private RemoteDevicePolicyManager dpm() {
+        return dpc(sDeviceState).devicePolicyManager();
+    }
 }

@@ -40,7 +40,7 @@
     <uses-permission android:name="android.permission.MANAGE_SENSOR_PRIVACY"/>
     <uses-permission android:name="android.permission.BIND_INTRUSION_DETECTION_EVENT_TRANSPORT_SERVICE"/>
 
-    <!-- For AuthenticationPolicyManager CTS test -->
+    <!-- For AuthenticationPolicyManager / AuthenticationPolicyManagerCrossDeviceTest CTS tests -->
     <uses-permission android:name="android.permission.MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES" />
     <uses-permission android:name="android.permission.MANAGE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.MANAGE_SECURE_LOCK_DEVICE"/>
@@ -397,6 +397,11 @@
 
         <activity android:name="android.security.cts.BUG_406243581.EmptyActivity"
              android:exported="true" />
+
+        <!-- For AuthenticationPolicyManagerCrossDeviceTest CTS test -->
+        <property
+            android:name="android.security.authenticationpolicy.CROSS_DEVICE_TRUSTED_CERTIFICATES"
+            android:value="74F81FE167D99B4CB41D6D0CCDA82278CAEE9F3E2F25D5E5A3936FF3DCEC60D0" />
 
     </application>
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
