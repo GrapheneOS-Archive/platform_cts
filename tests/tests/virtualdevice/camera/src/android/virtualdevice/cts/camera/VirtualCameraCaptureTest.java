@@ -1148,7 +1148,7 @@ public class VirtualCameraCaptureTest {
     }
 
     @Test
-    public void virtualCamera_camera_multiple_input_streams() throws Exception {
+    public void virtualCamera_multipleInputStreams_enabledInConfig() throws Exception {
         int imageCount = 5;
         int streamWidth = 1280;
         int streamHeight = 720;
@@ -1208,7 +1208,7 @@ public class VirtualCameraCaptureTest {
     }
 
     @Test
-    public void virtualCamera_camera_multiple_input_streams_disabled_in_config() {
+    public void virtualCamera_multipleInputStreams_disabledInConfig() {
         int imageCount = 5;
         int streamWidth = 1280;
         int streamHeight = 720;
