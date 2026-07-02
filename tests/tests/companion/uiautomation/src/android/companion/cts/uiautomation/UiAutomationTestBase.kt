@@ -160,7 +160,6 @@ open class UiAutomationTestBase(
             } else {
                 // User "rejects" the association confirmation prompt
                 confirmationUi.scrollToBottom()
-                sleep(1.seconds.inWholeMilliseconds)
                 confirmationUi.clickNegativeButton()
             }
         }
@@ -177,9 +176,7 @@ open class UiAutomationTestBase(
         if (!timeout) {
             // Wait until dialog proceeds to association confirmation
             if (singleDevice) {
-                // The discovery timeout is 2 sec, but let's wait for 3. So that we have enough
-                // time to wait until the dialog appeared.
-                sleep(3.seconds.inWholeMilliseconds)
+                confirmationUi.waitUntilVisible()
             } else if (!selfManaged && profile != null) {
                 // Click the first found device for multiple device dialog
                 confirmationUi.waitAndClickOnFirstFoundDevice()
@@ -231,7 +228,6 @@ open class UiAutomationTestBase(
             deviceFilter = UNMATCHABLE_BT_FILTER
         )
 
-        sleep(2.seconds.inWholeMilliseconds) // Wait for discovery to timeout
         confirmationUi.waitUntilTimeoutMessageVisible()
 
         // Make sure cancel button is available and click it
