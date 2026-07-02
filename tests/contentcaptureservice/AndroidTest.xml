@@ -22,10 +22,34 @@
   <option name="config-descriptor:metadata" key="parameter" value="secondary_user" />
   <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display" />
 
+
+  <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+    <option name="test-user-token" value="%TEST_USER%"/>
+    <option name="run-command" value="settings put --user %TEST_USER% secure personal_context_enabled 1" />
+    <option name="teardown-command" value="settings put --user %TEST_USER% secure personal_context_enabled 0" />
+  </target_preparer>
+
+  <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+    <option name="test-user-token" value="%TEST_USER%"/>
+    <option name="run-command" value="settings put --user %TEST_USER% secure personal_context_mode_enabled_default 1" />
+    <option name="teardown-command" value="settings put --user %TEST_USER% secure personal_context_mode_enabled_default 0" />
+  </target_preparer>
+
+  <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+    <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.contentcaptureservice.cts" />
+  </target_preparer>
+
+  <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+    <option name="run-command" value="cmd personal_context set-test-mode enabled" />
+    <option name="teardown-command" value="cmd personal_context set-test-mode disabled" />
+  </target_preparer>
+
   <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
     <option name="cleanup-apks" value="true" />
+    <option name="install-arg" value="-t" />
     <option name="test-file-name" value="CtsContentCaptureServiceTestCases.apk" />
     <option name="test-file-name" value="CtsOutsideOfPackageActivity.apk" />
+    <option name="test-file-name" value="CtsContentCaptureRefinerApp.apk" />
   </target_preparer>
 
   <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">

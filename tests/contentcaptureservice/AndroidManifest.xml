@@ -19,6 +19,17 @@
      package="android.contentcaptureservice.cts"
      android:targetSandboxVersion="2">
 
+    <uses-permission android:name="android.permission.PERSONAL_CONTEXT_PUBLISH_HINTS" />
+    <uses-permission android:name="android.permission.PERSONAL_CONTEXT_RECEIVE_HINTS" />
+    <uses-permission android:name="android.permission.CHANGE_PERSONAL_CONTEXT_MODE" />
+    <uses-permission android:name="android.permission.PERSONAL_CONTEXT_WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.PERSONAL_CONTEXT_READ_SETTINGS" />
+    <uses-permission android:name="android.permission.BIND_CONTENT_CAPTURE_PROCESSING_CONFIGURATION_PROVIDER" />
+
+    <queries>
+        <package android:name="android.contentcaptureservice.cts.refinerapp" />
+    </queries>
+
     <application>
 
         <uses-library android:name="android.test.runner"/>
@@ -168,6 +179,26 @@
             android:name=".OutOfProcessDataSharingService"
             android:label="OutOfProcessDataSharingService"
             android:process=":android.contentcapture.cts.outside" />
+
+        <activity android:name=".processing.ConversationActivity"
+             android:label="Conversation"
+             android:taskAffinity=".processing.ConversationActivity"
+             android:theme="@android:style/Theme.NoTitleBar"
+             android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
+        <service android:name=".processing.CtsConfigurationProviderService"
+             android:label="CtsConfigurationProviderService"
+             android:permission="android.permission.BIND_CONTENT_CAPTURE_PROCESSING_CONFIGURATION_PROVIDER"
+             android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.contentcapture.ContentCaptureProcessingConfigurationProviderService"/>
+            </intent-filter>
+        </service>
 
     </application>
 
