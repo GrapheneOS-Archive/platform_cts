@@ -91,6 +91,7 @@ import android.server.wm.CommandSession.SizeInfo;
 import android.server.wm.MultiDisplayTestBase;
 import android.server.wm.WindowManagerState.DisplayContent;
 import android.server.wm.WindowManagerState.Task;
+import android.view.Display;
 import android.view.SurfaceView;
 
 import com.android.compatibility.common.util.ApiTest;
@@ -1181,6 +1182,13 @@ public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
                 .setAllowContentModeSwitch(true)
                 .setDisplayImePolicy(DISPLAY_IME_POLICY_LOCAL)
                 .createDisplay();
+
+        // Verify that the display is allowed to switch content mode. If not, it means the system
+        // doesn't support the feature and the test isn't meaningful.
+        Display display = mDm.getDisplay(newDisplay.mId);
+        assumeTrue(
+                display != null
+                        && (display.getFlags() & Display.FLAG_ALLOWS_CONTENT_MODE_SWITCH) != 0);
 
         final ActivityManager activityManager =
                 mTargetContext.getSystemService(ActivityManager.class);
