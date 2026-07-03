@@ -23,9 +23,6 @@ import static org.junit.Assert.assertThrows;
 import android.content.Context;
 import android.keystore.cts.util.ImportedKey;
 import android.keystore.cts.util.TestUtils;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyInfo;
 import android.security.keystore.KeyProperties;
@@ -66,7 +63,6 @@ import java.util.Collection;
  * Android Keystore.
  */
 @CddTest(requirements = {"9.11/C-1-2"})
-@RequiresFlagsEnabled(android.security.keystore2.Flags.FLAG_MLDSA_SUPPORT)
 @RunWith(AndroidJUnit4.class)
 public class MlDsaTest {
 
@@ -149,10 +145,6 @@ public class MlDsaTest {
         }
         return keys;
     }
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() {

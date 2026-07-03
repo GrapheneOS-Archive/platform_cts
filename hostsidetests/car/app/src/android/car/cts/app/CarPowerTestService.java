@@ -64,12 +64,14 @@ public final class CarPowerTestService extends Service {
     private static final String CMD_GET_LISTENER_STATES_RESULTS = "get-listener-states-results";
     private static final String CMD_CLEAR_LISTENER = "clear-listener";
     private static final List<Integer> EXPECTED_STATES_S2R = List.of(
+            CarPowerManager.STATE_ON,
             CarPowerManager.STATE_PRE_SHUTDOWN_PREPARE,
             CarPowerManager.STATE_SHUTDOWN_PREPARE,
             CarPowerManager.STATE_SUSPEND_ENTER,
             CarPowerManager.STATE_POST_SUSPEND_ENTER
     );
     private static final List<Integer> EXPECTED_STATES_S2D = List.of(
+            CarPowerManager.STATE_ON,
             CarPowerManager.STATE_PRE_SHUTDOWN_PREPARE,
             CarPowerManager.STATE_SHUTDOWN_PREPARE,
             CarPowerManager.STATE_HIBERNATION_ENTER,

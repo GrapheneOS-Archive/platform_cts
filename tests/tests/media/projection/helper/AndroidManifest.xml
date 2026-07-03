@@ -15,6 +15,7 @@
   -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="android.media.projection.cts.helper">
 
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
@@ -40,6 +41,14 @@
                 <action android:name="android.telecom.ConnectionService" />
             </intent-filter>
         </service>
+        <receiver
+            android:name=".ScreenRecorderTestReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="android.media.projection.cts.helper.ACTION_START_SCREEN_RECORDER" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

@@ -487,38 +487,40 @@ public class ProcessTest {
 
     @Test
     @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_PCC_CALLER_CHECKS_CHANGES)
-    public void testAreEquivalentUids_sameUids() {
-        assertTrue(Process.areEquivalentUids(APP_UID, APP_UID));
-        assertTrue(Process.areEquivalentUids(FIRST_PCC_UID, FIRST_PCC_UID));
+    public void testAreUidsForSameApplication_sameUids() {
+        assertTrue(Process.areUidsForSameApplication(APP_UID, APP_UID));
+        assertTrue(Process.areUidsForSameApplication(FIRST_PCC_UID, FIRST_PCC_UID));
     }
 
     @Test
     @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_PCC_CALLER_CHECKS_CHANGES)
-    public void testAreEquivalentUids_equivalentMapping() {
-        assertTrue(Process.areEquivalentUids(FIRST_PCC_UID, Process.FIRST_APPLICATION_UID));
+    public void testAreUidsForSameApplication_equivalentMapping() {
+        assertTrue(Process.areUidsForSameApplication(FIRST_PCC_UID, Process.FIRST_APPLICATION_UID));
 
-        assertTrue(Process.areEquivalentUids(LAST_PCC_UID, Process.LAST_APPLICATION_UID));
+        assertTrue(Process.areUidsForSameApplication(LAST_PCC_UID, Process.LAST_APPLICATION_UID));
 
         int intermediateAppUid = Process.FIRST_APPLICATION_UID + 5000;
         int intermediatePccUid = FIRST_PCC_UID + 5000;
-        assertTrue(Process.areEquivalentUids(intermediatePccUid, intermediateAppUid));
+        assertTrue(Process.areUidsForSameApplication(intermediatePccUid, intermediateAppUid));
 
         int user1AppUid = UserHandle.getUid(1, Process.FIRST_APPLICATION_UID);
         int user1PccUid = UserHandle.getUid(1, FIRST_PCC_UID);
-        assertTrue(Process.areEquivalentUids(user1PccUid, user1AppUid));
+        assertTrue(Process.areUidsForSameApplication(user1PccUid, user1AppUid));
     }
 
     @Test
     @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_PCC_CALLER_CHECKS_CHANGES)
-    public void testAreEquivalentUids_nonEquivalentMapping() {
+    public void testAreUidsForSameApplication_nonEquivalentMapping() {
         assertFalse(
-                Process.areEquivalentUids(
+                Process.areUidsForSameApplication(
                         Process.FIRST_APPLICATION_UID, Process.FIRST_APPLICATION_UID + 1));
 
-        assertFalse(Process.areEquivalentUids(FIRST_PCC_UID, Process.FIRST_APPLICATION_UID + 1));
+        assertFalse(
+                Process.areUidsForSameApplication(
+                        FIRST_PCC_UID, Process.FIRST_APPLICATION_UID + 1));
 
         int user1AppUid = UserHandle.getUid(1, Process.FIRST_APPLICATION_UID);
         int user0PccUid = FIRST_PCC_UID;
-        assertFalse(Process.areEquivalentUids(user0PccUid, user1AppUid));
+        assertFalse(Process.areUidsForSameApplication(user0PccUid, user1AppUid));
     }
 }

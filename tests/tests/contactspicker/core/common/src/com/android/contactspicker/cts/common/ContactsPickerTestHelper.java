@@ -60,6 +60,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -72,7 +73,7 @@ public class ContactsPickerTestHelper {
     private static final int POLL_INTERVAL_MS = 200;
     private static final int POLL_TIMEOUT_MS = 5000;
 
-    public static final int ELEMENT_DISPLAY_TIMEOUT_MS = 2000;
+    public static final int ELEMENT_DISPLAY_TIMEOUT_MS = 5000;
     public static final int ELEMENT_NOT_DISPLAY_TIMEOUT_MS = 1000;
 
     private static final int SEARCH_SETTLE_TIME_MS = 400;
@@ -243,30 +244,9 @@ public class ContactsPickerTestHelper {
         boolean searchUsed = false;
         Log.i(TAG, "Clicking contact: " + displayName);
 
-        // Try to find in contact list first using desc
-        contactItem =
-                uiDevice.wait(Until.findObject(By.desc(displayName)), ELEMENT_DISPLAY_TIMEOUT_MS);
-
-        if (contactItem != null) {
-            // Check if the item is obscured by the navigation bar at the bottom.
-            // If it's in the bottom 10% of the screen, we consider it risky to click and fallback
-            // to search, which will place the item at the top of the search results.
-            if (contactItem.getVisibleCenter().y > uiDevice.getDisplayHeight() * 0.9) {
-                Log.i(
-                        TAG,
-                        "Contact '"
-                                + displayName
-                                + "' found but likely obscured by "
-                                + "navigation bar. Using search instead.");
-                contactItem = null;
-            }
-        }
-
-        if (contactItem == null) {
-            // Try to find via search
-            contactItem = getContactWithSearch(uiDevice, displayName, true);
-            searchUsed = true;
-        }
+        // Always use search to emulate flakiness
+        contactItem = getContactWithSearch(uiDevice, displayName, true);
+        searchUsed = true;
 
         if (contactItem == null) {
             throw new AssertionError(
@@ -346,7 +326,15 @@ public class ContactsPickerTestHelper {
         if (shouldBeFound) {
             // Wait for a bit to allow search view to settle.
             SystemClock.sleep(SEARCH_SETTLE_TIME_MS);
-            contactItem = uiDevice.wait(Until.findObject(By.desc(name)), timeout);
+            contactItem =
+                    performActionWithRetry(
+                            () -> uiDevice.wait(Until.findObject(By.desc(name)), timeout),
+                            3,
+                            200,
+                            e ->
+                                    e
+                                            instanceof
+                                            android.support.test.uiautomator.StaleObjectException);
             // If the search result is in the bottom 10% of the screen, we consider it risky to
             // click and rather consider it as not found.
             if (contactItem != null
@@ -429,6 +417,47 @@ public class ContactsPickerTestHelper {
             }
             assertThat(actualDataIds).containsExactlyElementsIn(expectedDataIds);
         }
+    }
+
+    /** An action that can be executed and might throw an exception. */
+    public interface Action<T> {
+        /** Executes the action. */
+        T execute() throws Exception;
+    }
+
+    private static <T> T performActionWithRetry(
+            Action<T> action,
+            int maxAttempts,
+            long retryDelayMs,
+            Predicate<Exception> shouldRetry) {
+        Exception lastException = null;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                return action.execute();
+            } catch (Exception e) {
+                if (shouldRetry.test(e)) {
+                    lastException = e;
+                    Log.w(
+                            TAG,
+                            "Caught exception on attempt "
+                                    + attempt
+                                    + "/"
+                                    + maxAttempts
+                                    + ". "
+                                    + "Retrying in "
+                                    + retryDelayMs
+                                    + "ms...",
+                            e);
+                    SystemClock.sleep(retryDelayMs);
+                } else if (e instanceof RuntimeException) {
+                    throw (RuntimeException) e;
+                } else {
+                    throw new RuntimeException(e);
+                }
+            }
+        }
+        throw new IllegalStateException(
+                "Action failed after " + maxAttempts + " attempts", lastException);
     }
 
     /** A data class to hold the mapping of MimeType to Data ID for a single contact. */

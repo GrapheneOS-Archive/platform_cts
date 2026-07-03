@@ -1207,7 +1207,12 @@ public abstract class ActivityManagerTestBase {
         if (sGestureNavSwitchHelper == null) {
             sGestureNavSwitchHelper = new GestureNavSwitchHelper();
         }
-        assumeTrue(sGestureNavSwitchHelper.enableGestureNavigationMode());
+        assumeTrue(
+                "Device does not support gesture navigation",
+                sGestureNavSwitchHelper.hasNavigationBar());
+        assertTrue(
+                "Failed to enable gesture navigation mode",
+                sGestureNavSwitchHelper.enableGestureNavigationMode());
     }
 
     protected boolean supportsBlur() {

@@ -12,4 +12,15 @@
             column="59"/>
     </issue>
 
+    <issue
+        id="NewApi"
+        message="Class requires API level CUR_DEVELOPMENT/10000 (current min is 29): `android.app.admin.ResolvedDeviceWidePolicyCallback`"
+        errorLine1="                /* callback= */ new ResolvedDeviceWidePolicyCallback&lt;Integer>() {"
+        errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/common/device-side/bedstead/testapp/src/testapps/main/java/com/android/bedstead/testapp/TestAppController.java"
+            line="92"
+            column="37"/>
+    </issue>
+
 </issues>

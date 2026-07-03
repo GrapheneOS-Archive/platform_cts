@@ -32,9 +32,6 @@ import static org.junit.Assert.fail;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.keystore.cts.util.AndroidKeyStoreTestInputs.EcInputs;
 import android.keystore.cts.util.AndroidKeyStoreTestInputs.Ed25519Inputs;
 import android.keystore.cts.util.AndroidKeyStoreTestInputs.MlDsa65Inputs;
@@ -186,9 +183,6 @@ public class AndroidKeyStoreTest {
     private Context getContext() {
         return InstrumentationRegistry.getInstrumentation().getTargetContext();
     }
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() throws Exception {
@@ -2285,7 +2279,6 @@ public class AndroidKeyStoreTest {
     // Previously called testKeyStore_ImportSupported_MlDsa
     @Test
     @CddTest(requirements = {"9.11/C-1-2"})
-    @RequiresFlagsEnabled(android.security.keystore2.Flags.FLAG_MLDSA_SUPPORT)
     public void import_success_MLDSA() throws Exception {
         TestUtils.assumeMlDsaSupported(/* useStrongBox= */ false);
         mKeyStore.load(null);

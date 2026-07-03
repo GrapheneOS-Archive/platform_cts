@@ -48,7 +48,6 @@ import com.android.cts.input.EvdevInputEventCodes.Companion.BTN_WEST
 import com.android.cts.input.UinputGamepad
 import com.android.cts.input.inputeventmatchers.withKeyAction
 import com.android.cts.input.inputeventmatchers.withKeyCode
-import com.android.hardware.input.Flags.FLAG_CONTROLLER_REMAPPING
 import com.android.input.flags.Flags.FLAG_DEVICE_ASSOCIATIONS
 import org.hamcrest.Matchers.allOf
 import org.junit.Assert.assertEquals
@@ -64,7 +63,7 @@ import org.junit.runner.RunWith
  */
 @MediumTest
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(FLAG_DEVICE_ASSOCIATIONS, FLAG_CONTROLLER_REMAPPING)
+@RequiresFlagsEnabled(FLAG_DEVICE_ASSOCIATIONS)
 class ControllerButtonRemappingTest {
     @get:Rule
     val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()

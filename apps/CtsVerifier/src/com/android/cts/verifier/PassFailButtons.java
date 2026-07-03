@@ -25,7 +25,6 @@ import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ContentResolver;
 import android.content.ContentValues;
-import android.content.Context;
 import android.content.DialogInterface;
 import android.content.DialogInterface.OnCancelListener;
 import android.content.pm.PackageManager;
@@ -52,14 +51,13 @@ import java.util.stream.IntStream;
  * {@link Activity}s to handle clicks to the pass and fail buttons of the pass fail buttons layout.
  *
  * <ol>
- *     <li>Include the pass fail buttons layout in your layout:
- *         <pre><include layout="@layout/pass_fail_buttons" /></pre>
- *     </li>
- *     <li>Extend one of the activities and call setPassFailButtonClickListeners after
- *         setting your content view.</li>
- *     <li>Make sure to call setResult(RESULT_CANCEL) in your Activity initially.</li>
- *     <li>Optionally call setInfoTextResources to add an info button that will show a
- *         dialog with instructional text.</li>
+ *   <li>Include the pass fail buttons layout in your layout:
+ *       <pre><include layout="@layout/pass_fail_buttons" /></pre>
+ *   <li>Extend one of the activities and call setPassFailButtonClickListeners after setting your
+ *       content view.
+ *   <li>Make sure to call setResult(RESULT_CANCEL) in your Activity initially.
+ *   <li>Optionally call setInfoTextResources to add an info button that will show a dialog with
+ *       instructional text.
  * </ol>
  */
 public class PassFailButtons {
@@ -84,27 +82,34 @@ public class PassFailButtons {
 
     private static final String SECTION_UNDEFINED = "undefined_section_name";
 
-    // Interface mostly for making documentation and refactoring easier...
+    /**
+     * Interface with shared default implementation for activities that require pass and fail
+     * buttons.
+     */
     public interface PassFailActivity {
 
         /**
          * Hooks up the pass and fail buttons to click listeners that will record the test results.
-         * <p>
-         * Call from {@link Activity#onCreate} after {@link Activity #setContentView(int)}.
+         *
+         * <p>Call from {@link Activity#onCreate} after {@link Activity #setContentView(int)}.
          */
-        void setPassFailButtonClickListeners();
+        default void setPassFailButtonClickListeners() {
+            setPassFailClickListeners((android.app.Activity & PassFailActivity) this);
+        }
 
         /**
-         * Adds an initial informational dialog that appears when entering the test activity for
-         * the first time. Also enables the visibility of an "Info" button between the "Pass" and
-         * "Fail" buttons that can be clicked to show the information dialog again.
-         * <p>
-         * Call from {@link Activity#onCreate} after {@link Activity #setContentView(int)}.
+         * Adds an initial informational dialog that appears when entering the test activity for the
+         * first time. Also enables the visibility of an "Info" button between the "Pass" and "Fail"
+         * buttons that can be clicked to show the information dialog again.
+         *
+         * <p>Call from {@link Activity#onCreate} after {@link Activity #setContentView(int)}.
          *
          * @param titleId for the text shown in the dialog title area
          * @param messageId for the text shown in the dialog's body area
          */
-        void setInfoResources(int titleId, int messageId, int viewId);
+        default void setInfoResources(int titleId, int messageId, int viewId) {
+            setInfo((android.app.Activity) this, titleId, messageId, viewId, null);
+        }
 
         /**
          * Adds an initial informational dialog that appears when entering the test activity for the
@@ -121,12 +126,15 @@ public class PassFailButtons {
          * @param viewId for the layout resource id to be shown in the dialog as a fallback.
          * @param htmlUrl for the html url to be shown in the dialog's body area.
          */
-        void setInfoResources(int titleId, int messageId, int viewId, String htmlUrl);
+        default void setInfoResources(int titleId, int messageId, int viewId, String htmlUrl) {
+            setInfo((android.app.Activity) this, titleId, messageId, viewId, htmlUrl);
+        }
 
         /**
          * Shows the skip dialog.
          *
          * <p>Example usages:
+         *
          * <pre>
          * // 1. Dynamic skip reason with no formatting:
          * showSkipDialog(R.string.skip_reason_non_mandatory_test);
@@ -139,78 +147,96 @@ public class PassFailButtons {
          * @param messageId for the text shown in the dialog's body area
          * @param formatArgs optional dynamic arguments to format the message template resource
          */
-        void showSkipDialog(int messageId, Object... formatArgs);
+        default void showSkipDialog(int messageId, Object... formatArgs) {
+            PassFailButtons.showSkipDialog((android.app.Activity) this, messageId, formatArgs);
+        }
 
-        View getPassButton();
+        default View getPassButton() {
+            return getPassButtonView((android.app.Activity) this);
+        }
+
+        /** Returns a unique identifier for the test. Usually, this is just the class name. */
+        default String getTestId() {
+            return setTestNameSuffix(getDisplayMode(), getClass().getName());
+        }
 
         /**
-         * Returns a unique identifier for the test.  Usually, this is just the class name.
+         * @return null or details about the test run.
          */
-        String getTestId();
-
-        /** @return null or details about the test run. */
-        String getTestDetails();
+        default String getTestDetails() {
+            return null;
+        }
 
         /**
          * Set the result of the test and finish the activity.
          *
          * @param passed Whether or not the test passed.
          */
-        void setTestResultAndFinish(boolean passed);
+        default void setTestResultAndFinish(boolean passed) {
+            setTestResultAndFinishHelper(
+                    (android.app.Activity) this,
+                    getTestId(),
+                    getTestDetails(),
+                    passed,
+                    getReportLog(),
+                    getHistoryCollection());
+        }
 
         /**
          * @return true if the test module will write a ReportLog entry
-         *
-         * Note that in order to obtain a non-null CtsVerifierReportLog object from
-         * the getReportLog() method, the activity must override this method to return true
-         * and should implement the getReportFileName(), getReportSectionName() and
-         * recordTestResults() methods.
-         *
-         * If this method returns true and the user did not setup up CtsVerifier correctly
-         * with respect to accessing local data on the DUT;
-         * <code>
+         *     <p>Note that in order to obtain a non-null CtsVerifierReportLog object from the
+         *     getReportLog() method, the activity must override this method to return true and
+         *     should implement the getReportFileName(), getReportSectionName() and
+         *     recordTestResults() methods.
+         *     <p>If this method returns true and the user did not setup up CtsVerifier correctly
+         *     with respect to accessing local data on the DUT; <code>
          * adb shell appops set com.android.cts.verifier android:read_device_identifiers allow
          * adb shell appops set com.android.cts.verifier MANAGE_EXTERNAL_STORAGE 0
-         * </code>
-         * a warning dialog will be displayed when invoking that test.
+         * </code> a warning dialog will be displayed when invoking that test.
          */
-        public boolean requiresReportLog();
+        default boolean requiresReportLog() {
+            return false;
+        }
 
         /**
          * @return The name of the file to store the (suite of) ReportLog information.
-         *
-         * If a test uses the CtsVerifierReportLog, it should implement this method to provide
-         * a file name for the (JSON) report log data. This does not need to be unique to the
-         * test, perhaps specific to a set of related tests.
+         *     <p>If a test uses the CtsVerifierReportLog, it should implement this method to
+         *     provide a file name for the (JSON) report log data. This does not need to be unique
+         *     to the test, perhaps specific to a set of related tests.
          */
-        public String getReportFileName();
+        default String getReportFileName() {
+            return GENERAL_TESTS_REPORT_LOG_NAME;
+        }
 
         /**
          * @return A unique name to serve as a section header in the CtsVerifierReportLog file.
-         * Tests need to conform to the underscore_delineated_name standard for use with
-         * the protobuff/json ReportLog parsing in Google3
-         *
-         * If the test implements this method, it should also implement the requiresReportLog()
-         * method to return true and the getReportFileName() and recordTestResults() methods.
+         *     Tests need to conform to the underscore_delineated_name standard for use with the
+         *     protobuff/json ReportLog parsing in Google3
+         *     <p>If the test implements this method, it should also implement the
+         *     requiresReportLog() method to return true and the getReportFileName() and
+         *     recordTestResults() methods.
          */
-        public String getReportSectionName();
+        default String getReportSectionName() {
+            return setTestNameSuffix(getDisplayMode(), SECTION_UNDEFINED);
+        }
 
         /**
-         * Test subclasses can override this to record their CtsVerifierReportLogs.
-         * This is called when the test is exited.
+         * Test subclasses can override this to record their CtsVerifierReportLogs. This is called
+         * when the test is exited.
          *
-         * NOTE: If the test gathers reportLog data, the test class should implement
-         * the requiresReportLog() to return true, and implement the getReportFileName() and
+         * <p>NOTE: If the test gathers reportLog data, the test class should implement the
+         * requiresReportLog() to return true, and implement the getReportFileName() and
          * getReportSectionName() methods.
          */
-        void recordTestResults();
+        default void recordTestResults() {
+            // default - NOP
+        }
 
         /**
          * @return A {@link ReportLog} that is used to record test metric data or null.
-         *
-         * If a test calls this method it must implement the requiresReportLog() to return true,
-         * and implement the getReportFileName() and getReportSectionName() methods, otherwise
-         * this method will return null.
+         *     <p>If a test calls this method it must implement the requiresReportLog() to return
+         *     true, and implement the getReportFileName() and getReportSectionName() methods,
+         *     otherwise this method will return null.
          */
         CtsVerifierReportLog getReportLog();
 
@@ -218,7 +244,7 @@ public class PassFailButtons {
          * @return A {@link TestResultHistoryCollection} that is used to record test execution time.
          */
         TestResultHistoryCollection getHistoryCollection();
-    }   /* class PassFailButtons.PassFailActivity */
+    } /* class PassFailButtons.PassFailActivity */
 
     public static class Activity extends android.app.Activity implements PassFailActivity {
         private static final String TAG = "CtsVerifier";
@@ -251,8 +277,9 @@ public class PassFailButtons {
             super.onResume();
             Log.d(TAG, "BEGIN_TEST: " + getTestName());
             if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH)) {
-                mWakeLock = ((PowerManager) getSystemService(Context.POWER_SERVICE))
-                        .newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "PassFailButtons");
+                mWakeLock =
+                        getSystemService(PowerManager.class)
+                                .newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "PassFailButtons");
                 mWakeLock.acquire();
             }
 
@@ -271,60 +298,13 @@ public class PassFailButtons {
         }
 
         @Override
-        public void setPassFailButtonClickListeners() {
-            setPassFailClickListeners(this);
-        }
-
-        @Override
-        public void setInfoResources(int titleId, int messageId, int viewId) {
-            setInfo(this, titleId, messageId, viewId, null);
-        }
-
-        @Override
-        public void setInfoResources(int titleId, int messageId, int viewId, String htmlUrl) {
-            setInfo(this, titleId, messageId, viewId, htmlUrl);
-        }
-
-        @Override
-        public void showSkipDialog(int messageId, Object... formatArgs) {
-            PassFailButtons.showSkipDialog(this, messageId, formatArgs);
-        }
-
-        @Override
-        public View getPassButton() {
-            return getPassButtonView(this);
-        }
-
-        @Override
         public Dialog onCreateDialog(int id, Bundle args) {
             return createDialog(this, id, args);
         }
 
-        @Override
-        public String getTestId() {
-            return setTestNameSuffix(getDisplayMode(), getClass().getName());
-        }
-
-        @Override
-        public String getTestDetails() {
-            return null;
-        }
-
-        @Override
-        public void setTestResultAndFinish(boolean passed) {
-            PassFailButtons.setTestResultAndFinishHelper(
-                    this, getTestId(), getTestDetails(), passed, getReportLog(),
-                    getHistoryCollection());
-        }
-
         protected CtsVerifierReportLog newReportLog() {
-            return mReportLog = new CtsVerifierReportLog(
-                    getReportFileName(), getReportSectionName());
-        }
-
-        @Override
-        public boolean requiresReportLog() {
-            return false;
+            return mReportLog =
+                    new CtsVerifierReportLog(getReportFileName(), getReportSectionName());
         }
 
         @Override
@@ -334,25 +314,17 @@ public class PassFailButtons {
 
         /**
          * A mechanism to block tests from passing if no ReportLog data has been collected.
+         *
          * @return true if the ReportLog is open OR if the test does not require that.
          */
         public boolean isReportLogOkToPass() {
-            return !mRequireReportLogToPass || (mReportLog != null & mReportLog.isOpen());
-        }
-
-        /**
-         * @return The name of the file to store the (suite of) ReportLog information.
-         */
-        @Override
-        public String getReportFileName() { return GENERAL_TESTS_REPORT_LOG_NAME; }
-
-        @Override
-        public String getReportSectionName() {
-            return setTestNameSuffix(getDisplayMode(), SECTION_UNDEFINED);
+            return !mRequireReportLogToPass || (mReportLog != null && mReportLog.isOpen());
         }
 
         @Override
-        public TestResultHistoryCollection getHistoryCollection() { return mHistoryCollection; }
+        public TestResultHistoryCollection getHistoryCollection() {
+            return mHistoryCollection;
+        }
 
         @Override
         protected void onCreate(Bundle savedInstanceState) {
@@ -372,11 +344,6 @@ public class PassFailButtons {
             return super.onOptionsItemSelected(item);
         }
 
-        @Override
-        public void recordTestResults() {
-            // default - NOP
-        }
-
         protected static void showNonSdkAccessibilityWarningDialog(
                 final android.app.Activity activity) {
             Bundle args = new Bundle();
@@ -385,7 +352,7 @@ public class PassFailButtons {
             args.putInt(INFO_DIALOG_VIEW_ID, -1);
             activity.showDialog(REPORTLOG_DIALOG_ID, args);
         }
-    }   /* class PassFailButtons.Activity */
+    } /* class PassFailButtons.Activity */
 
     public static class ListActivity extends android.app.ListActivity implements PassFailActivity {
 
@@ -398,55 +365,8 @@ public class PassFailButtons {
         }
 
         @Override
-        public void setPassFailButtonClickListeners() {
-            setPassFailClickListeners(this);
-        }
-
-        @Override
-        public void setInfoResources(int titleId, int messageId, int viewId) {
-            setInfo(this, titleId, messageId, viewId, null);
-        }
-
-        @Override
-        public void setInfoResources(int titleId, int messageId, int viewId, String htmlUrl) {
-            setInfo(this, titleId, messageId, viewId, htmlUrl);
-        }
-
-        @Override
-        public void showSkipDialog(int messageId, Object... formatArgs) {
-            PassFailButtons.showSkipDialog(this, messageId, formatArgs);
-        }
-
-        @Override
-        public View getPassButton() {
-            return getPassButtonView(this);
-        }
-
-        @Override
         public Dialog onCreateDialog(int id, Bundle args) {
             return createDialog(this, id, args);
-        }
-
-        @Override
-        public String getTestId() {
-            return setTestNameSuffix(getDisplayMode(), getClass().getName());
-        }
-
-        @Override
-        public String getTestDetails() {
-            return null;
-        }
-
-        @Override
-        public void setTestResultAndFinish(boolean passed) {
-            PassFailButtons.setTestResultAndFinishHelper(
-                    this, getTestId(), getTestDetails(), passed, getReportLog(),
-                    getHistoryCollection());
-        }
-
-        @Override
-        public boolean requiresReportLog() {
-            return false;
         }
 
         @Override
@@ -454,19 +374,10 @@ public class PassFailButtons {
             return mReportLog;
         }
 
-        /**
-         * @return The name of the file to store the (suite of) ReportLog information.
-         */
         @Override
-        public String getReportFileName() { return GENERAL_TESTS_REPORT_LOG_NAME; }
-
-        @Override
-        public String getReportSectionName() {
-            return setTestNameSuffix(getDisplayMode(), SECTION_UNDEFINED);
+        public TestResultHistoryCollection getHistoryCollection() {
+            return mHistoryCollection;
         }
-
-        @Override
-        public TestResultHistoryCollection getHistoryCollection() { return mHistoryCollection; }
 
         @Override
         protected void onCreate(Bundle savedInstanceState) {
@@ -484,11 +395,6 @@ public class PassFailButtons {
                 return true;
             }
             return super.onOptionsItemSelected(item);
-        }
-
-        @Override
-        public void recordTestResults() {
-            // default - NOP
         }
     } // class PassFailButtons.ListActivity
 
@@ -506,55 +412,8 @@ public class PassFailButtons {
         }
 
         @Override
-        public void setPassFailButtonClickListeners() {
-            setPassFailClickListeners(this);
-        }
-
-        @Override
-        public void setInfoResources(int titleId, int messageId, int viewId) {
-            setInfo(this, titleId, messageId, viewId, null);
-        }
-
-        @Override
-        public void setInfoResources(int titleId, int messageId, int viewId, String htmlUrl) {
-            setInfo(this, titleId, messageId, viewId, htmlUrl);
-        }
-
-        @Override
-        public void showSkipDialog(int messageId, Object... formatArgs) {
-            PassFailButtons.showSkipDialog(this, messageId, formatArgs);
-        }
-
-        @Override
-        public View getPassButton() {
-            return getPassButtonView(this);
-        }
-
-        @Override
         public Dialog onCreateDialog(int id, Bundle args) {
             return createDialog(this, id, args);
-        }
-
-        @Override
-        public String getTestId() {
-            return setTestNameSuffix(getDisplayMode(), getClass().getName());
-        }
-
-        @Override
-        public String getTestDetails() {
-            return null;
-        }
-
-        @Override
-        public void setTestResultAndFinish(boolean passed) {
-            PassFailButtons.setTestResultAndFinishHelper(
-                    this, getTestId(), getTestDetails(), passed, getReportLog(),
-                    getHistoryCollection());
-        }
-
-        @Override
-        public boolean requiresReportLog() {
-            return false;
         }
 
         @Override
@@ -562,27 +421,13 @@ public class PassFailButtons {
             return mReportLog;
         }
 
-        /**
-         * @return The name of the file to store the (suite of) ReportLog information.
-         */
-        @Override
-        public String getReportFileName() { return GENERAL_TESTS_REPORT_LOG_NAME; }
-
-        @Override
-        public String getReportSectionName() {
-            return setTestNameSuffix(getDisplayMode(), SECTION_UNDEFINED);
-        }
-
-
-        /**
-         * Get existing test history to aggregate.
-         */
+        /** Get existing test history to aggregate. */
         @Override
         public TestResultHistoryCollection getHistoryCollection() {
             List<TestResultHistoryCollection> histories =
-                IntStream.range(0, mAdapter.getCount())
-                .mapToObj(mAdapter::getHistoryCollection)
-                .collect(Collectors.toList());
+                    IntStream.range(0, mAdapter.getCount())
+                            .mapToObj(mAdapter::getHistoryCollection)
+                            .collect(Collectors.toList());
             TestResultHistoryCollection historyCollection = new TestResultHistoryCollection();
             historyCollection.merge(getTestId(), histories);
             return historyCollection;
@@ -611,11 +456,6 @@ public class PassFailButtons {
         }
 
         @Override
-        public void recordTestResults() {
-            // default - NOP
-        }
-
-        @Override
         public void onBackPressed() {
             TestResultHistoryCollection historyCollection = getHistoryCollection();
             if (!historyCollection.asSet().isEmpty()) {
@@ -635,46 +475,49 @@ public class PassFailButtons {
 
     protected static <T extends android.app.Activity & PassFailActivity>
             void setPassFailClickListeners(final T activity) {
-        View.OnClickListener clickListener = new View.OnClickListener() {
-            @Override
-            public void onClick(View target) {
-                boolean passed;
-                if (target.getId() == R.id.pass_button) {
-                    passed = true;
-                } else if (target.getId() == R.id.fail_button) {
-                    passed = false;
-                } else {
-                    throw new IllegalArgumentException("Unknown id: " + target.getId());
-                }
-                activity.setTestResultAndFinish(passed);
-            }
-        };
+        View.OnClickListener clickListener =
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View target) {
+                        boolean passed;
+                        if (target.getId() == R.id.pass_button) {
+                            passed = true;
+                        } else if (target.getId() == R.id.fail_button) {
+                            passed = false;
+                        } else {
+                            throw new IllegalArgumentException("Unknown id: " + target.getId());
+                        }
+                        activity.setTestResultAndFinish(passed);
+                    }
+                };
 
         View passButton = activity.findViewById(R.id.pass_button);
         passButton.setOnClickListener(clickListener);
-        passButton.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View view) {
-                Toast.makeText(activity, R.string.pass_button_text, Toast.LENGTH_SHORT).show();
-                return true;
-            }
-        });
+        passButton.setOnLongClickListener(
+                new View.OnLongClickListener() {
+                    @Override
+                    public boolean onLongClick(View view) {
+                        Toast.makeText(activity, R.string.pass_button_text, Toast.LENGTH_SHORT)
+                                .show();
+                        return true;
+                    }
+                });
 
         View failButton = activity.findViewById(R.id.fail_button);
         failButton.setOnClickListener(clickListener);
-        failButton.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View view) {
-                Toast.makeText(activity, R.string.fail_button_text, Toast.LENGTH_SHORT).show();
-                return true;
-            }
-        });
+        failButton.setOnLongClickListener(
+                new View.OnLongClickListener() {
+                    @Override
+                    public boolean onLongClick(View view) {
+                        Toast.makeText(activity, R.string.fail_button_text, Toast.LENGTH_SHORT)
+                                .show();
+                        return true;
+                    }
+                });
     } // class PassFailButtons.<T extends android.app.Activity & PassFailActivity>
 
     protected static void showSkipDialog(
-            final android.app.Activity activity,
-            final int messageId,
-            final Object... formatArgs) {
+            final android.app.Activity activity, final int messageId, final Object... formatArgs) {
         Bundle args = new Bundle();
         args.putString(SKIP_DIALOG_MESSAGE, activity.getString(messageId, formatArgs));
         activity.showDialog(SKIP_DIALOG_ID, args);
@@ -689,19 +532,22 @@ public class PassFailButtons {
         // Show the middle "info" button and make it show the info dialog when clicked.
         View infoButton = activity.findViewById(R.id.info_button);
         infoButton.setVisibility(View.VISIBLE);
-        infoButton.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                showInfoDialog(activity, titleId, messageId, viewId, htmlUrl);
-            }
-        });
-        infoButton.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View view) {
-                Toast.makeText(activity, R.string.info_button_text, Toast.LENGTH_SHORT).show();
-                return true;
-            }
-        });
+        infoButton.setOnClickListener(
+                new OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        showInfoDialog(activity, titleId, messageId, viewId, htmlUrl);
+                    }
+                });
+        infoButton.setOnLongClickListener(
+                new View.OnLongClickListener() {
+                    @Override
+                    public boolean onLongClick(View view) {
+                        Toast.makeText(activity, R.string.info_button_text, Toast.LENGTH_SHORT)
+                                .show();
+                        return true;
+                    }
+                });
 
         // Show the info dialog if the user has never seen it before.
         if (!hasSeenInfoDialog(activity)) {
@@ -713,8 +559,13 @@ public class PassFailButtons {
         ContentResolver resolver = activity.getContentResolver();
         Cursor cursor = null;
         try {
-            cursor = resolver.query(TestResultsProvider.getTestNameUri(activity),
-                    new String[] {TestResultsProvider.COLUMN_TEST_INFO_SEEN}, null, null, null);
+            cursor =
+                    resolver.query(
+                            TestResultsProvider.getTestNameUri(activity),
+                            new String[] {TestResultsProvider.COLUMN_TEST_INFO_SEEN},
+                            null,
+                            null,
+                            null);
             return cursor.moveToFirst() && cursor.getInt(0) > 0;
         } finally {
             if (cursor != null) {
@@ -723,13 +574,17 @@ public class PassFailButtons {
         }
     }
 
-    protected static void showInfoDialog(final android.app.Activity activity, int titleId,
-            int messageId, int viewId) {
+    protected static void showInfoDialog(
+            final android.app.Activity activity, int titleId, int messageId, int viewId) {
         showInfoDialog(activity, titleId, messageId, viewId, null);
     }
 
-    protected static void showInfoDialog(final android.app.Activity activity, int titleId,
-            int messageId, int viewId, String htmlUrl) {
+    protected static void showInfoDialog(
+            final android.app.Activity activity,
+            int titleId,
+            int messageId,
+            int viewId,
+            String htmlUrl) {
         Bundle args = new Bundle();
         args.putInt(INFO_DIALOG_TITLE_ID, titleId);
         args.putInt(INFO_DIALOG_MESSAGE_ID, messageId);
@@ -758,9 +613,7 @@ public class PassFailButtons {
         }
     }
 
-    protected static Dialog createSkipDialog(
-            final android.app.Activity activity,
-            Bundle args) {
+    protected static Dialog createSkipDialog(final android.app.Activity activity, Bundle args) {
         String message = args.getString(SKIP_DIALOG_MESSAGE);
         return new AlertDialog.Builder(activity)
                 .setIcon(android.R.drawable.ic_dialog_info)
@@ -770,8 +623,8 @@ public class PassFailButtons {
                 .create();
     }
 
-    protected static Dialog createInfoDialog(final android.app.Activity activity, int id,
-            Bundle args) {
+    protected static Dialog createInfoDialog(
+            final android.app.Activity activity, int id, Bundle args) {
         int viewId = args.getInt(INFO_DIALOG_VIEW_ID);
         int titleId = args.getInt(INFO_DIALOG_TITLE_ID);
         int messageId = args.getInt(INFO_DIALOG_MESSAGE_ID);
@@ -779,30 +632,38 @@ public class PassFailButtons {
         boolean webViewSupported =
                 activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WEBVIEW);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity).setIcon(
-                android.R.drawable.ic_dialog_info).setTitle(titleId);
+        AlertDialog.Builder builder =
+                new AlertDialog.Builder(activity)
+                        .setIcon(android.R.drawable.ic_dialog_info)
+                        .setTitle(titleId);
         if (htmlUrl != null && webViewSupported) {
             WebView webView = new WebView(activity);
             webView.loadUrl(htmlUrl);
             builder.setView(webView);
         } else if (viewId > 0) {
-            LayoutInflater inflater = (LayoutInflater) activity
-                    .getSystemService(Context.LAYOUT_INFLATER_SERVICE);
+            LayoutInflater inflater = activity.getSystemService(LayoutInflater.class);
             builder.setView(inflater.inflate(viewId, null));
         } else {
             builder.setMessage(messageId);
         }
-        builder.setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                markSeenInfoDialog(activity);
-            }
-        }).setOnCancelListener(new OnCancelListener() {
-            @Override
-            public void onCancel(DialogInterface dialog) {
-                markSeenInfoDialog(activity);
-            }
-        });
+
+        builder.setPositiveButton(
+                        android.R.string.ok,
+                        new DialogInterface.OnClickListener() {
+
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                markSeenInfoDialog(activity);
+                            }
+                        })
+                .setOnCancelListener(
+                        new OnCancelListener() {
+
+                            @Override
+                            public void onCancel(DialogInterface dialog) {
+                                markSeenInfoDialog(activity);
+                            }
+                        });
         return builder.create();
     }
 
@@ -812,16 +673,20 @@ public class PassFailButtons {
         String activityName = setTestNameSuffix(getDisplayMode(), activity.getClass().getName());
         values.put(TestResultsProvider.COLUMN_TEST_NAME, activityName);
         values.put(TestResultsProvider.COLUMN_TEST_INFO_SEEN, 1);
-        int numUpdated = resolver.update(
-                TestResultsProvider.getTestNameUri(activity), values, null, null);
+        int numUpdated =
+                resolver.update(TestResultsProvider.getTestNameUri(activity), values, null, null);
         if (numUpdated == 0) {
             resolver.insert(TestResultsProvider.getResultContentUri(activity), values);
         }
     }
 
     /** Set the test result and finish the activity. */
-    protected static void setTestResultAndFinishHelper(android.app.Activity activity, String testId,
-            String testDetails, boolean passed, ReportLog reportLog,
+    protected static void setTestResultAndFinishHelper(
+            android.app.Activity activity,
+            String testId,
+            String testDetails,
+            boolean passed,
+            ReportLog reportLog,
             TestResultHistoryCollection historyCollection) {
         // Let test classes record their CTSVerifierReportLogs
         ((PassFailActivity) activity).recordTestResults();
@@ -835,8 +700,7 @@ public class PassFailButtons {
         // We store results here straight into the content provider so it can be fetched by the
         // CTSInteractive host
         TestResultsProvider.setTestResult(
-                activity, testId, passed ? 1 : 2, testDetails, reportLog, historyCollection,
-                null);
+                activity, testId, passed ? 1 : 2, testDetails, reportLog, historyCollection, null);
 
         activity.finish();
     }
@@ -844,5 +708,4 @@ public class PassFailButtons {
     protected static ImageButton getPassButtonView(android.app.Activity activity) {
         return (ImageButton) activity.findViewById(R.id.pass_button);
     }
-
 } // class PassFailButtons

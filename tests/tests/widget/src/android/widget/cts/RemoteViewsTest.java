@@ -16,6 +16,7 @@
 
 package android.widget.cts;
 
+import static android.appwidget.flags.Flags.FLAG_XR_WIDGETS_SUPPORT;
 import static android.util.TypedValue.COMPLEX_UNIT_DIP;
 import static android.util.TypedValue.COMPLEX_UNIT_PT;
 import static android.util.TypedValue.COMPLEX_UNIT_PX;
@@ -36,6 +37,7 @@ import static com.android.compatibility.common.util.TestUtils.waitUntil;
 
 import static junit.framework.Assert.fail;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -552,6 +554,25 @@ public class RemoteViewsTest {
                 });
         final int offset = 2;
         verifyClick(result, receiver, offset, offset, 1);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_XR_WIDGETS_SUPPORT)
+    public void testGetDrawInstructions() throws Throwable {
+        final RemoteViews.DrawInstructions drawInstructions =
+                getDrawInstructions(mContext, R.raw.widget);
+        final RemoteViews remoteViews = new RemoteViews(drawInstructions);
+
+        final RemoteViews unparceled = recreateRemoteViews(remoteViews);
+
+        assertNotNull(unparceled.getDrawInstructions());
+        final List<byte[]> originalBytes = drawInstructions.getInstructionsBytes();
+        final List<byte[]> unparceledBytes =
+                unparceled.getDrawInstructions().getInstructionsBytes();
+        assertEquals(originalBytes.size(), unparceledBytes.size());
+        for (int i = 0; i < originalBytes.size(); i++) {
+            assertArrayEquals(originalBytes.get(i), unparceledBytes.get(i));
+        }
     }
 
     @Test
@@ -2679,12 +2700,7 @@ public class RemoteViewsTest {
         mRemoteViews = new RemoteViews(portrait, landscape);
         assertEquals(originalMemoryUsage, mRemoteViews.estimateMemoryUsage());
 
-        RemoteViews recreated;
-        if (isProtoTest) {
-            recreated = RemoteViewsUtil.recreateFromProto(mContext, mRemoteViews);
-        } else {
-            recreated = parcelAndUnparcel(mRemoteViews);
-        }
+        RemoteViews recreated = recreateRemoteViews(mRemoteViews);
         assertEquals(originalMemoryUsage, recreated.estimateMemoryUsage());
     }
 
@@ -2706,12 +2722,7 @@ public class RemoteViewsTest {
         mRemoteViews = new RemoteViews(map);
         assertEquals(originalMemoryUsage, mRemoteViews.estimateMemoryUsage());
 
-        RemoteViews recreated;
-        if (isProtoTest) {
-            recreated = RemoteViewsUtil.recreateFromProto(mContext, mRemoteViews);
-        } else {
-            recreated = parcelAndUnparcel(mRemoteViews);
-        }
+        RemoteViews recreated = recreateRemoteViews(mRemoteViews);
         assertEquals(originalMemoryUsage, recreated.estimateMemoryUsage());
     }
 
@@ -2731,12 +2742,7 @@ public class RemoteViewsTest {
         mRemoteViews.addView(R.id.remoteViews_good, child);
         assertEquals(originalMemoryUsage, mRemoteViews.estimateMemoryUsage());
 
-        RemoteViews recreated;
-        if (isProtoTest) {
-            recreated = RemoteViewsUtil.recreateFromProto(mContext, mRemoteViews);
-        } else {
-            recreated  = parcelAndUnparcel(mRemoteViews);
-        }
+        RemoteViews recreated = recreateRemoteViews(mRemoteViews);
         assertEquals(originalMemoryUsage, recreated.estimateMemoryUsage());
     }
 
@@ -2969,6 +2975,13 @@ public class RemoteViewsTest {
     private void reapplyRemoteViews() throws Throwable {
         RemoteViewsUtil.reapplyRemoteViews(
                 mActivityRule, mContext, mRemoteViews, mResult, isProtoTest);
+    }
+
+    private RemoteViews recreateRemoteViews(RemoteViews views) {
+        if (isProtoTest) {
+            return RemoteViewsUtil.recreateFromProto(mContext, views);
+        }
+        return parcelAndUnparcel(views);
     }
 
     private static RemoteViews parcelAndUnparcel(RemoteViews views) {

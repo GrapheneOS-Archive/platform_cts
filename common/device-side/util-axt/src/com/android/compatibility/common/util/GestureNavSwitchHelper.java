@@ -26,6 +26,7 @@ import android.graphics.Rect;
 import android.os.Build;
 import android.os.SystemClock;
 import android.os.SystemProperties;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -276,16 +277,9 @@ public final class GestureNavSwitchHelper {
     private boolean waitForNavigationModeSetting(@NonNull String expectedValue) {
         final long startTime = System.currentTimeMillis();
         while (System.currentTimeMillis() - startTime < OVERLAY_WAIT_TIMEOUT) {
-            try {
-                String value =
-                        mDevice.executeShellCommand(
-                                        "settings get secure " + SECURE_SETTING_NAVIGATION_MODE)
-                                .trim();
-                if (expectedValue.equals(value)) {
-                    return true;
-                }
-            } catch (IOException e) {
-                Log.w(TAG, "Failed to get secure navigation_mode setting", e);
+            String value = getSecureSetting(SECURE_SETTING_NAVIGATION_MODE);
+            if (expectedValue.equals(value)) {
+                return true;
             }
             SystemClock.sleep(50);
         }
@@ -326,12 +320,9 @@ public final class GestureNavSwitchHelper {
     }
 
     private String getSecureSetting(@NonNull String setting) {
-        try {
-            return mDevice.executeShellCommand("settings get secure " + setting).trim();
-        } catch (IOException e) {
-            Log.w(TAG, "Failed to get secure setting: " + setting, e);
-            return "";
-        }
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String value = Settings.Secure.getString(context.getContentResolver(), setting);
+        return value != null ? value.trim() : "";
     }
 
     /**

@@ -30,7 +30,6 @@ import com.android.compatibility.common.util.UserHelper
 import com.android.compatibility.common.util.WindowUtil
 import com.android.cts.input.CaptureEventActivity
 import com.android.cts.input.UinputGamepad
-import com.android.hardware.input.Flags.FLAG_CONTROLLER_REMAPPING
 import com.android.input.flags.Flags.FLAG_DEVICE_ASSOCIATIONS
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,7 +43,7 @@ import org.junit.runner.RunWith
 
 @MediumTest
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(FLAG_DEVICE_ASSOCIATIONS, FLAG_CONTROLLER_REMAPPING)
+@RequiresFlagsEnabled(FLAG_DEVICE_ASSOCIATIONS)
 class MotionRangeTest {
     @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 

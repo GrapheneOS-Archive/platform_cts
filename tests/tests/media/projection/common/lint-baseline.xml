@@ -56,4 +56,26 @@
             column="88"/>
     </issue>
 
+    <issue
+        id="NewApi"
+        message="Class requires API level CUR_DEVELOPMENT/10000 (current min is 29): `android.app.ActivityOptions.LaunchCookie`"
+        errorLine1="                                    EXTRA_LAUNCH_COOKIE, ActivityOptions.LaunchCookie.class);"
+        errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/tests/tests/media/projection/common/src/android/media/cts/MediaProjectionActivity.java"
+            line="149"
+            column="58"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Implicit cast from `LaunchCookie` to `Parcelable` requires API level 10000 (current min is 29)"
+        errorLine1="                    android.media.cts.MediaProjectionActivity.EXTRA_LAUNCH_COOKIE, launchCookie);"
+        errorLine2="                                                                                   ~~~~~~~~~~~~">
+        <location
+            file="cts/tests/tests/media/projection/common/src/android/media/cts/MediaProjectionRule.java"
+            line="167"
+            column="84"/>
+    </issue>
+
 </issues>
