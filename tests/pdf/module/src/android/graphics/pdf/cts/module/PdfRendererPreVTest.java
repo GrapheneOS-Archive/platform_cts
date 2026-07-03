@@ -972,6 +972,109 @@ public class PdfRendererPreVTest {
     }
 
     @Test
+    public void testGetAddUpdateRemovePageAnnotation_afterPageClosure() throws IOException {
+        try (PdfRendererPreV renderer = createPreVRenderer(EMPTY_PDF, mContext, null)) {
+            int id1;
+            int id2;
+            try (PdfRendererPreV.Page firstPage = renderer.openPage(0)) {
+                List<RectF> bounds1 = new ArrayList<>();
+                bounds1.add(new RectF(10, 20, 30, 40));
+                HighlightAnnotation annotation1 = new HighlightAnnotation(bounds1);
+                annotation1.setColor(Color.GREEN);
+                id1 = firstPage.addPageAnnotation(annotation1);
+                assertThat(id1).isEqualTo(0);
+
+                List<RectF> bounds2 = new ArrayList<>();
+                bounds2.add(new RectF(50, 60, 70, 80));
+                HighlightAnnotation annotation2 = new HighlightAnnotation(bounds2);
+                annotation2.setColor(Color.YELLOW);
+                id2 = firstPage.addPageAnnotation(annotation2);
+                assertThat(id2).isEqualTo(1);
+
+                List<Pair<Integer, PdfAnnotation>> annotations = firstPage.getPageAnnotations();
+                assertThat(annotations).hasSize(2);
+                assertThat(annotations.get(0).first).isEqualTo(0);
+                assertThat(annotations.get(1).first).isEqualTo(1);
+
+                annotation1.setColor(Color.RED);
+                boolean updateResult = firstPage.updatePageAnnotation(id1, annotation1);
+                assertThat(updateResult).isTrue();
+
+                annotations = firstPage.getPageAnnotations();
+                assertThat(annotations).hasSize(2);
+                assertThat(annotations.get(0).first).isEqualTo(0);
+                assertThat(annotations.get(1).first).isEqualTo(1);
+
+                firstPage.removePageAnnotation(id1);
+                annotations = firstPage.getPageAnnotations();
+                assertThat(annotations).hasSize(1);
+                assertThat(annotations.get(0).first).isEqualTo(1);
+            }
+
+            try (PdfRendererPreV.Page reOpenedPage = renderer.openPage(0)) {
+                List<Pair<Integer, PdfAnnotation>> annotations = reOpenedPage.getPageAnnotations();
+                assertThat(annotations).hasSize(1);
+                assertThat(annotations.get(0).first).isEqualTo(1);
+
+                List<RectF> bounds3 = new ArrayList<>();
+                bounds3.add(new RectF(90, 100, 110, 120));
+                HighlightAnnotation annotation3 = new HighlightAnnotation(bounds3);
+                annotation3.setColor(Color.BLUE);
+                int id3 = reOpenedPage.addPageAnnotation(annotation3);
+                assertThat(id3).isEqualTo(2);
+
+                annotations = reOpenedPage.getPageAnnotations();
+                assertThat(annotations).hasSize(2);
+                assertThat(annotations.get(0).first).isEqualTo(1);
+                assertThat(annotations.get(1).first).isEqualTo(2);
+            }
+        }
+    }
+
+    @Test
+    public void testAnnotationIdsShift_afterDocumentClosure() throws Exception {
+        File filePath = getFile(mContext, "TestAnnotationShiftPreV.pdf");
+        String absolutePath = filePath.getAbsolutePath();
+
+        try (ParcelFileDescriptor descriptor =
+                        ParcelFileDescriptor.open(filePath, ParcelFileDescriptor.MODE_READ_WRITE);
+                PdfRendererPreV renderer = createPreVRenderer(EMPTY_PDF, mContext, null)) {
+            assertNotNull(descriptor);
+            try (PdfRendererPreV.Page firstPage = renderer.openPage(0)) {
+                List<RectF> bounds1 = new ArrayList<>();
+                bounds1.add(new RectF(10, 20, 30, 40));
+                HighlightAnnotation annotation1 = new HighlightAnnotation(bounds1);
+                int id1 = firstPage.addPageAnnotation(annotation1);
+                assertThat(id1).isEqualTo(0);
+
+                List<RectF> bounds2 = new ArrayList<>();
+                bounds2.add(new RectF(50, 60, 70, 80));
+                HighlightAnnotation annotation2 = new HighlightAnnotation(bounds2);
+                int id2 = firstPage.addPageAnnotation(annotation2);
+                assertThat(id2).isEqualTo(1);
+
+                firstPage.removePageAnnotation(id1);
+
+                List<Pair<Integer, PdfAnnotation>> annotations = firstPage.getPageAnnotations();
+                assertThat(annotations).hasSize(1);
+                assertThat(annotations.get(0).first).isEqualTo(1);
+            }
+            renderer.write(descriptor, false);
+        }
+
+        File savedFile = new File(absolutePath);
+        try (ParcelFileDescriptor savedDesc =
+                        ParcelFileDescriptor.open(savedFile, ParcelFileDescriptor.MODE_READ_ONLY);
+                PdfRendererPreV reOpenedRenderer = new PdfRendererPreV(savedDesc)) {
+            try (PdfRendererPreV.Page page = reOpenedRenderer.openPage(0)) {
+                List<Pair<Integer, PdfAnnotation>> annotations = page.getPageAnnotations();
+                assertThat(annotations).hasSize(1);
+                assertThat(annotations.get(0).first).isEqualTo(0);
+            }
+        }
+    }
+
+    @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_PAGE_OBJECTS)
     public void testGetPdfPageObject_pdfWithNoPageObject() throws IOException {
         try (PdfRendererPreV renderer = createPreVRenderer(EMPTY_PDF, mContext, null);
@@ -1478,6 +1581,91 @@ public class PdfRendererPreVTest {
         firstPage.close();
         assertThrows(IllegalStateException.class, firstPage::getPageObjects);
         renderer.close();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_PAGE_OBJECTS)
+    public void testGetAddUpdateRemovePageObject_afterPageClosure() throws IOException {
+        try (PdfRendererPreV renderer = createPreVRenderer(EMPTY_PDF, mContext, null)) {
+            int id1;
+            int id2;
+            try (PdfRendererPreV.Page firstPage = renderer.openPage(0)) {
+                PdfPagePathObject pathObject1 = createSamplePdfPagePathObject();
+                id1 = firstPage.addPageObject(pathObject1);
+                assertThat(id1).isEqualTo(0);
+
+                PdfPagePathObject pathObjectClone = createSamplePdfPagePathObject();
+                pathObjectClone.setFillColor(Color.GRAY);
+                boolean updateResult = firstPage.updatePageObject(id1, pathObjectClone);
+                assertThat(updateResult).isTrue();
+
+                id2 = firstPage.addPageObject(createSamplePdfPageImageObject());
+                assertThat(id2).isEqualTo(1);
+
+                List<Pair<Integer, PdfPageObject>> pdfPageObjects = firstPage.getPageObjects();
+                assertThat(pdfPageObjects).hasSize(2);
+                assertThat(pdfPageObjects.get(0).first).isEqualTo(0);
+                assertThat(pdfPageObjects.get(1).first).isEqualTo(1);
+
+                firstPage.removePageObject(id1);
+
+                pdfPageObjects = firstPage.getPageObjects();
+                assertThat(pdfPageObjects).hasSize(1);
+                assertThat(pdfPageObjects.get(0).first).isEqualTo(1);
+            }
+
+            try (PdfRendererPreV.Page reOpenedPage = renderer.openPage(0)) {
+                List<Pair<Integer, PdfPageObject>> pdfPageObjects = reOpenedPage.getPageObjects();
+                assertThat(pdfPageObjects).hasSize(1);
+                assertThat(pdfPageObjects.get(0).first).isEqualTo(1);
+
+                int newId = reOpenedPage.addPageObject(createSamplePdfPageImageObject());
+                assertThat(newId).isEqualTo(2);
+
+                pdfPageObjects = reOpenedPage.getPageObjects();
+                assertThat(pdfPageObjects).hasSize(2);
+                assertThat(pdfPageObjects.get(0).first).isEqualTo(1);
+                assertThat(pdfPageObjects.get(1).first).isEqualTo(2);
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_PAGE_OBJECTS)
+    public void testPageObjectIdsShift_afterDocumentClosure() throws Exception {
+        File filePath = getFile(mContext, "TestPageObjectShiftPreV.pdf");
+        String absolutePath = filePath.getAbsolutePath();
+
+        try (ParcelFileDescriptor descriptor =
+                        ParcelFileDescriptor.open(filePath, ParcelFileDescriptor.MODE_READ_WRITE);
+                PdfRendererPreV renderer = createPreVRenderer(EMPTY_PDF, mContext, null)) {
+            assertNotNull(descriptor);
+            try (PdfRendererPreV.Page firstPage = renderer.openPage(0)) {
+                int id1 = firstPage.addPageObject(createSamplePdfPagePathObject());
+                assertThat(id1).isEqualTo(0);
+
+                int id2 = firstPage.addPageObject(createSamplePdfPageImageObject());
+                assertThat(id2).isEqualTo(1);
+
+                firstPage.removePageObject(id1);
+
+                List<Pair<Integer, PdfPageObject>> pageObjects = firstPage.getPageObjects();
+                assertThat(pageObjects).hasSize(1);
+                assertThat(pageObjects.get(0).first).isEqualTo(1);
+            }
+            renderer.write(descriptor, false);
+        }
+
+        File savedFile = new File(absolutePath);
+        try (ParcelFileDescriptor savedDesc =
+                        ParcelFileDescriptor.open(savedFile, ParcelFileDescriptor.MODE_READ_ONLY);
+                PdfRendererPreV reOpenedRenderer = new PdfRendererPreV(savedDesc)) {
+            try (PdfRendererPreV.Page page = reOpenedRenderer.openPage(0)) {
+                List<Pair<Integer, PdfPageObject>> pageObjects = page.getPageObjects();
+                assertThat(pageObjects).hasSize(1);
+                assertThat(pageObjects.get(0).first).isEqualTo(0);
+            }
+        }
     }
 
     @Test
