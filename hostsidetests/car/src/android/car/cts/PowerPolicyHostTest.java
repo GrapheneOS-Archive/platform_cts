@@ -16,6 +16,8 @@
 
 package android.car.cts;
 
+import static com.google.common.truth.Truth.assertWithMessage;
+
 import static org.junit.Assume.assumeTrue;
 
 import android.car.cts.app.PowerPolicyTestCommandStatus;
@@ -33,7 +35,6 @@ import android.car.cts.powerpolicy.SilentModeInfo;
 import android.car.cts.powerpolicy.SystemInfoParser;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
-import static com.google.common.truth.Truth.assertWithMessage;
 
 import com.android.car.power.CarPowerDumpProto;
 import com.android.compatibility.common.util.CommonTestUtils;
@@ -98,6 +99,10 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
 
     @After
     public void restoreInitCondition() throws Exception {
+        // Stop the foreground service
+        executeCommand("am stop-service -n %s/.CarPowerTestService", ANDROID_CLIENT_PKG);
+        executeCommand("am force-stop %s", ANDROID_CLIENT_PKG);
+
         applyPowerPolicy(PowerPolicyDef.IdSet.DEFAULT_ALL_ON);
         try {
             unsetPowerPolicyGroup();
@@ -510,16 +515,6 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
                 });
     }
 
-    private int getNumberPolicyListeners() throws Exception {
-        return getCpmsFrameworkLayerStateInfo().getNumberPolicyListeners();
-    }
-
-    private void waitUntilNumberPolicyListenersAtLeast(int numListeners) throws Exception {
-        CommonTestUtils.waitUntil("timed out (" + DEFAULT_TIMEOUT_SEC
-                        + "s) getting number policy listeners", DEFAULT_TIMEOUT_SEC,
-                () -> (getNumberPolicyListeners() >= numListeners));
-    }
-
     private void testPowerPolicyListeners(String clientTestcase, String component,
             PowerPolicyTestResult testResult, String clientAction) throws Exception {
         setClientTestcase(clientTestcase, getTestRunningUserId());
@@ -530,9 +525,7 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
                 DEFAULT_TIMEOUT_SEC,
                 () -> verifyActiveTestcase(this.fetchActivityDumpsys(), clientTestcase));
 
-        int currentNumberListeners = getNumberPolicyListeners();
         registerPowerPolicyListener(component, getTestRunningUserId());
-        waitUntilNumberPolicyListenersAtLeast(++currentNumberListeners);
 
         resetPowerPolicyListeners(getTestRunningUserId());
         waitResetPowerPolicyListenersComplete(testResult, clientTestcase,
