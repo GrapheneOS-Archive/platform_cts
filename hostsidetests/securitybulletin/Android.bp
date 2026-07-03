@@ -50,6 +50,8 @@ java_test_host {
         ":Bug-465446148-testApp",
         ":BUG_513572095_Helper",
         ":BUG_513571538_Helper",
+        ":Bug_459460815_Helper",
+        ":Bug_459460815_Test",
     ],
     data_device_bins_both: [
         "Bug-115739809",

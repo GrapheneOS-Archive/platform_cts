@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package android.security.cts.Bug_459460815_Helper;
+package android.security.cts.bug_459460815_helper;
 
 import android.app.admin.DeviceAdminReceiver;
 
