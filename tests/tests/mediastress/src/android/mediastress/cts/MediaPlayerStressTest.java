@@ -183,7 +183,6 @@ abstract class MediaPlayerStressTest extends InstrumentationTestCase {
                 failureDiagnostic = response;
             }
         }
-        Thread.sleep(1000);
 
         act.finish();
         //Write test result to an output file
