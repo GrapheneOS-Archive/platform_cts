@@ -258,12 +258,16 @@ public class BypassDatabaseOperationsTest extends ScopedStorageBaseDeviceTest {
         final File file = new File(getDcimDir(), IMAGE_FILE_NAME);
         final File renamedFile = new File(getPicturesDir(), IMAGE_FILE_NAME);
         try {
+            // wait for any existing scan process to complete
+            MediaStore.waitForIdle(getContentResolver());
             assertThat(createFileAs(app, file.getAbsolutePath())).isTrue();
             // File path create() didn't add the file to database.
             assertThat(TestUtils.checkDatabaseRowExistsAs(app, file)).isFalse();
 
             // Ensure file is added to database.
             assertNotNull(MediaStore.scanFile(getContentResolver(), file));
+            // Wait for scan to complete
+            MediaStore.waitForIdle(getContentResolver());
 
             assertThat(renameFileAs(app, file, renamedFile)).isTrue();
             // Rename() didn't update the database row.
@@ -273,6 +277,8 @@ public class BypassDatabaseOperationsTest extends ScopedStorageBaseDeviceTest {
             // Ensure database is updated with renamed path
             assertNull(MediaStore.scanFile(getContentResolver(), file));
             assertNotNull(MediaStore.scanFile(getContentResolver(), renamedFile));
+            // Wait for scan to complete
+            MediaStore.waitForIdle(getContentResolver());
             assertThat(TestUtils.checkDatabaseRowExistsAs(app, renamedFile)).isTrue();
 
             assertThat(deleteFileAs(app, renamedFile.getAbsolutePath())).isTrue();
@@ -287,6 +293,8 @@ public class BypassDatabaseOperationsTest extends ScopedStorageBaseDeviceTest {
             }
             MediaStore.scanFile(getContentResolver(), file);
             MediaStore.scanFile(getContentResolver(), renamedFile);
+            // Wait for scan to complete
+            MediaStore.waitForIdle(getContentResolver());
         }
     }
 }
