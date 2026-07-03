@@ -44,7 +44,7 @@ struct ThermalHeadroomChangeData {
     float headroom;
     float forecastHeadroom;
     int32_t forecastSeconds;
-    const AThermalHeadroomThreshold *thresholds;
+    std::vector<AThermalHeadroomThreshold> thresholds;
     size_t thresholdsCount;
 };
 
@@ -77,8 +77,9 @@ void onHeadroomChange(void *data, float headroom, float forecastHeadroom, int32_
         return;
     } else {
         std::lock_guard<std::mutex> guard(ctx->mMutex);
+        std::vector<AThermalHeadroomThreshold> thresholdsVec(thresholds, thresholds + thresholdsCount);
         ctx->mListenerHeadroom.push_back(ThermalHeadroomChangeData{headroom, forecastHeadroom,
-                                                                   forecastSeconds, thresholds,
+                                                                   forecastSeconds, thresholdsVec,
                                                                    thresholdsCount});
         ctx->mCv.notify_all();
     }
