@@ -672,6 +672,7 @@ public class ActivityLifecycleClientTestBase extends MultiDisplayTestBase {
                 getTransitionLog(),
                 Arrays.asList(expectedTransitions, expectedTransitionForMinimizedDock),
                 "enterSplitScreen");
+        waitAndAssertActivityStates(state(secondaryActivity, ON_RESUME));
     }
 
     final ActivityOptions getLaunchOptionsForFullscreen() {
