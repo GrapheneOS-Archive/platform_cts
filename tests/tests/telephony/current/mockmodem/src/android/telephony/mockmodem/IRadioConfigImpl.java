@@ -23,6 +23,7 @@ import android.hardware.radio.config.IRadioConfig;
 import android.hardware.radio.config.IRadioConfigIndication;
 import android.hardware.radio.config.IRadioConfigResponse;
 import android.hardware.radio.config.PhoneCapability;
+import android.hardware.radio.config.SimPortInfo;
 import android.hardware.radio.config.SimSlotStatus;
 import android.hardware.radio.config.SimType;
 import android.hardware.radio.config.SimTypeInfo;
@@ -92,7 +93,22 @@ public class IRadioConfigImpl extends IRadioConfig.Stub {
                 "ro.telephony.sim_slots.count is " + NUM_SLOTS_PROPERTY + ", reporting " + mSlotNum
                     + " slots.");
         }
+        mPhoneCapability = new PhoneCapability();
+        mPhoneCapability.logicalModemIds = new byte[mSlotNum];
+        for (int i = 0; i < mSlotNum; i++) {
+            mPhoneCapability.logicalModemIds[i] = (byte) i;
+        }
+        mPhoneCapability.maxActiveData = (byte) mSlotNum;
+        mPhoneCapability.maxActiveInternetData = (byte) 1;
         mSimSlotStatus = new SimSlotStatus[mSlotNum];
+        for (int i = 0; i < mSlotNum; i++) {
+            mSimSlotStatus[i] = new SimSlotStatus();
+            mSimSlotStatus[i].portInfo = new SimPortInfo[1];
+            mSimSlotStatus[i].portInfo[0] = new SimPortInfo();
+            mSimSlotStatus[i].portInfo[0].portActive = true;
+            mSimSlotStatus[i].portInfo[0].logicalSlotId = i;
+            mSimSlotStatus[i].portInfo[0].iccId = "";
+        }
         mCacheUpdateMutex = new Object();
         mHandler = new IRadioConfigHandler();
         mLogicalSlotIndex = instanceId;
