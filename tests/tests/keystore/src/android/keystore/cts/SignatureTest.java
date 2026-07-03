@@ -117,7 +117,7 @@ public class SignatureTest {
         // version, which comes from the context and is not available.
         if (mExpectedSignatureAlgorithms == null) {
             mExpectedSignatureAlgorithms = EXPECTED_SIGNATURE_ALGORITHMS_BASE;
-            if (TestUtils.mlDsaSupportedByTeeKeyMint() && TestUtils.mlDsaExposedInProvider()) {
+            if (TestUtils.mlDsaSupportedByTeeKeyMint()) {
                 mExpectedSignatureAlgorithms = Stream.concat(
                                 Arrays.stream(mExpectedSignatureAlgorithms),
                                 Arrays.stream(
@@ -407,11 +407,9 @@ public class SignatureTest {
         Set<String> expectedSigAlgsLowerCase = new HashSet<String>(
                 Arrays.asList(TestUtils.toLowerCase(getExpectedSignatureAlgorithmsForTee())));
 
-        if (TestUtils.mlDsaExposedInProvider()) {
-            expectedSigAlgsLowerCase.add("ml-dsa");
-            expectedSigAlgsLowerCase.add("ml-dsa-65");
-            expectedSigAlgsLowerCase.add("ml-dsa-87");
-        }
+        expectedSigAlgsLowerCase.add("ml-dsa");
+        expectedSigAlgsLowerCase.add("ml-dsa-65");
+        expectedSigAlgsLowerCase.add("ml-dsa-87");
 
         // TODO(b/485888511): Move this value to the getExpectedSignatureAlgorithmsForTee() array,
         // once we have confirmed key import is working for Ed25519 and have a key to import.
@@ -1211,7 +1209,7 @@ public class SignatureTest {
     // verification with a foreign key should be done with the default provider (Conscrypt) instead.
     @Test
     public void testMlDsaInitVerifyRejectsForeignKey() throws Exception {
-        if (!TestUtils.mlDsaSupportedByTeeKeyMint() || !TestUtils.mlDsaExposedInProvider()) {
+        if (!TestUtils.mlDsaSupportedByTeeKeyMint()) {
             return;
         }
 

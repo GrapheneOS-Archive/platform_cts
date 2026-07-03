@@ -64,9 +64,6 @@ import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.keystore.cts.util.TestUtils;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.security.keystore.SecureKeyImportUnavailableException;
@@ -119,10 +116,6 @@ public class ImportWrappedKeyTest {
     private Context getContext() {
         return InstrumentationRegistry.getInstrumentation().getTargetContext();
     }
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private int removeTagType(int tag) {
         int kmTagTypeMask = 0x0FFFFFFF;
@@ -450,7 +443,6 @@ public class ImportWrappedKeyTest {
 
     @Test
     @CddTest(requirements = {"9.11/C-1-2"})
-    @RequiresFlagsEnabled(android.security.keystore2.Flags.FLAG_MLDSA_SUPPORT)
     public void testKeyStore_ImportWrappedKey_MlDsa() throws Exception {
         TestUtils.assumeMlDsaSupported(/* useStrongBox= */ false);
         testMlDsaWrappedKeyImport("ML-DSA-65", /* isStrongBox= */ false, /* expectSuccess= */ true);
@@ -459,7 +451,6 @@ public class ImportWrappedKeyTest {
 
     @Test
     @CddTest(requirements = {"9.11/C-1-2"})
-    @RequiresFlagsEnabled(android.security.keystore2.Flags.FLAG_MLDSA_SUPPORT)
     public void testKeyStore_ImportWrappedKey_MlDsa_StrongBox() throws Exception {
         // We intentionally don't call `TestUtils.assumeMlDsaSupported(true)` here, because we
         // expect StrongBox not to support ML-DSA regardless of which KeyMint version it's running.
