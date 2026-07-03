@@ -716,17 +716,18 @@ public class DisplayTest extends TestBase {
      */
     @Test
     public void testModeSwitchOnPrimaryDisplay() throws Exception {
-        // For VRR displays we might have multiple modes differ only by VSYNC - switching between
+        // For ARR displays we might have multiple modes differ only by VSYNC - switching between
         // them will be transparent for applications (VSYNC is hidden API)
-        // Also for VRR displays we itroduced synthetic modes - that only limit render rate
-        Map<DisplayModeState, Display.Mode> modes = Arrays
-                .stream(mDefaultDisplay.getSupportedModes())
-                .filter(mode -> !mode.isSynthetic()) // filter out synthetic modes
-                // filter modes that differ only by VSYNC
-                .collect(Collectors.<Display.Mode, DisplayModeState, Display.Mode>toMap(
-                                DisplayModeState::new,
-                                mode -> mode,
-                                (first, second) -> first));
+        // Also for ARR displays we introduced synthetic modes - that only limit render rate
+        Map<DisplayModeState, Display.Mode> modes =
+                Arrays.stream(mDefaultDisplay.getSupportedModes())
+                        .filter(mode -> !mode.isSynthetic()) // filter out synthetic modes
+                        // filter modes that differ only by VSYNC
+                        .collect(
+                                Collectors.<Display.Mode, DisplayModeState, Display.Mode>toMap(
+                                        DisplayModeState::new,
+                                        mode -> mode,
+                                        (first, second) -> first));
         assumeTrue("Need two or more display modes to exercise switching.", modes.size() > 1);
 
         try {
