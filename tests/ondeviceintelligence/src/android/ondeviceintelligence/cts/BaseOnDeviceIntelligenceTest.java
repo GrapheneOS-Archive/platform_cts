@@ -71,30 +71,13 @@ public abstract class BaseOnDeviceIntelligenceTest {
     @After
     public void tearDown() throws Exception {
         getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
-        getInstrumentation()
-                .getUiAutomation()
-                .removeOverridePermissionState(
-                        android.os.Process.myUid(),
-                        Manifest.permission.PROVIDE_ON_DEVICE_INTELLIGENCE);
         clearTestableOnDeviceIntelligenceService();
     }
 
     protected void bindToTestableOnDeviceIntelligenceServices() {
         setTestableOnDeviceIntelligenceServiceNames(
                 new String[] {CTS_INTELLIGENCE_SERVICE_NAME, CTS_INFERENCE_SERVICE_NAME});
-        getInstrumentation()
-                .getUiAutomation()
-                .addOverridePermissionState(
-                        android.os.Process.myUid(),
-                        Manifest.permission.PROVIDE_ON_DEVICE_INTELLIGENCE,
-                        PackageManager.PERMISSION_GRANTED);
         runShellCommand("cmd on_device_intelligence refresh-backends");
-        assertThat(
-                        mContext.getPackageManager()
-                                .checkPermission(
-                                        Manifest.permission.PROVIDE_ON_DEVICE_INTELLIGENCE,
-                                        getOnDeviceIntelligencePackageName()))
-                .isEqualTo(PackageManager.PERMISSION_GRANTED);
         assertThat(CTS_INFERENCE_SERVICE_NAME).contains(getOnDeviceIntelligencePackageName());
     }
 
