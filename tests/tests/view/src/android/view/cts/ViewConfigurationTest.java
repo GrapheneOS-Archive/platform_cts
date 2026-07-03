@@ -23,6 +23,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.companion.virtualdevice.flags.Flags;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Point;
 import android.platform.test.annotations.AppModeSdkSandbox;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -114,10 +115,13 @@ public class ViewConfigurationTest {
         float pixelsToMmRatio = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_MM, 1,
                 context.getResources().getDisplayMetrics());
 
-        // Verify that the min scaling span size is reasonable.
-        float scaledMinScalingSpanMm = vc.getScaledMinimumScalingSpan() / pixelsToMmRatio;
-        assertTrue(scaledMinScalingSpanMm > 0);
-        assertTrue(scaledMinScalingSpanMm < 40.5); // 1.5 times the recommended size of 27mm
+        if (context.getPackageManager()
+                .hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN_MULTITOUCH)) {
+            // Verify that the min scaling span size is reasonable.
+            float scaledMinScalingSpanMm = vc.getScaledMinimumScalingSpan() / pixelsToMmRatio;
+            assertTrue(scaledMinScalingSpanMm > 0);
+            assertTrue(scaledMinScalingSpanMm < 40.5); // 1.5 times the recommended size of 27mm
+        }
     }
 
     @Test
