@@ -47,10 +47,6 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.EnsureWifiEnabled;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.policies.AddNetwork;
 import com.android.bedstead.enterprise.policies.DisallowAddWifiConfig;
 import com.android.bedstead.enterprise.policies.DisallowChangeWifiState;
@@ -59,6 +55,13 @@ import com.android.bedstead.enterprise.policies.DisallowConfigWifi;
 import com.android.bedstead.enterprise.policies.DisallowWifiDirect;
 import com.android.bedstead.enterprise.policies.DisallowWifiTethering;
 import com.android.bedstead.enterprise.policies.Wifi;
+import com.android.bedstead.enterprise.policies.WifiWithPermission;
+import com.android.bedstead.flags.annotations.RequireFlagsDisabled;
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.EnsureWifiEnabled;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.FakeKeys;
@@ -94,6 +97,7 @@ public final class WifiTest {
     @ClassRule
     @Rule
     public static final DeviceState sDeviceState = new DeviceState();
+
 
     private static final int WIFI_SECURITY_LEVEL = WIFI_SECURITY_PERSONAL;
     private static final WifiSsidPolicy WIFI_SSID_POLICY =
@@ -544,6 +548,7 @@ public final class WifiTest {
     @CannotSetPolicyTest(policy = Wifi.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getWifiMacAddress")
+    @RequireFlagsDisabled(android.app.admin.flags.Flags.FLAG_MULTI_USER_MANAGEMENT_REPORTING)
     public void getWifiMacAddress_notPermitted_throwsException() {
         assertThrows(SecurityException.class,
                 () -> dpc(sDeviceState).devicePolicyManager()
@@ -553,19 +558,51 @@ public final class WifiTest {
     @CanSetPolicyTest(policy = Wifi.class)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getWifiMacAddress")
+    @RequireFlagsDisabled(android.app.admin.flags.Flags.FLAG_MULTI_USER_MANAGEMENT_REPORTING)
     @EnsureWifiEnabled
     public void getWifiMacAddress_doesNotThrow() {
         assertThat(dpc(sDeviceState).devicePolicyManager()
                 .getWifiMacAddress(dpc(sDeviceState).componentName())).isNotNull();
     }
 
+    /** Tests that getWifiMacAddress throws SecurityException when not permitted. */
+    @CannotSetPolicyTest(policy = WifiWithPermission.class, includeNonDeviceAdminStates = false)
+    @Postsubmit(reason = "new test")
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#getWifiMacAddress")
+    @RequireFlagsEnabled(android.app.admin.flags.Flags.FLAG_MULTI_USER_MANAGEMENT_REPORTING)
+    public void getWifiMacAddress_extendedScope_notPermitted_throwsException() {
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getWifiMacAddress(dpc(sDeviceState).componentName()));
+    }
+
+    /** Tests that getWifiMacAddress does not throw when permitted. */
+    @CanSetPolicyTest(policy = WifiWithPermission.class)
+    @Postsubmit(reason = "new test")
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#getWifiMacAddress")
+    @RequireFlagsEnabled(android.app.admin.flags.Flags.FLAG_MULTI_USER_MANAGEMENT_REPORTING)
+    @EnsureWifiEnabled
+    public void getWifiMacAddress_extendedScope_doesNotThrow() {
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getWifiMacAddress(dpc(sDeviceState).componentName()))
+                .isNotNull();
+    }
+
     @CannotSetPolicyTest(policy = Wifi.class)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setMinimumRequiredWifiSecurityLevel")
     public void setMinimumRequiredWifiSecurityLevel_notPermitted_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setMinimumRequiredWifiSecurityLevel(WIFI_SECURITY_LEVEL));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setMinimumRequiredWifiSecurityLevel(WIFI_SECURITY_LEVEL));
     }
 
     @PolicyAppliesTest(policy = Wifi.class)
