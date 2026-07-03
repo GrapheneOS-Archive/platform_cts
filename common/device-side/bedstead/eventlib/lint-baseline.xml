@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.3.0-alpha09" type="baseline" client="" dependencies="true" name="" variant="all" version="9.3.0-alpha09">
+
+    <issue
+        id="NewApi"
+        message="Class requires API level CUR_DEVELOPMENT/10000 (current min is 29): `android.service.contentsafety.ContentSafetyAppService`"
+        errorLine1="open class EventLibContentRestrictionAppService : ContentSafetyAppService() {"
+        errorLine2="                                                  ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/premade/EventLibContentRestrictionAppService.kt"
+            line="40"
+            column="51"/>
+    </issue>
+
+</issues>
