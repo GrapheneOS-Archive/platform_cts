@@ -231,7 +231,6 @@ public class DataServiceTestOnMockModem {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DATA_SERVICE_USER_DATA_TOGGLE_NOTIFY)
     public void testNotifyUserDataEnabled() {
         assumeTrue("Device does not support RADIO HAL V2_4", canMakeRequest(RADIO_HAL_VERSION_2_4));
         mTelephonyManager.setDataEnabledForReason(TelephonyManager.DATA_ENABLED_REASON_USER, true);
@@ -247,7 +246,6 @@ public class DataServiceTestOnMockModem {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DATA_SERVICE_USER_DATA_TOGGLE_NOTIFY)
     public void testNotifyUserDataRoamingEnabled() {
         assumeTrue("Device does not support RADIO HAL V2_4", canMakeRequest(RADIO_HAL_VERSION_2_4));
         mTelephonyManager.setDataRoamingEnabled(true);
