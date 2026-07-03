@@ -105,24 +105,24 @@ class AppFunctionSessionTest {
     fun createSession_success() {
         var currentSession: AppFunctionSession? = null
         try {
-        val latch = CountDownLatch(1)
-        manager.createSession(
-            context.mainExecutor,
-            object : AppFunctionSessionLifecycleCallback {
-                override fun onSessionCreated(session: AppFunctionSession) {
-                    currentSession = session
-                    latch.countDown()
-                }
+            val latch = CountDownLatch(1)
+            manager.createSession(
+                context.mainExecutor,
+                object : AppFunctionSessionLifecycleCallback {
+                    override fun onSessionCreated(session: AppFunctionSession) {
+                        currentSession = session
+                        latch.countDown()
+                    }
 
-                override fun onError(e: Exception) {
-                    latch.countDown()
-                }
+                    override fun onError(e: Exception) {
+                        latch.countDown()
+                    }
 
-                override fun onSessionClosed() {}
-            },
-        )
-        latch.await(SHORT_TIMEOUT_SECOND, TimeUnit.SECONDS)
-        assertThat(currentSession).isNotNull()
+                    override fun onSessionClosed() {}
+                },
+            )
+            latch.await(SHORT_TIMEOUT_SECOND, TimeUnit.SECONDS)
+            assertThat(currentSession).isNotNull()
         } finally {
             currentSession?.close()
         }
@@ -240,6 +240,46 @@ class AppFunctionSessionTest {
 
         val closed = closeLatch.await(SHORT_TIMEOUT_SECOND, TimeUnit.SECONDS)
         assertThat(closed).isTrue()
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#createSession"])
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun createSession_timeout_sessionClosed() = doBlocking {
+        try {
+            val output =
+                SystemUtil.runShellCommand(
+                    "cmd app_function set-test-session-timeout --timeout 1000"
+                )
+            assertThat(output).contains("Set test session timeout to 1000")
+
+            val creationLatch = CountDownLatch(1)
+            val closeLatch = CountDownLatch(1)
+            var createdSession: AppFunctionSession? = null
+
+            manager.createSession(
+                context.mainExecutor,
+                object : AppFunctionSessionLifecycleCallback {
+                    override fun onSessionCreated(session: AppFunctionSession) {
+                        createdSession = session
+                        creationLatch.countDown()
+                    }
+
+                    override fun onError(e: Exception) {}
+
+                    override fun onSessionClosed() {
+                        closeLatch.countDown()
+                    }
+                },
+            )
+
+            creationLatch.await(SHORT_TIMEOUT_SECOND, TimeUnit.SECONDS)
+            assertThat(createdSession).isNotNull()
+            val closed = closeLatch.await(LONG_TIMEOUT_SECOND, TimeUnit.SECONDS)
+            assertThat(closed).isTrue()
+        } finally {
+            SystemUtil.runShellCommand("cmd appfunctions reset-test-session-timeout")
+        }
     }
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionSession#executeAppFunction"])
@@ -462,6 +502,32 @@ class AppFunctionSessionTest {
                 assertServiceDestroyed()
             }
         }
+    }
+
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionSession#executeAppFunction"])
+    @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    fun executeAppFunction_sessionClosedBeforeExecution_fail() = doBlocking {
+        val session = manager.createSessionAsync()
+        session.close()
+        val parameters =
+            GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
+                .setPropertyLong("a", 1)
+                .setPropertyLong("b", 2)
+                .build()
+        val request =
+            ExecuteAppFunctionRequest.Builder(
+                    LegacySchemaHelperApp.PACKAGE_NAME,
+                    LegacySchemaHelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+                )
+                .setParameters(parameters)
+                .build()
+
+        val response = session.executeAppFunction(request)
+
+        assertThat(response.isSuccess).isFalse()
+        assertThat(response.appFunctionException().errorCode)
+            .isEqualTo(AppFunctionException.ERROR_SYSTEM_ERROR)
     }
 
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionSession#executeAppFunction"])
