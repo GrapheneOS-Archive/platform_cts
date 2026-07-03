@@ -810,7 +810,6 @@ class BluetoothAdapterTest {
             .onReceive(any(), MockitoHamcrest.argThat(AllOf.allOf(matchers.toList())))
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_GATT_OFFLOAD_API)
     @Test
     fun getSupportedGattOffloadCapabilities() {
         assumeTrue(context.hasBluetooth())

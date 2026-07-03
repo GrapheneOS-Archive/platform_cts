@@ -19,11 +19,9 @@ package android.bluetooth.cts
 import android.bluetooth.GattOffloadSession
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.TestUtil.isBleSupported
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.bluetooth.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assume
 import org.junit.Before
@@ -49,7 +47,6 @@ class GattOffloadSessionTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_GATT_OFFLOAD_API)
     fun fakeGattOffloadSessionCoverage() {
         gattOffloadSession.sessionId
         gattOffloadSession.gattService
