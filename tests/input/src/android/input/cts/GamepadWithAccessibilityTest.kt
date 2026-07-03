@@ -84,6 +84,7 @@ class GamepadWithAccessibilityTest {
 
     @get:Rule
     val activityRule = ActivityScenarioRule(CaptureEventActivity::class.java)
+    private lateinit var uinputDevice: UinputGamepad
     private lateinit var activity: CaptureEventActivity
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
@@ -94,10 +95,14 @@ class GamepadWithAccessibilityTest {
         }
         WindowUtil.waitForFocus(activity)
         setTouchExplorationEnabled(instrumentation, true)
+        uinputDevice = UinputGamepad(instrumentation)
     }
 
     @After
     fun tearDown() {
+        if (this::uinputDevice.isInitialized) {
+            uinputDevice.close()
+        }
         setTouchExplorationEnabled(instrumentation, false)
     }
 
@@ -107,7 +112,6 @@ class GamepadWithAccessibilityTest {
      */
     @Test
     fun testDeviceId() {
-        val uinputDevice = UinputGamepad(instrumentation)
         assertNotEquals(uinputDevice.getDeviceId(), VIRTUAL_KEYBOARD)
 
         uinputDevice.injectEvents(EV_KEY, BTN_SOUTH, EV_KEY_PRESS, EV_SYN, SYN_REPORT, 0)
@@ -119,7 +123,5 @@ class GamepadWithAccessibilityTest {
             withKeyFlags(KeyEvent.FLAG_FROM_SYSTEM),
             withDeviceId(uinputDevice.getDeviceId()),
         ))
-
-        uinputDevice.close()
     }
 }
