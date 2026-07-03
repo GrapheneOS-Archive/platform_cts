@@ -233,7 +233,7 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
             // Callback is received after hysteresis timeout
             assertTrue(
                     "Timed out waiting for NTN mode change after hysteresis",
-                    listener.waitForModeChanged(1));
+                    listener.waitForModeChanged(1, EXTERNAL_DEPENDENT_TIMEOUT));
             assertFalse(listener.getNtnMode());
             assertEquals(SatelliteModemState.SATELLITE_MODEM_STATE_OFF, callback.modemState);
 
@@ -444,7 +444,7 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
             // Callback is received after hysteresis timeout
             assertTrue(
                     "Timed out waiting for NTN mode change after hysteresis",
-                    ntnStateListener.waitForModeChanged(1));
+                    ntnStateListener.waitForModeChanged(1, EXTERNAL_DEPENDENT_TIMEOUT));
             assertFalse(ntnStateListener.getNtnMode());
 
             try (NotificationListener dismissListener = TestApis.notifications().createListener()) {
@@ -620,3 +620,4 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
         }
     }
 }
+
