@@ -126,6 +126,7 @@ public final class DeviceOwnerTest extends InstrumentationTestCase {
         mDevice.wakeUp();
         mDevice.pressMenu();
         mDevice.pressHome();
+        mDevice.waitForIdle(TIMEOUT_MS);
     }
 
     @Override
