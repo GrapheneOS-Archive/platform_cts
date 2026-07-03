@@ -109,20 +109,32 @@ public class AccessibilityEventAndCacheTest {
                     return nodes[0] != null && !nodes[0].isEmpty();
                 });
         final AccessibilityNodeInfo listNode = nodes[0].get(0).getParent();
+        assertThat(listNode).isNotNull();
 
         // Update text and fetch it from client.
         sUiAutomation.executeAndWaitForEvent(
-                () -> sInstrumentation.runOnMainSync(() -> {
-                    for (int i = 0; i < NUM_CHILD_VIEWS; i++) {
-                        mChildViews.get(i).setText("new " + i);
+                () ->
+                        sInstrumentation.runOnMainSync(
+                                () -> {
+                                    for (int i = 0; i < NUM_CHILD_VIEWS; i++) {
+                                        mChildViews.get(i).setText("new " + i);
+                                    }
+                                }),
+                event -> {
+                    if (event.getEventType() != TYPE_WINDOW_CONTENT_CHANGED
+                            || (event.getContentChangeTypes() & CONTENT_CHANGE_TYPE_TEXT) == 0) {
+                        return false;
                     }
-                }),
-                event ->
-                        event.getEventType() == TYPE_WINDOW_CONTENT_CHANGED
-                                && (event.getContentChangeTypes() & CONTENT_CHANGE_TYPE_TEXT) != 0
-                                && TextUtils.equals("new 0", listNode.getChild(0).getText())
-                                && TextUtils.equals("new 1", listNode.getChild(1).getText())
-                                && TextUtils.equals("new 2", listNode.getChild(2).getText()),
+                    AccessibilityNodeInfo child0 = listNode.getChild(0);
+                    AccessibilityNodeInfo child1 = listNode.getChild(1);
+                    AccessibilityNodeInfo child2 = listNode.getChild(2);
+                    return child0 != null
+                            && child1 != null
+                            && child2 != null
+                            && TextUtils.equals("new 0", child0.getText())
+                            && TextUtils.equals("new 1", child1.getText())
+                            && TextUtils.equals("new 2", child2.getText());
+                },
                 DEFAULT_TIMEOUT_MS);
     }
 
