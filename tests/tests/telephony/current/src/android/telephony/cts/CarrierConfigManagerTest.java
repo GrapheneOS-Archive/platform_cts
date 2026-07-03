@@ -1359,6 +1359,15 @@ public class CarrierConfigManagerTest {
         }
     }
 
+    @Test
+    @RequiresFlagsEnabled(com.android.telephony.flags.Flags.FLAG_ENABLE_ONS_MAINLINE_API)
+    public void testOnsCarrierConfigKeys() {
+        assertEquals("enabled_4g_opportunistic_network_scan_bool",
+                CarrierConfigManager.KEY_ENABLE_4G_OPPORTUNISTIC_NETWORK_SCAN_BOOL);
+        assertEquals("opportunistic.entry_threshold_ss_rsrp_int",
+                CarrierConfigManager.OpportunisticNetwork.KEY_ENTRY_THRESHOLD_SS_RSRP_INT);
+    }
+
     private int getTestSubId() {
         int subId = SubscriptionManager.getDefaultSubscriptionId();
         if (!SubscriptionManager.isValidSubscriptionId(subId)) {
