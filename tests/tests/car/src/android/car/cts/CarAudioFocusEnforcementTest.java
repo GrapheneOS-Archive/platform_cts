@@ -358,10 +358,14 @@ public final class CarAudioFocusEnforcementTest extends AbstractCarTestCase {
         @Override
         public synchronized void onEnforcedAudioFocusChanged(
                 @NonNull List<EnforcedAudioFocusInfo> infos) {
-            mEnforcedAudioFocusInfos.addAll(
-                infos.stream()
+            var myInfos = infos.stream()
                     .filter(info -> info.getUid() == Process.myUid())
-                    .toList());
+                    .toList();
+            if (myInfos.isEmpty()) {
+                return;
+            }
+
+            mEnforcedAudioFocusInfos.addAll(myInfos);
             mEnforcementLatch.countDown();
         }
 
