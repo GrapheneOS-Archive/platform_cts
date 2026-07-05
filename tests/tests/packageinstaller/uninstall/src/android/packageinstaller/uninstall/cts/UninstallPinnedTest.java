@@ -36,9 +36,11 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.platform.test.annotations.AppModeFull;
 import android.server.wm.WindowManagerStateHelper;
 
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.AndroidJUnit4;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.UiDevice;
@@ -49,11 +51,14 @@ import com.android.compatibility.common.util.PollingCheck;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 
+@RunWith(AndroidJUnit4.class)
+@AppModeFull
 public class UninstallPinnedTest {
 
     private static final String APK =
