@@ -78,7 +78,6 @@ import static com.android.compatibility.common.util.ShellUtils.tap;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeTrue;
 
 import android.app.PendingIntent;
@@ -1854,15 +1853,15 @@ public class LoginActivityTest extends LoginActivityCommonTestCase {
     @Test
     @AppModeFull(reason = "testAutoFillOneDatasetAndSave() is enough")
     public void testSaveOnlyTwoRequiredFieldsOnePrefilled() throws Exception {
+        // Set activity
+        mActivity.onUsername((v) -> v.setText("I_AM_USER"));
+
         enableService();
 
         // Set expectations.
         sReplier.addResponse(new CannedFillResponse.Builder()
                 .setRequiredSavableIds(SAVE_DATA_TYPE_PASSWORD, ID_USERNAME, ID_PASSWORD)
                 .build());
-
-        // Set activity
-        mActivity.onUsername((v) -> v.setText("I_AM_USER"));
 
         // Trigger auto-fill.
         mActivity.onPassword(View::requestFocus);
