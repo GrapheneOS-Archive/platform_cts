@@ -339,6 +339,64 @@ public class AnimatedImageDrawableTest {
     }
 
     @Test
+    public void testSoftwareRenderingDoesNotHaltOnBoundary() throws Throwable {
+        setupActivity();
+        AnimatedImageDrawable drawable = createFromImageDecoder(RES_ID);
+
+        Bitmap bm =
+                Bitmap.createBitmap(
+                        drawable.getIntrinsicWidth(),
+                        drawable.getIntrinsicHeight(),
+                        Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bm);
+
+        final boolean[] scheduled = new boolean[1];
+        drawable.setCallback(
+                new Drawable.Callback() {
+                    @Override
+                    public void invalidateDrawable(Drawable who) {}
+
+                    @Override
+                    public void scheduleDrawable(Drawable who, Runnable what, long when) {
+                        scheduled[0] = true;
+                    }
+
+                    @Override
+                    public void unscheduleDrawable(Drawable who, Runnable what) {}
+                });
+
+        final long[] startTimeNs = new long[1];
+        mActivityRule.runOnUiThread(
+                () -> {
+                    drawable.start();
+                    startTimeNs[0] = System.nanoTime();
+                    drawable.draw(canvas);
+                });
+
+        // We want to call draw() when the elapsed time is just under 250ms (the frame duration),
+        // say 249.5ms.
+        final long frameDurationNs = FRAME_DURATION * 1_000_000L;
+        final long targetElapsedNs = frameDurationNs - 500_000L; // 249.5ms
+
+        mActivityRule.runOnUiThread(
+                () -> {
+                    long start = startTimeNs[0];
+                    while (true) {
+                        long now = System.nanoTime();
+                        if (now - start >= targetElapsedNs) {
+                            scheduled[0] = false;
+                            drawable.draw(canvas);
+                            break;
+                        }
+                    }
+                });
+
+        assertTrue(
+                "Drawable should have scheduled next frame even when drawn near the boundary",
+                scheduled[0]);
+    }
+
+    @Test
     @FlakyTest (bugId = 72737527)
     public void testAddCallbackAfterStart() throws Throwable {
         setupActivity();
