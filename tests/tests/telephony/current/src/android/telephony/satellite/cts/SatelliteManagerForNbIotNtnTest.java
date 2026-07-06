@@ -193,6 +193,11 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
             verifyNbIotStateTransitionsWithSendingAborted(callback);
 
             // Verify state transitions: POWER_OFF -> NOT_CONNECTED
+            assertTrue(
+                    "Failed to set satellite listening timeout duration",
+                    sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
+                            TEST_SATELLITE_LISTENING_FOREVER_TIMEOUT_MILLIS));
+
             callback.clearModemStates();
             requestSatelliteEnabled(true);
             assertTrue("Timed out waiting for modem state change", callback.waitUntilResult(2));
@@ -204,11 +209,6 @@ public class SatelliteManagerForNbIotNtnTest extends SatelliteManagerOnMockServi
                     SatelliteManager.SATELLITE_MODEM_STATE_NOT_CONNECTED,
                     callback.getModemState(1));
             assertTrue("Satellite should be enabled", isSatelliteEnabled());
-
-            assertTrue(
-                    "Failed to set satellite listening timeout duration",
-                    sMockSatelliteServiceManager.setSatelliteListeningTimeoutDuration(
-                            TEST_SATELLITE_LISTENING_FOREVER_TIMEOUT_MILLIS));
 
             // Verify state transitions when sending: NOT_CONNECTED -> CONNECTED -> TRANSFERRING
             // -> CONNECTED
