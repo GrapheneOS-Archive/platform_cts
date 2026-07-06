@@ -108,11 +108,11 @@ public class TestNotificationListener extends NotificationListenerService {
     public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn == null || !mTestPackages.contains(sbn.getPackageName())) {
             Log.d(TAG, "onNotificationPosted: skipping handling sbn=" + sbn + " testPackages="
-                    + listToString(mTestPackages));
+                    + mTestPackages);
             return;
         } else {
-            Log.d(TAG, "onNotificationPosted: sbn=" + sbn + " testPackages=" + listToString(
-                    mTestPackages));
+            Log.d(TAG, "onNotificationPosted: sbn=" + sbn + " testPackages="
+                    + mTestPackages);
         }
         mPosted.add(sbn);
         maybeUpdateLatch(mPostedLatch);
@@ -122,11 +122,10 @@ public class TestNotificationListener extends NotificationListenerService {
     public void onNotificationPosted(StatusBarNotification sbn, RankingMap rankingMap) {
         if (sbn == null || !mTestPackages.contains(sbn.getPackageName())) {
             Log.d(TAG, "onNotificationPosted: skipping handling sbn=" + sbn + " testPackages="
-                    + listToString(mTestPackages));
+                    + mTestPackages);
             return;
         } else {
-            Log.d(TAG, "onNotificationPosted: sbn=" + sbn + " testPackages=" + listToString(
-                    mTestPackages));
+            Log.d(TAG, "onNotificationPosted: sbn=" + sbn + " testPackages=" + mTestPackages);
         }
         mRankingMap = rankingMap;
         updateInterceptedRecords(rankingMap);
@@ -144,11 +143,11 @@ public class TestNotificationListener extends NotificationListenerService {
     public void onNotificationRemoved(StatusBarNotification sbn) {
         if (sbn == null || !mTestPackages.contains(sbn.getPackageName())) {
             Log.d(TAG, "onNotificationRemoved: skipping handling sbn=" + sbn + " testPackages="
-                    + listToString(mTestPackages));
+                    + mTestPackages);
             return;
         } else {
             Log.d(TAG, "onNotificationRemoved: sbn=" + sbn
-                    + " testPackages=" + listToString(mTestPackages));
+                    + " testPackages=" + mTestPackages);
         }
         mPosted.remove(sbn);
         mRemovedReasons.put(sbn.getKey(), -1);
@@ -161,11 +160,11 @@ public class TestNotificationListener extends NotificationListenerService {
             int reason) {
         if (sbn == null || !mTestPackages.contains(sbn.getPackageName())) {
             Log.d(TAG, "onNotificationRemoved: skipping handling sbn=" + sbn + " testPackages="
-                    + listToString(mTestPackages));
+                    + mTestPackages);
             return;
         } else {
             Log.d(TAG, "onNotificationRemoved: sbn=" + sbn + " reason=" + reason
-                    + " testPackages=" + listToString(mTestPackages));
+                    + " testPackages=" + mTestPackages);
         }
         mRankingMap = rankingMap;
         updateInterceptedRecords(rankingMap);
@@ -214,7 +213,7 @@ public class TestNotificationListener extends NotificationListenerService {
     @Override
     public String toString() {
         return "TestNotificationListener{"
-                + "mTestPackages=[" + listToString(mTestPackages)
+                + "mTestPackages=[" + mTestPackages
                 + "], mPosted=[" + listToString(mPosted)
                 + ", mRemoved=[" + listToString(mRemovedReasons.values())
                 + "]}";
