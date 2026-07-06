@@ -566,9 +566,13 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         }
 
         public boolean waitForModeChanged(int expectedNumOfEvents) {
+            return waitForModeChanged(expectedNumOfEvents, TIMEOUT);
+        }
+
+        public boolean waitForModeChanged(int expectedNumOfEvents, long timeoutMillis) {
             for (int i = 0; i < expectedNumOfEvents; i++) {
                 try {
-                    if (!mActiveSemaphore.tryAcquire(TIMEOUT, TimeUnit.MILLISECONDS)) {
+                    if (!mActiveSemaphore.tryAcquire(timeoutMillis, TimeUnit.MILLISECONDS)) {
                         loge(TAG, "Timeout to receive onCarrierRoamingNtnModeChanged");
                         return false;
                     }
@@ -2600,3 +2604,4 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         assertEquals(expectedEnabled, result.isEnabled());
     }
 }
+

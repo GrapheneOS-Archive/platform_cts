@@ -42,7 +42,6 @@ android_test {
         "android.view.flags-aconfig-java",
         "android.view.inputmethod.flags-aconfig-java",
         "android.widget.flags-aconfig-java",
-        "flag-junit",
         "bedstead",
     ],
 

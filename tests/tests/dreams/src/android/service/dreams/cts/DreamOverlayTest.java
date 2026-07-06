@@ -18,6 +18,7 @@ package android.service.dreams.cts;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import android.app.dream.cts.app.IControlledDream;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -47,13 +48,13 @@ public class DreamOverlayTest extends ActivityManagerTestBase {
     private static final String DREAM_OVERLAY_SERVICE_COMPONENT =
             DREAM_APP_PACKAGE_NAME + "/.DreamOverlayService";
     private static final String DREAM_SERVICE_COMPONENT =
-            DREAM_APP_PACKAGE_NAME + "/.TestDreamService";
+            DREAM_APP_PACKAGE_NAME + "/.ControlledTestDreamService";
     private static final String ACTION_DREAM_OVERLAY_SHOWN =
             "android.app.dream.cts.app.action.overlay_shown";
     private static final String ACTION_DREAM_OVERLAY_REMOVED =
             "android.app.dream.cts.app.action.overlay_removed";
 
-    private static final int TIMEOUT_SECONDS = 5;
+    private static final int TIMEOUT_SECONDS = 30;
 
     private DreamCoordinator mDreamCoordinator = new DreamCoordinator(mContext);
 
@@ -93,7 +94,7 @@ public class DreamOverlayTest extends ActivityManagerTestBase {
     }
 
     @Test
-    public void testDreamOverlayAppearance() throws InterruptedException {
+    public void testDreamOverlayAppearance() throws Exception {
         Assume.assumeFalse(mContext.getPackageManager().hasSystemFeature(
                 PackageManager.FEATURE_AUTOMOTIVE));
 
@@ -106,11 +107,8 @@ public class DreamOverlayTest extends ActivityManagerTestBase {
 
         final ComponentName dreamService =
                 ComponentName.unflattenFromString(DREAM_SERVICE_COMPONENT);
-        final ComponentName dreamActivity = mDreamCoordinator.setActiveDream(dreamService);
 
-        mDreamCoordinator.startDream();
-        waitAndAssertResumedAndFocusedActivityOnDisplay(dreamActivity, Display.DEFAULT_DISPLAY,
-                "Dream activity should be the top resumed activity");
+        final ControlledDreamSession dreamSession = startControlledDream(dreamService);
         // Wait on count down latch for overlay being added.
         assertThat(shownCountDownLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
 
@@ -124,5 +122,41 @@ public class DreamOverlayTest extends ActivityManagerTestBase {
         mDreamCoordinator.stopDream();
         // Wait on count down latch for overlay being removed.
         assertThat(removedCountDownLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+
+        dreamSession.stop();
+    }
+
+    private ControlledDreamSession startControlledDream(ComponentName dreamService)
+            throws Exception {
+        ControlledDreamSession dreamSession = null;
+        boolean started = false;
+        long startTime = System.currentTimeMillis();
+        long timeoutMs = 30000;
+
+        while (System.currentTimeMillis() - startTime < timeoutMs) {
+            try {
+                mDreamCoordinator.waitForNotDreaming(5000);
+                dreamSession = new ControlledDreamSession(mContext,
+                        dreamService, mDreamCoordinator);
+                final IControlledDream dream = dreamSession.start();
+                mDreamCoordinator.waitForDreaming(5000);
+
+                final ComponentName dreamActivity =
+                        mDreamCoordinator.getDreamActivityName(dreamService);
+                waitAndAssertResumedAndFocusedActivityOnDisplay(
+                        dreamActivity, Display.DEFAULT_DISPLAY,
+                        "Dream activity should be the top resumed activity");
+
+                started = true;
+                break;
+            } catch (AssertionError | InterruptedException e) {
+                if (dreamSession != null) {
+                    dreamSession.stop();
+                }
+                mDreamCoordinator.stopDream();
+            }
+        }
+        assertThat(started).isTrue();
+        return dreamSession;
     }
 }

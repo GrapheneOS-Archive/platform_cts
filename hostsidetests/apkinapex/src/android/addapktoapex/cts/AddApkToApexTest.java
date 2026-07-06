@@ -83,7 +83,8 @@ public final class AddApkToApexTest extends BaseHostJUnit4Test {
     }
 
     private void updateApexAndReboot(String apk) throws Exception  {
-        getDevice().installPackage(mHostUtils.getTestFile(apk), true);
+        String error = mHostUtils.installStagedPackage(mHostUtils.getTestFile(apk));
+        assertThat(error).isNull();
         getDevice().reboot();
     }
 

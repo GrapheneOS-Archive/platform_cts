@@ -19,20 +19,21 @@
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.camera.cts.HeifWriterTest#testHeif[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.BurstCaptureTest#testYuvBurst[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.CameraDeviceTest#testCameraDeviceCaptureBurst[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.CameraExtensionSessionTest#testPostviewAndCapture[adoptShellPerm=false]"/>
+    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.CameraExtensionSessionTest#testZoomRatio[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.CameraManagerTest#testCameraManagerListenerCallbacks[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.CaptureRequestTest#testDigitalZoom[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.CaptureRequestTest#testFaceDetection[adoptShellPerm=false]"/>
+    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.CaptureResultTest#testCameraCaptureResultAllKeys[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.ConcurrentCameraTest#testMandatoryConcurrentStreamCombination[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.DngCreatorTest#testDngRenderingByBitmapFactor[adoptShellPerm=false]"/>
+    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.DngCreatorTest#testRaw16JpegConsistency[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.ExtendedCameraCharacteristicsTest#testCameraPerfClassH12[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.FastBasicsTest#testCamera2Recording[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.FeatureCombinationTest#testIsSessionConfigurationSupportedForPrimaryRear[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.ImageReaderTest#testDiscardFreeBuffers[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.ImageReaderTest#testDisplayP3JpegRepeating[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.ImageReaderTest#testLongProcessingImageReaderWithGpuFlag[adoptShellPerm=false]"/>
+    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.ImageReaderTest#testLongProcessingImageReaderWithGpuFlag[adoptShellPerm=true]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.LogicalCameraDeviceTest#testBasicPhysicalStreaming[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderConcurrentReadersWithSensorTimestamp[adoptShellPerm=false]"/>
+    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.MultiResolutionImageReaderTest#testMultiResolutionImageReaderConcurrentReaders[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.MultiViewTest#testSharedSurfaceYUVImageReaderSwitch[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.PerformanceTest#testMultipleCapture"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.PerformanceTest#testSingleCapture"/>
@@ -40,16 +41,13 @@
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.PerformanceTest#testZoomSettingsOverrideLatencyOutTo1x"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.PropertyTest#getRotationOverrideInternal_landscapeToPortraitDisabled_returnsOverrideNone"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.ReadoutTimestampTest#testReadoutTimestamp"/>
+    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.RecordingTest#testBurstVideoSnapshot[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.RecordingTest#testIntermediateSurfaceRecording[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.RecordingTest#testRecordingWithDifferentPreviewSizes[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.RecordingTest#testSupportedVideoSizes[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.RobustnessTest#testMandatoryUseCaseOutputCombinations[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.StillCaptureTest#testAeRegions[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.StillCaptureTest#testAfRegions[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.StillCaptureTest#testFocalLengths[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.StillCaptureTest#testJpegExif[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.SurfaceViewPreviewTest#testBasicTestPatternPreview[adoptShellPerm=false]"/>
-    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.SurfaceViewPreviewTest#testPreparePerformance[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.camera2.cts.ZoomCaptureTest#test10bitLogicalZoomCapture[adoptShellPerm=false]"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.cts.CameraGLTest#testSetPreviewTextureBothCallbacks"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.cts.CameraTest#testAutoWhiteBalanceLock"/>
@@ -58,16 +56,25 @@
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.multiprocess.camera.cts.CameraFrozenStateTest#testFrozenListenerExcludeAndUpdate"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.multiprocess.camera.cts.CameraFrozenStateTest#testNativeFrozenStateExcludeAndUpdate"/>
     <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.multiprocess.camera.cts.SharedCameraTest#testClientSharedAccessPriorityChanged[adoptShellPerm=false]"/>
+    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.multiprocess.camera.cts.SharedCameraTest#testPrimaryClientIsolatedFromFrozenSecondaryClient[adoptShellPerm=false]"/>
+    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.multiprocess.camera.cts.SharedCameraTest#testPrimaryClientIsolatedFromFrozenSecondaryClient[adoptShellPerm=true]"/>
+    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.multiprocess.camera.cts.SharedCameraTest#testSecondaryClientCallbacksDuringPrimaryStreaming[adoptShellPerm=false]"/>
+    <option name="compatibility:include-filter" value="CtsCameraTestCases android.hardware.multiprocess.camera.cts.SharedCameraTest#testSecondaryClientCallbacksDuringPrimaryStreaming[adoptShellPerm=true]"/>
     <!-- CtsMediaMiscTestCases -->
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaCodecListTest#testCodecCharacterizations"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaMetadataRetrieverTest#testThumbnailAV1Hdr"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaSyncTest#testAudioBufferReturn"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaSyncTest#testPlayAudio"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaSyncTest#testPlayAudioAndVideo"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.MediaSyncTest#testSetPlaybackParamsFail"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ParamsTest#testPlaybackParamsSpeed"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testCodecImportanceReclaimResource[c2.exynos.h263.decoder_video/3gpp_176_144]"/>
-    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testCodecImportanceReclaimResource[c2.exynos.vp8.encoder_video/x-vnd.on2.vp8_640_360]"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testCodecImportanceReclaimResource[c2.exynos.h263.decoder_video/3gpp_320_180]"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testCodecImportanceReclaimResource[c2.exynos.h263.decoder_video/3gpp_32_32]"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testReclaimResource[c2.exynos.h263.decoder_video/3gpp_176_144]"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testReclaimResource[c2.exynos.h263.decoder_video/3gpp_320_180]"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerMultiTest#testReclaimResource[c2.exynos.h263.decoder_video/3gpp_32_32]"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ResourceManagerTest#testAVCVideoCodecImportanceReclaimWithSetParamHighResolution"/>
+    <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ThumbnailUtilsTest#testCreateImageThumbnail_HEICSample[0]"/>
     <option name="compatibility:include-filter" value="CtsMediaMiscTestCases android.media.misc.cts.ThumbnailUtilsTest#testCreateImageThumbnail_HEICSample[2]"/>
 </configuration>

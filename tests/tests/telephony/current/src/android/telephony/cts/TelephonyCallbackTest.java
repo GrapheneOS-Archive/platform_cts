@@ -67,6 +67,7 @@ import android.telephony.cts.util.TelephonyUtils;
 import android.telephony.emergency.EmergencyNumber;
 import android.telephony.ims.ImsReasonInfo;
 import android.telephony.satellite.NtnSignalStrength;
+import android.telephony.satellite.SatelliteEntitlementStatus;
 import android.util.ArraySet;
 import android.util.Log;
 import android.util.Pair;
@@ -1966,5 +1967,40 @@ public class TelephonyCallbackTest {
 
         unRegisterTelephonyCallback(
                 mOnSatellitePurchaseModeChangedCalled, mSatellitePurchaseModeListener);
+    }
+
+    private boolean mOnSatelliteEntitlementStatusUpdatedCalled;
+    private SatelliteEntitlementStatusListener mSatelliteEntitlementStatusListener;
+
+    private class SatelliteEntitlementStatusListener extends TelephonyCallback
+            implements TelephonyCallback.SatelliteEntitlementStatusListener {
+        @Override
+        public void onSatelliteEntitlementStatusUpdated(
+                int subId, @NonNull SatelliteEntitlementStatus status) {
+            synchronized (mLock) {
+                mOnSatelliteEntitlementStatusUpdatedCalled = true;
+                mLock.notify();
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL_26Q4)
+    public void testOnSatelliteEntitlementStatusUpdatedByRegisterTelephonyCallback()
+            throws Throwable {
+        assertFalse(mOnSatelliteEntitlementStatusUpdatedCalled);
+
+        mSatelliteEntitlementStatusListener = new SatelliteEntitlementStatusListener();
+        registerTelephonyCallback(mSatelliteEntitlementStatusListener);
+
+        synchronized (mLock) {
+            while (!mOnSatelliteEntitlementStatusUpdatedCalled) {
+                mLock.wait(WAIT_TIME);
+            }
+        }
+        assertTrue(mOnSatelliteEntitlementStatusUpdatedCalled);
+
+        unRegisterTelephonyCallback(
+                mOnSatelliteEntitlementStatusUpdatedCalled, mSatelliteEntitlementStatusListener);
     }
 }

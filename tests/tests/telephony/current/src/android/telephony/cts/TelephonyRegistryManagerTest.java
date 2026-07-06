@@ -32,6 +32,8 @@ import android.telephony.cts.util.LocationHelper;
 import android.telephony.emergency.EmergencyNumber;
 import android.telephony.ims.ImsCallProfile;
 import android.telephony.satellite.NtnSignalStrength;
+import android.telephony.satellite.SatelliteEntitlementStatus;
+import android.telephony.satellite.SatelliteManager;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.Pair;
@@ -1255,6 +1257,30 @@ public class TelephonyRegistryManagerTest {
         }
     }
 
+    private static class SatelliteEntitlementStatusListener extends TelephonyCallback
+            implements TelephonyCallback.SatelliteEntitlementStatusListener {
+        private final LinkedBlockingQueue<Boolean> mQueueEnabled;
+        private final LinkedBlockingQueue<Integer> mQueueDataMode;
+        private final LinkedBlockingQueue<Integer> mQueueVoiceStatus;
+
+        SatelliteEntitlementStatusListener(
+                LinkedBlockingQueue<Boolean> queueEnabled,
+                LinkedBlockingQueue<Integer> queueDataMode,
+                LinkedBlockingQueue<Integer> queueVoiceStatus) {
+            mQueueEnabled = queueEnabled;
+            mQueueDataMode = queueDataMode;
+            mQueueVoiceStatus = queueVoiceStatus;
+        }
+
+        @Override
+        public void onSatelliteEntitlementStatusUpdated(
+                int subId, SatelliteEntitlementStatus status) {
+            mQueueEnabled.offer(status.isEnabled());
+            mQueueDataMode.offer(status.getDataMode());
+            mQueueVoiceStatus.offer(status.getVoiceStatus());
+        }
+    }
+
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL_26Q4)
     public void testNotifySatellitePurchaseModeChanged() throws Exception {
@@ -1299,6 +1325,69 @@ public class TelephonyRegistryManagerTest {
                     (trm) ->
                             trm.notifySatellitePurchaseModeChanged(
                                     defaultSubId, initialValEnabled, initialValState));
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    telephonyManager, (tm) -> tm.unregisterTelephonyCallback(listener));
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL_26Q4)
+    public void testNotifySatelliteEntitlementStatusUpdated() throws Exception {
+        LinkedBlockingQueue<Boolean> queueEnabled = new LinkedBlockingQueue<>(10);
+        LinkedBlockingQueue<Integer> queueDataMode = new LinkedBlockingQueue<>(10);
+        LinkedBlockingQueue<Integer> queueVoiceStatus = new LinkedBlockingQueue<>(10);
+        SatelliteEntitlementStatusListener listener =
+                new SatelliteEntitlementStatusListener(
+                        queueEnabled, queueDataMode, queueVoiceStatus);
+
+        int defaultSubId = SubscriptionManager.getDefaultSubscriptionId();
+        Context context = InstrumentationRegistry.getContext();
+        TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
+        telephonyManager = telephonyManager.createForSubscriptionId(defaultSubId);
+
+        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                telephonyManager,
+                (tm) -> tm.registerTelephonyCallback(context.getMainExecutor(), listener),
+                "android.permission.READ_PRIVILEGED_PHONE_STATE",
+                "android.permission.SATELLITE_COMMUNICATION");
+
+        SatelliteEntitlementStatus testValStatus =
+                new SatelliteEntitlementStatus.Builder()
+                        .setEnabled(true)
+                        .setDataMode(SatelliteManager.SATELLITE_DATA_SUPPORT_UNCONSTRAINED)
+                        .setVoiceStatus(SatelliteManager.SATELLITE_VOICE_SUPPORT_CONSTRAINED)
+                        .build();
+
+        // Consume the initial value set by registering the listener.
+        queueEnabled.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        queueDataMode.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        queueVoiceStatus.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+
+        try {
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyRegistryMgr,
+                    (trm) ->
+                            trm.notifySatelliteEntitlementStatusUpdated(
+                                    defaultSubId, testValStatus));
+
+            Boolean resultValEnabled = queueEnabled.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+            Integer resultValDataMode = queueDataMode.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+            Integer resultValVoiceStatus =
+                    queueVoiceStatus.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+
+            assertNotNull(
+                    "No satellite entitlement enabled notification received", resultValEnabled);
+            assertEquals(testValStatus.isEnabled(), resultValEnabled);
+
+            assertNotNull(
+                    "No satellite entitlement data mode notification received", resultValDataMode);
+            assertEquals(testValStatus.getDataMode(), (int) resultValDataMode);
+
+            assertNotNull(
+                    "No satellite entitlement voice status notification received",
+                    resultValVoiceStatus);
+            assertEquals(testValStatus.getVoiceStatus(), (int) resultValVoiceStatus);
+        } finally {
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     telephonyManager, (tm) -> tm.unregisterTelephonyCallback(listener));
         }

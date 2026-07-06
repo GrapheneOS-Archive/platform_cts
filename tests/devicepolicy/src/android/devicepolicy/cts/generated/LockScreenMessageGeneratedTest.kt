@@ -75,7 +75,14 @@ class LockScreenMessageGeneratedTest : CommonPolicyTests<String>() {
                 "value \n value",
                 expectedError = "Unprintable characters are not allowed",
             ),
-            InvalidValueTestCase("\r\n\t", expectedError = "Unprintable characters are not allowed"),
+            InvalidValueTestCase(
+                "\r\n\t",
+                expectedError = "Unprintable characters are not allowed",
+            ),
+            InvalidValueTestCase(
+                " an unstripped string ",
+                expectedError = "Unstripped string is not allowed",
+            ),
         )
     }
 

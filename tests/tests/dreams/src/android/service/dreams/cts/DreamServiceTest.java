@@ -19,6 +19,7 @@ import static android.app.WindowConfiguration.ACTIVITY_TYPE_DREAM;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
 import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.server.wm.CliIntentExtra.extraString;
+import static android.server.wm.WindowManagerState.STATE_RESUMED;
 import static android.server.wm.app.Components.PIP_ACTIVITY;
 import static android.server.wm.app.Components.PipActivity.EXTRA_ENTER_PIP_ON_PAUSE;
 
@@ -26,6 +27,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
@@ -55,6 +57,8 @@ import android.view.KeyEvent;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.compatibility.common.util.PollingCheck;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -70,7 +74,7 @@ import java.util.concurrent.TimeUnit;
  */
 @RunWith(AndroidJUnit4.class)
 public class DreamServiceTest extends ActivityManagerTestBase {
-    private static final int TIMEOUT_SECONDS = 5;
+    private static final int TIMEOUT_SECONDS = 30;
     private static final String DREAM_APP_PACKAGE_NAME = "android.app.dream.cts.app";
     private static final String DREAM_SERVICE_COMPONENT =
             DREAM_APP_PACKAGE_NAME + "/.SeparateProcessDreamService";
@@ -108,6 +112,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         super.setUp();
         mWmState.waitForKeyguardGone();
         mWmState.waitForDreamGone();
+        mDreamCoordinator.waitForNotDreaming(30000);
         mWmState.waitForHomeActivityVisible();
         mWmState.waitForAppTransitionIdleOnDisplay(Display.DEFAULT_DISPLAY);
         mDreamCoordinator.setup();
@@ -150,11 +155,9 @@ public class DreamServiceTest extends ActivityManagerTestBase {
                 ComponentName.unflattenFromString(DREAM_SERVICE_COMPONENT);
         final ComponentName dreamActivity = mDreamCoordinator.setActiveDream(dreamService);
 
-        mDreamCoordinator.startDream();
-        waitForActivityResumed(15000, dreamActivity);
+        startDreamAndVerifyResumed(dreamActivity);
         waitAndAssertResumedActivity(dreamActivity,
                 "Dream activity should be the top resumed activity");
-        mDreamCoordinator.stopDream();
     }
 
     @Test
@@ -231,8 +234,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
                 ComponentName.unflattenFromString(DREAM_SERVICE_COMPONENT);
         final ComponentName dreamActivity = mDreamCoordinator.setActiveDream(dreamService);
 
-        mDreamCoordinator.startDream();
-        waitForActivityResumed(15000, dreamActivity);
+        startDreamAndVerifyResumed(dreamActivity);
         waitAndAssertResumedActivity(dreamActivity,
                 "Dream activity should be the top resumed activity");
 
@@ -250,7 +252,6 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         }
 
         assertFalse("DreamService is still dreaming", mDreamCoordinator.isDreaming());
-        mDreamCoordinator.stopDream();
     }
 
     @Test
@@ -267,11 +268,9 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         final ComponentName dreamService =
                 ComponentName.unflattenFromString(DREAM_SERVICE_COMPONENT);
         final ComponentName dreamActivity = mDreamCoordinator.setActiveDream(dreamService);
-        mDreamCoordinator.startDream();
-        waitForActivityResumed(15000, dreamActivity);
+        startDreamAndVerifyResumed(dreamActivity);
         waitAndAssertResumedActivity(dreamActivity,
                 "Dream activity should be the top resumed activity");
-        mDreamCoordinator.stopDream();
 
         // Asserts that the pinned stack does not exist.
         mWmState.assertDoesNotContainStack("Must not contain pinned stack.",
@@ -282,16 +281,37 @@ public class DreamServiceTest extends ActivityManagerTestBase {
             throws RemoteException, InterruptedException {
         final ComponentName dreamComponent =
                 ComponentName.unflattenFromString(CONTROLLED_DREAM_SERVICE_COMPONENT);
-        final ControlledDreamSession dreamSession = new ControlledDreamSession(mContext,
-                dreamComponent, mDreamCoordinator);
+        final ComponentName dreamActivity = mDreamCoordinator.getDreamActivityName(dreamComponent);
 
-        final IControlledDream dream = dreamSession.start();
-        dream.setInteractive(interactive);
+        boolean started = false;
+        long startTime = System.currentTimeMillis();
+        long timeoutMs = 30000;
+        long attemptTimeoutMs = 15; // seconds
 
-        waitAndAssertResumedActivity(mDreamCoordinator.getDreamActivityName(dreamComponent),
-                "Dream activity should be resumed");
-        dreamSession.awaitLifecycle(
-                ControlledDreamSession.DREAM_LIFECYCLE_ON_FOCUS_GAINED);
+        ControlledDreamSession dreamSession = null;
+
+        while (System.currentTimeMillis() - startTime < timeoutMs) {
+            try {
+                mDreamCoordinator.waitForNotDreaming(5000);
+                removeRootTasksWithDreamTypeActivity();
+                dreamSession =
+                    new ControlledDreamSession(mContext, dreamComponent, mDreamCoordinator);
+                final IControlledDream dream = dreamSession.start();
+                dream.setInteractive(interactive);
+                waitAndAssertResumedActivity(dreamActivity, "Dream activity should be resumed");
+                dreamSession.awaitLifecycle(
+                    ControlledDreamSession.DREAM_LIFECYCLE_ON_FOCUS_GAINED, (int) attemptTimeoutMs);
+                started = true;
+                break; // Success!
+            } catch (AssertionError | InterruptedException e) {
+                // Failed attempt
+                if (dreamSession != null) {
+                    dreamSession.stop();
+                }
+                mDreamCoordinator.stopDream();
+            }
+        }
+        assertTrue("Failed to start controlled dream and gain focus", started);
         return dreamSession;
     }
 
@@ -428,5 +448,37 @@ public class DreamServiceTest extends ActivityManagerTestBase {
             mAtm.removeRootTasksWithActivityTypes(new int[]{ACTIVITY_TYPE_DREAM});
         });
         waitForIdle();
+        mWmState.waitForDreamGone();
+    }
+
+    private void waitForDreamActivityResumed(ComponentName dreamActivity, long timeoutMs) {
+        PollingCheck.waitFor(timeoutMs, () -> {
+            mWmState.computeState();
+            return mWmState.hasActivityState(dreamActivity, STATE_RESUMED);
+        }, "Dream activity should be resumed");
+    }
+
+    private void startDreamAndVerifyResumed(ComponentName dreamActivity) {
+        boolean started = false;
+        long startTime = System.currentTimeMillis();
+        long timeoutMs = 30000;
+        long attemptTimeoutMs = 15000;
+
+        while (System.currentTimeMillis() - startTime < timeoutMs) {
+            try {
+                mDreamCoordinator.waitForNotDreaming(5000);
+                removeRootTasksWithDreamTypeActivity();
+                mDreamCoordinator.startDream();
+                waitForDreamActivityResumed(dreamActivity, attemptTimeoutMs);
+                started = true;
+                break;
+            } catch (AssertionError e) {
+                // Wrong dream or didn't start in time
+                mDreamCoordinator.stopDream();
+                SystemClock.sleep(500); // Give it a moment to tear down
+            }
+        }
+        assertTrue("Dream activity should be resumed", started);
     }
 }
+

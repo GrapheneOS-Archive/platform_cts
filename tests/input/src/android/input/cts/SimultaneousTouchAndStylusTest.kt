@@ -42,7 +42,6 @@ import com.android.cts.input.inputeventmatchers.withRawCoords
 import com.android.cts.input.inputeventmatchers.withSource
 import com.android.cts.input.inputeventmatchers.withToolType
 import com.android.input.flags.Flags.FLAG_DEVICE_ASSOCIATIONS
-import com.android.input.flags.Flags
 import org.hamcrest.Matchers.allOf
 import org.junit.After
 import org.junit.Before
@@ -111,7 +110,6 @@ class SimultaneousTouchAndStylusTest {
      * Right window should receive a consistent stylus event stream (DOWN -> MOVE -> UP).
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MULTI_DEVICE_INPUT)
     fun testLeftTouchRightStylusMove() {
         val leftWindowLocation = Point(getWidth() * 1 / 4, getHeight() * 1 / 2)
 
@@ -212,7 +210,6 @@ class SimultaneousTouchAndStylusTest {
      * (HOVER_ENTER -> HOVER_MOVE -> HOVER_EXIT).
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MULTI_DEVICE_INPUT)
     fun testLeftTouchRightStylusHover() {
         val leftWindowLocation = Point(getWidth() * 1 / 4, getHeight() * 1 / 2)
 

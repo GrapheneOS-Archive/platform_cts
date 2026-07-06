@@ -228,7 +228,8 @@ public class BatteryHealthTest {
         final long voltageMinDesign =
                 mBatteryManager.getLongProperty(BatteryManager.BATTERY_PROPERTY_VOLTAGE_MIN_DESIGN);
 
-        if (voltageMinDesign != 0) {
+        // 0 if voltage_min_design does not exist, negative if AIDL is not supported.
+        if (voltageMinDesign > 0) {
             // 2,000,000 uV = 2V
             assertThat(voltageMinDesign).isAtLeast(2000000L);
         }

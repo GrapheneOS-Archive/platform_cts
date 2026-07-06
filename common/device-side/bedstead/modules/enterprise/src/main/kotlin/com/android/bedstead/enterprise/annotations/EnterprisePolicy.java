@@ -140,9 +140,6 @@ public @interface EnterprisePolicy {
     /** A policy that can be applied by a profile owner of an affiliated full user. */
     int APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER = 1 << 14;
 
-    /** Kept for generated tests, will be cleaned up soon. */
-    int APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER = APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
-
     /**
      * A policy that can be applied by an affiliated or unaffiliated profile owner on a User (not
      * Profile).

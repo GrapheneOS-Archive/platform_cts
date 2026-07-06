@@ -190,7 +190,6 @@ public class DisplayManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_IS_ALWAYS_ON_AVAILABLE_API)
     public void testIsAlwaysOnDisplayCurrentlyAvailable() {
         AmbientDisplayConfiguration ambientDisplayConfiguration =
                 new AmbientDisplayConfiguration(mActivity);

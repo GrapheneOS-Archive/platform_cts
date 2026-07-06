@@ -20,7 +20,7 @@ package android.devicepolicy.cts
 import android.app.admin.PolicyIdentifier
 import android.app.admin.flags.Flags
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
+import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_ON_USER0
@@ -41,7 +41,7 @@ import org.junit.runner.RunWith
 @EnterprisePolicy(
     dpc =
         [
-            APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER or APPLIES_GLOBALLY,
+            APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER or APPLIES_GLOBALLY,
             APPLIED_BY_DEVICE_OWNER or APPLIES_GLOBALLY,
             APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_GLOBALLY,
             APPLIED_BY_PROFILE_OWNER_ON_USER0 or APPLIES_GLOBALLY,

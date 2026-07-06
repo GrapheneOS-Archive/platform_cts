@@ -22,7 +22,6 @@ import android.view.Display.Mode;
 
 import com.android.compatibility.common.deviceinfo.DeviceInfo;
 import com.android.compatibility.common.util.DeviceInfoStore;
-import com.android.server.display.feature.flags.Flags;
 
 import java.util.Arrays;
 import java.util.List;
@@ -74,9 +73,7 @@ public class DisplayDeviceInfo extends DeviceInfo {
                 store.addResult(
                         MAX_AVERAGE_LUMINANCE, hdrCapabilities.getDesiredMaxAverageLuminance());
                 store.addResult(MIN_LUMINANCE, hdrCapabilities.getDesiredMinLuminance());
-                if (Flags.highestHdrSdrRatioApi()) {
-                    store.addResult(MAX_HDR_SDR_RATIO, display.getHighestHdrSdrRatio());
-                }
+                store.addResult(MAX_HDR_SDR_RATIO, display.getHighestHdrSdrRatio());
                 store.endGroup();
             }
         }

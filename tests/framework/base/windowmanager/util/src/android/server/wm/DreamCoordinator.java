@@ -108,6 +108,14 @@ public class DreamCoordinator {
         return SystemUtil.runWithShellPermissionIdentity(mDreamManager::isDreaming);
     }
 
+    public void waitForDreaming(long timeoutMs) {
+        PollingCheck.waitFor(timeoutMs, () -> isDreaming(), "Device is not dreaming");
+    }
+
+    public void waitForNotDreaming(long timeoutMs) {
+        PollingCheck.waitFor(timeoutMs, () -> !isDreaming(), "Device is dreaming");
+    }
+
     private void waitActiveDream(ComponentName dream, int timeoutMs) {
         PollingCheck.waitFor(timeoutMs, () -> {
             final String setting = Settings.Secure.getString(mContext.getContentResolver(),
