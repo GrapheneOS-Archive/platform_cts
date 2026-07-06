@@ -3507,6 +3507,11 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         if (!sWifiManager.isPortableHotspotSupported()) {
             return;
         }
+        // check that tethering is supported by the device
+        if (!ShellIdentityUtils.invokeWithShellPermissions(
+                () -> sTetheringManager.isTetheringSupported())) {
+            return;
+        }
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         TestExecutor executor = new TestExecutor();
         TestSoftApCallback callback = new TestSoftApCallback(mLock);
@@ -6474,21 +6479,23 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             // skip the test if WiFi is not supported.
             return;
         }
-        assertThrows(SecurityException.class,
-                () -> sWifiManager.notifyMinimumRequiredWifiSecurityLevelChanged(
-                        DevicePolicyManager.WIFI_SECURITY_PERSONAL));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sWifiManager.notifyMinimumRequiredWifiSecurityLevelChanged(
+                                DevicePolicyManager.WIFI_SECURITY_PERSONAL));
     }
 
     /**
-     * Tests {@link WifiManager#notifyMinimumRequiredWifiSecurityLevelChanged(int)}
-     * with {@link DevicePolicyManager#WIFI_SECURITY_PERSONAL_WPA} raise security exception
-     * without permission, and does not throw IllegalArgumentException.
+     * Tests {@link WifiManager#notifyMinimumRequiredWifiSecurityLevelChanged(int)} with {@link
+     * DevicePolicyManager#WIFI_SECURITY_PERSONAL_WPA} raise security exception without permission,
+     * and does not throw IllegalArgumentException.
      */
-    @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_DPM_SECURITY_LEVEL_WPA_ONLY)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void testNotifyMinimumRequiredWifiSecurityLevelChangedPersonalWpaWithoutPermission()
             throws Exception {
+        assumeTrue(Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
+        assumeTrue(android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly());
         if (!WifiFeature.isWifiSupported(sContext)) {
             // skip the test if WiFi is not supported.
             return;
