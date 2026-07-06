@@ -106,7 +106,7 @@ android_test {
 
 android_test {
     name: "CtsPowerManagerPccTestCases",
-    team: "trendy_team_framework_bpm",
+    team: "trendy_team_android_storage",
     defaults: [
         "cts_defaults",
     ],
