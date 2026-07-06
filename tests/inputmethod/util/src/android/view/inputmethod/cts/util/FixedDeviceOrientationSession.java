@@ -16,24 +16,19 @@
 
 package android.view.inputmethod.cts.util;
 
+import static android.view.Surface.ROTATION_0;
+import static android.view.Surface.ROTATION_90;
+
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
-import android.Manifest;
 import android.app.Instrumentation;
 import android.content.pm.PackageManager;
-import android.os.RemoteException;
-import android.provider.Settings;
-import android.util.Log;
+import android.server.wm.RotationSession;
 
-import androidx.annotation.Nullable;
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.test.uiautomator.UiDevice;
 
 import com.android.compatibility.common.util.SystemUtil;
-
-import java.io.Closeable;
-import java.io.IOException;
 
 /**
  * A utility class to fix device orientation during a test.
@@ -44,16 +39,11 @@ import java.io.IOException;
  * <p>This class also checks whether the device is capable to support rotation and throws an
  * assumption failure if it isn't.
  */
-public class FixedDeviceOrientationSession implements Closeable {
-    private static final String TAG = FixedDeviceOrientationSession.class.getSimpleName();
-
+public class FixedDeviceOrientationSession implements AutoCloseable {
     private static final String FIXED_TO_USER_ROTATION_CMD = "cmd window fixed-to-user-rotation";
-    private static final String ACCELEROMETER_ROTATION_DISABLED = "0";
 
     private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
-    private final UiDevice mUiDevice = UiDevice.getInstance(mInstrumentation);
-
-    @Nullable private final String mInitialAutoRotate;
+    private final RotationSession mRotationSession;
 
     /** Defines the target orientation for the device. */
     public enum Orientation {
@@ -70,8 +60,7 @@ public class FixedDeviceOrientationSession implements Closeable {
      *
      * @param targetOrientation The desired orientation to fix the device to.
      */
-    public FixedDeviceOrientationSession(Orientation targetOrientation)
-            throws RemoteException, IOException {
+    public FixedDeviceOrientationSession(Orientation targetOrientation) {
         PackageManager pm = mInstrumentation.getTargetContext().getPackageManager();
         assumeFalse(
                 "Screen rotation is not supported on AAOS.",
@@ -83,51 +72,29 @@ public class FixedDeviceOrientationSession implements Closeable {
                 "enabled".equals(SystemUtil.runShellCommand(FIXED_TO_USER_ROTATION_CMD).trim());
         assumeFalse("Device shouldn't have fixed rotation.", isFixedToUserRotation);
 
-        // Store initial auto-rotate setting.
-        mInitialAutoRotate =
-                Settings.System.getString(
-                        mInstrumentation.getTargetContext().getContentResolver(),
-                        Settings.System.ACCELEROMETER_ROTATION);
-
-        // Disable auto-rotate screen and set the explicit rotation.
-        setAccelerometerRotation(ACCELEROMETER_ROTATION_DISABLED);
-        setDeviceOrientation(targetOrientation);
+        mRotationSession = new RotationSession();
+        try {
+            setDeviceOrientation(targetOrientation);
+        } catch (Throwable t) {
+            mRotationSession.close();
+            throw t;
+        }
     }
 
     /** Restores the initial auto-rotation setting. */
     @Override
-    public void close() throws IOException {
-        try {
-            mUiDevice.unfreezeRotation();
-        } catch (RemoteException e) {
-            Log.e(TAG, "Couldn't unfreeze the device rotation", e);
+    public void close() {
+        if (mRotationSession != null) {
+            mRotationSession.close();
         }
-        setAccelerometerRotation(mInitialAutoRotate);
     }
 
     /** Sets the device orientation and wait for device idle. */
-    public void setDeviceOrientation(Orientation targetOrientation) throws RemoteException {
+    public void setDeviceOrientation(Orientation targetOrientation) {
         switch (targetOrientation) {
-            case PORTRAIT -> mUiDevice.setOrientationPortrait();
-            case LANDSCAPE -> mUiDevice.setOrientationLandscape();
+            case PORTRAIT -> mRotationSession.set(ROTATION_0);
+            case LANDSCAPE -> mRotationSession.set(ROTATION_90);
         }
         mInstrumentation.waitForIdleSync();
-    }
-
-    private void setAccelerometerRotation(String value) throws IOException {
-        if (value == null) {
-            // Cannot delete via Settings.System API. Use shell command instead.
-            mUiDevice.executeShellCommand(
-                    "settings delete system " + Settings.System.ACCELEROMETER_ROTATION);
-        } else {
-            SystemUtil.runWithShellPermissionIdentity(
-                    () -> {
-                        Settings.System.putString(
-                                mInstrumentation.getTargetContext().getContentResolver(),
-                                Settings.System.ACCELEROMETER_ROTATION,
-                                value);
-                    },
-                    Manifest.permission.WRITE_SECURE_SETTINGS);
-        }
     }
 }
