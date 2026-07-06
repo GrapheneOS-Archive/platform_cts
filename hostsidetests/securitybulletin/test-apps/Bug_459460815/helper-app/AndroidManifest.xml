@@ -16,7 +16,7 @@
   -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="android.security.cts.Bug_459460815_Helper">
+    package="android.security.cts.bug_459460815_helper">
 
     <application android:testOnly="true">
         <receiver
