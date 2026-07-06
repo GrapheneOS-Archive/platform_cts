@@ -81,6 +81,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -91,6 +92,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
     private static final String TAG = "CarrierRoamingSatelliteTestBase";
@@ -638,6 +640,39 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
                 }
             }
             return true;
+        }
+
+        public void waitForExpectedNtnAvailableServices(int[] expectedServices, int maxRetry) {
+            int i = 0;
+            int[] currentServices = getNtnAvailableServices();
+
+            Set<Integer> expectedSet =
+                    Arrays.stream(expectedServices).boxed().collect(Collectors.toSet());
+
+            for (; i < maxRetry; i++) {
+                if (currentServices != null) {
+                    Set<Integer> currentSet =
+                            Arrays.stream(currentServices).boxed().collect(Collectors.toSet());
+                    if (currentSet.equals(expectedSet)) {
+                        break;
+                    }
+                }
+                waitForNtnAvailableServicesChanged(1);
+                currentServices = getNtnAvailableServices();
+            }
+
+            Set<Integer> currentSet =
+                    currentServices != null
+                            ? Arrays.stream(currentServices).boxed().collect(Collectors.toSet())
+                            : Collections.emptySet();
+            assertTrue(
+                    "Timeout waiting for NTN available services to become "
+                            + expectedSet
+                            + ". Reached max retry: "
+                            + maxRetry
+                            + ", current: "
+                            + currentSet,
+                    currentSet.equals(expectedSet));
         }
 
         public boolean waitForNtnAvailableServicesChanged(
