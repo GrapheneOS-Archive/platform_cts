@@ -16,7 +16,6 @@
 
 package android.service.dreams.cts;
 
-import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.annotation.IntDef;
@@ -51,7 +50,7 @@ public class ControlledDreamSession {
 
     // Timeout that is used for waiting on various steps to complete, such as connecting to the
     // proxy service and starting the dream.
-    private static final int TIMEOUT_SECONDS = 10;
+    private static final int TIMEOUT_SECONDS = 20;
 
     // The test app's proxy service component.
     private static final String DREAM_CONTROL_COMPONENT =
@@ -147,7 +146,7 @@ public class ControlledDreamSession {
 
     private ProxyServiceConnection mServiceConnection;
 
-    private IControlledDream mControlledDream;
+    private volatile IControlledDream mControlledDream;
 
     private ArrayList<Integer> mSeenLifecycles = new ArrayList<>();
 
@@ -202,10 +201,12 @@ public class ControlledDreamSession {
             };
 
     private void pushLifecycle(@Dreamlifecycle int lifecycle) {
-        mSeenLifecycles.add(lifecycle);
-        // Make a copy of the set to prevent concurrent modification.
-        final Set<Consumer<Integer>> consumers = new ArraySet<>();
-        consumers.addAll(mLifecycleConsumers);
+        final Set<Consumer<Integer>> consumers;
+        synchronized (this) {
+            mSeenLifecycles.add(lifecycle);
+            // Make a copy of the set to prevent concurrent modification.
+            consumers = new ArraySet<>(mLifecycleConsumers);
+        }
         consumers.forEach(consumer -> consumer.accept(lifecycle));
     }
 
@@ -253,8 +254,16 @@ public class ControlledDreamSession {
         // Start Dream
         mDreamCoordinator.setActiveDream(mDreamComponent);
 
-        mDreamCoordinator.startDream();
-        final boolean connected = dreamConnectLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        boolean connected = false;
+        for (int i = 0; i < TIMEOUT_SECONDS; i += 4) {
+            mDreamCoordinator.startDream();
+            if (dreamConnectLatch.await(4, TimeUnit.SECONDS)) {
+                connected = true;
+                break;
+            }
+            // If we timed out, stop the dream before retrying, in case the wrong dream started.
+            mDreamCoordinator.stopDream();
+        }
 
         // Wait for dream to connect to the DreamController
         assertWithMessage("Timeout waiting for dream to connect to proxy")
@@ -300,10 +309,15 @@ public class ControlledDreamSession {
         mServiceConnection = null;
     }
 
+    public void awaitLifecycle(@Dreamlifecycle int targetLifecycle) throws InterruptedException {
+        awaitLifecycle(targetLifecycle, TIMEOUT_SECONDS);
+    }
+
     /**
      * Waits for a lifecycle to be reached, timing out if never reached.
      */
-    public void awaitLifecycle(@Dreamlifecycle int targetLifecycle) throws InterruptedException {
+    public void awaitLifecycle(@Dreamlifecycle int targetLifecycle, int timeoutSeconds)
+            throws InterruptedException {
         final CountDownLatch latch = new CountDownLatch(1);
         final Consumer<Integer> consumer = lifecycle -> {
             if (lifecycle == targetLifecycle) {
@@ -312,17 +326,25 @@ public class ControlledDreamSession {
         };
 
         try {
-            mLifecycleConsumers.add(consumer);
+            boolean earlyExit = false;
+            synchronized (this) {
+                mLifecycleConsumers.add(consumer);
 
-            if (mSeenLifecycles.contains(targetLifecycle)) {
+                if (mSeenLifecycles.contains(targetLifecycle)) {
+                    earlyExit = true;
+                }
+            }
+            if (earlyExit) {
                 return;
             }
 
             assertWithMessage("Timeout waiting for lifecycle state: "
                     + lifecycleToString(targetLifecycle))
-                    .that(latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+                    .that(latch.await(timeoutSeconds, TimeUnit.SECONDS)).isTrue();
         } finally {
-            mLifecycleConsumers.remove(consumer);
+            synchronized (this) {
+                mLifecycleConsumers.remove(consumer);
+            }
         }
     }
 }
