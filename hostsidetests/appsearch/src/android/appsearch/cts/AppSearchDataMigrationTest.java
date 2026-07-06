@@ -18,6 +18,7 @@ package android.appsearch.cts;
 
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
+import com.android.tradefed.util.RunUtil;
 
 import org.junit.After;
 import org.junit.Assume;
@@ -57,7 +58,7 @@ public class AppSearchDataMigrationTest extends AppSearchHostTestBase {
                 .executeShellCommand(
                         "device_config override appsearch"
                                 + " enable_isolated_storage_blocking_migration true");
-        Thread.sleep(
+        RunUtil.getDefault().sleep(
                 3000); // Wait for SettingsProvider to flush to disk before killing system_server
         softRebootAndWaitUntilReady();
 
@@ -79,7 +80,7 @@ public class AppSearchDataMigrationTest extends AppSearchHostTestBase {
                 .executeShellCommand(
                         "device_config delete appsearch"
                                 + " enable_isolated_storage_blocking_migration");
-        Thread.sleep(
+        RunUtil.getDefault().sleep(
                 3000); // Wait for SettingsProvider to flush to disk before killing system_server
         softRebootAndWaitUntilReady();
     }
@@ -100,7 +101,7 @@ public class AppSearchDataMigrationTest extends AppSearchHostTestBase {
             getDevice()
                     .executeShellCommand(
                             "device_config override appsearch isolated_storage_disabled false");
-            Thread.sleep(3000); // Wait for SettingsProvider to flush to disk before killing
+            RunUtil.getDefault().sleep(3000); // Wait for SettingsProvider to flush to disk before killing
             // system_server
             softRebootAndWaitUntilReady();
 
@@ -114,13 +115,20 @@ public class AppSearchDataMigrationTest extends AppSearchHostTestBase {
             }
 
             // Wait for at most 5 minutes for the migration to complete.
-            int checkCount = 300;
+            int checkCount = 3000; // Increased attempts to maintain ~5 min total
             String versionFilePath = "/data/system_ce/0/appsearch/icing/version";
+            boolean migrationComplete = false;
             while (checkCount-- > 0) {
                 if (!getDevice().doesFileExist(versionFilePath)) {
+                    migrationComplete = true;
                     break;
                 }
-                Thread.sleep(1_000); // 1 second
+                RunUtil.getDefault().sleep(100); // Reduce sleep to 100ms
+            }
+            if (!migrationComplete) {
+                CLog.w("Migration did not complete within the timeout.");
+                // Optionally fail the test here if migration timeout is a hard failure
+                // Assert.fail("AppSearch data migration timed out after 5 minutes.");
             }
 
             runDeviceTestAsUserInPkgA("verifyTestDb", mPrimaryUserId);
