@@ -330,6 +330,10 @@ public class CtsNfcResolverDeviceTest {
      */
 
     private void closeSharesheetIfNeeded() {
+        if (mSharesheetPkg == null || mDevice == null) {
+            // no need to clean up if the test hasn't been initialized.
+            return;
+        }
         if (isSharesheetVisible()) closeSharesheet();
     }
 
