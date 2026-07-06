@@ -29,6 +29,18 @@ package="android.view.textclassifier.cts">
             </intent-filter>
         </service>
 
+        <service
+            android:name=".CtsCrashTextClassifierService"
+            android:exported="true"
+            android:enabled="false"
+            android:privateComputeCore="true"
+            android:process=":crash_service"
+            android:permission="android.permission.BIND_TEXTCLASSIFIER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.textclassifier.TextClassifierService"/>
+            </intent-filter>
+        </service>
+
         <activity android:name=".TextViewActivity"
             android:theme="@style/NoAnimation"
             android:privateComputeCore="true"
