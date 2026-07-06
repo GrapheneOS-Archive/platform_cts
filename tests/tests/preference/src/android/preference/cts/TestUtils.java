@@ -27,6 +27,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.util.DisplayMetrics;
+import android.view.WindowInsets;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
@@ -43,14 +44,14 @@ import java.util.List;
  */
 public class TestUtils {
 
+    private static final long WAIT_TIMEOUT_MS = 3000;
+
     public final UiDevice mDevice;
 
     private final Context mContext;
     private final Instrumentation mInstrumentation;
     private final String mPackageName;
     private final UiAutomation mAutomation;
-    private int mStatusBarHeight = -1;
-    private int mNavigationBarHeight = -1;
     private ActivityTestRule<?> mRule;
 
     TestUtils(ActivityTestRule<?> rule) {
@@ -63,7 +64,7 @@ public class TestUtils {
     }
 
     void waitForIdle() {
-        mDevice.waitForIdle(1000);
+        mDevice.waitForIdle(WAIT_TIMEOUT_MS);
     }
 
     Bitmap takeScreenshot() {
@@ -98,26 +99,28 @@ public class TestUtils {
     }
 
     void tapOnViewWithText(String text) {
-        UiObject2 object2 = getTextObject(text);
-        if (object2 != null) {
-            object2.click();
-        } else {
-            scrollToAndGetTextObject(text);
-            getTextObject(text).click();
+        UiObject2 object = getTextObject(text);
+        if (object == null) {
+            object = scrollToAndGetTextObject(text);
         }
-        waitForIdle();
+
+        if (object != null) {
+            object.click();
+            waitForIdle();
+        } else {
+            throw new AssertionError("View with text '" + text + "' was not found!");
+        }
     }
 
     boolean isTextShown(String text) {
         if (getTextObject(text) != null) {
             return true;
         }
-
-        return scrollToAndGetTextObject(text);
+        return scrollToAndGetTextObject(text) != null;
     }
 
     boolean isTextHidden(String text) {
-        return getTextObject(text) == null;
+        return mDevice.wait(Until.gone(By.text(text).pkg(mPackageName)), WAIT_TIMEOUT_MS);
     }
 
     boolean isTextFocused(String text) {
@@ -131,37 +134,13 @@ public class TestUtils {
     }
 
     private int getStatusBarHeight() {
-        // Cache the result to keep it fast.
-        if (mStatusBarHeight >= 0) {
-            return mStatusBarHeight;
-        }
-
-        int resourceId = mInstrumentation.getTargetContext().getResources()
-                .getIdentifier("status_bar_height", "dimen", "android");
-        if (resourceId > 0) {
-            mStatusBarHeight = mInstrumentation.getTargetContext().getResources()
-                    .getDimensionPixelSize(resourceId);
-        } else {
-            mStatusBarHeight = 0;
-        }
-        return mStatusBarHeight;
+        WindowInsets insets = mRule.getActivity().getWindow().getDecorView().getRootWindowInsets();
+        return insets != null ? insets.getSystemWindowInsetTop() : 0;
     }
 
     private int getNavigationBarHeight() {
-        // Cache the result to keep it fast.
-        if (mNavigationBarHeight >= 0) {
-            return mNavigationBarHeight;
-        }
-
-        int resourceId = mInstrumentation.getTargetContext().getResources()
-                .getIdentifier("navigation_bar_height", "dimen", "android");
-        if (resourceId > 0) {
-            mNavigationBarHeight = mInstrumentation.getTargetContext().getResources()
-                    .getDimensionPixelSize(resourceId);
-        } else {
-            mNavigationBarHeight = 0;
-        }
-        return mNavigationBarHeight;
+        WindowInsets insets = mRule.getActivity().getWindow().getDecorView().getRootWindowInsets();
+        return insets != null ? insets.getSystemWindowInsetBottom() : 0;
     }
 
     private boolean hasVerticalNavBar() {
@@ -174,44 +153,48 @@ public class TestUtils {
     }
 
     private UiObject2 getTextObject(String text) {
-        // Wait for up to 1 second to find the object. Returns null if the object cannot be found.
-        return mDevice.wait(Until.findObject(By.text(text).pkg(mPackageName)), 1000);
+        return mDevice.wait(Until.findObject(By.text(text).pkg(mPackageName)), WAIT_TIMEOUT_MS);
     }
 
-    private boolean scrollToAndGetTextObject(String text) {
-        UiObject2 appArea = mDevice.findObject(By.pkg(mPackageName).res("android:id/content"));
+    private UiObject2 scrollToAndGetTextObject(String text) {
+        UiObject2 appArea =
+                mDevice.wait(
+                        Until.findObject(By.pkg(mPackageName).res("android:id/content")),
+                        WAIT_TIMEOUT_MS);
+
+        if (appArea == null) {
+            return null; // Layout hasn't rendered properly
+        }
+
         List<UiObject2> scrollableViewList = appArea.findObjects(By.scrollable(true));
         for (UiObject2 scrollableView : scrollableViewList) {
             // Swipe far away from the edges to avoid triggering navigation gestures
             scrollableView.setGestureMarginPercentage(0.25f);
 
-            // Scroll will not go all the way to the top if there is less scrollable space remaining
-            // than the scroll value
-            while (scrollableView.fling(Direction.UP)) {
+            while (scrollableView.scroll(Direction.UP, 1.0f)) {
                 mDevice.waitForIdle();
             }
 
-            if (scrollableView.findObject(By.text(text)) != null) {
-                return true;
+            UiObject2 target = scrollableView.findObject(By.text(text));
+            if (target != null) {
+                return target;
             }
 
             // Now scroll down incrementally to find the text object.
             boolean moreToScrollDown = true;
             while (moreToScrollDown) {
-                if (scrollableView.findObject(By.text(text)) != null) {
-                    return true;
-                }
-
                 // Scroll down incrementally to avoid skipping the view on slower systems
                 moreToScrollDown =
                         scrollableView.scroll(
                                 Direction.DOWN, 0.2f, /* pixels per second to scroll */ 1000);
                 mDevice.waitForIdle();
-            }
-            if (scrollableView.findObject(By.text(text)) != null) {
-                return true;
+
+                target = scrollableView.findObject(By.text(text));
+                if (target != null) {
+                    return target;
+                }
             }
         }
-        throw new AssertionError("View with text '" + text + "' was not found!");
+        return null;
     }
 }
