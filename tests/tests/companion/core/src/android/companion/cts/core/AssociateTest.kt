@@ -90,7 +90,6 @@ class AssociateTest : CoreTestBase() {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ASSOCIATION_FOREGROUND_VERIFICATION)
     fun test_associate_background_fails() {
         assumeFalse(FeatureUtil.isWatch())
 
