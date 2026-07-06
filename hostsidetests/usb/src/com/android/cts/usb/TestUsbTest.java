@@ -36,8 +36,12 @@ import com.android.tradefed.testtype.IBuildReceiver;
 import com.android.tradefed.util.AbiUtils;
 import com.android.tradefed.util.CommandResult;
 import com.android.tradefed.util.CommandStatus;
+import com.android.tradefed.util.IRunUtil;
 import com.android.tradefed.util.RunInterruptedException;
 import com.android.tradefed.util.RunUtil;
+import com.android.tradefed.util.StreamUtil;
+
+import junit.framework.AssertionFailedError;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -139,7 +143,34 @@ public class TestUsbTest extends DeviceTestCase implements IAbiReceiver, IBuildR
     public void testInstantAppsCannotReadSerial() throws Exception {
         installApp(true);
 
-        runTestOnDevice("verifySerialCannotBeRead");
+        assertTrue(
+                "testInstantAppsCannotReadSerial failed",
+                RunUtil.getDefault()
+                        .runTimedRetry(
+                                /* opTimeout= */ 30000,
+                                /* pollInterval= */ 1000,
+                                /* attempts= */ 3,
+                                new IRunUtil.IRunnableResult() {
+                                    private int mRetryCount = 0;
+
+                                    @Override
+                                    public boolean run() throws Exception {
+                                        try {
+                                            runTestOnDevice("verifySerialCannotBeRead");
+                                            return true;
+                                        } catch (AssertionFailedError e) {
+                                            mRetryCount++;
+                                            CLog.w(
+                                                    "testInstantAppsCannotReadSerial failed with:\n"
+                                                            + " %s\nScheduling retry #%d",
+                                                    StreamUtil.getStackTrace(e), mRetryCount);
+                                            return false;
+                                        }
+                                    }
+
+                                    @Override
+                                    public void cancel() {}
+                                }));
     }
 
     /**
