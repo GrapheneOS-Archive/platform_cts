@@ -364,13 +364,18 @@ public class CodecInfoTest {
      * Components advertising support for compression technologies that were introduced since 2003
      * must support a minimum resolution as indicated below:
      *
+     * <p>Allowed minimum resolutions for decoders:
+     *
      * <ul>
-     *   <li>AVC: Decoder (128x96, or 96x128), Encoder (160x128, or 160x160)
-     *   <li>VP8: Decoder (128x96, or 96x128), Encoder (160x128, or 160x160)
-     *   <li>HEVC: Decoder (128x96, or 96x128), Encoder (160x128, or 160x160)
-     *   <li>VP9: Decoder (128x96, or 96x128), Encoder (160x128, or 160x160)
-     *   <li>AV1: Decoder (128x96, or 96x128), Encoder (256x256)
-     *   <li>VVC: Decoder (128x96, or 96x128)
+     *   <li>VP8: 128x96 or 96x128
+     *   <li>AVC, HEVC, VP9, AV1, VVC: 160x144 or 144x160
+     * </ul>
+     *
+     * <p>Allowed minimum resolutions for encoders:
+     *
+     * <ul>
+     *   <li>AV1: 256x256
+     *   <li>AVC, VP8, HEVC, VP9, VVC: 160x144 or 160x160
      * </ul>
      */
     @VsrTest(requirements = {"VSR-4.2.1-002"})
@@ -388,10 +393,14 @@ public class CodecInfoTest {
             if (mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_AV1)) {
                 minVideoSize = new Size[] {new Size(256, 256)};
             } else {
-                minVideoSize = new Size[] {new Size(160, 128), new Size(160, 160)};
+                minVideoSize = new Size[] {new Size(160, 144), new Size(160, 160)};
             }
         } else {
-            minVideoSize = new Size[] {new Size(128, 96), new Size(96, 128)};
+            if (mMediaType.equals(MediaFormat.MIMETYPE_VIDEO_VP8)) {
+                minVideoSize = new Size[] {new Size(128, 96), new Size(96, 128)};
+            } else {
+                minVideoSize = new Size[] {new Size(160, 144), new Size(144, 160)};
+            }
         }
         for (Size videoSize : minVideoSize) {
             assertTrue(String.format("%s does not support video size %s", mCodecName, videoSize),
