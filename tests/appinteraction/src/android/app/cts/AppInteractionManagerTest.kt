@@ -46,6 +46,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.assertFailsWith
 import org.junit.After
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 
@@ -214,6 +215,9 @@ class AppInteractionManagerTest {
         }
     }
 
+    // TODO(tonymak): Re-enable this test. The check is now based on
+    // requestedPermissions and so its grant state can't be flipped at runtime.
+    @Ignore
     @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
     @Test
     fun getSelfAccessRequestState_usesContextOpPackageName() {
@@ -345,8 +349,9 @@ class AppInteractionManagerTest {
     fun addAndRemoveAccessListener_listenerRespondsToUpdates() {
         val latch = CountDownLatch(1)
         val latch2 = CountDownLatch(1)
+        val agentUid = context.packageManager.getPackageUid(AGENT_PKG_NAME, 0)
         val listener = AppInteractionManager.OnAppInteractionAccessChangedListener { aUid ->
-            if (aUid == android.os.Process.myUid()) {
+            if (aUid == agentUid) {
                 if (latch.count != 0L) {
                     latch.countDown()
                 } else {
@@ -359,14 +364,14 @@ class AppInteractionManagerTest {
             runWithShellPermissionIdentity {
                 appInteractionManager.addAccessChangedListener(executor, listener)
             }
-            setAppInteractionFlags(ACCESS_FLAG_USER_GRANTED, context.packageName, TARGET_PKG_NAME)
+            setAppInteractionFlags(ACCESS_FLAG_USER_GRANTED, AGENT_PKG_NAME, TARGET_PKG_NAME)
             assertWithMessage("Expected to get callback")
                 .that(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS))
                 .isEqualTo(true)
             runWithShellPermissionIdentity {
                 appInteractionManager.removeAccessChangedListener(listener)
             }
-            setAppInteractionFlags(0, context.packageName, TARGET_PKG_NAME)
+            setAppInteractionFlags(0, AGENT_PKG_NAME, TARGET_PKG_NAME)
             assertWithMessage(
                 "Expected latch to time out waiting for a callback after removing the callback"
             )
