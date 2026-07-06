@@ -215,6 +215,7 @@ private class Impl<A : Activity>(
         }
         releaseDisplay()
         activity.finish()
+        instrumentation.waitForIdleSync()
     }
 
     override fun runInDisplayOrientation(orientation: Int, runnable: () -> Unit) {
