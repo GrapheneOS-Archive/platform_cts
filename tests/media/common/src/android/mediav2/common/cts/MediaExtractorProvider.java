@@ -117,7 +117,7 @@ class FrameworkMediaExtractor implements IMediaExtractorInterface {
 
 /**
  * Maps {@link IMediaExtractorInterface} to the media3's {@link
- * androidx.media3.exoplayer.MediaExtractorCompat}
+ * androidx.media3.inspector.MediaExtractorCompat}
  */
 class Media3MediaExtractor implements IMediaExtractorInterface {
 

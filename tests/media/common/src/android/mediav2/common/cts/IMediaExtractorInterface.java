@@ -29,7 +29,7 @@ import java.util.UUID;
  *
  * <p>abstracts the underlying media extractor implementation. This interface allows for a runtime
  * choice between either Platform MediaExtractor {@link android.media.MediaExtractor} or
- * MediaExtractorCompat {@link androidx.media3.exoplayer.MediaExtractorCompat} from the Media3
+ * MediaExtractorCompat {@link androidx.media3.inspector.MediaExtractorCompat} from the Media3
  * library
  *
  * <p>NOTE: This does not cover all the public APIs of media extractor. Only the ones used by the
