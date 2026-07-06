@@ -1551,6 +1551,15 @@ public class UiBot {
 
         int screenWidth = mDevice.getDisplayWidth();
         int x = screenWidth / 2;
+        UiObject2 appWindow = mDevice.findObject(By.pkg(mPackageName));
+        if (appWindow != null && appWindow.getVisibleBounds() != null) {
+            x = appWindow.getVisibleBounds().centerX();
+        } else {
+            UiObject2 scrollable = mDevice.findObject(By.scrollable(true));
+            if (scrollable != null && scrollable.getVisibleBounds() != null) {
+                x = scrollable.getVisibleBounds().centerX();
+            }
+        }
         int startY = (int) (screenHeight * 0.6);
         int endY = (int) (screenHeight * 0.4);
 
