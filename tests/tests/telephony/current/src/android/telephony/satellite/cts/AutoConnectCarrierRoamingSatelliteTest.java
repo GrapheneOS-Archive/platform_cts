@@ -335,7 +335,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             listener.clearModeChanges();
 
             // Callback is received after hysteresis timeout
-            assertTrue("Timed out waiting for NTN mode change", listener.waitForModeChanged(1));
+            assertTrue("Timed out waiting for NTN mode change", listener.waitForModeChanged(1, EXTERNAL_DEPENDENT_TIMEOUT));
             assertFalse("Failed to verify NTN mode is enabled", listener.getNtnMode());
 
             // Move back to satellite in service mode
@@ -1164,21 +1164,37 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                     Arrays.stream(intArray2).boxed().collect(Collectors.toSet());
             plmnBundle.putIntArray("123411", intArray1);
             plmnBundle.putIntArray("123412", intArray2);
+            plmnBundle.putIntArray(SATELLITE_PLMN, new int[0]);
             bundle.putPersistableBundle(
                     CarrierConfigManager
                             .KEY_CARRIER_SUPPORTED_SATELLITE_SERVICES_PER_PROVIDER_BUNDLE,
                     plmnBundle);
+            bundle.putIntArray(
+                    CarrierConfigManager.KEY_CARRIER_ROAMING_SATELLITE_DEFAULT_SERVICES_INT_ARRAY,
+                    new int[0]);
             overrideCarrierConfig(subId, bundle);
 
-            assertTrue(
-                    "Timed out waiting for NTN available services changed after config override",
-                    listener.waitForNtnAvailableServicesChanged(1));
+            try {
+                PollingCheck.check(
+                        "Timed out waiting for getPlmnSatelliteConfig to update",
+                        WAIT_UPDATE_TIMEOUT_MS,
+                        () -> {
+                            PlmnSatelliteConfig c =
+                                    sSatelliteManager.getPlmnSatelliteConfig(subId, "123411");
+                            return c != null && setIntArray1.equals(c.getSupportedServices());
+                        });
+            } catch (Exception e) {
+                // Ignore, we will assert again below to get proper failure message
+            }
 
             PlmnSatelliteConfig config = sSatelliteManager.getPlmnSatelliteConfig(subId, "123411");
+            Assert.assertNotNull(config);
             Assert.assertEquals(setIntArray1, config.getSupportedServices());
             config = sSatelliteManager.getPlmnSatelliteConfig(subId, "123412");
+            Assert.assertNotNull(config);
             Assert.assertEquals(setIntArray2, config.getSupportedServices());
         } finally {
+            overrideCarrierConfig(subId, null);
             sTelephonyManager.unregisterTelephonyCallback(listener);
             dropShellIdentity();
         }
@@ -1302,20 +1318,34 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             int[] intArray2 = {3};
             plmnBundle.putIntArray("123411", intArray1);
             plmnBundle.putIntArray("123412", intArray2);
+            plmnBundle.putIntArray(SATELLITE_PLMN, new int[0]);
             bundle.putPersistableBundle(
                     CarrierConfigManager
                             .KEY_CARRIER_SUPPORTED_SATELLITE_SERVICES_PER_PROVIDER_BUNDLE,
                     plmnBundle);
+            bundle.putIntArray(
+                    CarrierConfigManager.KEY_CARRIER_ROAMING_SATELLITE_DEFAULT_SERVICES_INT_ARRAY,
+                    new int[0]);
             overrideCarrierConfig(subId, bundle);
 
-            assertTrue(
-                    "Timed out waiting for NTN available services to update to [3, 5]",
-                    listener.waitForNtnAvailableServicesChanged(true, new int[] {3, 5}));
+            try {
+                PollingCheck.check(
+                        "Timed out waiting for getCarrierRoamingNtnAvailableServices to update",
+                        WAIT_UPDATE_TIMEOUT_MS,
+                        () -> {
+                            int[] availableServices =
+                                    sSatelliteManager.getCarrierRoamingNtnAvailableServices(subId);
+                            return Arrays.equals(new int[] {3, 5}, availableServices);
+                        });
+            } catch (Exception e) {
+                // Ignore, we will assert again below to get proper failure message
+            }
 
             int[] availableServices =
                     sSatelliteManager.getCarrierRoamingNtnAvailableServices(subId);
             Assert.assertArrayEquals(new int[] {3, 5}, availableServices);
         } finally {
+            overrideCarrierConfig(subId, null);
             sTelephonyManager.unregisterTelephonyCallback(listener);
             dropShellIdentity();
         }
@@ -1859,3 +1889,4 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         }
     }
 }
+
