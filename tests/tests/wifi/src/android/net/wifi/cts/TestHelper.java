@@ -720,7 +720,7 @@ public class TestHelper {
         final UiAutomation uiAutomation =
                 InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
-            uiAutomation.adoptShellPermissionIdentity(NETWORK_SETTINGS, CONNECTIVITY_INTERNAL);
+            uiAutomation.adoptShellPermissionIdentity();
             return testConnectionFlowWithSuggestionWithShellIdentity(
                     network,
                     suggestion,
@@ -752,7 +752,7 @@ public class TestHelper {
         final UiAutomation uiAutomation =
                 InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
-            uiAutomation.adoptShellPermissionIdentity(NETWORK_SETTINGS, CONNECTIVITY_INTERNAL);
+            uiAutomation.adoptShellPermissionIdentity();
             return testConnectionFlowWithSuggestionInternal(
                     network,
                     suggestion,
@@ -1408,7 +1408,7 @@ public class TestHelper {
         final UiAutomation uiAutomation =
                 InstrumentationRegistry.getInstrumentation().getUiAutomation();
         try {
-            uiAutomation.adoptShellPermissionIdentity(NETWORK_SETTINGS, CONNECTIVITY_INTERNAL);
+            uiAutomation.adoptShellPermissionIdentity();
             testMultiInternetConnectionFlowInternal(executorService, expectConnectionSuccess);
         } finally {
             uiAutomation.dropShellPermissionIdentity();
