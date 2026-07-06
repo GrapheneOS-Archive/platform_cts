@@ -702,39 +702,6 @@ public class ContentSafetyManagerTest {
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<ContentClassificationResult> classificationResult = new AtomicReference<>();
 
-        mContentSafetyManager.requestContentClassification(
-                content,
-                EXECUTOR,
-                new OutcomeReceiver<ContentClassificationResult, Exception>() {
-                    @Override
-                    public void onResult(ContentClassificationResult result) {
-                        classificationResult.set(result);
-                        latch.countDown();
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                        latch.countDown();
-                    }
-                });
-
-        latch.await(1, TimeUnit.SECONDS);
-
-        assertThat(classificationResult.get()).isNotNull();
-        assertThat(classificationResult.get().getType())
-                .isEqualTo(ContentClassificationResult.TYPE_UNCLASSIFIED);
-    }
-
-    @Test
-    @RequireFlagsEnabled(FLAG_CONTENT_RESTRICTION_API)
-    public void testRequestContentClassification_withCallback() throws InterruptedException {
-        LocusId locusId = new LocusId("test_locus_cb");
-        ClassifiableContent content =
-                new ClassifiableContent.Builder(locusId, "text/plain").setUri(MOCK_URI).build();
-
-        CountDownLatch latch = new CountDownLatch(1);
-        AtomicReference<ContentClassificationResult> classificationResult = new AtomicReference<>();
-
         ContentClassificationCallback callback =
                 result -> {
                     classificationResult.set(result);
