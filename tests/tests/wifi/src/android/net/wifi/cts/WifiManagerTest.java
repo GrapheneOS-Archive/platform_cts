@@ -3507,6 +3507,11 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         if (!sWifiManager.isPortableHotspotSupported()) {
             return;
         }
+        // check that tethering is supported by the device
+        if (!ShellIdentityUtils.invokeWithShellPermissions(
+                () -> sTetheringManager.isTetheringSupported())) {
+            return;
+        }
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         TestExecutor executor = new TestExecutor();
         TestSoftApCallback callback = new TestSoftApCallback(mLock);
@@ -6474,9 +6479,11 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             // skip the test if WiFi is not supported.
             return;
         }
-        assertThrows(SecurityException.class,
-                () -> sWifiManager.notifyMinimumRequiredWifiSecurityLevelChanged(
-                        DevicePolicyManager.WIFI_SECURITY_PERSONAL));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sWifiManager.notifyMinimumRequiredWifiSecurityLevelChanged(
+                                DevicePolicyManager.WIFI_SECURITY_PERSONAL));
     }
 
     /**
