@@ -817,6 +817,32 @@ public class DocumentsContractTest {
                 cursor.getInt(index));
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_FLAG_UNMOUNTABLE)
+    @ApiTest(
+            apis = {
+                "android.provider.DocumentsContract.Root#FLAG_UNMOUNTABLE",
+            })
+    public void testQueryRoots_unmountable() throws Exception {
+        MatrixCursor res = new MatrixCursor(new String[] {DocumentsContract.Root.COLUMN_FLAGS});
+        res.newRow()
+                .add(DocumentsContract.Root.COLUMN_FLAGS, DocumentsContract.Root.FLAG_UNMOUNTABLE);
+
+        // Mock queryRoots to return the res when this projection is used.
+        doReturn(res).when(mProvider).queryRoots(null);
+
+        // Query for the roots.
+        Cursor cursor = mResolver.query(buildRootsUri(AUTHORITY), null, null, null);
+        assertNotNull(cursor);
+
+        assertTrue(cursor.moveToNext());
+
+        // Check the correct value is returned.
+        int index = cursor.getColumnIndex(DocumentsContract.Root.COLUMN_FLAGS);
+        assertTrue(index >= 0);
+        assertEquals(DocumentsContract.Root.FLAG_UNMOUNTABLE, cursor.getInt(index));
+    }
+
     private static void writeImage(int width, int height, int color, OutputStream out) {
         final Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         final Canvas canvas = new Canvas(bitmap);
