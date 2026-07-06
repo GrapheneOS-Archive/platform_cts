@@ -103,16 +103,20 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
         ConfigUtils.removeConfig(getDevice());
         ReportUtils.clearReports(getDevice());
 
-        mApp1.uninstall();
-        mApp2.uninstall();
-        mApp3.uninstall();
-        mSharedApp1.uninstall();
-        mSharedApp2.uninstall();
-        mApp1.deleteStateFile();
-        mApp2.deleteStateFile();
-        mApp3.deleteStateFile();
-        mSharedApp1.deleteStateFile();
-        mSharedApp2.deleteStateFile();
+        String installedPackages = getDevice().executeShellCommand(
+                "pm list packages --user all com.android.cts.stopandkill");
+
+        TestApp[] apps = { mApp1, mApp2, mApp3, mSharedApp1, mSharedApp2 };
+        for (TestApp app : apps) {
+            if (installedPackages.contains(app.pkg)) {
+                app.uninstall();
+            }
+        }
+
+        String deleteCmd = String.format(
+                "rm -f /storage/emulated/%d/Documents/com.android.cts.stopandkill*-state.txt",
+                mUserId);
+        getDevice().executeShellCommand(deleteCmd);
     }
 
     /**
@@ -592,10 +596,6 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
                                     + (shouldBeRunning ? "running" : "not running"))
                     .that(isProcessRunning())
                     .isEqualTo(shouldBeRunning);
-        }
-
-        void deleteStateFile() throws Exception {
-            getDevice().deleteFile(getStoragePath(), mUserId);
         }
 
         /**
