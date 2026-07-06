@@ -244,9 +244,30 @@ public class ContactsPickerTestHelper {
         boolean searchUsed = false;
         Log.i(TAG, "Clicking contact: " + displayName);
 
-        // Always use search to emulate flakiness
-        contactItem = getContactWithSearch(uiDevice, displayName, true);
-        searchUsed = true;
+        // Try to find in contact list first using desc
+        contactItem =
+                uiDevice.wait(Until.findObject(By.desc(displayName)), ELEMENT_DISPLAY_TIMEOUT_MS);
+
+        if (contactItem != null) {
+            // Check if the item is obscured by the navigation bar at the bottom.
+            // If it's in the bottom 10% of the screen, we consider it risky to click and fallback
+            // to search, which will place the item at the top of the search results.
+            if (contactItem.getVisibleCenter().y > uiDevice.getDisplayHeight() * 0.9) {
+                Log.i(
+                        TAG,
+                        "Contact '"
+                                + displayName
+                                + "' found but likely obscured by "
+                                + "navigation bar. Using search instead.");
+                contactItem = null;
+            }
+        }
+
+        if (contactItem == null) {
+            // Try to find via search
+            contactItem = getContactWithSearch(uiDevice, displayName, true);
+            searchUsed = true;
+        }
 
         if (contactItem == null) {
             throw new AssertionError(
