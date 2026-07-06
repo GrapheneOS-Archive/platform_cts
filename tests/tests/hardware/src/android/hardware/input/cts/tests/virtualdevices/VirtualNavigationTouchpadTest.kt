@@ -15,7 +15,6 @@
  */
 package android.hardware.input.cts.tests.virtualdevices
 
-import android.annotation.SuppressLint
 import android.hardware.input.InputManager
 import android.hardware.input.VirtualNavigationTouchpad
 import android.hardware.input.VirtualTouchEvent
@@ -27,10 +26,12 @@ import android.view.InputDevice
 import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.test.filters.FlakyTest
 import com.google.common.truth.Truth.assertThat
 import junitparams.JUnitParamsRunner
 import junitparams.Parameters
+import kotlin.math.hypot
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -243,7 +244,25 @@ class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
     }
 
     private fun sendFlingEvents(startX: Float, startY: Float, diffX: Float, diffY: Float) {
-        sendContinuousEvents(startX, startY, diffX, diffY, eventTimeGapMs = 7)
+        var finalDiffX = diffX
+        var finalDiffY = diffY
+        if (mTestActivity != null) {
+            val minDistance = ViewConfiguration.get(mTestActivity).scaledTouchSlop + 1
+            val distance = hypot(diffX.toDouble(), diffY.toDouble()).toFloat()
+            if (distance.isFinite() && distance > 0f && distance < minDistance) {
+                val ratio = minDistance / distance
+                finalDiffX *= ratio
+                finalDiffY *= ratio
+            }
+        }
+
+        val endX = startX + finalDiffX
+        val endY = startY + finalDiffY
+        require(endX in 0f..TOUCHPAD_WIDTH.toFloat() && endY in 0f..TOUCHPAD_HEIGHT.toFloat()) {
+            "Scaled fling events exceed the virtual touchpad bounds."
+        }
+
+        sendContinuousEvents(startX, startY, finalDiffX, finalDiffY, eventTimeGapMs = 7)
     }
 
     private fun sendContinuousEvents(
