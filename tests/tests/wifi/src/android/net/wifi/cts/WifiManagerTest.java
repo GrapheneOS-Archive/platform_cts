@@ -91,6 +91,7 @@ import android.net.wifi.WifiManager.WifiLock;
 import android.net.wifi.WifiNetworkConnectionStatistics;
 import android.net.wifi.WifiNetworkSelectionConfig;
 import android.net.wifi.WifiNetworkSuggestion;
+import android.net.wifi.WifiScanResultInterceptor;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiSsid;
@@ -101,6 +102,7 @@ import android.net.wifi.hotspot2.PasspointConfiguration;
 import android.net.wifi.hotspot2.ProvisioningCallback;
 import android.net.wifi.hotspot2.pps.Credential;
 import android.net.wifi.hotspot2.pps.HomeSp;
+import android.net.wifi.nl80211.NativeScanResult;
 import android.net.wifi.twt.TwtRequest;
 import android.net.wifi.twt.TwtSession;
 import android.net.wifi.twt.TwtSessionCallback;
@@ -8686,6 +8688,131 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         } finally {
             uiAutomation.dropShellPermissionIdentity();
             setWifiEnabled(true);
+        }
+    }
+
+    /**
+     * Verify that registering and unregistering a {@link WifiScanResultInterceptor} succeeds
+     * when the caller holds the {@link android.Manifest.permission#NETWORK_SETTINGS} permission.
+     */
+    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @Test
+    public void testRegisterAndUnregisterScanResultInterceptor() throws Exception {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        try {
+            WifiScanResultInterceptor interceptor = new WifiScanResultInterceptor() {
+                @Override
+                public List<NativeScanResult> interceptScanResults(
+                        List<NativeScanResult> scanResults, Bundle scanParameters) {
+                    return scanResults;
+                }
+            };
+            sWifiManager.registerScanResultInterceptor(interceptor);
+            sWifiManager.unregisterScanResultInterceptor(interceptor);
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    /**
+     * Verify that registering and unregistering a {@link WifiScanResultInterceptor} with a null
+     * instance throws a {@link NullPointerException}.
+     */
+    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @Test
+    public void testRegisterScanResultInterceptorNull() throws Exception {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        try {
+            try {
+                sWifiManager.registerScanResultInterceptor(null);
+                fail("Expected NullPointerException");
+            } catch (NullPointerException expected) {
+                // Expected: null interceptor should be rejected.
+            }
+            try {
+                sWifiManager.unregisterScanResultInterceptor(null);
+                fail("Expected NullPointerException");
+            } catch (NullPointerException expected) {
+                // Expected: null interceptor should be rejected.
+            }
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    /**
+     * Verify that registering a {@link WifiScanResultInterceptor} without the
+     * {@link android.Manifest.permission#NETWORK_SETTINGS} permission throws a
+     * {@link SecurityException}.
+     */
+    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @Test
+    public void testRegisterScanResultInterceptorWithoutPermission() throws Exception {
+        WifiScanResultInterceptor interceptor = new WifiScanResultInterceptor() {
+            @Override
+            public List<NativeScanResult> interceptScanResults(
+                    List<NativeScanResult> scanResults, Bundle scanParameters) {
+                return scanResults;
+            }
+        };
+        try {
+            sWifiManager.registerScanResultInterceptor(interceptor);
+            fail("Expected SecurityException");
+        } catch (SecurityException expected) {
+            // Expected: caller without NETWORK_SETTINGS permission should be rejected.
+        }
+    }
+
+    /**
+     * Verify that the registered {@link WifiScanResultInterceptor} is invoked when a scan is
+     * triggered.
+     */
+    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
+    @Test
+    public void testScanResultInterceptorIsCalledWhenScanTriggers() throws Exception {
+        if (!hasLocationFeature()) {
+            Log.d(TAG, "Skipping test as location is not supported");
+            return;
+        }
+        if (!isLocationEnabled()) {
+            fail("Please enable location for this test - since Marshmallow WiFi scan results are"
+                    + " empty when location is disabled!");
+        }
+        if (!sWifiManager.isWifiEnabled()) {
+            setWifiEnabled(true);
+        }
+
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        uiAutomation.adoptShellPermissionIdentity();
+
+        try {
+            CountDownLatch latch = new CountDownLatch(1);
+            WifiScanResultInterceptor interceptor = new WifiScanResultInterceptor() {
+                @Override
+                public List<NativeScanResult> interceptScanResults(
+                        List<NativeScanResult> scanResults, Bundle scanParameters) {
+                    latch.countDown();
+                    return scanResults;
+                }
+            };
+            sWifiManager.registerScanResultInterceptor(interceptor);
+            try {
+                startScan();
+                assertTrue("interceptScanResults should be called after a scan",
+                        latch.await(10, TimeUnit.SECONDS));
+            } finally {
+                sWifiManager.unregisterScanResultInterceptor(interceptor);
+            }
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
         }
     }
 }
