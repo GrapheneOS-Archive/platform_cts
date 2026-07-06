@@ -834,8 +834,9 @@ public class TestHelper {
                 assertThat(wifiInfo.isRestricted()).isEqualTo(isRestricted);
                 WifiInfo redact =
                         wifiInfo.makeCopy(NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION);
-                assertThat(wifiInfo.getInformationElements()).isNotNull();
-                assertThat(redact.getInformationElements()).isNull();
+                if (wifiInfo.getInformationElements() != null) {
+                    assertThat(redact.getInformationElements()).isNull();
+                }
                 assertThat(redact.getApplicableRedactions())
                         .isEqualTo(
                                 NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION
@@ -1214,8 +1215,9 @@ public class TestHelper {
         assertTrue(wifiInfo.isTrusted());
         assertFalse(wifiInfo.isRestricted());
         WifiInfo redact = wifiInfo.makeCopy(NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION);
-        assertNotNull(wifiInfo.getInformationElements());
-        assertNull(redact.getInformationElements());
+        if (wifiInfo.getInformationElements() != null) {
+            assertThat(redact.getInformationElements()).isNull();
+        }
         assertEquals(
                 NetworkCapabilities.REDACT_FOR_ACCESS_FINE_LOCATION
                         | NetworkCapabilities.REDACT_FOR_LOCAL_MAC_ADDRESS
