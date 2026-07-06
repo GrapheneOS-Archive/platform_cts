@@ -20,7 +20,7 @@ package android.devicepolicy.cts
 import android.app.admin.flags.Flags
 import android.app.admin.policy.AdvancedSecurityOverrides
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER
+import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
@@ -43,7 +43,7 @@ import org.junit.runner.RunWith
 @EnterprisePolicy(
     dpc =
         [
-            APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER or APPLIES_TO_OWN_USER,
+            APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER or APPLIES_TO_OWN_USER,
             APPLIED_BY_DEVICE_OWNER or APPLIES_TO_OWN_USER,
             APPLIED_BY_FINANCED_DEVICE_OWNER or APPLIES_TO_OWN_USER,
             APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_TO_OWN_USER,
@@ -65,7 +65,7 @@ public final class UntrustedAppsPolicyScopeUser
 @EnterprisePolicy(
     dpc =
         [
-            APPLIED_BY_AFFILIATED_PROFILE_OWNER_USER or APPLIES_GLOBALLY,
+            APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER or APPLIES_GLOBALLY,
             APPLIED_BY_DEVICE_OWNER or APPLIES_GLOBALLY,
             APPLIED_BY_FINANCED_DEVICE_OWNER or APPLIES_GLOBALLY,
             APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE or APPLIES_GLOBALLY,
