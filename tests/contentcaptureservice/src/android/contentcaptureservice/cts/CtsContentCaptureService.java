@@ -36,9 +36,12 @@ import android.util.Log;
 import android.util.Pair;
 import android.view.contentcapture.ContentCaptureContext;
 import android.view.contentcapture.ContentCaptureEvent;
+import android.view.contentcapture.ContentCaptureFrame;
 import android.view.contentcapture.ContentCaptureSessionId;
 import android.view.contentcapture.DataRemovalRequest;
 import android.view.contentcapture.DataShareRequest;
+import android.view.contentcapture.LocalContentCaptureFrame;
+import android.view.contentcapture.SharedContentCaptureFrame;
 import android.view.contentcapture.ViewNode;
 
 import androidx.annotation.GuardedBy;
@@ -51,6 +54,7 @@ import java.io.InputStream;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -110,6 +114,19 @@ public class CtsContentCaptureService extends ContentCaptureService {
      */
     private final ArrayMap<ContentCaptureSessionId, CountDownLatch> mUnfinishedSessionLatches =
             new ArrayMap<>();
+
+    @GuardedBy("mFrameLatches")
+    private final Map<ContentCaptureSessionId, List<FrameLatch>> mFrameLatches = new ArrayMap<>();
+
+    private static final class FrameLatch {
+        final int mTargetCount;
+        final CountDownLatch mLatch;
+
+        FrameLatch(int targetCount) {
+            this.mTargetCount = targetCount;
+            this.mLatch = new CountDownLatch(1);
+        }
+    }
 
     /**
      * Counter of onCreate() / onDestroy() events.
@@ -367,6 +384,36 @@ public class CtsContentCaptureService extends ContentCaptureService {
     }
 
     @Override
+    public void onContentCaptureFrameAvailable(
+            @NonNull ContentCaptureSessionId sessionId, @NonNull SharedContentCaptureFrame frame) {
+        Log.i(TAG, "onContentCaptureFrameAvailable(id=" + sessionId + ")");
+        if (mIgnoreOrphanSessionEvents) return;
+        safeRun(
+                () -> {
+                    final Session session = getExistingSession(sessionId);
+                    // Keep reference to original frame to test that it gets closed after callback
+                    // returns
+                    session.mOriginalFrames.add(frame);
+                    LocalContentCaptureFrame copiedFrame = frame.copy();
+                    session.mFrames.add(copiedFrame);
+
+                    synchronized (mFrameLatches) {
+                        List<FrameLatch> latches = mFrameLatches.get(sessionId);
+                        if (latches != null) {
+                            Iterator<FrameLatch> it = latches.iterator();
+                            while (it.hasNext()) {
+                                FrameLatch fl = it.next();
+                                if (session.getFrames().size() >= fl.mTargetCount) {
+                                    fl.mLatch.countDown();
+                                    it.remove();
+                                }
+                            }
+                        }
+                    }
+                });
+    }
+
+    @Override
     public void onDataRemovalRequest(DataRemovalRequest request) {
         Log.i(TAG, "onUserDataRemovalRequest(id=" + mId + ",req=" + request + ")");
         mRemovalRequest = request;
@@ -452,6 +499,45 @@ public class CtsContentCaptureService extends ContentCaptureService {
             throwIllegalSessionStateException("No finished session for id %s", sessionId);
         }
         return session;
+    }
+
+    @Nullable
+    private Session getSession(@NonNull ContentCaptureSessionId sessionId) {
+        Session session = mOpenSessions.get(sessionId);
+        if (session == null) {
+            session = mFinishedSessions.get(sessionId);
+        }
+        return session;
+    }
+
+    /**
+     * Awaits until the service has received the specified number of frames for the given session.
+     *
+     * @param sessionId The session identifier.
+     * @param expectedFrameCount The target frame count to wait for.
+     * @throws InterruptedException if the wait is interrupted.
+     * @throws IllegalStateException if the session is not found or fails to receive frames in time.
+     */
+    public void awaitFrames(@NonNull ContentCaptureSessionId sessionId, int expectedFrameCount)
+            throws InterruptedException {
+        final Session session;
+        final FrameLatch fl;
+        synchronized (mFrameLatches) {
+            session = getSession(sessionId);
+            if (session == null) {
+                throwIllegalSessionStateException("No session with id %s", sessionId);
+            }
+            if (session.getFrames().size() >= expectedFrameCount) {
+                return;
+            }
+            fl = new FrameLatch(expectedFrameCount);
+            mFrameLatches.computeIfAbsent(sessionId, k -> new ArrayList<>()).add(fl);
+            // Re-check to avoid race condition
+            if (session.getFrames().size() >= expectedFrameCount) {
+                fl.mLatch.countDown();
+            }
+        }
+        await(fl.mLatch, "Session %s did not receive %d frames", sessionId, expectedFrameCount);
     }
 
     /**
@@ -589,6 +675,8 @@ public class CtsContentCaptureService extends ContentCaptureService {
         public final ContentCaptureContext context;
         public final int creationOrder;
         private final List<ContentCaptureEvent> mEvents = new ArrayList<>();
+        private final List<ContentCaptureFrame> mFrames = new ArrayList<>();
+        private final List<ContentCaptureFrame> mOriginalFrames = new ArrayList<>();
         public boolean finished;
         public int destructionOrder;
 
@@ -617,6 +705,14 @@ public class CtsContentCaptureService extends ContentCaptureService {
 
         public List<ContentCaptureEvent> getUnfilteredEvents() {
             return Collections.unmodifiableList(mEvents);
+        }
+
+        public List<ContentCaptureFrame> getFrames() {
+            return Collections.unmodifiableList(mFrames);
+        }
+
+        public List<ContentCaptureFrame> getOriginalFrames() {
+            return Collections.unmodifiableList(mOriginalFrames);
         }
 
         @Override
