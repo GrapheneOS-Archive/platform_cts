@@ -25,7 +25,7 @@ import androidx.media3.common.ColorInfo;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.TrackGroup;
-import androidx.media3.exoplayer.MetadataRetriever;
+import androidx.media3.inspector.MetadataRetriever;
 import androidx.media3.exoplayer.source.TrackGroupArray;
 import java.util.concurrent.ExecutionException;
 
@@ -42,10 +42,9 @@ import java.util.concurrent.ExecutionException;
   public static void assertFileHasColorTransfer(
       Context context, @Nullable String filePath, @C.ColorTransfer int expectedColorTransfer) {
     TrackGroupArray trackGroupArray;
-    try {
-      trackGroupArray =
-          MetadataRetriever.retrieveMetadata(context, MediaItem.fromUri("file://" + filePath))
-              .get();
+    try (MetadataRetriever retriever =
+        new MetadataRetriever.Builder(context, MediaItem.fromUri("file://" + filePath)).build()) {
+      trackGroupArray = retriever.retrieveTrackGroups().get();
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException(e);
