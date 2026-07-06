@@ -85,9 +85,9 @@ class TrustPairingTest : CoreTestBase() {
             cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(), context.mainExecutor, callback)
         }
 
-        assertEquals(
-            ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED,
-            callback.errorCode,
+        assertTrue(
+            waitFor { callback.errorCode == ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED },
+            "Expected callback.errorCode to be ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED ($ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED), but was ${callback.errorCode}"
         )
     }
 
