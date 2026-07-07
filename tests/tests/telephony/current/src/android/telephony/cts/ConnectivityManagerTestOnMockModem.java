@@ -77,8 +77,10 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
     private static final String BOOT_ALLOW_MOCK_MODEM_PROPERTY = "ro.boot.radio.allow_mock_modem";
     private static final boolean DEBUG = !"user".equals(Build.TYPE);
     private static final String RESOURCE_PACKAGE_NAME = "android";
+
     @SuppressWarnings("StaticAssignmentOfThrowable")
     private static AssertionError sInitError = null;
+
     private static final String APN_SETTINGS_URL = "content://telephony/carriers";
     private static final String COLUMN_ID = "_id";
     private static final String COLUMN_NAME = "name";
@@ -86,7 +88,6 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
     private static final String COLUMN_TYPE = "type";
     private static final String MCC_MNC_TWN_CHT = "46692";
     private static final String MCC_MNC_TWN_FET = "46601";
-
 
     private static class CMNetworkCallback extends NetworkCallback {
         final CountDownLatch mNetworkLatch = new CountDownLatch(1);
@@ -143,7 +144,7 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
         }
 
         public void awaitNetwork() throws InterruptedException {
-            Log.d(TAG, "awaitNetwork(): " +  NETWORK_AVAILABLE_SEC + " sec");
+            Log.d(TAG, "awaitNetwork(): " + NETWORK_AVAILABLE_SEC + " sec");
             mNetworkLatch.await(NETWORK_AVAILABLE_SEC, TimeUnit.SECONDS);
         }
 
@@ -167,46 +168,99 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
         }
     }
 
+    private void waitForDataConnectionState(int expectedState, long timeoutMs)
+            throws InterruptedException {
+        long endTime = System.currentTimeMillis() + timeoutMs;
+        synchronized (mLock) {
+            while (mPreciseDataConnectionState == null
+                    || mPreciseDataConnectionState.getState() != expectedState) {
+                long delay = endTime - System.currentTimeMillis();
+                if (delay <= 0) {
+                    Log.d(
+                            TAG,
+                            "waitForDataConnectionState: timeout waiting for state "
+                                    + expectedState
+                                    + ", current state="
+                                    + (mPreciseDataConnectionState != null
+                                            ? mPreciseDataConnectionState.getState()
+                                            : "null"));
+                    break;
+                }
+                mLock.wait(delay);
+            }
+            Log.d(
+                    TAG,
+                    "waitForDataConnectionState: expectedState="
+                            + expectedState
+                            + ", current state="
+                            + (mPreciseDataConnectionState != null
+                                    ? mPreciseDataConnectionState.getState()
+                                    : "null"));
+        }
+    }
+
     @BeforeClass
     @SuppressWarnings("StaticAssignmentOfThrowable")
     public static void beforeAllTests() throws Exception {
-        TimeUnit.SECONDS.sleep(10);
         if (!MockModemTestBase.beforeAllTestsCheck()) return;
 
         sConnectivityManager =
                 (ConnectivityManager) getContext().getSystemService(ConnectivityManager.class);
 
         sSubscriptionManager =
-                InstrumentationRegistry.getInstrumentation().getContext()
+                InstrumentationRegistry.getInstrumentation()
+                        .getContext()
                         .getSystemService(SubscriptionManager.class);
 
         registerNetworkCallback();
 
-        Network activeNetwork = sConnectivityManager.getActiveNetwork();
-        NetworkCapabilities nc;
-        if (activeNetwork == null) {
-            sInitError = new AssertionError("This test requires there is an active network. "
-                    + "But the active network is null.");
-            return;
+        // Wait for active network to be cellular and validated
+        long startTime = System.currentTimeMillis();
+        Network activeNetwork = null;
+        NetworkCapabilities nc = null;
+        boolean ready = false;
+        while (System.currentTimeMillis() - startTime < 60000) {
+            activeNetwork = sConnectivityManager.getActiveNetwork();
+            if (activeNetwork != null) {
+                nc = sConnectivityManager.getNetworkCapabilities(activeNetwork);
+                if (nc != null
+                        && nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                        && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                    ready = true;
+                    break;
+                }
+            }
+            TimeUnit.SECONDS.sleep(1);
         }
 
-        nc = sConnectivityManager.getNetworkCapabilities(activeNetwork);
-
-        if (!nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
-            sInitError = new AssertionError(
-                    "This test requires there is a transport type with TRANSPORT_CELLULAR.");
-            return;
-        }
-
-        if (!nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
-            sInitError = new AssertionError("This test requires there is a network capabilities"
-                    + " with NET_CAPABILITY_INTERNET.");
-            return;
-        }
-
-        if (!nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-            sInitError = new AssertionError("This test requires there is a network capabilities"
-                            + " with NET_CAPABILITY_VALIDATED.");
+        if (!ready) {
+            if (activeNetwork == null) {
+                sInitError =
+                        new AssertionError(
+                                "This test requires there is an active network. "
+                                        + "But the active network is null.");
+            } else if (nc == null) {
+                sInitError = new AssertionError("Failed to get network capabilities.");
+            } else if (!nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                sInitError =
+                        new AssertionError(
+                                "This test requires there is a transport type with"
+                                        + " TRANSPORT_CELLULAR. Current capabilities: "
+                                        + nc);
+            } else if (!nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                sInitError =
+                        new AssertionError(
+                                "This test requires there is a network capabilities"
+                                        + " with NET_CAPABILITY_INTERNET. Current capabilities: "
+                                        + nc);
+            } else if (!nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                sInitError =
+                        new AssertionError(
+                                "This test requires there is a network capabilities"
+                                        + " with NET_CAPABILITY_VALIDATED. Current capabilities: "
+                                        + nc);
+            }
             return;
         }
 
@@ -238,19 +292,20 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
         unregisterNetworkCallback();
     }
 
-
     private static boolean hasApns(String mccmnc) {
         Uri uri = Uri.parse(APN_SETTINGS_URL);
 
         // Query the database using a ContentResolver
-        String[] projection = new String[]{COLUMN_ID, COLUMN_NAME, COLUMN_APN, COLUMN_TYPE};
+        String[] projection = new String[] {COLUMN_ID, COLUMN_NAME, COLUMN_APN, COLUMN_TYPE};
         String selection = "numeric = ?"; // Filter by mccmnc
-        String[] selectionArgs = new String[]{mccmnc}; // Provide the mccmnc as an argument
+        String[] selectionArgs = new String[] {mccmnc}; // Provide the mccmnc as an argument
         int count = 0;
         adoptShellPermissionIdentity();
         try (Cursor cursor =
-                InstrumentationRegistry.getInstrumentation().getContext().getContentResolver()
-                     .query(uri, projection, selection, selectionArgs, null)) {
+                InstrumentationRegistry.getInstrumentation()
+                        .getContext()
+                        .getContentResolver()
+                        .query(uri, projection, selection, selectionArgs, null)) {
 
             if (cursor != null && cursor.moveToFirst()) {
                 count = cursor.getCount();
@@ -266,8 +321,16 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
                         String name = cursor.getString(nameIndex);
                         String type = cursor.getString(typeIndex);
                         String apn = cursor.getString(apnIndex);
-                        Log.d(TAG, "ID: " + id + ", Name: " + name + ", Apn: "
-                                                            + apn + ", Type: " + type);
+                        Log.d(
+                                TAG,
+                                "ID: "
+                                        + id
+                                        + ", Name: "
+                                        + name
+                                        + ", Apn: "
+                                        + apn
+                                        + ", Type: "
+                                        + type);
                     }
                 } while (cursor.moveToNext());
             } else {
@@ -284,13 +347,15 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
 
     /** Allows test app to run as shell UID to acquire privileged permissions */
     public static void adoptShellPermissionIdentity() {
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
                 .adoptShellPermissionIdentity();
     }
 
     /** Disallow test app to run as shell UID to acquire privileged permissions */
     public static void dropShellPermissionIdentity() {
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
                 .dropShellPermissionIdentity();
     }
 
@@ -537,9 +602,12 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
 
             sNetworkCallback.awaitNetwork();
             assertTrue("Network should be available", getNetworkOnAvailable());
+            waitForDataConnectionState(TelephonyManager.DATA_CONNECTED, TIMEOUT_ACTIVATE_NETWORK);
             assertTrue(
                     "Network should be connected",
-                    mPreciseDataConnectionState.getState() == TelephonyManager.DATA_CONNECTED);
+                    mPreciseDataConnectionState != null
+                            && mPreciseDataConnectionState.getState()
+                                    == TelephonyManager.DATA_CONNECTED);
             Log.d(TAG, "testExplicitDisconnectBehavior: Leave Service");
             sMockModemManager.changeNetworkService(slotId_0, MOCK_SIM_PROFILE_ID_TWN_CHT, false);
 
@@ -547,9 +615,13 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
 
             waitForNullActiveNetwork(TIMEOUT_ACTIVATE_NETWORK);
             assertNull("Active network should be null", sConnectivityManager.getActiveNetwork());
+            waitForDataConnectionState(
+                    TelephonyManager.DATA_DISCONNECTED, TIMEOUT_ACTIVATE_NETWORK);
             assertTrue(
-                    "Network should be connected",
-                    mPreciseDataConnectionState.getState() == TelephonyManager.DATA_DISCONNECTED);
+                    "Network should be disconnected",
+                    mPreciseDataConnectionState != null
+                            && mPreciseDataConnectionState.getState()
+                                    == TelephonyManager.DATA_DISCONNECTED);
         } finally {
             if (sMockModemManager != null && sMockModemManager.isSimCardPresent(slotId_0)) {
                 sMockModemManager.removeSimCard(slotId_0);
@@ -601,9 +673,12 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
 
             sNetworkCallback.awaitNetwork();
             assertTrue("Network should be available", getNetworkOnAvailable());
+            waitForDataConnectionState(TelephonyManager.DATA_CONNECTED, TIMEOUT_ACTIVATE_NETWORK);
             assertTrue(
                     "Network should be connected",
-                    mPreciseDataConnectionState.getState() == TelephonyManager.DATA_CONNECTED);
+                    mPreciseDataConnectionState != null
+                            && mPreciseDataConnectionState.getState()
+                                    == TelephonyManager.DATA_CONNECTED);
             Log.d(TAG, "testExplicitDisconnectBehavior: Leave Service");
             sMockModemManager.changeNetworkService(slotId_0, MOCK_SIM_PROFILE_ID_TWN_CHT, false);
 
@@ -611,9 +686,13 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
 
             waitForNullActiveNetwork(TIMEOUT_ACTIVATE_NETWORK);
             assertNull("Active network should be null", sConnectivityManager.getActiveNetwork());
+            waitForDataConnectionState(
+                    TelephonyManager.DATA_DISCONNECTED, TIMEOUT_ACTIVATE_NETWORK);
             assertTrue(
-                    "Network should not be connected",
-                    mPreciseDataConnectionState.getState() == TelephonyManager.DATA_DISCONNECTED);
+                    "Network should be disconnected",
+                    mPreciseDataConnectionState != null
+                            && mPreciseDataConnectionState.getState()
+                                    == TelephonyManager.DATA_DISCONNECTED);
         } finally {
             if (sMockModemManager != null) {
                 sMockModemManager.setUseNewHalDataCallListChanged(slotId_0, true);
@@ -627,14 +706,8 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
         }
     }
 
-    private static void waitForNullActiveNetwork(long timeout)
-            throws InterruptedException {
-        Log.d(
-                TAG,
-                "Wait For Null ActiveNetwork: "
-                        + "timeout: "
-                        + timeout
-                        + " ms");
+    private static void waitForNullActiveNetwork(long timeout) throws InterruptedException {
+        Log.d(TAG, "Wait For Null ActiveNetwork: " + "timeout: " + timeout + " ms");
         long expectedTimeout = System.currentTimeMillis() + timeout;
         while (System.currentTimeMillis() < expectedTimeout
                 && sConnectivityManager.getActiveNetwork() != null) {

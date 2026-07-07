@@ -29,8 +29,12 @@ import android.hardware.radio.data.QosSession;
 import android.hardware.radio.data.SetupDataCallResult;
 import android.hardware.radio.data.SliceInfo;
 import android.hardware.radio.data.TrafficDescriptor;
+import android.net.LinkProperties;
+import android.net.NetworkCapabilities;
+import android.net.RouteInfo;
 import android.util.Log;
 
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -153,6 +157,7 @@ public class MockDataService {
         this.mPduSessionId = 0;
         this.mSliceInfo = null;
         this.mTrafficDescriptors = new TrafficDescriptor[0];
+        resetCapability();
     }
 
     public int setDataProfileInfo(DataProfileInfo[] dataProfilesInfo) {
@@ -200,7 +205,10 @@ public class MockDataService {
                 linkAddress.deprecationTime = this.mLaDeprecationTime;
                 linkAddress.expirationTime = this.mLaExpirationTime;
                 arrayLinkAddress[0] = linkAddress;
-                dc.addresses = this.mImsLinkAddress;
+                dc.addresses =
+                        (this.mImsLinkAddress != null && this.mImsLinkAddress[0] != null)
+                                ? this.mImsLinkAddress
+                                : arrayLinkAddress;
                 dc.gateways = this.mImsGateways;
                 dc.pcscf = this.mImsPcscf;
                 dc.mtuV4 = this.mImsMtuV4;
@@ -215,7 +223,10 @@ public class MockDataService {
                 linkAddress.deprecationTime = this.mLaDeprecationTime;
                 linkAddress.expirationTime = this.mLaExpirationTime;
                 arrayLinkAddress[0] = linkAddress;
-                dc.addresses = this.mDefaultLinkAddress;
+                dc.addresses =
+                        (this.mDefaultLinkAddress != null && this.mDefaultLinkAddress[0] != null)
+                                ? this.mDefaultLinkAddress
+                                : arrayLinkAddress;
                 dc.dnses = this.mInternetDnses;
                 dc.gateways = this.mInternetGateways;
                 dc.mtuV4 = this.mInternetMtuV4;
@@ -339,10 +350,7 @@ public class MockDataService {
     private String[] getGateways(String string) {
         ArrayList<String> gateways = new ArrayList<String>();
         try {
-            gateways.add(
-                    string.split("Routes: \\[ ")[1]
-                            .split("-> ")[1]
-                            .split(" ")[0]);
+            gateways.add(string.split("Routes: \\[ ")[1].split("-> ")[1].split(" ")[0]);
             Log.d(mTag, "getGateways: " + gateways);
         } catch (Exception e) {
             Log.e(mTag, "Exception error: " + e);
@@ -425,43 +433,104 @@ public class MockDataService {
         return PdpProtocolType.IP;
     }
 
-    public synchronized void setBridgeTheDataConnection(String string) {
+    /**
+     * Set bridge the data connection.
+     *
+     * @param cid The connection ID
+     * @param lp The link properties
+     * @param nc The network capabilities
+     * @param apnType The APN type
+     */
+    public synchronized void setBridgeTheDataConnection(
+            int cid, LinkProperties lp, NetworkCapabilities nc, int apnType) {
         try {
-            String[] lines = new String[] {};
-            String line =
-                    string.split("DataNetworkController-" + mPhoneId)[1]
-                            .split("All telephony network requests:")[0];
-            if (line.contains("curState=ConnectedState")) {
-                lines = line.split(("curState=ConnectedState"));
+            Log.d(mTag, "setBridgeTheDataConnection: cid=" + cid + ", apnType=" + apnType);
+            String ifname = lp.getInterfaceName();
+            if (ifname == null) ifname = "";
+
+            // Convert addresses
+            List<android.net.LinkAddress> netAddresses = lp.getLinkAddresses();
+            LinkAddress[] halAddresses = new LinkAddress[netAddresses.size()];
+            for (int i = 0; i < netAddresses.size(); i++) {
+                android.net.LinkAddress netAddr = netAddresses.get(i);
+                LinkAddress halAddr = new LinkAddress();
+                halAddr.address = netAddr.toString();
+                halAddr.addressProperties = this.mAddressProperties;
+                halAddr.deprecationTime = this.mLaDeprecationTime;
+                halAddr.expirationTime = this.mLaExpirationTime;
+                halAddresses[i] = halAddr;
             }
-            for (String str : lines) {
-                String capabilities = getCapabilities(str);
-                if (capabilities.contains("INTERNET")) {
-                    Log.d(mTag, "[internet]:" + str);
-                    sSupportedCapabilities.add("internet");
-                    this.mInternetCid = getCid(str);
-                    this.mInternetIfname = getInterfaceName(str);
-                    this.mDefaultLinkAddress = getIpAddress(str);
-                    this.mInternetDnses = getDnses(str);
-                    this.mInternetGateways = getGateways(str);
-                    this.mInternetMtuV4 = getMtu(str);
-                    this.mInternetMtuV6 = getMtu(str);
-                    this.mInternetType = getProtocolType(str);
-                } else if (capabilities.contains("IMS")) {
-                    Log.d(mTag, "[ims]:" + str);
-                    sSupportedCapabilities.add("ims");
-                    this.mImsCid = getCid(str);
-                    this.mImsIfname = getInterfaceName(str);
-                    this.mImsLinkAddress = getIpAddress(str);
-                    this.mImsGateways = getGateways(str);
-                    this.mImsPcscf = getPcscf(str);
-                    this.mImsMtuV4 = getMtu(str);
-                    this.mImsMtuV6 = getMtu(str);
-                    this.mImsType = getProtocolType(str);
+
+            // Convert DNS
+            List<InetAddress> dnsServers = lp.getDnsServers();
+            String[] dnses = new String[dnsServers.size()];
+            for (int i = 0; i < dnsServers.size(); i++) {
+                dnses[i] = dnsServers.get(i).getHostAddress();
+            }
+
+            // Convert Gateways
+            List<RouteInfo> routes = lp.getRoutes();
+            List<String> gateways = new ArrayList<>();
+            for (RouteInfo route : routes) {
+                if (route.hasGateway() && route.getGateway() != null) {
+                    gateways.add(route.getGateway().getHostAddress());
                 }
             }
+            String[] gatewayArray = gateways.toArray(new String[0]);
+
+            // Convert PCSCF
+            List<InetAddress> pcscfServers = lp.getPcscfServers();
+            String[] pcscf = new String[pcscfServers.size()];
+            for (int i = 0; i < pcscfServers.size(); i++) {
+                pcscf[i] = pcscfServers.get(i).getHostAddress();
+            }
+
+            int mtu = lp.getMtu();
+
+            // Determine protocol type
+            int protocolType = PdpProtocolType.IP;
+            boolean hasV4 = false;
+            boolean hasV6 = false;
+            for (android.net.LinkAddress addr : netAddresses) {
+                if (addr.getAddress() instanceof java.net.Inet4Address) {
+                    hasV4 = true;
+                } else if (addr.getAddress() instanceof java.net.Inet6Address) {
+                    hasV6 = true;
+                }
+            }
+            if (hasV4 && hasV6) {
+                protocolType = PdpProtocolType.IPV4V6;
+            } else if (hasV6) {
+                protocolType = PdpProtocolType.IPV6;
+            }
+
+            if (apnType == APN_TYPE_IMS) {
+                if (!sSupportedCapabilities.contains("ims")) {
+                    sSupportedCapabilities.add("ims");
+                }
+                this.mImsCid = cid;
+                this.mImsIfname = ifname;
+                this.mImsLinkAddress = halAddresses;
+                this.mImsGateways = gatewayArray;
+                this.mImsPcscf = pcscf;
+                this.mImsMtuV4 = mtu;
+                this.mImsMtuV6 = mtu;
+                this.mImsType = protocolType;
+            } else if (apnType == APN_TYPE_DEFAULT) {
+                if (!sSupportedCapabilities.contains("internet")) {
+                    sSupportedCapabilities.add("internet");
+                }
+                this.mInternetCid = cid;
+                this.mInternetIfname = ifname;
+                this.mDefaultLinkAddress = halAddresses;
+                this.mInternetDnses = dnses;
+                this.mInternetGateways = gatewayArray;
+                this.mInternetMtuV4 = mtu;
+                this.mInternetMtuV6 = mtu;
+                this.mInternetType = protocolType;
+            }
         } catch (Exception e) {
-            Log.e(mTag, "Exception error: [No NetworkAgentInfo]" + e);
+            Log.e(mTag, "Exception error in setBridgeTheDataConnection: " + e);
         }
     }
 
@@ -481,6 +550,7 @@ public class MockDataService {
         }
     }
 
+    /** Reset the supported capabilities. */
     public synchronized void resetCapability() {
         sSupportedCapabilities = new ArrayList<>();
     }

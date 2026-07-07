@@ -16,31 +16,57 @@
 
 package android.telephony.mockmodem;
 
-import android.telephony.cts.util.TelephonyUtils;
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.telephony.PreciseDataConnectionState;
+import android.telephony.SubscriptionInfo;
+import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyCallback;
+import android.telephony.TelephonyManager;
 import android.util.Log;
+import android.util.Pair;
 
-import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.annotation.NonNull;
 
+import com.android.compatibility.common.util.ShellIdentityUtils;
+
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
+@SuppressLint("NewApi")
 public class MockCentralizedNetworkAgent {
     private static final String TAG = "MCNA";
 
     // The Preferred data phone: slot0 = 0, slot1 = 1.
     private static int sPreferredDataPhone = -1;
 
-    // The shell command to get the NetworkAgent information.
-    private static String sQueryTelephonyDebugServiceCommand =
-            "dumpsys activity service com.android.phone.TelephonyDebugService";
-
     private static IRadioDataImpl[] sIRadioDataImpls;
 
-    private static Map<Integer, String> sDataCalls = new HashMap<>();
+    private static class BridgeInfo {
+        int mCid;
+        LinkProperties mLinkProperties;
+        NetworkCapabilities mNetworkCapabilities;
 
-    private static String sImsPhone0 = new String();
-    private static String sImsPhone1 = new String();
-    private static String sInternetInfo = new String();
+        BridgeInfo(int cid, LinkProperties lp, NetworkCapabilities nc) {
+            this.mCid = cid;
+            this.mLinkProperties = lp;
+            this.mNetworkCapabilities = nc;
+        }
+    }
+
+    private static Map<Integer, BridgeInfo> sImsBridgeInfo = new HashMap<>();
+    private static BridgeInfo sInternetBridgeInfo;
 
     public static int getPreferredDataPhone() {
         Log.e(TAG, "getPreferredDataPhone(): enter");
@@ -50,103 +76,199 @@ public class MockCentralizedNetworkAgent {
     public static void setPreferredDataPhone(int phoneId) {
         Log.e(TAG, "setPreferredDataPhone(): enter");
         Log.d(TAG, "setPreferredDataPhone: " + phoneId);
-        sPreferredDataPhone =  phoneId;
+        sPreferredDataPhone = phoneId;
         resetCapability();
         setInternetToPreferredDataPhone();
     }
 
-    public static void setNetworkAgentInfo(
-            IRadioDataImpl[] iRadioDataImpls, int numOfPhone) throws Exception {
-        Log.e(TAG, "setNetworkAgentInfo(): enter");
-        sIRadioDataImpls = iRadioDataImpls;
-        String result =
-                TelephonyUtils.executeShellCommand(
-                        InstrumentationRegistry.getInstrumentation(),
-                        sQueryTelephonyDebugServiceCommand);
-        if (result.contains("Use -h for help")) {
-            throw new RuntimeException(result);
+    private static class PreciseDataConnectionStateListener extends TelephonyCallback
+            implements TelephonyCallback.PreciseDataConnectionStateListener {
+        private final int mSubId;
+        private final LinkedBlockingQueue<Pair<Integer, PreciseDataConnectionState>> mQueue;
+        private final CountDownLatch mLatch;
+        private boolean mReceived = false;
+
+        PreciseDataConnectionStateListener(
+                int subId,
+                LinkedBlockingQueue<Pair<Integer, PreciseDataConnectionState>> queue,
+                CountDownLatch latch) {
+            mSubId = subId;
+            mQueue = queue;
+            mLatch = latch;
         }
 
-        for (int numSim = 0; numSim < numOfPhone; numSim++) {
-            String targetString = "DataNetworkController-" + Integer.toString(numSim);
-            if (!result.contains(targetString)) {
-                Log.e(TAG, "targetString '" + targetString + "' not found in result. Skipping.");
-                continue;
-            }
-            String[] splitResult = result.split(targetString);
-            if (splitResult.length <= 1) {
-                Log.e(TAG, "Split result for '" + targetString + "' has length <= 1. Skipping.");
-                continue;
-            }
-            String tmpString = targetString
-                    + splitResult[1].split("Pending tear down data networks:")[0];
-            sDataCalls.put(numSim, tmpString);
-            iRadioDataImpls[numSim]
-                .getMockDataServiceInstance().setBridgeTheDataConnection(tmpString);
-            MockCentralizedNetworkAgent.storeDataCall(numSim, tmpString);
-            // Single SIM case
-            if (numOfPhone == 1) {
-                sPreferredDataPhone = numSim;
-                resetCapability();
-                setInternetToPreferredDataPhone();
-            }
-        }
-    }
-
-
-    public static synchronized void storeDataCall(int phoneId, String string) {
-        Log.e(TAG, "storeDataCall(): enter");
-        String patternDataNetworkController = "DataNetworkController-" + phoneId;
-        String patternAllTtelephonyNetworkRequests = "All telephony network requests:";
-        String patternCurrentState = "curState=ConnectedState";
-        try {
-            String[] lines = new String[] {};
-            String line =
-                    string.split(patternDataNetworkController)[1]
-                            .split(patternAllTtelephonyNetworkRequests)[0];
-            if (line.contains(patternCurrentState)) {
-                lines = line.split((patternCurrentState));
-            }
-            for (String str : lines) {
-                String capabilities = getCapabilities(str);
-                if (capabilities.contains("INTERNET")) {
-                    sInternetInfo =
-                        patternCurrentState
-                        + " " + str
-                        + " " + patternAllTtelephonyNetworkRequests;
-                    Log.d(TAG, "sInternetInfo: " + sInternetInfo);
-                } else if (capabilities.contains("IMS")) {
-                    if (phoneId == 0) {
-                        sImsPhone0 =
-                            patternDataNetworkController
-                            + " " + patternCurrentState
-                            + " " + str
-                            + " " + patternAllTtelephonyNetworkRequests;
-                    }
-                    if (phoneId == 1) {
-                        sImsPhone1 =
-                            patternDataNetworkController
-                            + " " + patternCurrentState
-                            + " " + str
-                            + " " + patternAllTtelephonyNetworkRequests;
-                    }
+        @Override
+        public void onPreciseDataConnectionStateChanged(@NonNull PreciseDataConnectionState state) {
+            Log.d(TAG, "onPreciseDataConnectionStateChanged: subId=" + mSubId + ", state=" + state);
+            mQueue.offer(new Pair<>(mSubId, state));
+            synchronized (this) {
+                if (!mReceived) {
+                    mReceived = true;
+                    mLatch.countDown();
                 }
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Exception error: [No NetworkAgentInfo]" + e);
         }
     }
 
-    private static String getCapabilities(String string) {
-        Log.e(TAG, "getCapabilities(): enter");
-        String capabilities = "";
-        try {
-            capabilities = string.trim().split("Capabilities:")[1].split("LinkUpBandwidth")[0];
-            Log.d(TAG, "getCapabilities: " + capabilities);
-        } catch (Exception e) {
-            Log.e(TAG, "getCapabilities(): Exception error: " + e);
+    private static class NetworkInfoHelper {
+        LinkProperties mLp;
+        NetworkCapabilities mNc;
+
+        NetworkInfoHelper(LinkProperties lp, NetworkCapabilities nc) {
+            this.mLp = lp;
+            this.mNc = nc;
         }
-        return capabilities;
+    }
+
+    public static void setNetworkAgentInfo(
+            Context context, IRadioDataImpl[] iRadioDataImpls, int numOfPhone) throws Exception {
+        Log.e(TAG, "setNetworkAgentInfo(): enter");
+        sIRadioDataImpls = iRadioDataImpls;
+
+        ConnectivityManager cm = context.getSystemService(ConnectivityManager.class);
+        SubscriptionManager sm = context.getSystemService(SubscriptionManager.class);
+        TelephonyManager tm = context.getSystemService(TelephonyManager.class);
+
+        if (cm == null || sm == null || tm == null) {
+            Log.e(TAG, "Required services are null");
+            return;
+        }
+
+        // 1. Get active cellular networks from ConnectivityManager
+        Network[] networks = cm.getAllNetworks();
+        List<NetworkInfoHelper> activeCellularNetworks = new ArrayList<>();
+        for (Network network : networks) {
+            NetworkCapabilities nc = cm.getNetworkCapabilities(network);
+            LinkProperties lp = cm.getLinkProperties(network);
+            if (nc != null
+                    && lp != null
+                    && nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                activeCellularNetworks.add(new NetworkInfoHelper(lp, nc));
+            }
+        }
+
+        // 2. Collect PreciseDataConnectionStates from TelephonyManager callbacks
+        List<Pair<Integer, PreciseDataConnectionState>> connectionStates = new ArrayList<>();
+        List<SubscriptionInfo> subInfos =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        sm,
+                        (subscriptionManager) ->
+                                subscriptionManager.getActiveSubscriptionInfoList());
+        if (subInfos != null && !subInfos.isEmpty()) {
+            LinkedBlockingQueue<Pair<Integer, PreciseDataConnectionState>> queue =
+                    new LinkedBlockingQueue<>();
+            List<PreciseDataConnectionStateListener> listeners = new ArrayList<>();
+            ExecutorService callbackExecutor = Executors.newSingleThreadExecutor();
+
+            CountDownLatch latch = new CountDownLatch(subInfos.size());
+            for (SubscriptionInfo subInfo : subInfos) {
+                int subId = subInfo.getSubscriptionId();
+                TelephonyManager subTm = tm.createForSubscriptionId(subId);
+                PreciseDataConnectionStateListener listener =
+                        new PreciseDataConnectionStateListener(subId, queue, latch);
+                listeners.add(listener);
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                        subTm,
+                        (tmInstance) ->
+                                tmInstance.registerTelephonyCallback(callbackExecutor, listener));
+            }
+
+            // Wait for callbacks.
+            try {
+                latch.await(2, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                Log.e(TAG, "Interrupted while waiting for callbacks");
+            }
+
+            // Unregister
+            for (int i = 0; i < listeners.size(); i++) {
+                int subId = subInfos.get(i).getSubscriptionId();
+                TelephonyManager subTm = tm.createForSubscriptionId(subId);
+                final PreciseDataConnectionStateListener listener = listeners.get(i);
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                        subTm, (tmInstance) -> tmInstance.unregisterTelephonyCallback(listener));
+            }
+
+            callbackExecutor.shutdown();
+            queue.drainTo(connectionStates);
+        }
+
+        Log.d(TAG, "connectionStates size: " + connectionStates.size());
+        for (Pair<Integer, PreciseDataConnectionState> pair : connectionStates) {
+            Log.d(TAG, "Available state: subId=" + pair.first + ", state=" + pair.second);
+        }
+
+        // Collect the latest state for each (subId, cid)
+        Map<Pair<Integer, Integer>, PreciseDataConnectionState> latestStates = new HashMap<>();
+        for (Pair<Integer, PreciseDataConnectionState> pair : connectionStates) {
+            int subId = pair.first;
+            PreciseDataConnectionState pdcs = pair.second;
+            latestStates.put(new Pair<>(subId, pdcs.getId()), pdcs);
+        }
+
+        // 3. Match and bridge
+        for (NetworkInfoHelper nih : activeCellularNetworks) {
+            String ifname = nih.mLp.getInterfaceName();
+            if (ifname == null) continue;
+
+            Pair<Integer, PreciseDataConnectionState> matchedPair = null;
+            for (Map.Entry<Pair<Integer, Integer>, PreciseDataConnectionState> entry :
+                    latestStates.entrySet()) {
+                int subId = entry.getKey().first;
+                PreciseDataConnectionState pdcs = entry.getValue();
+                if (pdcs.getState() == TelephonyManager.DATA_CONNECTED
+                        && pdcs.getLinkProperties() != null
+                        && ifname.equals(pdcs.getLinkProperties().getInterfaceName())) {
+                    matchedPair = new Pair<>(subId, pdcs);
+                    break;
+                }
+            }
+
+            if (matchedPair != null) {
+                int cid = matchedPair.second.getId();
+                int subId = matchedPair.first;
+                int phoneId = sm.getSlotIndex(subId);
+                if (phoneId == SubscriptionManager.INVALID_SIM_SLOT_INDEX) continue;
+
+                // Determine APN type
+                int apnType = -1;
+                if (nih.mNc.hasCapability(NetworkCapabilities.NET_CAPABILITY_IMS)) {
+                    apnType = MockDataService.APN_TYPE_IMS;
+                } else if (nih.mNc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                    apnType = MockDataService.APN_TYPE_DEFAULT;
+                }
+
+                if (apnType != -1) {
+                    Log.d(
+                            TAG,
+                            "Bridging network: phoneId="
+                                    + phoneId
+                                    + ", apnType="
+                                    + apnType
+                                    + ", cid="
+                                    + cid);
+                    iRadioDataImpls[phoneId]
+                            .getMockDataServiceInstance()
+                            .setBridgeTheDataConnection(cid, nih.mLp, nih.mNc, apnType);
+
+                    if (apnType == MockDataService.APN_TYPE_IMS) {
+                        sImsBridgeInfo.put(phoneId, new BridgeInfo(cid, nih.mLp, nih.mNc));
+                    } else if (apnType == MockDataService.APN_TYPE_DEFAULT) {
+                        sInternetBridgeInfo = new BridgeInfo(cid, nih.mLp, nih.mNc);
+                    }
+                }
+            } else {
+                Log.w(TAG, "No matching PreciseDataConnectionState for interface " + ifname);
+            }
+        }
+
+        // Single SIM case
+        if (numOfPhone == 1) {
+            sPreferredDataPhone = 0; // assume slot 0
+            resetCapability();
+            setInternetToPreferredDataPhone();
+        }
     }
 
     private static void resetCapability() {
@@ -158,17 +280,28 @@ public class MockCentralizedNetworkAgent {
 
     private static void setInternetToPreferredDataPhone() {
         Log.e(TAG, "setInternetToPreferredDataPhone(): enter");
-        String DataNetworkControllerPattern = "DataNetworkController-" + sPreferredDataPhone;
         // ims
         for (int i = 0; i < sIRadioDataImpls.length; i++) {
-            sIRadioDataImpls[i]
-                .getMockDataServiceInstance()
-                .setBridgeTheDataConnection(i == 0 ? sImsPhone0 : sImsPhone1);
+            BridgeInfo imsInfo = sImsBridgeInfo.get(i);
+            if (imsInfo != null) {
+                sIRadioDataImpls[i]
+                        .getMockDataServiceInstance()
+                        .setBridgeTheDataConnection(
+                                imsInfo.mCid,
+                                imsInfo.mLinkProperties,
+                                imsInfo.mNetworkCapabilities,
+                                MockDataService.APN_TYPE_IMS);
+            }
         }
         // internet
-        String tmp = DataNetworkControllerPattern + " " + sInternetInfo;
-        sIRadioDataImpls[sPreferredDataPhone]
-            .getMockDataServiceInstance()
-            .setBridgeTheDataConnection(tmp);
+        if (sInternetBridgeInfo != null && sPreferredDataPhone != -1) {
+            sIRadioDataImpls[sPreferredDataPhone]
+                    .getMockDataServiceInstance()
+                    .setBridgeTheDataConnection(
+                            sInternetBridgeInfo.mCid,
+                            sInternetBridgeInfo.mLinkProperties,
+                            sInternetBridgeInfo.mNetworkCapabilities,
+                            MockDataService.APN_TYPE_DEFAULT);
+        }
     }
 }
