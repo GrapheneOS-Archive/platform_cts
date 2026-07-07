@@ -16,6 +16,7 @@
 
 package android.util.cts;
 
+import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 
@@ -196,5 +197,47 @@ public class SparseIntArrayTest {
         assertEquals(Integer.MIN_VALUE, sparseArray.valueAt(3));
     }
 
+    @Test
+    public void testCompute() {
+        SparseIntArray sparseArray = new SparseIntArray();
+
+        // Test case 1: Key does not exist.
+        // It should insert the new key-value pair and return the new value.
+        int value1 = sparseArray.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isEqualTo(0);
+            assertThat(key).isEqualTo(1);
+            return 10;
+        });
+        assertThat(value1).isEqualTo(10);
+        assertThat(sparseArray.size()).isEqualTo(1);
+        assertThat(sparseArray.get(1)).isEqualTo(10);
+
+        // Test case 2: Key exists.
+        // It should update the existing value and return the new value.
+        int value2 = sparseArray.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isEqualTo(10);
+            assertThat(key).isEqualTo(1);
+            return 20;
+        });
+        assertThat(value2).isEqualTo(20);
+        assertThat(sparseArray.size()).isEqualTo(1);
+        assertThat(sparseArray.get(1)).isEqualTo(20);
+
+        // Test case 3: Key was deleted, behaves like it does not exist (oldValue is 0).
+        sparseArray.put(2, 30);
+        sparseArray.put(3, 40);
+        assertThat(sparseArray.size()).isEqualTo(3);
+        sparseArray.delete(2);
+        assertThat(sparseArray.size()).isEqualTo(2);
+
+        int value3 = sparseArray.compute(2, (key, oldValue) -> {
+            assertThat(oldValue).isEqualTo(0);
+            assertThat(key).isEqualTo(2);
+            return 50;
+        });
+        assertThat(value3).isEqualTo(50);
+        assertThat(sparseArray.size()).isEqualTo(3);
+        assertThat(sparseArray.get(2)).isEqualTo(50);
+    }
 }
 
