@@ -1,2 +1,2 @@
 # Bug component: 557916
-harshitmahajan@google.com
+include platform/frameworks/base:/services/core/java/com/android/server/crashrecovery/OWNERS
