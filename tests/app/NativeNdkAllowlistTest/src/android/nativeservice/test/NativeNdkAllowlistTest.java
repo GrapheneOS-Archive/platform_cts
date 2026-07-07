@@ -55,7 +55,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 @RequiresFlagsEnabled({
-    com.android.server.am.Flags.FLAG_ENABLE_ACTIVITY_MANAGER_STRUCTURED_SERVICE,
     android.os.Flags.FLAG_NATIVE_FRAMEWORK_PROTOTYPE,
 })
 @RunWith(Parameterized.class)
