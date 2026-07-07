@@ -1,8 +1,22 @@
 {
-    "presubmit-large": [
+  "kernel-presubmit": [
+    {
+      "name": "CtsAppSecurityHostTestCases",
+      "options": [
+        { "include-filter": "android.appsecurity.cts.PkgInstallSignatureVerificationTest" },
         {
-            "name": "CtsAppSecurityHostTestCases_cts_externalstoragehosttest"
-        }
-    ]
+          "exclude-annotation": "androidx.test.filters.LargeTest"
+        },
+        {
+          "exclude-annotation": "androidx.test.filters.FlakyTest"
+        },
+        { "exclude-annotation": "org.junit.Ignore" }
+      ]
+    }
+  ],
+  "presubmit-large": [
+    {
+        "name": "CtsAppSecurityHostTestCases_cts_externalstoragehosttest"
+    }
+  ]
 }
-
