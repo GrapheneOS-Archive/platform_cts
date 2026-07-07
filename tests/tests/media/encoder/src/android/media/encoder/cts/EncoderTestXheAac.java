@@ -359,7 +359,15 @@ public class EncoderTestXheAac {
 
         try {
             verifier.reset();
-            checkMp4(sSaveResults ? outputPath : tempOutputFile.getPath(), wavInfo, verifier);
+            // MPEG4Writer only supports writing stss for xHE-AAC (ag/40146725)
+            // on platforms after Android 17 (C). On Android 17 and older platforms
+            // during MCTS/MTS, MediaExtractor assumes every frame is a SYNC frame
+            // when stss is missing from the MP4 container.
+            if (Build.VERSION.SDK_INT > Build.VERSION_CODES.CINNAMON_BUN
+                    || (Build.VERSION.SDK_INT == Build.VERSION_CODES.CINNAMON_BUN
+                            && "CUR_DEVELOPMENT".equals(Build.VERSION.CODENAME))) {
+                checkMp4(sSaveResults ? outputPath : tempOutputFile.getPath(), wavInfo, verifier);
+            }
         } finally {
             if (tempOutputFile != null) {
                 tempOutputFile.delete();
