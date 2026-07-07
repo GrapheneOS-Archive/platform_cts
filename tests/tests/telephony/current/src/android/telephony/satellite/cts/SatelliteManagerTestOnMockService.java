@@ -897,7 +897,8 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
             Intent intent = pendingIntent.get().getIntent();
             assertNotNull(intent);
             assertEquals(
-                    sMockSatelliteServiceManager.getPackageName(), intent.getComponent().getPackageName());
+                    sMockSatelliteServiceManager.getPackageName(),
+                    intent.getComponent().getPackageName());
             assertEquals(
                     MockPointingUiActivity.class.getName(), intent.getComponent().getClassName());
             assertEquals(
@@ -1977,7 +1978,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
             datagramCallback.waitUntilResult(1);
             // Because demo mode is on, the received datagram should be the same as the
             // last sent datagram
-            datagramCallback.waitUntilResult(1);
             assertTrue(
                     "Received datagram content mismatch",
                     Arrays.equals(
@@ -6529,7 +6529,8 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
         afterSubscriberIdTest(callback);
     }
 
-    private static SatelliteSubscriptionProvisionStateChangedTest registerSubscriberIdProvisionCallback() {
+    private static SatelliteSubscriptionProvisionStateChangedTest
+            registerSubscriberIdProvisionCallback() {
         logd("getSubscriberIdProvisionCallback");
         assertTrue(
                 "Failed to set satellite controller timeout duration",
