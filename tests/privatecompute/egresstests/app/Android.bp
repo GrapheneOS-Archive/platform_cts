@@ -37,6 +37,7 @@ android_test_helper_app {
     sdk_version: "test_current",
     static_libs: [
         "androidx.annotation_annotation",
+        "compatibility-device-util-axt",
     ],
 }
 
