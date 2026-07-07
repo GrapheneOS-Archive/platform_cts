@@ -316,7 +316,7 @@ public:
     }
 
     ~SetMemoryBudgetWrapper() {
-        snprintf(cmd, sizeof(cmd), "am memory-limiter manual %d -2", pid);
+        snprintf(cmd, sizeof(cmd), "am memory-limiter manual %d none", pid);
         runShellCommand(cmd);
     }
 };
