@@ -502,6 +502,9 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
         changeUsername("");
         mUiBot.assertDatasets(unfilterable, aOrW, w);
 
+        // register callback first to avoid race condition
+        final MyAutofillCallback callback = mActivity.registerCallback();
+
         // Only one datasets start with 'w'
         changeUsername("w");
         if (!isInlineMode()) { // With inline, we don't show the datasets now to protect privacy.
@@ -509,10 +512,8 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
         }
 
         // No dataset start with 'aaa'
-        final MyAutofillCallback callback = mActivity.registerCallback();
         changeUsername("aaa");
-        // TODO(b/424252164): enable assertUiHiddenEvent
-        // callback.assertUiHiddenEvent(mActivity.getUsername());
+        callback.assertUiHiddenEvent(mActivity.getUsername());
         mUiBot.assertNoDatasets();
     }
 
