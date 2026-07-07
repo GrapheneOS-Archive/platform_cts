@@ -231,6 +231,8 @@ public class BleServerService extends Service {
     private int mNotifyCount;
     private boolean mSecure;
     private int mExpectWritesDuringMtuChangeCount;
+    private boolean mMtu23Passed = false;
+    private boolean mMtu512Passed = false;
     private int mMtuSize = -1;
     private String mMtuTestReceivedData = "";
     private Runnable mResetValuesTask;
@@ -275,6 +277,8 @@ public class BleServerService extends Service {
             mNotifyCount = 11;
             mSecure = false;
             mExpectWritesDuringMtuChangeCount = 0;
+            mMtu23Passed = false;
+            mMtu512Passed = false;
             if (!mGattServer.addService(mService)) {
                 notifyAddServiceFail();
             }
@@ -867,11 +871,20 @@ public class BleServerService extends Service {
             BluetoothGattCharacteristic characteristic = getCharacteristic(CHARACTERISTIC_UUID);
             characteristic.setValue(mMtuTestReceivedData.getBytes());
 
-            if (mExpectWritesDuringMtuChangeCount == 1) {
-                notifyMtuRequest(BLE_MTU_REQUEST_512BYTES);
-                mExpectWritesDuringMtuChangeCount = 0;
+            if (mExpectWritesDuringMtuChangeCount == 1 || mMtuSize > 23) {
+                if (!mMtu23Passed) {
+                    notifyMtuRequest(BLE_MTU_REQUEST_23BYTES);
+                    mMtu23Passed = true;
+                } else if (!mMtu512Passed) {
+                    notifyMtuRequest(BLE_MTU_REQUEST_512BYTES);
+                    mMtu512Passed = true;
+                    mExpectWritesDuringMtuChangeCount = 0;
+                }
             } else if (mExpectWritesDuringMtuChangeCount == 0) {
-                notifyMtuRequest(BLE_MTU_REQUEST_23BYTES);
+                if (!mMtu23Passed) {
+                    notifyMtuRequest(BLE_MTU_REQUEST_23BYTES);
+                    mMtu23Passed = true;
+                }
             } else {
                 notifyMtuRequest(BLE_MTU_BAD_REQUEST);
             }
@@ -883,6 +896,8 @@ public class BleServerService extends Service {
         notifyMtuRequest(BLE_MTU_BAD_REQUEST);
         mMtuTestReceivedData = "";
         mExpectWritesDuringMtuChangeCount = 0;
+        mMtu23Passed = false;
+        mMtu512Passed = false;
     }
 
     private synchronized void cancelNotificationTaskOfSecureTestStartFailure() {
@@ -892,418 +907,469 @@ public class BleServerService extends Service {
         }
     }
 
-    private final BluetoothGattServerCallback mCallbacks = new BluetoothGattServerCallback() {
-        @Override
-        public void onConnectionStateChange(BluetoothDevice device, int status, int newState) {
-            if (DEBUG) {
-                Log.d(TAG, "onConnectionStateChange: newState=" + newState);
-            }
+    private final BluetoothGattServerCallback mCallbacks =
+            new BluetoothGattServerCallback() {
+                @Override
+                public void onConnectionStateChange(
+                        BluetoothDevice device, int status, int newState) {
+                    if (DEBUG) {
+                        Log.d(TAG, "onConnectionStateChange: newState=" + newState);
+                    }
 
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    mDevice = device;
-                    boolean bonded = false;
-                    Set<BluetoothDevice> pairedDevices =
-                            mBluetoothManager.getAdapter().getBondedDevices();
-                    if (pairedDevices.size() > 0) {
-                        for (BluetoothDevice target : pairedDevices) {
-                            if (target.getAddress().equals(device.getAddress())) {
-                                bonded = true;
-                                break;
+                    if (status == BluetoothGatt.GATT_SUCCESS) {
+                        if (newState == BluetoothProfile.STATE_CONNECTED) {
+                            mDevice = device;
+                            boolean bonded = false;
+                            Set<BluetoothDevice> pairedDevices =
+                                    mBluetoothManager.getAdapter().getBondedDevices();
+                            if (pairedDevices.size() > 0) {
+                                for (BluetoothDevice target : pairedDevices) {
+                                    if (target.getAddress().equals(device.getAddress())) {
+                                        bonded = true;
+                                        break;
+                                    }
+                                }
                             }
+
+                            if (mSecure
+                                    && ((device.getBondState() == BluetoothDevice.BOND_NONE)
+                                            || !bonded)) {
+                                // not pairing and execute Secure Test
+                                cancelNotificationTaskOfSecureTestStartFailure();
+                                /*
+                                mNotificationTaskOfSecureTestStartFailure = new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        mNotificationTaskOfSecureTestStartFailure = null;
+                                        if (mSecure && (mDevice.getBondState() != BluetoothDevice
+                                        .BOND_BONDED)) {
+                                            notifyMismatchSecure();
+                                        }
+                                    }
+                                };
+                                mHandler.postDelayed(mNotificationTaskOfSecureTestStartFailure,
+                                        NOTIFICATION_DELAY_OF_SECURE_TEST_FAILURE);
+                                */
+                            } else if (!mSecure
+                                    && ((device.getBondState() != BluetoothDevice.BOND_NONE)
+                                            || bonded)) {
+                                // already pairing nad execute Insecure Test
+                                /*
+                                notifyMismatchInsecure();
+                                */
+                            } else {
+                                cancelNotificationTaskOfSecureTestStartFailure();
+                                notifyConnected();
+                            }
+                        } else if (status == BluetoothProfile.STATE_DISCONNECTED) {
+                            notifyDisconnected();
+                            mDevice = null;
+                        }
+                    }
+                }
+
+                @Override
+                public void onServiceAdded(int status, BluetoothGattService service) {
+                    if (DEBUG) {
+                        Log.d(TAG, "onServiceAdded(): " + service.getUuid());
+                        dumpService(service, 0);
+                    }
+                    if (status == BluetoothGatt.GATT_SUCCESS) {
+                        UUID uuid = service.getUuid();
+
+                        if (uuid.equals(mService.getUuid())) {
+                            // create and add nested service
+                            BluetoothGattService includedService =
+                                    new BluetoothGattService(
+                                            SERVICE_UUID_INCLUDED,
+                                            BluetoothGattService.SERVICE_TYPE_SECONDARY);
+                            BluetoothGattCharacteristic characteristic =
+                                    new BluetoothGattCharacteristic(
+                                            CHARACTERISTIC_UUID, 0x0A, 0x11);
+                            characteristic.setValue(WRITE_VALUE.getBytes());
+                            BluetoothGattDescriptor descriptor =
+                                    new BluetoothGattDescriptor(DESCRIPTOR_UUID, 0x11);
+                            descriptor.setValue(WRITE_VALUE.getBytes());
+                            characteristic.addDescriptor(descriptor);
+                            includedService.addCharacteristic(characteristic);
+                            mGattServer.addService(includedService);
+                        } else if (uuid.equals(SERVICE_UUID_INCLUDED)) {
+                            mService.addService(service);
+                            mGattServer.addService(mAdditionalNotificationService);
+                        } else if (uuid.equals(mAdditionalNotificationService.getUuid())) {
+                            mGattServer.addService(mServiceChangedService);
+                        } else if (uuid.equals(mServiceChangedService.getUuid())) {
+                            // all services added
+                            notifyServiceAdded();
+                        } else {
+                            notifyAddServiceFail();
+                        }
+                    } else {
+                        notifyAddServiceFail();
+                    }
+                }
+
+                @Override
+                public void onCharacteristicReadRequest(
+                        BluetoothDevice device,
+                        int requestId,
+                        int offset,
+                        BluetoothGattCharacteristic characteristic) {
+                    if (mGattServer == null) {
+                        if (DEBUG) {
+                            Log.d(TAG, "GattServer is null, return");
+                        }
+                        return;
+                    }
+                    if (DEBUG) {
+                        Log.d(TAG, "onCharacteristicReadRequest()");
+                    }
+
+                    boolean finished = false;
+                    byte[] value = null;
+                    if (mMtuSize > 0) {
+                        byte[] buf = characteristic.getValue();
+                        if (buf != null) {
+                            int len = Math.min((buf.length - offset), mMtuSize);
+                            if (len > 0) {
+                                value = Arrays.copyOfRange(buf, offset, (offset + len));
+                            }
+                            finished = ((offset + len) >= buf.length);
+                            if (finished) {
+                                Log.d(
+                                        TAG,
+                                        "sent whole data: "
+                                                + (new String(characteristic.getValue())));
+                            }
+                        }
+                    } else {
+                        value = characteristic.getValue();
+                        finished = true;
+                    }
+
+                    mGattServer.sendResponse(
+                            device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value);
+
+                    UUID uid = characteristic.getUuid();
+                    if (uid.equals(CHARACTERISTIC_NEED_ENCRYPTED_READ_UUID)) {
+                        notifyCharacteristicReadRequestNeedEncrypted();
+                    } else {
+                        notifyCharacteristicReadRequest(finished);
+                    }
+                }
+
+                @Override
+                public void onCharacteristicWriteRequest(
+                        BluetoothDevice device,
+                        int requestId,
+                        BluetoothGattCharacteristic characteristic,
+                        boolean preparedWrite,
+                        boolean responseNeeded,
+                        int offset,
+                        byte[] value) {
+                    if (mGattServer == null) {
+                        if (DEBUG) {
+                            Log.d(TAG, "GattServer is null, return");
+                        }
+                        return;
+                    }
+                    if (DEBUG) {
+                        Log.d(
+                                TAG,
+                                "onCharacteristicWriteRequest: preparedWrite="
+                                        + preparedWrite
+                                        + ", responseNeeded= "
+                                        + responseNeeded);
+                    }
+
+                    if (characteristic.getUuid().equals(CHARACTERISTIC_RESULT_UUID)) {
+                        String resValue = new String(value);
+                        Log.d(TAG, "CHARACTERISTIC_RESULT_UUID: resValue=" + resValue);
+                        switch (resValue) {
+                            case WRITE_NO_PERMISSION:
+                                notifyCharacteristicWriteRequestWithoutPermission();
+                                break;
+                            case READ_NO_PERMISSION:
+                                notifyCharacteristicReadRequestWithoutPermission();
+                                break;
+                            case DESCRIPTOR_WRITE_NO_PERMISSION:
+                                notifyDescriptorWriteRequestWithoutPermission();
+                                break;
+                            case DESCRIPTOR_READ_NO_PERMISSION:
+                                notifyDescriptorReadRequestWithoutPermission();
+                                break;
+                            case BleClientService.SERVICE_CHANGED_VALUE:
+                                notifyServiceChangedIndication();
+                                break;
+                        }
+                        if (responseNeeded) {
+                            mGattServer.sendResponse(
+                                    device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value);
+                        }
+                        return;
+                    }
+
+                    if (characteristic
+                            .getUuid()
+                            .equals(SERVICE_CHANGED_CONTROL_CHARACTERISTIC_UUID)) {
+                        if (responseNeeded) {
+                            mGattServer.sendResponse(
+                                    device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value);
+                        }
+                        mGattServer.removeService(mServiceChangedService);
+                        return;
+                    }
+
+                    String valueStr = new String(value);
+
+                    // MTU test flow
+                    String mtuPrefix = "REQUEST_MTU";
+                    if (valueStr.startsWith(mtuPrefix)
+                            || mExpectWritesDuringMtuChangeCount > 0
+                            || mMtuTestReceivedData.length() > 10) {
+                        if (preparedWrite) {
+                            mMtuTestReceivedData += new String(value);
+                        } else {
+                            mMtuSize = Math.max(mMtuSize, value.length + 3);
+                            mMtuTestReceivedData = new String(value);
+                            onMtuTestDataReceive();
+                        }
+                        if (responseNeeded) {
+                            mGattServer.sendResponse(
+                                    device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value);
+                        }
+
+                        return;
+                    }
+
+                    // Reliable write with bad response test flow
+                    if (BleClientService.WRITE_VALUE_BAD_RESP.equals(valueStr)) {
+                        mGattServer.sendResponse(
+                                device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null);
+                        notifyReliableWriteBadResp();
+                        return;
+                    }
+
+                    if (preparedWrite) {
+                        mReliableWriteValue += (new String(value));
+                    } else {
+                        characteristic.setValue(value);
+                        // verify
+                        if (Arrays.equals(
+                                BleClientService.WRITE_VALUE.getBytes(),
+                                characteristic.getValue())) {
+                            UUID uid = characteristic.getUuid();
+                            if (uid.equals(CHARACTERISTIC_NEED_ENCRYPTED_WRITE_UUID)) {
+                                notifyCharacteristicWriteRequestNeedEncrypted();
+                            } else {
+                                notifyCharacteristicWriteRequest();
+                            }
+                        } else {
+                            showMessage("Written data is not correct");
                         }
                     }
 
-                    if (mSecure && ((device.getBondState() == BluetoothDevice.BOND_NONE)
-                            || !bonded)) {
-                        // not pairing and execute Secure Test
-                        cancelNotificationTaskOfSecureTestStartFailure();
-                        /*
-                        mNotificationTaskOfSecureTestStartFailure = new Runnable() {
-                            @Override
-                            public void run() {
-                                mNotificationTaskOfSecureTestStartFailure = null;
-                                if (mSecure && (mDevice.getBondState() != BluetoothDevice
-                                .BOND_BONDED)) {
-                                    notifyMismatchSecure();
-                                }
-                            }
-                        };
-                        mHandler.postDelayed(mNotificationTaskOfSecureTestStartFailure,
-                                NOTIFICATION_DELAY_OF_SECURE_TEST_FAILURE);
-                        */
-                    } else if (!mSecure && ((device.getBondState() != BluetoothDevice.BOND_NONE)
-                            || bonded)) {
-                        // already pairing nad execute Insecure Test
-                        /*
-                        notifyMismatchInsecure();
-                        */
+                    if (responseNeeded) {
+                        mGattServer.sendResponse(
+                                device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value);
+                    }
+                }
+
+                @Override
+                public void onDescriptorReadRequest(
+                        BluetoothDevice device,
+                        int requestId,
+                        int offset,
+                        BluetoothGattDescriptor descriptor) {
+                    if (mGattServer == null) {
+                        if (DEBUG) {
+                            Log.d(TAG, "GattServer is null, return");
+                        }
+                        return;
+                    }
+                    if (DEBUG) {
+                        Log.d(
+                                TAG,
+                                "onDescriptorReadRequest(): (descriptor == getDescriptor())="
+                                        + (descriptor == getDescriptor()));
+                    }
+
+                    UUID uid = descriptor.getUuid();
+                    if (uid.equals(DESCRIPTOR_NEED_ENCRYPTED_READ_UUID)) {
+                        notifyDescriptorReadRequestNeedEncrypted();
                     } else {
-                        cancelNotificationTaskOfSecureTestStartFailure();
-                        notifyConnected();
+                        notifyDescriptorReadRequest();
                     }
-                } else if (status == BluetoothProfile.STATE_DISCONNECTED) {
-                    notifyDisconnected();
-                    mDevice = null;
-                }
-            }
-        }
 
-        @Override
-        public void onServiceAdded(int status, BluetoothGattService service) {
-            if (DEBUG) {
-                Log.d(TAG, "onServiceAdded(): " + service.getUuid());
-                dumpService(service, 0);
-            }
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                UUID uuid = service.getUuid();
-
-                if (uuid.equals(mService.getUuid())) {
-                    // create and add nested service
-                    BluetoothGattService includedService =
-                            new BluetoothGattService(SERVICE_UUID_INCLUDED,
-                                    BluetoothGattService.SERVICE_TYPE_SECONDARY);
-                    BluetoothGattCharacteristic characteristic =
-                            new BluetoothGattCharacteristic(CHARACTERISTIC_UUID, 0x0A, 0x11);
-                    characteristic.setValue(WRITE_VALUE.getBytes());
-                    BluetoothGattDescriptor descriptor = new BluetoothGattDescriptor(
-                            DESCRIPTOR_UUID, 0x11);
-                    descriptor.setValue(WRITE_VALUE.getBytes());
-                    characteristic.addDescriptor(descriptor);
-                    includedService.addCharacteristic(characteristic);
-                    mGattServer.addService(includedService);
-                } else if (uuid.equals(SERVICE_UUID_INCLUDED)) {
-                    mService.addService(service);
-                    mGattServer.addService(mAdditionalNotificationService);
-                } else if (uuid.equals(mAdditionalNotificationService.getUuid())) {
-                    mGattServer.addService(mServiceChangedService);
-                } else if (uuid.equals(mServiceChangedService.getUuid())) {
-                    // all services added
-                    notifyServiceAdded();
-                } else {
-                    notifyAddServiceFail();
-                }
-            } else {
-                notifyAddServiceFail();
-            }
-        }
-
-        @Override
-        public void onCharacteristicReadRequest(BluetoothDevice device, int requestId, int offset,
-                BluetoothGattCharacteristic characteristic) {
-            if (mGattServer == null) {
-                if (DEBUG) {
-                    Log.d(TAG, "GattServer is null, return");
-                }
-                return;
-            }
-            if (DEBUG) {
-                Log.d(TAG, "onCharacteristicReadRequest()");
-            }
-
-            boolean finished = false;
-            byte[] value = null;
-            if (mMtuSize > 0) {
-                byte[] buf = characteristic.getValue();
-                if (buf != null) {
-                    int len = Math.min((buf.length - offset), mMtuSize);
-                    if (len > 0) {
-                        value = Arrays.copyOfRange(buf, offset, (offset + len));
+                    byte[] value = descriptor.getValue();
+                    if (value == null) {
+                        throw new RuntimeException("descriptor data read is null");
                     }
-                    finished = ((offset + len) >= buf.length);
-                    if (finished) {
-                        Log.d(TAG, "sent whole data: " + (new String(characteristic.getValue())));
+
+                    mGattServer.sendResponse(
+                            device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value);
+                }
+
+                @Override
+                public void onDescriptorWriteRequest(
+                        BluetoothDevice device,
+                        int requestId,
+                        BluetoothGattDescriptor descriptor,
+                        boolean preparedWrite,
+                        boolean responseNeeded,
+                        int offset,
+                        byte[] value) {
+                    if (mGattServer == null) {
+                        if (DEBUG) {
+                            Log.d(TAG, "GattServer is null, return");
+                        }
+                        return;
                     }
-                }
-            } else {
-                value = characteristic.getValue();
-                finished = true;
-            }
-
-            mGattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value);
-
-            UUID uid = characteristic.getUuid();
-            if (uid.equals(CHARACTERISTIC_NEED_ENCRYPTED_READ_UUID)) {
-                notifyCharacteristicReadRequestNeedEncrypted();
-            } else {
-                notifyCharacteristicReadRequest(finished);
-            }
-        }
-
-        @Override
-        public void onCharacteristicWriteRequest(BluetoothDevice device, int requestId,
-                BluetoothGattCharacteristic characteristic,
-                boolean preparedWrite, boolean responseNeeded,
-                int offset, byte[] value) {
-            if (mGattServer == null) {
-                if (DEBUG) {
-                    Log.d(TAG, "GattServer is null, return");
-                }
-                return;
-            }
-            if (DEBUG) {
-                Log.d(TAG, "onCharacteristicWriteRequest: preparedWrite=" + preparedWrite
-                        + ", responseNeeded= " + responseNeeded);
-            }
-
-            if (characteristic.getUuid().equals(CHARACTERISTIC_RESULT_UUID)) {
-                String resValue = new String(value);
-                Log.d(TAG, "CHARACTERISTIC_RESULT_UUID: resValue=" + resValue);
-                switch (resValue) {
-                    case WRITE_NO_PERMISSION:
-                        notifyCharacteristicWriteRequestWithoutPermission();
-                        break;
-                    case READ_NO_PERMISSION:
-                        notifyCharacteristicReadRequestWithoutPermission();
-                        break;
-                    case DESCRIPTOR_WRITE_NO_PERMISSION:
-                        notifyDescriptorWriteRequestWithoutPermission();
-                        break;
-                    case DESCRIPTOR_READ_NO_PERMISSION:
-                        notifyDescriptorReadRequestWithoutPermission();
-                        break;
-                    case BleClientService.SERVICE_CHANGED_VALUE:
-                        notifyServiceChangedIndication();
-                        break;
-                }
-                if (responseNeeded) {
-                    mGattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset,
-                            value);
-                }
-                return;
-            }
-
-            if (characteristic.getUuid().equals(SERVICE_CHANGED_CONTROL_CHARACTERISTIC_UUID)) {
-                if (responseNeeded) {
-                    mGattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset,
-                            value);
-                }
-                mGattServer.removeService(mServiceChangedService);
-                return;
-            }
-
-            String valueStr = new String(value);
-
-            // MTU test flow
-            String mtuPrefix = "REQUEST_MTU";
-            if (valueStr.startsWith(mtuPrefix)
-                    || mExpectWritesDuringMtuChangeCount > 0
-                    || mMtuTestReceivedData.length() > 10) {
-                if (preparedWrite) {
-                    mMtuTestReceivedData += new String(value);
-                } else {
-                    String strValue = new String(value);
-                    mMtuTestReceivedData = strValue;
-                    onMtuTestDataReceive();
-                }
-                if (responseNeeded) {
-                    mGattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset,
-                            value);
-                }
-
-                return;
-            }
-
-            // Reliable write with bad response test flow
-            if (BleClientService.WRITE_VALUE_BAD_RESP.equals(valueStr)) {
-                mGattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null);
-                notifyReliableWriteBadResp();
-                return;
-            }
-
-            if (preparedWrite) {
-                mReliableWriteValue += (new String(value));
-            } else {
-                characteristic.setValue(value);
-                // verify
-                if (Arrays.equals(BleClientService.WRITE_VALUE.getBytes(),
-                        characteristic.getValue())) {
+                    BluetoothGattCharacteristic characteristic = descriptor.getCharacteristic();
                     UUID uid = characteristic.getUuid();
-                    if (uid.equals(CHARACTERISTIC_NEED_ENCRYPTED_WRITE_UUID)) {
-                        notifyCharacteristicWriteRequestNeedEncrypted();
+                    if (DEBUG) {
+                        Log.d(
+                                TAG,
+                                "onDescriptorWriteRequest: preparedWrite="
+                                        + preparedWrite
+                                        + ", responseNeeded= "
+                                        + responseNeeded);
+                        Log.d(TAG, "   characteristic uuid = " + uid);
+                    }
+
+                    UUID duid = descriptor.getUuid();
+                    // If there is a written request to the CCCD for Notify.
+                    if (duid.equals(UPDATE_DESCRIPTOR_UUID)) {
+                        if (Arrays.equals(
+                                value, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)) {
+                            mGattServer.notifyCharacteristicChanged(
+                                    mDevice,
+                                    descriptor.getCharacteristic(),
+                                    false,
+                                    characteristic.getValue());
+
+                            mIndicated = false;
+                        } else if (Arrays.equals(
+                                value, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE)) {
+                            mGattServer.notifyCharacteristicChanged(
+                                    mDevice,
+                                    descriptor.getCharacteristic(),
+                                    true,
+                                    characteristic.getValue());
+                            mIndicated = true;
+                        }
+                    } else if (duid.equals(DESCRIPTOR_NEED_ENCRYPTED_WRITE_UUID)) {
+                        // verify
+                        if (Arrays.equals(BleClientService.WRITE_VALUE.getBytes(), value)) {
+                            notifyDescriptorWriteRequestNeedEncrypted();
+                        } else {
+                            showMessage("Written data is not correct");
+                        }
                     } else {
-                        notifyCharacteristicWriteRequest();
+                        // verify
+                        if (Arrays.equals(BleClientService.WRITE_VALUE.getBytes(), value)) {
+                            notifyDescriptorWriteRequest();
+                        } else {
+                            showMessage("Written data is not correct");
+                        }
                     }
-                } else {
-                    showMessage("Written data is not correct");
+                    if (responseNeeded) {
+                        mGattServer.sendResponse(
+                                device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value);
+                    }
                 }
-            }
 
-            if (responseNeeded) {
-                mGattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset,
-                        value);
-            }
-        }
+                @Override
+                public void onExecuteWrite(BluetoothDevice device, int requestId, boolean execute) {
+                    if (mGattServer == null) {
+                        if (DEBUG) {
+                            Log.d(TAG, "GattServer is null, return");
+                        }
+                        return;
+                    }
+                    if (DEBUG) {
+                        Log.d(TAG, "onExecuteWrite");
+                    }
 
-        @Override
-        public void onDescriptorReadRequest(BluetoothDevice device, int requestId,
-                int offset, BluetoothGattDescriptor descriptor) {
-            if (mGattServer == null) {
-                if (DEBUG) {
-                    Log.d(TAG, "GattServer is null, return");
+                    if (execute) {
+                        if (mMtuTestReceivedData.length() > 10
+                                && mMtuTestReceivedData.startsWith("REQUEST_MTU")) {
+                            onMtuTestDataReceive();
+                        } else {
+                            // verify
+                            String str =
+                                    BleClientService.WRITE_VALUE_507BYTES_FOR_RELIABLE_WRITE
+                                            + BleClientService
+                                                    .WRITE_VALUE_507BYTES_FOR_RELIABLE_WRITE;
+                            if (str.equals(mReliableWriteValue)) {
+                                notifyExecuteWrite();
+                            } else {
+                                showMessage("Failed to receive data");
+                                Log.d(TAG, "Failed to receive data:" + mReliableWriteValue);
+                            }
+                        }
+                        mReliableWriteValue = "";
+                    }
+                    mGattServer.sendResponse(
+                            device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null);
                 }
-                return;
-            }
-            if (DEBUG) {
-                Log.d(TAG, "onDescriptorReadRequest(): (descriptor == getDescriptor())="
-                        + (descriptor == getDescriptor()));
-            }
 
-            UUID uid = descriptor.getUuid();
-            if (uid.equals(DESCRIPTOR_NEED_ENCRYPTED_READ_UUID)) {
-                notifyDescriptorReadRequestNeedEncrypted();
-            } else {
-                notifyDescriptorReadRequest();
-            }
+                @Override
+                public void onNotificationSent(BluetoothDevice device, int status) {
+                    if (mGattServer == null) {
+                        if (DEBUG) {
+                            Log.d(TAG, "GattServer is null, return");
+                        }
+                        return;
+                    }
+                    if (DEBUG) {
+                        Log.d(TAG, "onNotificationSent");
+                    }
 
-            byte[] value = descriptor.getValue();
-            if (value == null) {
-                throw new RuntimeException("descriptor data read is null");
-            }
-
-            mGattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value);
-        }
-
-        @Override
-        public void onDescriptorWriteRequest(BluetoothDevice device, int requestId,
-                BluetoothGattDescriptor descriptor,
-                boolean preparedWrite, boolean responseNeeded,
-                int offset, byte[] value) {
-            if (mGattServer == null) {
-                if (DEBUG) {
-                    Log.d(TAG, "GattServer is null, return");
+                    if (status == BluetoothGatt.GATT_SUCCESS) {
+                        if (mIndicated) {
+                            notifyCharacteristicIndicationRequest();
+                        } else {
+                            mNotifyCount--;
+                            if (mNotifyCount == 0) {
+                                notifyCharacteristicNotificationRequest();
+                            }
+                        }
+                    }
                 }
-                return;
-            }
-            BluetoothGattCharacteristic characteristic = descriptor.getCharacteristic();
-            UUID uid = characteristic.getUuid();
-            if (DEBUG) {
-                Log.d(TAG, "onDescriptorWriteRequest: preparedWrite=" + preparedWrite
-                        + ", responseNeeded= " + responseNeeded);
-                Log.d(TAG, "   characteristic uuid = " + uid);
-            }
 
-            UUID duid = descriptor.getUuid();
-            // If there is a written request to the CCCD for Notify.
-            if (duid.equals(UPDATE_DESCRIPTOR_UUID)) {
-                if (Arrays.equals(value, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)) {
-                    mGattServer.notifyCharacteristicChanged(
-                            mDevice, descriptor.getCharacteristic(), false,
-                            characteristic.getValue());
+                @Override
+                public void onMtuChanged(BluetoothDevice device, int mtu) {
+                    if (mGattServer == null) {
+                        if (DEBUG) {
+                            Log.d(TAG, "GattServer is null, return");
+                        }
+                        return;
+                    }
+                    if (DEBUG) {
+                        Log.d(
+                                TAG,
+                                "onMtuChanged mExpectWritesDuringMtuChangeCount "
+                                        + mExpectWritesDuringMtuChangeCount);
+                    }
 
-                    mIndicated = false;
-                } else if (Arrays.equals(value, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE)) {
-                    mGattServer.notifyCharacteristicChanged(
-                            mDevice, descriptor.getCharacteristic(), true,
-                            characteristic.getValue());
-                    mIndicated = true;
-                }
-            } else if (duid.equals(DESCRIPTOR_NEED_ENCRYPTED_WRITE_UUID)) {
-                // verify
-                if (Arrays.equals(BleClientService.WRITE_VALUE.getBytes(), value)) {
-                    notifyDescriptorWriteRequestNeedEncrypted();
-                } else {
-                    showMessage("Written data is not correct");
-                }
-            } else {
-                // verify
-                if (Arrays.equals(BleClientService.WRITE_VALUE.getBytes(), value)) {
-                    notifyDescriptorWriteRequest();
-                } else {
-                    showMessage("Written data is not correct");
-                }
-            }
-            if (responseNeeded) {
-                mGattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset,
-                        value);
-            }
-        }
-
-        @Override
-        public void onExecuteWrite(BluetoothDevice device, int requestId, boolean execute) {
-            if (mGattServer == null) {
-                if (DEBUG) {
-                    Log.d(TAG, "GattServer is null, return");
-                }
-                return;
-            }
-            if (DEBUG) {
-                Log.d(TAG, "onExecuteWrite");
-            }
-
-            if (execute) {
-                if (mMtuTestReceivedData.length() > 10
-                        && mMtuTestReceivedData.startsWith("REQUEST_MTU")) {
-                    onMtuTestDataReceive();
-                } else {
-                    // verify
-                    String str = BleClientService.WRITE_VALUE_507BYTES_FOR_RELIABLE_WRITE
-                            + BleClientService.WRITE_VALUE_507BYTES_FOR_RELIABLE_WRITE;
-                    if (str.equals(mReliableWriteValue)) {
-                        notifyExecuteWrite();
+                    mMtuSize = mtu;
+                    if (mExpectWritesDuringMtuChangeCount == 0) {
+                        if (mtu != 517) {
+                            String msg =
+                                    String.format(
+                                            getString(R.string.ble_mtu_mismatch_message), 517, mtu);
+                            showMessage(msg);
+                        }
                     } else {
-                        showMessage("Failed to receive data");
-                        Log.d(TAG, "Failed to receive data:" + mReliableWriteValue);
+                        String msg = String.format(getString(R.string.ble_mtu_unexpected_message));
+                        showMessage(msg);
                     }
-                }
-                mReliableWriteValue = "";
-            }
-            mGattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null);
-        }
 
-        @Override
-        public void onNotificationSent(BluetoothDevice device, int status) {
-            if (mGattServer == null) {
-                if (DEBUG) {
-                    Log.d(TAG, "GattServer is null, return");
+                    mMtuTestReceivedData = "";
+                    ++mExpectWritesDuringMtuChangeCount;
                 }
-                return;
-            }
-            if (DEBUG) {
-                Log.d(TAG, "onNotificationSent");
-            }
-
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                if (mIndicated) {
-                    notifyCharacteristicIndicationRequest();
-                } else {
-                    mNotifyCount--;
-                    if (mNotifyCount == 0) {
-                        notifyCharacteristicNotificationRequest();
-                    }
-                }
-            }
-        }
-
-        @Override
-        public void onMtuChanged(BluetoothDevice device, int mtu) {
-            if (mGattServer == null) {
-                if (DEBUG) {
-                    Log.d(TAG, "GattServer is null, return");
-                }
-                return;
-            }
-            if (DEBUG) {
-                Log.d(TAG, "onMtuChanged mExpectWritesDuringMtuChangeCount "
-                                + mExpectWritesDuringMtuChangeCount);
-            }
-
-            mMtuSize = mtu;
-            if (mExpectWritesDuringMtuChangeCount == 0) {
-                if (mtu != 517) {
-                    String msg = String.format(getString(R.string.ble_mtu_mismatch_message),
-                            517, mtu);
-                    showMessage(msg);
-                }
-            } else  {
-                String msg = String.format(getString(R.string.ble_mtu_unexpected_message));
-                    showMessage(msg);
-            }
-
-            mMtuTestReceivedData = "";
-            ++mExpectWritesDuringMtuChangeCount;
-        }
-    };
+            };
 
     private void startAdvertise() {
         if (DEBUG) {
