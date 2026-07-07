@@ -21,12 +21,23 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/**
- * Declares physical hardware dependency requirements (e.g., "USB_AUDIO", "ANALOG_MIC") for RTS
- * verification classes.
- */
+/** Declares attributes and dependencies for RTS verification classes. */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-public @interface RequiredHardware {
-    String[] value();
+public @interface AudioRTS {
+    enum DisplayMode {
+        SINGLE_DISPLAY_MODE,
+        MULTIPLE_DISPLAY_MODE,
+        FOLDED_DISPLAY_MODE,
+    }
+
+    boolean enabled() default true;
+
+    DisplayMode displayMode() default DisplayMode.SINGLE_DISPLAY_MODE;
+
+    RigCapability[] requiredHardware() default {};
+
+    String[] requiredFeatures() default {};
+
+    String[] excludedFeatures() default {};
 }

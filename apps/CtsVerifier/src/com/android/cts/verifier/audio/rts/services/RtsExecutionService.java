@@ -22,6 +22,7 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.IBinder;
 import android.util.Log;
 
@@ -30,8 +31,11 @@ import androidx.annotation.Nullable;
 import com.android.cts.audiorts.proto.RtsTestEntry;
 import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.TestListActivity;
 import com.android.cts.verifier.audio.rts.RtsTestActivity;
-import com.android.cts.verifier.audio.rts.base.RequiredHardware;
+import com.android.cts.verifier.audio.rts.RtsTestRegistry;
+import com.android.cts.verifier.audio.rts.base.AudioRTS;
+import com.android.cts.verifier.audio.rts.base.RigCapability;
 import com.android.cts.verifier.audio.rts.base.RtsBaseTest;
 import com.android.cts.verifier.audio.rts.base.RtsHostConnection;
 
@@ -39,6 +43,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -84,11 +89,11 @@ public class RtsExecutionService extends Service {
             return START_NOT_STICKY;
         }
 
-        String testName =
+        String testFqcn =
                 (intent != null) ? intent.getStringExtra(RtsTestActivity.EXTRA_TEST_NAME) : null;
 
-        if (testName == null) {
-            Log.w(TAG, "onStartCommand received null testName or empty action.");
+        if (testFqcn == null) {
+            Log.w(TAG, "onStartCommand received null testFqcn or empty action.");
             stopSelf(startId);
             return START_NOT_STICKY;
         }
@@ -106,9 +111,9 @@ public class RtsExecutionService extends Service {
                         () -> {
                             Log.i(
                                     TAG,
-                                    "Test execution thread spawned for target unit: " + testName);
+                                    "Test execution thread spawned for target unit: " + testFqcn);
                             try {
-                                Class<?> testClass = loadTestClass(testName);
+                                Class<?> testClass = loadTestClass(testFqcn);
                                 Constructor<?> constructor =
                                         testClass.getConstructor(Context.class);
 
@@ -126,7 +131,7 @@ public class RtsExecutionService extends Service {
                                                                     .ACTION_RTS_TEST_FINISHED);
                                             broadcastIntent.setPackage(getPackageName());
                                             broadcastIntent.putExtra(
-                                                    RtsTestActivity.EXTRA_TEST_NAME, testName);
+                                                    RtsTestActivity.EXTRA_TEST_NAME, testFqcn);
                                             broadcastIntent.putExtra(
                                                     RtsTestActivity.EXTRA_TEST_RESULT,
                                                     result.getNumber());
@@ -144,7 +149,7 @@ public class RtsExecutionService extends Service {
                                 test.runTest();
                                 Log.i(
                                         TAG,
-                                        "runTest execution launched successfully for: " + testName);
+                                        "runTest execution launched successfully for: " + testFqcn);
 
                             } catch (ClassNotFoundException
                                     | NoSuchMethodException
@@ -154,18 +159,18 @@ public class RtsExecutionService extends Service {
                                 Log.e(
                                         TAG,
                                         "Reflection Exception encountered for target test: "
-                                                + testName,
+                                                + testFqcn,
                                         e);
                                 sendFailureBroadcast(
-                                        testName, "Reflection Exception: " + e.toString(), startId);
+                                        testFqcn, "Reflection Exception: " + e.toString(), startId);
                             } catch (RuntimeException e) {
                                 Log.e(
                                         TAG,
                                         "Runtime Exception encountered for target test: "
-                                                + testName,
+                                                + testFqcn,
                                         e);
                                 sendFailureBroadcast(
-                                        testName, "Runtime Exception: " + e.toString(), startId);
+                                        testFqcn, "Runtime Exception: " + e.toString(), startId);
                             }
                         });
         mTestThread.start();
@@ -198,7 +203,8 @@ public class RtsExecutionService extends Service {
                                 mDiscoveryThread =
                                         new Thread(
                                                 () -> {
-                                                    executeDiscoveryPush(startId, connectionHolder[0]);
+                                                    executeDiscoveryPush(
+                                                            startId, connectionHolder[0]);
                                                 },
                                                 "RtsDiscoveryThread");
                                 mDiscoveryThread.start();
@@ -218,28 +224,32 @@ public class RtsExecutionService extends Service {
 
     private void executeDiscoveryPush(int startId, RtsHostConnection connection) {
         List<RtsTestEntry> entries = new ArrayList<>();
-        String[] testNames =
-                getResources()
-                        .getStringArray(com.android.cts.verifier.audio.rts.R.array.audio_rts_tests);
+        String[] testFqcns = RtsTestRegistry.RTS_TESTS;
+        PackageManager pm = getPackageManager();
 
-        for (String testName : testNames) {
+        for (String testFqcn : testFqcns) {
             try {
-                Class<?> clazz = loadTestClass(testName);
+                Class<?> clazz = loadTestClass(testFqcn);
+                AudioRTS rtsAnnotation = clazz.getAnnotation(AudioRTS.class);
+
+                if (!isTestSupportedByDevice(rtsAnnotation, pm)) {
+                    Log.i(TAG, "Skipping unsupported test: " + clazz.getName());
+                    continue;
+                }
 
                 RtsTestEntry.Builder entryBuilder =
                         RtsTestEntry.newBuilder().setTestName(clazz.getName());
 
-                RequiredHardware hardwareAnnotation = clazz.getAnnotation(RequiredHardware.class);
-                if (hardwareAnnotation != null) {
-                    for (String hw : hardwareAnnotation.value()) {
-                        entryBuilder.addRequiredHardware(hw);
+                if (rtsAnnotation != null) {
+                    for (RigCapability hw : rtsAnnotation.requiredHardware()) {
+                        entryBuilder.addRequiredHardware(hw.name());
                     }
                 }
 
                 entries.add(entryBuilder.build());
                 Log.i(TAG, "Discovered test target: " + clazz.getName());
             } catch (ClassNotFoundException e) {
-                Log.w(TAG, "Target test class not found during reflection discovery: " + testName);
+                Log.w(TAG, "Target test class not found during reflection discovery: " + testFqcn);
             }
         }
 
@@ -278,26 +288,59 @@ public class RtsExecutionService extends Service {
         return null;
     }
 
-    private Class<?> loadTestClass(String testName) throws ClassNotFoundException {
-        try {
-            Class<?> testClass = Class.forName(testName);
-            Log.i(TAG, "Loaded target test via direct string mapping: " + testName);
-            return testClass;
-        } catch (ClassNotFoundException e) {
-            String className = "com.android.cts.verifier.audio.rts.tests." + testName;
-            Log.i(TAG, "Direct FQCN failed, falling back to specific package path: " + className);
-            return Class.forName(className);
-        }
+    private Class<?> loadTestClass(String testFqcn) throws ClassNotFoundException {
+        Class<?> testClass = Class.forName(testFqcn);
+        Log.i(TAG, "Loaded target test via direct string mapping: " + testFqcn);
+        return testClass;
     }
 
-    private void sendFailureBroadcast(String testName, String message, int startId) {
+    private void sendFailureBroadcast(String testFqcn, String message, int startId) {
         Intent broadcastIntent = new Intent(RtsTestActivity.ACTION_RTS_TEST_FINISHED);
         broadcastIntent.setPackage(getPackageName());
-        broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_NAME, testName);
+        broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_NAME, testFqcn);
         broadcastIntent.putExtra(
                 RtsTestActivity.EXTRA_TEST_RESULT, RtsTestResult.TEST_RESULT_FAILED_VALUE);
         broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_MESSAGE, message);
         sendBroadcast(broadcastIntent);
         stopSelf(startId);
+    }
+
+    private boolean isTestSupportedByDevice(AudioRTS annotation, PackageManager pm) {
+        if (annotation == null) {
+            return true;
+        }
+
+        // Judge by the current display mode
+        String currentMode = TestListActivity.getDisplayMode(this).toUpperCase(Locale.getDefault());
+        AudioRTS.DisplayMode mode = annotation.displayMode();
+
+        if (mode != null) {
+            switch (mode) {
+                case SINGLE_DISPLAY_MODE -> {
+                    if (!currentMode.equals("UNFOLDED")) return false;
+                }
+                case FOLDED_DISPLAY_MODE -> {
+                    if (!currentMode.equals("FOLDED")) return false;
+                }
+                case MULTIPLE_DISPLAY_MODE -> {
+                    // Do nothing
+                }
+            }
+        }
+
+        // --- Hardware Feature Checks ---
+        for (String feature : annotation.excludedFeatures()) {
+            if (pm.hasSystemFeature(feature)) {
+                return false;
+            }
+        }
+
+        for (String feature : annotation.requiredFeatures()) {
+            if (!pm.hasSystemFeature(feature)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
