@@ -31,6 +31,12 @@ val TEST_OUTPUT_DIR =
 val KTFMT_JAR = "$ANDROID_BUILD_TOP/prebuilts/build-tools/common/framework/ktfmt.jar"
 val KTFMT_COMMAND = arrayOf("java", "-jar", KTFMT_JAR, "--kotlinlang-style")
 
+val POLICIES_TO_IGNORE =
+    setOf(
+        // This policy severs the ADB connection when set.
+        "USB_DATA_SIGNALING"
+    )
+
 fun main(args: Array<String>) {
     val arguments: ParsedArguments =
         try {
@@ -99,6 +105,11 @@ private fun generateTestsForPolicy(
         System.err.println("Recompile this script if you recently added the policy.")
         System.err.println("Available policies:\n    ${policies.keys.joinToString(", \n    ")}")
         exitProcess(6)
+    }
+
+    if (POLICIES_TO_IGNORE.contains(policyName)) {
+        System.out.println("Skipping ignored policy: \"$policyName\"")
+        return
     }
 
     val metadata = policies[policyName]!!
