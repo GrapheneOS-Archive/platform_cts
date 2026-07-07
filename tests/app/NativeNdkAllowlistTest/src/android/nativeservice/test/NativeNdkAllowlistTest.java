@@ -27,9 +27,6 @@ import android.nativeservice.simple.ISimpleNativeService;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.rule.ServiceTestRule;
 
@@ -54,9 +51,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-@RequiresFlagsEnabled({
-    android.os.Flags.FLAG_NATIVE_FRAMEWORK_PROTOTYPE,
-})
 @RunWith(Parameterized.class)
 public class NativeNdkAllowlistTest {
     static final long TIMEOUT_MS = 10000;
@@ -73,9 +67,6 @@ public class NativeNdkAllowlistTest {
 
     @Rule
     public final ServiceTestRule mServiceRule = new ServiceTestRule();
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     static {
         System.loadLibrary("ctsnativendkallowlisttest_jni");

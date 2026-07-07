@@ -25,7 +25,6 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -45,9 +44,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled({
-    android.os.Flags.FLAG_NATIVE_FRAMEWORK_PROTOTYPE
-})
 public class NativeServiceGTestRunner {
     private final class NativeServiceGTestConnection implements ServiceConnection {
         private final ParcelFileDescriptor mPfd;
