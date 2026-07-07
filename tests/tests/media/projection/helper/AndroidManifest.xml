@@ -44,6 +44,7 @@
         <receiver
             android:name=".ScreenRecorderTestReceiver"
             android:exported="true"
+            android:visibleToInstantApps="true"
             tools:ignore="ExportedReceiver">
             <intent-filter>
                 <action android:name="android.media.projection.cts.helper.ACTION_START_SCREEN_RECORDER" />
