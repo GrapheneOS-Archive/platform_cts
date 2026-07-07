@@ -105,6 +105,13 @@ public class MediaStorePlacementTest {
 
     @Test
     public void testIgnored() throws Exception {
+        // In SDK 34+, apps holding MANAGE_MEDIA (System Gallery privilege) bypass path restrictions
+        // in MediaProvider.canSystemGalleryAccessTheFile(). Assume MANAGE_MEDIA is NOT granted
+        // so this test only runs in unprivileged contexts and verifies path enforcement.
+        Assume.assumeTrue(
+                "Test requires MANAGE_MEDIA to not be granted",
+                !MediaStore.canManageMedia(mContext));
+
         final Uri uri = MediaProviderTestUtils.stageMedia(R.drawable.scenery,
                 mExternalImages, "image/jpeg");
 
@@ -205,6 +212,13 @@ public class MediaStorePlacementTest {
 
     @Test
     public void testDirectory_Invalid() throws Exception {
+        // In SDK 34+, apps holding MANAGE_MEDIA (System Gallery privilege) bypass path restrictions
+        // in MediaProvider.canSystemGalleryAccessTheFile(). Assume MANAGE_MEDIA is NOT granted
+        // so this test only runs in unprivileged contexts and verifies path enforcement.
+        Assume.assumeTrue(
+                "Test requires MANAGE_MEDIA to not be granted",
+                !MediaStore.canManageMedia(mContext));
+
         final Uri uri = MediaProviderTestUtils.stageMedia(R.drawable.scenery,
                 mExternalImages, "image/jpeg");
 
