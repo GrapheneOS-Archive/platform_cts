@@ -108,6 +108,8 @@ for j in $(find ${CTS_ROOT}/android-cts/testcases -name '*.jar'); do
     JAR_PATH=${JAR_PATH}:$j
 done
 
+TF_JVM_OPTIONS="${TF_JVM_OPTIONS} -Djdk.xml.enableExtensionFunctions=true"
+
 USE_ATS=${USE_ATS:-"true"}
 
 if [ "$USE_ATS" == "true" ]; then
