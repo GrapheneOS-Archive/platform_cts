@@ -82,6 +82,7 @@ import android.bluetooth.BluetoothLeAudioCodecConfig;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.media.AudioAttributes;
 import android.media.AudioDescriptor;
@@ -106,6 +107,7 @@ import android.media.audiopolicy.AudioProductStrategy;
 import android.media.audiopolicy.AudioVolumeGroup;
 import android.media.cts.AudioHelper;
 import android.media.cts.Utils;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -3938,6 +3940,21 @@ public class AudioManagerTest {
                                     AppOpsManager.MODE_DEFAULT),
                     Manifest.permission.MANAGE_APP_OPS_MODES);
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION_SPECIAL)
+    public void testManageAssistantAudioIntent_ResolvesToActivity() {
+        assumeFalse(
+                "Platform does not support assistant audio special access",
+                mSkipAutoVolumeTests || mIsTelevision || mIsWatch);
+
+        final PackageManager pm = mContext.getPackageManager();
+        final Intent intent = new Intent(Settings.ACTION_MANAGE_ASSISTANT_AUDIO);
+        intent.setData(Uri.parse("package:" + mContext.getPackageName()));
+        final ResolveInfo resolveInfo =
+                pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
+        assertNotNull(resolveInfo);
     }
 
     private void setModeAndWaitForHandler(int mode) {
