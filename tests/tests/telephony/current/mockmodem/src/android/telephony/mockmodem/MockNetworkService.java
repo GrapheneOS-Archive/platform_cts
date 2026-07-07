@@ -471,6 +471,14 @@ public class MockNetworkService {
     public android.hardware.radio.network.SignalStrength getSignalStrength() {
         android.hardware.radio.network.SignalStrength signalStrength =
                 new android.hardware.radio.network.SignalStrength();
+        signalStrength.gsm = new android.hardware.radio.network.GsmSignalStrength();
+        signalStrength.cdma = new android.hardware.radio.network.CdmaSignalStrength();
+        signalStrength.evdo = new android.hardware.radio.network.EvdoSignalStrength();
+        signalStrength.lte = new android.hardware.radio.network.LteSignalStrength();
+        signalStrength.tdscdma = new android.hardware.radio.network.TdscdmaSignalStrength();
+        signalStrength.wcdma = new android.hardware.radio.network.WcdmaSignalStrength();
+        signalStrength.nr = new android.hardware.radio.network.NrSignalStrength();
+        signalStrength.nr.csiCqiReport = new byte[0];
 
         MockModemCell cell = null;
         if (mCsRegState == RegState.REG_HOME

@@ -143,7 +143,7 @@ public class MockModemConfigBase implements MockModemConfigInterface {
     private int mRadioState = MockModemConfigInterface.DEFAULT_RADIO_STATE;
     private byte mNumOfLiveModem = MockModemConfigInterface.DEFAULT_NUM_OF_LIVE_MODEM;
     private PhoneCapability mPhoneCapability = new PhoneCapability();
-    private int[] mEnabledLogicalSlots;
+    private int[] mEnabledLogicalSlots = {};
 
     // ***** Sim config values
     private SimSlotStatus[] mSimSlotStatus;

@@ -183,7 +183,7 @@ public class IRadioModemImpl extends IRadioModem.Stub {
         Log.d(mTag, "getNumOfLiveModems " + on);
 
         // TODO: cache value
-        RadioResponseInfo rsp = mService.makeSolRsp(serial, RadioError.REQUEST_NOT_SUPPORTED);
+        RadioResponseInfo rsp = mService.makeSolRsp(serial, RadioError.NONE);
         try {
             mRadioModemResponse.enableModemResponse(rsp);
         } catch (RemoteException ex) {
