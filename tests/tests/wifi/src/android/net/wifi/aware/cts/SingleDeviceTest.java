@@ -2922,7 +2922,8 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
             return;
         }
         assertThrows(SecurityException.class, () -> {
-            mWifiAwareManager.removePairedDevicePrivileged("packageName", "alias");
+            mWifiAwareManager.removePairedDevicePrivileged("packageName", "alias",
+                    Runnable::run, (r) -> {});
         });
     }
 
@@ -2955,7 +2956,8 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
             return;
         }
         ShellIdentityUtils.invokeWithShellPermissions(() -> {
-            mWifiAwareManager.removePairedDevicePrivileged("android.net.wifi.aware.cts", null);
+            mWifiAwareManager.removePairedDevicePrivileged("android.net.wifi.aware.cts", null,
+                    Runnable::run, (r) -> {});
         });
     }
 
