@@ -305,11 +305,19 @@ public class RollbackManagerTest {
                 Manifest.permission.DELETE_PACKAGES);
 
         Install.single(TestApp.A1).commit();
-        Install.single(TestApp.A2).setEnableRollback().commit();
 
-        // We expect v2 of the app was installed, but rollback has not
-        // been enabled.
-        assertThat(InstallUtils.getInstalledVersion(TestApp.A)).isEqualTo(2);
+        // With strict UID gating, requesting rollback without MANAGE_ROLLBACKS
+        // immediately throws a SecurityException at session creation.
+        try {
+            Install.single(TestApp.A2).setEnableRollback().commit();
+            fail("Expected SecurityException");
+        } catch (SecurityException e) {
+            // Expected
+        }
+
+        // We expect v1 of the app remains installed since the v2 install failed.
+        assertThat(InstallUtils.getInstalledVersion(TestApp.A)).isEqualTo(1);
+
         InstallUtils.adoptShellPermissionIdentity(
                 Manifest.permission.MANAGE_ROLLBACKS,
                 Manifest.permission.INSTALL_PACKAGES,
