@@ -52,7 +52,6 @@ import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
-import android.graphics.Rect;
 import android.util.Pair;
 import android.view.Gravity;
 import android.view.View;
@@ -557,7 +556,8 @@ public final class ImeInsetsVisibilityTest extends EndToEndImeTestBase {
             TestUtils.waitOnMainUntil(secondaryActivity::hasWindowFocus, DEFAULT_TIMEOUT);
             expectImeInvisible(DEFAULT_TIMEOUT);
 
-            final boolean isVerticallySplit = isVerticallySplit(primaryActivity, secondaryActivity);
+            final boolean isStackedVertically =
+                    TestUtils.isStackedVertically(primaryActivity, secondaryActivity);
 
             final EditText primaryEditText = primaryEditTextRef.get();
             final var display = primaryEditText.getContext().getDisplay();
@@ -576,7 +576,7 @@ public final class ImeInsetsVisibilityTest extends EndToEndImeTestBase {
 
                 mInstrumentation.waitForIdleSync();
 
-                if (!isVerticallySplit) {
+                if (!isStackedVertically) {
                     primaryInsetsListener.assertChangeCount(
                             "Insets should become visible once on primary activity", 1);
                 }
@@ -610,7 +610,7 @@ public final class ImeInsetsVisibilityTest extends EndToEndImeTestBase {
 
             mInstrumentation.waitForIdleSync();
 
-            if (!isVerticallySplit) {
+            if (!isStackedVertically) {
                 primaryInsetsListener.assertChangeCount(
                         "Insets should become invisible once on primary activity", 1);
             }
@@ -732,9 +732,4 @@ public final class ImeInsetsVisibilityTest extends EndToEndImeTestBase {
         return imm;
     }
 
-    private static boolean isVerticallySplit(Activity act1, Activity act2) {
-        final Rect r1 = act1.getWindowManager().getCurrentWindowMetrics().getBounds();
-        final Rect r2 = act2.getWindowManager().getCurrentWindowMetrics().getBounds();
-        return r1.left == r2.left && r1.right == r2.right && r1.bottom <= r2.top;
-    }
 }
