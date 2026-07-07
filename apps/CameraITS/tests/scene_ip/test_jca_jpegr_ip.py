@@ -155,7 +155,14 @@ class JcaJpegRImageParityClassTest(its_base_test.ItsBaseTest):
       self._setup_gen2rig()
 
       camera_ids = cam.get_camera_ids()
+      primary_rear_cam = camera_ids.get('primaryRearCameraId')
+      primary_front_cam = camera_ids.get('primaryFrontCameraId')
       logging.debug('Camera ids on device: %s', camera_ids)
+
+      if camera_facing == 'front':
+        camera_properties_utils.skip_unless(self.camera_id == primary_front_cam)
+      if camera_facing == 'rear':
+        camera_properties_utils.skip_unless(self.camera_id == primary_rear_cam)
 
       # Launch ItsTestActivity
       its_device_utils.start_its_test_activity(device_id)
