@@ -37,12 +37,16 @@ import com.android.cts.verifier.TestListAdapter;
 import com.android.cts.verifier.TestResult;
 import com.android.cts.verifier.audio.rts.services.RtsExecutionService;
 
+import java.util.regex.Pattern;
+
 /**
  * Universal UI List panel activity and automated trigger entry point for the Subsystem Test Suite
  * (RTS) platform.
  */
 public class RtsTestActivity extends DialogTestListActivity {
     private static final String TAG = "RtsTestActivity";
+    private static final Pattern CAMEL_CASE_PATTERN =
+            Pattern.compile("(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])");
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
@@ -54,8 +58,8 @@ public class RtsTestActivity extends DialogTestListActivity {
                 @Override
                 public void onReceive(Context context, Intent intent) {
                     if (ACTION_RTS_TEST_FINISHED.equals(intent.getAction())) {
-                        String testName = intent.getStringExtra(EXTRA_TEST_NAME);
-                        Log.i(TAG, "Received test finished broadcast for: " + testName);
+                        String testFqcn = intent.getStringExtra(EXTRA_TEST_NAME);
+                        Log.i(TAG, "Received test finished broadcast for: " + testFqcn);
                         int resultInt =
                                 intent.getIntExtra(
                                         EXTRA_TEST_RESULT, RtsTestResult.TEST_RESULT_UNKNOWN_VALUE);
@@ -67,25 +71,25 @@ public class RtsTestActivity extends DialogTestListActivity {
                         String message = intent.getStringExtra(EXTRA_TEST_MESSAGE);
 
                         if (result == RtsTestResult.TEST_RESULT_PASSED) {
-                            TestResult.setPassedResult(RtsTestActivity.this, testName, message);
+                            TestResult.setPassedResult(RtsTestActivity.this, testFqcn, message);
                         } else if (result == RtsTestResult.TEST_RESULT_FAILED) {
-                            TestResult.setFailedResult(RtsTestActivity.this, testName, message);
+                            TestResult.setFailedResult(RtsTestActivity.this, testFqcn, message);
                         } else if (result == RtsTestResult.TEST_RESULT_SKIPPED) {
                             Log.i(
                                     TAG,
                                     "Test "
-                                            + testName
+                                            + testFqcn
                                             + " was skipped. Marking as PASS. Message: "
                                             + message);
-                            TestResult.setPassedResult(RtsTestActivity.this, testName, message);
+                            TestResult.setPassedResult(RtsTestActivity.this, testFqcn, message);
                         } else if (result == RtsTestResult.TEST_RESULT_UNKNOWN) {
                             Log.i(
                                     TAG,
                                     "Test "
-                                            + testName
+                                            + testFqcn
                                             + " result unknown. Marking as FAILED. Message: "
                                             + message);
-                            TestResult.setFailedResult(RtsTestActivity.this, testName, message);
+                            TestResult.setFailedResult(RtsTestActivity.this, testFqcn, message);
                         }
                     }
                 }
@@ -96,6 +100,7 @@ public class RtsTestActivity extends DialogTestListActivity {
     public static final String ACTION_LIST_TESTS = "com.android.cts.verifier.action.LIST_TESTS";
     public static final String ACTION_RTS_TEST_FINISHED =
             "com.android.cts.verifier.action.RTS_TEST_FINISHED";
+    // TODO(fredjksung): Update EXTRA_TEST_NAME to EXTRA_TEST_FQCN.
     public static final String EXTRA_TEST_NAME = "test_name";
     public static final String EXTRA_PORT = "port";
     public static final String EXTRA_AUDIO_API = "audio_api";
@@ -131,10 +136,10 @@ public class RtsTestActivity extends DialogTestListActivity {
         if (intent != null) {
             String action = intent.getAction();
             if (ACTION_START_RTS_TEST.equals(action)) {
-                String testName = intent.getStringExtra(EXTRA_TEST_NAME);
+                String testFqcn = intent.getStringExtra(EXTRA_TEST_NAME);
 
-                if (testName != null) {
-                    startRtsTestService(testName, intent.getExtras());
+                if (testFqcn != null) {
+                    startRtsTestService(testFqcn, intent.getExtras());
                 } else {
                     Log.w(TAG, "handleIntent: " + EXTRA_TEST_NAME + " is null");
                 }
@@ -178,19 +183,22 @@ public class RtsTestActivity extends DialogTestListActivity {
         unregisterReceiver(mTestFinishedReceiver);
     }
 
+    private String formatToDisplayName(String testFqcn) {
+        String shortName = testFqcn.substring(testFqcn.lastIndexOf('.') + 1);
+        return CAMEL_CASE_PATTERN.matcher(shortName).replaceAll(" ");
+    }
+
     @Override
     protected void setupTests(ArrayTestListAdapter adapter) {
-        String[] testNames =
-                getResources()
-                        .getStringArray(com.android.cts.verifier.audio.rts.R.array.audio_rts_tests);
-        for (String testName : testNames) {
-            adapter.add(new RtsTestListItem(this, testName));
+        String[] testFqcns = RtsTestRegistry.RTS_TESTS;
+        for (String testFqcn : testFqcns) {
+            adapter.add(new RtsTestListItem(this, formatToDisplayName(testFqcn), testFqcn));
         }
     }
 
     private static class RtsTestListItem extends DialogTestListItem {
-        RtsTestListItem(Context context, String testName) {
-            super(context, testName, testName);
+        RtsTestListItem(Context context, String title, String testId) {
+            super(context, title, testId);
         }
     }
 
@@ -199,21 +207,30 @@ public class RtsTestActivity extends DialogTestListActivity {
         // Do nothing when an item is clicked.
     }
 
-    private void startRtsTestService(String testName, Bundle extras) {
-        String className =
-                TestListAdapter.removeTestNameSuffix(TestListActivity.getDisplayMode(), testName);
-
-        Log.i(TAG, "Starting RTS Execution Service for module: " + className + "...");
+    private void startRtsTestService(String testFqcn, Bundle extras) {
+        Log.i(
+                TAG,
+                "Starting RTS Execution Service for module: "
+                        + formatToDisplayName(testFqcn)
+                        + "...");
         Intent intent = new Intent(this, RtsExecutionService.class);
+
         if (extras != null) {
             intent.putExtras(extras);
         }
-        intent.putExtra(EXTRA_TEST_NAME, className);
+
+        intent.putExtra(EXTRA_TEST_NAME, testFqcn);
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(intent);
         } else {
             startService(intent);
         }
-        Toast.makeText(this, "Starting " + className + "...", Toast.LENGTH_SHORT).show();
+
+        Toast.makeText(
+                        this,
+                        "Starting " + formatToDisplayName(testFqcn) + "...",
+                        Toast.LENGTH_SHORT)
+                .show();
     }
 }

@@ -48,7 +48,7 @@ private fun createAbsoluteMouseRegisterCommand(display: Display): UinputRegister
         id = 1,
         name = "Test Absolute Mouse (USB)",
         vid = 0x18d1,
-        pid = 0xabce,
+        pid = VirtualInputDevicePids.ABSOLUTE_MOUSE,
         bus = "usb",
         port = "usb:1",
         configuration = configurationItems,

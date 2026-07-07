@@ -29,6 +29,8 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
+import com.android.compatibility.common.util.ApiTest;
+
 import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
@@ -73,6 +75,28 @@ public class TelephonyServiceManagerTest {
         ServiceRegisterer registerer = mTelephonyServiceManager.getPhoneNumberServiceRegisterer();
         assertNotNull(
                 "getPhoneNumberServiceRegisterer should return a non-null object", registerer);
+
+        final IBinder mockBinder = new Binder();
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    registerer.publishBinderService(mockBinder);
+                });
+
+        IBinder binder = registerer.get();
+        assertNotNull("Retrieved binder should not be null when feature is enabled.", binder);
+    }
+
+    /** Verify getOpportunisticNetworkServiceRegisterer method call. */
+    @Test
+    @ApiTest(apis = "android.os.TelephonyServiceManager#getOpportunisticNetworkServiceRegisterer")
+    @RequiresFlagsEnabled(com.android.telephony.flags.Flags.FLAG_ENABLE_ONS_MAINLINE_API)
+    public void testGetOpportunisticNetworkServiceRegisterer() {
+        ServiceRegisterer registerer =
+                mTelephonyServiceManager.getOpportunisticNetworkServiceRegisterer();
+        assertNotNull(
+                "getOpportunisticNetworkServiceRegisterer should return a non-null object",
+                registerer);
 
         final IBinder mockBinder = new Binder();
         assertThrows(

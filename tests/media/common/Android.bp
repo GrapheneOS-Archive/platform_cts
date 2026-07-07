@@ -22,7 +22,6 @@ android_library {
     static_libs: [
         "aconfig_mediacodec_flags_java_lib",
         "android.media.codec-aconfig-java",
-        "androidx.media3.media3-exoplayer",
         "androidx.media3.media3-inspector",
         "androidx.test.core",
         "apache-commons-math",

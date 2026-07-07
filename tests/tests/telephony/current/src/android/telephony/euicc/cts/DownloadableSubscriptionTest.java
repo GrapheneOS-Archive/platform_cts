@@ -19,6 +19,7 @@ package android.telephony.euicc.cts;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Parcel;
@@ -79,6 +80,16 @@ public class DownloadableSubscriptionTest {
     @Test
     public void testDownloadableSubscriptionBuilder() {
         assertEqualsDefaults(mDownloadableSubscription);
+    }
+
+    @Test
+    public void testBuilderSetters_nullValue_throwsNullPointerException() {
+        DownloadableSubscription.Builder builder = new DownloadableSubscription.Builder();
+        assertThrows(NullPointerException.class, () -> builder.setEncodedActivationCode(null));
+        assertThrows(NullPointerException.class, () -> builder.setConfirmationCode(null));
+        assertThrows(NullPointerException.class, () -> builder.setCarrierName(null));
+        assertThrows(NullPointerException.class, () -> builder.setAccessRules(null));
+        assertThrows(NullPointerException.class, () -> builder.setCarrierIdentifier(null));
     }
 
     @Test

@@ -20,5 +20,4 @@
         (cd AudioRTS; source build/envsetup.sh;).
         \n\n3. Setup the test scene described in the AudioRTS README file.</string>
     <string name="rts_test_progress">Audio RTS test progress will be shown here.\n</string>
-    <string-array name="audio_rts_tests" />
 </resources>

@@ -120,9 +120,9 @@ def _take_captures(
         lighting_control_utils.LIGHT_ON, self.use_gen2
     )
     for i, cap in enumerate(caps):
-      img = image_processing_utils.convert_capture_to_rgb_image(cap)
+      img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
       # Save captured image
-      image_processing_utils.write_image(img, f'{img_name_prefix}{i}.jpg')
+      image_processing_utils.write_uint8_image(img, f'{img_name_prefix}{i}.jpg')
     return caps
 
 

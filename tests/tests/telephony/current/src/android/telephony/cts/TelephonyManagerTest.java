@@ -3363,6 +3363,13 @@ public class TelephonyManagerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(com.android.telephony.flags.Flags.FLAG_ENABLE_ONS_MAINLINE_API)
+    @ApiTest(apis = "android.telephony.TelephonyManager#UPDATE_AVAILABLE_NETWORKS_SIM_PORT_NOT_AVAILABLE")
+    public void testUpdateAvailableNetworksSimPortNotAvailableConstant() {
+        assertEquals(TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SIM_PORT_NOT_AVAILABLE, 11);
+    }
+
+    @Test
     public void testSwitchMultiSimConfig() {
         assumeTrue(
                 "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",

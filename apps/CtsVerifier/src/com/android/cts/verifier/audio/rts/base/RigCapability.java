@@ -16,8 +16,6 @@
 
 package com.android.cts.verifier.audio.rts.base;
 
-public final class RigCapability {
-    private RigCapability() {} // Prevent instantiation
-
-    public static final String USB_HEADSET = "USB_HEADSET";
+public enum RigCapability {
+    USB_HEADSET
 }

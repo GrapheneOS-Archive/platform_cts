@@ -24,6 +24,7 @@ import android.input.InputDeviceUsageType
 import android.input.KeyboardSystemEvent
 import com.android.compatibility.common.util.CddTest
 import com.android.compatibility.common.util.PollingCheck
+import com.android.cts.input.VirtualInputDevicePids
 import com.android.os.AtomsProto.Atom
 import com.android.os.StatsLog.EventMetricData
 import com.android.os.input.InputDeviceUsageReported
@@ -101,7 +102,7 @@ class InputAtomsTest : DeviceTestCase() {
 
         val matchesAtom = Matchers.allOf<InputDeviceUsageReported>(
             member("vendorId", { vendorId }, equalTo(0x18d1)),
-            member("productId", { productId }, equalTo(0xabcd)),
+            member("productId", { productId }, equalTo(VirtualInputDevicePids.TOUCHSCREEN)),
             member("hasVersionId", { hasVersionId() }, equalTo(true)),
             member("deviceBus", { deviceBus }, equalTo(InputDeviceBus.USB)),
             member(
@@ -164,7 +165,7 @@ class InputAtomsTest : DeviceTestCase() {
         val touchpadUsage = getTouchpadUsageAtom()
         assertThat(touchpadUsage, Matchers.allOf<TouchpadUsage>(
             member("vendorId", { vendorId }, equalTo(0x18d1)),
-            member("productId", { productId }, equalTo(0xabcd)),
+            member("productId", { productId }, equalTo(VirtualInputDevicePids.TOUCHPAD)),
             member("deviceBus", { deviceBus }, equalTo(InputDeviceBus.USB)),
             member("fingerCount", { fingerCount }, equalTo(3)),
             member("palmCount", { palmCount }, equalTo(2)),
@@ -286,7 +287,7 @@ class InputAtomsTest : DeviceTestCase() {
             member(
                 "productId",
                 { productId },
-                equalTo(0xabcc)
+                equalTo(VirtualInputDevicePids.KEYBOARD)
             ),
         )
 
@@ -329,7 +330,7 @@ class InputAtomsTest : DeviceTestCase() {
             member(
                 "productId",
                 { productId },
-                equalTo(0xabcc)
+                equalTo(VirtualInputDevicePids.KEYBOARD)
             ),
             member(
                 "keyboardSystemsEvent",

@@ -264,10 +264,14 @@ public class DisplayEngagementModeTests extends WindowContextTestBase {
             final CountDownLatch latch = new CountDownLatch(1);
             final int expectedFlags = WindowManager.ENGAGEMENT_CONTROL_FLAG_SUSTAIN_VISUALS;
             final int expectedTaskId = activity.getTaskId();
+            // Note: activity.getDisplay().getDisplayId() is used instead of display.mId because on
+            // devices without multi-display support (like some WearOS), the activity might silently
+            // fall back to the default display.
+            final int expectedDisplayId = activity.getDisplay().getDisplayId();
 
             final Consumer<WindowManager.EngagementControlRequest> consumer =
                     request -> {
-                        if (request.getDisplayId() == display.mId
+                        if (request.getDisplayId() == expectedDisplayId
                                 && request.getEngagementControlFlags() == expectedFlags
                                 && request.getTaskId() == expectedTaskId) {
                             latch.countDown();

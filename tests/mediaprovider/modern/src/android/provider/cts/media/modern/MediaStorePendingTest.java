@@ -51,6 +51,7 @@ import androidx.test.filters.SdkSuppress;
 
 import com.google.common.base.Objects;
 
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -268,6 +269,13 @@ public class MediaStorePendingTest {
 
     @Test
     public void testDirectories() throws Exception {
+        // In SDK 34+, apps holding MANAGE_MEDIA (System Gallery privilege) bypass path restrictions
+        // in MediaProvider.canSystemGalleryAccessTheFile(). Assume MANAGE_MEDIA is NOT granted
+        // so this test only runs in unprivileged contexts and verifies path enforcement.
+        Assume.assumeTrue(
+                "Test requires MANAGE_MEDIA to not be granted",
+                !MediaStore.canManageMedia(mContext));
+
         final String displayName = "cts" + System.nanoTime();
 
         final Set<String> allowedAudio = new HashSet<>(
@@ -370,6 +378,13 @@ public class MediaStorePendingTest {
 
     @Test
     public void testDirectories_Primary() throws Exception {
+        // In SDK 34+, apps holding MANAGE_MEDIA (System Gallery privilege) bypass path restrictions
+        // in MediaProvider.canSystemGalleryAccessTheFile(). Assume MANAGE_MEDIA is NOT granted
+        // so this test only runs in unprivileged contexts and verifies path enforcement.
+        Assume.assumeTrue(
+                "Test requires MANAGE_MEDIA to not be granted",
+                !MediaStore.canManageMedia(mContext));
+
         final String displayName = "cts" + System.nanoTime();
         final PendingParams params = new PendingParams(mExternalImages, displayName, "image/png");
         params.setPath(Environment.DIRECTORY_DCIM);

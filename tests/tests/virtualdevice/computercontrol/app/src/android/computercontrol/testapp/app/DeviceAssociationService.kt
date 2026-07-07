@@ -14,8 +14,21 @@
  * limitations under the License.
  */
 
-package android.security.cts.Bug_459460815_Helper;
+package android.computercontrol.testapp.app
 
-import android.app.admin.DeviceAdminReceiver;
+import android.app.Service
+import android.content.Intent
+import android.os.IBinder
 
-public class PocAdminReceiver extends DeviceAdminReceiver {}
+class DeviceAssociationService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        sDeviceId = deviceId
+        return START_NOT_STICKY
+    }
+
+    companion object {
+        var sDeviceId: Int? = null
+    }
+}

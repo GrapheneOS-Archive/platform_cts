@@ -77,9 +77,9 @@ def _take_captures(out_surfaces, cam, img_name, ae_mode, strength=0):
     cap = capture_request_utils.take_captures_with_flash_strength(
         cam, out_surfaces, ae_mode, strength)
     logging.debug('Capturing image with flash strength: %s', strength)
-  img = image_processing_utils.convert_capture_to_rgb_image(cap)
+  img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
   # Save captured image
-  image_processing_utils.write_image(img, img_name)
+  image_processing_utils.write_uint8_image(img, img_name)
   return cap
 
 

@@ -59,7 +59,7 @@ const std::string& getTokenSeparator(JNIEnv* env, jclass clazz) {
 
 bool Media3ExtractorNativeImpl::initialize(JNIEnv* env) {
     NOT_NULL_OR_RET_VAL(env, false)
-    jclass clazz = env->FindClass("androidx/media3/exoplayer/MediaExtractorCompat");
+    jclass clazz = env->FindClass("androidx/media3/inspector/MediaExtractorCompat");
     NO_EXCEPTION_OR_RET_VAL(env, false)
     NOT_NULL_OR_RET_VAL(clazz, false)
     jclass clazz_ = env->FindClass("android/mediav2/common/cts/CodecTestBase");

@@ -842,7 +842,8 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
     }
 
     private void setWifiConnectedNetworkScorerAndInitiateConnectToSpecifierOrRestrictedSuggestion(
-            @NonNull ConnectionInitiator connectionInitiator) throws Exception {
+            @NonNull ConnectionInitiator connectionInitiator, boolean enableAutojoin)
+            throws Exception {
         assertThat(sTestNetwork).isNotNull();
         CountDownLatch countDownLatchScorer = new CountDownLatch(1);
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
@@ -878,7 +879,9 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
             sWifiManager.setWifiConnectedNetworkScorer(mExecutor, connectedNetworkScorer);
 
             // Now connect using the provided connection initiator
-            sWifiManager.allowAutojoinGlobal(true);
+            if (enableAutojoin) {
+                sWifiManager.allowAutojoinGlobal(true);
+            }
             networkCallback = connectionInitiator.initiateConnection(sTestNetwork, executorService);
 
             // We should not receive the start
@@ -918,6 +921,11 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
                     }
                 }
             }
+            try {
+                sWifiManager.allowAutojoinGlobal(true);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to re-enable autojoin global", e);
+            }
             uiAutomation.dropShellPermissionIdentity();
         }
     }
@@ -928,27 +936,27 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
      */
     @Test
     public void testSetWifiConnectedNetworkScorerForSpecifierConnection() throws Exception {
-        setWifiConnectedNetworkScorerAndInitiateConnectToSpecifierOrRestrictedSuggestion(
+        ConnectionInitiator initiator =
                 (testNetwork, executorService) -> {
                     // Connect using wifi network specifier.
                     WifiNetworkSpecifier specifier =
                             TestHelper.createSpecifierBuilderWithCredentialFromSavedNetwork(
-                                    testNetwork, true)
+                                            testNetwork, true)
                                     .build();
                     return sTestHelper.testConnectionFlowWithSpecifierWithShellIdentity(
                             testNetwork, specifier, false);
-                }
-        );
+                };
+        setWifiConnectedNetworkScorerAndInitiateConnectToSpecifierOrRestrictedSuggestion(
+                initiator, false /* enableAutojoin */);
     }
 
     private void testSetWifiConnectedNetworkScorerForRestrictedSuggestionConnection(
             Set<Integer> restrictedNetworkCapabilities) throws Exception {
-        setWifiConnectedNetworkScorerAndInitiateConnectToSpecifierOrRestrictedSuggestion(
+        ConnectionInitiator initiator =
                 (testNetwork, executorService) -> {
                     // Connect using wifi network suggestion.
                     WifiNetworkSuggestion.Builder suggestionBuilder =
-                            TestHelper
-                                    .createSuggestionBuilderWithCredentialFromSavedNetwork(
+                            TestHelper.createSuggestionBuilderWithCredentialFromSavedNetwork(
                                     testNetwork);
                     if (restrictedNetworkCapabilities.contains(NET_CAPABILITY_OEM_PAID)) {
                         suggestionBuilder.setOemPaid(true);
@@ -957,10 +965,14 @@ public class ConnectedNetworkScorerTest extends WifiJUnit4TestBase {
                         suggestionBuilder.setOemPrivate(true);
                     }
                     return sTestHelper.testConnectionFlowWithSuggestionWithShellIdentity(
-                            testNetwork, suggestionBuilder.build(), executorService,
-                            restrictedNetworkCapabilities, false/* restrictedNetwork */);
-                }
-        );
+                            testNetwork,
+                            suggestionBuilder.build(),
+                            executorService,
+                            restrictedNetworkCapabilities,
+                            false /* restrictedNetwork */);
+                };
+        setWifiConnectedNetworkScorerAndInitiateConnectToSpecifierOrRestrictedSuggestion(
+                initiator, true /* enableAutojoin */);
     }
 
     /**

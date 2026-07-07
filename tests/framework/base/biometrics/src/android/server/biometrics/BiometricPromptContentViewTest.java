@@ -17,6 +17,7 @@
 package android.server.biometrics;
 
 import static com.android.server.biometrics.nano.BiometricServiceStateProto.STATE_AUTH_IDLE;
+import static com.android.server.biometrics.nano.BiometricServiceStateProto.STATE_SHOWING_DEVICE_CREDENTIAL;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -329,7 +330,15 @@ public class BiometricPromptContentViewTest extends BiometricTestBase {
                     null /*expectedNegativeButtonText*/);
             // Check content view with more options button.
             checkDescriptionViewInContentView(randomContentViewDescription);
-            checkMoreOptionsButton(true /*checkClickEvent*/);
+
+            try {
+                checkMoreOptionsButton(true /*checkClickEvent*/);
+                // TODO: b/531783400 assert that the current state is STATE_AUTH_IDLE
+            } finally {
+                if (getCurrentState().mState == STATE_SHOWING_DEVICE_CREDENTIAL) {
+                    successfullyEnterCredential();
+                }
+            }
         }
     }
 

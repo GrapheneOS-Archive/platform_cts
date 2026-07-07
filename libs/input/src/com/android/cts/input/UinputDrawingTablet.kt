@@ -61,7 +61,7 @@ private fun createDrawingTabletRegisterCommand(display: Display): UinputRegister
         id = 1,
         name = "Test Drawing Tablet (USB)",
         vid = 0x18d1,
-        pid = 0xabcd,
+        pid = VirtualInputDevicePids.DRAWING_TABLET,
         bus = "usb",
         port = "usb:1",
         configuration = configurationItems,

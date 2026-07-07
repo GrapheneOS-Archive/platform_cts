@@ -25,6 +25,7 @@ import static android.telephony.mockmodem.MockSimService.EF_ICCID;
 import android.hardware.radio.RadioError;
 import android.hardware.radio.RadioIndicationType;
 import android.hardware.radio.RadioResponseInfo;
+import android.hardware.radio.sim.AppStatus;
 import android.hardware.radio.sim.CardStatus;
 import android.hardware.radio.sim.Carrier;
 import android.hardware.radio.sim.CarrierInfo;
@@ -105,6 +106,7 @@ public class IRadioSimImpl extends IRadioSim.Stub {
         mMockModemConfigInterface = configInterface;
         mLogicalSlotIndex = instanceId;
         mCardStatus = new CardStatus();
+        mCardStatus.applications = new AppStatus[0];
         mCacheUpdateMutex = new Object();
         mHandler = new IRadioSimHandler();
 

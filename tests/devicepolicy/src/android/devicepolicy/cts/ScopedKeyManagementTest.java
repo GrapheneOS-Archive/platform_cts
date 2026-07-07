@@ -19,6 +19,7 @@ import static android.security.KeyChainManager.KEYPAIR_SCOPE_DEVICE;
 import static android.security.KeyChainManager.KEYPAIR_SCOPE_USER;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
+import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpcOnly;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -28,6 +29,8 @@ import static org.junit.Assume.assumeTrue;
 
 import android.app.admin.RemoteDevicePolicyManager;
 import android.content.Context;
+import android.security.KeyChain;
+import android.security.KeyChainManager;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
@@ -42,9 +45,16 @@ import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 
 import org.junit.ClassRule;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.security.PrivateKey;
+import java.security.cert.X509Certificate;
+import java.util.List;
+
+import javax.security.auth.x500.X500Principal;
 
 /** Test KeyChain operations that accept a user- or device- scope. */
 @RunWith(BedsteadJUnit4.class)
@@ -69,6 +79,17 @@ public final class ScopedKeyManagementTest {
     private AutoRemovableKey createAutoRemovableKey(String algorithm, int scope) throws Exception {
         return new AutoRemovableKey(
                 dpc(sDeviceState), algorithm, uniqueAlias("test", scope), scope);
+    }
+
+    private AutoRemovableKey createAutoRemovableKey(
+            String algorithm, int scope, X500Principal subject) throws Exception {
+        return new AutoRemovableKey(
+                dpc(sDeviceState), algorithm, uniqueAlias("test", scope), scope, subject);
+    }
+
+    private AutoRemovableKey createAutoRemovableKey(
+            String algorithm, int scope, String alias, X500Principal subject) throws Exception {
+        return new AutoRemovableKey(dpc(sDeviceState), algorithm, alias, scope, subject);
     }
 
     @Test
@@ -315,5 +336,318 @@ public final class ScopedKeyManagementTest {
             alias = key.getAlias();
             assertThat(dpm().hasKeyPair(alias, KEYPAIR_SCOPE_USER)).isFalse();
         }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @Ignore("b/503659359")
+    public void getPrivateKey_transparentFallback_returnsDeviceKey() throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE)) {
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            key.getAlias(),
+                            sContext.getPackageName());
+            PrivateKey privateKey = KeyChain.getPrivateKey(sContext, key.getAlias());
+            assertThat(privateKey).isNotNull();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void getPrivateKey_returnsUserKey() throws Exception {
+        // Retrieving user-scoped keys requires the DPC and test app to share the same user profile.
+        assumeTrue(
+                "Retrieving user-scoped keys requires DPC to be in the same user",
+                dpc(sDeviceState).user().equals(TestApis.users().instrumented()));
+
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_USER)) {
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            key.getAlias(),
+                            sContext.getPackageName());
+            PrivateKey privateKey = KeyChain.getPrivateKey(sContext, key.getAlias());
+            assertThat(privateKey).isNotNull();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @Ignore("b/503659359")
+    public void getPrivateKeyWithDeviceScope_returnsDeviceKey() throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE)) {
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            key.getAlias(),
+                            sContext.getPackageName());
+            PrivateKey privateKey =
+                    keyChainManager.getPrivateKey(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
+            assertThat(privateKey).isNotNull();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void getPrivateKeyWithUserScope_returnsUserKey() throws Exception {
+        // Retrieving user-scoped keys requires the DPC and test app to share the same user profile.
+        assumeTrue(
+                "Retrieving user-scoped keys requires DPC to be in the same user",
+                dpc(sDeviceState).user().equals(TestApis.users().instrumented()));
+
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        assertThat(keyChainManager).isNotNull();
+
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_USER)) {
+            PrivateKey privateKey =
+                    keyChainManager.getPrivateKey(key.getAlias(), KEYPAIR_SCOPE_USER);
+            // The test app was not yet granted access to the key.
+            assertThat(privateKey).isNull();
+
+            // Grant the test app access to the key.
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            key.getAlias(),
+                            sContext.getPackageName());
+            privateKey = keyChainManager.getPrivateKey(key.getAlias(), KEYPAIR_SCOPE_USER);
+            assertThat(privateKey).isNotNull();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void getPrivateKeyWithUserScope_onlyDeviceKeyExists_returnsNull() throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        assertThat(keyChainManager).isNotNull();
+
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE)) {
+            PrivateKey privateKey =
+                    keyChainManager.getPrivateKey(key.getAlias(), KEYPAIR_SCOPE_USER);
+            assertThat(privateKey).isNull();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @Ignore("b/503659359")
+    public void getPrivateKeyWithDeviceScope_withoutGrant_returnsNull() throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        assertThat(keyChainManager).isNotNull();
+
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE)) {
+            // Explicitly revoke any automatic grant created during key generation
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .revokeKeyPairFromApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            key.getAlias(),
+                            sContext.getPackageName());
+
+            PrivateKey privateKey =
+                    keyChainManager.getPrivateKey(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
+            assertThat(privateKey).isNull();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @Ignore("b/503659359")
+    public void getCertificateChain_transparentFallback_returnsDeviceKey() throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+
+        X500Principal subject = new X500Principal("CN=device cert");
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE, subject)) {
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            key.getAlias(),
+                            sContext.getPackageName());
+            X509Certificate[] chain = KeyChain.getCertificateChain(sContext, key.getAlias());
+            assertThat(chain).isNotNull();
+            assertThat(chain.length).isGreaterThan(0);
+            assertThat(chain[0].getSubjectX500Principal().getName()).contains("CN=device cert");
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void getCertificateChain_returnsUserKey() throws Exception {
+        assumeTrue(
+                "Retrieving user-scoped keys requires DPC to be in the same user",
+                dpc(sDeviceState).user().equals(TestApis.users().instrumented()));
+
+        X500Principal subject = new X500Principal("CN=user cert");
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_USER, subject)) {
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            key.getAlias(),
+                            sContext.getPackageName());
+            X509Certificate[] chain = KeyChain.getCertificateChain(sContext, key.getAlias());
+            assertThat(chain).isNotNull();
+            assertThat(chain.length).isGreaterThan(0);
+            assertThat(chain[0].getSubjectX500Principal().getName()).contains("CN=user cert");
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void getCertificateChain_bothUserAndDeviceExist_returnsUserCert() throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+        assumeTrue(
+                "Retrieving user-scoped keys requires DPC to be in the same user",
+                dpc(sDeviceState).user().equals(TestApis.users().instrumented()));
+
+        String alias = uniqueAlias("both-cert", KEYPAIR_SCOPE_USER);
+        X500Principal userSubject = new X500Principal("CN=user cert");
+        X500Principal deviceSubject = new X500Principal("CN=device cert");
+
+        try (AutoRemovableKey userKey =
+                        createAutoRemovableKey(RSA, KEYPAIR_SCOPE_USER, alias, userSubject);
+                AutoRemovableKey deviceKey =
+                        createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE, alias, deviceSubject)) {
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            alias,
+                            sContext.getPackageName());
+
+            X509Certificate[] chain = KeyChain.getCertificateChain(sContext, alias);
+            assertThat(chain).isNotNull();
+            assertThat(chain.length).isGreaterThan(0);
+            assertThat(chain[0].getSubjectX500Principal().getName()).contains("CN=user cert");
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @Ignore("b/503659359")
+    public void getCertificateChainWithDeviceScope_returnsDeviceKey() throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        assertThat(keyChainManager).isNotNull();
+
+        X500Principal subject = new X500Principal("CN=device cert");
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE, subject)) {
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            key.getAlias(),
+                            sContext.getPackageName());
+            List<X509Certificate> chain =
+                    keyChainManager.getCertificateChain(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
+            assertThat(chain).isNotNull();
+            assertThat(chain).isNotEmpty();
+            assertThat(chain.get(0).getSubjectX500Principal().getName()).contains("CN=device cert");
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void getCertificateChainWithUserScope_returnsUserKey() throws Exception {
+        // Retrieving user-scoped keys requires the DPC and test app to share the same user profile.
+        assumeTrue(
+                "Retrieving user-scoped keys requires DPC to be in the same user",
+                dpc(sDeviceState).user().equals(TestApis.users().instrumented()));
+
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        assertThat(keyChainManager).isNotNull();
+
+        X500Principal subject = new X500Principal("CN=user cert");
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_USER, subject)) {
+            List<X509Certificate> chain =
+                    keyChainManager.getCertificateChain(key.getAlias(), KEYPAIR_SCOPE_USER);
+            // The test app was not yet granted access to the key.
+            assertThat(chain).isEmpty();
+
+            // Grant the test app access to the key.
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToApp(
+                            dpcOnly(sDeviceState).componentName(),
+                            key.getAlias(),
+                            sContext.getPackageName());
+            chain = keyChainManager.getCertificateChain(key.getAlias(), KEYPAIR_SCOPE_USER);
+            assertThat(chain).isNotNull();
+            assertThat(chain).isNotEmpty();
+            assertThat(chain.get(0).getSubjectX500Principal().getName()).contains("CN=user cert");
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void getCertificateChainWithUserScope_onlyDeviceKeyExists_returnsEmptyList()
+            throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        assertThat(keyChainManager).isNotNull();
+
+        X500Principal subject = new X500Principal("CN=device cert");
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE, subject)) {
+            List<X509Certificate> chain =
+                    keyChainManager.getCertificateChain(key.getAlias(), KEYPAIR_SCOPE_USER);
+            assertThat(chain).isEmpty();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void getCertificateChain_invalidScope_throwsException() throws Exception {
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        assertThat(keyChainManager).isNotNull();
+
+        String alias = "scope-err-" + System.currentTimeMillis();
+        int invalidScope = 9999;
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> keyChainManager.getCertificateChain(alias, invalidScope));
     }
 }

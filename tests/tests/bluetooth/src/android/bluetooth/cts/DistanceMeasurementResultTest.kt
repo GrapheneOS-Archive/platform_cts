@@ -27,11 +27,9 @@ import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.os.Build
 import android.os.Parcel
 import android.os.SystemClock
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.bluetooth.flags.Flags
 import com.android.compatibility.common.util.ApiLevelUtil
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
@@ -178,7 +176,6 @@ class DistanceMeasurementResultTest {
 
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
     fun setGetRemoteTxPower() {
         val remoteTxPowerDbm = -10
         val result =
@@ -190,7 +187,6 @@ class DistanceMeasurementResultTest {
 
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
     fun setGetRssiDbm() {
         val rssiDbm = -20
         val result = DistanceMeasurementResult.Builder(121.0, 120.0).setRssiDbm(rssiDbm).build()
@@ -244,7 +240,6 @@ class DistanceMeasurementResultTest {
 
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_INCLUDE_POWER_AND_RSSI_IN_DISTANCE_MEASUREMENT_RESULT)
     fun readWriteParcelForCsMeasurementTxPowerDbmAndReflectorRssiDbm() {
         val remoteTxPowerDbm = -10
         val reflectorRssiDbm = -20
