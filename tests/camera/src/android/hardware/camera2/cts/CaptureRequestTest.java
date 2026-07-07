@@ -666,7 +666,6 @@ public class CaptureRequestTest extends Camera2SurfaceViewTestCase {
      * Test CCT color correction mode and color temperature, color tint controls
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_COLOR_TEMPERATURE)
     public void testCctColorCorrectionControl() throws Exception {
         for (String id : getCameraIdsUnderTest()) {
             try {
