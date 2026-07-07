@@ -25,14 +25,10 @@ import static org.junit.Assert.assertTrue;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Message;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Base64;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.webkit.ConsoleMessage;
-import android.webkit.Flags;
 import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
 import android.webkit.ValueCallback;
@@ -66,12 +62,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 @MediumTest
 @RunWith(AndroidJUnit4.class)
 public class WebChromeClientTest extends SharedWebViewTest {
-    @Rule
-    // Passing null because this code is reused in the SDK sandbox test, where it's run as an SDK
-    // instead of using instrumentation and so cannot get a UiAutomation.
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule(null);
-
     private static final String JAVASCRIPT_UNLOAD = "javascript unload";
     private static final String LISTENER_ADDED = "listener added";
     private static final String TOUCH_RECEIVED = "touch received";
@@ -377,9 +367,7 @@ public class WebChromeClientTest extends SharedWebViewTest {
         FileChooserParams params = webChromeClient.waitForOnShowFileChooser();
         assertNotNull(params);
         assertEquals(params.getMode(), FileChooserParams.MODE_OPEN);
-        if (Flags.fileSystemAccess()) {
-            assertEquals(params.getPermissionMode(), FileChooserParams.PERMISSION_MODE_READ);
-        }
+        assertEquals(params.getPermissionMode(), FileChooserParams.PERMISSION_MODE_READ);
     }
 
     @Test
@@ -403,13 +391,10 @@ public class WebChromeClientTest extends SharedWebViewTest {
         FileChooserParams params = webChromeClient.waitForOnShowFileChooser();
         assertNotNull(params);
         assertEquals(params.getMode(), FileChooserParams.MODE_OPEN_MULTIPLE);
-        if (Flags.fileSystemAccess()) {
-            assertEquals(params.getPermissionMode(), FileChooserParams.PERMISSION_MODE_READ);
-        }
+        assertEquals(params.getPermissionMode(), FileChooserParams.PERMISSION_MODE_READ);
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_FILE_SYSTEM_ACCESS)
     public void testOnShowFileChooserOpenReadWrite() {
         final WebSettings settings = mOnUiThread.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -437,7 +422,6 @@ public class WebChromeClientTest extends SharedWebViewTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_FILE_SYSTEM_ACCESS)
     public void testOnShowFileChooserDirectory() {
         final WebSettings settings = mOnUiThread.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -465,7 +449,6 @@ public class WebChromeClientTest extends SharedWebViewTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_FILE_SYSTEM_ACCESS)
     public void testOnShowFileChooserSave() {
         final WebSettings settings = mOnUiThread.getSettings();
         settings.setJavaScriptEnabled(true);
