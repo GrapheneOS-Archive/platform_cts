@@ -1690,6 +1690,7 @@ public class ImageDecoderTest {
                 new ImageDecoder.OnHeaderDecodedListener() {
                     public void onHeaderDecoded(ImageDecoder decoder, ImageDecoder.ImageInfo info,
                                                 ImageDecoder.Source source) {
+                        decoder.setMemorySizePolicy(ImageDecoder.MEMORY_POLICY_DEFAULT);
                         // compressed size 426765B, uncompressed size 921600B
                         long allocationLimit = 700000;
                         decoder.setAllocationLimit(allocationLimit);
@@ -1697,11 +1698,8 @@ public class ImageDecoderTest {
                     }
                 };
 
-        ImageDecoder.Source source =
-                    ImageDecoder.createSource(getResources(), R.drawable.png_test);
-
         IOException thrown = assertThrows(IOException.class,
-                () -> ImageDecoder.decodeBitmap(source, listener)
+                () -> decodeUnscaledBitmap(R.drawable.png_test, listener)
         );
 
         //"exceeds allocation limit" only happens with the output bitmap allocation
@@ -1727,21 +1725,20 @@ public class ImageDecoderTest {
                 new ImageDecoder.OnHeaderDecodedListener() {
                     public void onHeaderDecoded(ImageDecoder decoder, ImageDecoder.ImageInfo info,
                                                 ImageDecoder.Source source) {
+                        decoder.setMemorySizePolicy(ImageDecoder.MEMORY_POLICY_DEFAULT);
                         decoder.setAllocationLimit(allocationLimit);
                         assertEquals(allocationLimit, decoder.getAllocationLimit());
                     }
                 };
 
-        ImageDecoder.Source source =
-                    ImageDecoder.createSource(getResources(), R.drawable.png_test);
-
-        ImageDecoder.decodeBitmap(source, listener);
+        decodeUnscaledBitmap(R.drawable.png_test, listener);
 
         /* ---- same limit but with crop, we should fail due to extra tmp allocation ---- */
         ImageDecoder.OnHeaderDecodedListener listenerCrop =
                 new ImageDecoder.OnHeaderDecodedListener() {
                     public void onHeaderDecoded(ImageDecoder decoder, ImageDecoder.ImageInfo info,
                                                 ImageDecoder.Source source) {
+                        decoder.setMemorySizePolicy(ImageDecoder.MEMORY_POLICY_DEFAULT);
                         decoder.setAllocationLimit(allocationLimit);
                         assertEquals(allocationLimit, decoder.getAllocationLimit());
 
@@ -1754,7 +1751,7 @@ public class ImageDecoderTest {
                 };
 
         IOException thrown = assertThrows(IOException.class,
-                () -> ImageDecoder.decodeBitmap(source, listenerCrop)
+                () -> decodeUnscaledBitmap(R.drawable.png_test, listenerCrop)
         );
 
         assertThat(thrown).hasMessageThat().contains("getPixels failed with error out of memory");
@@ -1769,6 +1766,7 @@ public class ImageDecoderTest {
                 new ImageDecoder.OnHeaderDecodedListener() {
                     public void onHeaderDecoded(ImageDecoder decoder, ImageDecoder.ImageInfo info,
                                                 ImageDecoder.Source source) {
+                        decoder.setMemorySizePolicy(ImageDecoder.MEMORY_POLICY_DEFAULT);
                         // allocation for output bitmap exactly 4915200, any future allocations by
                         // codec will push us over limit
                         long allocationLimit = 4915200;
@@ -1777,11 +1775,8 @@ public class ImageDecoderTest {
                     }
                 };
 
-        ImageDecoder.Source source =
-                    ImageDecoder.createSource(getResources(), R.drawable.baseline_jpeg);
-
         IOException thrown = assertThrows(IOException.class,
-                () -> ImageDecoder.decodeBitmap(source, listener)
+                () -> decodeUnscaledBitmap(R.drawable.baseline_jpeg, listener)
         );
 
         // for this decode, we do not use scaling so there are only two places for limit enforcement
