@@ -18,6 +18,7 @@
     <target_preparer class="AndroidFilePullerDecorator">
         <option name="file_path_on_device" value="/sys/fs/selinux/policy,/proc/config.gz"/>
         <option name="pulled_file_dir" value="vintf-files/sepolicy,vintf-files/proc_config.gz"/>
+        <option name="ignore_removing_files_error" value="true"/>
         <option name="property" key="ro.treble.enabled" value="true"/>
     </target_preparer>
 
