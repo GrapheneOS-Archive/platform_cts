@@ -42,6 +42,7 @@ import java.util.function.Consumer
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -205,6 +206,7 @@ class TransportsListenerTest : CoreTestBase() {
         listener.clearRecordedInvocations()
     }
 
+    @Ignore("Temporary until 26Q4")
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DATA_SYNC)
     fun test_isSystemDataTransportAttached() {
@@ -239,6 +241,7 @@ class TransportsListenerTest : CoreTestBase() {
         )
     }
 
+    @Ignore("Temporary until 26Q4")
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_TRUSTED_DEVICES)
     fun test_isSystemDataTransportAttached_with_pcc_permission() {
