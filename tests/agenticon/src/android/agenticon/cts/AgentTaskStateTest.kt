@@ -73,13 +73,13 @@ class AgentTaskStateTest {
     ]
     )
     fun testBuilder_validArgs_succeeds() {
-        val builder = AgentTaskState.Builder(icon, contentDescription, activityPendingIntent)
+        val builder = AgentTaskState.Builder(icon, contentDescription)
         val state = builder.build()
 
         assertThat(state).isNotNull()
         assertThat(state.icon).isEqualTo(icon)
         assertThat(state.contentDescription).isEqualTo(contentDescription)
-        assertThat(state.clickAction).isEqualTo(activityPendingIntent)
+        assertThat(state.clickAction).isNull()
         assertThat(state.shouldInterruptPreviousAnimation()).isFalse()
     }
 
@@ -91,13 +91,10 @@ class AgentTaskStateTest {
     )
     fun testBuilder_nullArgs_throwsNPE() {
         assertThrows(NullPointerException::class.java) {
-            AgentTaskState.Builder(nullValue(), contentDescription, activityPendingIntent)
+            AgentTaskState.Builder(nullValue(), contentDescription)
         }
         assertThrows(NullPointerException::class.java) {
-            AgentTaskState.Builder(icon, nullValue(), activityPendingIntent)
-        }
-        assertThrows(NullPointerException::class.java) {
-            AgentTaskState.Builder(icon, contentDescription, nullValue())
+            AgentTaskState.Builder(icon, nullValue())
         }
     }
 
@@ -113,22 +110,16 @@ class AgentTaskStateTest {
         val newIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_add)
         val newDescription = "new description"
         val newIntent = Intent("new_action")
-        val newPendingIntent = PendingIntent.getActivity(
-            context,
-            1,
-            newIntent,
-            PendingIntent.FLAG_IMMUTABLE
-        )
 
-        val state = AgentTaskState.Builder(icon, contentDescription, activityPendingIntent)
+        val state = AgentTaskState.Builder(icon, contentDescription)
+            .setClickAction(activityPendingIntent)
             .setIconAndContentDescription(newIcon, newDescription)
-            .setClickAction(newPendingIntent)
             .setShouldInterruptPreviousAnimation(true)
             .build()
 
         assertThat(state.icon).isEqualTo(newIcon)
         assertThat(state.contentDescription).isEqualTo(newDescription)
-        assertThat(state.clickAction).isEqualTo(newPendingIntent)
+        assertThat(state.clickAction).isEqualTo(activityPendingIntent)
         assertThat(state.shouldInterruptPreviousAnimation()).isTrue()
     }
 
@@ -140,7 +131,8 @@ class AgentTaskStateTest {
     )
     fun testBuilder_copyConstructor_works() {
         val originalBuilder = AgentTaskState
-            .Builder(icon, contentDescription, activityPendingIntent)
+            .Builder(icon, contentDescription)
+            .setClickAction(activityPendingIntent)
             .setShouldInterruptPreviousAnimation(true)
 
         val copiedBuilder = AgentTaskState.Builder(originalBuilder)
@@ -161,7 +153,8 @@ class AgentTaskStateTest {
     ]
     )
     fun testParcelable_works() {
-        val state = AgentTaskState.Builder(icon, contentDescription, activityPendingIntent)
+        val state = AgentTaskState.Builder(icon, contentDescription)
+            .setClickAction(activityPendingIntent)
             .setShouldInterruptPreviousAnimation(true)
             .build()
 
@@ -186,23 +179,11 @@ class AgentTaskStateTest {
     @Test
     @ApiTest(
         apis = [
-        "android.agenticon.AgentTaskState.Builder#Builder"
-    ]
-    )
-    fun testBuilder_invalidBroadcastPendingIntent_throwsException() {
-        assertThrows(IllegalArgumentException::class.java) {
-            AgentTaskState.Builder(icon, contentDescription, broadcastPendingIntent)
-        }
-    }
-
-    @Test
-    @ApiTest(
-        apis = [
         "android.agenticon.AgentTaskState.Builder#setClickAction"
     ]
     )
     fun testBuilder_setClickAction_invalidBroadcast_throwsException() {
-        val builder = AgentTaskState.Builder(icon, contentDescription, activityPendingIntent)
+        val builder = AgentTaskState.Builder(icon, contentDescription)
         assertThrows(IllegalArgumentException::class.java) {
             builder.setClickAction(broadcastPendingIntent)
         }
