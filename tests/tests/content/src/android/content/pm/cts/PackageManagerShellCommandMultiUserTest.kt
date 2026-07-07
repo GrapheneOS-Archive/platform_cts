@@ -57,6 +57,7 @@ import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
+import com.android.bedstead.multiuser.annotations.EnsureCanAddSecondaryUser;
 import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser
 import com.android.bedstead.multiuser.secondaryUser
 import com.android.bedstead.nene.TestApis
@@ -923,7 +924,7 @@ class PackageManagerShellCommandMultiUserTest {
         android.content.pm.Flags.FLAG_RETURN_ONLY_SYSTEM_APPS_INSTALLED_IN_USER
     )
     fun testDeleteSystemAppMultiuserWithRoot_legacySystemAppHandling() {
-        assumeTrue(ShellCommandUtils.isRootAvailable())
+        assertShellCommandRootPermission()
 
         val ctsShimPackageInfo = getPackageInfo(
             context.packageManager,
@@ -1022,7 +1023,7 @@ class PackageManagerShellCommandMultiUserTest {
         android.content.pm.Flags.FLAG_RETURN_ONLY_SYSTEM_APPS_INSTALLED_IN_USER
     )
     fun testDeleteSystemAppMultiuserWithRoot_systemAppOnlyReturnedIfInstalledForUser() {
-        assumeTrue(ShellCommandUtils.isRootAvailable())
+        assertShellCommandRootPermission()
 
         val ctsShimPackageInfo = getPackageInfo(
             context.packageManager,
@@ -1554,87 +1555,91 @@ class PackageManagerShellCommandMultiUserTest {
     @RequiresFlagsEnabled(
         android.content.pm.Flags.FLAG_RETURN_ONLY_SYSTEM_APPS_INSTALLED_IN_USER
     )
+    @EnsureCanAddSecondaryUser
     fun testSystemAppNotReturnedIfNotInstalledForUser() {
-        // TODO(b/525259424): Remove after bug is fixed.
-        assumeFalse(UserManager.isHeadlessSystemUserMode())
-        assumeTrue(ShellCommandUtils.isRootAvailable())
-        // Ensure the test package is installed for the secondary user so it can query
-        installExistingPackageAsUser(context.packageName, secondaryUser)
-
-        val testApp = CTS_SHIM_PACKAGE_NAME
-
-        // Context for first user (which is the current running user context, usually primary)
-        val pmUser1 = context.packageManager
-
-        // Context for second user (secondaryUser)
-        val userContext = context.createContextAsUser(secondaryUser.userHandle(), 0)
-        val pmUser2 = userContext.packageManager
-
-        // Assert that both users initially have the package in MATCH_UNINSTALLED_PACKAGES
-        runWithShellPermissionIdentity(
-            uiAutomation,
-            {
-                 // getInstalledPackages and getInstalledApplications after uninstall
-                val packageInfos1After = pmUser1.getInstalledPackages(
-                    PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val appInfos1After = pmUser1.getInstalledApplications(
-                    ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val packageInfos2After = pmUser2.getInstalledPackages(
-                    PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val appInfos2After = pmUser2.getInstalledApplications(
-                    ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                assertBothUsersHavePackageInstalled(
-                    packageInfos1After,
-                    appInfos1After,
-                    packageInfos2After,
-                    appInfos2After,
-                    testApp,
-                    primaryUser,
-                    secondaryUser,
-                )
-
-                // getPackageInfo and getApplicationInfo after uninstall
-                val packageInfo1After = getPackageInfo(
-                    pmUser1,
-                    testApp,
-                    PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val appInfo1After = getApplicationInfo(
-                    pmUser1,
-                    testApp,
-                    ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val packageInfo2After = getPackageInfo(
-                    pmUser2,
-                    testApp,
-                    PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val appInfo2After = getApplicationInfo(
-                    pmUser2,
-                    testApp,
-                    ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                assertBothUsersHavePackageInstalled(
-                    packageInfo1After,
-                    appInfo1After,
-                    packageInfo2After,
-                    appInfo2After,
-                    testApp,
-                    primaryUser,
-                    secondaryUser,
-                )
-            },
-            Manifest.permission.INTERACT_ACROSS_USERS,
-            Manifest.permission.INTERACT_ACROSS_USERS_FULL
-        )
-
+        assertShellCommandRootPermission()
+        // Create two new users. See b/525259424
+        val user1 = TestApis.users().createUser().createAndStart()
+        val user2 = TestApis.users().createUser().createAndStart()
         try {
-            // Uninstall the package for the 2nd user (secondaryUser) using root permission
-            ShellCommand.builderForUser(secondaryUser, "pm uninstall")
+            // Ensure the test package is installed in both users
+            installExistingPackageAsUser(context.packageName, user1)
+            installExistingPackageAsUser(context.packageName, user2)
+
+            val testApp = CTS_SHIM_PACKAGE_NAME
+
+            // Context and PackageManager for first test user
+            val user1Context = context.createContextAsUser(user1.userHandle(), 0)
+            val pmUser1 = user1Context.packageManager
+
+            // Context and PackageManager for second test user
+            val user2Context = context.createContextAsUser(user2.userHandle(), 0)
+            val pmUser2 = user2Context.packageManager
+
+            // Assert that both users initially have the package in MATCH_UNINSTALLED_PACKAGES
+            runWithShellPermissionIdentity(
+                uiAutomation,
+                {
+                    // getInstalledPackages and getInstalledApplications before uninstall
+                    val packageInfos1Before = pmUser1.getInstalledPackages(
+                        PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val appInfos1Before = pmUser1.getInstalledApplications(
+                        ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val packageInfos2Before = pmUser2.getInstalledPackages(
+                        PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val appInfos2Before = pmUser2.getInstalledApplications(
+                        ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    assertBothUsersHavePackageInstalled(
+                        packageInfos1Before,
+                        appInfos1Before,
+                        packageInfos2Before,
+                        appInfos2Before,
+                        testApp,
+                        user1,
+                        user2,
+                    )
+
+                    // getPackageInfo and getApplicationInfo before uninstall
+                    val packageInfo1Before = getPackageInfo(
+                        pmUser1,
+                        testApp,
+                        PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val appInfo1Before = getApplicationInfo(
+                        pmUser1,
+                        testApp,
+                        ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val packageInfo2Before = getPackageInfo(
+                        pmUser2,
+                        testApp,
+                        PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val appInfo2Before = getApplicationInfo(
+                        pmUser2,
+                        testApp,
+                        ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    assertBothUsersHavePackageInstalled(
+                        packageInfo1Before,
+                        appInfo1Before,
+                        packageInfo2Before,
+                        appInfo2Before,
+                        testApp,
+                        user1,
+                        user2,
+                    )
+                },
+                Manifest.permission.INTERACT_ACROSS_USERS,
+                Manifest.permission.INTERACT_ACROSS_USERS_FULL
+            )
+
+            // Uninstall the package for the user2 using root permission
+            ShellCommand.builderForUser(user2, "pm uninstall")
                 .asRoot(true)
                 .addOperand(testApp)
                 .execute()
@@ -1653,7 +1658,7 @@ class PackageManagerShellCommandMultiUserTest {
                     expect
                         .withMessage(
                             "getInstalledPackages(userId=%s) contains %s",
-                            primaryUser.id(),
+                            user1.id(),
                             testApp
                         )
                         .that(pkgFoundUser1After).isTrue()
@@ -1665,7 +1670,7 @@ class PackageManagerShellCommandMultiUserTest {
                     expect
                         .withMessage(
                             "getInstalledApplications(userId=%s) contains %s",
-                            primaryUser.id(),
+                            user1.id(),
                             testApp
                         )
                         .that(appFoundUser1After).isTrue()
@@ -1679,7 +1684,7 @@ class PackageManagerShellCommandMultiUserTest {
                     expect
                         .withMessage(
                             "getInstalledPackages(userId=%s) contains %s",
-                            secondaryUser.id(),
+                            user2.id(),
                             testApp
                         )
                         .that(pkgFoundUser2After).isFalse()
@@ -1691,7 +1696,7 @@ class PackageManagerShellCommandMultiUserTest {
                     expect
                         .withMessage(
                             "getInstalledApplications(userId=%s) contains %s",
-                            secondaryUser.id(),
+                            user2.id(),
                             testApp
                         )
                         .that(appFoundUser2After).isFalse()
@@ -1705,7 +1710,7 @@ class PackageManagerShellCommandMultiUserTest {
                     expect
                         .withMessage(
                             "getPackageInfo(userId=%s, packageName=%s)",
-                            primaryUser.id(),
+                            user1.id(),
                             testApp
                         )
                         .that(packageInfoUser1After).isNotNull()
@@ -1718,7 +1723,7 @@ class PackageManagerShellCommandMultiUserTest {
                     expect
                         .withMessage(
                             "getApplicationInfo(userId=%s, packageName=%s)",
-                            primaryUser.id(),
+                            user1.id(),
                             testApp
                         )
                         .that(appInfoUser1After).isNotNull()
@@ -1740,8 +1745,8 @@ class PackageManagerShellCommandMultiUserTest {
                 Manifest.permission.INTERACT_ACROSS_USERS_FULL
             )
         } finally {
-            // Restore the package for the 2nd user
-            installExistingPackageAsUser(testApp, secondaryUser)
+            removeUser(user1)
+            removeUser(user2)
         }
     }
 
@@ -1749,85 +1754,91 @@ class PackageManagerShellCommandMultiUserTest {
     @RequiresFlagsDisabled(
         android.content.pm.Flags.FLAG_RETURN_ONLY_SYSTEM_APPS_INSTALLED_IN_USER
     )
+    @EnsureCanAddSecondaryUser
     fun testSystemAppReturnedEvenIfNotInstalledForUser() {
-        assumeTrue(ShellCommandUtils.isRootAvailable())
-        // Ensure the test package is installed for the secondary user so it can query
-        installExistingPackageAsUser(context.packageName, secondaryUser)
-
-        val testApp = CTS_SHIM_PACKAGE_NAME
-
-        // Context for first user
-        val pmUser1 = context.packageManager
-
-        // Context for second user
-        val userContext = context.createContextAsUser(secondaryUser.userHandle(), 0)
-        val pmUser2 = userContext.packageManager
-
-        // Assert that both users initially have the package in MATCH_UNINSTALLED_PACKAGES
-        runWithShellPermissionIdentity(
-            uiAutomation,
-            {
-                 // getInstalledPackages and getInstalledApplications after uninstall
-                val packageInfos1After = pmUser1.getInstalledPackages(
-                    PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val appInfos1After = pmUser1.getInstalledApplications(
-                    ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val packageInfos2After = pmUser2.getInstalledPackages(
-                    PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val appInfos2After = pmUser2.getInstalledApplications(
-                    ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                assertBothUsersHavePackageInstalled(
-                    packageInfos1After,
-                    appInfos1After,
-                    packageInfos2After,
-                    appInfos2After,
-                    testApp,
-                    primaryUser,
-                    secondaryUser,
-                )
-
-                // getPackageInfo and getApplicationInfo after uninstall
-                val packageInfo1After = getPackageInfo(
-                    pmUser1,
-                    testApp,
-                    PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val appInfo1After = getApplicationInfo(
-                    pmUser1,
-                    testApp,
-                    ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val packageInfo2After = getPackageInfo(
-                    pmUser2,
-                    testApp,
-                    PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                val appInfo2After = getApplicationInfo(
-                    pmUser2,
-                    testApp,
-                    ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
-                )
-                assertBothUsersHavePackageInstalled(
-                    packageInfo1After,
-                    appInfo1After,
-                    packageInfo2After,
-                    appInfo2After,
-                    testApp,
-                    primaryUser,
-                    secondaryUser,
-                )
-            },
-            Manifest.permission.INTERACT_ACROSS_USERS,
-            Manifest.permission.INTERACT_ACROSS_USERS_FULL
-        )
-
+        assertShellCommandRootPermission()
+        // Create two new users. See b/525259424
+        val user1 = TestApis.users().createUser().createAndStart()
+        val user2 = TestApis.users().createUser().createAndStart()
         try {
-            // Uninstall the package for the 2nd user using root permission
-            ShellCommand.builderForUser(secondaryUser, "pm uninstall")
+            // Ensure the test package is installed in both users
+            installExistingPackageAsUser(context.packageName, user1)
+            installExistingPackageAsUser(context.packageName, user2)
+
+            val testApp = CTS_SHIM_PACKAGE_NAME
+
+            // Context and PackageManager for first test user
+            val user1Context = context.createContextAsUser(user1.userHandle(), 0)
+            val pmUser1 = user1Context.packageManager
+
+            // Context and PackageManager for second test user
+            val user2Context = context.createContextAsUser(user2.userHandle(), 0)
+            val pmUser2 = user2Context.packageManager
+
+            // Assert that both users initially have the package in MATCH_UNINSTALLED_PACKAGES
+            runWithShellPermissionIdentity(
+                uiAutomation,
+                {
+                    // getInstalledPackages and getInstalledApplications before uninstall
+                    val packageInfos1Before = pmUser1.getInstalledPackages(
+                        PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val appInfos1Before = pmUser1.getInstalledApplications(
+                        ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val packageInfos2Before = pmUser2.getInstalledPackages(
+                        PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val appInfos2Before = pmUser2.getInstalledApplications(
+                        ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    assertBothUsersHavePackageInstalled(
+                        packageInfos1Before,
+                        appInfos1Before,
+                        packageInfos2Before,
+                        appInfos2Before,
+                        testApp,
+                        user1,
+                        user2,
+                    )
+
+                    // getPackageInfo and getApplicationInfo before uninstall
+                    val packageInfo1Before = getPackageInfo(
+                        pmUser1,
+                        testApp,
+                        PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val appInfo1Before = getApplicationInfo(
+                        pmUser1,
+                        testApp,
+                        ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val packageInfo2Before = getPackageInfo(
+                        pmUser2,
+                        testApp,
+                        PackageInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    val appInfo2Before = getApplicationInfo(
+                        pmUser2,
+                        testApp,
+                        ApplicationInfoFlags.of(MATCH_UNINSTALLED_PACKAGES.toLong())
+                    )
+                    assertBothUsersHavePackageInstalled(
+                        packageInfo1Before,
+                        appInfo1Before,
+                        packageInfo2Before,
+                        appInfo2Before,
+                        testApp,
+                        user1,
+                        user2,
+                    )
+                },
+                Manifest.permission.INTERACT_ACROSS_USERS,
+                Manifest.permission.INTERACT_ACROSS_USERS_FULL
+            )
+
+            // Uninstall the package for the user2 using root permission
+            ShellCommand.builderForUser(user2, "pm uninstall")
                 .asRoot(true)
                 .addOperand(testApp)
                 .execute()
@@ -1855,8 +1866,8 @@ class PackageManagerShellCommandMultiUserTest {
                     packageInfos2After,
                     appInfos2After,
                     testApp,
-                    primaryUser,
-                    secondaryUser,
+                    user1,
+                    user2,
                 )
 
                 // getPackageInfo and getApplicationInfo after uninstall
@@ -1886,67 +1897,81 @@ class PackageManagerShellCommandMultiUserTest {
                     packageInfo2After,
                     appInfo2After,
                     testApp,
-                    primaryUser,
-                    secondaryUser,
+                    user1,
+                    user2,
                 )
             },
             Manifest.permission.INTERACT_ACROSS_USERS,
             Manifest.permission.INTERACT_ACROSS_USERS_FULL
         )
         } finally {
-            // Restore the package for the 2nd user
-            installExistingPackageAsUser(testApp, secondaryUser)
+            // Remove the created users
+            removeUser(user1)
+            removeUser(user2)
+        }
+    }
+
+    private fun assertShellCommandRootPermission() {
+        assumeTrue("Root is required to uninstall system apps",
+            ShellCommandUtils.isRootAvailable())
+    }
+
+    private fun removeUser(user: UserReference) {
+        try {
+            getUserManager().removeUser(user.userHandle())
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to remove user: ${e.message}")
         }
     }
 
     private fun assertBothUsersHavePackageInstalled(
-        packageInfos1After: List<PackageInfo>,
-        appInfos1After: List<ApplicationInfo>,
-        packageInfos2After: List<PackageInfo>,
-        appInfos2After: List<ApplicationInfo>,
+        packageInfos1: List<PackageInfo>,
+        appInfos1: List<ApplicationInfo>,
+        packageInfos2: List<PackageInfo>,
+        appInfos2: List<ApplicationInfo>,
         testApp: String,
         user1: UserReference,
         user2: UserReference
     ) {
-        val pkgFound1After = packageInfos1After.any { testApp == it.packageName }
+        val pkgFound1 = packageInfos1.any { testApp == it.packageName }
         expect
             .withMessage("getInstalledPackages(userId=%s) contains %s", user1.id(), testApp)
-            .that(pkgFound1After).isTrue()
-        val appFound1After = appInfos1After.any { testApp == it.packageName }
+            .that(pkgFound1).isTrue()
+        val appFound1 = appInfos1.any { testApp == it.packageName }
         expect
             .withMessage("getInstalledApplications(userId=%s) contains %s", user1.id(), testApp)
-            .that(appFound1After).isTrue()
-        val pkgFound2After = packageInfos2After.any { testApp == it.packageName }
+            .that(appFound1).isTrue()
+        val pkgFound2 = packageInfos2.any { testApp == it.packageName }
         expect
             .withMessage("getInstalledPackages(userId=%s) contains %s", user2.id(), testApp)
-            .that(pkgFound2After).isTrue()
-        val appFound2After = appInfos2After.any { testApp == it.packageName }
+            .that(pkgFound2).isTrue()
+        val appFound2 = appInfos2.any { testApp == it.packageName }
         expect
             .withMessage("getInstalledApplications(userId=%s) contains %s", user2.id(), testApp)
-            .that(appFound2After).isTrue()
+            .that(appFound2).isTrue()
     }
 
     private fun assertBothUsersHavePackageInstalled(
-        packageInfo1After: PackageInfo?,
-        appInfo1After: ApplicationInfo?,
-        packageInfo2After: PackageInfo?,
-        appInfo2After: ApplicationInfo?,
+        packageInfo1: PackageInfo?,
+        appInfo1: ApplicationInfo?,
+        packageInfo2: PackageInfo?,
+        appInfo2: ApplicationInfo?,
         testApp: String,
         user1: UserReference,
         user2: UserReference
     ) {
         expect
             .withMessage("getPackageInfo(userId=%s, packageName=%s)", user1.id(), testApp)
-            .that(packageInfo1After).isNotNull()
+            .that(packageInfo1).isNotNull()
         expect
             .withMessage("getApplicationInfo(userId=%s, packageName=%s)", user1.id(), testApp)
-            .that(appInfo1After).isNotNull()
+            .that(appInfo1).isNotNull()
         expect
             .withMessage("getPackageInfo(userId=%s, packageName=%s)", user2.id(), testApp)
-            .that(packageInfo2After).isNotNull()
+            .that(packageInfo2).isNotNull()
         expect
             .withMessage("getApplicationInfo(userId=%s, packageName=%s)", user2.id(), testApp)
-            .that(appInfo2After).isNotNull()
+            .that(appInfo2).isNotNull()
     }
 
     private fun assertReceivedComponents(intent: Intent, componentName: String) {
