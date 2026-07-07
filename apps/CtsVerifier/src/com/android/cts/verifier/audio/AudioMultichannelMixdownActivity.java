@@ -16,25 +16,19 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.content.Context;
 import android.graphics.Color;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.widget.RadioButton;
 import android.widget.TextView;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.analyzers.BaseSineAnalyzer;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
@@ -46,6 +40,11 @@ import com.android.cts.verifier.libs.ui.HtmlFormatter;
 import com.android.cts.verifier.libs.ui.PlainTextFormatter;
 import com.android.cts.verifier.libs.ui.TextFormatter;
 
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMixdownTestPhase;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMultiChannelMixdown;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.common.StreamBase;
 import org.hyphonate.megaaudio.duplex.DuplexAudioManager;
@@ -54,9 +53,6 @@ import org.hyphonate.megaaudio.player.sources.SparseChannelAudioSourceProvider;
 import org.hyphonate.megaaudio.recorder.AudioSinkProvider;
 import org.hyphonate.megaaudio.recorder.sinks.AppCallback;
 import org.hyphonate.megaaudio.recorder.sinks.AppCallbackAudioSinkProvider;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -71,23 +67,7 @@ public class AudioMultichannelMixdownActivity
         implements View.OnClickListener, AppCallback {
     private static final String TAG = "AudioMultichannelMixdownActivity";
 
-    // ReportLog schema
-    private static final String SECTION_AUDIO_MULTI_CHANNEL_MIXDOWN = "audio_multi_channel_mixdown";
-    private static final String KEY_TEST_PHASES = "test_phases";
-    private static final String KEY_PHASE_INDEX = "phase_index";
-    private static final String KEY_DESCRIPTION = "description";
-    private static final String KEY_OUTPUT_MASK = "output_mask";
-    private static final String KEY_OUTPUT_CHANNEL = "output_channel";
-    private static final String KEY_PASS_TEST = "pass_test";
-    private static final String KEY_LEFT_MAGNITUDE = "left_magnitude";
-    private static final String KEY_RIGHT_MAGNITUDE = "right_magnitude";
-    private static final String KEY_LEFT_JITTER = "left_jitter";
-    private static final String KEY_RIGHT_JITTER = "right_jitter";
 
-    private static final String KEY_SPEAKERMIC_RUN = "speakermic_run";
-    private static final String KEY_ANALOGJACK_RUN = "analogjack_run";
-    private static final String KEY_USBINTERFACE_RUN = "usbinterface_run";
-    private static final String KEY_USBHEADSET_RUN = "usbheadset_run";
 
     private Context mContext;
     protected AudioManager mAudioManager;
@@ -121,6 +101,8 @@ public class AudioMultichannelMixdownActivity
     private boolean mAnalogJackRequired;
     private boolean mUsbInterfaceRequired;
     private boolean mUsbHeadsetRequired;
+
+    private boolean mOverRequiredMpc;
 
     private boolean mSpeakerMicRun;
     private boolean mAnalogJackRun;
@@ -548,6 +530,9 @@ public class AudioMultichannelMixdownActivity
             String notCompletedString = " - " + getString(R.string.audio_mixdown_not_completed);
 
             String failedMpcString = " - Failed MPC 34+ 12-channel mixdown requirement";
+            if (!mOverRequiredMpc) {
+                failedMpcString += " (not mandated)";
+            }
 
             // Speaker/Mic
             mTextFormatter.openParagraph();
@@ -714,6 +699,10 @@ public class AudioMultichannelMixdownActivity
 
         mIsHandheld = AudioSystemFlags.isHandheld(this);
 
+        mOverRequiredMpc =
+                Build.VERSION.MEDIA_PERFORMANCE_CLASS
+                        >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
+
         mSpeakerMicRequired = mIsHandheld;
 
         mUsbInterfaceRequired = AudioDeviceUtils.supportsUsbAudioInterface(this)
@@ -791,10 +780,16 @@ public class AudioMultichannelMixdownActivity
 
         DisplayUtils.setKeepScreenOn(this, true);
 
-        getPassButton().setEnabled(!mIsHandheld);
         if (!mIsHandheld) {
             displayNonHandheldMessage();
+            showSkipDialog(R.string.skip_reason_not_specific_device_template, "Handheld");
+        } else if (!mOverRequiredMpc) {
+            showSkipDialog(
+                    R.string.skip_reason_below_required_mpc_level_template,
+                    Build.VERSION.MEDIA_PERFORMANCE_CLASS,
+                    Build.VERSION_CODES.UPSIDE_DOWN_CAKE);
         }
+        updateTestState();
     }
 
     @Override
@@ -925,21 +920,19 @@ public class AudioMultichannelMixdownActivity
             mTestManager.mState = TestManager.TESTSTATUS_COMPLETE;
 
             boolean routePassed = true;
-            if (android.os.Build.VERSION.MEDIA_PERFORMANCE_CLASS >= 34) {
-                int maxChannels = 0;
-                int maxChannelMask = 0;
-                for (TestPhase testPhase : mTestManager.mTestModules) {
-                    int channels = Integer.bitCount(testPhase.mOutputMask);
-                    if (channels > maxChannels) {
-                        maxChannels = channels;
-                        maxChannelMask = testPhase.mOutputMask;
-                    }
+            int maxChannels = 0;
+            int maxChannelMask = 0;
+            for (TestPhase testPhase : mTestManager.mTestModules) {
+                int channels = Integer.bitCount(testPhase.mOutputMask);
+                if (channels > maxChannels) {
+                    maxChannels = channels;
+                    maxChannelMask = testPhase.mOutputMask;
                 }
+            }
 
-                for (TestPhase testPhase : mTestManager.mTestModules) {
-                    if (testPhase.mOutputMask == maxChannelMask && !testPhase.mPass) {
-                        routePassed = false;
-                    }
+            for (TestPhase testPhase : mTestManager.mTestModules) {
+                if (testPhase.mOutputMask == maxChannelMask && !testPhase.mPass) {
+                    routePassed = false;
                 }
             }
 
@@ -1011,7 +1004,7 @@ public class AudioMultichannelMixdownActivity
 
                 setRouteButtonsText();
 
-                getPassButton().setEnabled(calculatePass());
+                updateTestState();
             }
         });
     }
@@ -1089,8 +1082,6 @@ public class AudioMultichannelMixdownActivity
 
     private boolean calculatePass() {
         // Pass criteria
-        // For now just grant a pass if all have been run,
-        // but ultimately we want them to pass all paths
         boolean pass =
                 (!mSpeakerMicRequired || (mSpeakerMicRun && mSpeakerMicPass))
                 && (!mAnalogJackRequired || (mAnalogJackRun && mAnalogJackPass))
@@ -1256,52 +1247,70 @@ public class AudioMultichannelMixdownActivity
     }
 
     @Override
-    public boolean requiresReportLog() {
-        return true;
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.AUDIO_MULTI_CHANNEL_MIXDOWN;
     }
 
     @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
+    public boolean hasRun() {
+        return (!mSpeakerMicRequired || mSpeakerMicRun)
+                && (!mAnalogJackRequired || mAnalogJackRun)
+                && (!mUsbInterfaceRequired || mUsbInterfaceRun)
+                && (!mUsbHeadsetRequired || mUsbHeadsetRun);
     }
 
     @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var metricsBuilder = AudioMultiChannelMixdown.newBuilder();
 
-        reportLog.addValue(KEY_SPEAKERMIC_RUN, mSpeakerMicRun, ResultType.NEUTRAL, ResultUnit.NONE);
-        reportLog.addValue(KEY_ANALOGJACK_RUN, mAnalogJackRun, ResultType.NEUTRAL, ResultUnit.NONE);
-        reportLog.addValue(
-                KEY_USBINTERFACE_RUN, mUsbInterfaceRun, ResultType.NEUTRAL, ResultUnit.NONE);
-        reportLog.addValue(KEY_USBHEADSET_RUN, mUsbHeadsetRun, ResultType.NEUTRAL, ResultUnit.NONE);
+        metricsBuilder.setSpeakermicRun(mSpeakerMicRun);
+        metricsBuilder.setAnalogjackRun(mAnalogJackRun);
+        metricsBuilder.setUsbinterfaceRun(mUsbInterfaceRun);
+        metricsBuilder.setUsbheadsetRun(mUsbHeadsetRun);
 
-        JSONArray phasesJson = new JSONArray();
         for (TestPhase testPhase : mTestManager.mTestModules) {
             if (testPhase.mState == TestPhase.STATUS_COMPLETE) {
-                JSONObject phaseJson = new JSONObject();
-                try {
-                    phaseJson.put(KEY_PHASE_INDEX, testPhase.getPhaseIndex());
-                    phaseJson.put(KEY_DESCRIPTION, testPhase.getSummary());
-                    phaseJson.put(KEY_OUTPUT_MASK, testPhase.mOutputMask);
-                    phaseJson.put(KEY_OUTPUT_CHANNEL, testPhase.mOutputChannel);
-                    phaseJson.put(KEY_PASS_TEST, testPhase.mPass);
-                    phaseJson.put(KEY_LEFT_MAGNITUDE, testPhase.mMagnitude[IN_CHANNEL_LEFT]);
-                    phaseJson.put(KEY_RIGHT_MAGNITUDE, testPhase.mMagnitude[IN_CHANNEL_RIGHT]);
-                    phaseJson.put(KEY_LEFT_JITTER, testPhase.mPhaseJitter[IN_CHANNEL_LEFT]);
-                    phaseJson.put(KEY_RIGHT_JITTER, testPhase.mPhaseJitter[IN_CHANNEL_RIGHT]);
-                    phasesJson.put(phaseJson);
-                } catch (JSONException e) {
-                    Log.e(TAG, "Error creating JSON for test phase.", e);
-                }
+                var phaseBuilder =
+                        AudioMixdownTestPhase.newBuilder()
+                                .setPhaseIndex(testPhase.getPhaseIndex())
+                                .setDescription(
+                                        testPhase.getSummary() != null
+                                                ? testPhase.getSummary()
+                                                : "")
+                                .setOutputMask(testPhase.mOutputMask)
+                                .setOutputChannel(testPhase.mOutputChannel)
+                                .setPassTest(testPhase.mPass)
+                                .setLeftMagnitude((float) testPhase.mMagnitude[IN_CHANNEL_LEFT])
+                                .setRightMagnitude((float) testPhase.mMagnitude[IN_CHANNEL_RIGHT])
+                                .setLeftJitter((float) testPhase.mPhaseJitter[IN_CHANNEL_LEFT])
+                                .setRightJitter((float) testPhase.mPhaseJitter[IN_CHANNEL_RIGHT]);
+                metricsBuilder.addTestPhases(phaseBuilder.build());
             }
         }
-        reportLog.addValues(KEY_TEST_PHASES, phasesJson);
 
-        reportLog.submit();
+        recordBuilder.setAudioMultiChannelMixdown(metricsBuilder.build());
     }
 
-    @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIO_MULTI_CHANNEL_MIXDOWN);
+    private void updateTestState() {
+        if (!mIsHandheld) {
+            markAsSkipped(SkipReason.DEVICE_NOT_HANDHELD);
+            return;
+        }
+
+        if (!hasRun()) {
+            resetTestStatus();
+            return;
+        }
+
+        if (calculatePass()) {
+            markAsPassed(null);
+        } else if (!mOverRequiredMpc) {
+            markAsFailedButNotMandated(
+                    "Failed but is not mandatory for MPC Level < "
+                            + Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                            + ".");
+        } else {
+            markAsFailed(null);
+        }
     }
 }

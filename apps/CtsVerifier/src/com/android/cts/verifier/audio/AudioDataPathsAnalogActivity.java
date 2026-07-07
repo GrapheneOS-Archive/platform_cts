@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.AudioDeviceInfo;
 import android.os.Bundle;
 import android.view.View;
@@ -27,6 +24,9 @@ import android.widget.TextView;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+
 import org.hyphonate.megaaudio.player.AudioSourceProvider;
 import org.hyphonate.megaaudio.player.sources.SparseChannelAudioSourceProvider;
 import org.hyphonate.megaaudio.recorder.AudioSinkProvider;
@@ -34,9 +34,6 @@ import org.hyphonate.megaaudio.recorder.sinks.AppCallbackAudioSinkProvider;
 
 public class AudioDataPathsAnalogActivity extends AudioDataPathsBaseActivity {
     private static final String TAG = "AudioDataPathsAnalogActivity";
-
-    // ReportLog Schema
-    private static final String SECTION_DATAPATHS_ANALOG = "data_paths_analog";
 
     private boolean mHeadsetSupport;
 
@@ -48,22 +45,36 @@ public class AudioDataPathsAnalogActivity extends AudioDataPathsBaseActivity {
         setInfoResources(
                 R.string.audio_datapaths_analog_test, R.string.audio_datapaths_analog_info, -1);
 
-        boolean canRunTest =
+        mHeadsetSupport =
                 AudioDeviceUtils.supportsAnalogHeadset(this) != AudioDeviceUtils.SUPPORTSDEVICE_NO;
 
-        enableTestButtons(canRunTest);
+        enableTestButtons(mHeadsetSupport);
 
-        getPassButton().setEnabled(passBtnEnabled());
+        showSkipDialogAndAutoPassMessage();
     }
 
     @Override
-    public String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_DATAPATHS_ANALOG);
+    protected boolean showSkipDialogAndAutoPassMessage() {
+        if (super.showSkipDialogAndAutoPassMessage()) {
+            return true;
+        }
+        if (!mHeadsetSupport) {
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "analog headset");
+            return true;
+        }
+        return false;
     }
 
+    @Override
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.DATA_PATHS_ANALOG;
+    }
+
+    @Override
     protected String getTestCategory() {
         return "Audio Datapaths Analog Jack Test";
     }
+
     void gatherTestModules(TestManager testManager) {
         AudioSourceProvider leftSineSourceProvider = new SparseChannelAudioSourceProvider(
                 SparseChannelAudioSourceProvider.CHANNELMASK_LEFT);
@@ -125,8 +136,31 @@ public class AudioDataPathsAnalogActivity extends AudioDataPathsBaseActivity {
         enableTestButtons(numValidTestModules != 0);
     }
 
-    protected boolean hasPeripheralSupport() {
-        return mHeadsetSupport;
+    @Override
+    protected void updateTestState() {
+        if (!mIsHandheld) {
+            markAsSkipped(SkipReason.DEVICE_NOT_HANDHELD);
+            return;
+        }
+        if (mIsEmulator) {
+            markAsSkipped(SkipReason.DEVICE_IS_EMULATOR);
+            return;
+        }
+        if (!mHeadsetSupport) {
+            markAsSkipped(SkipReason.ANALOG_HEADSET_UNSUPPORTED);
+            return;
+        }
+
+        if (!hasRun()) {
+            resetTestStatus();
+            return;
+        }
+
+        if (calculatePass()) {
+            markAsPassed(null);
+        } else {
+            markAsFailed(null);
+        }
     }
 
     @Override
@@ -134,8 +168,4 @@ public class AudioDataPathsAnalogActivity extends AudioDataPathsBaseActivity {
         return "analog";
     }
 
-    @Override
-    protected boolean grantAutoPass() {
-        return false;
-    }
 }
