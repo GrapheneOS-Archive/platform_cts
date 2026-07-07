@@ -54,10 +54,7 @@ class UinputKeyboard(
         "KEY_Q", "KEY_W", "KEY_E", "KEY_A", "KEY_B", "KEY_C", "KEY_BACKSPACE", "KEY_ESC",
         "KEY_LEFTALT", "KEY_LEFTMETA", "KEY_LEFT", "KEY_LEFTSHIFT", "KEY_CAPSLOCK",
     ),
-    // Use a unique ProductId to prevent issues with device merging and teardown in InputReader.
-    // Different from UinputMouse's ProductId (0xabcd) to ensure they are treated as separate
-    // devices. See b/498883078 for context on teardown timeouts.
-    productId: Int = 0xabcc,
+    productId: Int = VirtualInputDevicePids.KEYBOARD,
 ) : UinputDevice(
     instrumentation,
     SOURCE_KEYBOARD,

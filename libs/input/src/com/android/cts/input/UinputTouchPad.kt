@@ -81,7 +81,7 @@ private fun createTouchPadRegisterCommand(name: String): UinputRegisterCommand {
         id = 1,
         name = name,
         vid = 0x18d1,
-        pid = 0xabcd,
+        pid = VirtualInputDevicePids.TOUCHPAD,
         bus = "usb",
         port = "usb:1",
         configuration = configurationItems,

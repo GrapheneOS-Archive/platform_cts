@@ -53,7 +53,7 @@ enum class TestPointerDevice {
                 inputManager.createVirtualMouse(
                     VirtualMouseConfig.Builder()
                         .setVendorId(TEST_VENDOR_ID)
-                        .setProductId(TEST_PRODUCT_ID)
+                        .setProductId(VirtualInputDevicePids.MOUSE)
                         .setInputDeviceName("Pointer Icon Test Mouse")
                         .setAssociatedDisplayId(display.displayId).build())
             }, INJECT_EVENTS, ASSOCIATE_INPUT_DEVICE_TO_DISPLAY)
@@ -160,7 +160,6 @@ enum class TestPointerDevice {
 
     companion object {
         const val TEST_VENDOR_ID = 0x18d1
-        const val TEST_PRODUCT_ID = 0xabcd
         const val ASSOCIATE_INPUT_DEVICE_TO_DISPLAY =
                 "android.permission.ASSOCIATE_INPUT_DEVICE_TO_DISPLAY"
     }

@@ -53,7 +53,7 @@ private fun createTouchScreenRegisterCommand(display: Display): UinputRegisterCo
         id = 1,
         name = "Test Touch Screen (USB)",
         vid = 0x18d1,
-        pid = 0xabcd,
+        pid = VirtualInputDevicePids.TOUCHSCREEN,
         bus = "usb",
         port = "usb:1",
         configuration = configurationItems,

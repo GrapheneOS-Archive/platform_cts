@@ -60,7 +60,7 @@ private fun createStylusRegisterCommand(display: Display): UinputRegisterCommand
         id = 1,
         name = "Test Stylus (USB)",
         vid = 0x18d1,
-        pid = 0xabce,
+        pid = VirtualInputDevicePids.STYLUS,
         bus = "usb",
         port = "usb:1",
         configuration = configurationItems,

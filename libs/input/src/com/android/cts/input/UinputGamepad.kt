@@ -65,7 +65,7 @@ private fun createGamepadRegisterCommand(): UinputRegisterCommand {
         id = 1,
         name = "Test Gamepad (USB)",
         vid = 0x18d1,
-        pid = 0xabcd,
+        pid = VirtualInputDevicePids.GAMEPAD,
         bus = "usb",
         port = "usb:1",
         configuration = configurationItems,

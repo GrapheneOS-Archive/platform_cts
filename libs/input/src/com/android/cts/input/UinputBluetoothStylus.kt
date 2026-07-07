@@ -30,7 +30,7 @@ private fun createBluetoothStylusRegisterCommand(): UinputRegisterCommand {
         id = 1,
         name = "Test Stylus With Buttons (BT)",
         vid = 0x18d1,
-        pid = 0xabcd,
+        pid = VirtualInputDevicePids.BLUETOOTH_STYLUS,
         bus = "bluetooth",
         port = "bluetooth:1",
         configuration = configurationItems,
