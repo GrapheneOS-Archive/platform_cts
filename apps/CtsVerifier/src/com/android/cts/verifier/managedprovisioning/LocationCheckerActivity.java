@@ -53,7 +53,8 @@ public class LocationCheckerActivity extends Activity {
 
     public static final String EXTRA_ERROR_ID = "extra-error-id";
     public static final int LOCATION_PERMISSION_REQUEST = 125;
-    private static final int REQUEST_MAX_DURATION_MILLIS = 15000;
+    // A higher timeout is required for a cold start for gps.
+    private static final int REQUEST_MAX_DURATION_MILLIS = 30000;
 
     private List<String> mProviders;
     private LocationManager mLocationManager;
@@ -134,6 +135,7 @@ public class LocationCheckerActivity extends Activity {
         } else if (location != null) {
             mCancellationSignal.cancel();
             finish(-1 /* no error */);
+            return;
         }
 
         // location == null, provider wasn't able to get location, see if there are more providers
