@@ -2768,19 +2768,22 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             // Launch another activity to be on the split secondary task, expect stylus gesture on
             // it can steal focus from primary and start handwriting.
             final AtomicReference<EditText> editTextRef = new AtomicReference<>();
-            final TestActivity splitSecondaryActivity = new TestActivity.Starter()
-                    .asMultipleTask()
-                    .withAdditionalFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-                    .startSync(splitPrimaryActivity, activity -> {
-                        final LinearLayout layout = new LinearLayout(activity);
-                        layout.setOrientation(LinearLayout.VERTICAL);
-                        final EditText editText = new EditText(activity);
-                        editTextRef.set(editText);
-                        layout.addView(editText);
-                        editText.setHint("unfocused editText");
-                        editText.setPrivateImeOptions(secondaryMarker);
-                        return layout;
-                    }, TestActivity2.class);
+            final TestActivity splitSecondaryActivity =
+                    new TestActivity.Starter()
+                            .asMultipleAdjacentTask()
+                            .startSync(
+                                    splitPrimaryActivity,
+                                    activity -> {
+                                        final LinearLayout layout = new LinearLayout(activity);
+                                        layout.setOrientation(LinearLayout.VERTICAL);
+                                        final EditText editText = new EditText(activity);
+                                        editTextRef.set(editText);
+                                        layout.addView(editText);
+                                        editText.setHint("unfocused editText");
+                                        editText.setPrivateImeOptions(secondaryMarker);
+                                        return layout;
+                                    },
+                                    TestActivity2.class);
             notExpectEvent(stream, eventMatcher("onStartInputView"),
                     NOT_EXPECT_TIMEOUT);
             TestUtils.waitOnMainUntil(() -> splitSecondaryActivity.hasWindowFocus(), TIMEOUT);
@@ -2846,18 +2849,20 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             // it can steal focus from primary and start handwriting.
             final AtomicReference<EditText> editTextSecondaryRef = new AtomicReference<>();
             new TestActivity.Starter()
-                    .asMultipleTask()
-                    .withAdditionalFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-                    .startSync(splitPrimaryActivity, activity -> {
-                        final LinearLayout layout = new LinearLayout(activity);
-                        layout.setOrientation(LinearLayout.VERTICAL);
-                        final EditText editText = new EditText(activity);
-                        editTextSecondaryRef.set(editText);
-                        layout.addView(editText);
-                        editText.setHint("unfocused editText");
-                        editText.setPrivateImeOptions(secondaryMarker);
-                        return layout;
-                    }, TestActivity2.class);
+                    .asMultipleAdjacentTask()
+                    .startSync(
+                            splitPrimaryActivity,
+                            activity -> {
+                                final LinearLayout layout = new LinearLayout(activity);
+                                layout.setOrientation(LinearLayout.VERTICAL);
+                                final EditText editText = new EditText(activity);
+                                editTextSecondaryRef.set(editText);
+                                layout.addView(editText);
+                                editText.setHint("unfocused editText");
+                                editText.setPrivateImeOptions(secondaryMarker);
+                                return layout;
+                            },
+                            TestActivity2.class);
             notExpectEvent(stream, eventMatcher("onStartInputView"), NOT_EXPECT_TIMEOUT);
 
             addVirtualStylusIdForTestSession();

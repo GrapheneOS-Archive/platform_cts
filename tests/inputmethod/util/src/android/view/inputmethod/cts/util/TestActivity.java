@@ -358,6 +358,14 @@ public class TestActivity extends Activity {
         }
 
         /**
+         * Tries to launch the test activity in split-screen mode provided another activity is
+         * already launched in fullscreen mode.
+         */
+        public Starter asMultipleAdjacentTask() {
+            return asMultipleTask().withAdditionalFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
+        }
+
+        /**
          * Launches {@link TestActivity} with the given initialization logic for content view
          * with already specified parameters.
          *

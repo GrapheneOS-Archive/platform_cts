@@ -540,8 +540,7 @@ public final class ImeInsetsVisibilityTest extends EndToEndImeTestBase {
             // Launch secondary activity in split screen
             final TestActivity secondaryActivity =
                     new TestActivity.Starter()
-                            .asMultipleTask()
-                            .withAdditionalFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+                            .asMultipleAdjacentTask()
                             .fitsSystemWindows(false)
                             .startSync(
                                     primaryActivity,
