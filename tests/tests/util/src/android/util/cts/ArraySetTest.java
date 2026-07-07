@@ -23,6 +23,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static com.google.common.truth.Truth.assertThat;
 
 import android.util.ArraySet;
 import android.util.Log;
@@ -36,6 +37,7 @@ import org.junit.runner.RunWith;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.function.Predicate;
 
@@ -631,4 +633,39 @@ public class ArraySetTest {
         }
     }
 
+    @Test
+    public void testForEach_modifyNoCrash() {
+        ArraySet<String> set = new ArraySet<>();
+        set.add("one");
+        set.add("two");
+        set.add("three");
+        List<String> visited = new ArrayList<>();
+        set.forEach(s -> {
+            visited.add(s);
+            if ("one".equals(s)) {
+                set.remove("two");
+            }
+        });
+        // Should not crash, and visited should be ["one", "three"] (since "two" was removed and shifted)
+        assertThat(visited).containsExactly("one", "three");
+    }
+
+    @Test
+    public void testForEach_modifyNoCrash_add() {
+        ArraySet<String> set = new ArraySet<>();
+        set.add("one");
+        set.add("two");
+        List<String> visited = new ArrayList<>();
+        set.forEach(s -> {
+            visited.add(s);
+            if ("one".equals(s)) {
+                set.add("three");
+            }
+        });
+        // Note: This test relies on "three" having a larger hash code than "one"
+        // (110339486 > 110182), which ensures it is inserted after the current
+        // iteration index and thus visited.
+        // Should not crash, and should visit "three" since it was added during iteration
+        assertThat(visited).containsExactly("one", "two", "three");
+    }
 }
