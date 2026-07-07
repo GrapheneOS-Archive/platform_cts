@@ -2356,13 +2356,17 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
 
             // Launch another activity with SOFT_INPUT_STATE_HIDDEN flag to be on the split
             // secondary task, expect the IME won't receive onStartInputView and invisible.
-            final TestActivity splitSecondaryActivity = new TestActivity.Starter()
-                    .asMultipleTask()
-                    .withAdditionalFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-                    .startSync(splitPrimaryActivity, activity -> {
-                        activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_HIDDEN);
-                        return new LinearLayout(activity);
-                    }, TestActivity2.class);
+            final TestActivity splitSecondaryActivity =
+                    new TestActivity.Starter()
+                            .asMultipleAdjacentTask()
+                            .startSync(
+                                    splitPrimaryActivity,
+                                    activity -> {
+                                        activity.getWindow()
+                                                .setSoftInputMode(SOFT_INPUT_STATE_HIDDEN);
+                                        return new LinearLayout(activity);
+                                    },
+                                    TestActivity2.class);
             notExpectEvent(stream, eventMatcher("onStartInputView"),
                     NOT_EXPECT_TIMEOUT);
             expectImeInvisible(DEFAULT_TIMEOUT);
@@ -2430,26 +2434,30 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 // secondary task as well as on its dialog, so that the IME is not visible by
                 // default on large screens, when showing the dialog.
                 new TestActivity.Starter()
-                        .asMultipleTask()
-                        .withAdditionalFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-                        .startSync(splitPrimaryActivity, activity -> {
-                            activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_UNCHANGED);
+                        .asMultipleAdjacentTask()
+                        .startSync(
+                                splitPrimaryActivity,
+                                activity -> {
+                                    activity.getWindow()
+                                            .setSoftInputMode(SOFT_INPUT_STATE_UNCHANGED);
 
-                            final EditText editText = new EditText(activity);
-                            editText.setHint("focused editText");
-                            editText.setPrivateImeOptions(marker);
-                            editText.requestFocus();
-                            final AlertDialog dialog = new AlertDialog.Builder(activity)
-                                    .setTitle("DialogWithEditText")
-                                    .setCancelable(false)
-                                    .setView(editText)
-                                    .create();
-                            dialog.getWindow().setSoftInputMode(SOFT_INPUT_STATE_UNCHANGED);
-                            dialog.show();
-                            dialogRef.set(dialog);
-                            editTextRef.set(editText);
-                            return new LinearLayout(activity);
-                        }, TestActivity2.class);
+                                    final EditText editText = new EditText(activity);
+                                    editText.setHint("focused editText");
+                                    editText.setPrivateImeOptions(marker);
+                                    editText.requestFocus();
+                                    final AlertDialog dialog =
+                                            new AlertDialog.Builder(activity)
+                                                    .setTitle("DialogWithEditText")
+                                                    .setCancelable(false)
+                                                    .setView(editText)
+                                                    .create();
+                                    dialog.getWindow().setSoftInputMode(SOFT_INPUT_STATE_UNCHANGED);
+                                    dialog.show();
+                                    dialogRef.set(dialog);
+                                    editTextRef.set(editText);
+                                    return new LinearLayout(activity);
+                                },
+                                TestActivity2.class);
 
                 View decor = splitPrimaryActivity.getWindow().getDecorView();
                 CountDownLatch latch = new CountDownLatch(1);
@@ -2530,27 +2538,31 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final AtomicReference<EditText> editText2Ref = new AtomicReference<>();
             final String editText1Marker = getTestMarker(FIRST_EDIT_TEXT_TAG);
             final String editText2Marker = getTestMarker(SECOND_EDIT_TEXT_TAG);
-            final TestActivity testActivity2 = new TestActivity.Starter()
-                    .asMultipleTask()
-                    .withAdditionalFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-                    .startSync(splitPrimaryActivity, activity -> {
-                        LinearLayout layout = new LinearLayout(activity);
-                        activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+            final TestActivity testActivity2 =
+                    new TestActivity.Starter()
+                            .asMultipleAdjacentTask()
+                            .startSync(
+                                    splitPrimaryActivity,
+                                    activity -> {
+                                        LinearLayout layout = new LinearLayout(activity);
+                                        activity.getWindow()
+                                                .setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_HIDDEN);
 
-                        final EditText editText1 = new EditText(activity);
-                        editText1.setHint("This is editText1");
-                        editText1.setPrivateImeOptions(editText1Marker);
-                        editText1Ref.set(editText1);
+                                        final EditText editText1 = new EditText(activity);
+                                        editText1.setHint("This is editText1");
+                                        editText1.setPrivateImeOptions(editText1Marker);
+                                        editText1Ref.set(editText1);
 
-                        final EditText editText2 = new EditText(activity);
-                        editText2.setHint("This is editText2");
-                        editText2.setPrivateImeOptions(editText2Marker);
-                        editText2Ref.set(editText2);
+                                        final EditText editText2 = new EditText(activity);
+                                        editText2.setHint("This is editText2");
+                                        editText2.setPrivateImeOptions(editText2Marker);
+                                        editText2Ref.set(editText2);
 
-                        layout.addView(editText1);
-                        layout.addView(editText2);
-                        return layout;
-                    }, TestActivity2.class);
+                                        layout.addView(editText1);
+                                        layout.addView(editText2);
+                                        return layout;
+                                    },
+                                    TestActivity2.class);
 
             CtsWindowInfoUtils.waitForWindowOnTop(testActivity2.getWindow());
 
@@ -2667,21 +2679,24 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final AtomicReference<EditText> editTextRef = new AtomicReference<>();
             final String marker = getTestMarker();
             final TestActivity testActivity2 =
-                    new TestActivity.Starter().asMultipleTask().withAdditionalFlags(
-                            Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT).startSync(splitPrimaryActivity,
-                            activity -> {
-                                LinearLayout layout = new LinearLayout(activity);
-                                activity.getWindow().setSoftInputMode(
-                                        SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+                    new TestActivity.Starter()
+                            .asMultipleAdjacentTask()
+                            .startSync(
+                                    splitPrimaryActivity,
+                                    activity -> {
+                                        LinearLayout layout = new LinearLayout(activity);
+                                        activity.getWindow()
+                                                .setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_HIDDEN);
 
-                                final EditText editText = new EditText(activity);
-                                editText.setHint("This is editText");
-                                editText.setPrivateImeOptions(marker);
-                                editTextRef.set(editText);
+                                        final EditText editText = new EditText(activity);
+                                        editText.setHint("This is editText");
+                                        editText.setPrivateImeOptions(marker);
+                                        editTextRef.set(editText);
 
-                                layout.addView(editText);
-                                return layout;
-                            }, TestActivity2.class);
+                                        layout.addView(editText);
+                                        return layout;
+                                    },
+                                    TestActivity2.class);
 
             notExpectEvent(stream, eventMatcher("onStartInputView"), NOT_EXPECT_TIMEOUT);
             expectImeInvisible(DEFAULT_TIMEOUT);
@@ -2734,21 +2749,24 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             final AtomicReference<EditText> editTextRef = new AtomicReference<>();
             final String marker = getTestMarker(FIRST_EDIT_TEXT_TAG);
             final TestActivity splitSecondaryActivity =
-                    new TestActivity.Starter().asMultipleTask().withAdditionalFlags(
-                            Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT).startSync(splitPrimaryActivity,
-                            activity -> {
-                                LinearLayout layout = new LinearLayout(activity);
-                                activity.getWindow().setSoftInputMode(
-                                        SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+                    new TestActivity.Starter()
+                            .asMultipleAdjacentTask()
+                            .startSync(
+                                    splitPrimaryActivity,
+                                    activity -> {
+                                        LinearLayout layout = new LinearLayout(activity);
+                                        activity.getWindow()
+                                                .setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_HIDDEN);
 
-                                final EditText editText = new EditText(activity);
-                                editText.setHint("This is editText1");
-                                editText.setPrivateImeOptions(marker);
+                                        final EditText editText = new EditText(activity);
+                                        editText.setHint("This is editText1");
+                                        editText.setPrivateImeOptions(marker);
 
-                                editTextRef.set(editText);
-                                layout.addView(editText);
-                                return layout;
-                            }, TestActivity.class);
+                                        editTextRef.set(editText);
+                                        layout.addView(editText);
+                                        return layout;
+                                    },
+                                    TestActivity.class);
             final var wmState = new WindowManagerStateHelper();
             final var editText = editTextRef.get();
             final var display = editText.getContext().getDisplay();
