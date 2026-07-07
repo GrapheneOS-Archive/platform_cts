@@ -7920,7 +7920,6 @@ public class TelephonyManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT)
     public void testGetSimAutoPinManagementEnrollmentStatus() {
         TelephonyManager tm = mTelephonyManager.createForSubscriptionId(mTestSub);
         assertEquals(
@@ -7929,7 +7928,6 @@ public class TelephonyManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT)
     public void testEnrollSimInAutoPinManagement_noPermission() {
         TelephonyManager tm = mTelephonyManager.createForSubscriptionId(mTestSub);
 
@@ -7954,7 +7952,6 @@ public class TelephonyManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT)
     public void testUnenrollSimInAutoPinManagement_noPermission() {
         TelephonyManager tm = mTelephonyManager.createForSubscriptionId(mTestSub);
 
@@ -8004,7 +8001,6 @@ public class TelephonyManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT)
     public void testGetAutoManagedPinForSim_noPermission() {
         TelephonyManager tm = mTelephonyManager.createForSubscriptionId(mTestSub);
 
@@ -8027,7 +8023,6 @@ public class TelephonyManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT)
     public void testSimAutoPinManagementException() {
         TelephonyManager.SimAutoPinManagementException exception =
                 new TelephonyManager.SimAutoPinManagementException(
@@ -8038,7 +8033,6 @@ public class TelephonyManagerTest {
 
     @Test
     @RequiresFlagsEnabled({
-        android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT,
         android.security.Flags.FLAG_SIM_PIN_AUTO_MANAGEMENT_ADDITIONS
     })
     public void testSimAutoPinManagementException_defaultAttemptsRemaining() {
@@ -8056,7 +8050,6 @@ public class TelephonyManagerTest {
 
     @Test
     @RequiresFlagsEnabled({
-        android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT,
         android.security.Flags.FLAG_SIM_PIN_AUTO_MANAGEMENT_ADDITIONS
     })
     public void testSimAutoPinManagementException_withGivenAttemptsRemaining() {
