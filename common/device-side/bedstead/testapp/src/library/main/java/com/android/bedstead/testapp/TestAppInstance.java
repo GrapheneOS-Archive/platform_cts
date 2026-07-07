@@ -61,6 +61,8 @@ import android.os.RemoteUserManagerWrapper;
 import android.os.UserManager;
 import android.security.KeyChain;
 import android.security.RemoteKeyChain;
+import android.security.RemoteKeyChainManager;
+import android.security.RemoteKeyChainManagerWrapper;
 import android.security.RemoteKeyChainWrapper;
 import android.telecom.RemoteTelecomManager;
 import android.telecom.RemoteTelecomManagerWrapper;
@@ -421,6 +423,15 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
      */
     public RemoteKeyChain keyChain() {
         return new RemoteKeyChainWrapper(mConnector, mUser, mTestApp.pkg());
+    }
+
+    /**
+     * Access the {@link android.security.KeyChainManager} using this test app.
+     *
+     * <p>Almost all methods are available. Those that are not will be missing from the interface.
+     */
+    public RemoteKeyChainManager keyChainManager() {
+        return new RemoteKeyChainManagerWrapper(mConnector, mUser, mTestApp.pkg());
     }
 
     /**

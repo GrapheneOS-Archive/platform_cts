@@ -43021,8 +43021,18 @@ package android.security {
     ctor public KeyChainException(Throwable);
   }
 
+  @FlaggedApi("android.security.enable_device_certificates") public final class GrantedKeyInfo implements android.os.Parcelable {
+    ctor @FlaggedApi("android.security.enable_device_certificates") public GrantedKeyInfo(@NonNull String, @Nullable java.security.cert.X509Certificate);
+    method public int describeContents();
+    method @FlaggedApi("android.security.enable_device_certificates") @NonNull public String getAlias();
+    method @FlaggedApi("android.security.enable_device_certificates") @Nullable public java.security.cert.X509Certificate getCertificate();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @FlaggedApi("android.security.enable_device_certificates") @NonNull public static final android.os.Parcelable.Creator<android.security.GrantedKeyInfo> CREATOR;
+  }
+
   @FlaggedApi("android.security.enable_device_certificates") public final class KeyChainManager {
     method @FlaggedApi("android.security.enable_device_certificates") @NonNull public java.util.List<java.security.cert.X509Certificate> getCertificateChain(@NonNull String, int);
+    method @FlaggedApi("android.security.enable_device_certificates") @NonNull public java.util.List<android.security.GrantedKeyInfo> getGrantedKeyPairs(int);
     method @FlaggedApi("android.security.enable_device_certificates") @Nullable @WorkerThread public java.security.PrivateKey getPrivateKey(@NonNull String, int);
     field @FlaggedApi("android.security.enable_device_certificates") public static final int KEYPAIR_SCOPE_DEVICE = 1; // 0x1
     field @FlaggedApi("android.security.enable_device_certificates") public static final int KEYPAIR_SCOPE_USER = 2; // 0x2
