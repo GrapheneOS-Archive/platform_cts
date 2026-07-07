@@ -32,6 +32,7 @@ android_test {
         "android.app.flags-aconfig-java",
         "androidx.test.monitor-nodeps",
         "androidx.test.uiautomator_uiautomator",
+        "com.android.window.flags.window-aconfig-java",
         "compatibility-device-util-axt",
         "cts-wm-app-base",
         "cts-wm-overlayapp-base",
