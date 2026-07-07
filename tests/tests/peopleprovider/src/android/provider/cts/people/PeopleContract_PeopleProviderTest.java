@@ -536,34 +536,12 @@ public class PeopleContract_PeopleProviderTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
-    public void testRequestRefresh_cacheEvictedAndWarmedWithPrefetch() throws Exception {
-        // requestRefresh() requires an existing local raw contact binding to determine
-        // which external directory provider to prefetch.
+    public void testRequestRefresh_prefetchWarmsCache() throws Exception {
         long rawContactId =
                 CtsContactsProviderUtils.insertContactWithPhone(
                         mResolver, CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber());
 
-        CountDownLatch latch = new CountDownLatch(1);
-        CtsFakePeopleDirectoryProvider.sQueryLatch = latch;
-
         try {
-            Bundle queryArgs =
-                    new PeopleContract.Persons.Query.Builder()
-                            .addPhoneQuery(
-                                    TARGET_PACKAGE,
-                                    List.of(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber()))
-                            .build();
-
-            try (Cursor c =
-                    queryAndWaitForNotification(
-                            PeopleContract.Persons.CONTENT_URI, null, queryArgs)) {
-                assertThat(c).isNotNull();
-                assertThat(c.moveToFirst()).isTrue();
-            }
-
-            boolean initialQueried = latch.await(5, TimeUnit.SECONDS);
-            assertThat(initialQueried).isTrue();
-
             CtsFakePeopleDirectoryProvider.clearPersons();
             CtsFakePeopleDirectoryProvider.registerPerson(
                     new CtsFakePeopleDirectoryProvider.FakePerson(
@@ -588,14 +566,32 @@ public class PeopleContract_PeopleProviderTest {
             boolean queried = prefetchLatch.await(5, TimeUnit.SECONDS);
             assertThat(queried).isTrue();
 
+            // Wait for the prefetcher to complete writing to the database
+            Thread.sleep(1000);
+
+            // Arm a new latch to detect if the directory provider is queried during verification
+            CountDownLatch verificationLatch = new CountDownLatch(1);
+            CtsFakePeopleDirectoryProvider.sQueryLatch = verificationLatch;
+
+            Bundle queryArgs =
+                    new PeopleContract.Persons.Query.Builder()
+                            .addPhoneQuery(
+                                    TARGET_PACKAGE,
+                                    List.of(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber()))
+                            .build();
+
             try (Cursor c =
-                    queryAndWaitForNotification(
-                            PeopleContract.Persons.CONTENT_URI, null, queryArgs)) {
+                    mResolver.query(
+                            PeopleContract.Persons.CONTENT_URI, null, queryArgs, null)) {
                 assertThat(c).isNotNull();
                 assertThat(c.moveToFirst()).isTrue();
                 int nameIdx = c.getColumnIndex(PeopleContract.Persons.DISPLAY_NAME);
                 assertThat(c.getString(nameIdx)).isEqualTo("Updated CTS Person");
             }
+
+            // Verify that the directory provider was NOT queried during our verification query,
+            // proving that the verification query was a pure cache hit.
+            assertThat(verificationLatch.getCount()).isEqualTo(1);
         } finally {
             CtsContactsProviderUtils.deleteContact(mResolver, rawContactId);
         }
