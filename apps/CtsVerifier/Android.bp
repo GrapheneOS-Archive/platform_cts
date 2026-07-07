@@ -160,12 +160,20 @@ android_test {
 android_library {
     name: "CtsVerifierAudioRtsLib",
     srcs: ["src/com/android/cts/verifier/audio/rts/**/*.java"],
+    exclude_srcs: ["src/com/android/cts/verifier/audio/rts/processor/**/*.java"],
     manifest: "audio_rts/AndroidManifest.xml",
     resource_dirs: ["audio_rts/res"],
     static_libs: [
         "CtsVerifierLibT",
         "audio_rts_api_proto_java",
     ],
+    plugins: ["audio_rts_test_processor"],
+}
+
+java_plugin {
+    name: "audio_rts_test_processor",
+    srcs: ["src/com/android/cts/verifier/audio/rts/processor/**/*.java"],
+    processor_class: "com.android.cts.verifier.audio.rts.processor.RtsTestProcessor",
 }
 
 android_test {

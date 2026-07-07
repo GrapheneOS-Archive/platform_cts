@@ -37,6 +37,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * (RTS) items. Governs isolated execution worker threads, time-bounded lifecycle blocks, and
  * thread-safe teardown consolidations.
  */
+// TODO(fredjksung): Remove AudioRTS annotation for base class once actual tests are implemented.
+@AudioRTS(enabled = false)
 public abstract class RtsBaseTest {
     private static final String TAG = "RtsBaseTest";
 
@@ -104,7 +106,7 @@ public abstract class RtsBaseTest {
                                 Log.d(
                                         TAG,
                                         "RtsBaseTest Loop: Entering time-bounded lifecycle latch"
-                                            + " sleep state (timeout="
+                                                + " sleep state (timeout="
                                                 + timeoutSec
                                                 + "s)...");
                                 boolean completedInTime =
@@ -113,7 +115,7 @@ public abstract class RtsBaseTest {
                                     Log.w(
                                             TAG,
                                             "RtsBaseTest Loop: Test execution timed out! Forcing"
-                                                + " failure result.");
+                                                    + " failure result.");
                                     mFinalResult = RtsTestResult.TEST_RESULT_FAILED;
                                     mFinalMessage =
                                             "Framework execution timeout after "
@@ -131,7 +133,7 @@ public abstract class RtsBaseTest {
                             Log.d(
                                     TAG,
                                     "RtsBaseTest Loop: Thread context ready, processing final"
-                                        + " consolidations...");
+                                            + " consolidations...");
                             reportTestMetrics();
                             onTestCleanup();
 
@@ -143,7 +145,7 @@ public abstract class RtsBaseTest {
                                 Log.e(
                                         TAG,
                                         "Failed to transmit final test result via host connection"
-                                            + " tether",
+                                                + " tether",
                                         e);
                             }
                             mHostConnection.unbind();
