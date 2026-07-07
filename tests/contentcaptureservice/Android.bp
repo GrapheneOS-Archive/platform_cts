@@ -18,7 +18,7 @@ package {
 
 android_test {
     name: "CtsContentCaptureServiceTestCases",
-    team: "trendy_team_machine_learning",
+    team: "trendy_team_private_compute_core",
     defaults: ["cts_defaults"],
     static_libs: [
         "android.view.contentcapture.flags-aconfig-java",
