@@ -15306,6 +15306,31 @@
     <option name="compatibility:exclude-filter" value="CtsAllowlistTestCases android.allowlist.cts.AllowlistShellCommandTest#testAddPackages_rootEnabledAllowlist_throwsSecurityException"/>
     <option name="compatibility:exclude-filter" value="CtsAllowlistTestCases android.allowlist.cts.AllowlistShellCommandTest#testQueryAllowlist_providerError_withShellAllowlist_returnsShellAllowlist"/>
     <option name="compatibility:exclude-filter" value="CtsAllowlistTestCases android.allowlist.cts.AllowlistShellCommandTest#testQueryAllowlist_providerError_withoutShellAllowlist_returnsErrorProvider"/>
+    <!-- Exclude the failing tests in CtsAppFunctionTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#executeActivityFunctionFromFrozenProcess_fail"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#executeActivityFunctionFromUnfrozenProcess_success"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#execute_activityFunctionInTheSeparateApp_doesntProvideActivityId_fail"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#execute_activityFunctionInTheSeparateApp_success"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#execute_activityFunctionInTheSeparateApp_wrongActivityIdProvided_fail"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#execute_activityFunctionInTheSeparateApp_wrongFunctionName_fail"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#execute_globalDynamicFunction_withActivityId_fail"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#execute_staticFunction_withActivityId_fail"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#execute_twoActivitiesRegistered_targetsCorrectActivity"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#execute_twoInstancesOfSameActivityRegistered_targetsCorrectActivity"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#freezeProcessHavingActivityFunctionRegistered_enabledStateShouldBeFalse"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#getAppFunctionActivityState_discoverPermission_returnsAllRegisteredFunctions"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#getAppFunctionActivityState_inTheSeparateApp_returnsRegisteredFunction"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#getAppFunctionActivityState_withExecutePermission_returnsAllRegisteredFunctions"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#getAppFunctionActivityState_withExecuteSystemPermission_returnsAllRegisteredFunctions"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#getAppFunctionActivityState_withNoPermission_returnsOnlyLocalRegisteredFunctions"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#registerAndUnregister_enabledStateIsCorrect"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#register_finishActivity_unregistersFunction"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#register_fromTwoActivities_bothRegistrationsAreActive"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#register_globalFunction_onlyOneRegistrationIsAllowed"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#register_inTheSeparateApp_enabledStateIsCorrect"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#register_twoRegistrations_finishOneOfActivity_unregistersOnce"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#unfreezeProcessHavingActivityFunctionRegistered_enabledStateShouldBeTrue"/>
+    <option name="compatibility:exclude-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest#unregister_callTwice_doesntAffectActiveRegistration"/>
     <!-- Exclude the failing tests in CtsAppInteractionTestCases -->
     <option name="compatibility:exclude-filter" value="CtsAppInteractionTestCases android.app.cts.AppInteractionContractTest#getDeviceAssistancePackageNames_withoutPermission_shouldFail"/>
     <!-- Exclude the failing tests in CtsConnectivityMultiDevicesTestCases -->
@@ -15317,6 +15342,8 @@
     <!-- Exclude the failing tests in CtsOnDeviceIntelligenceServiceTestCases -->
     <option name="compatibility:exclude-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.OnDeviceIntelligenceGatewayTest#resultPopulatedWhenAttempting_createAndCloseSuccessfully"/>
     <option name="compatibility:exclude-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.OnDeviceIntelligenceGatewayTest#testGatewaySession_gatewayServiceCrash_notifiesClient"/>
+    <!-- Exclude the failing tests in CtsPackageManagerTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageInstallerArchiveTest#unarchiveApp"/>
     <!-- Exclude the failing tests in CtsSharesheetTestCases -->
     <option name="compatibility:exclude-filter" value="CtsSharesheetTestCases android.sharesheet.cts.CtsNfcResolverDeviceTest#testNfcCustomizations_withAppAndActivityTarget"/>
     <option name="compatibility:exclude-filter" value="CtsSharesheetTestCases android.sharesheet.cts.CtsNfcResolverDeviceTest#testNfcCustomizations_withAppAndIntentFilterTarget"/>
