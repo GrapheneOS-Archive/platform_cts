@@ -43,7 +43,6 @@ class CloudMediaProviderTest {
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @RequiresFlagsEnabled(
-        Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES,
         Flags.FLAG_CLOUD_MEDIA_PROVIDER_SEARCH
     )
     @Test
@@ -124,7 +123,6 @@ class CloudMediaProviderTest {
     }
 
     @RequiresFlagsEnabled(
-        Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES,
         Flags.FLAG_CLOUD_MEDIA_PROVIDER_SEARCH
     )
     @Test
@@ -153,7 +151,6 @@ class CloudMediaProviderTest {
     }
 
     @RequiresFlagsEnabled(
-        Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES,
         Flags.FLAG_CLOUD_MEDIA_PROVIDER_SEARCH
     )
     @Test
