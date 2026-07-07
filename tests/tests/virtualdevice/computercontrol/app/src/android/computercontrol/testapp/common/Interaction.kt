@@ -96,6 +96,24 @@ sealed interface Action : Parcelable {
             return "WindowInsetsChanged(insets=$insets)"
         }
     }
+
+    @Parcelize
+    data class DeviceAssociationReport(
+        val activityDeviceId: Int,
+        val applicationDeviceId: Int,
+        val serviceDeviceId: Int,
+        val providerDeviceId: Int,
+        val displayId: Int
+    ) : Action {
+        override fun toString(): String {
+            return "DeviceAssociationReport(" +
+                    "activity=$activityDeviceId, " +
+                    "application=$applicationDeviceId, " +
+                    "service=$serviceDeviceId, " +
+                    "provider=$providerDeviceId, " +
+                    "display=$displayId)"
+        }
+    }
 }
 
 @Parcelize
