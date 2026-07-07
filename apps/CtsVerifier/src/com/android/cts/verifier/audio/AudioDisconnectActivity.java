@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -29,11 +26,14 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 import com.android.cts.verifier.audio.audiolib.DisplayUtils;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
 
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.common.Globals;
@@ -47,9 +47,6 @@ import org.hyphonate.megaaudio.recorder.AudioSinkProvider;
 import org.hyphonate.megaaudio.recorder.OboeRecorder;
 import org.hyphonate.megaaudio.recorder.RecorderBuilder;
 import org.hyphonate.megaaudio.recorder.sinks.NopAudioSinkProvider;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 import java.util.ArrayList;
 
@@ -58,29 +55,13 @@ import java.util.ArrayList;
 /**
  * CTS Verifier Test module for AAudio Stream Disconnect events
  */
-public class AudioDisconnectActivity
-        extends PassFailButtons.Activity
-        implements View.OnClickListener {
+public class AudioDisconnectActivity extends AudioTestBaseActivity implements View.OnClickListener {
     private static final String TAG = AudioDisconnectActivity.class.getSimpleName();
     private static final boolean LOG = true;
 
-    // ReportLog Schema
-    private static final String SECTION_AUDIO_DISCONNECT_ACTIVITY = "audio_disconnect_activity";
-    private static final String KEY_TEST_CONFIGURATIONS = "test_configurations";
-    private static final String KEY_CONFIG_NAME = "config_name";
-    private static final String KEY_START_RESULT = "start_result";
-    private static final String KEY_INSERT_PLUG_RESULT = "insert_plug_result";
-    private static final String KEY_INSERT_STREAM_DISCONNECT_RESULT =
-            "insert_stream_disconnect_result";
-    private static final String KEY_INSERT_STREAM_OBOE_DISCONNECT_RESULT =
-            "insert_stream_oboe_disconnect_result";
-    private static final String KEY_REMOVAL_PLUG_RESULT = "removal_plug_result";
-    private static final String KEY_REMOVAL_STREAM_DISCONNECT_RESULT =
-            "removal_stream_disconnect_result";
-    private static final String KEY_REMOVAL_STREAM_OBOE_DISCONNECT_RESULT =
-            "removal_stream_oboe_disconnect_result";
-
     private BroadcastReceiver mPluginReceiver = new PluginBroadcastReceiver();
+
+    private boolean mHasTestRun = false;
 
     // MegaAudio
     private OboePlayer mPlayer;
@@ -756,6 +737,7 @@ public class AudioDisconnectActivity
         if (LOG) {
             Log.d(TAG, "endTest()");
         }
+        mHasTestRun = true;
         showTestResults();
         runOnUiThread(new Runnable() {
             @Override
@@ -764,7 +746,7 @@ public class AudioDisconnectActivity
                 enableTestButtons(true, false);
                 boolean passed = calcTestPass();
                 showResults(passed);
-                getPassButton().setEnabled(passed);
+                updateTestState();
             }
         });
     }
@@ -842,7 +824,6 @@ public class AudioDisconnectActivity
         mResultsTx = (TextView) findViewById(R.id.results_tx);
 
         setPassFailButtonClickListeners();
-        getPassButton().setEnabled(false);
 
         StreamBase.setup(this);
         mSystemSampleRate = StreamBase.getSystemSampleRate();
@@ -872,14 +853,15 @@ public class AudioDisconnectActivity
         enableTestButtons(mSupportsHeadset, false);
 
         if (doesntSupportHeadset) {
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "analog or USB headset");
             String noSupportString = getString(R.string.analog_headset_port_notsupported);
             String passStr = getString(R.string.audio_general_teststatus_pass);
             mUserPromptTx.setText(noSupportString + " " + passStr);
-            getPassButton().setEnabled(true);
         } else {
             mDebugMessageTx.setText(R.string.audio_disconnect_removebeforestart);
         }
         DisplayUtils.setKeepScreenOn(this, true);
+        updateTestState();
     }
 
     @Override
@@ -898,66 +880,63 @@ public class AudioDisconnectActivity
     }
 
     @Override
-    public String getTestId() {
-        return setTestNameSuffix(getDisplayMode(), getClass().getName());
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.AUDIO_DISCONNECT_ACTIVITY;
     }
 
     @Override
-    public boolean requiresReportLog() {
-        return true;
+    public boolean hasRun() {
+        return mHasTestRun;
     }
 
     @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
-    }
-
-    @Override
-    public final String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_AUDIO_DISCONNECT_ACTIVITY);
-    }
-
-    @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
-        JSONArray testConfigsJson = new JSONArray();
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        var activityBuilder = CtsVerifierAudioTestCases.AudioDisconnectActivity.newBuilder();
 
         for (TestConfiguration config : mTestConfigs) {
-            testConfigsJson.put(convertConfigToJson(config));
+            var configBuilder =
+                    CtsVerifierAudioTestCases.AudioDisconnectTest.newBuilder()
+                            .setConfigName(config.mConfigName != null ? config.mConfigName : "")
+                            .setStartResult(
+                                    TestConfiguration.resultToString(config.mStreamStartResult))
+                            .setInsertPlugResult(
+                                    TestConfiguration.resultToString(config.mInsertPlugResult))
+                            .setInsertStreamDisconnectResult(
+                                    TestConfiguration.resultToString(
+                                            config.mInsertStreamDisconnectResult))
+                            .setInsertStreamOboeDisconnectResult(
+                                    TestConfiguration.resultToString(
+                                            config.mInsertStreamOboeDisconnectResult))
+                            .setRemovalPlugResult(
+                                    TestConfiguration.resultToString(config.mRemovalPlugResult))
+                            .setRemovalStreamDisconnectResult(
+                                    TestConfiguration.resultToString(
+                                            config.mRemovalStreamDisconnectResult))
+                            .setRemovalStreamOboeDisconnectResult(
+                                    TestConfiguration.resultToString(
+                                            config.mRemovalStreamOboeDisconnectResult));
+
+            activityBuilder.addTestConfigurations(configBuilder.build());
         }
 
-        reportLog.addValues(KEY_TEST_CONFIGURATIONS, testConfigsJson);
-        reportLog.submit();
+        recordBuilder.setAudioDisconnectActivity(activityBuilder.build());
     }
 
-    private JSONObject convertConfigToJson(TestConfiguration config) {
-        JSONObject configJson = new JSONObject();
-        try {
-            configJson.put(KEY_CONFIG_NAME, config.mConfigName);
-            configJson.put(
-                    KEY_START_RESULT, TestConfiguration.resultToString(config.mStreamStartResult));
-            configJson.put(
-                    KEY_INSERT_PLUG_RESULT,
-                    TestConfiguration.resultToString(config.mInsertPlugResult));
-            configJson.put(
-                    KEY_INSERT_STREAM_DISCONNECT_RESULT,
-                    TestConfiguration.resultToString(config.mInsertStreamDisconnectResult));
-            configJson.put(
-                    KEY_INSERT_STREAM_OBOE_DISCONNECT_RESULT,
-                    TestConfiguration.resultToString(config.mInsertStreamOboeDisconnectResult));
-            configJson.put(
-                    KEY_REMOVAL_PLUG_RESULT,
-                    TestConfiguration.resultToString(config.mRemovalPlugResult));
-            configJson.put(
-                    KEY_REMOVAL_STREAM_DISCONNECT_RESULT,
-                    TestConfiguration.resultToString(config.mRemovalStreamDisconnectResult));
-            configJson.put(
-                    KEY_REMOVAL_STREAM_OBOE_DISCONNECT_RESULT,
-                    TestConfiguration.resultToString(config.mRemovalStreamOboeDisconnectResult));
-        } catch (JSONException e) {
-            Log.e(TAG, "Failed to create test config JSON object.", e);
+    private void updateTestState() {
+        if (!mSupportsHeadset) {
+            markAsSkipped(SkipReason.USB_HEADSET_UNSUPPORTED);
+            return;
         }
-        return configJson;
+
+        if (hasRun()) {
+            if (calcTestPass()) {
+                markAsPassed(null);
+            } else {
+                markAsFailed(null);
+            }
+        } else {
+            resetTestStatus();
+        }
     }
 
     //
@@ -1106,14 +1085,19 @@ public class AudioDisconnectActivity
     public void onClick(View view) {
         int id = view.getId();
         if (id == R.id.headset_analog_port_yes) {
+            mSupportsHeadset = true;
+            updateTestState();
             enableTestButtons(true, false);
         } else if (id == R.id.headset_analog_port_no) {
             String passStr = getString(R.string.audio_general_teststatus_pass);
             mUserPromptTx.setText(passStr);
-            getPassButton().setEnabled(true);
+            mSupportsHeadset = false;
+            updateTestState();
             enableTestButtons(false, false);
         } else if (id == R.id.connection_start_btn) {
             mResultsTx.setText("");
+            mHasTestRun = false;
+            updateTestState();
             startTest();
         } else if (id == R.id.connection_stop_btn) {
             stopAudio();
