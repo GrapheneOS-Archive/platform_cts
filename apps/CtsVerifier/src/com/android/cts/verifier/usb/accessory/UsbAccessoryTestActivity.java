@@ -36,6 +36,8 @@ import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.os.Trace;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
@@ -64,6 +66,7 @@ import java.util.Arrays;
 import java.util.Random;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -533,6 +536,78 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
                 });
     }
 
+    private String waitForExpectedInputText(String expectedText) {
+        CountDownLatch latch = new CountDownLatch(1);
+        final String[] actualText = new String[1];
+        TextWatcher watcher =
+                new TextWatcher() {
+                    @Override
+                    public void beforeTextChanged(
+                            CharSequence s, int start, int count, int after) {}
+
+                    @Override
+                    public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+                    @Override
+                    public void afterTextChanged(Editable s) {
+                        if (expectedText.equals(s.toString())) {
+                            actualText[0] = s.toString();
+                            latch.countDown();
+                        }
+                    }
+                };
+
+        // Ensure initial check and listener attachment happen safely on the UI thread
+        runOnUiThread(
+                () -> {
+                    CharSequence current =
+                            mInputTextField != null ? mInputTextField.getText() : null;
+                    String currentStr = current != null ? current.toString() : "";
+                    // For negative tests (expecting empty string), do not immediately count down
+                    // even if the field is empty. Wait for the timeout to ensure no input arrives.
+                    if (expectedText.equals(currentStr) && !expectedText.isEmpty()) {
+                        actualText[0] = currentStr;
+                        latch.countDown();
+                    } else if (mInputTextField != null) {
+                        mInputTextField.addTextChangedListener(watcher);
+                    }
+                });
+
+        try {
+            // Block the background test thread efficiently with a timeout.
+            // Use a shorter timeout if no text is expected.
+            if (expectedText.isEmpty()) {
+                latch.await(500, TimeUnit.MILLISECONDS);
+            } else {
+                latch.await(3, TimeUnit.SECONDS);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            CountDownLatch cleanupLatch = new CountDownLatch(1);
+            // Always clean up the listener on the UI thread
+            runOnUiThread(
+                    () -> {
+                        try {
+                            if (mInputTextField != null) {
+                                mInputTextField.removeTextChangedListener(watcher);
+                                CharSequence current = mInputTextField.getText();
+                                actualText[0] = current != null ? current.toString() : "";
+                            }
+                        } finally {
+                            cleanupLatch.countDown();
+                        }
+                    });
+            try {
+                cleanupLatch.await();
+            } catch (InterruptedException e) {
+                Log.w(LOG_TAG, "Interrupted while waiting for UI thread cleanup", e);
+                Thread.currentThread().interrupt();
+            }
+        }
+        return actualText[0] != null ? actualText[0] : "";
+    }
+
     private void testSendDescriptorInFull(InputStream is, OutputStream os)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         prepareInputTextFieldForNewTest(UsbAccessoryTestActivity.this);
@@ -548,7 +623,7 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
         }
 
         assertEquals(1, numRead);
-        String inputText = mInputTextField.getText().toString();
+        String inputText = waitForExpectedInputText(KEYBOARD_1_INPUT);
         Log.i(LOG_TAG, "Received from companion: " + inputText);
         assertEquals(KEYBOARD_1_INPUT, inputText);
     }
@@ -559,7 +634,7 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
         nextTest(is, os, AccessoryTestConstants.TEST_SEND_DESCRIPTOR_CHUNKS);
         int numRead = is.read(mBuffer32);
         assertEquals(1, numRead);
-        String inputText = mInputTextField.getText().toString();
+        String inputText = waitForExpectedInputText(KEYBOARD_1_INPUT);
         Log.i(LOG_TAG, "Received from companion: " + inputText);
         assertEquals(KEYBOARD_1_INPUT, inputText);
     }
@@ -570,7 +645,7 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
         nextTest(is, os, AccessoryTestConstants.TEST_SEND_INTERLEAVED_DESCRIPTOR);
         int numRead = is.read(mBuffer32);
         assertEquals(1, numRead);
-        String inputText = mInputTextField.getText().toString();
+        String inputText = waitForExpectedInputText(KEYBOARD_1_INPUT + KEYBOARD_2_INPUT);
         Log.i(LOG_TAG, "Received from companion: " + inputText);
         assertEquals(KEYBOARD_1_INPUT + KEYBOARD_2_INPUT, inputText);
     }
@@ -581,7 +656,7 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
         nextTest(is, os, AccessoryTestConstants.TEST_UNREGISTERED_DESCRIPTOR);
         int numRead = is.read(mBuffer32);
         assertEquals(1, numRead);
-        String inputText = mInputTextField.getText().toString();
+        String inputText = waitForExpectedInputText("");
         Log.i(LOG_TAG, "Received from companion: " + inputText);
         assertEquals("", inputText);
     }
@@ -592,7 +667,7 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
         nextTest(is, os, AccessoryTestConstants.TEST_UNREGISTERED_EVENT);
         int numRead = is.read(mBuffer32);
         assertEquals(1, numRead);
-        String inputText = mInputTextField.getText().toString();
+        String inputText = waitForExpectedInputText("");
         Log.i(LOG_TAG, "Received from companion: " + inputText);
         assertEquals("", inputText);
     }
@@ -603,7 +678,7 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
         nextTest(is, os, AccessoryTestConstants.TEST_DESCRIPTOR_OVERFLOW);
         int numRead = is.read(mBuffer32);
         assertEquals(1, numRead);
-        String inputText = mInputTextField.getText().toString();
+        String inputText = waitForExpectedInputText("");
         Log.i(LOG_TAG, "Received from companion: " + inputText);
         assertEquals("", inputText);
     }
@@ -614,7 +689,7 @@ public class UsbAccessoryTestActivity extends PassFailButtons.Activity
         nextTest(is, os, AccessoryTestConstants.TEST_DESCRIPTOR_INCOMPLETE);
         int numRead = is.read(mBuffer32);
         assertEquals(1, numRead);
-        String inputText = mInputTextField.getText().toString();
+        String inputText = waitForExpectedInputText("");
         Log.i(LOG_TAG, "Received from companion: " + inputText);
         assertEquals("", inputText);
     }
