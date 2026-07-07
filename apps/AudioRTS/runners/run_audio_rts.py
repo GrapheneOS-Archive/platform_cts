@@ -13,18 +13,38 @@
 # limitations under the License.
 
 import argparse
+import concurrent.futures
+import copy
+import json
 import logging
 import os
 import subprocess
 import sys
 import tempfile
+import time
+from typing import NamedTuple
+
 import yaml
 
 sys.dont_write_bytecode = True
 
+
+class TestbedSequenceResult(NamedTuple):
+  """Result of executing a sequence of tests on a specific testbed."""
+
+  tb_name: str
+  exit_code: int
+  executed_tests: list[str]
+
+
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
 )
+
+
+def _get_test_shortname(name: str) -> str:
+  """Extracts the short class name from a fully qualified name."""
+  return name.split(".")[-1]
 
 
 def parse_args() -> tuple[argparse.Namespace, list[str]]:
@@ -46,21 +66,22 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
       ),
   )
   parser.add_argument(
+      "-hw",
       "--hardware",
       help=(
           "Optional physical hardware dependency filter (e.g., 'USB_INTERFACE'"
           " or 'USB_HEADSET')"
       ),
   )
-
   parser.add_argument(
-      "--dryrun",
+      "-tb",
+      "--testbed",
+      help="Specific testbed name to target for execution.",
+  )
+  parser.add_argument(
+      "--parallel",
       action="store_true",
-      help=(
-          "Only perform dynamic Client-Push discovery and print the"
-          " discovered test registry on the console, without running the"
-          " tests."
-      ),
+      help="Force parallel execution across all matching/detected testbeds.",
   )
   return parser.parse_known_args()
 
@@ -76,27 +97,84 @@ def resolve_paths(config_arg: str) -> tuple[str, str]:
   return config_path, project_top
 
 
-def create_temp_config(config_path: str, args: argparse.Namespace) -> str:
-  """Reads the original config, merges command-line overrides, and writes a temp config."""
-  with open(config_path, "r") as f:
-    config_content = yaml.safe_load(f) or {}
+def create_temp_configs(
+    config_content: dict,
+    target_testbeds: list[str],
+    args: argparse.Namespace,
+    is_parallel: bool,
+) -> list[tuple[str, str]]:
+  """Splits the configuration content into multiple single-testbed configs, and returns paths."""
+  all_testbeds = config_content.get("TestBeds", [])
+  if not all_testbeds:
+    logging.error("No TestBeds defined in configuration.")
+    sys.exit(1)
 
-  # Inject CLI parameters into TestParams
-  if "TestBeds" in config_content:
-    for testbed in config_content["TestBeds"]:
-      test_params = testbed.get("TestParams") or {}
-      if args.tests:
-        test_params["tests"] = args.tests
-      if args.hardware:
-        test_params["hardware"] = args.hardware
-      if args.dryrun:
-        test_params["dryrun"] = True
-      testbed["TestParams"] = test_params
+  # Filter testbeds to only those targeted for execution
+  testbeds = [
+      tb
+      for i, tb in enumerate(all_testbeds)
+      if tb.get("Name", f"testbed_{i}") in target_testbeds
+  ]
 
-  fd, temp_file_path = tempfile.mkstemp(suffix=".yml", prefix="config_")
-  with os.fdopen(fd, "w") as f:
-    yaml.dump(config_content, stream=f, default_flow_style=False)
-  return temp_file_path
+  # Verify unique device serials to prevent target collision among active testbeds
+  serials = []
+  for testbed in testbeds:
+    for device in testbed.get("Controllers", {}).get("AndroidDevice", []):
+      serial = device.get("serial")
+      if serial:
+        serials.append(serial)
+  if len(serials) != len(set(serials)):
+    logging.error(
+        "Configuration Error: Duplicate Android Device serials detected across"
+        " testbeds!"
+    )
+    sys.exit(1)
+
+  temp_configs = []
+
+  for index, testbed in enumerate(testbeds):
+    testbed = copy.deepcopy(testbed)
+    tb_name = testbed.get("Name", f"testbed_{index}")
+    test_params = testbed.get("TestParams") or {}
+
+    # CLI overrides
+    if args.tests:
+      test_params["tests"] = args.tests
+    if args.hardware:
+      test_params["hardware"] = args.hardware
+
+    # Force dynamic host port in parallel execution to prevent collisions
+    if is_parallel:
+      original_port = test_params.get("grpc_host_port", 0)
+      if original_port != 0:
+        logging.warning(
+            "Rig %s: Overriding hardcoded grpc_host_port %s to 0 (dynamic) to"
+            " prevent parallel port collisions.",
+            tb_name,
+            original_port,
+        )
+      test_params["grpc_host_port"] = 0
+
+    testbed["TestParams"] = test_params
+
+    # Build a single-testbed config structure
+    single_config = {"TestBeds": [testbed]}
+    # Keep other top-level keys if any (like MoblyParams)
+    for key, value in config_content.items():
+      if key != "TestBeds":
+        single_config[key] = value
+
+    fd, temp_file_path = tempfile.mkstemp(
+        suffix=".yml", prefix=f"config_{tb_name}_"
+    )
+    with os.fdopen(fd, "w") as f_out:
+      yaml.dump(single_config, stream=f_out, default_flow_style=False)
+    temp_configs.append((tb_name, temp_file_path))
+    logging.debug(
+        "Temp config file created for testbed %s: %s", tb_name, temp_file_path
+    )
+
+  return temp_configs
 
 
 def build_mobly_command(
@@ -109,23 +187,740 @@ def build_mobly_command(
   return cmd
 
 
-def main():
-  """CLI bootstrap launcher delegating execution to Universal Host Orchestrator."""
-  args, remaining_args = parse_args()
+def consolidate_reports(
+    log_dir: str,
+    temp_configs: list[tuple[str, str]],
+    resolved_mapping: dict[str, list[str]],
+) -> None:
+  """Reads individual testbed summaries and writes a single merged report."""
+  consolidated_records = []
+  total_stats = {
+      "Passed": 0,
+      "Failed": 0,
+      "Executed": 0,
+      "Skipped": 0,
+      "Error": 0,
+      "Requested": 0,
+  }
 
-  config_path, project_top = resolve_paths(args.config)
-  temp_config_path = create_temp_config(config_path, args)
+  for tb_name, _ in temp_configs:
+    tests = resolved_mapping.get(tb_name, [])
+    if not tests:
+      continue
 
+    for test in tests:
+      test_shortname = _get_test_shortname(test)
+      summary_path = os.path.join(
+          log_dir,
+          tb_name,
+          test_shortname,
+          tb_name,
+          "latest",
+          "test_summary.yaml",
+      )
+      if not os.path.exists(summary_path):
+        logging.warning(
+            "No summary report found for testbed %s (test %s)",
+            tb_name,
+            test,
+        )
+        continue
+
+      try:
+        with open(summary_path, "r") as f:
+          documents = list(yaml.safe_load_all(f))
+
+        for doc in documents:
+          if not doc:
+            continue
+          doc_type = doc.get("Type")
+          if doc_type == "Record":
+            doc["Testbed"] = f"{tb_name} ({test})"
+            consolidated_records.append(doc)
+          elif doc_type == "Summary":
+            for key in total_stats:
+              total_stats[key] += doc.get(key, 0)
+      except Exception as e:
+        logging.error(
+            "Failed to parse summary for %s (%s): %s", tb_name, test, e
+        )
+
+  consolidated_path = os.path.join(log_dir, "consolidated_summary.yaml")
+  total_stats["Type"] = "Summary"
+  all_docs = consolidated_records + [total_stats]
+  try:
+    with open(consolidated_path, "w") as f_out:
+      yaml.safe_dump_all(all_docs, stream=f_out, default_flow_style=False)
+    logging.info("Consolidated test summary saved in: %s", consolidated_path)
+  except Exception as e:
+    logging.error("Failed to write consolidated summary: %s", e)
+
+
+def parse_json_event_progress(event_log_path: str) -> list[tuple[str, str]]:
+  """Parses individual test statuses from a testbed's JSON Lines event log.
+
+  Args:
+    event_log_path: Path to the testbed's .jsonl event file.
+
+  Returns:
+    A list of tuples containing (test_short_name, status).
+  """
+  if not os.path.exists(event_log_path):
+    return []
+
+  test_states = {}
+  ordered_tests = []
+
+  try:
+    with open(event_log_path, "r") as f:
+      for line in f:
+        line_str = line.strip()
+        if not line_str:
+          continue
+        try:
+          data = json.loads(line_str)
+          event = data.get("event")
+          if event == "resolved_targets":
+            for t in data.get("targets", []):
+              short_name = _get_test_shortname(t)
+              if short_name not in ordered_tests:
+                ordered_tests.append(short_name)
+                test_states[short_name] = "waiting"
+          elif event == "test_status_change":
+            test_shortname = _get_test_shortname(data.get("test"))
+            status = data.get("status")
+            test_states[test_shortname] = status
+        except Exception:
+          continue
+  except Exception:
+    pass
+
+  results = []
+  for test_shortname in ordered_tests:
+    results.append((test_shortname, test_states.get(test_shortname, "waiting")))
+  return results
+
+
+def get_connected_devices() -> list[str]:
+  """Returns a list of connected ADB device serials."""
+  try:
+    output = subprocess.check_output(["adb", "devices"]).decode("utf-8")
+    devices = []
+    for line in output.strip().split("\n")[1:]:
+      if not line:
+        continue
+      parts = line.split()
+      if len(parts) >= 2 and parts[1] == "device":
+        devices.append(parts[0])
+    return devices
+  except Exception as e:
+    logging.warning("Failed to get connected adb devices: %s", e)
+    return []
+
+
+def resolve_target_testbeds(
+    config_content: dict, args: argparse.Namespace
+) -> list[str]:
+  """Determines which testbeds should execute.
+
+  Args:
+    config_content: The parsed YAML configuration content.
+    args: The parsed command-line arguments.
+
+  Returns:
+    A list of testbed name strings targeting execution.
+  """
+  testbeds = config_content.get("TestBeds", [])
+  if not testbeds:
+    logging.error("No TestBeds defined in configuration.")
+    sys.exit(1)
+
+  # Explicit CLI selection takes priority
+  if args.testbed:
+    all_names = [
+        tb.get("Name", f"testbed_{i}") for i, tb in enumerate(testbeds)
+    ]
+    if args.testbed not in all_names:
+      logging.error(
+          "Target testbed '%s' not found in config. Defined testbeds: %s",
+          args.testbed,
+          all_names,
+      )
+      sys.exit(1)
+    return [args.testbed]
+
+  # If parallel execution is requested, target all defined testbeds
+  if args.parallel:
+    return [tb.get("Name", f"testbed_{i}") for i, tb in enumerate(testbeds)]
+
+  # Otherwise, attempt automatic single matching using adb devices
+  if len(testbeds) == 1:
+    return [testbeds[0].get("Name", "testbed_0")]
+
+  connected_serials = get_connected_devices()
+  matching_names = []
+  for index, tb in enumerate(testbeds):
+    name = tb.get("Name", f"testbed_{index}")
+    dut_serial = None
+    for device in tb.get("Controllers", {}).get("AndroidDevice", []):
+      serial = device.get("serial")
+      if serial:
+        dut_serial = serial
+        break
+    if dut_serial and dut_serial in connected_serials:
+      matching_names.append(name)
+
+  if len(matching_names) == 1:
+    logging.info("Auto-matched single online testbed: %s", matching_names[0])
+    return [matching_names[0]]
+  elif len(matching_names) > 1:
+    logging.error(
+        "Multiple online testbeds detected: %s. Please specify a target with"
+        " --testbed (-tb) or run all with --parallel.",
+        matching_names,
+    )
+    sys.exit(1)
+  else:
+    config_serials = []
+    for tb in testbeds:
+      for device in tb.get("Controllers", {}).get("AndroidDevice", []):
+        serial = device.get("serial")
+        if serial:
+          config_serials.append(serial)
+
+    logging.error(
+        "No online devices match any testbeds in the config. "
+        "Connected devices: %s. Config serials: %s. "
+        "Please check connections or specify --parallel / --testbed.",
+        connected_serials,
+        config_serials,
+    )
+    sys.exit(1)
+
+
+def _prepare_test_config(
+    source_config_path: str,
+    target_tests: list[str],
+    first_run: bool,
+    output_config_path: str,
+    discovery_output_path: str | None = None,
+) -> None:
+  """Reads a source config, modifies the tests and first_run params, and writes to output_config_path."""
+  with open(source_config_path, "r") as f:
+    config_content = yaml.safe_load(f) or {}
+  testbed = config_content.get("TestBeds", [])[0]
+  test_params = testbed.get("TestParams") or {}
+  test_params["tests"] = target_tests
+  test_params["first_run"] = first_run
+  if discovery_output_path:
+    test_params["discovery_output_path"] = discovery_output_path
+  else:
+    test_params.pop("discovery_output_path", None)
+  testbed["TestParams"] = test_params
+  with open(output_config_path, "w") as f_out:
+    yaml.dump(config_content, stream=f_out, default_flow_style=False)
+
+
+def _run_single_config(
+    executor_path: str,
+    config_path: str,
+    tb_name: str,
+    run_name: str,
+    log_dir: str,
+    event_log_path: str,
+    remaining_args: list[str],
+    env: dict[str, str],
+) -> int:
+  """Executes a single test run using the specified config and logs stdout/stderr."""
+  tb_log_dir = os.path.join(log_dir, tb_name, run_name)
+  stdout_log_path = os.path.join(log_dir, f"{tb_name}_{run_name}_stdout.log")
+  cmd = build_mobly_command(executor_path, config_path, remaining_args)
+  sub_env = env.copy()
+  sub_env["MOBLY_LOGPATH"] = tb_log_dir
+  sub_env["ARTS_EVENT_LOG"] = event_log_path
+
+  try:
+    with open(stdout_log_path, "w") as f:
+      result = subprocess.run(
+          cmd, env=sub_env, stdout=f, stderr=subprocess.STDOUT, check=False
+      )
+      return result.returncode
+  except Exception as e:
+    logging.error("Failed executing %s on %s: %s", run_name, tb_name, e)
+    return -1
+
+
+def _discover_tests_for_testbed(
+    executor_path: str,
+    tb_name: str,
+    temp_config_path: str,
+    remaining_args: list[str],
+    env: dict[str, str],
+    log_dir: str,
+    event_log_path: str,
+) -> list[str] | None:
+  """Performs the dynamic discovery phase for a single testbed."""
+  logging.debug(
+      "[%s] No target tests configured. Initiating dynamic discovery phase...",
+      tb_name,
+  )
+  try:
+    with tempfile.TemporaryDirectory(
+        prefix=f"arts_{tb_name}_discovery_"
+    ) as temp_dir:
+      discovery_output_path = os.path.join(temp_dir, "discovered_tests.json")
+      single_config_path = os.path.join(temp_dir, "config.yml")
+      _prepare_test_config(
+          temp_config_path,
+          target_tests=[],
+          first_run=True,
+          output_config_path=single_config_path,
+          discovery_output_path=discovery_output_path,
+      )
+      code = _run_single_config(
+          executor_path=executor_path,
+          config_path=single_config_path,
+          tb_name=tb_name,
+          run_name="discovery",
+          log_dir=log_dir,
+          event_log_path=event_log_path,
+          remaining_args=remaining_args,
+          env=env,
+      )
+      if code != 0:
+        logging.error(
+            "[%s] Discovery phase failed with exit code %d.", tb_name, code
+        )
+        return None
+
+      if os.path.exists(discovery_output_path):
+        with open(discovery_output_path, "r") as f:
+          discovered_test_fqcns = json.load(f)
+      else:
+        logging.error(
+            "[%s] Discovery output file %s not found.",
+            tb_name,
+            discovery_output_path,
+        )
+        return None
+
+      return discovered_test_fqcns
+
+  except Exception as e:
+    logging.error("[%s] Discovery phase crashed: %s", tb_name, e)
+    return None
+
+
+def _resolve_testbed_test_targets(
+    executor_path: str,
+    tb_name: str,
+    temp_config_path: str,
+    requested_tests: list[str],
+    remaining_args: list[str],
+    env: dict[str, str],
+    log_dir: str,
+    event_log_path: str,
+) -> list[str] | None:
+  """Performs dynamic discovery if needed, and maps/filters the target tests."""
+  # If we only have FQCNs (no short names, not empty), we can skip discovery.
+  has_short_names = not requested_tests or any(
+      "." not in t for t in requested_tests
+  )
+  if not has_short_names:
+    return list(requested_tests)
+
+  discovered_tests = _discover_tests_for_testbed(
+      executor_path=executor_path,
+      tb_name=tb_name,
+      temp_config_path=temp_config_path,
+      remaining_args=remaining_args,
+      env=env,
+      log_dir=log_dir,
+      event_log_path=event_log_path,
+  )
+
+  if discovered_tests is None:
+    logging.error("[%s] Discovery phase failed.", tb_name)
+    return None
+  if not discovered_tests:
+    logging.warning(
+        "[%s] Discovery returned no executable RTS tests on device.",
+        tb_name,
+    )
+    return []
+
+  # If requested tests were specified, filter the tests that can be executed on the device.
+  if requested_tests:
+    requested_test_set = {t.strip() for t in requested_tests}
+    return [
+        t
+        for t in discovered_tests
+        if t in requested_test_set or t.split(".")[-1] in requested_test_set
+    ]
+
+  return discovered_tests
+
+
+def run_testbed_sequence(
+    executor_path: str,
+    tb_name: str,
+    temp_config_path: str,
+    requested_tests: list[str],
+    remaining_args: list[str],
+    env: dict[str, str],
+    log_dir: str,
+) -> TestbedSequenceResult:
+  """Executes a list of tests sequentially in separate subprocesses for a single testbed."""
+  event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+
+  final_test_targets = _resolve_testbed_test_targets(
+      executor_path=executor_path,
+      tb_name=tb_name,
+      temp_config_path=temp_config_path,
+      requested_tests=requested_tests,
+      remaining_args=remaining_args,
+      env=env,
+      log_dir=log_dir,
+      event_log_path=event_log_path,
+  )
+
+  if final_test_targets is None:
+    return TestbedSequenceResult(tb_name, -1, [])
+  if not final_test_targets:
+    return TestbedSequenceResult(tb_name, 0, [])
+
+  # Write initial master resolved targets list to event log
+  # so dashboard renders properly.
+  try:
+    with open(event_log_path, "w") as f:
+      master_event = {
+          "event": "resolved_targets",
+          "timestamp": time.time(),
+          "targets": final_test_targets,
+      }
+      f.write(json.dumps(master_event) + "\n")
+  except Exception as e:
+    logging.warning("Failed to initialize event log for %s: %s", tb_name, e)
+
+  # Run configured tests 1-by-1 sequentially (process isolation)
+  overall_code = 0
+  for index, test in enumerate(final_test_targets):
+    short_name = _get_test_shortname(test)
+    try:
+      with tempfile.TemporaryDirectory(
+          prefix=f"arts_{tb_name}_{short_name}_"
+      ) as temp_dir:
+        single_config_path = os.path.join(temp_dir, "config.yml")
+        _prepare_test_config(
+            temp_config_path,
+            target_tests=[test],
+            first_run=(index == 0),
+            output_config_path=single_config_path,
+        )
+        code = _run_single_config(
+            executor_path=executor_path,
+            config_path=single_config_path,
+            tb_name=tb_name,
+            run_name=short_name,
+            log_dir=log_dir,
+            event_log_path=event_log_path,
+            remaining_args=remaining_args,
+            env=env,
+        )
+        if code != 0:
+          overall_code = code
+    except Exception as e:
+      logging.error("Failed executing test %s on %s: %s", test, tb_name, e)
+      overall_code = -1
+
+  return TestbedSequenceResult(tb_name, overall_code, final_test_targets)
+
+
+def resolve_tests_for_testbeds(
+    temp_configs: list[tuple[str, str]],
+    args: argparse.Namespace,
+) -> dict[str, list[str]]:
+  """Resolves the test list for each testbed, using explicit parameters or configuration file."""
+  resolved_mapping = {}
+
+  if args.tests:
+    explicit_tests = [t.strip() for t in args.tests.split(",") if t.strip()]
+    for tb_name, _ in temp_configs:
+      resolved_mapping[tb_name] = explicit_tests
+
+    logging.info("Explicit tests from cmd line: %s", resolved_mapping)
+    return resolved_mapping
+
+  for tb_name, temp_config_path in temp_configs:
+    tb_tests = []
+    try:
+      with open(temp_config_path, "r") as f:
+        content = yaml.safe_load(f) or {}
+
+      testbeds = content.get("TestBeds", [])
+      if testbeds:
+        tb_tests = testbeds[0].get("TestParams", {}).get("tests", [])
+        if isinstance(tb_tests, str):
+          tb_tests = [t.strip() for t in tb_tests.split(",") if t.strip()]
+
+      if tb_tests:
+        logging.info(
+            "Explicit tests from config for testbed %s: %s", tb_name, tb_tests
+        )
+    except Exception:
+      logging.warning("Failed to resolve tests for testbed %s", tb_name)
+    resolved_mapping[tb_name] = tb_tests
+
+  return resolved_mapping
+
+
+def execute_parallel_pool(
+    executor_path: str,
+    temp_configs: list[tuple[str, str]],
+    resolved_mapping: dict[str, list[str]],
+    remaining_args: list[str],
+    env: dict[str, str],
+    log_dir: str,
+) -> dict[str, int]:
+  """Runs multiple testbed subprocesses concurrently with a live dashboard.
+
+  Args:
+    executor_path: Path to the executor script (rts_test_executor.py).
+    temp_configs: A list of tuples containing (testbed_name, config_file_path).
+    resolved_mapping: A dictionary mapping testbed names to their resolved tests
+      list.
+    remaining_args: Unparsed remaining command-line arguments to forward.
+    env: The environment variables dictionary for the subprocesses.
+    log_dir: Log directory where testbed stdout files are written.
+
+  Returns:
+    A dictionary mapping testbed names to their process exit codes.
+  """
+  logging.info("Console logs stored in directory: %s", log_dir)
+
+  futures_mapping = {}
+  exit_codes = {}
+
+  executor = concurrent.futures.ProcessPoolExecutor(
+      max_workers=len(temp_configs)
+  )
+  try:
+    for tb_name, temp_config_path in temp_configs:
+      requested_tests = resolved_mapping.get(tb_name, [])
+
+      if not requested_tests:
+        logging.info(
+            "No target tests configured for testbed %s. Discoveer tests from"
+            " device.",
+            tb_name,
+        )
+
+      future = executor.submit(
+          run_testbed_sequence,
+          executor_path,
+          tb_name,
+          temp_config_path,
+          requested_tests,
+          remaining_args,
+          env,
+          log_dir,
+      )
+      futures_mapping[future] = tb_name
+
+    logging.info("Running tests. Live dashboard:")
+    active_futures = {f: name for f, name in futures_mapping.items()}
+    start_time = time.time()
+    previous_lines_count = 0
+    last_status_lines = None
+    last_print_time = start_time
+
+    while active_futures:
+      # Check completion states
+      done_futures = [f for f in active_futures if f.done()]
+      for f in done_futures:
+        tb_name = active_futures.pop(f)
+        try:
+          res = f.result()
+          exit_codes[tb_name] = res.exit_code
+          resolved_mapping[tb_name] = res.executed_tests
+        except Exception as e:
+          logging.error("Testbed %s: Exception raised: %s", tb_name, e)
+          exit_codes[tb_name] = -1
+
+      # Build new status lines
+      status_lines = []
+      for _, tb_name in futures_mapping.items():
+        status_lines.append(f"{tb_name}:")
+        event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+        test_statuses = parse_json_event_progress(event_log_path)
+        if not test_statuses:
+          status_lines.append(" - Initializing...")
+        else:
+          for tname, tstatus in test_statuses:
+            status_lines.append(f" - {tname}: {tstatus}")
+
+      # Decide whether to print block
+      should_print = True
+      if not sys.stdout.isatty():
+        time_since_last_print = time.time() - last_print_time
+        if status_lines == last_status_lines and time_since_last_print < 30:
+          should_print = False
+        else:
+          last_print_time = time.time()
+        last_status_lines = status_lines
+
+      if should_print:
+        # Move cursor up to overwrite previous block in interactive terminals
+        if sys.stdout.isatty() and previous_lines_count > 0:
+          sys.stdout.write(f"\033[{previous_lines_count}A")
+          sys.stdout.write("\033[J")
+          sys.stdout.flush()
+
+        # Build lines to print
+        elapsed = int(time.time() - start_time)
+        lines_to_draw = [f"[Elapsed Time: {elapsed}s]"] + status_lines
+
+        # Print all lines
+        for line in lines_to_draw:
+          sys.stdout.write(line + "\n")
+        sys.stdout.flush()
+
+        previous_lines_count = len(lines_to_draw)
+
+      if not active_futures:
+        break
+
+      time.sleep(1.0)
+
+    sys.stdout.write("\n")
+    return exit_codes
+  except KeyboardInterrupt:
+    logging.info(
+        "Parallel execution cancelled by operator (Ctrl+C). Terminating..."
+    )
+    if sys.version_info >= (3, 9):
+      executor.shutdown(wait=False, cancel_futures=True)
+    else:
+      executor.shutdown(wait=False)
+    sys.exit(130)
+  finally:
+    executor.shutdown(wait=True)
+
+
+def _get_testbed_rig_mapping(config_content: dict) -> dict[str, str]:
+  """Parses the configuration content to extract the mapping of testbed Name to rig_name."""
+  tb_rig_names = {}
+  try:
+    for index, tb in enumerate(config_content.get("TestBeds", [])):
+      tb_name = tb.get("Name", f"testbed_{index}")
+      rig_name = tb.get("TestParams", {}).get("rig_name")
+      if tb_name and rig_name:
+        tb_rig_names[tb_name] = rig_name
+  except Exception:
+    pass
+  return tb_rig_names
+
+
+def _setup_environment(project_top: str) -> dict[str, str]:
+  """Configures PYTHONPATH for subprocess execution environment."""
   runners_dir = os.path.join(project_top, "runners")
   proto_dir = os.path.join(project_top, "proto")
   env = os.environ.copy()
   current_pythonpath = env.get("PYTHONPATH", "")
-  additional_paths = f"{project_top}:{runners_dir}:{proto_dir}"
+  additional_paths = os.pathsep.join([project_top, runners_dir, proto_dir])
   env["PYTHONPATH"] = (
-      f"{additional_paths}:{current_pythonpath}"
+      f"{additional_paths}{os.pathsep}{current_pythonpath}"
       if current_pythonpath
       else additional_paths
   )
+  return env
+
+
+def _print_execution_summary(
+    log_dir: str,
+    temp_configs: list[tuple[str, str]],
+    resolved_mapping: dict[str, list[str]],
+    start_run_time: float,
+) -> None:
+  """Prints detailed location logs and execution summary for each testbed."""
+  logging.info("==================================================")
+  logging.info("Artifacts and Log Locations for each Testbed:")
+  for tb_name, _ in temp_configs:
+    logging.info("Testbed: %s", tb_name)
+    tests = resolved_mapping.get(tb_name, [])
+    statuses = {}
+    event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+    if os.path.exists(event_log_path):
+      try:
+        with open(event_log_path, "r") as f:
+          for line in f:
+            try:
+              data = json.loads(line.strip())
+              if data.get("event") == "test_status_change":
+                tname = _get_test_shortname(data.get("test"))
+                statuses[tname] = data.get("status")
+            except json.JSONDecodeError:
+              continue
+      except OSError:
+        pass
+
+    if not tests:
+      continue
+
+    for test in tests:
+      short_name = _get_test_shortname(test)
+      if statuses.get(short_name) == "skip":
+        logging.info("  - [%s] (skipped)", short_name)
+      else:
+        test_log_dir = os.path.join(log_dir, tb_name, short_name)
+        stdout_log = os.path.join(log_dir, f"{tb_name}_{short_name}_stdout.log")
+        logging.info("  - [%s]:", short_name)
+        logging.info("    - Console Stdout Log: %s", stdout_log)
+        logging.info("    - Artifacts Directory: %s", test_log_dir)
+  total_elapsed = int(time.time() - start_run_time)
+  logging.info("Total execution time: %ds", total_elapsed)
+  logging.info("==================================================")
+
+
+def main() -> int:
+  """CLI bootstrap launcher delegating execution to Universal Host Orchestrator."""
+  args, remaining_args = parse_args()
+
+  config_path, project_top = resolve_paths(args.config)
+
+  # Load master capabilities matrix
+  matrix_path = os.path.join(
+      project_top, "config", "rig_capabilities_matrix.yaml"
+  )
+  capabilities_matrix = {}
+  if os.path.exists(matrix_path):
+    with open(matrix_path, "r") as f:
+      capabilities_matrix = yaml.safe_load(f) or {}
+  else:
+    logging.warning("Rig capabilities matrix not found: %s", matrix_path)
+
+  # Load configuration yaml file
+  try:
+    with open(config_path, "r") as f:
+      config_content = yaml.safe_load(f) or {}
+  except Exception as e:
+    logging.error("Failed to parse YAML configuration %s: %s", config_path, e)
+    return 1
+
+  # Load raw config to map testbed name to rig_name
+  tb_rig_names = _get_testbed_rig_mapping(config_content)
+
+  # Resolve target testbeds using connected devices and CLI flags
+  target_testbeds = resolve_target_testbeds(config_content, args)
+  is_parallel = args.parallel and len(target_testbeds) > 1
+
+  # Create isolated temp configs for each targeted testbed
+  temp_configs = create_temp_configs(
+      config_content, target_testbeds, args, is_parallel
+  )
+
+  # Setup execution environment path
+  env = _setup_environment(project_top)
 
   executor_path = os.path.join(
       os.path.dirname(os.path.abspath(__file__)), "rts_test_executor.py"
@@ -134,22 +929,64 @@ def main():
     logging.error(
         "Universal executor script missing from repository: %s", executor_path
     )
-    os.remove(temp_config_path)
-    sys.exit(1)
+    for _, path in temp_configs:
+      os.remove(path)
+    return 1
 
-  cmd = build_mobly_command(executor_path, temp_config_path, remaining_args)
-  logging.debug("Spawning Universal Mobly Test Engine: %s", " ".join(cmd))
+  # Setup the master output log directory in /tmp. This directory is left intact
+  # after execution to allow developers to inspect debug logs and collect run
+  # artifacts, depending on the system's /tmp auto-cleanup policies.
+  log_dir = tempfile.mkdtemp(prefix="audio_rts_logs_")
 
+  start_run_time = time.time()
   try:
-    result = subprocess.run(cmd, env=env, check=False)
-    sys.exit(result.returncode)
-  except KeyboardInterrupt:
-    logging.info("Execution aborted by operator (Ctrl+C).")
-    sys.exit(130)
+    resolved_mapping = resolve_tests_for_testbeds(temp_configs, args)
+    logging.debug("Resolved tests for testbeds: %s", resolved_mapping)
+
+    logging.info("Target Testbeds and Assigned Tests:")
+    for tb_name, _ in temp_configs:
+      tests = resolved_mapping.get(tb_name, [])
+      rig_name = tb_rig_names.get(tb_name, "unknown")
+      capabilities = capabilities_matrix.get(rig_name, [])
+      logging.info(
+          "  - %s (Rig: %s, Capabilities: %s):",
+          tb_name,
+          rig_name,
+          capabilities,
+      )
+      if tests:
+        for test in tests:
+          logging.info("    - %s", test)
+      else:
+        logging.info("    - (no tests assigned from config or CLI)")
+
+    exit_codes = execute_parallel_pool(
+        executor_path,
+        temp_configs,
+        resolved_mapping,
+        remaining_args,
+        env,
+        log_dir,
+    )
   finally:
-    if os.path.exists(temp_config_path):
-      os.remove(temp_config_path)
+    # Clean up all temp configs
+    for _, path in temp_configs:
+      if os.path.exists(path):
+        os.remove(path)
+
+  consolidate_reports(log_dir, temp_configs, resolved_mapping)
+  _print_execution_summary(
+      log_dir, temp_configs, resolved_mapping, start_run_time
+  )
+
+  failures = [name for name, code in exit_codes.items() if code != 0]
+  if failures:
+    logging.error("Run completed with failures in testbeds: %s", failures)
+    return 1
+  else:
+    logging.info("All testbeds executed successfully.")
+    return 0
 
 
 if __name__ == "__main__":
-  main()
+  sys.exit(main())

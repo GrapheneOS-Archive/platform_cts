@@ -8,8 +8,8 @@ TestBeds:
         - serial: "<REPLACE_WITH_ADB_DEVICES_SERIAL>"
 
     TestParams:
-      # 1. gRPC Port Configuration
-      grpc_host_port: 50001
+      # 1. gRPC Port Configuration (Set to 0 to automatically allocate a free port)
+      grpc_host_port: 0
       device_grpc_port: 8080
 
       # 2. Timeout Scaling
