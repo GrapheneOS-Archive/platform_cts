@@ -21,6 +21,7 @@ import android.os.Bundle;
 
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.TestListActivity;
+import com.android.cts.verifier.audio.reportlog.AudioArtifactReporter;
 import com.android.cts.verifier.audio.reportlog.AudioMetricsRepository;
 import com.android.cts.verifier.audio.reportlog.AudioTestInfoManager;
 import com.android.cts.verifier.audio.reportlog.AudioTestInfoReporter;
@@ -34,7 +35,7 @@ import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestSt
  * CtsVerifierReportLog.
  */
 public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
-        implements AudioTestInfoReporter {
+        implements AudioTestInfoReporter, AudioArtifactReporter {
 
     private AudioTestInfoManager mTestInfoManager;
 
