@@ -16,16 +16,20 @@
 
 package android.companion.cts.core
 
+import android.platform.test.annotations.AsbSecurityTest
 import android.companion.AssociationRequest
 import android.companion.CompanionDeviceManager.FLAG_CALL_METADATA
+import android.companion.cts.common.CompanionActivity
 import android.companion.cts.common.MAC_ADDRESS_A
 import android.companion.cts.common.RecordingCallback
 import android.companion.cts.common.RecordingCallback.OnAssociationPending
 import android.companion.cts.common.SIMPLE_EXECUTOR
+import android.companion.cts.common.assertEmpty
 import android.platform.test.annotations.AppModeFull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.compatibility.common.util.FeatureUtil
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import org.junit.Assume.assumeFalse
 import org.junit.Test
@@ -45,6 +49,8 @@ class AssociateTest : CoreTestBase() {
     @Test
     fun test_associate() {
         assumeFalse(FeatureUtil.isWatch())
+
+        CompanionActivity.launchAndWait(context)
 
         val request: AssociationRequest = AssociationRequest.Builder()
                 .build()
@@ -75,5 +81,25 @@ class AssociateTest : CoreTestBase() {
         cdm.disableSystemDataSyncForTypes(associations[0].id, FLAG_CALL_METADATA)
         associations = cdm.myAssociations
         assertEquals(0, associations[0].systemDataSyncFlags and FLAG_CALL_METADATA)
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = [525133623])
+    fun test_associate_background_fails() {
+        assumeFalse(FeatureUtil.isWatch())
+
+        // Ensure activity is finished
+        CompanionActivity.safeFinish()
+        CompanionActivity.waitUntilGone()
+
+        val request = AssociationRequest.Builder()
+            .build()
+        val callback = RecordingCallback()
+
+        assertFailsWith(SecurityException::class) {
+            cdm.associate(request, SIMPLE_EXECUTOR, callback)
+        }
+        // Make sure callback wasn't invoked.
+        assertEmpty(callback.invocations)
     }
 }
