@@ -1,3 +1,4 @@
+_START_CAMERA_SERVER_ATTEMPTS = 2
 # Copyright 2013 The Android Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -440,17 +441,30 @@ class ItsSession(object):
 
     its_device_utils.run(
         f'{self.adb} shell am force-stop --user cur {self.PACKAGE}')
-    # Restart cameraserver and camera-provider to release any deadlocks or hung
+    # Stop cameraserver and camera-provider to release any deadlocks or hung
     # camera state from prior test failures.
-    its_device_utils.run(f'{self.adb} shell stop cameraserver')
-    if self._device_id:
-      its_device_utils.run_adb_shell_command(
-          self._device_id,
-          'for s in $(getprop | grep -o init.svc.vendor.camera-provider[^:]* | '
-          'sed s/init.svc.//); do stop $s; start $s; done'
-      )
-    its_device_utils.run(f'{self.adb} shell start cameraserver')
-    time.sleep(_CAMERA_SERVER_START_DELAY_SEC)
+    try:
+      its_device_utils.run(f'{self.adb} shell stop cameraserver')
+      if self._device_id:
+        its_device_utils.run_adb_shell_command(
+            self._device_id,
+            'for s in $(getprop | grep -o init.svc.vendor.camera-provider[^:]* | '
+            'sed s/init.svc.//); do stop $s; start $s; done'
+        )
+    except (subprocess.CalledProcessError, RuntimeError) as e:
+      logging.debug('Error stopping cameraserver or camera-provider: %s', e)
+    finally:
+      # Always attempt to start cameraserver even if stop failed.
+      for attempt in range(_START_CAMERA_SERVER_ATTEMPTS):
+        try:
+          its_device_utils.run(f'{self.adb} shell start cameraserver')
+          time.sleep(_CAMERA_SERVER_START_DELAY_SEC)
+          break
+        except (subprocess.CalledProcessError, RuntimeError) as e:
+          if attempt == _START_CAMERA_SERVER_ATTEMPTS - 1:
+            logging.debug('Error starting cameraserver: %s', e)
+          else:
+            time.sleep(1)
     its_device_utils.run(
         f'{self.adb} shell am start-foreground-service --user cur '
         f'-t text/plain -a {self.INTENT_START}'
