@@ -22,11 +22,15 @@ import android.Manifest.permission.MANAGE_DEVICE_POLICY_BLUETOOTH
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_CELLULAR_DATA_USAGE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_CONTENT_PROTECTION
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_CONTENT_SAFETY_APPS
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_DEVELOPER_OPTIONS
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_DEVICE_SECURITY_LOGGING
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_FACTORY_RESET
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_FUN
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_INSTALL_UNKNOWN_SOURCES
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_LOCK_SCREEN_MESSAGE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_MOBILE_NETWORK
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_MTE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_NETWORK_LOGGING
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_PHYSICAL_MEDIA
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_PHYSICAL_SIM
@@ -35,6 +39,7 @@ import android.Manifest.permission.MANAGE_DEVICE_POLICY_SCREEN_CAPTURE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_UNIVERSAL_CLIPBOARD
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_USB_DATA_SIGNALLING
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_USB_FILE_TRANSFER
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_USER_SECURITY_LOGGING
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_VPN
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_WIFI
 import android.Manifest.permission.SET_TIME
@@ -133,6 +138,16 @@ class DeviceControllerPermissionsGeneratedTest {
             MANAGE_DEVICE_POLICY_CONTENT_SAFETY_APPS,
             "CONTENT_SAFETY_APPS",
         )
+        assertPermissionIsGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_DEVELOPER_OPTIONS,
+            "DEVELOPER_OPTIONS",
+        )
+        assertPermissionIsGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_DEVICE_SECURITY_LOGGING,
+            "DEVICE_SECURITY_LOGGING",
+        )
         assertPermissionIsNotGranted(packageName, MANAGE_DEVICE_POLICY_FUN, "EASTER_EGGS")
         assertPermissionIsNotGranted(
             packageName,
@@ -149,11 +164,13 @@ class DeviceControllerPermissionsGeneratedTest {
             MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS,
             "MANAGED_ESIM_OUTGOING_TRANSFER",
         )
+        assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_MTE, "MEMORY_TAGGING_EXTENSION")
         assertPermissionIsGranted(
             packageName,
             MANAGE_DEVICE_POLICY_NETWORK_LOGGING,
             "NETWORK_LOGGING",
         )
+        assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_MOBILE_NETWORK, "NETWORK_RESET")
         assertPermissionIsGranted(
             packageName,
             MANAGE_DEVICE_POLICY_PHYSICAL_MEDIA,
@@ -189,6 +206,11 @@ class DeviceControllerPermissionsGeneratedTest {
         assertPermissionIsGranted(packageName, MANAGE_DEVICE_POLICY_VPN, "USER_CONFIGURED_VPN")
         assertPermissionIsGranted(
             packageName,
+            MANAGE_DEVICE_POLICY_USER_SECURITY_LOGGING,
+            "USER_SECURITY_LOGGING",
+        )
+        assertPermissionIsGranted(
+            packageName,
             MANAGE_DEVICE_POLICY_INSTALL_UNKNOWN_SOURCES,
             "VERIFY_APPS",
         )
@@ -210,9 +232,8 @@ class DeviceControllerPermissionsGeneratedTest {
 
         assertWithMessage(
                 "Device Controller should hold permission '$permission' for policy " +
-                    "'$policyName', " +
-                    "since its PolicyDefinition.allowedRoles field " +
-                    "contains 'deviceController'"
+                    "'$policyName', since its PolicyDefinition.allowedRoles field contains " +
+                    "'deviceController'"
             )
             .that(result)
             .isEqualTo(PERMISSION_GRANTED)
@@ -228,8 +249,7 @@ class DeviceControllerPermissionsGeneratedTest {
 
         assertWithMessage(
                 "Device Controller should NOT hold permission '$permission' for policy " +
-                    "'$policyName', " +
-                    "since its PolicyDefinition.allowedRoles field " +
+                    "'$policyName', since its PolicyDefinition.allowedRoles field " +
                     "does NOT contain 'deviceController'"
             )
             .that(result)
