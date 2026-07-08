@@ -61,7 +61,6 @@ import com.android.compatibility.common.util.AppOpsUtils;
 import org.junit.After;
 import org.junit.Before;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -70,6 +69,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase {
@@ -93,6 +93,7 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
 
     private static final Duration TEST_SERVICE_SETUP_TIMEOUT = Duration.ofSeconds(15);
     public static final Duration FOCUS_LOSS_TIMEOUT = Duration.ofSeconds(10);
+    protected LogSeparator mLogSeparator;
     final List<TaskStateDump> mTaskStateDumps = new ArrayList<>();
     final long mTestStartTimeMs = SystemClock.elapsedRealtime();
 
@@ -105,6 +106,7 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
     @Before
     @CallSuper
     public void setUp() throws Exception {
+        mLogSeparator = separateLogs();
         // press home button to clear any grace period that might have survived from previous test
         pressHomeButton();
 
@@ -482,7 +484,8 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
                                 + " should NOT be focused within "
                                 + timeout
                                 + " but was after "
-                                + (Duration.ofMillis(SystemClock.elapsedRealtime() - mTestStartTimeMs))
+                                + (Duration.ofMillis(
+                                        SystemClock.elapsedRealtime() - mTestStartTimeMs))
                                 + allTaskStateDumps())
                 .that(mWmState.getFocusedActivity())
                 .doesNotContain(packageName + "/");
@@ -503,8 +506,9 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
             bindIntent.setComponent(componentName);
             futureConnection = new FutureConnection<>(ITestService.Stub::asInterface);
             mServiceConnections.put(cacheKey, futureConnection);
-            boolean success = mContext.bindServiceAsUser(
-                    bindIntent, futureConnection, Context.BIND_AUTO_CREATE, userhandle);
+            boolean success =
+                    mContext.bindServiceAsUser(
+                            bindIntent, futureConnection, Context.BIND_AUTO_CREATE, userhandle);
             assertTrue("Failed to setup " + componentName.toString(), success);
         }
         ITestService testService = futureConnection.get(TEST_SERVICE_SETUP_TIMEOUT.toMillis());
@@ -567,12 +571,13 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
         return String.join("\n", result);
     }
 
-    record TaskStateDump(String name, Instant t, long elapsedRealtimeMs, String meta, List<String> taskStates) {}
+    record TaskStateDump(
+            String name, Instant t, long elapsedRealtimeMs, String meta, List<String> taskStates) {}
 
     /**
      * Records the current task state for debugging purposes.
      *
-     * The progression of state can be retrieved with {@link #allTaskStateDumps()}.
+     * <p>The progression of state can be retrieved with {@link #allTaskStateDumps()}.
      *
      * @param name A name associated with the point in time the state was recorded.
      */
@@ -593,21 +598,28 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
     /**
      * Return a dump of the state progression (as recorded by {@link #recordTaskStateDump(String)}.
      *
-     * The text representation is intended to be read by humans and the format may change.
+     * <p>The text representation is intended to be read by humans and the format may change.
      */
     public String allTaskStateDumps() {
         recordTaskStateDump("final");
         StringBuilder sb = new StringBuilder();
         TaskStateDump lastDump = new TaskStateDump("none", Instant.EPOCH, 0, "none", List.of());
         for (TaskStateDump dump : mTaskStateDumps) {
-            if ("waitForCondition".equals(dump.name) && "waitForCondition".equals(lastDump.name)
+            if ("waitForCondition".equals(dump.name)
+                    && "waitForCondition".equals(lastDump.name)
                     && dump.meta.equals(lastDump.meta)
                     && dump.taskStates.equals(lastDump.taskStates)) {
                 // this is just waiting for a change that didn't happen yet
                 continue;
             }
-            sb.append("\n----- " + dump.name + " t=" + Duration.ofMillis(dump.elapsedRealtimeMs - mTestStartTimeMs)
-                    + " (" + dump.t + ") -----\n");
+            sb.append(
+                    "\n----- "
+                            + dump.name
+                            + " t="
+                            + Duration.ofMillis(dump.elapsedRealtimeMs - mTestStartTimeMs)
+                            + " ("
+                            + dump.t
+                            + ") -----\n");
             if (!dump.meta.equals(lastDump.meta)) {
                 sb.append(dump.meta + "\n");
             }
@@ -642,5 +654,56 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
 
     protected void waitForActivityState(Duration timeout, ComponentName activity, String state) {
         waitForActivityState((int) timeout.toMillis(), activity, state);
+    }
+
+    /** Asserts that an activity launch was strictly blocked by BAL (logging BAL_BLOCK). */
+    protected void assertActivityStartBlockedByBal(ComponentName activity) {
+        assertBalLogMatches(activity, "BAL_BLOCK");
+    }
+
+    /**
+     * Asserts that an activity launch was blocked by BAL or Activity Security Mode (ASM).
+     *
+     * <p>Note: When a background activity launch is aborted by ASM in a shared task stack or on
+     * Automotive multi-window targets, the system aborts the launch with result code 102
+     * (START_ABORTED), but the START log line prints BAL_ALLOW_FOREGROUND because App A owns the
+     * visible task container.
+     */
+    protected void assertActivityStartBlockedByBalOrAsm(ComponentName activity) {
+        assertBalLogMatches(activity, "BAL_BLOCK|(BAL_ALLOW_.*result code=102)");
+    }
+
+    protected void assertActivityStartAllowedByBal(ComponentName activity, String balCode) {
+        assertBalLogMatches(activity, balCode);
+    }
+
+    protected void assertBalLogMatches(ComponentName activity, String balCodePattern) {
+        boolean found = false;
+        String expectedCmp = "cmp=" + activity.flattenToShortString();
+        String[] logs = null;
+        final Pattern balPattern = Pattern.compile(balCodePattern);
+        for (int i = 0; i < 40; i++) {
+            logs =
+                    getDeviceLogsForComponents(
+                            mLogSeparator, "ActivityTaskManager", "ActivityStarter");
+            for (String log : logs) {
+                if (log.contains(expectedCmp) && balPattern.matcher(log).find()) {
+                    found = true;
+                    break;
+                }
+            }
+            if (found) {
+                break;
+            }
+            SystemClock.sleep(200);
+        }
+        assertTrue(
+                "Expected log line containing '"
+                        + expectedCmp
+                        + "' matching regex '"
+                        + balCodePattern
+                        + "', but received logs:\n"
+                        + String.join("\n", logs != null ? logs : new String[0]),
+                found);
     }
 }
