@@ -196,6 +196,10 @@ fun EnsureHasNoUserAnnotation.logic(usersComponent: UsersComponent) {
     val resolvedUserType = users().supportedType(value)
         ?: return // These user types don't exist so there can't be any
     for (secondaryUser: UserReference in users().findUsersOfType(resolvedUserType)) {
+        // Prevent removing the initial user on HSUM devices
+        if (secondaryUser == users().initial()) {
+            continue
+        }
         if (secondaryUser == users().instrumented()) {
             throw AssumptionViolatedException(
                 "This test only runs on devices without a $value user. " +
