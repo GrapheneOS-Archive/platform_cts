@@ -673,7 +673,6 @@ public class AccessibilityNodeInfoTest {
                 "android.view.accessibility.AccessibilityNodeInfo#getStructuredDataInfo",
                 "android.view.accessibility.AccessibilityNodeInfo#MathInfo",
             })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_MATH_API)
     public void testSetGetMathInfo() {
         AccessibilityNodeInfo.MathInfo mathInfo =
                 new AccessibilityNodeInfo.MathInfo(
@@ -702,7 +701,6 @@ public class AccessibilityNodeInfoTest {
                 "android.view.accessibility.AccessibilityNodeInfo#getStructuredDataInfo",
                 "android.view.accessibility.AccessibilityNodeInfo#MathInfo",
             })
-    @RequiresFlagsEnabled(android.view.accessibility.Flags.FLAG_A11Y_MATH_API)
     public void testMathInfoParceling() {
         AccessibilityNodeInfo.MathInfo mathInfo =
                 new AccessibilityNodeInfo.MathInfo(AccessibilityNodeInfo.MathInfo.MATH_TAG_ROOT);
@@ -835,13 +833,11 @@ public class AccessibilityNodeInfoTest {
         info.setTraversalBefore(new View(getContext()));
         info.setTraversalAfter(new View(getContext()));
         info.setMinDurationBetweenContentChanges(Duration.ofMillis(200));
-        if (Flags.a11yMathApi()) {
-            AccessibilityNodeInfo.MathInfo mathInfo =
-                    new AccessibilityNodeInfo.MathInfo(
-                            AccessibilityNodeInfo.MathInfo.MATH_TAG_FRACTION);
-            mathInfo.putAttribute(AccessibilityNodeInfo.MathInfo.MATH_ATTRIBUTE_INTENT, "division");
-            info.setStructuredDataInfo(mathInfo);
-        }
+        AccessibilityNodeInfo.MathInfo mathInfo =
+                new AccessibilityNodeInfo.MathInfo(
+                        AccessibilityNodeInfo.MathInfo.MATH_TAG_FRACTION);
+        mathInfo.putAttribute(AccessibilityNodeInfo.MathInfo.MATH_ATTRIBUTE_INTENT, "division");
+        info.setStructuredDataInfo(mathInfo);
 
         // Populate 4 fields
         info.setLabeledBy(new View(getContext()));
@@ -1150,19 +1146,17 @@ public class AccessibilityNodeInfoTest {
                     expectedItemInfo.getColumnTitle()).isEqualTo(receivedItemInfo.getColumnTitle());
         }
 
-        if (Flags.a11yMathApi()) {
-            AccessibilityNodeInfo.StructuredDataInfo expectedStructuredDataInfo =
-                    expectedInfo.getStructuredDataInfo();
-            AccessibilityNodeInfo.StructuredDataInfo receivedStructuredDataInfo =
-                    receivedInfo.getStructuredDataInfo();
-            assertThat(receivedStructuredDataInfo != null).isEqualTo(
-                    expectedStructuredDataInfo != null);
-            if (expectedStructuredDataInfo != null) {
-                assertThat(receivedStructuredDataInfo.getTag()).isEqualTo(
-                        expectedStructuredDataInfo.getTag());
-                assertThat(receivedStructuredDataInfo.getAttributes()).isEqualTo(
-                        expectedStructuredDataInfo.getAttributes());
-            }
+        AccessibilityNodeInfo.StructuredDataInfo expectedStructuredDataInfo =
+                expectedInfo.getStructuredDataInfo();
+        AccessibilityNodeInfo.StructuredDataInfo receivedStructuredDataInfo =
+                receivedInfo.getStructuredDataInfo();
+        assertThat(receivedStructuredDataInfo != null).isEqualTo(
+                expectedStructuredDataInfo != null);
+        if (expectedStructuredDataInfo != null) {
+            assertThat(receivedStructuredDataInfo.getTag()).isEqualTo(
+                    expectedStructuredDataInfo.getTag());
+            assertThat(receivedStructuredDataInfo.getAttributes()).isEqualTo(
+                    expectedStructuredDataInfo.getAttributes());
         }
 
         // Check 1 field
