@@ -474,6 +474,7 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
     }
 
     @Test
+    @Ignore("b/509718939 - Enablement controller hybrid connect type not supported")
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
     public void testHybridUserRestrictionFlow() throws Exception {
         logd(TAG, "testHybridUserRestrictionFlow");
@@ -520,6 +521,7 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
     }
 
     @Test
+    @Ignore("b/509718939 - Enablement controller hybrid connect type not supported")
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
     public void testHybridUserRestrictionFlowWithOos() throws Exception {
         logd(TAG, "testHybridUserRestrictionFlowWithOos");
