@@ -509,4 +509,16 @@ public class MediaProviderTestUtils {
         }
         return success;
     }
+
+    /**
+     * Returns {@code true} if the calling package holds MANAGE_MEDIA, MANAGE_EXTERNAL_STORAGE, or
+     * System Gallery privileges that allow bypassing path and placement restrictions in
+     * MediaProvider.
+     */
+    public static boolean hasSystemGalleryAccess(Context context) {
+        return MediaStore.canManageMedia(context)
+                || Environment.isExternalStorageManager()
+                || MediaStore.isCurrentSystemGallery(
+                        context.getContentResolver(), Process.myUid(), context.getPackageName());
+    }
 }

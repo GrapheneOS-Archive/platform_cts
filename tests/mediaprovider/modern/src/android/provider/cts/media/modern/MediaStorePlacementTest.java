@@ -105,12 +105,7 @@ public class MediaStorePlacementTest {
 
     @Test
     public void testIgnored() throws Exception {
-        // In SDK 34+, apps holding MANAGE_MEDIA (System Gallery privilege) bypass path restrictions
-        // in MediaProvider.canSystemGalleryAccessTheFile(). Assume MANAGE_MEDIA is NOT granted
-        // so this test only runs in unprivileged contexts and verifies path enforcement.
-        Assume.assumeTrue(
-                "Test requires MANAGE_MEDIA to not be granted",
-                !MediaStore.canManageMedia(mContext));
+        Assume.assumeFalse(MediaProviderTestUtils.hasSystemGalleryAccess(mContext));
 
         final Uri uri = MediaProviderTestUtils.stageMedia(R.drawable.scenery,
                 mExternalImages, "image/jpeg");
@@ -212,12 +207,7 @@ public class MediaStorePlacementTest {
 
     @Test
     public void testDirectory_Invalid() throws Exception {
-        // In SDK 34+, apps holding MANAGE_MEDIA (System Gallery privilege) bypass path restrictions
-        // in MediaProvider.canSystemGalleryAccessTheFile(). Assume MANAGE_MEDIA is NOT granted
-        // so this test only runs in unprivileged contexts and verifies path enforcement.
-        Assume.assumeTrue(
-                "Test requires MANAGE_MEDIA to not be granted",
-                !MediaStore.canManageMedia(mContext));
+        Assume.assumeFalse(MediaProviderTestUtils.hasSystemGalleryAccess(mContext));
 
         final Uri uri = MediaProviderTestUtils.stageMedia(R.drawable.scenery,
                 mExternalImages, "image/jpeg");
@@ -305,6 +295,7 @@ public class MediaStorePlacementTest {
     @Test
     public void testRelated_InvalidMime() throws Exception {
         assumeFalse("not testable in automotive device", mAutomotiveDevice);
+        Assume.assumeFalse(MediaProviderTestUtils.hasSystemGalleryAccess(mContext));
         final Uri unusualUri = stageImageInDownload();
 
         // Normal file creation should fail (video doesn't match related image)
@@ -322,6 +313,7 @@ public class MediaStorePlacementTest {
     @Test
     public void testRelated_InvalidPath() throws Exception {
         assumeFalse("not testable in automotive device", mAutomotiveDevice);
+        Assume.assumeFalse(MediaProviderTestUtils.hasSystemGalleryAccess(mContext));
         final Uri unusualUri = stageImageInDownload();
 
         // Normal file creation should fail (path not exact match)
