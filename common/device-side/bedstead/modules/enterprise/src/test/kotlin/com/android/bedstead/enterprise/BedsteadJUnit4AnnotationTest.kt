@@ -37,8 +37,6 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_O
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.CAN_BE_DELEGATED
 import com.android.bedstead.enterprise.annotations.canSetPolicyTest
 import com.android.bedstead.enterprise.annotations.cannotSetPolicyTest
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnFinancedDeviceOwnerUser
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAffiliatedDeviceOwnerSecondaryUser
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnCloneProfileAlongsideOrganizationOwnedProfile
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnFinancedDeviceOwnerUser
@@ -54,6 +52,7 @@ import com.android.bedstead.harrier.DynamicParameterizedAnnotation
 import com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATION_CERT_INSTALL
 import com.android.bedstead.nene.utils.Assert.assertThrows
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -106,6 +105,12 @@ class DelegationCertInstallPolicy
     delegatedScopes = [DELEGATION_CERT_INSTALL],
 )
 class MixedDelegationPolicy
+
+@EnterprisePolicy(
+    dpc = [APPLIED_BY_FINANCED_DEVICE_OWNER or APPLIES_TO_OWN_USER or CAN_BE_DELEGATED],
+    delegatedScopes = [DELEGATION_CERT_INSTALL],
+)
+class FinancedDeviceOwnerWithDelegationPolicy
 
 @RunWith(JUnit4::class)
 class BedsteadJUnit4AnnotationTest {
@@ -382,6 +387,65 @@ class BedsteadJUnit4AnnotationTest {
     }
 
     @Test
+    fun policyAppliesTest_withDelegation() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(
+                    policyAppliesTest(policy = arrayOf(DelegationCertInstallPolicy::class.java))
+                ),
+                classAnnotations = listOf(),
+            )
+
+        parameterizedAnnotations.assertContainsExactlyAnnotations(
+            staticAnnotations =
+                listOf(
+                    includeRunOnSystemDeviceOwnerUser(),
+                    includeRunOnSingleDeviceOwnerUser(),
+                ),
+            dynamicNames =
+                listOf(
+                    delegateTestCaseName(
+                        includeRunOnSystemDeviceOwnerUser(),
+                        DELEGATION_CERT_INSTALL,
+                    ),
+                    delegateTestCaseName(
+                        includeRunOnSingleDeviceOwnerUser(),
+                        DELEGATION_CERT_INSTALL,
+                    ),
+                ),
+        )
+    }
+
+    @Test
+    fun policyAppliesTest_withMixedDelegation() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(policyAppliesTest(policy = arrayOf(MixedDelegationPolicy::class.java))),
+                classAnnotations = listOf(),
+            )
+
+        parameterizedAnnotations.assertContainsExactlyAnnotations(
+            staticAnnotations =
+                listOf(
+                    includeRunOnSystemDeviceOwnerUser(),
+                    includeRunOnSingleDeviceOwnerUser(),
+                    includeRunOnOrganizationOwnedProfileOwner(),
+                ),
+            dynamicNames =
+                listOf(
+                    delegateTestCaseName(
+                        includeRunOnSystemDeviceOwnerUser(),
+                        DELEGATION_CERT_INSTALL,
+                    ),
+                    delegateTestCaseName(
+                        includeRunOnSingleDeviceOwnerUser(),
+                        DELEGATION_CERT_INSTALL,
+                    ),
+                ),
+        )
+    }
+
+    @Test
     fun policyAppliesTest_hasNoPolicy_returnsNoAnnotations() {
         assertThrows(IllegalStateException::class.java) {
             annotationGenerator.getParameterizedAnnotations(
@@ -428,6 +492,22 @@ class BedsteadJUnit4AnnotationTest {
     }
 
     @Test
+    fun policyDoesNotApplyTest_doesNotGenerateDelegationCases() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(
+                    policyDoesNotApplyTest(
+                        policy = arrayOf(DelegationCertInstallPolicy::class.java)
+                    )
+                ),
+                classAnnotations = listOf(),
+            )
+
+        assertThat(parameterizedAnnotations.filterIsInstance<DynamicParameterizedAnnotation>())
+            .isEmpty()
+    }
+
+    @Test
     fun cannotSetPolicyTest_hasPolicy_returnsParameterizedAnnotations() {
         val parameterizedAnnotations =
             annotationGenerator.getParameterizedAnnotations(
@@ -444,19 +524,14 @@ class BedsteadJUnit4AnnotationTest {
                 classAnnotations = listOf(),
             )
 
-        assertThat(parameterizedAnnotations.size).isEqualTo(3)
-
-        val expectedAnnotationTypes =
-            arrayOf(
-                IncludeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance::class.java,
-                IncludeRunOnFinancedDeviceOwnerUser::class.java,
-                DynamicParameterizedAnnotation::class.java,
-            )
-
-        for (type in expectedAnnotationTypes) {
-            val containsType = parameterizedAnnotations.stream().anyMatch { type.isInstance(it) }
-            assertThat(containsType).isTrue()
-        }
+        parameterizedAnnotations.assertContainsExactlyAnnotations(
+            staticAnnotations =
+                listOf(
+                    includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance(),
+                    includeRunOnFinancedDeviceOwnerUser(),
+                ),
+            dynamicNames = listOf("DelegateWithoutValidScope"),
+        )
     }
 
     @Test
@@ -630,21 +705,24 @@ class BedsteadJUnit4AnnotationTest {
                 classAnnotations = listOf(),
             )
 
-        assertThat(
-                parameterizedAnnotations
-                    .filterIsInstance<DynamicParameterizedAnnotation>()
-                    .map(DynamicParameterizedAnnotation::name)
-            )
-            .containsExactly(
-                delegateTestCaseName(includeRunOnSystemDeviceOwnerUser(), DELEGATION_CERT_INSTALL),
-                delegateTestCaseName(includeRunOnSingleDeviceOwnerUser(), DELEGATION_CERT_INSTALL),
-            )
-
-        assertThat(parameterizedAnnotations.filter { it !is DynamicParameterizedAnnotation })
-            .containsExactly(
-                includeRunOnSystemDeviceOwnerUser(),
-                includeRunOnSingleDeviceOwnerUser(),
-            )
+        parameterizedAnnotations.assertContainsExactlyAnnotations(
+            staticAnnotations =
+                listOf(
+                    includeRunOnSystemDeviceOwnerUser(),
+                    includeRunOnSingleDeviceOwnerUser(),
+                ),
+            dynamicNames =
+                listOf(
+                    delegateTestCaseName(
+                        includeRunOnSystemDeviceOwnerUser(),
+                        DELEGATION_CERT_INSTALL,
+                    ),
+                    delegateTestCaseName(
+                        includeRunOnSingleDeviceOwnerUser(),
+                        DELEGATION_CERT_INSTALL,
+                    ),
+                ),
+        )
     }
 
     @Test
@@ -655,22 +733,25 @@ class BedsteadJUnit4AnnotationTest {
                 classAnnotations = listOf(),
             )
 
-        assertThat(
-                parameterizedAnnotations
-                    .filterIsInstance<DynamicParameterizedAnnotation>()
-                    .map(DynamicParameterizedAnnotation::name)
-            )
-            .containsExactly(
-                delegateTestCaseName(includeRunOnSystemDeviceOwnerUser(), DELEGATION_CERT_INSTALL),
-                delegateTestCaseName(includeRunOnSingleDeviceOwnerUser(), DELEGATION_CERT_INSTALL),
-            )
-
-        assertThat(parameterizedAnnotations.filter { it !is DynamicParameterizedAnnotation })
-            .containsExactly(
-                includeRunOnSystemDeviceOwnerUser(),
-                includeRunOnSingleDeviceOwnerUser(),
-                includeRunOnOrganizationOwnedProfileOwner(),
-            )
+        parameterizedAnnotations.assertContainsExactlyAnnotations(
+            staticAnnotations =
+                listOf(
+                    includeRunOnSystemDeviceOwnerUser(),
+                    includeRunOnSingleDeviceOwnerUser(),
+                    includeRunOnOrganizationOwnedProfileOwner(),
+                ),
+            dynamicNames =
+                listOf(
+                    delegateTestCaseName(
+                        includeRunOnSystemDeviceOwnerUser(),
+                        DELEGATION_CERT_INSTALL,
+                    ),
+                    delegateTestCaseName(
+                        includeRunOnSingleDeviceOwnerUser(),
+                        DELEGATION_CERT_INSTALL,
+                    ),
+                ),
+        )
     }
 
     @Test
@@ -712,13 +793,43 @@ class BedsteadJUnit4AnnotationTest {
                 classAnnotations = listOf(),
             )
 
-        assertThat(parameterizedAnnotations).hasSize(1)
-        assertThat(
-                parameterizedAnnotations
-                    .filterIsInstance<DynamicParameterizedAnnotation>()
-                    .map(DynamicParameterizedAnnotation::name)
+        parameterizedAnnotations.assertContainsExactlyAnnotations(
+            dynamicNames = listOf("DelegateWithoutValidScope")
+        )
+    }
+
+    @Test
+    fun policyAppliesTest_nonDelegatableStateWithDelegationFlag_doesNotGenerateDelegateAnnotation() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(
+                    policyAppliesTest(
+                        policy = arrayOf(FinancedDeviceOwnerWithDelegationPolicy::class.java)
+                    )
+                ),
+                classAnnotations = listOf(),
             )
-            .containsExactly("DelegateWithoutValidScope")
+
+        assertThat(parameterizedAnnotations).containsExactly(includeRunOnFinancedDeviceOwnerUser())
+    }
+
+    fun Set<Annotation>.assertContainsExactlyAnnotations(
+        staticAnnotations: List<Any> = emptyList(),
+        dynamicNames: List<String> = emptyList(),
+    ) {
+        val dynamicActual =
+            this.filterIsInstance<DynamicParameterizedAnnotation>().map { it.name() }
+        val staticActual = this.filter { it !is DynamicParameterizedAnnotation }
+
+        // Assert on dynamic names
+        assertWithMessage("dynamicAnnotations()")
+            .that(dynamicActual)
+            .containsExactlyElementsIn(dynamicNames)
+
+        // Assert on static annotations
+        assertWithMessage("staticAnnotations()")
+            .that(staticActual)
+            .containsExactlyElementsIn(staticAnnotations)
     }
 
     companion object {
