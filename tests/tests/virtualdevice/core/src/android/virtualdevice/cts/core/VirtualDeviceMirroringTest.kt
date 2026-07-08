@@ -28,6 +28,7 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplayConfig
+import android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.server.wm.CtsWindowInfoUtils.waitForStableWindowGeometry
@@ -174,6 +175,9 @@ class VirtualDeviceMirroringTest {
     fun singleAppMirror_withLaunchCookie_recordsOnlyTargetApp() {
         val launchCookie = LaunchCookie()
 
+        val mirroringConfig = MirroringDisplayConfig.Builder()
+                .setTaskToMirror(launchCookie)
+                .build()
         val builder =
             VirtualDisplayConfig.Builder(
                     "VirtualDisplay_SingleApp_Mirror",
@@ -182,7 +186,7 @@ class VirtualDeviceMirroringTest {
                     VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_DPI,
                 )
                 .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
-                .setTaskToMirror(launchCookie)
+                .setMirroringDisplayConfig(mirroringConfig)
 
         val options = ActivityOptions.makeBasic()
         options.setLaunchCookie(launchCookie)
@@ -230,6 +234,9 @@ class VirtualDeviceMirroringTest {
         val launchCookieA = LaunchCookie()
         val launchCookieB = LaunchCookie()
 
+        val mirroringConfig = MirroringDisplayConfig.Builder()
+                .setTaskToMirror(launchCookieA)
+                .build()
         val builder =
             VirtualDisplayConfig.Builder(
                     "VirtualDisplay_SingleApp_Mirror_Mismatched",
@@ -238,7 +245,7 @@ class VirtualDeviceMirroringTest {
                     VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_DPI,
                 )
                 .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
-                .setTaskToMirror(launchCookieA)
+                .setMirroringDisplayConfig(mirroringConfig)
 
         val optionsA = ActivityOptions.makeBasic()
         optionsA.setLaunchCookie(launchCookieA)
