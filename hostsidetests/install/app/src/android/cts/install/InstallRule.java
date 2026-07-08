@@ -56,12 +56,12 @@ final class InstallRule extends ExternalResource {
 
     @Override
     protected void before() {
-        InstrumentationRegistry
-                .getInstrumentation()
+        InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .adoptShellPermissionIdentity(
                         Manifest.permission.INSTALL_PACKAGES,
-                        Manifest.permission.DELETE_PACKAGES);
+                        Manifest.permission.DELETE_PACKAGES,
+                        Manifest.permission.TEST_MANAGE_ROLLBACKS);
     }
 
     @Override

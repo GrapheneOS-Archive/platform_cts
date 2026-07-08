@@ -205,6 +205,10 @@ public class ProcStateAtomTests extends DeviceTestCase implements IBuildReceiver
     public void testTop() throws Exception {
         Set<Integer> onStates = new HashSet<>(Arrays.asList(
                 ProcessStateEnum.PROCESS_STATE_TOP_VALUE));
+        if (DeviceUtils.hasFeature(getDevice(), FEATURE_AUTOMOTIVE)) {
+            onStates.add(ProcessStateEnum.PROCESS_STATE_IMPORTANT_FOREGROUND_VALUE);
+        }
+
         Set<Integer> offStates = complement(onStates);
 
         List<Set<Integer>> stateSet = Arrays.asList(onStates, offStates); // state sets, in order

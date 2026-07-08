@@ -54,6 +54,17 @@ class AppFunctionsRepositoryTest {
         ).isEqualTo(exampleDeviceStateItem.value)
     }
 
+    @Test
+    fun dumpMetadata() {
+        val repository = deviceState.getAppFunctionsRepository()
+        val metadataList = repository.getDeviceStateMetadata()
+        for (screenMetadata in metadataList) {
+            for (itemMetadata in screenMetadata.deviceStateItemsMetadata) {
+                android.util.Log.i("JETS_DUMP", "ITEM: ${itemMetadata.key}, POSS_VALS: ${itemMetadata.possibleValues}")
+            }
+        }
+    }
+
     companion object {
         @JvmField
         @ClassRule

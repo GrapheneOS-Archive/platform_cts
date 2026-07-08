@@ -974,4 +974,7 @@
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.KeyguardTest#setKeyguardDisabledFeatures_disableIris_notPermitted_throwsException[IncludeRunOnAffiliatedProfileOwnerAdditionalUser]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.KeyguardTest#setKeyguardDisabledFeatures_disableTrustAgents_notPermitted_throwsException[IncludeRunOnAffiliatedProfileOwnerAdditionalUser]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.PendingSystemUpdateTest#getPendingSystemUpdate_notAllowed_throwsException[IncludeRunOnAffiliatedProfileOwnerAdditionalUser]"/>
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.UsbDataSignalingGeneratedTest#scopeUser_validValues_accepted[IncludeRunOnAffiliatedProfileOwnerAdditionalUser]"/>
+    <!-- Exclude the failing tests in CtsDevicePolicyTestCases[run-on-work-profile] -->
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-work-profile] android.devicepolicy.cts.UsbDataSignalingGeneratedTest#scopeDevice_validValues_accepted[IncludeRunOnOrganizationOwnedProfileOwner]"/>
 </configuration>

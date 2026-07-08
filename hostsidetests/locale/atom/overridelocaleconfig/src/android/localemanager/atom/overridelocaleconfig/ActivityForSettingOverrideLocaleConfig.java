@@ -33,10 +33,12 @@ public class ActivityForSettingOverrideLocaleConfig extends Activity {
     @Override
     public void onCreate(Bundle icicle) {
         super.onCreate(icicle);
-        Intent intent = getIntent();
-        if (intent != null && intent.hasExtra(OVERRIDE_LOCALE_CONFIG_KEY)) {
-            String extra = intent.getStringExtra(OVERRIDE_LOCALE_CONFIG_KEY);
-            callSetOverrideLocaleConfig(extra);
+        if (icicle == null) {
+            Intent intent = getIntent();
+            if (intent != null && intent.hasExtra(OVERRIDE_LOCALE_CONFIG_KEY)) {
+                String extra = intent.getStringExtra(OVERRIDE_LOCALE_CONFIG_KEY);
+                callSetOverrideLocaleConfig(extra);
+            }
         }
 
         finish();

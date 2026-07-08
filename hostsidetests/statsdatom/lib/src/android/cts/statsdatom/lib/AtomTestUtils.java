@@ -136,6 +136,7 @@ public final class AtomTestUtils {
         // Eg: When the screen turns off, it may go into OFF and then DOZE immediately.
         assertWithMessage("Number of result states").that(data.size()).isAtLeast(stateSets.size());
         int stateSetIndex = 0; // Tracks which state set we expect the data to be in.
+        int lastStateSetTransitionIndex = 0;
         for (int dataIndex = 0; dataIndex < data.size(); dataIndex++) {
             AtomsProto.Atom atom = data.get(dataIndex).getAtom();
             int state = getStateFromAtom.apply(atom);
@@ -157,9 +158,13 @@ public final class AtomTestUtils {
                 assertWithMessage(String.format("Is in wrong state (%d)", state))
                         .that(stateSets.get(stateSetIndex)).contains(state);
                 if (wait > 0) {
-                    assertTimeDiffBetween(data.get(dataIndex - 1), data.get(dataIndex),
-                            wait / 2, wait * 5);
+                    assertTimeDiffBetween(
+                            data.get(lastStateSetTransitionIndex),
+                            data.get(dataIndex),
+                            wait / 2,
+                            wait * 5);
                 }
+                lastStateSetTransitionIndex = dataIndex;
             }
         }
         assertWithMessage("Too few states").that(stateSetIndex).isEqualTo(stateSets.size() - 1);

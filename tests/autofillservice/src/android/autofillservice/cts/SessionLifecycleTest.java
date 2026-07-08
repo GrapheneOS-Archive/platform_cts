@@ -226,8 +226,9 @@ public class SessionLifecycleTest extends AutoFillServiceTestCase.ManualActivity
 
             // Change orientation which triggers a destroy -> create in the app as the activity
             // cannot deal with such situations
-            mUiBot.setScreenOrientation(LANDSCAPE);
-            mUiBot.setScreenOrientation(PORTRAIT);
+            final int initialOrientation = mUiBot.getScreenOrientation();
+            final int oppositeOrientation = initialOrientation == PORTRAIT ? LANDSCAPE : PORTRAIT;
+            mUiBot.setScreenOrientation(oppositeOrientation);
 
             // Wait context and Views being recreated in rotation
             mUiBot.assertShownByRelativeId(ID_USERNAME);
@@ -243,7 +244,7 @@ public class SessionLifecycleTest extends AutoFillServiceTestCase.ManualActivity
 
             // Change orientation which triggers a destroy -> create in the app as the activity
             // cannot deal with such situations
-            mUiBot.setScreenOrientation(PORTRAIT);
+            mUiBot.setScreenOrientation(initialOrientation);
 
             // Approve authentication
             mUiBot.selectByRelativeId(ID_BUTTON);
@@ -253,7 +254,7 @@ public class SessionLifecycleTest extends AutoFillServiceTestCase.ManualActivity
 
             // Change orientation which triggers a destroy -> create in the app as the activity
             // cannot deal with such situations
-            mUiBot.setScreenOrientation(LANDSCAPE);
+            mUiBot.setScreenOrientation(oppositeOrientation);
 
             // Select dataset
             mUiBot.selectDataset("dataset");
@@ -273,7 +274,7 @@ public class SessionLifecycleTest extends AutoFillServiceTestCase.ManualActivity
             mUiBot.assertSaveShowing(SAVE_DATA_TYPE_PASSWORD);
 
             // Change orientation to make sure save UI can handle this
-            mUiBot.setScreenOrientation(PORTRAIT);
+            mUiBot.setScreenOrientation(initialOrientation);
 
             // Tap "Save".
             mUiBot.saveForAutofill(true, SAVE_DATA_TYPE_PASSWORD);

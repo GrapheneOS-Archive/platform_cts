@@ -292,11 +292,7 @@ public class KeyguardLockedTests extends KeyguardTestBase {
      */
     @Test
     public void testKeyguardStaysLocked_afterWrongCredentials() {
-        mLockScreenSession =
-                createManagedLockScreenSession()
-                        .setLockCredential()
-                        .gotoKeyguard()
-                        .requestKeyguardDismissal();
+        mLockScreenSession = createManagedLockScreenSession().setLockCredential().gotoKeyguard();
         assertTrue("Keyguard is not secure", mKeyguardManager.isKeyguardSecure());
         assertKeyguardLocked("after setting credential");
 

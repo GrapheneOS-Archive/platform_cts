@@ -13,6 +13,7 @@ android_library {
     min_sdk_version: "36",
     static_libs: [
         "android.app.appfunctions.flags-aconfig-java",
+        "android.permission.flags-aconfig-java",
         "bedstead",
     ],
     lint: {

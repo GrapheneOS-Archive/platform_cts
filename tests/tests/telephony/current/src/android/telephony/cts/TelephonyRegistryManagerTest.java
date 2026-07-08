@@ -1297,14 +1297,17 @@ public class TelephonyRegistryManagerTest {
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                 telephonyManager,
                 (tm) -> tm.registerTelephonyCallback(context.getMainExecutor(), listener),
-                "android.permission.READ_PRIVILEGED_PHONE_STATE");
+                "android.permission.READ_PRIVILEGED_PHONE_STATE",
+                "android.permission.READ_BASIC_PHONE_STATE");
 
         boolean testValEnabled = true;
         int testValState = SATELLITE_PURCHASE_MODE_STATE_ACTIVE;
 
         // Consume the initial value set by registering the listener.
-        boolean initialValEnabled = queueEnabled.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
-        int initialValState = queueState.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        Boolean initialValEnabled = queueEnabled.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        Integer initialValState = queueState.poll(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        assertNotNull("Initial enabled value is null", initialValEnabled);
+        assertNotNull("Initial state value is null", initialValState);
 
         try {
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
@@ -1320,11 +1323,13 @@ public class TelephonyRegistryManagerTest {
             assertNotNull("No satellite purchase mode notification received", resultValState);
             assertEquals(testValState, (int) resultValState);
         } finally {
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                    mTelephonyRegistryMgr,
-                    (trm) ->
-                            trm.notifySatellitePurchaseModeChanged(
-                                    defaultSubId, initialValEnabled, initialValState));
+            if (initialValEnabled != null && initialValState != null) {
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                        mTelephonyRegistryMgr,
+                        (trm) ->
+                                trm.notifySatellitePurchaseModeChanged(
+                                        defaultSubId, initialValEnabled, initialValState));
+            }
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     telephonyManager, (tm) -> tm.unregisterTelephonyCallback(listener));
         }

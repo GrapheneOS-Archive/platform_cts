@@ -184,6 +184,10 @@
              android:isolatedProcess="true">
         </service>
 
+        <service android:name="android.os.cts.IsolatedProcessCgroupTest$IsolatedCgroupService"
+             android:isolatedProcess="true">
+        </service>
+
         <service android:name="android.os.cts.MessengerService"
              android:process=":messengerService">
         </service>

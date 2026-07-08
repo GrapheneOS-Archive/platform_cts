@@ -269,12 +269,7 @@ public class MediaStorePendingTest {
 
     @Test
     public void testDirectories() throws Exception {
-        // In SDK 34+, apps holding MANAGE_MEDIA (System Gallery privilege) bypass path restrictions
-        // in MediaProvider.canSystemGalleryAccessTheFile(). Assume MANAGE_MEDIA is NOT granted
-        // so this test only runs in unprivileged contexts and verifies path enforcement.
-        Assume.assumeTrue(
-                "Test requires MANAGE_MEDIA to not be granted",
-                !MediaStore.canManageMedia(mContext));
+        Assume.assumeFalse(MediaProviderTestUtils.hasSystemGalleryAccess(mContext));
 
         final String displayName = "cts" + System.nanoTime();
 
@@ -378,12 +373,7 @@ public class MediaStorePendingTest {
 
     @Test
     public void testDirectories_Primary() throws Exception {
-        // In SDK 34+, apps holding MANAGE_MEDIA (System Gallery privilege) bypass path restrictions
-        // in MediaProvider.canSystemGalleryAccessTheFile(). Assume MANAGE_MEDIA is NOT granted
-        // so this test only runs in unprivileged contexts and verifies path enforcement.
-        Assume.assumeTrue(
-                "Test requires MANAGE_MEDIA to not be granted",
-                !MediaStore.canManageMedia(mContext));
+        Assume.assumeFalse(MediaProviderTestUtils.hasSystemGalleryAccess(mContext));
 
         final String displayName = "cts" + System.nanoTime();
         final PendingParams params = new PendingParams(mExternalImages, displayName, "image/png");

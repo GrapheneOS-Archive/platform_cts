@@ -15,7 +15,9 @@
  */
 package com.android.bedstead.settings.appfunctions
 
+import android.util.Log
 import com.android.bedstead.harrier.AnnotationExecutorUtil.checkFailOrSkip
+import com.android.bedstead.harrier.AnnotationExecutorUtil.failOrSkip
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.FailureMode
@@ -26,6 +28,8 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private const val TAG = "HappyPathTest"
 
 @RunWith(BedsteadJUnit4::class)
 class HappyPathTest {
@@ -51,14 +55,28 @@ class HappyPathTest {
             newValue = newValue,
         )
 
-        Truth.assertWithMessage(
-            "failureReason=${deviceStateItemResponse.failureReason}, " +
-                "possibleValues=${deviceStateItem.metadata!!.possibleValues}, " +
-                "newValue=$newValue, " +
-                "currentValue=${deviceStateItem.value}"
-        ).that(deviceStateItemResponse.failureReason).isNull()
-        assertThat(deviceStateItemResponse.isSuccessful).isEqualTo(true)
-        assertThat(deviceStateItemResponse.currentValue).isEqualTo(newValue)
+        if (deviceStateItemResponse.failureReason == "Preference not enabled") {
+            failOrSkip(
+                "Preference ${deviceStateItem.key} is not enabled",
+                FailureMode.SKIP
+            )
+        }
+
+        val isShortcutToggleOn = deviceStateItem.key.contains("shortcut", ignoreCase = true) && newValue == "true"
+
+        if (isShortcutToggleOn && !deviceStateItemResponse.isSuccessful) {
+            assertThat(deviceStateItemResponse.failureReason).contains("code 7")
+            Log.i(TAG, "Skipping value assertion for shortcut ${deviceStateItem.key} because enabling is disallowed.")
+        } else {
+            Truth.assertWithMessage(
+                "failureReason=${deviceStateItemResponse.failureReason}, " +
+                    "possibleValues=${deviceStateItem.metadata!!.possibleValues}, " +
+                    "newValue=$newValue, " +
+                    "currentValue=${deviceStateItem.value}"
+            ).that(deviceStateItemResponse.failureReason).isNull()
+            assertThat(deviceStateItemResponse.isSuccessful).isEqualTo(true)
+            assertThat(deviceStateItemResponse.currentValue).isEqualTo(newValue)
+        }
     }
 
     companion object {

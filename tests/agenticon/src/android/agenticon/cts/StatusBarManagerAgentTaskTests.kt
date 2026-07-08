@@ -19,10 +19,8 @@ package android.agenticon.cts
 import android.agenticon.AgentTaskOutcome
 import android.agenticon.AgentTaskState
 import android.agenticon.AgentTaskUpdate
-import android.app.PendingIntent
 import android.app.StatusBarManager
 import android.content.Context
-import android.content.Intent
 import android.content.res.Resources
 import android.graphics.drawable.Icon
 import android.os.OutcomeReceiver
@@ -91,6 +89,25 @@ class StatusBarManagerAgentTaskTests {
     }
 
     @Test
+    @ApiTest(apis = ["android.app.StatusBarManager#isAgentTaskLaunchSupported"])
+    fun testIsAgentTaskLaunchSupported_matchesConfig() {
+        val actualResult = statusBarManager.isAgentTaskLaunchSupported()
+
+        val res = Resources.getSystem()
+        val resId = res.getIdentifier(
+            "config_doesAgentTaskFeatureSupportLaunching",
+            "bool",
+            "android",
+        )
+        var expectedResult = false
+        if (resId > 0) {
+            expectedResult = res.getBoolean(resId)
+        }
+
+        assertThat(actualResult).isEqualTo(expectedResult)
+    }
+
+    @Test
     @RequiresFlagsEnabled(android.app.Flags.FLAG_STATUS_BAR_AGENT_ICON)
     @ApiTest(apis = ["android.app.StatusBarManager#canSetAgentTask"])
     fun testCanSetAgentTask_settingIsEnabled_notAssistant_false() {
@@ -128,11 +145,8 @@ class StatusBarManagerAgentTaskTests {
             }
         }
 
-        val pendingIntent = PendingIntent
-            .getActivity(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
-
         val icon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
-        val state = AgentTaskState.Builder(icon, "Test State Description", pendingIntent).build()
+        val state = AgentTaskState.Builder(icon, "Test State Description").build()
         val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
 
         statusBarManager.setAgentTask(

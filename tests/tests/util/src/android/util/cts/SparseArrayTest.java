@@ -204,6 +204,87 @@ public class SparseArrayTest {
     }
 
     @Test
+    public void testCompute() {
+        SparseArray<String> sparseArray = new SparseArray<>();
+
+        // Test case 1a: Key does not exist, function returns a non-null value.
+        // It should insert the new key-value pair and return the new value.
+        String value1 = sparseArray.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isNull();
+            assertThat(key).isEqualTo(1);
+            return "one";
+        });
+        assertThat(value1).isEqualTo("one");
+        assertThat(sparseArray.size()).isEqualTo(1);
+        assertThat(sparseArray.get(1)).isEqualTo("one");
+
+        // Test case 1b: Key does not exist, function returns null.
+        // It should not insert the key and should return null.
+        String value2 = sparseArray.compute(2, (key, oldValue) -> {
+            assertThat(oldValue).isNull();
+            assertThat(key).isEqualTo(2);
+            return null;
+        });
+        assertThat(value2).isNull();
+        assertThat(sparseArray.size()).isEqualTo(1);
+        assertThat(sparseArray.get(2)).isNull();
+
+        // Test case 2a: Key exists, function returns a non-null value.
+        // It should update the existing value and return the new value.
+        String value3 = sparseArray.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isEqualTo("one");
+            assertThat(key).isEqualTo(1);
+            return "new_one";
+        });
+        assertThat(value3).isEqualTo("new_one");
+        assertThat(sparseArray.size()).isEqualTo(1);
+        assertThat(sparseArray.get(1)).isEqualTo("new_one");
+
+        // Test case 2b: Key exists, function returns null.
+        // It should not remove the existing mapping and return null.
+        String value4 = sparseArray.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isEqualTo("new_one");
+            assertThat(key).isEqualTo(1);
+            return null;
+        });
+        assertThat(value4).isNull();
+        assertThat(sparseArray.size()).isEqualTo(0);
+        assertThat(sparseArray.get(1)).isNull();
+
+        // Test case 3: Key was deleted, behaves like it does not exist.
+        sparseArray.put(1, "one");
+        sparseArray.put(2, "two");
+        sparseArray.put(3, "three");
+        assertThat(sparseArray.size()).isEqualTo(3);
+        sparseArray.delete(2); // Sets mGarbage = true, value = DELETED
+        assertThat(sparseArray.size()).isEqualTo(2);
+
+        // Function returns non-null for deleted key (should be inserted)
+        String value5 = sparseArray.compute(2, (key, oldValue) -> {
+            assertThat(oldValue).isNull();
+            assertThat(key).isEqualTo(2);
+            return "new_two";
+        });
+        assertThat(value5).isEqualTo("new_two");
+        assertThat(sparseArray.size()).isEqualTo(3);
+        assertThat(sparseArray.get(2)).isEqualTo("new_two");
+
+        // Function returns null for deleted key (should not be inserted)
+        sparseArray.delete(2); // Sets mGarbage = true, value = DELETED
+        assertThat(sparseArray.size()).isEqualTo(2);
+        assertThat(sparseArray.get(2)).isNull();
+
+        String value6 = sparseArray.compute(2, (key, oldValue) -> {
+            assertThat(oldValue).isNull();
+            assertThat(key).isEqualTo(2);
+            return null;
+        });
+        assertThat(value6).isNull();
+        assertThat(sparseArray.size()).isEqualTo(2);
+        assertThat(sparseArray.get(2)).isNull();
+    }
+
+    @Test
     public void testSet() {
         SparseArray<String> first = new SparseArray<>();
         first.put(0, "0");

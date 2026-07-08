@@ -16,6 +16,7 @@
 
 package android.util.cts;
 
+import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 
@@ -170,5 +171,31 @@ public class SparseBooleanArrayTest {
         assertEquals(false, sparseArray.valueAt(3));
     }
 
+    @Test
+    public void testCompute() {
+        SparseBooleanArray sparseArray = new SparseBooleanArray();
+
+        // Test case 1: Key does not exist.
+        // It should insert the new key-value pair and return the new value.
+        boolean value1 = sparseArray.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isEqualTo(0);
+            assertThat(key).isEqualTo(1);
+            return 1;
+        });
+        assertThat(value1).isEqualTo(true);
+        assertThat(sparseArray.size()).isEqualTo(1);
+        assertThat(sparseArray.get(1)).isEqualTo(true);
+
+        // Test case 2: Key exists.
+        // It should update the existing value and return the new value.
+        boolean value2 = sparseArray.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isEqualTo(1);
+            assertThat(key).isEqualTo(1);
+            return 0;
+        });
+        assertThat(value2).isEqualTo(false);
+        assertThat(sparseArray.size()).isEqualTo(1);
+        assertThat(sparseArray.get(1)).isEqualTo(false);
+    }
 }
 

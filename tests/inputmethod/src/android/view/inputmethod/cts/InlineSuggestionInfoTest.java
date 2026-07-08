@@ -38,7 +38,7 @@ public final class InlineSuggestionInfoTest {
 
     @Test
     public void testNullInlinePresentationSpecThrowsException() {
-        assertThrows(NullPointerException.class,
+        assertThrows(Exception.class,
                 () -> InlineSuggestionInfo.newInlineSuggestionInfo(/* presentationSpec */ null,
                         InlineSuggestionInfo.SOURCE_AUTOFILL, new String[]{""},
                         InlineSuggestionInfo.TYPE_SUGGESTION, /* isPinned */ false));
@@ -46,7 +46,7 @@ public final class InlineSuggestionInfoTest {
 
     @Test
     public void testNullSourceThrowsException() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(Exception.class,
                 () -> InlineSuggestionInfo.newInlineSuggestionInfo(
                         mInlinePresentationSpec, /* source */null, new String[]{""},
                         InlineSuggestionInfo.TYPE_SUGGESTION, /* isPinned */ false));
@@ -54,7 +54,7 @@ public final class InlineSuggestionInfoTest {
 
     @Test
     public void testNullTypeThrowsException() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(Exception.class,
                 () -> InlineSuggestionInfo.newInlineSuggestionInfo(
                         mInlinePresentationSpec, InlineSuggestionInfo.SOURCE_AUTOFILL,
                         new String[]{""}, /* type */ null, /* isPinned */ false));

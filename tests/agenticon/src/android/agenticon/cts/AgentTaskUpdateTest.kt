@@ -19,10 +19,8 @@ package android.agenticon.cts
 import android.agenticon.AgentTaskEvent
 import android.agenticon.AgentTaskState
 import android.agenticon.AgentTaskUpdate
-import android.app.PendingIntent
 import android.app.StatusBarManager
 import android.content.Context
-import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Parcel
 import android.platform.test.annotations.RequiresFlagsEnabled
@@ -58,17 +56,10 @@ class AgentTaskUpdateTest {
                 .getSystemService(StatusBarManager::class.java)
                 ?.isAgentTaskFeatureSupported() ?: false
         )
-
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(),
-            PendingIntent.FLAG_IMMUTABLE
-        )
         val icon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
 
-        state = AgentTaskState.Builder(icon, "description", pendingIntent).build()
-        event = AgentTaskEvent.Builder("text", pendingIntent).build()
+        state = AgentTaskState.Builder(icon, "description").build()
+        event = AgentTaskEvent.Builder("text").build()
     }
 
     @Test

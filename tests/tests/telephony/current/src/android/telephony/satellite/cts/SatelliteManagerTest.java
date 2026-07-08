@@ -440,10 +440,15 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
-    public void testEnableResponse() {
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL_26Q4)
+    public void testEnableResponseWithRestrictions() {
         int[] requestReasons = {SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_USER};
-        EnableResponse response = new EnableResponse(true, true, true, requestReasons);
+        int[] restrictions = {
+                SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_USER,
+                SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_POWER
+        };
+        EnableResponse response = new EnableResponse(true, true, true, requestReasons,
+                restrictions);
 
         assertTrue("Expected response to be enabled (true), but was false", response.isEnabled());
         assertTrue(
@@ -452,7 +457,9 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         assertTrue(
                 "Expected response to be in demo mode (true), but was false",
                 response.isDemoMode());
-        assertEquals(Arrays.toString(requestReasons), Arrays.toString(response.getSatelliteEnablementRequestReasons()));
+        assertEquals(Arrays.toString(requestReasons),
+                Arrays.toString(response.getSatelliteEnablementRequestReasons()));
+        assertEquals(Arrays.toString(restrictions), Arrays.toString(response.getRestrictions()));
     }
 
     @Test
@@ -464,6 +471,17 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
         assertEquals(3, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_POWER);
         assertEquals(4, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_CARRIER_CONFIG_UPDATE);
         assertEquals(5, SatelliteManager.SATELLITE_ENABLEMENT_REQUEST_REASON_ENTITLEMENT);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL_26Q4)
+    public void testSatelliteCommunicationRestrictionReason() {
+        assertEquals(0, SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_USER);
+        assertEquals(1, SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_GEOLOCATION);
+        assertEquals(2, SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_ENTITLEMENT);
+        assertEquals(3, SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_CARRIER_CONFIG);
+        assertEquals(4, SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_POWER);
+        assertEquals(5, SatelliteManager.SATELLITE_COMMUNICATION_RESTRICTION_REASON_PROVISION);
     }
 
     @Test
