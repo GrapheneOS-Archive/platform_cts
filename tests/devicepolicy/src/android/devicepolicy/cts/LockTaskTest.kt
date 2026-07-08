@@ -781,7 +781,6 @@ class LockTaskTest {
         ]
     )
     @Postsubmit(reason = "new test")
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_STATUSBAR_API_SHOW_POWER_MENU)
     fun startActivity_lockGlobalActions_cannotShowPowerMenuWithApi() {
         assumeTrue(
             "Test requires showing activities",
