@@ -102,11 +102,12 @@ class VirtualDeviceMirroringTest {
                 val activityRect = Rect()
                 activity.window.decorView.getGlobalVisibleRect(activityRect)
 
-                val containerSize = getContainerSizeFromActivity(activity)
+                val bounds = activity.windowManager.maximumWindowMetrics.bounds
+                val displaySize = Point(bounds.width(), bounds.height())
 
                 val mirroredSize =
                     calculateScaledMirroredActivitySize(
-                        containerSize,
+                        displaySize,
                         virtualDisplay,
                         Point(activityRect.width(), activityRect.height()),
                     )
@@ -142,11 +143,12 @@ class VirtualDeviceMirroringTest {
                         val activityRect = Rect()
                         testActivity.window.decorView.getGlobalVisibleRect(activityRect)
 
-                        val containerSize = getContainerSizeFromActivity(testActivity)
+                        val bounds = testActivity.windowManager.maximumWindowMetrics.bounds
+                        val displaySize = Point(bounds.width(), bounds.height())
 
                         val mirroredSize =
                             calculateScaledMirroredActivitySize(
-                                containerSize,
+                                displaySize,
                                 virtualDisplay,
                                 Point(activityRect.width(), activityRect.height()),
                             )
