@@ -704,10 +704,8 @@ public class CaptureResultTest extends Camera2AndroidTestCase {
         }
 
         // Only present when COLOR_CORRECTION_MODE_CCT is on
-        if (Flags.colorTemperature()) {
-            waiverKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TEMPERATURE);
-            waiverKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TINT);
-        }
+        waiverKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TEMPERATURE);
+        waiverKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TINT);
 
         // TODO: b/380150519 Remove once AE_PRIORITY_MODE default is
         // correctly populated in the framework
@@ -1110,12 +1108,8 @@ public class CaptureResultTest extends Camera2AndroidTestCase {
         resultKeys.add(CaptureResult.COLOR_CORRECTION_TRANSFORM);
         resultKeys.add(CaptureResult.COLOR_CORRECTION_GAINS);
         resultKeys.add(CaptureResult.COLOR_CORRECTION_ABERRATION_MODE);
-        if (Flags.colorTemperature()) {
-            resultKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TEMPERATURE);
-        }
-        if (Flags.colorTemperature()) {
-            resultKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TINT);
-        }
+        resultKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TEMPERATURE);
+        resultKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TINT);
         resultKeys.add(CaptureResult.CONTROL_AE_ANTIBANDING_MODE);
         resultKeys.add(CaptureResult.CONTROL_AE_EXPOSURE_COMPENSATION);
         resultKeys.add(CaptureResult.CONTROL_AE_LOCK);
