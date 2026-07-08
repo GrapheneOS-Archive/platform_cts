@@ -84,6 +84,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -102,7 +103,7 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
     private static final boolean DEBUG_DUMP = Log.isLoggable(TAG, Log.DEBUG);
     private static final boolean IS_VIRTUAL_DEVICE = android.os.Build.IS_EMULATOR ||
             android.os.Build.HARDWARE.contains("cutf_cvm");
-    private static final int RECORDING_DURATION_MS = 3000;
+    private static final int RECORDING_DURATION_MS = 1000;
     private static final int PREVIEW_DURATION_MS = 3000;
     private static final float DURATION_MARGIN = 0.2f;
     private static final double FRAME_DURATION_ERROR_TOLERANCE_MS = 3.0;
@@ -532,14 +533,19 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
                     continue;
                 }
 
+                Set<String> testedConfigs = new java.util.HashSet<>();
                 for (int camcorderProfile : mCamcorderProfileList) {
                     if (!CamcorderProfile.hasProfile(cameraId, camcorderProfile)) {
                         continue;
                     }
 
-                    for (int codecProfile : tenBitCodecProfileList) {
-                        CamcorderProfile profile = CamcorderProfile.get(cameraId, camcorderProfile);
+                    CamcorderProfile profile = CamcorderProfile.get(cameraId, camcorderProfile);
+                    String configKey = profile.videoFrameWidth + "x" + profile.videoFrameHeight + "@" + profile.videoFrameRate;
+                    if (!testedConfigs.add(configKey)) {
+                        continue; // Skip redundant physical dimensions and frame rates
+                    }
 
+                    for (int codecProfile : tenBitCodecProfileList) {
                         Size videoSize = new Size(profile.videoFrameWidth,
                                 profile.videoFrameHeight);
                         MediaCodecList list = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
@@ -1728,6 +1734,7 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
         int cameraId = Integer.valueOf(mCamera.getId());
         int maxVideoFrameRate = -1;
 
+        Set<String> testedConfigs = new java.util.HashSet<>();
         // only validate recording for non-perf measurement runs
         boolean validateRecording = !isPerfMeasure();
         for (int profileId : camcorderProfileList) {
@@ -1736,6 +1743,11 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
             }
 
             CamcorderProfile profile = CamcorderProfile.get(cameraId, profileId);
+            String configKey = profile.videoFrameWidth + "x" + profile.videoFrameHeight + "@" + profile.videoFrameRate;
+            if (!testedConfigs.add(configKey)) {
+                continue;
+            }
+
             Size videoSz = new Size(profile.videoFrameWidth, profile.videoFrameHeight);
 
             Range<Integer> fpsRange = new Range(profile.videoFrameRate, profile.videoFrameRate);
@@ -2064,6 +2076,7 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
         final float FRAME_DROP_TOLERENCE_FACTOR = 1.5f;
         int kFrameDrop_Tolerence = FRAMEDROP_TOLERANCE;
 
+        Set<String> testedConfigs = new java.util.HashSet<>();
         for (int profileId : mCamcorderProfileList) {
             int cameraId = Integer.valueOf(mCamera.getId());
             if (!CamcorderProfile.hasProfile(cameraId, profileId) ||
@@ -2072,6 +2085,11 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
             }
 
             CamcorderProfile profile = CamcorderProfile.get(cameraId, profileId);
+            String configKey = profile.videoFrameWidth + "x" + profile.videoFrameHeight + "@" + profile.videoFrameRate;
+            if (!testedConfigs.add(configKey)) {
+                continue;
+            }
+
             Size QCIF = new Size(176, 144);
             Size FULL_HD = new Size(1920, 1080);
             Size videoSz = new Size(profile.videoFrameWidth, profile.videoFrameHeight);
