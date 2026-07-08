@@ -21,11 +21,12 @@ import static android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE;
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 
 import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertThrows;
 
 import android.annotation.Nullable;
-import android.app.admin.PolicyIdentifier;
 import android.app.admin.flags.Flags;
+import android.app.admin.policy.DeviceRadioState;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
@@ -41,15 +42,16 @@ import org.junit.runner.RunWith;
 /**
  * CTS tests for ManagedEsimOutgoingTransfer.
  *
- * <p>Note: Full E2E policy enforcement (i.e., verifying that MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED
- * actually blocks outgoing transfers of managed eSIMs) is not tested here. Mocking the system services
- * required for subscription management is not possible in device-side CTS tests, and setting up a
- * managed eSIM in an E2E test is too complex and prone to flakiness. See b/517047688 for details.
+ * <p>Note: Full E2E policy enforcement (i.e., verifying that
+ * MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED actually blocks outgoing transfers of managed eSIMs) is
+ * not tested here. Mocking the system services required for subscription management is not possible
+ * in device-side CTS tests, and setting up a managed eSIM in an E2E test is too complex and prone
+ * to flakiness. See b/517047688 for details.
  */
 @RunWith(BedsteadJUnit4.class)
 @RequireFlagsEnabled({
-        Flags.FLAG_POLICY_STREAMLINING,
-        Flags.FLAG_MANAGED_ESIM_OUTGOING_TRANSFER_POLICY
+    Flags.FLAG_POLICY_STREAMLINING,
+    Flags.FLAG_MANAGED_ESIM_OUTGOING_TRANSFER_POLICY
 })
 public final class ManagedEsimOutgoingTransferTest {
 
@@ -65,10 +67,10 @@ public final class ManagedEsimOutgoingTransferTest {
     public void setAndGetManagedEsimOutgoingTransfer_allowed_returnsAllowed() {
         try {
             setManagedEsimOutgoingTransferPolicy(
-                    PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_ALLOWED);
+                    DeviceRadioState.MANAGED_ESIM_OUTGOING_TRANSFER_ALLOWED);
 
             int policy = getManagedEsimOutgoingTransferPolicy();
-            assertThat(policy).isEqualTo(PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_ALLOWED);
+            assertThat(policy).isEqualTo(DeviceRadioState.MANAGED_ESIM_OUTGOING_TRANSFER_ALLOWED);
         } finally {
             setManagedEsimOutgoingTransferPolicy(null);
         }
@@ -84,11 +86,11 @@ public final class ManagedEsimOutgoingTransferTest {
     public void setAndGetManagedEsimOutgoingTransfer_disallowed_returnsDisallowed() {
         try {
             setManagedEsimOutgoingTransferPolicy(
-                    PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED);
+                    DeviceRadioState.MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED);
 
             int policy = getManagedEsimOutgoingTransferPolicy();
             assertThat(policy)
-                    .isEqualTo(PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED);
+                    .isEqualTo(DeviceRadioState.MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED);
         } finally {
             setManagedEsimOutgoingTransferPolicy(null);
         }
@@ -100,14 +102,16 @@ public final class ManagedEsimOutgoingTransferTest {
     public void isOutgoingEsimTransferAllowed_unknownSubscription_throwsException() {
         try {
             setManagedEsimOutgoingTransferPolicy(
-                    PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED);
+                    DeviceRadioState.MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED);
 
             int unknownSubId = 12345; // Arbitrary unknown subscription ID.
 
-            assertThrows(IllegalArgumentException.class, () ->
-                    dpc(sDeviceState)
-                            .devicePolicyManager()
-                            .isOutgoingEsimTransferAllowed(unknownSubId));
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () ->
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .isOutgoingEsimTransferAllowed(unknownSubId));
         } finally {
             setManagedEsimOutgoingTransferPolicy(null);
         }
@@ -117,7 +121,7 @@ public final class ManagedEsimOutgoingTransferTest {
         dpc(sDeviceState)
                 .devicePolicyManager()
                 .setPolicy_integer(
-                        PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER,
+                        DeviceRadioState.MANAGED_ESIM_OUTGOING_TRANSFER,
                         POLICY_SCOPE_DEVICE,
                         policyValue);
     }
@@ -126,6 +130,6 @@ public final class ManagedEsimOutgoingTransferTest {
         return dpc(sDeviceState)
                 .devicePolicyManager()
                 .getPolicy_integer(
-                        PolicyIdentifier.MANAGED_ESIM_OUTGOING_TRANSFER, POLICY_SCOPE_DEVICE);
+                        DeviceRadioState.MANAGED_ESIM_OUTGOING_TRANSFER, POLICY_SCOPE_DEVICE);
     }
 }
