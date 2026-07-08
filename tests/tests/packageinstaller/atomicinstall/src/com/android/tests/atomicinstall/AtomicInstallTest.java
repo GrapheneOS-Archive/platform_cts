@@ -64,11 +64,12 @@ public class AtomicInstallTest {
             "corrupt", "com.corrupt", 1, false, TEST_APP_CORRUPT_FILENAME);
 
     private void adoptShellPermissions() {
-        InstrumentationRegistry
-                .getInstrumentation()
+        InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
-                .adoptShellPermissionIdentity(Manifest.permission.INSTALL_PACKAGES,
-                    Manifest.permission.DELETE_PACKAGES);
+                .adoptShellPermissionIdentity(
+                        Manifest.permission.INSTALL_PACKAGES,
+                        Manifest.permission.DELETE_PACKAGES,
+                        Manifest.permission.TEST_MANAGE_ROLLBACKS);
     }
 
     @Before
