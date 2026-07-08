@@ -1326,15 +1326,31 @@ public class AbsListViewTest {
         final int[] listViewOnScreenXY = new int[2];
         mListView.getLocationOnScreen(listViewOnScreenXY);
 
+        final int topEdgeY = listViewOnScreenXY[1];
+        final int bottomEdgeY = listViewOnScreenXY[1] + mListView.getHeight();
+        final int rightEdgeX = listViewOnScreenXY[0] + mListView.getWidth();
+
         // Emulate a downwards gesture that should bring us all the way to the last element
         // of the list (when fast scroll is enabled)
-        mCtsTouchUtils.emulateScrollToEnd(mInstrumentation, mActivityRule, mListView, false);
+        mCtsTouchUtils.emulateDragGesture(
+                mInstrumentation,
+                mActivityRule,
+                rightEdgeX - 1, // X start of the drag
+                topEdgeY + 1, // Y start of the drag
+                0, // X amount of the drag (vertical)
+                mListView.getHeight() - 2); // Y amount of the drag (downwards)
 
         assertEquals(COUNTRY_LIST.length - 1, mListView.getLastVisiblePosition());
 
         // Emulate an upwards gesture that should bring us all the way to the first element
         // of the list (when fast scroll is enabled)
-        mCtsTouchUtils.emulateScrollToEnd(mInstrumentation, mActivityRule, mListView, true);
+        mCtsTouchUtils.emulateDragGesture(
+                mInstrumentation,
+                mActivityRule,
+                rightEdgeX - 1, // X start of the drag
+                bottomEdgeY - 1, // Y start of the drag
+                0, // X amount of the drag (vertical)
+                -mListView.getHeight() + 2); // Y amount of the drag (upwards)
 
         assertEquals(0, mListView.getFirstVisiblePosition());
     }
