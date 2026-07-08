@@ -19,6 +19,10 @@
     <include name="cts-on-gsi-exclude" />
     <include name="cts-on-gsi-exclude-non-hal" />
 
+    <!-- Run GSI validation before other setup/tests -->
+    <target_preparer class="com.android.tradefed.targetprep.GsiValidityPreparer" />
+
+
     <!-- b/326998687 No deqp -->
     <option name="compatibility:exclude-filter" value="CtsDeqpTestCases" />
 
