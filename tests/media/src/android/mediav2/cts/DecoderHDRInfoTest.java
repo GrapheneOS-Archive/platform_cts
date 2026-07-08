@@ -24,9 +24,16 @@ import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
 import android.media.MediaFormat;
 import android.mediav2.common.cts.HDRDecoderTestBase;
 import android.os.Build;
+
 import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
+
 import com.android.compatibility.common.util.CddTest;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,9 +41,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
 
 /**
  * HDR Metadata is an aid for a display device to show the content in an optimal manner. It
@@ -179,6 +183,7 @@ public class DecoderHDRInfoTest extends HDRDecoderTestBase {
     @Test(timeout = PER_TEST_TIMEOUT_SMALL_TEST_MS)
     @CddTest(requirements = {"5.3.5/C-3-1", "5.3.7/C-4-1", "5.3.9/C-3-1"})
     public void testHDRInfo() throws IOException, InterruptedException {
+        setDynamicInfoKey(MediaFormat.KEY_HDR10_PLUS_INFO);
         validateHDRInfo(mHDRStaticInfoStream, mHDRStaticInfoContainer, mHDRDynamicInfoStream,
                 mHDRDynamicInfoContainer);
     }

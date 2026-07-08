@@ -89,7 +89,8 @@ public class HDREncoderTestBase extends CodecEncoderTestBase {
             long pts = mInputOffsetPts + mInputCount * 1000000L / mActiveEncCfg.mFrameRate;
             String info = getMetadataForPts(mHdrDynamicInfo, pts);
             if (info != null) {
-                insertHdrDynamicInfo(loadByteArrayFromString(info));
+                insertHdrDynamicInfo(
+                        MediaFormat.KEY_HDR10_PLUS_INFO, loadByteArrayFromString(info));
                 mTotalMetadataQueued.add(pts);
             }
         }
