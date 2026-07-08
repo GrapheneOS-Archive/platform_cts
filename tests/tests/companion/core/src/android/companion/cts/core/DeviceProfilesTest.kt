@@ -12,6 +12,7 @@ import android.app.role.RoleManager.ROLE_SMS
 import android.app.role.RoleManager.ROLE_SYSTEM_SUPERVISION
 import android.app.role.RoleManager.ROLE_SYSTEM_WELLBEING
 import android.companion.AssociationRequest
+import android.companion.cts.common.CompanionActivity
 import android.companion.cts.common.DEVICE_PROFILE_TO_PERMISSION
 import android.companion.cts.common.RecordingCallback
 import android.companion.cts.common.RecordingCallback.OnAssociationPending
@@ -49,11 +50,18 @@ class DeviceProfilesTest : CoreTestBase() {
         assumeFalse(FeatureUtil.isWatch())
     }
 
+    @CallSuper
+    override fun tearDown() {
+        CompanionActivity.safeFinish()
+        super.tearDown()
+    }
+
     /** Test that all supported device profiles require a permission. */
     @Test
     fun test_supportedProfiles() {
         val callback = RecordingCallback()
         DEVICE_PROFILE_TO_PERMISSION.forEach { (profile, permission) ->
+            CompanionActivity.launchAndWait(context)
             callback.clearRecordedInvocations()
             val request = buildRequest(deviceProfile = profile)
 
@@ -75,6 +83,9 @@ class DeviceProfilesTest : CoreTestBase() {
             // Make sure it's the right callback.
             assertEquals(1, callback.invocations.size)
             assertIs<OnAssociationPending>(callback.invocations.first())
+
+            CompanionActivity.safeFinish()
+            CompanionActivity.waitUntilGone()
         }
     }
 
@@ -96,6 +107,7 @@ class DeviceProfilesTest : CoreTestBase() {
     /** Test that the null profile is supported and does not require a permission. */
     @Test
     fun test_nullProfile() {
+        CompanionActivity.launchAndWait(context)
         val callback = RecordingCallback()
         val request = buildRequest(deviceProfile = null)
 
