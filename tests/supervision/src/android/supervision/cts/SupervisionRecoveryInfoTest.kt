@@ -17,11 +17,9 @@
 package android.supervision.cts
 
 import android.app.supervision.SupervisionRecoveryInfo
-import android.app.supervision.flags.Flags
-import android.os.Parcel
-import android.os.PersistableBundle
-import com.android.bedstead.flags.annotations.RequireFlagsEnabled
-import com.android.bedstead.harrier.BedsteadJUnit4
+import android.os.Parcel;
+import android.os.PersistableBundle;
+import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.compatibility.common.util.ApiTest
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -29,7 +27,6 @@ import org.junit.runner.RunWith
 
 /** CTS tests for [SupervisionRecoveryInfo]. */
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(Flags.FLAG_SUPERVISION_MANAGER_APIS)
 class SupervisionRecoveryInfoTest : BaseSupervisionTest() {
     private companion object {
         const val TEST_ACCOUNT_TYPE = "test"

@@ -19,10 +19,8 @@ package android.supervision.cts
 import android.Manifest.permission.MANAGE_USERS
 import android.Manifest.permission.QUERY_USERS
 import android.app.supervision.SupervisionManager
-import android.app.supervision.flags.Flags
 import android.content.Intent
-import com.android.bedstead.flags.annotations.RequireFlagsEnabled
-import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive
 import com.android.bedstead.harrier.annotations.RequireNotTv
 import com.android.bedstead.harrier.annotations.RequireNotWatch
@@ -38,7 +36,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(Flags.FLAG_SUPERVISION_MANAGER_APIS)
 class SupervisionStateTest : BaseSupervisionTest() {
 
     @Test
