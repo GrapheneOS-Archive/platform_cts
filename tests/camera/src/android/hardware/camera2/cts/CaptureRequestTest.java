@@ -45,10 +45,7 @@ import android.hardware.cts.helpers.CameraUtils;
 import android.media.Image;
 import android.os.Build;
 import android.os.Parcel;
-import com.android.cts.backportedfixes.BackportedFixTest;
-import com.android.cts.backportedfixes.BackportedFixRule;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.TextUtils;
@@ -61,8 +58,9 @@ import android.util.Size;
 import android.view.Surface;
 
 import com.android.compatibility.common.util.PropertyUtil;
+import com.android.cts.backportedfixes.BackportedFixRule;
+import com.android.cts.backportedfixes.BackportedFixTest;
 import com.android.ex.camera2.blocking.BlockingSessionCallback;
-import com.android.internal.camera.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -503,20 +501,18 @@ public class CaptureRequestTest extends Camera2SurfaceViewTestCase {
                     // Test ae mode with lock without priority mode enabled
                     aeModeAndLockTestByMode(aeMode, CameraMetadata.CONTROL_AE_PRIORITY_MODE_OFF);
 
-                    if (Flags.aePriority()) {
-                        int[] aePriorityModes = mStaticInfo.getAeAvailablePriorityModesChecked();
+                    int[] aePriorityModes = mStaticInfo.getAeAvailablePriorityModesChecked();
 
-                        // LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY not supported with AE priority mode
-                        if (aeMode ==
-                                CameraMetadata
-                                .CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY ||
-                                aeMode == CameraMetadata.CONTROL_AE_PRIORITY_MODE_OFF) {
-                            continue;
-                        }
-                        for (int aePriorityMode : aePriorityModes) {
-                            // Test ae mode with lock and priority mode enabled
-                            aeModeAndLockTestByMode(aeMode, aePriorityMode);
-                        }
+                    // LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY not supported with AE priority mode
+                    if (aeMode
+                                    == CameraMetadata
+                                            .CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY
+                            || aeMode == CameraMetadata.CONTROL_AE_PRIORITY_MODE_OFF) {
+                        continue;
+                    }
+                    for (int aePriorityMode : aePriorityModes) {
+                        // Test ae mode with lock and priority mode enabled
+                        aeModeAndLockTestByMode(aeMode, aePriorityMode);
                     }
                 }
 
@@ -1161,7 +1157,6 @@ public class CaptureRequestTest extends Camera2SurfaceViewTestCase {
      * Test AE priority modes
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_AE_PRIORITY)
     public void testAePriorityModes() throws Exception {
         for (String id : getCameraIdsUnderTest()) {
             try {
@@ -1501,8 +1496,10 @@ public class CaptureRequestTest extends Camera2SurfaceViewTestCase {
                         CaptureResult.LENS_STATE_STATIONARY, NUM_RESULTS_WAIT_TIMEOUT);
                 CaptureResult result = resultListener.getCaptureResult(WAIT_FOR_RESULT_TIMEOUT_MS);
                 Float focusDistance = getValueNotNull(result, CaptureResult.LENS_FOCUS_DISTANCE);
-                mCollector.expectInRange("Focus distance for hyper focal should be close enough to" +
-                        " requested value", focusDistance,
+                mCollector.expectInRange(
+                        "Focus distance for hyper focal should be close enough to"
+                                + " requested value",
+                        focusDistance,
                         hyperFocalDistance * (1.0f - errorMargin),
                         hyperFocalDistance * (1.0f + errorMargin));
             }
@@ -2337,9 +2334,7 @@ public class CaptureRequestTest extends Camera2SurfaceViewTestCase {
         }
         requestBuilder.set(CaptureRequest.CONTROL_AE_MODE, mode);
 
-        if (Flags.aePriority()) {
-            requestBuilder.set(CaptureRequest.CONTROL_AE_PRIORITY_MODE, priorityMode);
-        }
+        requestBuilder.set(CaptureRequest.CONTROL_AE_PRIORITY_MODE, priorityMode);
 
         configurePreviewOutput(requestBuilder);
 
@@ -2420,37 +2415,32 @@ public class CaptureRequestTest extends Camera2SurfaceViewTestCase {
             long expTimeLocked =
                     getValueNotNull(resultsDuringLock[0], CaptureResult.SENSOR_EXPOSURE_TIME);
             for (int i = 1; i < resultsDuringLock.length; i++) {
-                if (Flags.aePriority()) {
-                    switch (priorityMode) {
-                        case CONTROL_AE_PRIORITY_MODE_OFF:
-                            mCollector.expectKeyValueEquals(
-                                    resultsDuringLock[i],
-                                    CaptureResult.SENSOR_EXPOSURE_TIME, expTimeLocked);
-                            mCollector.expectKeyValueEquals(
-                                    resultsDuringLock[i],
-                                    CaptureResult.SENSOR_SENSITIVITY, sensitivityLocked);
-                            break;
-                        case CONTROL_AE_PRIORITY_MODE_SENSOR_EXPOSURE_TIME_PRIORITY:
-                            mCollector.expectKeyValueEquals(
-                                    resultsDuringLock[i],
-                                    CaptureResult.SENSOR_EXPOSURE_TIME, expTimeLocked);
-                            break;
-                        case CONTROL_AE_PRIORITY_MODE_SENSOR_SENSITIVITY_PRIORITY:
-                            mCollector.expectKeyValueEquals(
-                                    resultsDuringLock[i],
-                                    CaptureResult.SENSOR_SENSITIVITY, sensitivityLocked);
-                            break;
-                        default:
-                            throw new UnsupportedOperationException("Unhandled AE priority mode "
-                                    + priorityMode);
+                switch (priorityMode) {
+                    case CONTROL_AE_PRIORITY_MODE_OFF -> {
+                        mCollector.expectKeyValueEquals(
+                                resultsDuringLock[i],
+                                CaptureResult.SENSOR_EXPOSURE_TIME,
+                                expTimeLocked);
+                        mCollector.expectKeyValueEquals(
+                                resultsDuringLock[i],
+                                CaptureResult.SENSOR_SENSITIVITY,
+                                sensitivityLocked);
                     }
-                } else {
-                    mCollector.expectKeyValueEquals(
-                            resultsDuringLock[i], CaptureResult.SENSOR_EXPOSURE_TIME,
-                            expTimeLocked);
-                    mCollector.expectKeyValueEquals(
-                            resultsDuringLock[i], CaptureResult.SENSOR_SENSITIVITY,
-                            sensitivityLocked);
+                    case CONTROL_AE_PRIORITY_MODE_SENSOR_EXPOSURE_TIME_PRIORITY -> {
+                        mCollector.expectKeyValueEquals(
+                                resultsDuringLock[i],
+                                CaptureResult.SENSOR_EXPOSURE_TIME,
+                                expTimeLocked);
+                    }
+                    case CONTROL_AE_PRIORITY_MODE_SENSOR_SENSITIVITY_PRIORITY -> {
+                        mCollector.expectKeyValueEquals(
+                                resultsDuringLock[i],
+                                CaptureResult.SENSOR_SENSITIVITY,
+                                sensitivityLocked);
+                    }
+                    default ->
+                            throw new UnsupportedOperationException(
+                                    "Unhandled AE priority mode " + priorityMode);
                 }
             }
         }
