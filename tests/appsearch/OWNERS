@@ -1,2 +1,4 @@
 # Bug component: 755061
 include platform/packages/modules/AppSearch:/OWNERS
+per-file AppFunction* = file:platform/frameworks/base:/core/java/android/app/appfunctions/OWNERS
+
