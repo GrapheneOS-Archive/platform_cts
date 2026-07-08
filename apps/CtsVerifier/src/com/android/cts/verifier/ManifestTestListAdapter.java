@@ -222,6 +222,9 @@ public class ManifestTestListAdapter extends TestListAdapter {
         for (int i = 0; i < disabledTestArray.length; i++) {
             mDisabledTests.add(disabledTestArray[i]);
         }
+        if (!android.security.Flags.enableAutoSimPinUi()) {
+            mDisabledTests.add("com.android.cts.verifier.security.AutoSimPinTestActivity");
+        }
     }
 
     @Override

@@ -72,6 +72,7 @@ android_library {
     static_libs: [
         "android.app.flags-aconfig-java",
         "android.media.audio-aconfig-java",
+        "android.security.flags-aconfig-java",
         "android.service.chooser.flags-aconfig-java",
         "android-ex-camera2",
         "compatibility-common-util-devicesidelib",
@@ -213,6 +214,7 @@ android_library {
         "src/**/I*.aidl",
     ],
     static_libs: [
+        "android.security.flags-aconfig-java",
         "androidx.legacy_legacy-support-v4",
         "compatibility-common-util-devicesidelib",
         "compatibility-device-util-axt",
