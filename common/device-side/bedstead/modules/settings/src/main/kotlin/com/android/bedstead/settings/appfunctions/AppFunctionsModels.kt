@@ -47,23 +47,10 @@ data class PerScreenDeviceStates(
          * @return package name or empty string when not available.
          */
         fun extraPackageName(description: String): String {
-            packageDelimiters.forEach {
-                val delimiterIndex = description.indexOf(it)
-                if (delimiterIndex != -1) {
-                    val startIndex = delimiterIndex + it.length
-                    return description.substring(
-                        startIndex,
-                        description.indexOf("]", startIndex)
-                    )
-                }
-            }
-            return ""
+            val regex = Regex("""\[(?:package|extra_package_name)=([^\]]+)\]""")
+            val match = regex.find(description)
+            return match?.groupValues?.get(1) ?: ""
         }
-
-        private val packageDelimiters = listOf(
-            "[extra_package_name=",
-            "[package="
-        )
     }
 }
 

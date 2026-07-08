@@ -27,6 +27,9 @@
     },
     {
       "name": "TestAppTest"
+    },
+    {
+      "name": "bedstead-settings-test"
     }
   ]
 }

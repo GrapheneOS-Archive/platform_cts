@@ -21,6 +21,7 @@ import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.ExecuteAppFunctionRequest
 import android.app.appfunctions.ExecuteAppFunctionResponse
 import android.app.appfunctions.flags.Flags
+import android.permission.flags.Flags as PermissionFlags
 import android.app.appsearch.GenericDocument
 import android.content.pm.PackageManager
 import android.os.CancellationSignal
@@ -124,8 +125,10 @@ internal class AppFunctionsBlockingClient(private val packageName: String) {
     private fun executeAppFunction(
         request: ExecuteAppFunctionRequest
     ): ExecuteAppFunctionResponse {
+        var allowlistSet = false
         try {
             setAppFunctionAllowlist(request.targetPackageName)
+            allowlistSet = true
             val callback = DefaultBlockingCallback<Any>()
             TestApis.permissions().withPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS).use {
                 appFunctionManager.executeAppFunction(
@@ -157,7 +160,9 @@ internal class AppFunctionsBlockingClient(private val packageName: String) {
                 }
             }
         } finally {
-            clearAppFunctionAllowlist()
+            if (allowlistSet) {
+                clearAppFunctionAllowlist()
+            }
         }
     }
 
@@ -198,6 +203,11 @@ internal class AppFunctionsBlockingClient(private val packageName: String) {
         )
             .validate { output -> output.startsWith("Added") }
             .execute()
+        if (PermissionFlags.allowlistV2ChangesEnabled()) {
+            ShellCommand.builder(
+                "cmd app_function set-temporary-caller ${context.packageName}"
+            ).execute()
+        }
     }
 
     private fun clearAppFunctionAllowlist() {
@@ -208,6 +218,9 @@ internal class AppFunctionsBlockingClient(private val packageName: String) {
         ShellCommand.builder(
             "cmd allowlist clear-shell-allowlist $APP_FUNCTION_ALLOWLIST_TYPE"
         ).execute()
+        if (PermissionFlags.allowlistV2ChangesEnabled()) {
+            ShellCommand.builder("cmd app_function set-temporary-caller \"\"").execute()
+        }
     }
 
     companion object {

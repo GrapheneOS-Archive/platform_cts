@@ -15,6 +15,9 @@
  */
 package com.android.bedstead.settings.appfunctions
 
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
 /**
  * Generator class responsible for providing arbitrary values based on item constraints.
  */
@@ -34,6 +37,7 @@ class ArbitraryValueGenerator(
             "itemization:TimeDuration" -> generateTimeDuration()
             "itemization:Year" -> generateYear()
             "itemization:Date" -> generateDate()
+            "itemization:TimeOfDay" -> generateTimeOfDay()
             else -> when {
                 possibleValues.startsWith("INTEGER") -> generateInteger(possibleValues)
                 possibleValues.startsWith("itemization:IntInRange") ->
@@ -100,18 +104,33 @@ class ArbitraryValueGenerator(
         return itemizationDetailKeyList.find { it != currentValue }!!
     }
 
+    private fun generateTimeOfDay(): String {
+        return try {
+            val formatter = DateTimeFormatter.ofPattern("HH:mm")
+            val time = LocalTime.parse(currentValue, formatter)
+            val newTime = time.plusHours(1)
+            newTime.format(formatter)
+        } catch (e: Exception) {
+            if (currentValue == "12:00") "13:00" else "12:00"
+        }
+    }
+
     private fun generateCsv(possibleValues: String): String {
         val possibleValuesList = possibleValues.split(',').map {
             it.substringBefore(" (").trim()
+        }
+
+        if (possibleValuesList.isEmpty()) {
+            throw IllegalStateException(
+                "possibleValues=$possibleValues is empty, cannot generate arbitrary value"
+            )
         }
 
         if (possibleValuesList.contains(currentValue) && possibleValuesList.size > 1) {
             return possibleValuesList.find { it != currentValue }!!
         }
 
-        throw IllegalStateException(
-            "possibleValues=$possibleValues, it's not supported by arbitraryValue()"
-        )
+        return possibleValuesList.first()
     }
 
     private fun parseIntRange(input: String): List<Int> {
