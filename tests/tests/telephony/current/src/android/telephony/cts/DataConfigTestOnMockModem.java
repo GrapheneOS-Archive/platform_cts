@@ -97,14 +97,45 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
     private TelephonyManager mTelephonyManager;
     private List<ConnectivityManager.NetworkCallback> mCallbacks = new ArrayList<>();
 
+    private static boolean sSupportsConnectionCapabilities = false;
+
     @BeforeClass
     public static void beforeAllTests() throws Exception {
+        if (!hasTelephonyFeature()) {
+            return;
+        }
+
+        TelephonyManager telephonyManager =
+                (TelephonyManager) getContext().getSystemService(Context.TELEPHONY_SERVICE);
+        android.util.Pair<Integer, Integer> halVersion = null;
+        try {
+            halVersion = ShellIdentityUtils.invokeMethodWithShellPermissions(
+                    telephonyManager, (tm) -> tm.getHalVersion(TelephonyManager.HAL_SERVICE_RADIO));
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to get HAL version", e);
+        }
+
+        if (halVersion != null && halVersion.first != null && halVersion.second != null) {
+            int major = halVersion.first;
+            int minor = halVersion.second;
+            sSupportsConnectionCapabilities = (major > 1) || (major == 1 && minor >= 6);
+        } else {
+            sSupportsConnectionCapabilities = false;
+        }
+
+        if (!sSupportsConnectionCapabilities) {
+            return;
+        }
+
         if (!MockModemTestBase.beforeAllTestsCheck()) return;
         MockModemTestBase.createMockModemAndConnectToService();
     }
 
     @AfterClass
     public static void afterAllTests() throws Exception {
+        if (!sSupportsConnectionCapabilities) {
+            return;
+        }
 
         MockModemTestBase.afterAllTestsBase();
 
@@ -119,7 +150,9 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
 
     @Before
     public void setUp() throws Exception {
-        super.beforeTest();
+        assumeTrue(
+                "Radio HAL must be version 1.6 or higher to support connection capabilities",
+                sSupportsConnectionCapabilities);
 
         // Ensure device is provisioned, otherwise Telephony Framework will block data enablement.
         int isProvisioned =
@@ -160,6 +193,9 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
 
     @After
     public void tearDown() throws Exception {
+        if (!sSupportsConnectionCapabilities) {
+            return;
+        }
         if (mTelephonyManager == null) {
             Log.d(TAG, "tearDown: mTelephonyManager is null, skipping cleanup");
             return;
@@ -243,7 +279,6 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
         runShellCommand("cmd phone override-config-data-version -r");
         runShellCommand("am wait-for-broadcast-idle --user 0");
 
-        super.afterTest();
         Log.d(TAG, "tearDown END");
     }
 
