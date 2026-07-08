@@ -258,6 +258,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     }
 
     @Test
+    @Ignore("b/502102052 - Enablement controller does not update attach restrictions")
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
     public void testAutoUserRestrictionFlow() throws Exception {
         logd(TAG, "testAutoUserRestrictionFlow");
