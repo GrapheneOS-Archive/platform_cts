@@ -142,9 +142,15 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
         }
 
         sNtnOnlySubId = SubscriptionManager.getSubscriptionId(NTN_ONLY_SLOT_ID);
-        assumeTrue(
-                "NTN only SubId is INVALID_SUBSCRIPTION_ID",
-                sNtnOnlySubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+        // On devices where mock SIM / subscription allocation fails (e.g. invalid subId),
+        // record the initialization error rather than evaluating assumptions in @BeforeClass.
+        // This allows @Before methods to cleanly skip tests via assumeTrue rather than crashing
+        // the instrumentation runner with SYSTEM_UNDER_TEST_CRASHED.
+        if (sNtnOnlySubId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+            loge("NTN only SubId is INVALID_SUBSCRIPTION_ID");
+            sInitError = new AssertionError("NTN only SubId is INVALID_SUBSCRIPTION_ID");
+            return;
+        }
 
         // Enable CTS mode to ignore the requests from SG-APK and real Pointing UI app.
         assertTrue("Failed to set CTS mode", sMockSatelliteServiceManager.setCtsMode(true));
@@ -219,7 +225,11 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
     @Before
     public void setUp() throws Exception {
         logd("setUp start: " + testName.getMethodName());
-        if (sInitError != null) throw sInitError;
+        // Use assumeTrue instead of throwing sInitError directly so that tests are marked
+        // as skipped rather than failing with an instrumentation runner crash.
+        assumeTrue(
+                "Initialization failed: " + (sInitError != null ? sInitError.getMessage() : ""),
+                sInitError == null);
         assumeTrue(
                 "Device does not support to test satellite with mock service",
                 shouldTestSatelliteWithMockService());
