@@ -22,7 +22,6 @@ import static android.app.time.cts.shell.DeviceConfigKeys.NAMESPACE_SYSTEM_TIME;
 import static android.app.time.cts.shell.DeviceConfigShellHelper.SYNC_DISABLED_MODE_UNTIL_REBOOT;
 import static android.app.time.cts.shell.FakeTimeZoneProviderAppShellHelper.DEPENDENCY_STATUS_OK;
 import static android.app.time.cts.shell.FakeTimeZoneProviderAppShellHelper.DEPENDENCY_STATUS_TEMPORARILY_UNAVAILABLE;
-import static android.app.time.cts.shell.FakeTimeZoneProviderAppShellHelper.FAKE_TZPS_APP_APK;
 import static android.app.time.cts.shell.FakeTimeZoneProviderAppShellHelper.FAKE_TZPS_APP_PACKAGE;
 import static android.app.time.cts.shell.FakeTimeZoneProviderAppShellHelper.OPERATION_STATUS_OK;
 import static android.app.time.cts.shell.FakeTimeZoneProviderAppShellHelper.PROVIDER_STATE_CERTAIN;
@@ -106,9 +105,7 @@ public class LocationTimeZoneManagerHostTest extends BaseHostJUnit4Test {
         // in which case there's nothing about it to test.
         mLocationTimeZoneManagerShellHelper.assumeLocationTimeZoneManagerIsPresent();
 
-        // Install the app that hosts the fake providers.
-        // Installations are tracked in BaseHostJUnit4Test and uninstalled automatically.
-        installPackage(FAKE_TZPS_APP_APK);
+        getDevice().executeShellCommand("am force-stop " + FAKE_TZPS_APP_PACKAGE);
 
         mTimeZoneDetectorShellHelper = new TimeZoneDetectorShellHelper(shellCommandExecutor);
         mLocationShellHelper = new LocationShellHelper(shellCommandExecutor);
@@ -174,12 +171,8 @@ public class LocationTimeZoneManagerHostTest extends BaseHostJUnit4Test {
         // configured.
         mLocationTimeZoneManagerShellHelper.stop();
 
-        // Make sure the fake provider APK install started above has completed before tests try to
-        // use the fake providers.
         FakeTimeZoneProviderAppShellHelper fakeTimeZoneProviderAppShellHelper =
                 new FakeTimeZoneProviderAppShellHelper(shellCommandExecutor);
-        // Delay until the fake TZPS app can be found.
-        fakeTimeZoneProviderAppShellHelper.waitForInstallation();
         mPrimaryFakeTimeZoneProviderShellHelper =
                 fakeTimeZoneProviderAppShellHelper.getPrimaryLocationProviderHelper();
         mSecondaryFakeTimeZoneProviderShellHelper =
@@ -217,6 +210,8 @@ public class LocationTimeZoneManagerHostTest extends BaseHostJUnit4Test {
 
         // Everything else can be reset without worrying about the providers.
         mLocationTimeZoneManagerShellHelper.stop();
+
+        getDevice().executeShellCommand("am force-stop " + FAKE_TZPS_APP_PACKAGE);
 
         mLocationShellHelper.setLocationEnabledForCurrentUser(mOriginalLocationEnabled);
         mDeviceConfigShellHelper.restoreDeviceConfigStateForTest(mDeviceConfigPreTestState);
