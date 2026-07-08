@@ -399,6 +399,30 @@ class ComputerControlMirrorViewTest {
     }
 
     @Test
+    fun screenshotSuccessful_afterUnblocked_whenInitiallyBlockedAfterUserInteraction() {
+        launchBlockedSession().use { agent ->
+            val imageBefore = agent.getScreenshot()
+            assertThat(imageBefore).isNotNull()
+            imageBefore?.close()
+
+            val mirrorView = addMirrorViewToHost(agent, interactive = true)
+            val width = mirrorView.width
+            val height = mirrorView.height
+            injectTouchToMirrorView(mirrorView, width / 2f, height / 2f)
+
+            agent.assertScreenshotBlocked()
+
+            agent.assertInvokeOnActive {
+                assertThat(agent.requestResume()).isTrue()
+            }
+
+            val imageAfter = agent.getScreenshot()
+            assertThat(imageAfter).isNotNull()
+            imageAfter?.close()
+        }
+    }
+
+    @Test
     fun interactiveMirrorView_redirectsImeInput() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         assumeTrue(
