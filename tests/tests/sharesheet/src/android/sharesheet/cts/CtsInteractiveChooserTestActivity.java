@@ -17,7 +17,6 @@
 package android.sharesheet.cts;
 
 import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
-import static android.service.chooser.Flags.interactiveChooserDefaultBounds;
 
 import android.app.ActionBar;
 import android.app.Activity;
@@ -79,7 +78,7 @@ public class CtsInteractiveChooserTestActivity extends Activity {
                     ChooserSession chooserSession = mChooserSession;
                     onChooserBoundsChanged(
                             bounds,
-                            interactiveChooserDefaultBounds() && chooserSession != null
+                            chooserSession != null
                                     ? chooserSession.getInitialRestingBounds()
                                     : null);
                 }
