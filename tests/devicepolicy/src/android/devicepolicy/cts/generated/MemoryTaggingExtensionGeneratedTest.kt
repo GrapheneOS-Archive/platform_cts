@@ -65,7 +65,7 @@ public final class MemoryTaggingExtensionPolicyScopeDevice
         [
             "android.app.admin.policy.AdvancedSecurityOverrides#MEMORY_TAGGING_EXTENSION",
             "android.app.admin.policy.AdvancedSecurityOverrides#MEMORY_TAGGING_EXTENSION_DISABLED",
-            "android.app.admin.policy.AdvancedSecurityOverrides#MEMORY_TAGGING_EXTENSION_ENFORCED",
+            "android.app.admin.policy.AdvancedSecurityOverrides#MEMORY_TAGGING_EXTENSION_ENABLED",
             "android.app.admin.policy.AdvancedSecurityOverrides#MEMORY_TAGGING_EXTENSION_USER_CHOICE",
         ]
 )
@@ -76,7 +76,7 @@ class MemoryTaggingExtensionGeneratedTest : CommonPolicyTests<Int>() {
     override val validValues by lazy {
         listOf(
             AdvancedSecurityOverrides.MEMORY_TAGGING_EXTENSION_USER_CHOICE,
-            AdvancedSecurityOverrides.MEMORY_TAGGING_EXTENSION_ENFORCED,
+            AdvancedSecurityOverrides.MEMORY_TAGGING_EXTENSION_ENABLED,
             AdvancedSecurityOverrides.MEMORY_TAGGING_EXTENSION_DISABLED,
         )
     }
