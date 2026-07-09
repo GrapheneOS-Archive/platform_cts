@@ -108,7 +108,6 @@ public class MockModemManager {
 
     private void waitForSubscriptionCondition(BooleanSupplier condition, long maxWaitMillis)
             throws Exception {
-        final Object lock = new Object();
         SubscriptionManager sm =
                 (SubscriptionManager)
                         sContext.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
@@ -122,20 +121,14 @@ public class MockModemManager {
                                     new SubscriptionManager.OnSubscriptionsChangedListener() {
                                         @Override
                                         public void onSubscriptionsChanged() {
-                                            synchronized (lock) {
-                                                if (condition.getAsBoolean()) {
-                                                    lock.notifyAll();
-                                                    Looper.myLooper().quitSafely();
-                                                }
+                                            if (condition.getAsBoolean()) {
+                                                Looper.myLooper().quitSafely();
                                             }
                                         }
                                     };
 
                             sm.addOnSubscriptionsChangedListener(listener);
                             try {
-                                synchronized (lock) {
-                                    if (condition.getAsBoolean()) lock.notifyAll();
-                                }
                                 Log.d(TAG, "before loop()....");
                                 if (!condition.getAsBoolean()) Looper.loop();
                                 Log.d(TAG, "after loop()....");
@@ -144,10 +137,12 @@ public class MockModemManager {
                             }
                         });
 
-        synchronized (lock) {
-            if (condition.getAsBoolean()) return;
-            t.start();
-            lock.wait(maxWaitMillis);
+        if (condition.getAsBoolean()) return;
+        t.start();
+        try {
+            t.joinAndCheck(maxWaitMillis);
+        } catch (Throwable e) {
+            throw new Exception("waitForSubscriptionCondition failed: " + e.getMessage(), e);
         }
     }
 
