@@ -16,6 +16,7 @@
 
 package android.companion.cts.core
 
+import android.platform.test.annotations.AsbSecurityTest
 import android.Manifest.permission.REQUEST_COMPANION_SELF_MANAGED
 import android.companion.AssociationRequest
 import android.companion.AssociationRequest.DEVICE_PROFILE_COMPUTER
@@ -90,6 +91,7 @@ class AssociateTest : CoreTestBase() {
     }
 
     @Test
+    @AsbSecurityTest(cveBugId = [525133623])
     fun test_associate_background_fails() {
         assumeFalse(FeatureUtil.isWatch())
 
