@@ -22,6 +22,11 @@ android_test {
     defaults: ["cts_defaults"],
     // Include both the 32 and 64 bit versions
     compile_multilib: "both",
+    aidl: {
+        local_include_dirs: [
+            "aidl",
+        ],
+    },
     static_libs: [
         "androidx.test.ext.junit",
         "androidx.test.rules",
@@ -86,6 +91,8 @@ android_test {
         "src/android/security/cts/activity/ISecureRandomService.aidl",
         "aidl/android/security/cts/IBitmapService.aidl",
         "aidl/android/security/cts/IIsolatedService.aidl",
+        "aidl/android/security/cts/IPendingIntentService.aidl",
+        "aidl/android/security/cts/IResultCallback.aidl",
         "aidl/android/security/cts/ICertCheckService.aidl",
         "aidl/android/security/cts/CVE_2021_0327/IBadProvider.aidl",
         "testdata/dynamicpermissiontestattackerapp/src/**/*.aidl",
@@ -137,6 +144,7 @@ android_test {
         ":ManifestActivityEmbeddingCertsWithinLimitTestApp",
         ":ManifestActivityEmbeddingCertsOverLimitTestApp",
         ":CreateUserForwarderApp",
+        ":PendingIntentHelperApp",
     ],
     assets: [":all_apex_certs{.der}"],
     use_embedded_native_libs: false,
@@ -498,4 +506,20 @@ android_test {
     ],
     test_config: "PccProcessSecurityTest.xml",
     manifest: "AndroidManifestPcc.xml",
+}
+
+android_test_helper_app {
+    name: "PendingIntentHelperApp",
+    aidl: {
+        local_include_dirs: [
+            "aidl",
+        ],
+    },
+    srcs: [
+        "aidl/android/security/cts/IPendingIntentService.aidl",
+        "aidl/android/security/cts/IResultCallback.aidl",
+        "testdata/helperapp/src/**/*.java",
+    ],
+    manifest: "testdata/helperapp/AndroidManifest.xml",
+    resource_dirs: [],
 }
