@@ -151,4 +151,7 @@
     <!-- b/471855896 Remove Strongbox system properties tests from running on GSI -->
     <option name="compatibility:include-filter" value="CtsOsTestCases android.os.cts.BuildTest#testStrongboxConstants" />
 
+    <!-- b/500609716: Exclude CtsNpuManagerMoblyTestCases from running on GSI -->
+    <option name="compatibility:include-filter" value="CtsNpuManagerMoblyTestCases" />
+
 </configuration>
