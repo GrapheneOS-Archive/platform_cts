@@ -1,0 +1,9 @@
+<WifiSettingsBackupData>
+<WifiSettingsSection>
+<Settings>
+<map name="Values">
+<string name="wep_allowed">x</string>
+</map>
+</Settings>
+</WifiSettingsSection>
+</WifiSettingsBackupData>
