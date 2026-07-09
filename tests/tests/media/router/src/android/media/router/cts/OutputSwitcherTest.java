@@ -97,7 +97,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.StaleObjectException;
-import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.UiObjectNotFoundException;
 import androidx.test.uiautomator.UiScrollable;
@@ -157,9 +156,10 @@ public class OutputSwitcherTest {
     private static final int TIMEOUT_MS = 30_000;
     private static final int SHORT_TIMEOUT_MS = 5_000;
 
-    // This comes from the value of com.android.systemui.R.string.media_output_item_connected_state
+    // This is the lower-case version of the string referenced by
+    // com.android.systemui.R.string.media_output_item_connected_state
     // (frameworks/base/packages/SystemUI/res/values/strings.xml)
-    private static final String CONNECTED_STATE = "Connected";
+    private static final String CONNECTED_STATE = "connected";
 
     // This comes from the value of
     // com.android.systemui.R.string.cast_to_other_device_stop_dialog_button
@@ -1430,33 +1430,40 @@ public class OutputSwitcherTest {
     }
 
     private static void assertDialogShowsConnectionToRoute(BySelector selector) throws Exception {
-        UiDevice uiDevice = UiAutomatorUtils2.getUiDevice();
+        UiAutomatorUtils2.waitFindObject(selector, TIMEOUT_MS);
         waitForWithUiDump(
                 () -> {
                     try {
-                        UiObject2 routeNode = uiDevice.findObject(selector);
+                        UiObject2 routeNode = UiAutomatorUtils2.getUiDevice().findObject(selector);
                         return routeNode != null && hasConnectedState(routeNode);
                     } catch (StaleObjectException e) {
                         return false;
                     }
                 },
-                "Timed out waiting for node to have state description '" + CONNECTED_STATE + "'");
+                "Timed out waiting for route element matching selector "
+                        + selector
+                        + " to have"
+                        + " connected state (e.g. containing '"
+                        + CONNECTED_STATE
+                        + "')");
     }
 
     private static boolean hasConnectedState(UiObject2 routeNode) {
-        UiObject2 obj = routeNode;
+        AccessibilityNodeInfo match =
+                findNearestAccessibilityNodeMatching(
+                        routeNode.getAccessibilityNodeInfo(),
+                        node -> {
+                            return descriptionContainsConnected(node.getStateDescription())
+                                    || descriptionContainsConnected(node.getContentDescription());
+                        });
+        return match != null;
+    }
 
-        // We're looking for a particular accessibility state description, either on the route node
-        // itself or one of its parents.
-        while (obj != null) {
-            CharSequence stateDescription = obj.getAccessibilityNodeInfo().getStateDescription();
-            if (stateDescription != null
-                    && CONNECTED_STATE.equalsIgnoreCase(stateDescription.toString())) {
-                return true;
-            }
-            obj = obj.getParent();
-        }
-        return false;
+    private static boolean descriptionContainsConnected(CharSequence desc) {
+        return desc != null
+                && desc.toString()
+                        .toLowerCase(Locale.ROOT)
+                        .contains(OutputSwitcherTest.CONNECTED_STATE);
     }
 
     private static Map<String, MediaRoute2Info> routeMap(List<MediaRoute2Info> routes) {
