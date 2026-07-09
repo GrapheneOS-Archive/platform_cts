@@ -107,14 +107,13 @@ def _get_mean(cap, props):
   logging.debug('FLASH_STATE: %s', flash_state)
 
   flash_exp_x_iso = exp*iso
-  y, _, _ = image_processing_utils.convert_capture_to_planes(
-      cap, props)
+  y, _, _ = image_processing_utils.convert_capture_to_yuv_uint8_planes(cap)
   patch = image_processing_utils.get_image_patch(
       y, _PATCH_X, _PATCH_Y, _PATCH_W, _PATCH_H)
   flash_mean = image_processing_utils.compute_image_means(
-      patch)[0]*255
+      patch)[0]
   flash_grad = image_processing_utils.compute_image_max_gradients(
-      patch)[0]*255
+      patch)[0]
 
   # log results
   logging.debug('Flash exposure X ISO %d', flash_exp_x_iso)
