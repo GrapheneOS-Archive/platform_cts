@@ -161,10 +161,6 @@ public class OutputSwitcherTest {
     // (frameworks/base/packages/SystemUI/res/values/strings.xml)
     private static final String CONNECTED_STATE = "Connected";
 
-    // This comes from the value of com.android.settingslib.R.string.media_transfer_this_device_name
-    // (frameworks/base/packages/SettingsLib/res/values/strings.xml)
-    public static final String THIS_DEVICE_PREFIX = "This ";
-
     // This comes from the value of
     // com.android.systemui.R.string.cast_to_other_device_stop_dialog_button
     // (frameworks/base/packages/SystemUI/res/values/strings.xml)
@@ -940,10 +936,7 @@ public class OutputSwitcherTest {
 
         mRouter2.showSystemOutputSwitcher();
         int initialVolume = mAudioManager.getStreamVolume(STREAM_MUSIC);
-        int expectedVolume =
-                setVolumeForRoute(
-                        By.textStartsWith(THIS_DEVICE_PREFIX).pkg(SYSTEM_UI_PACKAGE),
-                        initialVolume);
+        int expectedVolume = setVolumeForRoute(getSelfDeviceSelector(), initialVolume);
         waitForStreamMusicVolume(expectedVolume);
 
         int currentVolume = getStreamMusicVolume();
@@ -1296,10 +1289,15 @@ public class OutputSwitcherTest {
     }
 
     private static void clickThisDeviceRoute() throws UiObjectNotFoundException {
-        UiObject2 route =
-                UiAutomatorUtils2.waitFindObject(
-                        By.textStartsWith(THIS_DEVICE_PREFIX).pkg(SYSTEM_UI_PACKAGE), TIMEOUT_MS);
+        UiObject2 route = UiAutomatorUtils2.waitFindObject(getSelfDeviceSelector(), TIMEOUT_MS);
         route.click();
+    }
+
+    private static BySelector getSelfDeviceSelector() {
+        // The default value is com.android.settingslib.R.string.media_transfer_this_device_name
+        // (frameworks/base/packages/SettingsLib/res/values/strings.xml). Some vendors might have
+        // a "Speaker" label or a label staring with "Speaker".
+        return By.text(Pattern.compile("^(This .*|Speaker( .*)?)$")).pkg(SYSTEM_UI_PACKAGE);
     }
 
     // This finds an element with the given route name, and then tries to find an element with an
@@ -1428,8 +1426,7 @@ public class OutputSwitcherTest {
     }
 
     private static void assertDialogShowsConnectionToThisDevice() throws Exception {
-        assertDialogShowsConnectionToRoute(
-                By.textStartsWith(THIS_DEVICE_PREFIX).pkg(SYSTEM_UI_PACKAGE));
+        assertDialogShowsConnectionToRoute(getSelfDeviceSelector());
     }
 
     private static void assertDialogShowsConnectionToRoute(BySelector selector) throws Exception {
