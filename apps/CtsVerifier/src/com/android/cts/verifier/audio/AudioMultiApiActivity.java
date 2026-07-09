@@ -21,15 +21,16 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioSystemFlags;
 
 // MegaAudio
 import org.hyphonate.megaaudio.common.BuilderBase;
 
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
+
 abstract class AudioMultiApiActivity
-        extends PassFailButtons.Activity
+        extends AudioTestBaseActivity
         implements View.OnClickListener {
     private static final String TAG = "AudioMultiApiActivity";
 

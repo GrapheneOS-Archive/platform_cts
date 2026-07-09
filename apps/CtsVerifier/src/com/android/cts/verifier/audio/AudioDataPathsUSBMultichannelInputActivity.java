@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
@@ -35,6 +32,9 @@ import com.android.compatibility.common.util.CddTest;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.player.AudioSourceProvider;
 import org.hyphonate.megaaudio.player.sources.SparseChannelAudioSourceProvider;
@@ -47,8 +47,6 @@ import org.hyphonate.megaaudio.recorder.sinks.AppCallbackAudioSinkProvider;
 @CddTest(requirement="5.6/H-1-11")
 public class AudioDataPathsUSBMultichannelInputActivity extends AudioDataPathsBaseActivity {
     private static final String TAG = "AudioDataPathsUSBMultichannelInputActivity";
-    private static final String SECTION_DATA_PATHS_USB_MULTICHANNEL_INPUT =
-            "data_paths_usb_multichannel_input";
     private int mUsbInterfaceSupport;
 
     private int mDetectedEncoding = BuilderBase.ENCODING_PCM_FLOAT;
@@ -69,13 +67,30 @@ public class AudioDataPathsUSBMultichannelInputActivity extends AudioDataPathsBa
         setInfoResources(R.string.audio_datapaths_usb_multichannel_input_test,
                 R.string.audio_datapaths_usb_multichannel_input_info, -1);
 
-        TextView promptView = findViewById(R.id.audio_datapaths_deviceprompt);
+        showSkipDialogAndAutoPassMessage();
+    }
 
-        if (grantAutoPass()) {
+    @Override
+    protected boolean showSkipDialogAndAutoPassMessage() {
+        TextView promptView = findViewById(R.id.audio_datapaths_deviceprompt);
+        if (super.showSkipDialogAndAutoPassMessage()) {
             updateAutoPassInfo(promptView);
-        } else {
-            promptView.setText(R.string.audio_datapaths_usb_4channel_input_nodevices);
+            return true;
         }
+        if (mUsbInterfaceSupport == AudioDeviceUtils.SUPPORTSDEVICE_NO) {
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "USB interface");
+            return true;
+        }
+        if (Build.VERSION.MEDIA_PERFORMANCE_CLASS < Build.VERSION_CODES.CINNAMON_BUN) {
+            updateAutoPassInfo(promptView);
+            showSkipDialog(
+                    R.string.skip_reason_below_required_mpc_level_template,
+                    Build.VERSION.MEDIA_PERFORMANCE_CLASS,
+                    Build.VERSION_CODES.CINNAMON_BUN);
+            return true;
+        }
+        promptView.setText(R.string.audio_datapaths_usb_4channel_input_nodevices);
+        return false;
     }
 
     private void updateAutoPassInfo(TextView promptView) {
@@ -191,8 +206,8 @@ public class AudioDataPathsUSBMultichannelInputActivity extends AudioDataPathsBa
     }
 
     @Override
-    public String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_DATA_PATHS_USB_MULTICHANNEL_INPUT);
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.DATA_PATHS_USB_MULTICHANNEL_INPUT;
     }
 
     private int getBestSupportedEncoding(AudioDeviceInfo devInfo) {
@@ -347,18 +362,42 @@ public class AudioDataPathsUSBMultichannelInputActivity extends AudioDataPathsBa
     }
 
     @Override
-    protected boolean hasPeripheralSupport() {
-        return mUsbInterfaceSupport != AudioDeviceUtils.SUPPORTSDEVICE_NO;
-    }
-
-    @Override
     String getRouteDescription() {
         return "usb_multichannel_input";
     }
 
     @Override
-    protected boolean grantAutoPass() {
-        return !mIsHandheld || mIsEmulator
-                || Build.VERSION.MEDIA_PERFORMANCE_CLASS < Build.VERSION_CODES.CINNAMON_BUN;
+    protected void updateTestState() {
+        if (!mIsHandheld) {
+            markAsSkipped(SkipReason.DEVICE_NOT_HANDHELD);
+            return;
+        }
+        if (mIsEmulator) {
+            markAsSkipped(SkipReason.DEVICE_IS_EMULATOR);
+            return;
+        }
+        if (mUsbInterfaceSupport == AudioDeviceUtils.SUPPORTSDEVICE_NO) {
+            markAsSkipped(SkipReason.USB_INTERFACE_UNSUPPORTED);
+            return;
+        }
+
+        if (!hasRun()) {
+            if (Build.VERSION.MEDIA_PERFORMANCE_CLASS < Build.VERSION_CODES.CINNAMON_BUN) {
+                markAsSkipped(SkipReason.BELOW_REQUIRED_MPC);
+            } else {
+                resetTestStatus();
+            }
+            return;
+        }
+
+        if (calculatePass()) {
+            markAsPassed(null);
+        } else if (Build.VERSION.MEDIA_PERFORMANCE_CLASS < Build.VERSION_CODES.CINNAMON_BUN) {
+            markAsFailedButNotMandated(
+                    "Failed but is not mandatory for MPC Level < "
+                            + Build.VERSION_CODES.CINNAMON_BUN);
+        } else {
+            markAsFailed(null);
+        }
     }
 }

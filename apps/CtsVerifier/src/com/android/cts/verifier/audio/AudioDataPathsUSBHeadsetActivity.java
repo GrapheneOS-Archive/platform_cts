@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.AudioDeviceInfo;
 import android.os.Bundle;
 import android.view.View;
@@ -26,6 +23,9 @@ import android.widget.TextView;
 
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
 
 import org.hyphonate.megaaudio.player.AudioSourceProvider;
 import org.hyphonate.megaaudio.player.sources.SparseChannelAudioSourceProvider;
@@ -36,8 +36,6 @@ public class AudioDataPathsUSBHeadsetActivity extends AudioDataPathsBaseActivity
     private static final String TAG = "AudioDataPathsUSBActivity";
 
     // ReportLog Schema
-    private static final String SECTION_DATAPATHS_USB_HEADSET = "data_paths_usb_headset";
-
     private int mUsbHeadsetSupport;
 
     @Override
@@ -55,16 +53,31 @@ public class AudioDataPathsUSBHeadsetActivity extends AudioDataPathsBaseActivity
 
         ((TextView) findViewById(R.id.audio_datapaths_deviceprompt))
                 .setText(getString(R.string.audio_datapaths_usb_headset_nodevices));
+
+        showSkipDialogAndAutoPassMessage();
+    }
+
+    @Override
+    protected boolean showSkipDialogAndAutoPassMessage() {
+        if (super.showSkipDialogAndAutoPassMessage()) {
+            return true;
+        }
+        if (mUsbHeadsetSupport == AudioDeviceUtils.SUPPORTSDEVICE_NO) {
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "USB headset");
+            return true;
+        }
+        showSkipDialog(R.string.skip_reason_non_mandatory_test);
+        return true;
+    }
+
+    @Override
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.DATA_PATHS_USB_HEADSET;
     }
 
     @Override
     protected String getTestCategory() {
         return getString(R.string.audio_datapaths_USB_headset_test);
-    }
-
-    @Override
-    public String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_DATAPATHS_USB_HEADSET);
     }
 
     @Override
@@ -125,10 +138,7 @@ public class AudioDataPathsUSBHeadsetActivity extends AudioDataPathsBaseActivity
         enableTestButtons(numValidTestModules != 0);
     }
 
-    @Override
-    protected boolean hasPeripheralSupport() {
-        return mUsbHeadsetSupport != AudioDeviceUtils.SUPPORTSDEVICE_NO;
-    }
+
 
     @Override
     String getRouteDescription() {
@@ -136,7 +146,29 @@ public class AudioDataPathsUSBHeadsetActivity extends AudioDataPathsBaseActivity
     }
 
     @Override
-    protected boolean grantAutoPass() {
-        return true;
+    protected void updateTestState() {
+        if (!mIsHandheld) {
+            markAsSkipped(SkipReason.DEVICE_NOT_HANDHELD);
+            return;
+        }
+        if (mIsEmulator) {
+            markAsSkipped(SkipReason.DEVICE_IS_EMULATOR);
+            return;
+        }
+        if (mUsbHeadsetSupport == AudioDeviceUtils.SUPPORTSDEVICE_NO) {
+            markAsSkipped(SkipReason.USB_HEADSET_UNSUPPORTED);
+            return;
+        }
+
+        if (!hasRun()) {
+            resetTestStatus();
+            return;
+        }
+
+        if (calculatePass()) {
+            markAsPassed(null);
+        } else {
+            markAsFailedButNotMandated("Failed but is not mandatory for now.");
+        }
     }
 }

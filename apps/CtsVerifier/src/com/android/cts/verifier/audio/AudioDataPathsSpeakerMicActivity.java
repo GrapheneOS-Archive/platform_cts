@@ -16,13 +16,12 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.AudioDeviceInfo;
 import android.os.Bundle;
 
 import com.android.cts.verifier.R;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 
 import org.hyphonate.megaaudio.player.AudioSourceProvider;
 import org.hyphonate.megaaudio.player.sources.SinAudioSourceProvider;
@@ -32,8 +31,6 @@ import org.hyphonate.megaaudio.recorder.Recorder;
 import org.hyphonate.megaaudio.recorder.sinks.AppCallbackAudioSinkProvider;
 
 public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity {
-    // ReportLog Schema
-    private static final String SECTION_DATAPATHS_SPEAKERMIC = "data_paths_speaker_mic";
     private static final int DELAY_START_TIME_MILLIS = 5000;
 
     @Override
@@ -49,17 +46,19 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
                 "file:///android_asset/html/AudioDataPathsSpeakerMicInfo.html");
         setTestStartDelay(DELAY_START_TIME_MILLIS);
 
-        getPassButton().setEnabled(passBtnEnabled());
+        showSkipDialogAndAutoPassMessage();
     }
 
+    @Override
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.DATA_PATHS_SPEAKER_MIC;
+    }
+
+    @Override
     protected String getTestCategory() {
         return "Audio Datapaths Speaker/Mic Test";
     }
 
-    @Override
-    public String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_DATAPATHS_SPEAKERMIC);
-    }
 
     void gatherTestModules(TestManager testManager) {
         AudioSourceProvider sinSourceProvider = new SinAudioSourceProvider();
@@ -217,17 +216,9 @@ public class AudioDataPathsSpeakerMicActivity extends AudioDataPathsBaseActivity
         // NOP
     }
 
-    protected boolean hasPeripheralSupport() {
-        // we're assuming this for all handheld devices
-        return true;
-    }
     @Override
     String getRouteDescription() {
         return "mic";
     }
 
-    @Override
-    protected boolean grantAutoPass() {
-        return false;
-    }
 }

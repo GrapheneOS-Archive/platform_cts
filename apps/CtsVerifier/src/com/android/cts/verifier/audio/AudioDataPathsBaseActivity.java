@@ -24,7 +24,6 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup.LayoutParams;
@@ -32,10 +31,6 @@ import android.webkit.WebView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.analyzers.BaseSineAnalyzer;
 import com.android.cts.verifier.audio.analyzers.FloatRecording;
@@ -48,7 +43,10 @@ import com.android.cts.verifier.libs.ui.HtmlFormatter;
 import com.android.cts.verifier.libs.ui.PlainTextFormatter;
 import com.android.cts.verifier.libs.ui.TextFormatter;
 
-import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.DataPath;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.DataPathList;
 
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.common.Globals;
@@ -58,9 +56,6 @@ import org.hyphonate.megaaudio.player.AudioSource;
 import org.hyphonate.megaaudio.player.AudioSourceProvider;
 import org.hyphonate.megaaudio.recorder.AudioSinkProvider;
 import org.hyphonate.megaaudio.recorder.sinks.AppCallback;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
@@ -239,18 +234,9 @@ public abstract class AudioDataPathsBaseActivity
 
         DisplayUtils.setKeepScreenOn(this, true);
 
-        getPassButton().setEnabled(!mIsHandheld || !hasPeripheralSupport() || mIsEmulator);
-        if (!mIsHandheld) {
-            displayNonHandheldMessage();
-        } else if (mIsEmulator) {
-            displayEmulatorMessage();
-        }
-
-        // Write to a directory that can be read on production builds using 'adb pull'.
-        // This works because we have WRITE_EXTERNAL_STORAGE permission.
-        mRecordingDir = new File(Environment.getExternalStorageDirectory(), "verifierWaves");
+        mRecordingDir = getArtifactDir(getTestInfo());
         if (!mRecordingDir.exists()) {
-            mRecordingDir.mkdir();
+            mRecordingDir.mkdirs();
         }
     }
 
@@ -276,8 +262,6 @@ public abstract class AudioDataPathsBaseActivity
     // UI Helpers
     //
     protected abstract String getTestCategory();
-
-    protected abstract boolean grantAutoPass();
 
     protected void enableTestButtons(boolean enabled) {
         mStartButton.setEnabled(enabled);
@@ -1143,68 +1127,43 @@ public abstract class AudioDataPathsBaseActivity
             return textFormatter;
         }
 
-        //
-        // CTS VerifierReportLog stuff
-        //
-        // ReportLog Schema
-        private static final String KEY_TEST_API = "test_api";
-        private static final String KEY_TEST_STEP = "test_step";
-        private static final String KEY_TEST_DESCRIPTION = "test_description";
-        private static final String KEY_OUT_DEVICE_NAME = "out_device_name";
-        private static final String KEY_OUT_DEVICE_TYPE = "out_device_type";
-        private static final String KEY_OUT_DEVICE_RATE = "out_device_rate";
-        private static final String KEY_OUT_DEVICE_CHANS = "out_device_chans";
-        private static final String KEY_IN_DEVICE_NAME = "in_device_name";
-        private static final String KEY_IN_DEVICE_TYPE = "in_device_type";
-        private static final String KEY_IN_DEVICE_RATE = "in_device_rate";
-        private static final String KEY_IN_DEVICE_CHANS = "in_device_chans";
-        private static final String KEY_IN_PRESET = "in_preset";
-        private static final String KEY_MAGNITUDE = "magnitude";
-        private static final String KEY_MAX_MAGNITUDE = "max_magnitude";
-        private static final String KEY_PHASE = "phase";
-        private static final String KEY_PHASE_JITTER = "phase_jitter";
-        private static final String KEY_CRITERIA_MAG = "criteria_magnitude";
-        private static final String KEY_CRITERIA_JITTER = "criteria_jitter";
-
-        //
-        // CTS VerifierReportLog stuff
-        public JSONObject toJson() throws JSONException {
-            JSONObject moduleJson = new JSONObject();
-
-            moduleJson.put(KEY_TEST_API, mApi);
-            moduleJson.put(KEY_TEST_STEP, mModuleIndex);
-            moduleJson.put(KEY_TEST_DESCRIPTION, getDescription());
-
-            moduleJson.put(KEY_OUT_DEVICE_NAME, getOutDeviceName());
-            moduleJson.put(KEY_OUT_DEVICE_TYPE, mOutDeviceType);
-            moduleJson.put(KEY_OUT_DEVICE_RATE, mOutSampleRate);
-            moduleJson.put(KEY_OUT_DEVICE_CHANS, mOutChannelCount);
-
-            moduleJson.put(KEY_IN_DEVICE_NAME, getInDeviceName());
-            moduleJson.put(KEY_IN_DEVICE_TYPE, mInDeviceType);
-            moduleJson.put(KEY_IN_DEVICE_RATE, mInSampleRate);
-            moduleJson.put(KEY_IN_DEVICE_CHANS, mInChannelCount);
-
-            moduleJson.put(KEY_IN_PRESET, mInputPreset);
+        public DataPath toProto() {
+            var pathBuilder =
+                    DataPath.newBuilder()
+                            .setTestApi(mApi)
+                            .setTestStep(mModuleIndex)
+                            .setTestDescription(getDescription() != null ? getDescription() : "")
+                            .setOutDeviceName(getOutDeviceName() != null ? getOutDeviceName() : "")
+                            .setOutDeviceType(mOutDeviceType)
+                            .setOutDeviceRate(mOutSampleRate)
+                            .setOutDeviceChans(mOutChannelCount)
+                            .setInDeviceName(getInDeviceName() != null ? getInDeviceName() : "")
+                            .setInDeviceType(mInDeviceType)
+                            .setInDeviceRate(mInSampleRate)
+                            .setInDeviceChans(mInChannelCount)
+                            .setInPreset(mInputPreset);
 
             if (mTestResults != null) {
-                moduleJson.put(KEY_MAGNITUDE, mTestResults.mMagnitude);
-                moduleJson.put(KEY_MAX_MAGNITUDE, mTestResults.mMaxMagnitude);
-                moduleJson.put(KEY_PHASE, mTestResults.mPhase);
-                moduleJson.put(KEY_PHASE_JITTER, mTestResults.mPhaseJitter);
+                pathBuilder
+                        .setMagnitude((float) mTestResults.mMagnitude)
+                        .setMaxMagnitude((float) mTestResults.mMaxMagnitude)
+                        .setPhase((float) mTestResults.mPhase)
+                        .setPhaseJitter((float) mTestResults.mPhaseJitter);
 
                 if (mAnalysisType == TYPE_SIGNAL_PRESENCE) {
-                    moduleJson.put(KEY_CRITERIA_MAG, getMinSignalPassMagnitude());
-                    moduleJson.put(KEY_CRITERIA_JITTER, MAX_SIGNAL_PASS_JITTER);
+                    pathBuilder
+                            .setCriteriaMagnitude((float) getMinSignalPassMagnitude())
+                            .setCriteriaJitter((float) MAX_SIGNAL_PASS_JITTER);
                 } else {
-                    moduleJson.put(KEY_CRITERIA_MAG, MAX_XTALK_PASS_MAGNITUDE);
-                    // We don't have a criteria for jitter in cross-talk, so set it to negative
-                    // to indicate that it was not used.
-                    moduleJson.put(KEY_CRITERIA_JITTER, -1);
+                    pathBuilder
+                            .setCriteriaMagnitude((float) MAX_XTALK_PASS_MAGNITUDE)
+                            // We don't have a criteria for jitter in cross-talk, so set it to
+                            // negative to indicate that it was not used.
+                            .setCriteriaJitter(-1.0f);
                 }
             }
 
-            return moduleJson;
+            return pathBuilder.build();
         }
     }
 
@@ -1680,8 +1639,8 @@ public abstract class AudioDataPathsBaseActivity
             }
 
             mTestHasBeenRun = !mTestCanceledByUser;
-            boolean passEnabled = passBtnEnabled();
-            getPassButton().setEnabled(passEnabled);
+            updateTestState();
+            boolean passEnabled = getPassButton().isEnabled();
 
             if (passEnabled && numFailures != 0) {
                 formatter.appendText("Although not all test modules passed, "
@@ -1720,6 +1679,8 @@ public abstract class AudioDataPathsBaseActivity
                     showResultsView();
 
                     mUtiltitiesHandler.setEnabled(true);
+
+                    updateTestState();
                 }
             });
         }
@@ -1834,43 +1795,12 @@ public abstract class AudioDataPathsBaseActivity
 
             return textFormatter;
         }
-
-        //
-        // CTS VerifierReportLog stuff
-        public JSONArray toJsonArray() throws JSONException {
-            JSONArray tests = new JSONArray();
-            for (TestModule module : mTestModules) {
-                if (module.hasRun()) {
-                    tests.put(module.toJson());
-                }
-            }
-            return tests;
-        }
     }
 
     /**
      * @return short name of the physical route
      */
     abstract String getRouteDescription();
-
-    /**
-     * Delete all the previously saved WAV files so the user does not
-     * debug obsolete data.
-     */
-    public void deleteOldWaveFiles() {
-        if (mRecordingDir.exists()) {
-            File[] files = mRecordingDir.listFiles();
-            if (files != null) {
-                for (File file : files) {
-                    if (file.isFile()) {
-                        if (!file.delete()) {
-                            Log.e(TAG, "Failed to delete file: " + file.getAbsolutePath());
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     private String saveWaveFile(TestModule testModule) {
         File waveFile =
@@ -1911,8 +1841,8 @@ public abstract class AudioDataPathsBaseActivity
         }
 
         enableTestButtons(false, true);
-        getPassButton().setEnabled(false);
-        deleteOldWaveFiles();
+        resetTestStatus();
+        clearArtifacts(getTestInfo());
 
         mTestManager.startTest(api);
     }
@@ -1924,34 +1854,6 @@ public abstract class AudioDataPathsBaseActivity
 
     protected boolean calculatePass() {
         return mTestManagers.stream().anyMatch(TestManager::calculatePass);
-    }
-
-    protected TestStatus getStatus() {
-        if (calculatePass()) {
-            return TestStatus.TEST_STATUS_PASSED;
-        } else if (!mIsHandheld || !hasPeripheralSupport() || mIsEmulator) {
-            return TestStatus.TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE;
-        } else if (hasRun() && grantAutoPass()) {
-            return TestStatus.TEST_STATUS_PASSED_ON_COMPLETION;
-        } else if (hasRun()) {
-            return TestStatus.TEST_STATUS_FAILED;
-        } else {
-            return TestStatus.TEST_STATUS_NOT_RUN;
-        }
-    }
-
-    private boolean hasRun() {
-        return mTestManagers.stream().anyMatch(TestManager::hasRun);
-    }
-
-    protected abstract boolean hasPeripheralSupport();
-
-    boolean passBtnEnabled() {
-        return (hasRun() && calculatePass())
-                || (hasRun() && grantAutoPass())
-                || !hasPeripheralSupport()
-                || !mIsHandheld
-                || mIsEmulator;
     }
 
     void displayNonHandheldMessage() {
@@ -1978,45 +1880,101 @@ public abstract class AudioDataPathsBaseActivity
         showResultsView();
     }
 
-    //
-    // PassFailButtons Overrides
-    //
-    @Override
-    public boolean requiresReportLog() {
-        return true;
+    /**
+     * Shows skip dialog and auto-pass message for specific conditions.
+     *
+     * <p>Subclasses sharing the same handheld/emulator constraints can execute the parent
+     * implementation first.
+     *
+     * @return {@code true} if a skip dialog was shown, {@code false} otherwise.
+     */
+    protected boolean showSkipDialogAndAutoPassMessage() {
+        if (!mIsHandheld) {
+            displayNonHandheldMessage();
+            showSkipDialog(R.string.skip_reason_not_specific_device_template, "Handheld");
+            return true;
+        }
+        if (mIsEmulator) {
+            displayEmulatorMessage();
+            showSkipDialog(R.string.skip_reason_device_is_emulator);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Updates the test state based on the current test status.
+     *
+     * <p>Default implementation only checks if the device is handheld, not an emulator, and has run
+     * the test. Override in derived classes if needed.
+     */
+    protected void updateTestState() {
+        if (!mIsHandheld) {
+            markAsSkipped(SkipReason.DEVICE_NOT_HANDHELD);
+            return;
+        }
+        if (mIsEmulator) {
+            markAsSkipped(SkipReason.DEVICE_IS_EMULATOR);
+            return;
+        }
+
+        if (!hasRun()) {
+            resetTestStatus();
+            return;
+        }
+
+        if (calculatePass()) {
+            markAsPassed(null);
+        } else {
+            markAsFailed(null);
+        }
     }
 
     //
-    // CTS VerifierReportLog stuff
+    // AudioTestBaseActivity Overrides
     //
     @Override
-    public String getReportFileName() {
-        return PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME;
+    public boolean hasRun() {
+        return mTestManagers.stream().anyMatch(TestManager::hasRun);
     }
 
     @Override
-    public void recordTestResults() {
-        CtsVerifierReportLog reportLog = getReportLog();
-        try {
-            JSONArray tests = new JSONArray();
-            for (TestManager manager : mTestManagers) {
-                if (manager.hasRun()) {
-                    JSONArray testsForManager = manager.toJsonArray();
-                    for (int i = 0; i < testsForManager.length(); i++) {
-                        tests.put(testsForManager.get(i));
+    public void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder) {
+        AudioMetricsRecord.MetricsRecordCase recordCase = getMetricRecordType();
+        if (recordCase == AudioMetricsRecord.MetricsRecordCase.METRICSRECORD_NOT_SET) {
+            return;
+        }
+
+        var listBuilder = DataPathList.newBuilder();
+
+        for (TestManager manager : mTestManagers) {
+            if (manager.hasRun()) {
+                for (TestModule module : manager.mTestModules) {
+                    if (module.hasRun()) {
+                        listBuilder.addDataPaths(module.toProto());
                     }
                 }
             }
-            reportLog.addValues(KEY_DATAPATHS, tests);
-            reportLog.addValue(
-                    KEY_STATUS,
-                    getStatus().name(),
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-        } catch (JSONException e) {
-            Log.e(TAG, "Failed to generate JSON report.", e);
         }
-        reportLog.submit();
+
+        listBuilder.setStatus(getTestInfo().getTestStatus());
+
+        switch (recordCase) {
+            case DATA_PATHS_ANALOG -> recordBuilder.setDataPathsAnalog(listBuilder.build());
+            case DATA_PATHS_SPEAKER_MIC ->
+                    recordBuilder.setDataPathsSpeakerMic(listBuilder.build());
+            case DATA_PATHS_USB_HEADSET ->
+                    recordBuilder.setDataPathsUsbHeadset(listBuilder.build());
+            case DATA_PATHS_USB_INTERFACE ->
+                    recordBuilder.setDataPathsUsbInterface(listBuilder.build());
+            case DATA_PATHS_USB_MULTICHANNEL_OUTPUT ->
+                    recordBuilder.setDataPathsUsbMultichannelOutput(listBuilder.build());
+            case DATA_PATHS_USB_MULTICHANNEL_INPUT ->
+                    recordBuilder.setDataPathsUsbMultichannelInput(listBuilder.build());
+            default ->
+                    throw new IllegalStateException(
+                            "Unsupported or unknown data paths test type: " + recordCase);
+        }
     }
 
     private static String getTimestampString() {
@@ -2074,7 +2032,7 @@ public abstract class AudioDataPathsBaseActivity
         mAudioManager.registerAudioDeviceCallback(mConnectListener, null);
         mTestManager.validateTestDevices();
         mResultsView.invalidate();
-        getPassButton().setEnabled(passBtnEnabled());
+        updateTestState();
 
         mTestManager.initializeTests();
     }
@@ -2098,7 +2056,7 @@ public abstract class AudioDataPathsBaseActivity
             mTestManager.completeTest();
         } else if (id == R.id.audio_datapaths_clearresults) {
             mTestManager.clearTestState();
-            getPassButton().setEnabled(passBtnEnabled());
+            updateTestState();
             mTestManager.displayTestDevices();
         } else if (id == R.id.audio_datapaths_shareresults) {
             shareResults();
@@ -2135,17 +2093,13 @@ public abstract class AudioDataPathsBaseActivity
             mTestManager.validateTestDevices();
             if (!mIsHandheld) {
                 displayNonHandheldMessage();
-                getPassButton().setEnabled(true);
             } else if (mIsEmulator) {
                 displayEmulatorMessage();
-                getPassButton().setEnabled(true);
             } else {
                 showDeviceView();
                 mTestManager.displayTestDevices();
-                if (mTestManager.hasRun()) {
-                    getPassButton().setEnabled(passBtnEnabled());
-                }
             }
+            updateTestState();
         }
 
         @Override

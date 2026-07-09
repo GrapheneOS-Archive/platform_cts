@@ -16,9 +16,6 @@
 
 package com.android.cts.verifier.audio;
 
-import static com.android.cts.verifier.TestListActivity.getDisplayMode;
-import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
-
 import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.os.Bundle;
@@ -28,6 +25,9 @@ import android.widget.TextView;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+
 import org.hyphonate.megaaudio.player.AudioSourceProvider;
 import org.hyphonate.megaaudio.player.sources.SparseChannelAudioSourceProvider;
 import org.hyphonate.megaaudio.recorder.AudioSinkProvider;
@@ -35,9 +35,6 @@ import org.hyphonate.megaaudio.recorder.sinks.AppCallbackAudioSinkProvider;
 
 public class AudioDataPathsUSBInterfaceActivity extends AudioDataPathsBaseActivity {
     private static final String TAG = "AudioDataPathsUSBInterfaceActivity";
-
-    // ReportLog Schema
-    private static final String SECTION_DATA_PATHS_USB_INTERFACE = "data_paths_usb_interface";
 
     private int mUsbInterfaceSupport;
 
@@ -56,16 +53,31 @@ public class AudioDataPathsUSBInterfaceActivity extends AudioDataPathsBaseActivi
 
         ((TextView) findViewById(R.id.audio_datapaths_deviceprompt))
                 .setText(getString(R.string.audio_datapaths_usb_interface_nodevices));
+
+        showSkipDialogAndAutoPassMessage();
+    }
+
+    @Override
+    protected boolean showSkipDialogAndAutoPassMessage() {
+        if (super.showSkipDialogAndAutoPassMessage()) {
+            return true;
+        }
+        if (mUsbInterfaceSupport == AudioDeviceUtils.SUPPORTSDEVICE_NO) {
+            showSkipDialog(R.string.skip_reason_lacks_support_template, "USB interface");
+            return true;
+        }
+        showSkipDialog(R.string.skip_reason_non_mandatory_test);
+        return true;
+    }
+
+    @Override
+    public AudioMetricsRecord.MetricsRecordCase getMetricRecordType() {
+        return AudioMetricsRecord.MetricsRecordCase.DATA_PATHS_USB_INTERFACE;
     }
 
     @Override
     protected String getTestCategory() {
         return getString(R.string.audio_datapaths_USB_interface_test);
-    }
-
-    @Override
-    public String getReportSectionName() {
-        return setTestNameSuffix(getDisplayMode(), SECTION_DATA_PATHS_USB_INTERFACE);
     }
 
     @Override
@@ -156,17 +168,34 @@ public class AudioDataPathsUSBInterfaceActivity extends AudioDataPathsBaseActivi
     }
 
     @Override
-    protected boolean hasPeripheralSupport() {
-        return mUsbInterfaceSupport != AudioDeviceUtils.SUPPORTSDEVICE_NO;
-    }
-
-    @Override
     String getRouteDescription() {
         return "usb_interface";
     }
 
     @Override
-    protected boolean grantAutoPass() {
-        return true;
+    protected void updateTestState() {
+        if (!mIsHandheld) {
+            markAsSkipped(SkipReason.DEVICE_NOT_HANDHELD);
+            return;
+        }
+        if (mIsEmulator) {
+            markAsSkipped(SkipReason.DEVICE_IS_EMULATOR);
+            return;
+        }
+        if (mUsbInterfaceSupport == AudioDeviceUtils.SUPPORTSDEVICE_NO) {
+            markAsSkipped(SkipReason.USB_INTERFACE_UNSUPPORTED);
+            return;
+        }
+
+        if (!hasRun()) {
+            resetTestStatus();
+            return;
+        }
+
+        if (calculatePass()) {
+            markAsPassed(null);
+        } else {
+            markAsFailedButNotMandated("Failed but is not mandatory for now.");
+        }
     }
 }
