@@ -37,6 +37,14 @@ public final class DeviceMethodCallStats {
         mStats.clear();
     }
 
+    int getCallCount(String className, String methodName, String methodDesc) {
+        var classStats = mStats.get(className);
+        if (classStats == null) return 0;
+        var methodStats = classStats.get(methodName);
+        if (methodStats == null) return 0;
+        return methodStats.getOrDefault(methodDesc, 0);
+    }
+
     /** Record the given method call. */
     public void onMethodCalled(String className, String methodName, String methodDesc) {
         var classStats = mStats.computeIfAbsent(className, k -> new ConcurrentHashMap<>());

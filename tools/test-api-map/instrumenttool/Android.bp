@@ -13,6 +13,7 @@
 // limitations under the License.
 
 package {
+    default_team: "trendy_team_tooltopia",
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
@@ -30,4 +31,21 @@ java_binary_host {
         "ow2-asm-util",
     ],
     visibility: ["//visibility:public"],
+}
+
+java_test_host {
+    name: "apimapper-tests",
+    srcs: ["tests/src/**/*.kt"],
+    static_libs: [
+        "apimapper",
+        "junit",
+        "ow2-asm",
+        "ow2-asm-analysis",
+        "ow2-asm-commons",
+        "ow2-asm-tree",
+        "ow2-asm-util",
+    ],
+    test_options: {
+        unit_test: true,
+    },
 }

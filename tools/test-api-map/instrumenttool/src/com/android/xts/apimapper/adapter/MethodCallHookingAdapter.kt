@@ -34,7 +34,7 @@ import org.objectweb.asm.Type
 const val OPCODE_VERSION = Opcodes.ASM9
 const val METHOD_CLASS_NAME = "com/android/xts/apimapper/helper/DeviceMethodCallHook"
 const val HOOK_METHOD_DESC = "(Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;" +
-        "Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V"
+        "Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;Z)V"
 const val HOOK_METHOD_NAME = "onBeforeCall"
 
 private const val APIMAPPER_BRIDGE_PREFIX = "_apimapper_bridge"
@@ -95,7 +95,8 @@ class MethodCallHookingAdapter(
                 className,
                 methodName,
                 methodDescription,
-                null
+                null,
+                false
             )
         }
 
@@ -107,7 +108,9 @@ class MethodCallHookingAdapter(
             isInterface: Boolean,
         ) {
             if (!methodName.startsWith(APIMAPPER_BRIDGE_PREFIX)) {
-                if (settings.shouldInjectHook(
+                if (isShellCommandApi(owner, name, desc) ||
+                    isPotentialAidl(owner, isInterface) ||
+                    settings.shouldInjectHook(
                         classes,
                         className,
                         opcode,
@@ -139,7 +142,8 @@ class MethodCallHookingAdapter(
         calleeMethodOwner: String,
         calleeMethodName: String,
         calleeMethodDesc: String,
-        receiverIndex: Int?
+        receiverIndex: Int?,
+        isAidl: Boolean
     ) {
         if (callerMethodName == null) {
             visitor.visitInsn(ACONST_NULL)
@@ -157,6 +161,11 @@ class MethodCallHookingAdapter(
             visitor.visitInsn(ACONST_NULL)
         } else {
             visitor.visitVarInsn(ALOAD, 0)
+        }
+        if (isAidl) {
+            visitor.visitInsn(Opcodes.ICONST_1)
+        } else {
+            visitor.visitInsn(Opcodes.ICONST_0)
         }
 
         visitor.visitMethodInsn(
@@ -177,6 +186,7 @@ class MethodCallHookingAdapter(
         calleeMethodDesc: String,
         calleeMethodIsInterface: Boolean,
     ) {
+        val isAidl = isPotentialAidl(calleeMethodOwner, calleeMethodIsInterface)
         if (!(calleeMethodOpcode == Opcodes.INVOKEVIRTUAL ||
                     calleeMethodOpcode == Opcodes.INVOKEINTERFACE)) {
             // In this case, simply inject a method call log.
@@ -187,7 +197,8 @@ class MethodCallHookingAdapter(
                 calleeMethodOwner,
                 calleeMethodName,
                 calleeMethodDesc,
-                null
+                null,
+                isAidl
             )
             // Call the real method.
             visitor.visitMethodInsn(
@@ -235,15 +246,20 @@ class MethodCallHookingAdapter(
         ).let { br ->
             br.visitCode()
 
-            logCall(
-                br,
-                callerMethodName,
-                calleeMethodOpcode,
-                calleeMethodOwner,
-                calleeMethodName,
-                calleeMethodDesc,
-                0,
-            )
+            if (isShellCommandApi(calleeMethodOwner, calleeMethodName, calleeMethodDesc)) {
+                logShellCommandInBridge(br, calleeMethodOwner, calleeMethodName, calleeMethodDesc)
+            } else {
+                logCall(
+                    br,
+                    callerMethodName,
+                    calleeMethodOpcode,
+                    calleeMethodOwner,
+                    calleeMethodName,
+                    calleeMethodDesc,
+                    0,
+                    isAidl
+                )
+            }
 
             // Re-push the arguments to the stack.
             br.visitVarInsn(ALOAD, 0)
@@ -261,6 +277,35 @@ class MethodCallHookingAdapter(
             writeByteCodeToReturn(bridgeDesc, br)
 
             br.visitMaxs(0, 0)
+        }
+    }
+
+    private fun logShellCommandInBridge(
+        br: MethodVisitor,
+        owner: String,
+        name: String,
+        desc: String
+    ) {
+        if (owner == "java/lang/ProcessBuilder") {
+            br.visitVarInsn(ALOAD, 0)
+            br.visitMethodInsn(
+                Opcodes.INVOKESTATIC,
+                METHOD_CLASS_NAME,
+                "logProcessBuilderStart",
+                "(Ljava/lang/ProcessBuilder;)V",
+                false
+            )
+        } else {
+            br.visitVarInsn(ALOAD, 1) // Load command string (arg 1 in static bridge)
+            br.visitLdcInsn(owner)
+            br.visitLdcInsn(name)
+            br.visitMethodInsn(
+                Opcodes.INVOKESTATIC,
+                METHOD_CLASS_NAME,
+                "logShellCommand",
+                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+                false
+            )
         }
     }
 
