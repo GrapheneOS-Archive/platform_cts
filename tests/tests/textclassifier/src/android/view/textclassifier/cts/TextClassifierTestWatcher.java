@@ -18,7 +18,6 @@ package android.view.textclassifier.cts;
 import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 
 import android.content.Context;
-import android.provider.DeviceConfig;
 import android.support.test.uiautomator.UiDevice;
 import android.text.TextUtils;
 import android.util.Log;
@@ -153,7 +152,8 @@ final class TextClassifierTestWatcher extends TestWatcher {
     private void setService() {
         setServiceWatcher();
         // set the test service
-        setAndAssertServicePackageOverrideSetIfNeeded(CtsTextClassifierService.MY_PACKAGE);
+        setAndAssertServicePackageOverrideSetIfNeeded(
+                ApplicationProvider.getApplicationContext().getPackageName());
 
         // Wait for the current bound TCS to be unbounded.
         try {

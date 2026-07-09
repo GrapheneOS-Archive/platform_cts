@@ -44,6 +44,10 @@ android_test {
     srcs: [
         "src/**/*.java",
     ],
+    exclude_srcs: [
+        "src/**/TextClassifierServiceCrashTest.java",
+        "src/**/CtsCrashTextClassifierService.java",
+    ],
     resource_dirs: ["res"],
     sdk_version: "test_current",
     min_sdk_version: "30",
@@ -86,6 +90,45 @@ android_test {
     ],
     srcs: [
         "src/android/view/textclassifier/cts/TextClassificationTest.java",
+        "src/android/view/textclassifier/cts/CtsTextClassifierService.java",
+        "src/android/view/textclassifier/cts/TextClassifierTestWatcher.java",
+    ],
+    per_testcase_directory: true,
+    resource_dirs: ["res"],
+    sdk_version: "test_current",
+    test_config: "AndroidTest-pcc.xml",
+}
+
+android_test {
+    name: "CtsTextClassifierCrashTestCases",
+    team: "trendy_team_android_platform_communications",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifest-crash.xml",
+    static_libs: [
+        "androidx.test.runner",
+        "androidx.test.rules",
+        "androidx.appcompat_appcompat",
+        "androidx.test.core",
+        "ctstestrunner-axt",
+        "compatibility-device-util-axt",
+        "truth",
+        "androidx.test.ext.junit",
+        "androidx.test.uiautomator_uiautomator",
+        "android.permission.flags-aconfig-java",
+        "android.app.privatecompute.flags-aconfig-java",
+    ],
+    libs: [
+        "android.test.runner.stubs.test",
+        "android.test.base.stubs.test",
+    ],
+    data: [
+        ":CtsQueryTextClassifierServiceActivity",
+    ],
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+    srcs: [
         "src/android/view/textclassifier/cts/TextClassifierServiceCrashTest.java",
         "src/android/view/textclassifier/cts/CtsTextClassifierService.java",
         "src/android/view/textclassifier/cts/TextClassifierTestWatcher.java",
@@ -94,5 +137,47 @@ android_test {
     per_testcase_directory: true,
     resource_dirs: ["res"],
     sdk_version: "test_current",
-    test_config: "AndroidTest-pcc.xml",
+    test_config: "AndroidTest-crash.xml",
+}
+
+android_test {
+    name: "CtsTextClassifierCrashPccTestCases",
+    team: "trendy_team_android_platform_communications",
+    defaults: ["cts_defaults"],
+    manifest: "AndroidManifest-crash-pcc.xml",
+    static_libs: [
+        "androidx.test.runner",
+        "androidx.test.rules",
+        "androidx.appcompat_appcompat",
+        "androidx.test.core",
+        "ctstestrunner-axt",
+        "compatibility-device-util-axt",
+        "truth",
+        "androidx.test.ext.junit",
+        "androidx.test.uiautomator_uiautomator",
+        "android.permission.flags-aconfig-java",
+        "android.app.privatecompute.flags-aconfig-java",
+        "bedstead",
+    ],
+    libs: [
+        "android.test.runner.stubs.test",
+        "android.test.base.stubs.test",
+    ],
+    data: [
+        ":CtsQueryTextClassifierServiceActivity",
+    ],
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+    srcs: [
+        "src/android/view/textclassifier/cts/TextClassifierServiceCrashTest.java",
+        "src/android/view/textclassifier/cts/CtsTextClassifierService.java",
+        "src/android/view/textclassifier/cts/TextClassifierTestWatcher.java",
+        "src/android/view/textclassifier/cts/CtsCrashTextClassifierService.java",
+    ],
+    per_testcase_directory: true,
+    resource_dirs: ["res"],
+    sdk_version: "test_current",
+    test_config: "AndroidTest-crash-pcc.xml",
 }
