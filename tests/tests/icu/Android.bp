@@ -40,14 +40,12 @@ android_test {
 
 android_ravenwood_test {
     name: "CtsIcuTestCasesRavenwood",
-    java_resource_dirs: ["resources"],
-    static_libs: [
-        // Note: on Ravenwood, we only run the "core" part of CtsIcuTestCases for now.
-        // See external/icu/README-ravenwood.md for details.
-        "android-icu4j-tests-core-only",
+    import: {
+        name: "CtsIcuTestCases",
+    },
+    java_resources: [
+        "ravenwood.properties",
     ],
-    platform_apis: true,
-    auto_gen_config: true,
 }
 
 java_test_host {
