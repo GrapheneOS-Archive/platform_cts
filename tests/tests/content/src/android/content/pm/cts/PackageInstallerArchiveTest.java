@@ -176,9 +176,11 @@ public class PackageInstallerArchiveTest {
         if (mDefaultHome != null) {
             setDefaultLauncher(mInstrumentation, mDefaultHome);
         }
-        ArchiveCompatibilityParams options = new ArchiveCompatibilityParams();
-        options.setEnableIconOverlay(true);
-        mContext.getSystemService(LauncherApps.class).setArchiveCompatibility(options);
+        if (mContext != null) {
+            ArchiveCompatibilityParams options = new ArchiveCompatibilityParams();
+            options.setEnableIconOverlay(true);
+            mContext.getSystemService(LauncherApps.class).setArchiveCompatibility(options);
+        }
     }
 
     @Test
