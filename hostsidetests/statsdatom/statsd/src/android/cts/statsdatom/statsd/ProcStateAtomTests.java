@@ -253,13 +253,15 @@ public class ProcStateAtomTests extends DeviceTestCase implements IBuildReceiver
             final int waitTime = SLEEP_OF_ACTION_SLEEP_WHILE_TOP + EXTRA_WAIT_TIME_MS;
             RunUtil.getDefault().sleep(waitTime + STATSD_REPORT_WAIT_TIME_MS);
 
+            // reset screen back on
+            DeviceUtils.turnScreenOn(getDevice());
+            RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
             List<EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
             AtomTestUtils.popUntilFind(data,
                     new HashSet<>(Arrays.asList(ProcessStateEnum.PROCESS_STATE_TOP_VALUE)),
                     PROC_STATE_FUNCTION); // clear out anything prior to it entering TOP.
             AtomTestUtils.popUntilFind(data, onStates, PROC_STATE_FUNCTION); // clear out TOP itself.
-            // reset screen back on
-            DeviceUtils.turnScreenOn(getDevice());
             // Don't check the wait time, since it's up to the system how long top sleeping persists.
             AtomTestUtils.assertStatesOccurredInOrder(stateSet, data, 0, PROC_STATE_FUNCTION);
         } finally {
