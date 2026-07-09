@@ -43,6 +43,7 @@ import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.IntTestParameter;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
+import com.android.compatibility.common.util.FakeKeys;
 
 import org.junit.ClassRule;
 import org.junit.Ignore;
@@ -51,7 +52,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.security.PrivateKey;
+import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
+import java.util.Collections;
 import java.util.List;
 
 import javax.security.auth.x500.X500Principal;
@@ -67,9 +70,18 @@ public final class ScopedKeyManagementTest {
 
     private static final Context sContext = TestApis.context().instrumentedContext();
 
+    private static String uniqueAlias(String description) {
+        return description + "-" + System.currentTimeMillis();
+    }
+
     private static String uniqueAlias(String description, int scope) {
         String scopeName = scope == KEYPAIR_SCOPE_DEVICE ? "device" : "user";
-        return "scoped-" + scopeName + "-" + description + "-" + +System.currentTimeMillis();
+        return uniqueAlias("scoped-" + scopeName + "-" + description);
+    }
+
+    private static List<Certificate> getFakeCertificates() throws Exception {
+        return Collections.singletonList(
+                TestApis.certificates().generateCertificate(FakeKeys.FAKE_RSA_1.caCertificate));
     }
 
     private RemoteDevicePolicyManager dpm() {
@@ -639,6 +651,48 @@ public final class ScopedKeyManagementTest {
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = KeyManagement.class)
     @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void setKeyPairCertificate_success(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
+            throws Exception {
+        if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
+            assumeTrue(
+                    "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+        }
+
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, keyPairScope)) {
+            String alias = key.getAlias();
+            assertThat(
+                            dpm().setKeyPairCertificate(
+                                            alias,
+                                            getFakeCertificates(),
+                                            /* isUserSelectable= */ true,
+                                            keyPairScope))
+                    .isTrue();
+            assertThat(dpm().hasKeyPair(alias, keyPairScope)).isTrue();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CannotSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void setKeyPairCertificate_callerNotAuthorized_throwsException(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
+            throws Exception {
+        String alias = uniqueAlias("set-cert-unauth", keyPairScope);
+        List<Certificate> certs = getFakeCertificates();
+
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpm().setKeyPairCertificate(
+                                        alias, certs, /* isUserSelectable= */ true, keyPairScope));
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
     public void getCertificateChain_invalidScope_throwsException() throws Exception {
         KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
         assertThat(keyChainManager).isNotNull();
@@ -649,5 +703,86 @@ public final class ScopedKeyManagementTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> keyChainManager.getCertificateChain(alias, invalidScope));
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void setKeyPairCertificateWithDeviceScope_callerScopeNotAffiliated_throwsException()
+            throws Exception {
+        assumeFalse(
+                "Testing authorization exception requires the user to be unaffiliated",
+                dpm().isAffiliatedUser());
+
+        String alias = uniqueAlias("set-cert-unaffiliated");
+        List<Certificate> certs = getFakeCertificates();
+
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpm().setKeyPairCertificate(
+                                        alias,
+                                        certs,
+                                        /* isUserSelectable= */ true,
+                                        KEYPAIR_SCOPE_DEVICE));
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void setKeyPairCertificate_invalidScope_throwsException() throws Exception {
+        String alias = uniqueAlias("set-cert-invalid-scope");
+        List<Certificate> certs = getFakeCertificates();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpm().setKeyPairCertificate(
+                                        alias,
+                                        certs,
+                                        /* isUserSelectable= */ true,
+                                        /* scope= */ 9999));
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void setKeyPairCertificate_userScope_deviceKeyInstalled_isRejected() throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE)) {
+            String alias = key.getAlias();
+            assertThat(
+                            dpm().setKeyPairCertificate(
+                                            alias,
+                                            getFakeCertificates(),
+                                            /* isUserSelectable= */ true,
+                                            KEYPAIR_SCOPE_USER))
+                    .isFalse();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    public void setKeyPairCertificate_deviceScope_userKeyInstalled_returnsFalse() throws Exception {
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_USER)) {
+            String alias = key.getAlias();
+            List<Certificate> certs = getFakeCertificates();
+
+            assertThat(
+                            dpm().setKeyPairCertificate(
+                                            alias,
+                                            certs,
+                                            /* isUserSelectable= */ true,
+                                            KEYPAIR_SCOPE_DEVICE))
+                    .isFalse();
+        }
     }
 }
