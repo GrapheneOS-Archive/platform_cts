@@ -17,7 +17,8 @@
 package android.ondeviceintelligence.cts.coveragetests;
 
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q2;
-
+import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q4;
+import android.os.PersistableBundle;
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionRequest;
@@ -94,5 +95,59 @@ public class ImageDescriptionRequestResponseTest {
 
         ImageDescriptionResponse response = new ImageDescriptionResponse(List.of(desc));
         assertThat(response.getImageDescriptions()).containsExactly(desc);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testImageDescriptionRequestBuilder() {
+        android.graphics.Bitmap bitmap =
+                android.graphics.Bitmap.createBitmap(
+                        10, 10, android.graphics.Bitmap.Config.ARGB_8888);
+        PersistableBundle options = new PersistableBundle();
+        options.putInt("test_key", 456);
+
+        ImageDescriptionRequest request = new ImageDescriptionRequest.Builder(bitmap)
+                .setPrompt("builder prompt")
+                .setLocale(java.util.Locale.FRANCE)
+                .setRequestOptions(options)
+                .build();
+
+        assertThat(request.getContent().getParts().get(0).getImage().sameAs(bitmap)).isTrue();
+        assertThat(request.getContent().getParts().get(1).getText()).isEqualTo("builder prompt");
+        assertThat(request.getPrompt()).isEqualTo("builder prompt");
+        assertThat(request.getLocale()).isEqualTo(java.util.Locale.FRANCE);
+        assertThat(request.getRequestOptions().getInt("test_key")).isEqualTo(456);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testImageDescriptionRequestBuilderParceling() {
+        android.graphics.Bitmap bitmap =
+                android.graphics.Bitmap.createBitmap(
+                        10, 10, android.graphics.Bitmap.Config.ARGB_8888);
+        PersistableBundle options = new PersistableBundle();
+        options.putInt("test_key", 456);
+
+        ImageDescriptionRequest request = new ImageDescriptionRequest.Builder(bitmap)
+                .setPrompt("builder prompt")
+                .setLocale(java.util.Locale.FRANCE)
+                .setRequestOptions(options)
+                .build();
+
+        android.os.Parcel parcel = android.os.Parcel.obtain();
+        request.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+
+        try {
+            ImageDescriptionRequest unparceledRequest =
+                    ImageDescriptionRequest.CREATOR.createFromParcel(parcel);
+            assertThat(unparceledRequest.getContent().getParts().get(0).getImage().sameAs(bitmap)).isTrue();
+            assertThat(unparceledRequest.getContent().getParts().get(1).getText()).isEqualTo("builder prompt");
+            assertThat(unparceledRequest.getPrompt()).isEqualTo("builder prompt");
+            assertThat(unparceledRequest.getLocale()).isEqualTo(java.util.Locale.FRANCE);
+            assertThat(unparceledRequest.getRequestOptions().getInt("test_key")).isEqualTo(456);
+        } finally {
+            parcel.recycle();
+        }
     }
 }

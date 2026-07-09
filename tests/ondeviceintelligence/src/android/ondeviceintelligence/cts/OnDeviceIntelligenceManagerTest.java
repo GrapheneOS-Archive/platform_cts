@@ -679,6 +679,81 @@ public class OnDeviceIntelligenceManagerTest extends BaseOnDeviceIntelligenceTes
         assertThat(statusLatch.await(5, SECONDS)).isTrue();
     }
 
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testEmbeddingModelPrewarm() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listEmbeddingModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<EmbeddingModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        EmbeddingModel model = result.get(0);
+                        model.prewarm(
+                                null,
+                                EXECUTOR,
+                                new OutcomeReceiver<PersistableBundle, OnDeviceIntelligenceException>() {
+                                    @Override
+                                    public void onResult(PersistableBundle result) {
+                                        statusLatch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onError(OnDeviceIntelligenceException error) {
+                                        fail("prewarm failed: " + error);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listEmbeddingModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testImageDescriptionModelPrewarm() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        model.prewarm(
+                                null,
+                                EXECUTOR,
+                                new OutcomeReceiver<PersistableBundle, OnDeviceIntelligenceException>() {
+                                    @Override
+                                    public void onResult(PersistableBundle result) {
+                                        statusLatch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onError(OnDeviceIntelligenceException error) {
+                                        fail("prewarm failed: " + error);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listImageDescriptionModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
     @Test
     public void resultPopulatedWhenAttemptingProcessRequest() throws Exception {
         getInstrumentation()
@@ -1761,6 +1836,116 @@ public class OnDeviceIntelligenceManagerTest extends BaseOnDeviceIntelligenceTes
                     @Override
                     public void onError(OnDeviceIntelligenceException error) {
                         fail("listImageDescriptionModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testPrewarm_embeddingModel() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listEmbeddingModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<EmbeddingModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        EmbeddingModel model = result.get(0);
+                        model.prewarm(
+                                /* cancellationSignal= */ null,
+                                EXECUTOR,
+                                new OutcomeReceiver<PersistableBundle, OnDeviceIntelligenceException>() {
+                                    @Override
+                                    public void onResult(PersistableBundle result) {
+                                        statusLatch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onError(OnDeviceIntelligenceException error) {
+                                        fail("prewarm failed: " + error);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listEmbeddingModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testPrewarm_imageDescriptionModel() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        model.prewarm(
+                                /* cancellationSignal= */ null,
+                                EXECUTOR,
+                                new OutcomeReceiver<PersistableBundle, OnDeviceIntelligenceException>() {
+                                    @Override
+                                    public void onResult(PersistableBundle result) {
+                                        statusLatch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onError(OnDeviceIntelligenceException error) {
+                                        fail("prewarm failed: " + error);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listImageDescriptionModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled({FLAG_ENABLE_INTENT_CLASSIFICATION, FLAG_ON_DEVICE_INTELLIGENCE_26Q4})
+    public void testPrewarm_contentProtectionModel() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.fetchContentProtectionModel(
+                EXECUTOR,
+                new OutcomeReceiver<ContentProtectionModel, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(ContentProtectionModel model) {
+                        model.prewarm(
+                                /* cancellationSignal= */ null,
+                                EXECUTOR,
+                                new OutcomeReceiver<PersistableBundle, OnDeviceIntelligenceException>() {
+                                    @Override
+                                    public void onResult(PersistableBundle result) {
+                                        statusLatch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onError(OnDeviceIntelligenceException error) {
+                                        fail("prewarm failed: " + error);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("fetchContentProtectionModel failed: " + error);
                     }
                 });
         assertThat(statusLatch.await(5, SECONDS)).isTrue();
