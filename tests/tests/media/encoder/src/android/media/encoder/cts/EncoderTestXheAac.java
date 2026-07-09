@@ -52,6 +52,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.BitSet;
 
 @SmallTest
@@ -83,13 +84,52 @@ public class EncoderTestXheAac {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
-    public void before() {
-        int apiLevel = Build.VERSION.SDK_INT;
-        if (Build.VERSION.PREVIEW_SDK_INT > 0) {
-            apiLevel++;
+    public void before() throws IOException {
+        MediaFormat format = new MediaFormat();
+        format.setString(MediaFormat.KEY_MIME, MediaFormat.MIMETYPE_AUDIO_AAC);
+        format.setInteger(
+                MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectXHE);
+        format.setInteger(MediaFormat.KEY_SAMPLE_RATE, 44100);
+        format.setInteger(MediaFormat.KEY_CHANNEL_COUNT, 2);
+        format.setInteger(MediaFormat.KEY_BIT_RATE, 128000);
+        String[] encoderNames = getEncoderNamesForFormat(format);
+        boolean canInstantiate = false;
+        for (String name : encoderNames) {
+            try {
+                MediaCodec codec = createCodecByName(name);
+                if (codec != null) {
+                    canInstantiate = true;
+                    codec.release();
+                }
+            } catch (Exception ignored) {
+                // Codec cannot be instantiated or configured on this device; skip it.
+            }
         }
-        Assume.assumeTrue("Test only runs on Android C or later",
-                apiLevel >= Build.VERSION_CODES.BAKLAVA + 1);
+        Assume.assumeTrue("Device must support xHE-AAC encoder", canInstantiate);
+    }
+
+    private static String[] getEncoderNamesForFormat(MediaFormat format) {
+        MediaCodecList mcl = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
+        ArrayList<String> names = new ArrayList<>();
+        for (MediaCodecInfo info : mcl.getCodecInfos()) {
+            if (!info.isEncoder()) {
+                continue;
+            }
+            try {
+                MediaCodecInfo.CodecCapabilities caps =
+                        info.getCapabilitiesForType(format.getString(MediaFormat.KEY_MIME));
+                if (caps != null && caps.isFormatSupported(format)) {
+                    names.add(info.getName());
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Codec does not support this MIME type; ignore and check next codec.
+            }
+        }
+        return names.toArray(new String[0]);
+    }
+
+    private MediaCodec createCodecByName(String name) throws IOException {
+        return MediaCodec.createByCodecName(name);
     }
 
     /* package */ static class WavInfo {
@@ -157,12 +197,6 @@ public class EncoderTestXheAac {
         WavInfo info = parseWavHeader(fis);
         fis.close();
         return info;
-    }
-
-    private MediaCodec createCodec(MediaFormat format) throws IOException {
-        MediaCodecList mcl = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
-        String encoderName = mcl.findEncoderForFormat(format);
-        return MediaCodec.createByCodecName(encoderName);
     }
 
     /* package */ static FileInputStream openWavFile(String audioFileName, WavInfo wavInfo)
@@ -287,8 +321,13 @@ public class EncoderTestXheAac {
         format.setInteger(MediaFormat.KEY_SAMPLE_RATE, wavInfo.sampleRate);
         format.setInteger(MediaFormat.KEY_CHANNEL_COUNT, wavInfo.channels);
 
-        FileInputStream fis = openWavFile(inputFileName, wavInfo);
-        encodeXheAacOnePass(fis, wavInfo, outputPath, format, verifier);
+        String[] encoderNames = getEncoderNamesForFormat(format);
+        assertTrue("No xHE-AAC encoder found", encoderNames.length > 0);
+        for (int i = 0; i < encoderNames.length; i++) {
+            FileInputStream fis = openWavFile(inputFileName, wavInfo);
+            String outPath = encoderNames.length > 1 ? outputPath + "_" + i : outputPath;
+            encodeXheAacOnePassForCodec(encoderNames[i], fis, wavInfo, outPath, format, verifier);
+        }
     }
 
     private void checkMp4(String inputPath, WavInfo wavInfo,
@@ -316,9 +355,47 @@ public class EncoderTestXheAac {
         }
     }
 
-    private void encodeXheAacOnePass(InputStream fis, WavInfo wavInfo, String outputPath,
-            MediaFormat format, StreamVerifier verifier) throws Exception {
-        MediaCodec codec = createCodec(format);
+    private void encodeXheAacOnePass(
+            InputStream fis,
+            WavInfo wavInfo,
+            String outputPath,
+            MediaFormat format,
+            StreamVerifier verifier)
+            throws Exception {
+        String[] encoderNames = getEncoderNamesForFormat(format);
+        assertTrue("No xHE-AAC encoder found", encoderNames.length > 0);
+        long startChannelPos = -1;
+        if (fis instanceof FileInputStream) {
+            startChannelPos = ((FileInputStream) fis).getChannel().position();
+        } else if (fis.markSupported()) {
+            fis.mark(Integer.MAX_VALUE);
+        }
+        for (int i = 0; i < encoderNames.length; i++) {
+            if (i > 0) {
+                if (fis instanceof FileInputStream && startChannelPos >= 0) {
+                    ((FileInputStream) fis).getChannel().position(startChannelPos);
+                } else if (fis.markSupported()) {
+                    fis.reset();
+                } else {
+                    throw new UnsupportedOperationException(
+                            "InputStream must support mark/reset or FileChannel seeking");
+                }
+            }
+            String outPath = encoderNames.length > 1 ? outputPath + "_" + i : outputPath;
+            encodeXheAacOnePassForCodec(encoderNames[i], fis, wavInfo, outPath, format, verifier);
+        }
+    }
+
+    private void encodeXheAacOnePassForCodec(
+            String encoderName,
+            InputStream fis,
+            WavInfo wavInfo,
+            String outputPath,
+            MediaFormat format,
+            StreamVerifier verifier)
+            throws Exception {
+        MediaCodec codec = createCodecByName(encoderName);
+        assertNotNull("Failed to create xHE-AAC encoder " + encoderName, codec);
         codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
 
         MediaMuxer muxer = null;
