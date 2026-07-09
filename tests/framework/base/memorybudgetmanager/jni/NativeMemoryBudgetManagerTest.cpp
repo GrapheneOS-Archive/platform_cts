@@ -16,6 +16,7 @@
 
 #include <android/log.h>
 #include <android/memory_budget_manager.h>
+#include <errno.h>
 #include <gtest/gtest.h>
 #include <inttypes.h>
 #include <jni.h>
@@ -332,10 +333,20 @@ static std::string readMemEventsAndCloseFd(int fd) {
     return std::string(buf);
 }
 
+class NativeMemoryBudgetManagerTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        long bytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
+        if (bytes == -ENOTSUP) {
+            GTEST_SKIP() << "Memory budget manager not supported on this device";
+        }
+    }
+};
+
 /**
  * Test basic usage of AMemoryBudgetManager_getPackageCurrentUsageBytes
  */
-TEST(NativeMemoryBudgetManagerTest, testGetPackageCurrentUsageBytes) {
+TEST_F(NativeMemoryBudgetManagerTest, testGetPackageCurrentUsageBytes) {
     long bytes = AMemoryBudgetManager_getPackageCurrentUsageBytes();
     EXPECT_GT(bytes, 0);
 }
@@ -343,7 +354,7 @@ TEST(NativeMemoryBudgetManagerTest, testGetPackageCurrentUsageBytes) {
 /**
  * Test basic usage of AMemoryBudgetManager_getProcessCurrentUsageBytes
  */
-TEST(NativeMemoryBudgetManagerTest, testGetProcessCurrentUsageBytes) {
+TEST_F(NativeMemoryBudgetManagerTest, testGetProcessCurrentUsageBytes) {
     long bytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
     EXPECT_GT(bytes, 0);
 }
@@ -351,7 +362,7 @@ TEST(NativeMemoryBudgetManagerTest, testGetProcessCurrentUsageBytes) {
 /**
  * Test that we can get the package memory.events fd and read it into a string.
  */
-TEST(NativeMemoryBudgetManagerTest, testGetPackageMemoryPressureFdContent) {
+TEST_F(NativeMemoryBudgetManagerTest, testGetPackageMemoryPressureFdContent) {
     int fd = AMemoryBudgetManager_getPackageMemoryEventsFd();
     ASSERT_GE(fd, 0);
     std::string content = readMemEventsAndCloseFd(fd);
@@ -361,7 +372,7 @@ TEST(NativeMemoryBudgetManagerTest, testGetPackageMemoryPressureFdContent) {
 /**
  * Test that we can get the process memory.events and fd read it into a string.
  */
-TEST(NativeMemoryBudgetManagerTest, testGetProcessMemoryPressureFdContent) {
+TEST_F(NativeMemoryBudgetManagerTest, testGetProcessMemoryPressureFdContent) {
     int fd = AMemoryBudgetManager_getProcessMemoryEventsFd();
     ASSERT_GE(fd, 0);
     std::string content = readMemEventsAndCloseFd(fd);
@@ -398,7 +409,7 @@ static int nativeTestParseEvents(int fd) {
  * it the package memory.events fd and ensuring the resulting AMemoryBudgetEvent
  * struct has values which make sense.
  */
-TEST(NativeMemoryBudgetManagerTest, testParsePackageEvents) {
+TEST_F(NativeMemoryBudgetManagerTest, testParsePackageEvents) {
     int fd = AMemoryBudgetManager_getPackageMemoryEventsFd();
     EXPECT_EQ(nativeTestParseEvents(fd), 0);
 }
@@ -408,7 +419,7 @@ TEST(NativeMemoryBudgetManagerTest, testParsePackageEvents) {
  * it the process memory.events fd and ensuring the resulting AMemoryBudgetEvent
  * struct has values which make sense.
  */
-TEST(NativeMemoryBudgetManagerTest, testParseProcessEvents) {
+TEST_F(NativeMemoryBudgetManagerTest, testParseProcessEvents) {
     int fd = AMemoryBudgetManager_getProcessMemoryEventsFd();
     EXPECT_EQ(nativeTestParseEvents(fd), 0);
 }
@@ -446,7 +457,7 @@ static void testWatcherCallbackOnBudgetBreach(long baselineBytes, int32_t input_
  * Test that the users AMemoryBudgetWatcher_onEventsCallback is fired when we breach
  * our package budget. See testWatcherCallbackOnBudgetBreach() for more details.
  */
-TEST(NativeMemoryBudgetManagerTest, testWatcherCallbackOnProcessBudgetBreach) {
+TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackOnProcessBudgetBreach) {
     testWatcherCallbackOnBudgetBreach(AMemoryBudgetManager_getProcessCurrentUsageBytes(),
                                       AMEMORY_BUDGET_MANAGER_EVENT_PROCESS);
 }
@@ -455,7 +466,7 @@ TEST(NativeMemoryBudgetManagerTest, testWatcherCallbackOnProcessBudgetBreach) {
  * Test that the users AMemoryBudgetWatcher_onEventsCallback is fired when we breach
  * our process budget. See testWatcherCallbackOnBudgetBreach() for more details.
  */
-TEST(NativeMemoryBudgetManagerTest, testWatcherCallbackOnPackageBudgetBreach) {
+TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackOnPackageBudgetBreach) {
     testWatcherCallbackOnBudgetBreach(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
                                       AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE);
 }
@@ -465,7 +476,7 @@ TEST(NativeMemoryBudgetManagerTest, testWatcherCallbackOnPackageBudgetBreach) {
  * either of our package or process budget. See testWatcherCallbackOnBudgetBreach() for more
  * details.
  */
-TEST(NativeMemoryBudgetManagerTest, testWatcherCallbackOnPackageAndProcessBudgetBreach) {
+TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackOnPackageAndProcessBudgetBreach) {
     testWatcherCallbackOnBudgetBreach(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
                                       AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE |
                                               AMEMORY_BUDGET_MANAGER_EVENT_PROCESS);
@@ -544,7 +555,7 @@ static void testWatcherCallbackDebouncing(long baselineBytes, int32_t input_mask
  * a given debounce period even if we repeatedly breach our process budget.
  * See testWatcherCallbackDebouncing() for more details.
  */
-TEST(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingProcess) {
+TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingProcess) {
     testWatcherCallbackDebouncing(AMemoryBudgetManager_getProcessCurrentUsageBytes(),
                                   AMEMORY_BUDGET_MANAGER_EVENT_PROCESS, 1, 2);
 }
@@ -554,7 +565,7 @@ TEST(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingProcess) {
  * a given debounce period even if we repeatedly breach our package budget.
  * See testWatcherCallbackDebouncing() for more details.
  */
-TEST(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingPackage) {
+TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingPackage) {
     testWatcherCallbackDebouncing(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
                                   AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE, 1, 2);
 }
@@ -564,7 +575,7 @@ TEST(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingPackage) {
  * a given debounce period even if we repeatedly breach our process or package budgets.
  * See testWatcherCallbackDebouncing() for more details.
  */
-TEST(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingPackageAndProcess) {
+TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingPackageAndProcess) {
     testWatcherCallbackDebouncing(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
                                   AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE |
                                           AMEMORY_BUDGET_MANAGER_EVENT_PROCESS,
