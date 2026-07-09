@@ -33,6 +33,7 @@ import android.opengl.EGLDisplay;
 import android.opengl.EGLExt;
 import android.opengl.EGLSurface;
 import android.opengl.GLES20;
+import android.os.SystemProperties;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -59,6 +60,8 @@ import java.util.concurrent.TimeUnit;
 public class SurfaceControlJankDataTest {
     private static final String TAG = "SurfaceControlJankDataTest";
     private static final long WAIT_TIMEOUT_S = 5L;
+    private static final boolean sHasReliablePresentFences =
+            SystemProperties.getBoolean("service.sf.present_timestamp", true);
 
     @Rule
     public TestName mName = new TestName();
@@ -151,6 +154,29 @@ public class SurfaceControlJankDataTest {
         return false;
     }
 
+    private static void assertPresentTime(SurfaceControl.JankData frame, String reliableMessage,
+            boolean allowZero) {
+        if (sHasReliablePresentFences) {
+            if (allowZero) {
+                assertWithMessage(reliableMessage)
+                        .that(frame.getPresentTimeNanos())
+                        .isAtLeast(0L);
+            } else {
+                assertWithMessage(reliableMessage)
+                        .that(frame.getPresentTimeNanos())
+                        .isGreaterThan(0L);
+            }
+        } else {
+            assertWithMessage("Present time should be unknown for unreliable fences")
+                    .that(frame.getPresentTimeNanos())
+                    .isEqualTo(SurfaceControl.JankData.PRESENTATION_TIME_UNKNOWN);
+        }
+    }
+
+    private static void assertPresentTime(SurfaceControl.JankData frame, String reliableMessage) {
+        assertPresentTime(frame, reliableMessage, false /* allowZero */);
+    }
+
     /**
      * Reusable listener that validates desired present time scheduling and checks for
      * both a dropped frame and a presented frame, in that order.
@@ -175,9 +201,9 @@ public class SurfaceControlJankDataTest {
                                         + " frames")
                             .that(frame.getDesiredPresentTimeNanos())
                             .isEqualTo(0L);
-                    assertWithMessage("Present time should be valid for vsync ID scheduled frames")
-                            .that(frame.getPresentTimeNanos())
-                            .isAtLeast(0L);
+                    assertPresentTime(frame,
+                            "Present time should be valid for vsync ID scheduled frames",
+                            true /* allowZero */);
                     continue;
                 }
 
@@ -191,9 +217,7 @@ public class SurfaceControlJankDataTest {
                             .isFalse();
                     mSawDropped = true;
                 } else {
-                    assertWithMessage("Present time should be greater than 0")
-                            .that(frame.getPresentTimeNanos())
-                            .isGreaterThan(0L);
+                    assertPresentTime(frame, "Present time should be greater than 0");
                     assertWithMessage("Presented frame should come after dropped frame")
                             .that(mSawDropped)
                             .isTrue();
@@ -229,9 +253,7 @@ public class SurfaceControlJankDataTest {
                                         continue;
                                     }
 
-                                    assertWithMessage("Present time should be populated")
-                                            .that(frame.getPresentTimeNanos())
-                                            .isGreaterThan(0L);
+                                    assertPresentTime(frame, "Present time should be populated");
                                     dataReceived.countDown();
                                 }
                             });
@@ -287,9 +309,7 @@ public class SurfaceControlJankDataTest {
                                         continue;
                                     }
 
-                                    assertWithMessage("Present time should be populated")
-                                            .that(frame.getPresentTimeNanos())
-                                            .isGreaterThan(0L);
+                                    assertPresentTime(frame, "Present time should be populated");
                                     dataReceived.countDown();
                                 }
                             });
