@@ -342,9 +342,7 @@ def convert_capture_to_rgb_image(cap,
     cap = unpack_raw14_capture(cap)
 
   if cap['format'] == 'yuv':
-    y = cap['data'][0: w * h]
-    u = cap['data'][w * h: w * h * 5//4]
-    v = cap['data'][w * h * 5//4: w * h * 6//4]
+    y, u, v = convert_capture_to_yuv_uint8_planes(cap)
     return convert_yuv420_planar_to_rgb_image(y, u, v, w, h)
   elif cap['format'] in ('jpeg', 'jpeg_r', 'heic_ultrahdr'):
     return decompress_jpeg_to_rgb_image(cap['data'])
@@ -403,9 +401,7 @@ def convert_capture_to_rgb_uint8_image(cap,
   # Match unpacked capture format to the correct uint8 converter
   match fmt:
     case 'yuv':
-      y = cap['data'][0: w * h]
-      u = cap['data'][w * h: w * h * 5//4]
-      v = cap['data'][w * h * 5//4: w * h * 6//4]
+      y, u, v = convert_capture_to_yuv_uint8_planes(cap)
       return convert_yuv420_planar_to_rgb_uint8_image(y, u, v, w, h)
     case 'jpeg' | 'jpeg_r' | 'heic_ultrahdr':
       return decompress_jpeg_to_rgb_uint8_image(cap['data'])
@@ -644,7 +640,7 @@ def convert_yuv420_planar_to_rgb_uint8_image(y_plane, u_plane, v_plane,
   v = numpy.subtract(v_plane, yuv_off[2]).view(numpy.int8)
   u = u.reshape(h // 2, w // 2).repeat(2, axis=1).repeat(2, axis=0)
   v = v.reshape(h // 2, w // 2).repeat(2, axis=1).repeat(2, axis=0)
-  yuv = numpy.dstack([y, u.reshape(w * h), v.reshape(w * h)])
+  yuv = numpy.dstack([y.reshape(w * h), u.reshape(w * h), v.reshape(w * h)])
   flt = numpy.empty([h, w, 3], dtype=numpy.float32)
   flt.reshape(w * h * 3)[:] = yuv.reshape(h * w * 3)[:]
   flt = numpy.dot(flt.reshape(w * h, 3), ccm_yuv_to_rgb.T).clip(0, _CH_FULL_SCALE)
@@ -808,6 +804,26 @@ def subsample(image, num_channels=4):
   return channel_img
 
 
+def convert_capture_to_yuv_uint8_planes(cap):
+  """Convert a YUV captured image object to separate uint8 image planes.
+
+  Args:
+    cap: A capture object as returned by its_session_utils.do_capture.
+
+  Returns:
+    A tuple of uint8 numpy images (Y, U, V), with pixel values in [0, 255].
+  """
+  if cap['format'] != 'yuv':
+    raise error_util.CameraItsError(f"Invalid format {cap['format']}, expected 'yuv'")
+  w = cap['width']
+  h = cap['height']
+  cap_data = cap['data']
+  y = cap_data[0:w * h].reshape(h, w, 1)
+  u = cap_data[w * h:w * h * 5 // 4].reshape(h // 2, w // 2, 1)
+  v = cap_data[w * h * 5 // 4:w * h * 6 // 4].reshape(h // 2, w // 2, 1)
+  return y, u, v
+
+
 def convert_capture_to_planes(cap, props=None):
   """Convert a captured image object to separate image planes.
 
@@ -853,12 +869,10 @@ def convert_capture_to_planes(cap, props=None):
     assert_props_is_not_none(props)
     cap = unpack_raw14_capture(cap)
   if cap['format'] == 'yuv':
-    y = cap['data'][0:w * h]
-    u = cap['data'][w * h:w * h * 5 // 4]
-    v = cap['data'][w * h * 5 // 4:w * h * 6 // 4]
-    return ((y.astype(numpy.float32) / _CH_FULL_SCALE).reshape(h, w, 1),
-            (u.astype(numpy.float32) / _CH_FULL_SCALE).reshape(h // 2, w // 2, 1),
-            (v.astype(numpy.float32) / _CH_FULL_SCALE).reshape(h // 2, w // 2, 1))
+    y, u, v = convert_capture_to_yuv_uint8_planes(cap)
+    return (y.astype(numpy.float32) / _CH_FULL_SCALE,
+            u.astype(numpy.float32) / _CH_FULL_SCALE,
+            v.astype(numpy.float32) / _CH_FULL_SCALE)
   elif cap['format'] == 'jpeg':
     rgb = decompress_jpeg_to_rgb_image(cap['data']).reshape(w * h * 3)
     return (rgb[::3].reshape(h, w, 1), rgb[1::3].reshape(h, w, 1),
