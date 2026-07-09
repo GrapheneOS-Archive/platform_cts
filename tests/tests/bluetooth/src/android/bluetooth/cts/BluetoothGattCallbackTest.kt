@@ -120,21 +120,17 @@ class BluetoothGattCallbackTest {
             )
         }
 
-        if (Flags.gattOffloadApi()) {
-            callbacks.onCharacteristicsOffloaded(
-                bluetoothGatt,
-                gattOffloadSession,
-                GattOffloadSession.STATUS_SUCCESS,
-            )
-        }
+        callbacks.onCharacteristicsOffloaded(
+            bluetoothGatt,
+            gattOffloadSession,
+            GattOffloadSession.STATUS_SUCCESS,
+        )
 
-        if (Flags.gattOffloadApi()) {
-            callbacks.onCharacteristicsUnoffloaded(
-                bluetoothGatt,
-                TEST_SESSION_ID,
-                GattOffloadSession.STATUS_SUCCESS,
-            )
-        }
+        callbacks.onCharacteristicsUnoffloaded(
+            bluetoothGatt,
+            TEST_SESSION_ID,
+            GattOffloadSession.STATUS_SUCCESS,
+        )
     }
 
     companion object {
