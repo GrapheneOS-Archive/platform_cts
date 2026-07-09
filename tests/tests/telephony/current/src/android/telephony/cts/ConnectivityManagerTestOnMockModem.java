@@ -224,7 +224,7 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
     }
 
     @Before
-    public void beforeTest() throws Exception {
+    public void beforeTest() throws Throwable {
         super.beforeTest();
         if (sInitError != null) throw sInitError;
         assumeTrue("MockModemManager is null", sMockModemManager != null);
@@ -232,7 +232,7 @@ public class ConnectivityManagerTestOnMockModem extends MockModemTestBase {
     }
 
     @After
-    public void afterTest() throws Exception {
+    public void afterTest() throws Throwable {
         super.afterTest();
         // unregister the network call back
         unregisterNetworkCallback();

@@ -25,6 +25,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.telephony.AvailableNetworkInfo;
 import android.telephony.SubscriptionManager;
 
 import com.android.compatibility.common.util.ApiTest;
@@ -291,6 +292,48 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                     waitForActiveDataSub(sOpptSubId);
                     updateAvailableNetworks(List.of(), UPDATE_AVAILABLE_NETWORKS_SUCCESS);
                     waitForActiveDataSub(sPrimarySubId);
+                });
+    }
+
+    @Test
+    @ApiTest(apis = {"android.telephony.TelephonyManager#updateAvailableNetworks"})
+    public void testUpdateAvailableNetworks_asSystemApp_connectsToSingleNetwork() throws Throwable {
+        assertThat(getPreferredOpptDataSubWithShellPermissions())
+                .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+        waitForActiveDataSub(sPrimarySubId);
+        setPreferredOpptDataSubWithShellPermissions(
+                sOpptSubId, /* needsValidation */ false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+        assertThat(getPreferredOpptDataSubWithShellPermissions()).isEqualTo(sOpptSubId);
+        waitForActiveDataSub(sOpptSubId);
+        updateAvailableNetworksWithShellPermissions(List.of(), UPDATE_AVAILABLE_NETWORKS_SUCCESS);
+        waitForActiveDataSub(sPrimarySubId);
+        updateAvailableNetworksWithShellPermissions(
+                List.of(new AvailableNetworkInfo(sOpptSubId, 1, List.of(), List.of())),
+                UPDATE_AVAILABLE_NETWORKS_SUCCESS);
+        setPreferredOpptDataSubWithShellPermissions(
+                sOpptSubId, /* needsValidation */ false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+        waitForActiveDataSub(sOpptSubId);
+    }
+
+    @Test
+    @ApiTest(apis = {"android.telephony.TelephonyManager#updateAvailableNetworks"})
+    public void testUpdateAvailableNetworks_asCarrierApp_connectsToSingleNetwork()
+            throws Throwable {
+        withCarrierPrivileges(
+                () -> {
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+                    waitForActiveDataSub(sPrimarySubId);
+                    setPreferredOpptDataSub(sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(sOpptSubId);
+                    waitForActiveDataSub(sOpptSubId);
+                    updateAvailableNetworks(List.of(), UPDATE_AVAILABLE_NETWORKS_SUCCESS);
+                    waitForActiveDataSub(sPrimarySubId);
+                    updateAvailableNetworks(
+                            List.of(new AvailableNetworkInfo(sOpptSubId, 1, List.of(), List.of())),
+                            UPDATE_AVAILABLE_NETWORKS_SUCCESS);
+                    setPreferredOpptDataSub(
+                            sOpptSubId, /* needsValidation */ false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    waitForActiveDataSub(sOpptSubId);
                 });
     }
 

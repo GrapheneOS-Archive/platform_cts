@@ -187,7 +187,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     }
 
     @Before
-    public void beforeTest() throws Exception {
+    public void beforeTest() throws Throwable {
         super.beforeTest();
         assumeNotNull(
                 "Skipping tests (see logs around beforeAllTests for details)", sTelephonyManager);
@@ -199,7 +199,7 @@ public class TelephonyManagerTestOnMockModem extends MockModemTestBase {
     }
 
     @After
-    public void afterTest() throws Exception {
+    public void afterTest() throws Throwable {
         super.afterTest();
         if (mResetCarrierStatusInfo) {
             try {
