@@ -233,6 +233,8 @@ class CompanionDeviceTestAppActivity : Activity() {
 
         findViewById<Button>(R.id.connectAndAttachButton).setOnClickListener { connectAndAttach() }
 
+        findViewById<Button>(R.id.detachTransportButton).setOnClickListener { detachTransport() }
+
         findViewById<Button>(R.id.beginPermissionsSyncButton).setOnClickListener { startPermSync() }
 
         findViewById<Button>(R.id.requestTrustPairingButton).setOnClickListener {
@@ -398,6 +400,26 @@ class CompanionDeviceTestAppActivity : Activity() {
         } catch (e: IOException) {
             Log.e(TAG, "Failed to connect rfcomm socket", e)
             toast("Failed to connect rfcomm socket: ${e.message}")
+        }
+    }
+
+    private fun detachTransport() {
+        val associationInfo = cdm.myAssociations.maxByOrNull { it.id }
+        if (associationInfo == null) {
+            toast("No association found")
+            return
+        }
+        try {
+            cdm.myAssociations.forEach { assoc ->
+                cdm.detachSystemDataTransport(assoc.id)
+            }
+            clientSocket?.close()
+            clientSocket = null
+            toast("Transport detached")
+            Log.i(TAG, "Transport detached for association ${associationInfo.id}")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to detach transport", e)
+            toast("Failed to detach transport: ${e.message}")
         }
     }
 

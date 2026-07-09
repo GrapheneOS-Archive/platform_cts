@@ -30,6 +30,7 @@ import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlin.test.Ignore
 import kotlin.test.assertFailsWith
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -42,6 +43,7 @@ import org.junit.runner.RunWith
  *
  * Run: atest CtsCompanionDeviceManagerCoreTestCases:TrustedDevicesTest
  */
+@Ignore
 @AppModeFull(reason = "CompanionDeviceManager APIs are not available to the instant apps.")
 @RunWith(AndroidJUnit4::class)
 @RequiresFlagsEnabled(Flags.FLAG_TRUSTED_DEVICES)

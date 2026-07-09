@@ -219,6 +219,12 @@
             android:text="Connect and Attach Transport" />
 
         <Button
+            android:id="@+id/detachTransportButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Detach Transport" />
+
+        <Button
             android:id="@+id/beginPermissionsSyncButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
