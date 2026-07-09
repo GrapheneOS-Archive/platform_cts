@@ -50,6 +50,7 @@ import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_VARIABLE_VOLUME;
 import static android.media.router.cts.StubMediaRoute2ProviderService.VOLUME_ACCESSIBILITY_LABEL;
 import static android.permission.flags.Flags.FLAG_ACCESS_LOCAL_NETWORK_PERMISSION_ENABLED;
+import static android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -138,6 +139,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -1214,12 +1216,7 @@ public class OutputSwitcherTest {
         }
         Bundle arguments = new Bundle();
         arguments.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, targetVolume);
-        assertThat(
-                        volumeSlider.performAction(
-                                AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS
-                                        .getId(),
-                                arguments))
-                .isTrue();
+        assertThat(volumeSlider.performAction(ACTION_SET_PROGRESS.getId(), arguments)).isTrue();
         return targetVolume;
     }
 
@@ -1342,16 +1339,12 @@ public class OutputSwitcherTest {
     private static void clickNearestElementMatchingSelector(
             UiObject2 startNode, BySelector selector) {
         UiObject2[] foundElement = {null};
-        UiAutomatorUtils2.assertWithUiDump(
-                () ->
-                        PollingCheck.waitFor(
-                                TIMEOUT_MS,
-                                () -> {
-                                    foundElement[0] =
-                                            findNearestElementMatchingSelector(startNode, selector);
-                                    return foundElement[0] != null;
-                                },
-                                "Unable to find element matching selector : " + selector));
+        waitForWithUiDump(
+                () -> {
+                    foundElement[0] = findNearestElementMatchingSelector(startNode, selector);
+                    return foundElement[0] != null;
+                },
+                "Unable to find element matching selector : " + selector);
         foundElement[0].click();
     }
 
@@ -1397,48 +1390,37 @@ public class OutputSwitcherTest {
     }
 
     private AccessibilityNodeInfo waitForVolumeSliderNode(
-            AccessibilityNodeInfo startAcessibilityNode) throws Exception {
+            AccessibilityNodeInfo startAccessibilityNode) throws Exception {
         AtomicReference<AccessibilityNodeInfo> volumeSliderRef = new AtomicReference<>();
-
-        PollingCheck.waitFor(
-                TIMEOUT_MS,
+        waitForWithUiDump(
                 () -> {
-                    volumeSliderRef.set(
-                            findNearestAccessibilityNodeMatching(
-                                    startAcessibilityNode,
-                                    (node) -> {
-                                        CharSequence contentDescription =
-                                                node.getContentDescription();
-                                        // We look for a contentDescription that starts with our
-                                        // target string instead of an exact match, because code in
-                                        // the material design BaseSlider class appends a "," to the
-                                        // end of the contentDescription as a hack to introduce a
-                                        // slight pause in the accessibility text to speech output.
-                                        if (contentDescription == null
-                                                || !contentDescription
-                                                        .toString()
-                                                        .startsWith(VOLUME_ACCESSIBILITY_LABEL)) {
-                                            return false;
-                                        }
-                                        if (node.getRangeInfo() == null) {
-                                            return false;
-                                        }
-                                        return node.getActionList()
-                                                .contains(
-                                                        AccessibilityNodeInfo.AccessibilityAction
-                                                                .ACTION_SET_PROGRESS);
-                                    }));
+                    volumeSliderRef.set(findVolumeSliderNode(startAccessibilityNode));
                     return volumeSliderRef.get() != null;
                 },
-                () -> {
-                    UiAutomatorUtils2.assertWithUiDump(
-                            () -> {
-                                throw new TimeoutException();
-                            });
-                    return "Timed out waiting to find Volume slider";
-                });
-
+                "Timed out waiting to find Volume slider");
         return volumeSliderRef.get();
+    }
+
+    private static AccessibilityNodeInfo findVolumeSliderNode(AccessibilityNodeInfo startNode) {
+        return findNearestAccessibilityNodeMatching(
+                startNode,
+                (node) -> {
+                    CharSequence contentDescription = node.getContentDescription();
+                    // We look for a contentDescription that starts with our target string instead
+                    // of an exact match, because code in the material design BaseSlider class
+                    // appends a "," to the end of the contentDescription as a hack to introduce a
+                    // slight pause in the accessibility text to speech output.
+                    if (contentDescription == null
+                            || !contentDescription
+                                    .toString()
+                                    .startsWith(VOLUME_ACCESSIBILITY_LABEL)) {
+                        return false;
+                    }
+                    if (node.getRangeInfo() == null) {
+                        return false;
+                    }
+                    return node.getActionList().contains(ACTION_SET_PROGRESS);
+                });
     }
 
     private static void assertDialogShowsConnectionTo(String routeName) throws Exception {
@@ -1452,21 +1434,16 @@ public class OutputSwitcherTest {
 
     private static void assertDialogShowsConnectionToRoute(BySelector selector) throws Exception {
         UiDevice uiDevice = UiAutomatorUtils2.getUiDevice();
-        UiAutomatorUtils2.assertWithUiDump(
-                () ->
-                        PollingCheck.waitFor(
-                                TIMEOUT_MS,
-                                () -> {
-                                    try {
-                                        UiObject2 routeNode = uiDevice.findObject(selector);
-                                        return routeNode != null && hasConnectedState(routeNode);
-                                    } catch (StaleObjectException e) {
-                                        return false;
-                                    }
-                                },
-                                "Timed out waiting for node to have state description '"
-                                        + CONNECTED_STATE
-                                        + "'"));
+        waitForWithUiDump(
+                () -> {
+                    try {
+                        UiObject2 routeNode = uiDevice.findObject(selector);
+                        return routeNode != null && hasConnectedState(routeNode);
+                    } catch (StaleObjectException e) {
+                        return false;
+                    }
+                },
+                "Timed out waiting for node to have state description '" + CONNECTED_STATE + "'");
     }
 
     private static boolean hasConnectedState(UiObject2 routeNode) {
@@ -1501,5 +1478,11 @@ public class OutputSwitcherTest {
 
     private Map<String, MediaRoute2Info> deselectableRoutes(RoutingController controller) {
         return routeMap(controller.getDeselectableRoutes());
+    }
+
+    /** Waits for the condition to become true, dumping the UI state when it fails. */
+    private static void waitForWithUiDump(BooleanSupplier condition, String errorMessage) {
+        UiAutomatorUtils2.assertWithUiDump(
+                () -> PollingCheck.waitFor(TIMEOUT_MS, condition, errorMessage));
     }
 }
