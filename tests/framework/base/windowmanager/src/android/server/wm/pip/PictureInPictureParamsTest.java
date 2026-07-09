@@ -418,6 +418,104 @@ public class PictureInPictureParamsTest extends WindowManagerTestBase {
         assertEquals(isSeamlessResizeEnabled, params.isSeamlessResizeEnabled());
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_UMO_EXPERIENCE)
+    public void testParcel_mPrimaryActionRemovedBySanitize_throwsBadParcelableException() {
+        RemoteAction action1 = createRemoteAction(1);
+        RemoteAction action2 = createRemoteAction(2);
+        List<RemoteAction> actions = new ArrayList<>();
+        actions.add(action1);
+
+        // We want to create a Parcel where mPrimaryAction is NOT in mUserActions.
+        // The builder prevents this, so we write to parcel manually.
+        Parcel parcel = Parcel.obtain();
+        try {
+            // mAspectRatio
+            parcel.writeInt(0);
+            // mExpandedAspectRatio
+            parcel.writeInt(0);
+            // mUserActions
+            parcel.writeInt(1);
+            parcel.writeTypedList(actions, 0);
+            // mPrimaryAction
+            parcel.writeTypedObject(action2, 0); // action2 is NOT in actions list
+            // mOverlayActions
+            parcel.writeInt(0);
+            // mPrimaryOverlayAction
+            parcel.writeTypedObject(null, 0);
+            // mCloseAction
+            parcel.writeTypedObject(null, 0);
+            // mSourceRectHint
+            parcel.writeInt(0);
+            // mAutoEnterEnabled
+            parcel.writeInt(0);
+            // mSeamlessResizeEnabled
+            parcel.writeInt(0);
+            // mTitle
+            parcel.writeInt(0);
+            // mSubtitle
+            parcel.writeInt(0);
+            // mIsLaunchIntoPip
+            parcel.writeInt(0);
+
+            parcel.setDataPosition(0);
+            assertThrows(
+                    android.os.BadParcelableException.class,
+                    () -> PictureInPictureParams.CREATOR.createFromParcel(parcel));
+        } finally {
+            parcel.recycle();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PIP_OVERLAY_ACTIONS)
+    public void testParcel_mPrimaryOverlayActionRemovedBySanitize_throwsBadParcelableException() {
+        RemoteAction action1 = createRemoteAction(1);
+        RemoteAction action2 = createRemoteAction(2);
+        List<RemoteAction> actions = new ArrayList<>();
+        actions.add(action1);
+
+        // We want to create a Parcel where mPrimaryOverlayAction is NOT in mOverlayActions.
+        // The builder prevents this, so we write to parcel manually.
+        Parcel parcel = Parcel.obtain();
+        try {
+            // mAspectRatio
+            parcel.writeInt(0);
+            // mExpandedAspectRatio
+            parcel.writeInt(0);
+            // mUserActions
+            parcel.writeInt(0);
+            // mPrimaryAction
+            parcel.writeTypedObject(null, 0);
+            // mOverlayActions
+            parcel.writeInt(1);
+            parcel.writeTypedList(actions, 0);
+            // mPrimaryOverlayAction
+            parcel.writeTypedObject(action2, 0); // action2 is NOT in actions list
+            // mCloseAction
+            parcel.writeTypedObject(null, 0);
+            // mSourceRectHint
+            parcel.writeInt(0);
+            // mAutoEnterEnabled
+            parcel.writeInt(0);
+            // mSeamlessResizeEnabled
+            parcel.writeInt(0);
+            // mTitle
+            parcel.writeInt(0);
+            // mSubtitle
+            parcel.writeInt(0);
+            // mIsLaunchIntoPip
+            parcel.writeInt(0);
+
+            parcel.setDataPosition(0);
+            assertThrows(
+                    android.os.BadParcelableException.class,
+                    () -> PictureInPictureParams.CREATOR.createFromParcel(parcel));
+        } finally {
+            parcel.recycle();
+        }
+    }
+
     /**
      * @return {@link RemoteAction} instance titled after a given index
      */
