@@ -27,8 +27,8 @@ import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import org.junit.ClassRule
 import org.junit.Rule
-import com.android.bedstead.harrier.annotations.EnsureHasNoSecondaryUser
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
+import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
@@ -54,11 +54,9 @@ class PrivateDnsPolicyTest {
 
     // *** Device Owner Tests ***
     @CanSetPolicyTest(policy = [GlobalPrivateDnsByDeviceOwner::class])
-    @EnsureHasNoSecondaryUser
+    @EnsureHasNoAdditionalUser
     fun setOpportunistic_deviceOwner_success() {
         val admin = dpc().componentName()
-        dpc().devicePolicyManager().setAffiliationIds(admin,
-            setOf("affiliation_id"))
         val result = dpc().devicePolicyManager()
             .setGlobalPrivateDnsModeOpportunistic(admin)
         assertThat(result).isEqualTo(DevicePolicyManager.
@@ -80,11 +78,9 @@ class PrivateDnsPolicyTest {
     }
 
     @CanSetPolicyTest(policy = [GlobalPrivateDnsByDeviceOwner::class])
-    @EnsureHasNoSecondaryUser
+    @EnsureHasNoAdditionalUser
     fun setSpecificHost_deviceOwner_success() {
         val admin = dpc().componentName()
-        dpc().devicePolicyManager().setAffiliationIds(admin,
-            setOf("affiliation_id"))
         val result = dpc().devicePolicyManager()
             .setGlobalPrivateDnsModeSpecifiedHost(admin, VALID_HOSTNAME)
 
