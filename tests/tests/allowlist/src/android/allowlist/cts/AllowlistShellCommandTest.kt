@@ -21,6 +21,7 @@ import android.allowlist.cts.AllowlistTestUtils.setTestProviderResponse
 import android.annotation.SuppressLint
 import android.content.pm.SignedPackage
 import android.os.Bundle
+import android.os.Process
 import android.os.allowlist.AllowlistManager
 import android.os.allowlist.AllowlistRequest
 import android.os.allowlist.AllowlistResponse
@@ -545,9 +546,9 @@ class AllowlistShellCommandTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackages_rootEnabledAllowlist_throwsSecurityException() {
-        val output = runShellCommandWithStderr(
+        val output = runNonRootShellCommandWithStderr(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_COMPUTER_CONTROL} " +
-                    testPackage1.toShellString()
+                testPackage1.toShellString()
         )
         assertThat(output).contains("SecurityException")
         assertThat(output).contains(
@@ -673,6 +674,12 @@ class AllowlistShellCommandTest {
                 putParcelableArrayList(AllowlistManager.REQUEST_KEY_FILTER_TARGETS, it)
             }
         })
+
+    private fun runNonRootShellCommandWithStderr(cmd: String): String {
+        val nonRootPrefix =
+            if (runShellCommand("id -u").trim() == "0") "su ${Process.SHELL_UID} " else ""
+        return runShellCommandWithStderr("$nonRootPrefix$cmd")
+    }
 
     companion object {
     }
