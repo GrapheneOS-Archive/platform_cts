@@ -29,6 +29,7 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_S
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.CAN_BE_DELEGATED
+import com.android.bedstead.enterprise.annotations.UnsupportedScope
 import com.android.bedstead.enterprise.annotations.canSetPolicyTest
 import com.android.bedstead.enterprise.annotations.cannotSetPolicyTest
 import com.android.bedstead.enterprise.annotations.parameterized.includeRunOnAffiliatedDeviceOwnerSecondaryUser
@@ -49,6 +50,7 @@ import com.android.bedstead.enterprise.annotations.policyDoesNotApplyTest
 import com.android.bedstead.enterprise.annotations.usesEnterprisePolicies
 import com.android.bedstead.harrier.BedsteadAnnotationGenerator
 import com.android.bedstead.harrier.DynamicParameterizedAnnotation
+import com.android.bedstead.harrier.annotations.parameterized.includeNone
 import com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATION_CERT_INSTALL
 import com.android.bedstead.nene.utils.Assert.assertThrows
 import com.google.common.truth.Truth.assertThat
@@ -111,6 +113,17 @@ class MixedDelegationPolicy
     delegatedScopes = [DELEGATION_CERT_INSTALL],
 )
 class FinancedDeviceOwnerWithDelegationPolicy
+
+@EnterprisePolicy(
+    permissions =
+        [
+            EnterprisePolicy.Permission(
+                appliedWith = ["test.permission.SOME_PERMISSION"],
+                appliesTo = APPLIES_TO_OWN_USER,
+            )
+        ]
+)
+class PermissionOnlyPolicy
 
 @RunWith(JUnit4::class)
 class BedsteadJUnit4AnnotationTest {
@@ -356,6 +369,60 @@ class BedsteadJUnit4AnnotationTest {
         assertThat(exception)
             .hasMessageThat()
             .contains("Cannot merge multiple policies which define different delegated scopes")
+    }
+
+    @Test
+    fun canSetPolicyTest_singleTestOnly_returnsSingleAnnotation() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(
+                    canSetPolicyTest(
+                        policy =
+                            arrayOf(
+                                AppliedByDeviceOwnerOrProfileOwnerAppliesToOwnUserPolicy::class.java
+                            ),
+                        singleTestOnly = true,
+                    )
+                ),
+                classAnnotations = listOf(),
+            )
+
+        assertThat(parameterizedAnnotations)
+            .containsExactly(includeRunOnAffiliatedProfileOwnerAdditionalUser())
+    }
+
+    @Test
+    fun canSetPolicyTest_singleTestOnly_delegatePolicy_returnsNonDelegateTest() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(
+                    canSetPolicyTest(
+                        policy = arrayOf(DelegationCertInstallPolicy::class.java),
+                        singleTestOnly = true,
+                    )
+                ),
+                classAnnotations = listOf(),
+            )
+
+        assertThat(parameterizedAnnotations).containsExactly(includeRunOnSingleDeviceOwnerUser())
+    }
+
+    @Test
+    fun canSetPolicyTest_singleTestOnly_permissionOnlyPolicy_returnsSinglePermissionAnnotation() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(
+                    canSetPolicyTest(
+                        policy = arrayOf(PermissionOnlyPolicy::class.java),
+                        singleTestOnly = true,
+                    )
+                ),
+                classAnnotations = listOf(),
+            )
+
+        assertThat(parameterizedAnnotations).hasSize(1)
+        assertThat(parameterizedAnnotations.filterIsInstance<DynamicParameterizedAnnotation>())
+            .hasSize(1)
     }
 
     @Test
@@ -811,6 +878,25 @@ class BedsteadJUnit4AnnotationTest {
             )
 
         assertThat(parameterizedAnnotations).containsExactly(includeRunOnFinancedDeviceOwnerUser())
+    }
+
+    @Test
+    fun canSetPolicyTest_withUnsupportedScope_returnIncludeNone() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(canSetPolicyTest(scope = POLICY_SCOPE_USER)),
+                classAnnotations =
+                    listOf(
+                        usesEnterprisePolicies(
+                            UnsupportedScope::class.java,
+                            UnsupportedScope::class.java,
+                            UnsupportedScope::class.java,
+                            UnsupportedScope::class.java,
+                        )
+                    ),
+            )
+
+        assertThat(parameterizedAnnotations).containsExactly(includeNone())
     }
 
     fun Set<Annotation>.assertContainsExactlyAnnotations(

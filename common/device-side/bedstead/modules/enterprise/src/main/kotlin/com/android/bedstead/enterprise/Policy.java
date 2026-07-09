@@ -58,7 +58,6 @@ import static com.android.bedstead.enterprise.annotations.parameterized.IncludeR
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUserKt.includeRunOnSystemDeviceOwnerUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUnaffiliatedDeviceOwnerSecondaryUserKt.includeRunOnUnaffiliatedDeviceOwnerSecondaryUser;
 import static com.android.bedstead.harrier.UserType.INSTRUMENTED_USER;
-import static com.android.bedstead.harrier.annotations.parameterized.IncludeNoneKt.includeNone;
 import static com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATION_APP_RESTRICTIONS;
 import static com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATION_BLOCK_UNINSTALL;
 import static com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATION_CERT_INSTALL;
@@ -86,7 +85,6 @@ import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DynamicParameterizedAnnotation;
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.FailureMode;
-import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.ShellCommandUtils;
 import com.android.bedstead.permissions.CommonPermissions;
@@ -101,9 +99,6 @@ import com.google.common.collect.ImmutableSet;
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -416,13 +411,6 @@ public final class Policy {
             annotations.add(generateParameterizedPermissionAnnotation(permission));
         }
 
-        removeShadowingAnnotations(annotations);
-
-        if (annotations.isEmpty()) {
-            // Don't run the original test unparameterized
-            annotations.add(includeNone());
-        }
-
         return new ArrayList<>(annotations);
     }
 
@@ -438,13 +426,6 @@ public final class Policy {
                         .filter(entry -> enterprisePolicy.willNotApply(entry.getKey()))
                         .flatMap(entry -> entry.getValue().stream())
                         .collect(Collectors.toSet());
-
-        removeShadowedAnnotations(annotations);
-
-        if (annotations.isEmpty()) {
-            // Don't run the original test unparameterized
-            annotations.add(includeNone());
-        }
 
         return new ArrayList<>(annotations);
     }
@@ -521,13 +502,6 @@ public final class Policy {
             }
         }
 
-        removeShadowedAnnotations(annotations);
-
-        if (annotations.isEmpty()) {
-            // Don't run the original test unparameterized
-            annotations.add(includeNone());
-        }
-
         return new ArrayList<>(annotations);
     }
 
@@ -542,8 +516,7 @@ public final class Policy {
     }
 
     /** Get state annotations where the policy can be set for the given policy. */
-    public static List<Annotation> canSetPolicyStates(
-            EnterprisePolicyWrapper enterprisePolicy, boolean singleTestOnly) {
+    public static List<Annotation> canSetPolicyStates(EnterprisePolicyWrapper enterprisePolicy) {
         Set<Annotation> annotations =
                 DPC_STATE_ANNOTATIONS.entrySet().stream()
                         .filter(entry -> enterprisePolicy.willApply(entry.getKey()))
@@ -578,102 +551,7 @@ public final class Policy {
             annotations.add(generateParameterizedPermissionAnnotation(permission));
         }
 
-        removeShadowingAnnotations(annotations);
-
-        if (annotations.isEmpty()) {
-            // Don't run the original test unparameterized
-            annotations.add(includeNone());
-        }
-
-        List<Annotation> annotationList = new ArrayList<>(annotations);
-
-        if (singleTestOnly) {
-            // We select one annotation in an arbitrary but deterministic way
-            annotationList.sort(
-                    Comparator.comparing(
-                            a ->
-                                    a instanceof DynamicParameterizedAnnotation
-                                            ? "DynamicParameterizedAnnotation"
-                                            : a.annotationType().getName()));
-
-            // We don't want a delegate to be the representative test
-            Annotation firstAnnotation =
-                    annotationList.stream()
-                            .filter(i -> !(i instanceof DynamicParameterizedAnnotation))
-                            .findFirst()
-                            .get();
-            annotationList.clear();
-            annotationList.add(firstAnnotation);
-        }
-
-        return annotationList;
-    }
-
-    private static final Map<Class<? extends Annotation>, Set<Class<? extends Annotation>>>
-            sTransitiveShadowsCache = new HashMap<>();
-
-    private static Stream<Class<? extends Annotation>> getDirectShadowAnnotations(
-            Class<? extends Annotation> annotationClass) {
-        ParameterizedAnnotation parameterizedAnnotation =
-                annotationClass.getAnnotation(ParameterizedAnnotation.class);
-
-        if (parameterizedAnnotation != null) {
-            return Stream.of(parameterizedAnnotation.shadows());
-        } else {
-            return Stream.of();
-        }
-    }
-
-    private static Set<Class<? extends Annotation>> getTransitiveShadowAnnotations(
-            Class<? extends Annotation> annotationClass) {
-        if (sTransitiveShadowsCache.containsKey(annotationClass)) {
-            return sTransitiveShadowsCache.get(annotationClass);
-        }
-
-        Set<Class<? extends Annotation>> transitiveShadows =
-                getDirectShadowAnnotations(annotationClass)
-                        .flatMap(
-                                shadow ->
-                                        Stream.concat(
-                                                Stream.of(shadow),
-                                                getTransitiveShadowAnnotations(shadow).stream()))
-                        .collect(Collectors.toSet());
-
-        sTransitiveShadowsCache.put(annotationClass, transitiveShadows);
-        return transitiveShadows;
-    }
-
-    /**
-     * Remove entries from {@code annotations} which are shadowed by another entry in {@code
-     * annotations} (directly or indirectly).
-     */
-    private static void removeShadowedAnnotations(Set<Annotation> annotations) {
-        Set<Class<? extends Annotation>> allShadowed =
-                annotations.stream()
-                        .filter(a -> !(a instanceof DynamicParameterizedAnnotation))
-                        .flatMap(a -> getTransitiveShadowAnnotations(a.annotationType()).stream())
-                        .collect(Collectors.toSet());
-        annotations.removeIf(a -> allShadowed.contains(a.annotationType()));
-    }
-
-    /**
-     * Remove entries from {@code annotations} which are shadowing another entry in {@code
-     * annotatipns} (directly or indirectly).
-     */
-    private static void removeShadowingAnnotations(Set<Annotation> annotations) {
-        Set<Class<? extends Annotation>> annotationTypes =
-                annotations.stream()
-                        .filter(a -> !(a instanceof DynamicParameterizedAnnotation))
-                        .map(Annotation::annotationType)
-                        .collect(Collectors.toSet());
-
-        annotations.removeIf(
-                // Check if any of a's transitive shadows are present in the list of annotations.
-                a ->
-                        !(a instanceof DynamicParameterizedAnnotation)
-                                && !Collections.disjoint(
-                                        annotationTypes,
-                                        getTransitiveShadowAnnotations(a.annotationType())));
+        return new ArrayList<>(annotations);
     }
 
     private static boolean isSystemSupervisionRoleHolderPresent() {
