@@ -48,7 +48,6 @@ import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_SPECIAL_FEATURE;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_TV;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_VARIABLE_VOLUME;
-import static android.media.router.cts.StubMediaRoute2ProviderService.VOLUME_ACCESSIBILITY_LABEL;
 import static android.permission.flags.Flags.FLAG_ACCESS_LOCAL_NETWORK_PERMISSION_ENABLED;
 import static android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS;
 
@@ -1403,21 +1402,10 @@ public class OutputSwitcherTest {
         return findNearestAccessibilityNodeMatching(
                 startNode,
                 (node) -> {
-                    CharSequence contentDescription = node.getContentDescription();
-                    // We look for a contentDescription that starts with our target string instead
-                    // of an exact match, because code in the material design BaseSlider class
-                    // appends a "," to the end of the contentDescription as a hack to introduce a
-                    // slight pause in the accessibility text to speech output.
-                    if (contentDescription == null
-                            || !contentDescription
-                                    .toString()
-                                    .startsWith(VOLUME_ACCESSIBILITY_LABEL)) {
-                        return false;
-                    }
-                    if (node.getRangeInfo() == null) {
-                        return false;
-                    }
-                    return node.getActionList().contains(ACTION_SET_PROGRESS);
+                    // Simply check for the presence of a slider without additional checks to allow
+                    // for differences in OEMs' implementations.
+                    return node.getRangeInfo() != null
+                            && node.getActionList().contains(ACTION_SET_PROGRESS);
                 });
     }
 
