@@ -52,6 +52,7 @@ import static android.media.router.cts.StubMediaRoute2ProviderService.VOLUME_ACC
 import static android.permission.flags.Flags.FLAG_ACCESS_LOCAL_NETWORK_PERMISSION_ENABLED;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -84,6 +85,7 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.BidiFormatter;
+import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.ArraySet;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -97,6 +99,8 @@ import androidx.test.uiautomator.StaleObjectException;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.UiObjectNotFoundException;
+import androidx.test.uiautomator.UiScrollable;
+import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
@@ -132,6 +136,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -1121,41 +1126,77 @@ public class OutputSwitcherTest {
                                 + Pattern.quote(secondRouteName)
                                 + ")$");
 
-        AtomicReference<List<UiObject2>> allTextViewsRef = new AtomicReference<>();
+        AtomicBoolean seenFirstRoute = new AtomicBoolean();
+        AtomicBoolean seenSecondRoute = new AtomicBoolean();
         PollingCheck.waitFor(
                 TIMEOUT_MS,
                 () -> {
                     List<UiObject2> views =
                             UiAutomatorUtils2.getUiDevice()
                                     .findObjects(By.text(routeNamesPattern).pkg(SYSTEM_UI_PACKAGE));
-                    boolean hasFirst = false;
-                    boolean hasSecond = false;
                     for (UiObject2 view : views) {
                         String text = view.getText();
-                        if (firstRouteName.equals(text)) hasFirst = true;
-                        if (secondRouteName.equals(text)) hasSecond = true;
+                        if (TextUtils.equals(firstRouteName, text)) {
+                            seenFirstRoute.set(true);
+                        } else if (TextUtils.equals(secondRouteName, text)) {
+                            seenSecondRoute.set(true);
+                            return true;
+                        }
                     }
-                    if (hasFirst && hasSecond) {
-                        allTextViewsRef.set(views);
-                        return true;
+                    try {
+                        // We must first find an expected route to verify its order.
+                        // Here, we choose to locate the first visible route.
+                        // If the second route hasn't been found yet, it's possible that it's
+                        // off-screen. We try scrolling down to find it. But we avoid using any
+                        // SysUi implementation details (such as resource id) to find the scrolling
+                        // bar.
+                        UiScrollable scrollable =
+                                findScrollableParent(
+                                        UiAutomatorUtils2.waitFindObject(
+                                                By.text(firstRouteName).pkg(SYSTEM_UI_PACKAGE),
+                                                TIMEOUT_MS));
+                        if (scrollable != null) {
+                            scrollable.setSwipeDeadZonePercentage(
+                                    /* swipeDeadZonePercentage= */ 0.25f);
+                            scrollable.scrollForward();
+                        }
+                    } catch (UiObjectNotFoundException e) {
+                        return false;
                     }
                     return false;
                 });
-        List<UiObject2> allTextViews = allTextViewsRef.get();
-        int firstRouteIndex = -1;
-        int secondRouteIndex = -1;
-        for (int i = 0; i < allTextViews.size(); i++) {
-            String text = allTextViews.get(i).getText();
-            if (firstRouteName.equals(text)) {
-                firstRouteIndex = i;
-            } else if (secondRouteName.equals(text)) {
-                secondRouteIndex = i;
-            }
-        }
+        assertWithMessage("Couldn't find second route: " + secondRouteName)
+                .that(seenSecondRoute.get())
+                .isTrue();
+        assertWithMessage(
+                        "Found second ("
+                                + secondRouteName
+                                + ") before first route: "
+                                + firstRouteName)
+                .that(seenFirstRoute.get())
+                .isTrue();
+    }
 
-        assertThat(firstRouteIndex).isNotEqualTo(-1);
-        assertThat(secondRouteIndex).isNotEqualTo(-1);
-        assertThat(firstRouteIndex).isLessThan(secondRouteIndex);
+    /**
+     * Traverses upwards in the UI hierarchy from the given node to find the first scrollable
+     * ancestor.
+     *
+     * @param startNode The UiObject2 from which to start the search.
+     * @return A UiScrollable representing the first scrollable parent, or null if none is found.
+     */
+    private UiScrollable findScrollableParent(UiObject2 startNode) {
+        UiObject2 current = startNode;
+        while (current != null) {
+            if (current.isScrollable()) {
+                UiSelector selector = new UiSelector().className(current.getClassName());
+                if (current.getResourceName() != null) {
+                    selector = selector.resourceId(current.getResourceName());
+                }
+                return new UiScrollable(selector);
+            }
+            current = current.getParent();
+        }
+        return null;
     }
 
     /**
