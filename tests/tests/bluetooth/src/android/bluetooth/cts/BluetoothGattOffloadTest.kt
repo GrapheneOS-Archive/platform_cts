@@ -35,7 +35,6 @@ import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.bluetooth.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import java.util.UUID
 import kotlin.test.assertFailsWith
@@ -112,7 +111,6 @@ class BluetoothGattOffloadTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_GATT_OFFLOAD_API)
     @Test
     fun offloadGattClientCharacteristics_verifyPermissions() {
         assumeTrue(context.hasBluetooth())
@@ -146,7 +144,6 @@ class BluetoothGattOffloadTest {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_GATT_OFFLOAD_API)
     @Test
     fun offloadGattServerCharacteristics_verifyPermissions() {
         assumeTrue(context.hasBluetooth())

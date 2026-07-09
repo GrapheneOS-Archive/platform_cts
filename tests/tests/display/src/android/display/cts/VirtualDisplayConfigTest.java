@@ -28,6 +28,7 @@ import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplayConfig;
+import android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig;
 import android.os.Parcel;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -230,16 +231,49 @@ public class VirtualDisplayConfigTest {
 
     @Test
     @ApiTest(apis = {
-            "android.hardware.display.VirtualDisplayConfig#getTaskToMirror",
-            "android.hardware.display.VirtualDisplayConfig.Builder#setTaskToMirror"
+            "android.hardware.display.VirtualDisplayConfig#getMirroringDisplayConfig",
+            "android.hardware.display.VirtualDisplayConfig.Builder#setMirroringDisplayConfig"
     })
     @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
-    public void getTaskToMirror_returnsSetCookie() {
+    public void getMirroringDisplayConfig_returnsSetConfig() {
         LaunchCookie launchCookie = new LaunchCookie();
+        MirroringDisplayConfig mirroringConfig = new MirroringDisplayConfig.Builder()
+                .setTaskToMirror(launchCookie)
+                .build();
         VirtualDisplayConfig config =
                 new VirtualDisplayConfig.Builder(NAME, WIDTH, HEIGHT, DENSITY)
-                        .setTaskToMirror(launchCookie)
+                        .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+                        .setMirroringDisplayConfig(mirroringConfig)
                         .build();
-        assertThat(config.getTaskToMirror()).isEqualTo(launchCookie);
+        assertThat(config.getMirroringDisplayConfig()).isEqualTo(mirroringConfig);
+        assertThat(config.getMirroringDisplayConfig().getTaskToMirror()).isEqualTo(launchCookie);
+    }
+
+    @Test
+    @ApiTest(apis = {
+            "android.hardware.display.VirtualDisplayConfig.Builder#setMirroringDisplayConfig",
+            "android.hardware.display.VirtualDisplayConfig#getMirroringDisplayConfig"
+    })
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
+    public void parcelAndUnparcel_withMirroringDisplayConfig() {
+        LaunchCookie launchCookie = new LaunchCookie();
+        MirroringDisplayConfig mirroringConfig = new MirroringDisplayConfig.Builder()
+                .setTaskToMirror(launchCookie)
+                .build();
+        VirtualDisplayConfig config =
+                new VirtualDisplayConfig.Builder(NAME, WIDTH, HEIGHT, DENSITY)
+                        .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+                        .setMirroringDisplayConfig(mirroringConfig)
+                        .build();
+
+        final Parcel parcel = Parcel.obtain();
+        config.writeToParcel(parcel, /* flags= */ 0);
+        parcel.setDataPosition(0);
+        final VirtualDisplayConfig recreatedConfig =
+                VirtualDisplayConfig.CREATOR.createFromParcel(parcel);
+
+        assertThat(recreatedConfig.getMirroringDisplayConfig()).isEqualTo(mirroringConfig);
+        assertThat(recreatedConfig.getMirroringDisplayConfig().getTaskToMirror())
+                .isEqualTo(launchCookie);
     }
 }

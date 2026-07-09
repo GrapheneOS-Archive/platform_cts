@@ -1277,6 +1277,10 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
 
     protected static void setPhoneNumber(int subId, String carrierPhoneNumber) throws Exception {
         logd(TAG, "setPhoneNumber: subId=" + subId + ", carrierPhoneNumber=" + carrierPhoneNumber);
+        if (TextUtils.isEmpty(carrierPhoneNumber)) {
+            logd(TAG, "carrierPhoneNumber is empty, skip setting phone number");
+            return;
+        }
         CarrierPrivilegeUtils.withCarrierPrivileges(
                 InstrumentationRegistry.getContext(),
                 subId,

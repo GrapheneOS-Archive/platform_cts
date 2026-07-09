@@ -119,7 +119,7 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
      */
     public void setUp_AutoConnect(boolean shouldMoveToInService) throws Exception {
         setUpHybridConnectAutoTestEnvironment(
-                SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, PHONE_NUMBER_0, shouldMoveToInService);
+                SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, "", shouldMoveToInService);
     }
 
     /**

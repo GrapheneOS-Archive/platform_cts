@@ -26,6 +26,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Point;
 import android.platform.test.annotations.AppModeSdkSandbox;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -324,6 +325,23 @@ public class ViewConfigurationTest {
                                         + axis,
                                 vc.isFocusNavigationEnabled(deviceId, axis, source));
                     }
+                });
+    }
+
+    @Test
+    @RequiresFlagsDisabled(android.view.flags.Flags.FLAG_HW_ROTARY_NAVIGATION)
+    public void testFocusNavigationApis_whenFlagDisabled_returnInvalidValues() {
+        Context context = InstrumentationRegistry.getTargetContext();
+        ViewConfiguration vc = ViewConfiguration.get(context);
+
+        // If hw nav feature is disabled, all the related APIs should return invalid values.
+        // e.g. -1, false.
+        InputDeviceIterators.iteratorOverEveryInputDeviceMotionRange(
+                (deviceId, range) -> {
+                    int axis = range.getAxis();
+                    int source = range.getSource();
+                    assertFalse(vc.isFocusNavigationEnabled(deviceId, axis, source));
+                    assertEquals(-1, vc.getFocusTraversalThreshold(deviceId, axis, source));
                 });
     }
 

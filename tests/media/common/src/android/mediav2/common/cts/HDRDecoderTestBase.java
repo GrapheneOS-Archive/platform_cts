@@ -45,10 +45,15 @@ public class HDRDecoderTestBase extends CodecDecoderTestBase {
     private Map<Long, String> mHdrDynamicInfoStream;
     private Map<Long, String> mHdrDynamicInfoContainer;
     private final ArrayList<Long> mTotalMetadataQueued = new ArrayList<>();
+    private String mHdrDynamicInfoKey = MediaFormat.KEY_HDR10_PLUS_INFO;
 
     public HDRDecoderTestBase(String decoder, String mediaType, String testFile,
             String allTestParams) {
         super(decoder, mediaType, testFile, allTestParams);
+    }
+
+    public void setDynamicInfoKey(String key) {
+        mHdrDynamicInfoKey = key;
     }
 
     private String getMetadataForPts(Map<Long, String> dynamicInfoList, Long pts) {
@@ -70,7 +75,7 @@ public class HDRDecoderTestBase extends CodecDecoderTestBase {
         if (mHdrDynamicInfoContainer != null && mExtractor.getSampleSize() != -1) {
             String info = getMetadataForPts(mHdrDynamicInfoContainer, mExtractor.getSampleTime());
             if (info != null) {
-                insertHdrDynamicInfo(loadByteArrayFromString(info));
+                insertHdrDynamicInfo(mHdrDynamicInfoKey, loadByteArrayFromString(info));
                 mTotalMetadataQueued.add(mExtractor.getSampleTime());
             }
         }
@@ -80,10 +85,12 @@ public class HDRDecoderTestBase extends CodecDecoderTestBase {
     protected void dequeueOutput(int bufferIndex, MediaCodec.BufferInfo info) {
         if (info.size > 0 && mHdrDynamicInfoRef != null) {
             MediaFormat format = mCodec.getOutputFormat(bufferIndex);
-            String hdr10Info = getMetadataForPts(mHdrDynamicInfoRef, info.presentationTimeUs);
-            if (hdr10Info != null) {
-                validateHDRInfo(format, MediaFormat.KEY_HDR10_PLUS_INFO,
-                        ByteBuffer.wrap(loadByteArrayFromString(hdr10Info)),
+            String dynamicInfo = getMetadataForPts(mHdrDynamicInfoRef, info.presentationTimeUs);
+            if (dynamicInfo != null) {
+                validateHDRInfo(
+                        format,
+                        mHdrDynamicInfoKey,
+                        ByteBuffer.wrap(loadByteArrayFromString(dynamicInfo)),
                         info.presentationTimeUs);
             }
         }
@@ -104,10 +111,12 @@ public class HDRDecoderTestBase extends CodecDecoderTestBase {
         mHdrDynamicInfoRef = hdrDynamicInfoStream == null ? hdrDynamicInfoContainer :
                 hdrDynamicInfoStream;
 
-        assertTrue("reference hdr10/hdr10+ info is not supplied for validation \n" + mTestConfig
-                + mTestEnv, mHdrDynamicInfoRef != null || mHdrStaticInfoRef != null);
+        assertTrue(
+                "reference hdr info is not supplied for validation \n" + mTestConfig + mTestEnv,
+                mHdrDynamicInfoRef != null || mHdrStaticInfoRef != null);
 
-        if (mHdrDynamicInfoStream != null || mHdrDynamicInfoContainer != null) {
+        if (mHdrDynamicInfoKey.equals(MediaFormat.KEY_HDR10_PLUS_INFO)
+                && (mHdrDynamicInfoStream != null || mHdrDynamicInfoContainer != null)) {
             Assume.assumeNotNull("Test is only applicable to codecs that have HDR10+ profiles",
                     PROFILE_HDR10_PLUS_MAP.get(mMediaType));
         }
@@ -120,29 +129,38 @@ public class HDRDecoderTestBase extends CodecDecoderTestBase {
         // For decoders, if you intend to supply hdr10+ info using external means like json, make
         // sure that info that is being supplied is in sync with SEI info
         if (mHdrDynamicInfoStream != null && mHdrDynamicInfoContainer != null) {
-            assertEquals("Container hdr10+ info size and elementary stream SEI hdr10+ info"
-                    + " size are unequal \n" + mTestConfig + mTestEnv, mHdrDynamicInfoStream.size(),
+            assertEquals(
+                    "Container dynamic hdr info size and elementary stream SEI dynamic hdr"
+                            + " info size are unequal \n"
+                            + mTestConfig
+                            + mTestEnv,
+                    mHdrDynamicInfoStream.size(),
                     mHdrDynamicInfoContainer.size());
             for (Map.Entry<Long, String> element : mHdrDynamicInfoStream.entrySet()) {
-                assertTrue("Container hdr10+ info and elementary stream SEI hdr10+ info "
-                                + "frame positions are not in sync \n" + mTestConfig + mTestEnv,
+                assertTrue(
+                        "Container dynamic hdr info and elementary stream SEI hdr10+ info "
+                                + "frame positions are not in sync \n"
+                                + mTestConfig
+                                + mTestEnv,
                         mHdrDynamicInfoContainer.containsKey(element.getKey()));
             }
         }
         mOutputBuff = new OutputManager();
         MediaFormat format = setUpSource(mTestFile);
-        if (mHdrDynamicInfoStream != null || mHdrDynamicInfoContainer != null) {
+        if (mHdrDynamicInfoKey.equals(MediaFormat.KEY_HDR10_PLUS_INFO)
+                && (mHdrDynamicInfoStream != null || mHdrDynamicInfoContainer != null)) {
             format.setInteger(MediaFormat.KEY_PROFILE,
                     Objects.requireNonNull(PROFILE_HDR10_PLUS_MAP.get(mMediaType),
                             "mediaType : " + mMediaType + " has no profile supporting HDR10+")[0]);
-        } else {
+        } else if (mHdrStaticInfoStream != null || mHdrStaticInfoContainer != null) {
             format.setInteger(MediaFormat.KEY_PROFILE,
                     Objects.requireNonNull(PROFILE_HDR10_MAP.get(mMediaType),
                             "mediaType : " + mMediaType + " has no profile supporting HDR10")[0]);
         }
         ArrayList<MediaFormat> formatList = new ArrayList<>();
         formatList.add(format);
-        Assume.assumeTrue(mCodecName + " does not support HDR10/HDR10+ profile",
+        Assume.assumeTrue(
+                mCodecName + " does not support HDR profile",
                 areFormatsSupported(mCodecName, mMediaType, formatList));
         mCodec = MediaCodec.createByCodecName(mCodecName);
         configureCodec(format, false, true, false);

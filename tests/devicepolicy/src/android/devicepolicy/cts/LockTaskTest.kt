@@ -19,7 +19,6 @@ import android.Manifest
 import android.app.ActivityManager
 import android.app.ActivityManager.LOCK_TASK_MODE_LOCKED
 import android.app.ActivityOptions
-import android.app.role.RoleManager
 import android.app.StatusBarManager
 import android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN
 import android.app.admin.DevicePolicyIdentifiers.LOCK_TASK_POLICY
@@ -35,6 +34,7 @@ import android.app.admin.NoArgsPolicyKey
 import android.app.admin.PolicyUpdateResult.RESULT_POLICY_SET
 import android.app.admin.RoleAuthority
 import android.app.admin.TargetUser
+import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -59,13 +59,13 @@ import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest
 import com.android.bedstead.enterprise.annotations.RequireHasPolicyExemptApps
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser
 import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.policies.LockTask
+import com.android.bedstead.enterprise.policies.LockTaskFinance
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.IntTestParameter
 import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.harrier.annotations.RequireFeature
-import com.android.bedstead.enterprise.policies.LockTask
-import com.android.bedstead.enterprise.policies.LockTaskFinance
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.activities.Activity
 import com.android.bedstead.nene.utils.Poll
@@ -334,7 +334,6 @@ class LockTaskTest {
 
     @CanSetPolicyTest(policy = [LockTask::class])
     @RequiresFlagsEnabled(
-        android.app.supervision.flags.Flags.FLAG_ENABLE_LOCK_TASK_FEATURE_QUICK_SETTINGS,
         android.permission.flags.Flags.FLAG_ENABLE_SYSTEM_SUPERVISION_ROLE_BEHAVIOR
     )
     fun setLockTaskFeatures_quickSettingsFeature_throwsException() {
@@ -399,7 +398,6 @@ class LockTaskTest {
 
     @CanSetPolicyTest(policy = [LockTask::class])
     @RequiresFlagsEnabled(
-        android.app.supervision.flags.Flags.FLAG_ENABLE_LOCK_TASK_FEATURE_QUICK_SETTINGS,
         android.permission.flags.Flags.FLAG_ENABLE_SYSTEM_SUPERVISION_ROLE_BEHAVIOR
     )
     fun setLockTaskFeatures_quickSettingsFeatureMissingRequiredRole_throwsException() {
@@ -781,7 +779,6 @@ class LockTaskTest {
         ]
     )
     @Postsubmit(reason = "new test")
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_STATUSBAR_API_SHOW_POWER_MENU)
     fun startActivity_lockGlobalActions_cannotShowPowerMenuWithApi() {
         assumeTrue(
             "Test requires showing activities",

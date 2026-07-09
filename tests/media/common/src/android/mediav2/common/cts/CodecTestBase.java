@@ -374,6 +374,59 @@ public abstract class CodecTestBase {
                     + "90 02 aa 58 05 ca d0 0c  0a f8 16 83 18 9c 18 00"
                     + "40 78 13 64 d5 7c 2e 2c  c3 59 de 79 6e c3 c2 03";
 
+    public static final String HDR_ST2094_50_INFO_SCENE_A =
+            "00 c0 03 f8 56 c4 38 00 00 fc 19 a8 42 36 05 ca "
+                    + "61 a8 78 00 0a 00 0b 00 15 00 2f 00 62 00 b6 01 "
+                    + "34 01 e3 02 cc 03 f7 05 6d 07 35 09 58 0b df 0e "
+                    + "d1 12 37 01 f4 02 06 02 a6 04 1c 05 93 08 9c 0d "
+                    + "31 13 8e 1b 32 23 0d 2a 8b 32 63 3b 18 44 00 4c "
+                    + "ec 56 c4 19 da 1f 57 1c 6a 31 c7 25 d2 26 24 24 "
+                    + "e9 24 69 2b 83 2d ad 32 1f 35 12 36 06 38 5d 39 "
+                    + "1a 38 e2 1c ec fc 19 a8 42 36 05 ca 61 a8 78 00 "
+                    + "0a 00 0b 00 15 00 2f 00 62 00 b6 01 34 01 e3 02 "
+                    + "cc 03 f7 05 6d 07 35 09 58 0b df 0e d1 12 37 00 "
+                    + "e8 00 f2 01 47 02 0f 02 5e 03 c1 06 3f 0a 25 0f "
+                    + "19 14 50 19 6d 1f 05 25 61 2b ee 32 79 39 d8 28 "
+                    + "0f 2d 79 2a 33 50 38 37 64 34 2e 30 39 2d e6 34 "
+                    + "02 34 b8 37 ad 39 8f 3a 1d 3b e6 3c 9c 38 e2 39 "
+                    + "d8 fc 19 a8 42 36 05 ca 61 a8 78 00 0a 00 0b 00 "
+                    + "15 00 2f 00 62 00 b6 01 34 01 e3 02 cc 03 f7 05 "
+                    + "6d 07 35 09 58 0b df 0e d1 12 37 00 3c 00 3f 00 "
+                    + "62 00 b2 00 30 00 5b 01 36 03 0b 05 8d 08 21 0a "
+                    + "98 0d 7c 10 fc 14 a5 18 4d 1c ec 38 c9 3b bb 39 "
+                    + "56 62 71 48 36 42 28 3c 5b 38 de 3d df 3d 1e 3e "
+                    + "b2 3f 72 3f 68 40 6f 40 c9 38 e2";
+
+    public static final String HDR_ST2094_50_INFO_SCENE_B =
+            "00 c0 03 d5 5b cb 38 00 00 fc 19 a8 42 36 05 ca "
+                    + "61 a8 78 00 0a 00 0c 00 16 00 33 00 6a 00 c6 01 "
+                    + "50 02 0f 03 0e 04 55 05 ee 07 e1 0a 37 0c fa 10 "
+                    + "33 13 ea 02 2f 02 48 02 f8 04 c4 08 24 0c 24 11 "
+                    + "e8 16 67 1b 57 22 e7 2c 2d 35 20 3d 7c 47 3e 51 "
+                    + "49 5b cb 15 f3 1b 81 1a 5f 19 df 1b e2 21 d0 21 "
+                    + "4d 42 96 2e ed 2d a8 30 6c 36 a6 36 38 38 15 39 "
+                    + "6d 39 f8 1e 99 fc 19 a8 42 36 05 ca 61 a8 78 00 "
+                    + "0a 00 0c 00 16 00 33 00 6a 00 c6 01 50 02 0f 03 "
+                    + "0e 04 55 05 ee 07 e1 0a 37 0c fa 10 33 13 ea 01 "
+                    + "02 01 0f 01 6a 02 71 04 71 06 83 09 ce 0b d9 0e "
+                    + "77 13 7f 1a 11 20 8e 26 c5 2e 01 35 5c 3d 32 24 "
+                    + "05 2a 2a 28 80 23 c2 28 44 2e e5 2c 2e 4c 20 36 "
+                    + "e1 34 40 35 ff 3a 9a 3a 22 3b a5 3c d7 39 f8 3d "
+                    + "32 fc 19 a8 42 36 05 ca 61 a8 78 00 0a 00 0c 00 "
+                    + "16 00 33 00 6a 00 c6 01 50 02 0f 03 0e 04 55 05 "
+                    + "ee 07 e1 0a 37 0c fa 10 33 13 ea 00 46 00 4a 00 "
+                    + "6f 00 f3 02 02 02 b1 04 19 04 11 04 70 06 d8 0a "
+                    + "76 0e 01 11 65 15 86 19 b4 1e 99 36 5a 3a 08 38 "
+                    + "73 2e 1c 36 24 3c 8d 38 29 55 22 40 1e 3c 39 3c "
+                    + "fe 40 12 3f 43 40 29 40 e5 39 f8";
+
+    public static final String HDR_ST2094_50_INFO_SCENE_C =
+            "00 40 4e 20 18 00 00 00 08 03 ab 03 e8 52 3a 00 "
+                    + "00 46 50 46 50";
+
+    public static final String HDR_ST2094_50_INFO_SCENE_D =
+            "00 40 00 00 08";
+
     public static String mediaTypeSelKeys;
     public static String codecPrefix;
     public static String extractorTypeSel;
@@ -1808,9 +1861,9 @@ public abstract class CodecTestBase {
         }*/
     }
 
-    protected void insertHdrDynamicInfo(byte[] info) {
+    protected void insertHdrDynamicInfo(String key, byte[] info) {
         final Bundle params = new Bundle();
-        params.putByteArray(MediaFormat.KEY_HDR10_PLUS_INFO, info);
+        params.putByteArray(key, info);
         mCodec.setParameters(params);
     }
 

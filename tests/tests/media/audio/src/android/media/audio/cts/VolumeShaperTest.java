@@ -37,6 +37,7 @@ import android.media.VolumeShaper;
 import android.media.cts.AudioHelper;
 import android.os.Parcel;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.util.Log;
 
@@ -1014,11 +1015,8 @@ public class VolumeShaperTest {
                 lastVolume = volume;
                 Thread.sleep(incrementMs);
             }
-            Thread.sleep(WARMUP_TIME_MS);
-            if (AudioHelper.isRelaxedTimingDevice()) {
-                // Deflake by increasing wait time.
-                Thread.sleep(WARMUP_TIME_MS * 4);
-            }
+            waitForVolume(volumeShaper, 1.f,
+                    WARMUP_TIME_MS * (AudioHelper.isRelaxedTimingDevice() ? 5 : 1));
             lastVolume = volumeShaper.getVolume();
             assertEquals(testName
                     + " final monotonic value should be 1.f, but is " + lastVolume,
@@ -1041,7 +1039,7 @@ public class VolumeShaperTest {
                 lastVolume = volume;
                 Thread.sleep(incrementMs);
             }
-            Thread.sleep(WARMUP_TIME_MS);
+            waitForVolume(volumeShaper, 0.f, WARMUP_TIME_MS);
             lastVolume = volumeShaper.getVolume();
             assertEquals(testName
                     + " final monotonic value should be 0.f, but is " + lastVolume,
@@ -1065,7 +1063,7 @@ public class VolumeShaperTest {
                 lastVolume = volume;
                 Thread.sleep(incrementMs);
             }
-            Thread.sleep(WARMUP_TIME_MS);
+            waitForVolume(volumeShaper, 1.f, WARMUP_TIME_MS);
             lastVolume = volumeShaper.getVolume();
             assertEquals(testName
                     + " final monotonic value should be 1.f, but is " + lastVolume,
@@ -1088,7 +1086,7 @@ public class VolumeShaperTest {
                 lastVolume = volume;
                 Thread.sleep(incrementMs);
             }
-            Thread.sleep(WARMUP_TIME_MS);
+            waitForVolume(volumeShaper, 0.f, WARMUP_TIME_MS);
             lastVolume = volumeShaper.getVolume();
             assertEquals(testName
                     + " final monotonic value should be 0.f, but is " + lastVolume,
@@ -1148,7 +1146,7 @@ public class VolumeShaperTest {
                     + " middle value should be 0.f, but is " + lastVolume,
                     0.f, lastVolume, VOLUME_TOLERANCE);
 
-            Thread.sleep(RAMP_TIME_MS / 2 + 1000);
+            waitForVolume(volumeShaper, 1.f, RAMP_TIME_MS / 2 + 1000);
             lastVolume = volumeShaper.getVolume();
             assertEquals(testName
                     + " final value should be 1.f, but is " + lastVolume,
@@ -1170,7 +1168,7 @@ public class VolumeShaperTest {
                     + " middle value should be 1.f, but is " + lastVolume,
                     1.f, lastVolume, VOLUME_TOLERANCE);
 
-            Thread.sleep(RAMP_TIME_MS / 2 + 1000);
+            waitForVolume(volumeShaper, 0.f, RAMP_TIME_MS / 2 + 1000);
             lastVolume = volumeShaper.getVolume();
             assertEquals(testName
                     + " final value should be 0.f, but is " + lastVolume,
@@ -1193,7 +1191,7 @@ public class VolumeShaperTest {
                     + " middle value should be 0.f, but is " + lastVolume,
                     0.f, lastVolume, VOLUME_TOLERANCE);
 
-            Thread.sleep(RAMP_TIME_MS / 2 + 1000);
+            waitForVolume(volumeShaper, 1.f, RAMP_TIME_MS / 2 + 1000);
             lastVolume = volumeShaper.getVolume();
             assertEquals(testName
                     + " final value should be 1.f, but is " + lastVolume,
@@ -1215,7 +1213,7 @@ public class VolumeShaperTest {
                     + " middle value should be 1.f, but is " + lastVolume,
                     1.f, lastVolume, VOLUME_TOLERANCE);
 
-            Thread.sleep(RAMP_TIME_MS / 2 + 1000);
+            waitForVolume(volumeShaper, 0.f, RAMP_TIME_MS / 2 + 1000);
             lastVolume = volumeShaper.getVolume();
             assertEquals(testName
                     + " final value should be 0.f, but is " + lastVolume,
@@ -1229,7 +1227,7 @@ public class VolumeShaperTest {
                     + " middle value should be 1.f, but is " + lastVolume,
                     1.f, lastVolume, VOLUME_TOLERANCE);
 
-            Thread.sleep(RAMP_TIME_MS / 2 + 1000);
+            waitForVolume(volumeShaper, 1.f, RAMP_TIME_MS / 2 + 1000);
             lastVolume = volumeShaper.getVolume();
             assertEquals(testName
                     + " final value should be 1.f, but is " + lastVolume,
@@ -1322,17 +1320,12 @@ public class VolumeShaperTest {
                     lastVolumeDuck2 < 1.f);
 
             Log.d(TAG, testName + " volume should start decreasing shortly");
-            Thread.sleep(durationMs / 2 + 1000);
-
-            Log.d(TAG, testName + " volume should be silent now");
-            final float lastVolumeRamp3 = volumeShaperRamp.getVolume();
-            final float lastVolumeDuck3 = volumeShaperDuck.getVolume();
-            assertEquals(testName
-                    + " last ramp value should be 1.f, but is " + lastVolumeRamp3,
-                    1.f, lastVolumeRamp3, VOLUME_TOLERANCE);
-            assertEquals(testName
-                    + " last duck value should be 0.f, but is " + lastVolumeDuck3,
-                    0.f, lastVolumeDuck3, VOLUME_TOLERANCE);
+            final long timeoutMs = durationMs / 2 + 1000;
+            final long startTimeMs = System.currentTimeMillis();
+            waitForVolume(volumeShaperRamp, 1.f, timeoutMs);
+            final long remainingTimeoutMs = Math.max(0,
+                    timeoutMs - (System.currentTimeMillis() - startTimeMs));
+            waitForVolume(volumeShaperDuck, 0.f, remainingTimeoutMs);
 
             runCloseTest(testName, volumeShaperRamp);
             runCloseTest(testName, volumeShaperDuck);
@@ -1456,7 +1449,7 @@ public class VolumeShaperTest {
         // Reverse the direction of the volume shaper curve
         Log.d(TAG, testName + " Reverse (volume should decrease)");
         volumeShaper.apply(VolumeShaper.Operation.REVERSE);
-        Thread.sleep(RAMP_TIME_MS / 2 + 1000);
+        waitForVolume(volumeShaper, 0.f, RAMP_TIME_MS / 2 + 1000);
 
         Log.d(TAG, testName + " Check Volume (silent)");
         assertEquals(testName + " volume should be 0.f",
@@ -1465,7 +1458,7 @@ public class VolumeShaperTest {
         // Forwards
         Log.d(TAG, testName + " Play (volume should increase)");
         volumeShaper.apply(VolumeShaper.Operation.PLAY);
-        Thread.sleep(RAMP_TIME_MS + 1000);
+        waitForVolume(volumeShaper, 1.f, RAMP_TIME_MS + 1000);
 
         Log.d(TAG, testName + " Check Volume (volume at max)");
         assertEquals(testName + " volume should be 1.f",
@@ -1474,7 +1467,7 @@ public class VolumeShaperTest {
         // Reverse
         Log.d(TAG, testName + " Reverse (volume should decrease)");
         volumeShaper.apply(VolumeShaper.Operation.REVERSE);
-        Thread.sleep(RAMP_TIME_MS + 1000);
+        waitForVolume(volumeShaper, 0.f, RAMP_TIME_MS + 1000);
 
         Log.d(TAG, testName + " Check Volume (volume should be silent)");
         assertEquals(testName + " volume should be 0.f",
@@ -1483,7 +1476,7 @@ public class VolumeShaperTest {
         // Forwards
         Log.d(TAG, testName + " Play (volume should increase)");
         volumeShaper.apply(VolumeShaper.Operation.PLAY);
-        Thread.sleep(RAMP_TIME_MS + 1000);
+        waitForVolume(volumeShaper, 1.f, RAMP_TIME_MS + 1000);
 
         // Comment out for headset plug/unplug test
         // Log.d(TAG, testName + " headset check"); Thread.sleep(10000 /* millis */);
@@ -1519,7 +1512,7 @@ public class VolumeShaperTest {
 
             Log.d(TAG, testName + " Duck from start (volume should decrease)");
             volumeShaper.apply(VolumeShaper.Operation.PLAY);
-            Thread.sleep(RAMP_TIME_MS * 2);
+            waitForVolume(volumeShaper, 0.2f, RAMP_TIME_MS * 2);
 
             Log.d(TAG, testName + " Duck done (volume should be low, 0.2f)");
             assertEquals(testName + " volume should be 0.2f",
@@ -1527,7 +1520,7 @@ public class VolumeShaperTest {
 
             Log.d(TAG, testName + " Unduck (volume should increase)");
             volumeShaper.apply(VolumeShaper.Operation.REVERSE);
-            Thread.sleep(RAMP_TIME_MS * 2);
+            waitForVolume(volumeShaper, 1.f, RAMP_TIME_MS * 2);
 
             // Comment out for headset plug/unplug test
             // Log.d(TAG, testName + " headset check"); Thread.sleep(10000 /* millis */);
@@ -1563,7 +1556,7 @@ public class VolumeShaperTest {
 
         Log.d(TAG, testName + " Ramp from start (volume should increase)");
         volumeShaper.apply(VolumeShaper.Operation.PLAY);
-        Thread.sleep(RAMP_TIME_MS * 2);
+        waitForVolume(volumeShaper, 1.f, RAMP_TIME_MS * 2);
 
         Log.d(TAG, testName + " Volume persists at maximum 1.f");
         assertEquals(testName + " volume should be 1.f",
@@ -1587,12 +1580,12 @@ public class VolumeShaperTest {
         // Begin playing
         Log.d(TAG, testName + " Play joined ramp (volume should increase)");
         volumeShaper.apply(VolumeShaper.Operation.PLAY);
-        Thread.sleep(RAMP_TIME_MS * 2);
+        waitForVolume(volumeShaper, 1.f, RAMP_TIME_MS * 2);
 
         // Reverse to get back to start of the joined curve.
         Log.d(TAG, testName + " Reverse joined ramp (volume should decrease)");
         volumeShaper.apply(VolumeShaper.Operation.REVERSE);
-        Thread.sleep(RAMP_TIME_MS * 2);
+        waitForVolume(volumeShaper, volume2, RAMP_TIME_MS * 2, JOIN_VOLUME_TOLERANCE);
 
         // At this time, we are back to the join point.
         // We check now that the scaling for the join is permanent.
@@ -1709,5 +1702,48 @@ public class VolumeShaperTest {
 
     private static boolean isWatch() {
         return getContext().getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH);
+    }
+
+    private static void waitForVolume(
+            VolumeShaper shaper, float expectedVolume, long timeoutMs)
+            throws Exception {
+        waitForVolume(shaper, expectedVolume, timeoutMs, VOLUME_TOLERANCE, null);
+    }
+
+    private static void waitForVolume(
+            VolumeShaper shaper, float expectedVolume, long timeoutMs,
+            String testName) throws Exception {
+        waitForVolume(shaper, expectedVolume, timeoutMs, VOLUME_TOLERANCE,
+                testName);
+    }
+
+    private static void waitForVolume(
+            VolumeShaper shaper, float expectedVolume, long timeoutMs,
+            float tolerance) throws Exception {
+        waitForVolume(shaper, expectedVolume, timeoutMs, tolerance, null);
+    }
+
+    private static void waitForVolume(
+            VolumeShaper shaper, float expectedVolume, long timeoutMs,
+            float tolerance, String testName) throws Exception {
+        final long pollIntervalMs = 10;
+        final long startTimeMs = System.currentTimeMillis();
+        do {
+            final float currentVolume = shaper.getVolume();
+            if (Math.abs(currentVolume - expectedVolume) <= tolerance) {
+                final long elapsedMs = System.currentTimeMillis() - startTimeMs;
+                Log.d(TAG, "waitForVolume took " + elapsedMs + " ms");
+                return;
+            }
+            if (System.currentTimeMillis() - startTimeMs >= timeoutMs) {
+                final String prefix = (testName != null && !testName.isEmpty())
+                        ? testName + ": " : "";
+                fail(prefix + "Timeout waiting for volume to reach "
+                        + expectedVolume + " (current volume: " + currentVolume
+                        + ", tolerance: " + tolerance
+                        + ", timeoutMs: " + timeoutMs + ")");
+            }
+            SystemClock.sleep(pollIntervalMs);
+        } while (true);
     }
 }

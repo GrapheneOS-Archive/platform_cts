@@ -83,7 +83,7 @@ public final class FeatureUtil {
      * Checks whether the device supports third party accessibility service
      */
     public static boolean isThirdPartyAccessibilityServiceSupported(Context context) {
-        return !isWatchOrAutomotive(context);
+        return !isWatchOrAutomotive(context) && !isXrHeadset(context);
     }
 
     /**
@@ -230,5 +230,11 @@ public final class FeatureUtil {
     public static boolean supportCameraFeature(Context context) {
         PackageManager pm = context.getPackageManager();
         return pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);
+    }
+
+    /** Checks whether the device is XR headset. */
+    public static boolean isXrHeadset(Context context) {
+        PackageManager pm = context.getPackageManager();
+        return pm.hasSystemFeature(PackageManager.FEATURE_XR_API_SPATIAL);
     }
 }

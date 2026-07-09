@@ -314,7 +314,6 @@ public class BuildTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.os.Flags.FLAG_STRONGBOX_PROPERTIES_API)
     public void testStrongboxConstants() {
         boolean supportsStrongbox =
                 getApplicationContext()

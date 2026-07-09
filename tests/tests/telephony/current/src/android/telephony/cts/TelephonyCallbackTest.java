@@ -1991,7 +1991,7 @@ public class TelephonyCallbackTest {
         assertFalse(mOnSatelliteEntitlementStatusUpdatedCalled);
 
         mSatelliteEntitlementStatusListener = new SatelliteEntitlementStatusListener();
-        registerTelephonyCallback(mSatelliteEntitlementStatusListener);
+        registerTelephonyCallbackWithPermission(mSatelliteEntitlementStatusListener);
 
         synchronized (mLock) {
             while (!mOnSatelliteEntitlementStatusUpdatedCalled) {

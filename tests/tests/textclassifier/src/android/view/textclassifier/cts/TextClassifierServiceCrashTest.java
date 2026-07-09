@@ -85,7 +85,7 @@ public final class TextClassifierServiceCrashTest {
 
     // Cache original values for perfect state-safe restoration in tearDown.
     private String mOriginalCooldownVal;
-    private String mOriginalShowErrorDialogs;
+    private String mOriginalHideErrorDialogs;
 
     @Before
     public void setUp() throws Exception {
@@ -93,8 +93,8 @@ public final class TextClassifierServiceCrashTest {
         mOriginalCooldownVal =
                 runShellCommand("cmd device_config get textclassifier " + COOLDOWN_DURATION_KEY)
                         .trim();
-        mOriginalShowErrorDialogs =
-                runShellCommand("settings get global show_error_dialogs").trim();
+        mOriginalHideErrorDialogs =
+                runShellCommand("settings get global hide_error_dialogs").trim();
 
         // Temporarily override cooldown to 10 seconds
         runShellCommand(
@@ -104,12 +104,7 @@ public final class TextClassifierServiceCrashTest {
                         + COOLDOWN_DURATION_VAL);
 
         // Temporarily disable error dialogs to prevent crashed service from hanging
-        runShellCommand("settings put global show_error_dialogs 0");
-
-        // Dynamically toggle services:
-        // Disable CtsTextClassifierService, Enable CtsCrashTextClassifierService
-        setServiceComponentEnabled(CtsTextClassifierService.class, false);
-        setServiceComponentEnabled(CtsCrashTextClassifierService.class, true);
+        runShellCommand("settings put global hide_error_dialogs 1");
     }
 
     @After
@@ -127,18 +122,14 @@ public final class TextClassifierServiceCrashTest {
                             + mOriginalCooldownVal);
         }
 
-        // State-safe restoration: restore show_error_dialogs
-        if (mOriginalShowErrorDialogs == null
-                || "null".equals(mOriginalShowErrorDialogs)
-                || mOriginalShowErrorDialogs.isEmpty()) {
-            runShellCommand("settings delete global show_error_dialogs");
+        // State-safe restoration: restore hide_error_dialogs
+        if (mOriginalHideErrorDialogs == null
+                || "null".equals(mOriginalHideErrorDialogs)
+                || mOriginalHideErrorDialogs.isEmpty()) {
+            runShellCommand("settings delete global hide_error_dialogs");
         } else {
-            runShellCommand("settings put global show_error_dialogs " + mOriginalShowErrorDialogs);
+            runShellCommand("settings put global hide_error_dialogs " + mOriginalHideErrorDialogs);
         }
-
-        // Dynamically toggle services back to default
-        setServiceComponentEnabled(CtsTextClassifierService.class, true);
-        setServiceComponentEnabled(CtsCrashTextClassifierService.class, false);
     }
 
     // --- E2E Crash Backoff Tests ---
@@ -407,15 +398,5 @@ public final class TextClassifierServiceCrashTest {
                 didRequestSucceed(result));
     }
 
-    /** Helper to dynamically enable/disable a service component in our package. */
-    private void setServiceComponentEnabled(Class<?> serviceClass, boolean enabled) {
-        Context context = InstrumentationRegistry.getTargetContext();
-        ComponentName componentName = new ComponentName(context, serviceClass.getName());
-        int state =
-                enabled
-                        ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                        : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-        context.getPackageManager()
-                .setComponentEnabledSetting(componentName, state, PackageManager.DONT_KILL_APP);
-    }
+
 }

@@ -17,11 +17,11 @@
 package android.nativeservice.test;
 
 import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.nativeservice.simple.ISimpleNativeService;
 import android.os.IBinder;
@@ -30,7 +30,7 @@ import android.os.RemoteException;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import androidx.test.platform.app.InstrumentationRegistry;
+
 import androidx.test.rule.ServiceTestRule;
 
 import org.junit.After;
@@ -45,7 +45,6 @@ import org.junit.runners.Parameterized.Parameters;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Scanner;
@@ -54,7 +53,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 @RequiresFlagsEnabled({
     com.android.server.am.Flags.FLAG_ENABLE_ACTIVITY_MANAGER_STRUCTURED_SERVICE,
@@ -64,7 +62,8 @@ import java.util.concurrent.TimeoutException;
 public class NativeNdkAllowlistTest {
     static final long TIMEOUT_MS = 10000;
     static final String TARGET_PACKAGE = "android.nativeservice.allowlist.cts";
-    static final String SIMPLE_NATIVE_SERVICE_CLASS_NAME = "android.nativeservice.allowlist.cts.SimpleNativeService";
+    static final String SIMPLE_NATIVE_SERVICE_CLASS_NAME =
+            "android.nativeservice.allowlist.cts.SimpleNativeService";
 
     private ISimpleNativeService mService;
     private ExecutorService mPipeExecutor;

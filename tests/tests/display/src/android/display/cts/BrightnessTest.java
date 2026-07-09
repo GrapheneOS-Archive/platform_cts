@@ -109,7 +109,15 @@ public class BrightnessTest extends TestBase {
 
     @After
     public void tearDown() {
-        if (mDisplayManager != null) mDisplayManager.setAppRequestEnabledForTesting(false);
+        if (mDisplayManager != null) {
+            mDisplayManager.setAppRequestEnabledForTesting(false);
+        }
+        // allow DPC handler to process all events and restore brightness configuration state
+        try {
+            Thread.sleep(200);
+        } catch (InterruptedException ignored) {
+            // noop
+        }
     }
 
     @Test
@@ -449,7 +457,7 @@ public class BrightnessTest extends TestBase {
             float actualBrightness =
                     mDisplayManager.getBrightness(
                             Display.DEFAULT_DISPLAY, DisplayManager.BRIGHTNESS_UNIT_PERCENTAGE);
-            assertEquals(actualBrightness, brightness, /* delta= */ BRIGHTNESS_PERCENTAGE_DELTA);
+            assertEquals(brightness, actualBrightness, /* delta= */ BRIGHTNESS_PERCENTAGE_DELTA);
         }
     }
 
@@ -469,6 +477,12 @@ public class BrightnessTest extends TestBase {
                     mDisplayManager.getBrightness(
                             Display.DEFAULT_DISPLAY, DisplayManager.BRIGHTNESS_UNIT_RAW);
             assertEquals(expectedBrightness, actualBrightness, /* delta= */ BRIGHTNESS_DELTA);
+
+            if (shouldCheckIntBrightness()) {
+                int actualBrightnessInt = getSettingsCurrentBrightness();
+                int expectedBrightnessInt = brightnessFloatToInt(expectedBrightness);
+                assertEquals(expectedBrightnessInt, actualBrightnessInt);
+            }
         }
     }
 
@@ -500,48 +514,51 @@ public class BrightnessTest extends TestBase {
 
     @Test
     public void testBrightnessChangeListener_unitPercentage() throws Exception {
+        float brightness = 33.7f;
+        CountDownLatch signal = new CountDownLatch(1);
+        DisplayManager.DisplayListener listener =
+                new DisplayManager.DisplayListener() {
+                    @Override
+                    public void onDisplayAdded(int displayId) {}
+
+                    @Override
+                    public void onDisplayRemoved(int displayId) {}
+
+                    @Override
+                    public void onDisplayChanged(int displayId) {
+                        float newBrightness =
+                                mDisplayManager.getBrightness(
+                                        Display.DEFAULT_DISPLAY,
+                                        DisplayManager.BRIGHTNESS_UNIT_PERCENTAGE);
+                        if (Math.abs(newBrightness - brightness) < BRIGHTNESS_PERCENTAGE_DELTA) {
+                            signal.countDown();
+                        }
+                    }
+                };
         try (var brtCloseable = new BrightnessCloseable()) {
-            float brightness = 33.7f;
-            CountDownLatch signal = new CountDownLatch(1);
+
             mDisplayManager.registerDisplayListener(
                     mContext.getMainExecutor(),
                     DisplayManager.EVENT_TYPE_DISPLAY_BRIGHTNESS,
-                    new DisplayManager.DisplayListener() {
-                        @Override
-                        public void onDisplayAdded(int displayId) {}
-
-                        @Override
-                        public void onDisplayRemoved(int displayId) {}
-
-                        @Override
-                        public void onDisplayChanged(int displayId) {
-                            float newBrightness =
-                                    mDisplayManager.getBrightness(
-                                            Display.DEFAULT_DISPLAY,
-                                            DisplayManager.BRIGHTNESS_UNIT_PERCENTAGE);
-                            if (Math.abs(newBrightness - brightness)
-                                    < BRIGHTNESS_PERCENTAGE_DELTA) {
-                                signal.countDown();
-                            }
-                        }
-                    });
+                    listener);
 
             mDisplayManager.setBrightness(
                     Display.DEFAULT_DISPLAY, brightness, DisplayManager.BRIGHTNESS_UNIT_PERCENTAGE);
 
             assertTrue(signal.await(5, TimeUnit.SECONDS));
+        } finally {
+            mDisplayManager.unregisterDisplayListener(listener);
         }
     }
 
     @Test
     @RequiresFlagsEnabled(FLAG_LAYOUT_PARAMS_BRIGHTNESS_UNIT)
     public void testBrightnessChangeListener_unitRaw() throws Exception {
+        DisplayManager.DisplayListener listener = null;
         try (var brtCloseable = new BrightnessCloseable()) {
             float brightness = brtCloseable.getMiddleBrightness();
             CountDownLatch signal = new CountDownLatch(1);
-            mDisplayManager.registerDisplayListener(
-                    mContext.getMainExecutor(),
-                    DisplayManager.EVENT_TYPE_DISPLAY_BRIGHTNESS,
+            listener =
                     new DisplayManager.DisplayListener() {
                         @Override
                         public void onDisplayAdded(int displayId) {}
@@ -559,12 +576,20 @@ public class BrightnessTest extends TestBase {
                                 signal.countDown();
                             }
                         }
-                    });
+                    };
+            mDisplayManager.registerDisplayListener(
+                    mContext.getMainExecutor(),
+                    DisplayManager.EVENT_TYPE_DISPLAY_BRIGHTNESS,
+                    listener);
 
             mDisplayManager.setBrightness(
                     Display.DEFAULT_DISPLAY, brightness, DisplayManager.BRIGHTNESS_UNIT_RAW);
 
-            assertTrue(signal.await(5, TimeUnit.SECONDS));
+            assertTrue("Expected brightness=" + brightness, signal.await(5, TimeUnit.SECONDS));
+        } finally {
+            if (listener != null) {
+                mDisplayManager.unregisterDisplayListener(listener);
+            }
         }
     }
 
@@ -633,7 +658,23 @@ public class BrightnessTest extends TestBase {
     }
 
     private int getSystemSetting(String setting) {
-        return Integer.parseInt(runShellCommand("settings get system " + setting));
+        return Integer.parseInt(getSetting("system", setting));
+    }
+
+    private String getSecureSetting(String setting) {
+        return getSetting("secure", setting);
+    }
+
+    private void putSecureSetting(String setting, String value) {
+        putSetting("secure", setting, value);
+    }
+
+    private String getSetting(String namespace, String setting) {
+        return runShellCommand("settings get " + namespace + " " + setting);
+    }
+
+    private void putSetting(String namespace, String setting, String value) {
+        runShellCommand("settings put " + namespace + " " + setting + " " + value);
     }
 
     /** Converts between the int brightness system and the float brightness system. */
@@ -642,18 +683,40 @@ public class BrightnessTest extends TestBase {
         return (float) (brightnessInt - 1) / 254f;
     }
 
-    private float getCurrentBrightness() {
-        // New devices need to support the [1, 255] range
+    private static int brightnessFloatToInt(float brightnessFloat) {
+        if (brightnessFloat == -1.0f) {
+            return 0;
+        } else if (Float.isNaN(brightnessFloat)) {
+            return -1;
+        } else {
+            return Math.round(1 + brightnessFloat * 254);
+        }
+    }
+
+    private boolean shouldCheckIntBrightness() {
         String vendorFirstApiLevel = SystemProperties.get("ro.vendor.first_api_level");
         String productFirstApiLevel = SystemProperties.get("ro.product.first_api_level");
-        if ((!vendorFirstApiLevel.isEmpty()
+        return ((!vendorFirstApiLevel.isEmpty()
                         && Integer.parseInt(vendorFirstApiLevel) >= Build.VERSION_CODES.BAKLAVA)
                 || (!productFirstApiLevel.isEmpty()
-                        && Integer.parseInt(productFirstApiLevel) >= Build.VERSION_CODES.BAKLAVA)) {
-            return brightnessIntToFloat(getSystemSetting(Settings.System.SCREEN_BRIGHTNESS));
-        } else {
-            return Float.parseFloat(runShellCommand("cmd display get-brightness 0"));
+                        && Integer.parseInt(productFirstApiLevel) >= Build.VERSION_CODES.BAKLAVA));
+    }
+
+    private int getSettingsCurrentBrightness() {
+        return getSystemSetting(Settings.System.SCREEN_BRIGHTNESS);
+    }
+
+    private float getApiCurrentBrightness() throws InterruptedException {
+        float stableBrightness = Float.parseFloat(runShellCommand("cmd display get-brightness 0"));
+        for (int i = 0; i < 20; i++) {
+            float brightness = stableBrightness;
+            Thread.sleep(50);
+            stableBrightness = Float.parseFloat(runShellCommand("cmd display get-brightness 0"));
+            if (Math.abs(stableBrightness - brightness) < BRIGHTNESS_DELTA) {
+                break;
+            }
         }
+        return stableBrightness;
     }
 
     private boolean shouldExpectSliderEvents(int autoBrightnessMode) {
@@ -714,6 +777,7 @@ public class BrightnessTest extends TestBase {
         private int mPrevBrightnessMode;
         private int mCurrBrightnessMode;
         private BrightnessConfiguration mPrevConfig;
+        private String mPrevWhiteBalanceSetting;
         private float mMaxBrightness;
         private float mMinBrightness;
         private PermissionCloseable mConfigureBrightnessPermission;
@@ -740,7 +804,15 @@ public class BrightnessTest extends TestBase {
                         TestApis.permissions().withPermission(Manifest.permission.WRITE_SETTINGS);
                 addCleanup(mWriteSettingsPermission::close);
 
-                mCurrBrightness = mPrevBrightness = getCurrentBrightness();
+                mPrevWhiteBalanceSetting = getSecureSetting("display_white_balance_enabled");
+                putSecureSetting("display_white_balance_enabled", "0");
+                addCleanup(
+                        () ->
+                                putSecureSetting(
+                                        "display_white_balance_enabled", mPrevWhiteBalanceSetting));
+
+                mCurrBrightness = mPrevBrightness = getApiCurrentBrightness();
+
                 addCleanup(() -> changeBrightness(mPrevBrightness));
 
                 mCurrBrightnessMode =
@@ -751,12 +823,18 @@ public class BrightnessTest extends TestBase {
                 mPrevConfig = mDisplayManager.getBrightnessConfiguration();
                 addCleanup(() -> mDisplayManager.setBrightnessConfiguration(mPrevConfig));
 
+                // allow DPC handler to process all events and apply settings
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException ignored) {
+                    // noop
+                }
                 // Enforce min brightness to get the system absolute min brightness
                 changeBrightness(0f);
-                mMinBrightness = getCurrentBrightness();
+                mMinBrightness = getApiCurrentBrightness();
                 // Enforce max brightness to get the system absolute max brightness
                 changeBrightness(1.0f);
-                mMaxBrightness = getCurrentBrightness();
+                mMaxBrightness = getApiCurrentBrightness();
                 recordSliderEvents();
             } catch (Throwable e) {
                 close();
@@ -845,6 +923,4 @@ public class BrightnessTest extends TestBase {
             revokePermission(mPermission);
         }
     }
-
-
 }

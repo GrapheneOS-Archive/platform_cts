@@ -787,4 +787,39 @@ class AllowlistManagerTest {
         assertThat(map1.hashCode()).isEqualTo(map2.hashCode())
         assertThat(map1).isNotEqualTo(map3)
     }
+
+    @ApiTest(
+        apis = [
+            "android.os.allowlist.AllowlistManager#RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA",
+            "android.os.allowlist."
+            + "AllowlistManager#RESPONSE_KEY_ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_COMPUTER_CONTROL_TYPE_DEVELOPMENT",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_COMPUTER_CONTROL_TYPE_PREINSTALLED",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_COMPUTER_CONTROL_TYPE_DOWNLOADED"
+        ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testEntryLevelMetadataKeys_constants() {
+        // These metadata keys should always remain for backward compatibility.
+        assertThat(AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA)
+            .isEqualTo("android.allowlist.response.key.ALLOWED_PACKAGES_WITH_METADATA")
+        assertThat(AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP)
+            .isEqualTo("android.allowlist.response.key.ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP")
+
+        // TODO(b/532270673): add additional metadata keys to this test.
+        assertThat(AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED)
+            .isEqualTo("android.allowlist.metadata.key.APP_FUNCTION_TYPE_PREINSTALLED")
+        assertThat(AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED)
+            .isEqualTo("android.allowlist.metadata.key.APP_FUNCTION_TYPE_DOWNLOADED")
+
+        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_TYPE_DEVELOPMENT)
+            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_DEVELOPMENT")
+        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_TYPE_PREINSTALLED)
+            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_PREINSTALLED")
+        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_TYPE_DOWNLOADED)
+            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_DOWNLOADED")
+    }
 }

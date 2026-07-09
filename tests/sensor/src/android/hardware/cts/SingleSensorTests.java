@@ -771,12 +771,15 @@ public class SingleSensorTests extends SensorTestCase {
 
     private void runSensorTest(int sensorType, int rateUs,
             boolean isAutomotiveSpecificTest) throws Throwable {
-        SensorCtsHelper.sleep(3, TimeUnit.SECONDS);
         SensorManager sensorManager =
                 (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
         if (sensorManager == null) {
             throw new IllegalStateException("SensorService is not present in the system.");
         }
+        if (sensorManager.getSensorList(sensorType).isEmpty()) {
+            throw new android.hardware.cts.helpers.SensorNotSupportedException(sensorType);
+        }
+        SensorCtsHelper.sleep(3, TimeUnit.SECONDS);
 
         for (Sensor sensor : sensorManager.getSensorList(sensorType)) {
             TestSensorEnvironment environment =

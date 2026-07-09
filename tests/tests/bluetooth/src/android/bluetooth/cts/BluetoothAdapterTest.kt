@@ -20,6 +20,7 @@ import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.Manifest.permission.BLUETOOTH_SCAN
 import android.Manifest.permission.LOCAL_MAC_ADDRESS
+import android.bluetooth.AdapterSuspendCallback
 import android.bluetooth.BluetoothActivityEnergyInfo
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothAdapter.BT_SNOOP_LOG_MODE_DISABLED
@@ -810,7 +811,6 @@ class BluetoothAdapterTest {
             .onReceive(any(), MockitoHamcrest.argThat(AllOf.allOf(matchers.toList())))
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_GATT_OFFLOAD_API)
     @Test
     fun getSupportedGattOffloadCapabilities() {
         assumeTrue(context.hasBluetooth())
@@ -824,6 +824,89 @@ class BluetoothAdapterTest {
             assertThat(adapter.supportedGattOffloadCapabilities!!.isServerOffloadSupported)
                 .isAnyOf(true, false)
         }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_POWERED_OFF_FINDING_CALLBACKS)
+    @Test
+    fun isAdapterSuspendSupported() {
+        assumeTrue(context.hasBluetooth())
+
+        assertFailsWith<SecurityException> { adapter.isAdapterSuspendSupported }
+
+        Permissions.with(BLUETOOTH_PRIVILEGED).use {
+            assertThat(adapter.isAdapterSuspendSupported).isAnyOf(true, false)
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_POWERED_OFF_FINDING_CALLBACKS)
+    @Test
+    fun registerForAdapterSuspendCallbacks() {
+        assumeTrue(context.hasBluetooth())
+
+        val callback = object : AdapterSuspendCallback {
+            override fun onSuspended() {}
+            override fun onResumed() {}
+        }
+
+        assertFailsWith<SecurityException> {
+            adapter.registerForAdapterSuspendCallbacks(context.mainExecutor, callback)
+        }
+
+        Permissions.with(BLUETOOTH_PRIVILEGED).use {
+            if (adapter.isAdapterSuspendSupported) {
+                assertThat(
+                    adapter.registerForAdapterSuspendCallbacks(context.mainExecutor, callback)
+                ).isTrue()
+                // Re-registering the same callback should return false
+                assertThat(
+                    adapter.registerForAdapterSuspendCallbacks(context.mainExecutor, callback)
+                ).isFalse()
+                // Unregister should return true
+                assertThat(adapter.unregisterForAdapterSuspendCallbacks(callback)).isTrue()
+            } else {
+                assertFailsWith<UnsupportedOperationException> {
+                    adapter.registerForAdapterSuspendCallbacks(context.mainExecutor, callback)
+                }
+            }
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_POWERED_OFF_FINDING_CALLBACKS)
+    @Test
+    fun unregisterForAdapterSuspendCallbacks() {
+        assumeTrue(context.hasBluetooth())
+
+        val callback = object : AdapterSuspendCallback {
+            override fun onSuspended() {}
+            override fun onResumed() {}
+        }
+
+        assertFailsWith<SecurityException> {
+            adapter.unregisterForAdapterSuspendCallbacks(callback)
+        }
+
+        Permissions.with(BLUETOOTH_PRIVILEGED).use {
+            if (adapter.isAdapterSuspendSupported) {
+                // Not registered, should return false
+                assertThat(adapter.unregisterForAdapterSuspendCallbacks(callback)).isFalse()
+            } else {
+                assertFailsWith<UnsupportedOperationException> {
+                    adapter.unregisterForAdapterSuspendCallbacks(callback)
+                }
+            }
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_POWERED_OFF_FINDING_CALLBACKS)
+    @Test
+    // CTS doesn't run with a compatible remote device.
+    // In order to trigger the callbacks, there is no alternative to a direct call on mock
+    @Suppress("DirectInvocationOnMock")
+    fun adapterSuspendCallbackCoverage() {
+        val mockCallback = mock<AdapterSuspendCallback>()
+
+        mockCallback.onSuspended()
+        mockCallback.onResumed()
     }
 
     companion object {

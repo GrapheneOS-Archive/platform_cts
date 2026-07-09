@@ -31,6 +31,7 @@ import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.with
 import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.withMotionAction;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static junit.framework.Assert.assertTrue;
 import static junit.framework.Assert.fail;
@@ -623,6 +624,40 @@ public abstract class WindowUntrustedTouchTestBase {
             view = new View(this);
             view.setBackgroundColor(ACTIVITY_COLOR);
             setContentView(view);
+        }
+    }
+
+    void assertTouchCanPassThrough() {
+        mTouchHelper.tapOnViewCenter(mContainer);
+        mInstrumentation.waitForIdleSync();
+        shortDelay();
+        mTouchHelper.tapOnViewCenter(mContainer);
+        mInstrumentation.waitForIdleSync();
+        shortDelay();
+        mTouchHelper.tapOnViewCenter(mContainer);
+        mInstrumentation.waitForIdleSync();
+        assertTouchReceived();
+        assertTouchReceived();
+        assertTouchReceived();
+    }
+
+    void assertTouchCanNotPassThrough() {
+        mTouchHelper.tapOnViewCenter(mContainer);
+        mInstrumentation.waitForIdleSync();
+        shortDelay();
+        mTouchHelper.tapOnViewCenter(mContainer);
+        mInstrumentation.waitForIdleSync();
+        shortDelay();
+        mTouchHelper.tapOnViewCenter(mContainer);
+        mInstrumentation.waitForIdleSync();
+        assertTouchNotReceived();
+    }
+
+    private static void shortDelay() {
+        try {
+            Thread.sleep(200);
+        } catch (InterruptedException e) {
+            throw new AssertionError(e);
         }
     }
 }

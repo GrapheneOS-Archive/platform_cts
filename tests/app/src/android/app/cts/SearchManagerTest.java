@@ -24,6 +24,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.Instrumentation;
 import android.app.SearchManager;
@@ -44,6 +45,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.CTSResult;
 
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -63,6 +65,11 @@ public class SearchManagerTest implements CTSResult {
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Before
+    public void setUp() {
+        assumeTrue("SearchManager is not available", mSearchManager != null);
+    }
 
     @Override
     public void setResult(int resultCode) {
@@ -213,9 +220,6 @@ public class SearchManagerTest implements CTSResult {
     private boolean hasGlobalSearchActivity() {
         UiModeManager uiModeManager = mContext.getSystemService(UiModeManager.class);
         if (uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) {
-            return false;
-        }
-        if (mSearchManager == null) {
             return false;
         }
         try {

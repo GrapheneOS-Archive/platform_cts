@@ -9044,6 +9044,9 @@ public class TextViewTest {
 
     @Test
     public void testSmartSelection_resetSelection() throws Throwable {
+        if (isWatch()) {
+            return;
+        }
         mTextView = findTextView(R.id.textview_text);
         String text = "The president-elect, Filip, is coming to town tomorrow.";
         int startIndex = text.indexOf("president");

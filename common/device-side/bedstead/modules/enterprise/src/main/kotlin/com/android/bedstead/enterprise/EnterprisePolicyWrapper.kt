@@ -52,7 +52,7 @@ class EnterprisePolicyWrapper(
         return dpc.any { isFlagSet(it, appliedByFlag) && !isFlagSet(it, otherFlags) }
     }
 
-    fun hasDpcWithFlag(matchingFlag: Int): Boolean {
+    private fun hasDpcWithFlag(matchingFlag: Int): Boolean {
         return dpc.any { isFlagSet(it, matchingFlag) }
     }
 
@@ -62,6 +62,10 @@ class EnterprisePolicyWrapper(
 
     fun allAppliedPermissions(): Array<String> {
         return permissions.flatMap { it.appliedWith.toList() }.toTypedArray()
+    }
+
+    fun canBeDelegated(appliedByFlag: Int): Boolean {
+        return hasDpcWithFlag(appliedByFlag or EnterprisePolicy.CAN_BE_DELEGATED)
     }
 
     private fun validate() {

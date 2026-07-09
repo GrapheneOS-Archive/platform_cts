@@ -16,10 +16,9 @@
 
 package android.devicepolicy.cts;
 
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION;
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE;
-import static android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+import static android.app.admin.policy.DeviceConnectivityManagement.Wifi.WIFI_NETWORK_SELECTION;
+import static android.app.admin.policy.DeviceConnectivityManagement.Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY;
+import static android.app.admin.policy.DeviceConnectivityManagement.Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 
@@ -115,9 +114,7 @@ public final class WifiNetworkSelectionTest {
         }
         try {
             mDevicePolicyManager.setPolicy_integer(
-                    WIFI_NETWORK_SELECTION,
-                    DevicePolicyManager.POLICY_SCOPE_DEVICE,
-                    null);
+                    WIFI_NETWORK_SELECTION, DevicePolicyManager.POLICY_SCOPE_DEVICE, null);
         } catch (Exception e) {
             // Ignore cleanup failures
         }
@@ -176,8 +173,7 @@ public final class WifiNetworkSelectionTest {
         mDevicePolicyManager.setPolicy_integer(
                 WIFI_NETWORK_SELECTION, DevicePolicyManager.POLICY_SCOPE_DEVICE, policy);
 
-        NetworkRequest request =
-                buildWifiNetworkRequest("UnmanagedWifiNetSpecifier");
+        NetworkRequest request = buildWifiNetworkRequest("UnmanagedWifiNetSpecifier");
 
         BlockingNetworkCallback callback = new BlockingNetworkCallback();
 

@@ -195,7 +195,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
         logd(TAG, "setUp()");
         if (!shouldTestSatelliteWithMockService()) return;
         setUpAutoConnectTestEnvironment(
-                SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, PHONE_NUMBER_0, true);
+                SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, "", true);
         setUpSatelliteAccessAllowedAtDefaultTestLocation();
         clearAllEventsInMockServiceManagers();
     }
@@ -212,6 +212,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     protected void resetSatelliteTechnology() throws Exception {
         logd(TAG, "resetSatelliteTechnology()");
         sMockModemManager.setSatelliteTechnology(SLOT_ID_0, SatelliteTechnology.SAT_TECH_NONE);
+        sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, false);
         NtnStateCallback ntnCallbackFalse = new NtnStateCallback(false, SatelliteManager.NT_RADIO_TECHNOLOGY_UNKNOWN);
         sTelephonyManager.registerTelephonyCallback(getContext().getMainExecutor(), ntnCallbackFalse);
         try {
@@ -399,6 +400,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     public void testNotifyEntitlementStatusChanged() throws Exception {
         logd(TAG, "testNotifyEntitlementStatusChanged");
         if (!shouldTestSatelliteWithMockService()) return;
+        int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+        requestSatelliteEnabled(subId, true);
         testNotifyEntitlementStatusChanged(SLOT_ID_0);
     }
 
@@ -432,6 +435,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             logd(TAG, "testOnSatelliteEntitlementStatusUpdated: Setup state to Disabled first");
             grantSatellitePermission();
             requestAttachEnabledForCarrier(subId, true);
+            requestSatelliteEnabled(subId, true);
 
             // Prepare 'Disabled' state
             prepareValidDisabledEntitlementStatus();
@@ -1813,8 +1817,11 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
                                 .isEqualTo("SatelliteController");
                 Poll.forValue(
                                 "testCarrierRoamingNtnModeEmergencyOnly: Notification posting",
-                                satelliteNotificationQuery::poll)
+                                () ->
+                                        satelliteNotificationQuery.poll(
+                                                java.time.Duration.ofSeconds(2)))
                         .toBeNull()
+                        .timeout(java.time.Duration.ofSeconds(10))
                         .await();
 
                 // Case 2: Register for Full Service on Satellite

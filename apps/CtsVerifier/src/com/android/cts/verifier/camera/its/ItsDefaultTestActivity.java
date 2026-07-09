@@ -62,6 +62,7 @@ public class ItsDefaultTestActivity extends ItsTestActivity {
                 "scene1_2",
                 "scene1_3",
                 "scene2_a",
+                "scene3",
                 "scene4",
                 "scene_tele/scene6_tele",
                 "scene_tele/scene7_tele");

@@ -16,10 +16,10 @@
 
 package android.devicepolicy.cts
 
-import android.app.admin.PolicyIdentifier.USER_CONFIGURED_VPN
-import android.app.admin.PolicyIdentifier.USER_CONFIGURED_VPN_ALLOWED
-import android.app.admin.PolicyIdentifier.USER_CONFIGURED_VPN_DISALLOWED
 import android.app.admin.flags.Flags
+import android.app.admin.policy.DeviceConnectivityManagement.Vpn.USER_CONFIGURED_VPN
+import android.app.admin.policy.DeviceConnectivityManagement.Vpn.USER_CONFIGURED_VPN_ALLOWED
+import android.app.admin.policy.DeviceConnectivityManagement.Vpn.USER_CONFIGURED_VPN_DISALLOWED
 import android.os.UserManager
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
