@@ -400,6 +400,8 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     public void testNotifyEntitlementStatusChanged() throws Exception {
         logd(TAG, "testNotifyEntitlementStatusChanged");
         if (!shouldTestSatelliteWithMockService()) return;
+        int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
+        requestSatelliteEnabled(subId, true);
         testNotifyEntitlementStatusChanged(SLOT_ID_0);
     }
 
@@ -433,6 +435,7 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             logd(TAG, "testOnSatelliteEntitlementStatusUpdated: Setup state to Disabled first");
             grantSatellitePermission();
             requestAttachEnabledForCarrier(subId, true);
+            requestSatelliteEnabled(subId, true);
 
             // Prepare 'Disabled' state
             prepareValidDisabledEntitlementStatus();
