@@ -201,14 +201,15 @@ public class ActionModeTest {
                 () -> {
                     mode[0] = mActivity.startActionMode(callback, ActionMode.TYPE_FLOATING);
                     mode[0].setTextSelection(
-                            "testuser@example.com", 0, 20, LocaleList.getDefault());
+                            "https://www.android.com", 0, 23, LocaleList.getDefault());
                     mode[0].invalidate();
                 });
         mInstrumentation.waitForIdleSync();
 
         UiDevice device = UiDevice.getInstance(mInstrumentation);
         UiObject2 mockActionItem =
-                device.wait(Until.findObject(By.text(Pattern.compile("(?i)Email"))), 5000);
+                device.wait(
+                        Until.findObject(By.text(Pattern.compile("(?i)(Browse|Open).*"))), 5000);
         assertNotNull(mockActionItem);
 
         mActivityRule.runOnUiThread(() -> mode[0].finish());
@@ -228,14 +229,15 @@ public class ActionModeTest {
                 () -> {
                     mode[0] = mActivity.startActionMode(callback, ActionMode.TYPE_FLOATING);
                     mode[0].setTextSelection(
-                            "testuser@example.com", 0, 20, LocaleList.getDefault());
+                            "https://www.android.com", 0, 23, LocaleList.getDefault());
                     mode[0].invalidate();
                 });
         mInstrumentation.waitForIdleSync();
 
         UiDevice device = UiDevice.getInstance(mInstrumentation);
         UiObject2 mockActionItem =
-                device.wait(Until.findObject(By.text(Pattern.compile("(?i)Email"))), 5000);
+                device.wait(
+                        Until.findObject(By.text(Pattern.compile("(?i)(Browse|Open).*"))), 5000);
         assertNotNull(mockActionItem);
 
         mActivityRule.runOnUiThread(
@@ -245,7 +247,7 @@ public class ActionModeTest {
         mInstrumentation.waitForIdleSync();
 
         // The item should disappear
-        assertTrue(device.wait(Until.gone(By.text(Pattern.compile("(?i)Email"))), 5000));
+        assertTrue(device.wait(Until.gone(By.text(Pattern.compile("(?i)(Browse|Open).*"))), 5000));
 
         mActivityRule.runOnUiThread(() -> mode[0].finish());
     }
