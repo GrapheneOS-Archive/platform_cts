@@ -27,7 +27,7 @@
 #include <system/window.h>
 
 // We need to include the internal header. We will configure Android.bp to allow this.
-#include <device3/deprecated/DeprecatedCamera3StreamSplitter.h>
+#include <device3/Camera3StreamSplitter.h>
 
 using namespace android;
 
@@ -269,7 +269,7 @@ int main() {
     PixelFormat kFormat = HAL_PIXEL_FORMAT_YCBCR_420_888;
     int64_t kDynamicRangeProfile = 0;
 
-    sp<DeprecatedCamera3StreamSplitter> splitter = sp<DeprecatedCamera3StreamSplitter>::make();
+    sp<Camera3StreamSplitter> splitter = sp<Camera3StreamSplitter>::make();
 
     // Set up output consumers:
     constexpr auto kSurfaceId1 = 1;
