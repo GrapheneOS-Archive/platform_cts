@@ -127,11 +127,12 @@ public class HostAtomTests extends DeviceTestCase implements IBuildReceiver {
         ConfigUtils.uploadConfigForPushedAtom(getDevice(), DeviceUtils.STATSD_ATOM_TEST_PKG,
                 atomTag);
 
+        int waitTime = 2000;
         // Trigger events in same order.
         DeviceUtils.turnScreenOn(getDevice());
-        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+        RunUtil.getDefault().sleep(waitTime);
         DeviceUtils.turnScreenOff(getDevice());
-        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+        RunUtil.getDefault().sleep(waitTime);
 
         // Sorted list of events in order in which they occurred.
         List<EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
@@ -140,7 +141,10 @@ public class HostAtomTests extends DeviceTestCase implements IBuildReceiver {
         // Restores AoD to initial state.
         setAodState(aodState);
         // Assert that the events happened in the expected order.
-        AtomTestUtils.assertStatesOccurredInOrder(stateSet, data, AtomTestUtils.WAIT_TIME_LONG,
+        AtomTestUtils.assertStatesOccurredInOrder(
+                stateSet,
+                data,
+                waitTime,
                 atom -> atom.getScreenStateChanged().getState().getNumber());
     }
 
