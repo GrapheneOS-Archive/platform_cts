@@ -42,6 +42,7 @@ import static android.service.notification.Adjustment.TYPE_NEWS;
 import static android.service.notification.NotificationListenerService.META_DATA_DEFAULT_AUTOBIND;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.hamcrest.CoreMatchers.hasItem;
 import static org.junit.Assert.assertEquals;
@@ -263,6 +264,8 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
     @Nullable
     private List<String> mPreviousDefaultBrowser;
 
+    @Nullable private List<String> mPreviousDefaultAssistant;
+
     @Before
     public void setUp() throws Exception {
         PermissionUtils.grantPermission(mContext.getPackageName(), POST_NOTIFICATIONS);
@@ -307,6 +310,9 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
         }
         if (mPreviousDefaultBrowser != null) {
             restoreDefaultBrowser();
+        }
+        if (mPreviousDefaultAssistant != null) {
+            restoreDefaultAssistant();
         }
 
         // Use test API to prevent PermissionManager from killing the test process when revoking
@@ -529,6 +535,50 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
         });
         assertTrue("Failed to restore default browser",
                 restored.get(TIMEOUT_MS, TimeUnit.MILLISECONDS));
+    }
+
+    private void setDefaultAssistant(String packageName) throws Exception {
+        UserHandle user = android.os.Process.myUserHandle();
+        mPreviousDefaultAssistant =
+                SystemUtil.callWithShellPermissionIdentity(
+                        () -> mRoleManager.getRoleHoldersAsUser(RoleManager.ROLE_ASSISTANT, user));
+        CompletableFuture<Boolean> set = new CompletableFuture<>();
+        SystemUtil.runWithShellPermissionIdentity(
+                () ->
+                        mRoleManager.addRoleHolderAsUser(
+                                RoleManager.ROLE_ASSISTANT,
+                                packageName,
+                                0,
+                                user,
+                                mContext.getMainExecutor(),
+                                set::complete));
+        assertWithMessage("Failed to set " + packageName + " as default assistant")
+                .that(set.get(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+                .isTrue();
+    }
+
+    private void restoreDefaultAssistant() throws Exception {
+        Preconditions.checkState(mPreviousDefaultAssistant != null);
+        UserHandle user = android.os.Process.myUserHandle();
+        Executor executor = mContext.getMainExecutor();
+        CompletableFuture<Boolean> restored = new CompletableFuture<>();
+        SystemUtil.runWithShellPermissionIdentity(
+                () -> {
+                    mRoleManager.clearRoleHoldersAsUser(
+                            RoleManager.ROLE_ASSISTANT, 0, user, executor, restored::complete);
+                    for (String packageName : mPreviousDefaultAssistant) {
+                        mRoleManager.addRoleHolderAsUser(
+                                RoleManager.ROLE_ASSISTANT,
+                                packageName,
+                                0,
+                                user,
+                                executor,
+                                restored::complete);
+                    }
+                });
+        assertWithMessage("Failed to restore default assistant")
+                .that(restored.get(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+                .isTrue();
     }
 
     /**
@@ -1497,6 +1547,85 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                 assertNotNull(outRanking.getImportanceExplanation());
             }
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_STATUS_BAR_AGENT_ICON)
+    public void testAgentTaskRankingFlag_defaultAssistant_keepsFlags() throws Exception {
+        assumeFalse(
+                "NotificationListeners do not support visible background users",
+                mUserHelper.isVisibleBackgroundUser());
+        mListener = mNotificationHelper.enableListener(STUB_PACKAGE_NAME);
+        assertNotNull(mListener);
+
+        setDefaultAssistant(mContext.getPackageName());
+
+        CountDownLatch postedLatch = mListener.setPostedCountDown(1);
+        final int notificationId = 1;
+        mNotificationManager.createNotificationChannel(
+                new NotificationChannel(mId, "name", NotificationManager.IMPORTANCE_DEFAULT));
+
+        Notification publicNotification =
+                new Notification.Builder(mContext, mId)
+                        .setSmallIcon(R.drawable.black)
+                        .setContentTitle("Agent Task Test")
+                        .setAgentInteractionFlags(
+                                Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_VISUAL_ALERTS
+                                        | Notification
+                                                .FLAG_AGENT_TASK_INTERACTION_HIDE_STATUS_BAR_ICON)
+                        .build();
+
+        mNotificationManager.notify(notificationId, publicNotification);
+        assertThat(postedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+
+        NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
+        Ranking outRanking = new Ranking();
+
+        StatusBarNotification sbn =
+                mNotificationHelper.findPostedNotification(
+                        null, notificationId, SEARCH_TYPE.POSTED);
+
+        rankingMap.getRanking(sbn.getKey(), outRanking);
+        assertThat(outRanking.getAgentInteractionFlags())
+                .isEqualTo(
+                        Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_VISUAL_ALERTS
+                                | Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_STATUS_BAR_ICON);
+    }
+
+    public void testAgentTaskRankingFlag_nonDefaultAssistant_flagsIgnored() throws Exception {
+        assumeFalse(
+                "NotificationListeners do not support visible background users",
+                mUserHelper.isVisibleBackgroundUser());
+        mListener = mNotificationHelper.enableListener(STUB_PACKAGE_NAME);
+        assertNotNull(mListener);
+
+        CountDownLatch postedLatch = mListener.setPostedCountDown(1);
+        final int notificationId = 1;
+        mNotificationManager.createNotificationChannel(
+                new NotificationChannel(mId, "name", NotificationManager.IMPORTANCE_DEFAULT));
+
+        Notification publicNotification =
+                new Notification.Builder(mContext, mId)
+                        .setSmallIcon(R.drawable.black)
+                        .setContentTitle("Agent Task Test")
+                        .setAgentInteractionFlags(
+                                Notification.FLAG_AGENT_TASK_INTERACTION_HIDE_VISUAL_ALERTS
+                                        | Notification
+                                                .FLAG_AGENT_TASK_INTERACTION_HIDE_STATUS_BAR_ICON)
+                        .build();
+
+        mNotificationManager.notify(notificationId, publicNotification);
+        assertThat(postedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
+
+        NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
+        Ranking outRanking = new Ranking();
+
+        StatusBarNotification sbn =
+                mNotificationHelper.findPostedNotification(
+                        null, notificationId, SEARCH_TYPE.POSTED);
+
+        rankingMap.getRanking(sbn.getKey(), outRanking);
+        assertThat(outRanking.getAgentInteractionFlags()).isEqualTo(0);
     }
 
     @Test
