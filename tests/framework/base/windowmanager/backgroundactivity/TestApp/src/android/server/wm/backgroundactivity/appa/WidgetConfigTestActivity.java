@@ -40,10 +40,12 @@ public class WidgetConfigTestActivity extends Activity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         StrictMode.enableDefaults();
-        Intent widgetIntent = getIntent().getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
         mResultReceiver = getIntent().getParcelableExtra(EVENT_NOTIFIER_EXTRA,
                 ResultReceiver.class);
-        startActivityForResult(widgetIntent, REQUEST_BIND_APPWIDGET);
+        if (savedInstanceState == null) {
+            Intent widgetIntent = getIntent().getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+            startActivityForResult(widgetIntent, REQUEST_BIND_APPWIDGET);
+        }
     }
 
     @Override
