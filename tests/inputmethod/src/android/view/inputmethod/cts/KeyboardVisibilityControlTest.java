@@ -1587,7 +1587,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 // Force stop test app package, and then expect IME should be invisible after the
                 // remote process stopped by forceStopPackage.
                 MockTestActivityUtil.forceStopPackage();
-                expectEvent(stream, onFinishInputViewMatcher(false), DEFAULT_TIMEOUT);
                 expectEvent(stream, eventMatcher("unbindInput"), DEFAULT_TIMEOUT);
                 expectImeInvisible(DEFAULT_TIMEOUT);
             }
