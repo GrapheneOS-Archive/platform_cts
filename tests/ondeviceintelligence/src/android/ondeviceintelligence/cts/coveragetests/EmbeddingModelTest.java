@@ -16,7 +16,21 @@
 
 package android.ondeviceintelligence.cts.coveragetests;
 
+import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
+import android.app.ondeviceintelligence.OnDeviceIntelligenceManager;
+import android.os.OutcomeReceiver;
+import android.os.PersistableBundle;
+import java.time.LocalDate;
+import java.util.concurrent.Executor;
+import android.app.ondeviceintelligence.IOnDeviceIntelligenceManager;
+import android.content.Context;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import org.mockito.ArgumentCaptor;
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q2;
+import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q4;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -42,8 +56,8 @@ public class EmbeddingModelTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
-    public void testEmbeddingModelMethods() {
-        Feature feature = new Feature.Builder(1).build();
+    public void testEmbeddingModelMethods() throws Exception {
+        Feature feature = new Feature.Builder(1).setName("test_feature").build();
         android.os.LocaleList locales = android.os.LocaleList.forLanguageTags("en-US");
         EmbeddingModel model =
                 new EmbeddingModel(
@@ -59,6 +73,81 @@ public class EmbeddingModelTest {
         assertThat(model.getModelSignature()).isEqualTo("signature");
         assertThat(model.getSupportedLocales()).isEqualTo(locales);
         assertThat(model.getSupportedModalities()).containsExactly(EmbeddingModel.MODALITY_TEXT);
-        assertThat(model.getName()).isEqualTo("signature");
+        assertThat(model.getName()).isEqualTo("test_feature");
+        assertThat(model.getFeature()).isEqualTo(feature);
+        assertThat(model.getManager()).isNull();
+        IOnDeviceIntelligenceManager mockService = mock(IOnDeviceIntelligenceManager.class);
+        OnDeviceIntelligenceManager manager = createManager(mockService);
+        model.setOnDeviceIntelligenceManager(manager);
+        assertThat(model.getManager()).isEqualTo(manager);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testEmbeddingModelMethods_26q4() {
+        Feature feature = new Feature.Builder(1).setName("test_feature").build();
+        android.os.LocaleList locales = android.os.LocaleList.forLanguageTags("en-US");
+        LocalDate releaseDate = LocalDate.of(2026, 1, 1);
+        LocalDate shutDownDate = LocalDate.of(2027, 1, 1);
+        EmbeddingModel model =
+                new EmbeddingModel(
+                        feature,
+                        "signature",
+                        128,
+                        List.of(EmbeddingModel.MODALITY_TEXT),
+                        100,
+                        locales,
+                        releaseDate,
+                        shutDownDate);
+
+        assertThat(model.getDimension()).isEqualTo(128);
+        assertThat(model.getMaxTokenLimit()).isEqualTo(100);
+        assertThat(model.getModelSignature()).isEqualTo("signature");
+        assertThat(model.getSupportedLocales()).isEqualTo(locales);
+        assertThat(model.getSupportedModalities()).containsExactly(EmbeddingModel.MODALITY_TEXT);
+        assertThat(model.getName()).isEqualTo("test_feature");
+        assertThat(model.getReleaseDate()).isEqualTo(releaseDate);
+        assertThat(model.getShutdownDate()).isEqualTo(shutDownDate);
+    }
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testPrewarm() throws Exception {
+        Feature feature = new Feature.Builder(1).build();
+        android.os.LocaleList locales = android.os.LocaleList.forLanguageTags("en-US");
+        EmbeddingModel model =
+                new EmbeddingModel(
+                        feature,
+                        "signature",
+                        128,
+                        List.of(EmbeddingModel.MODALITY_TEXT),
+                        100,
+                        locales,
+                        LocalDate.of(2026, 1, 1),
+                        LocalDate.of(2027, 1, 1));
+
+        IOnDeviceIntelligenceManager mockService = mock(IOnDeviceIntelligenceManager.class);
+        OnDeviceIntelligenceManager manager = createManager(mockService);
+        model.setOnDeviceIntelligenceManager(manager);
+
+        Executor executor = Runnable::run;
+        OutcomeReceiver<PersistableBundle, OnDeviceIntelligenceException> callback = mock(OutcomeReceiver.class);
+
+        model.prewarm(/* cancellationSignal= */ null, executor, callback);
+
+        verify(mockService).processRequest(
+                eq(feature),
+                any(),
+                eq(OnDeviceIntelligenceManager.REQUEST_TYPE_PREPARE),
+                any(),
+                any(),
+                any()
+        );
+    }
+
+    private OnDeviceIntelligenceManager createManager(IOnDeviceIntelligenceManager service) throws Exception {
+        Context mockContext = mock(Context.class);
+        java.lang.reflect.Constructor<OnDeviceIntelligenceManager> constructor =
+                OnDeviceIntelligenceManager.class.getDeclaredConstructor(Context.class, IOnDeviceIntelligenceManager.class);
+        return constructor.newInstance(mockContext, service);
     }
 }

@@ -18,6 +18,7 @@ package android.ondeviceintelligence.cts.coveragetests;
 
 import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_INTENT_CLASSIFICATION;
 
+import android.os.PersistableBundle;
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.ondeviceintelligence.Content;
@@ -69,6 +70,44 @@ public class ProtectionRequestTest {
                         .isEqualTo("text");
             }
             parcel.recycle();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testProtectionRequestParcelingWithOptions() throws IOException {
+        Content content = new Content(List.of(Part.createText("text")));
+        PersistableBundle options = new PersistableBundle();
+        options.putString("key", "val");
+        try (ProtectionRequest request = new ProtectionRequest.Builder(content)
+                .setRequestOptions(options)
+                .build()) {
+            Parcel parcel = Parcel.obtain();
+            request.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+
+            try (ProtectionRequest unparceledRequest =
+                    ProtectionRequest.CREATOR.createFromParcel(parcel)) {
+                assertThat(unparceledRequest.getContent().getParts()).hasSize(1);
+                assertThat(unparceledRequest.getContent().getParts().get(0).getText())
+                        .isEqualTo("text");
+                assertThat(unparceledRequest.getRequestOptions().getString("key")).isEqualTo("val");
+            }
+            parcel.recycle();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testProtectionRequestBuilder() throws IOException {
+        Content content = new Content(List.of(Part.createText("text")));
+        PersistableBundle options = new PersistableBundle();
+        options.putString("key", "val");
+        try (ProtectionRequest request = new ProtectionRequest.Builder(content)
+                .setRequestOptions(options)
+                .build()) {
+            assertThat(request.getContent()).isEqualTo(content);
+            assertThat(request.getRequestOptions().getString("key")).isEqualTo("val");
         }
     }
 }

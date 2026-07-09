@@ -19,8 +19,12 @@ package android.ondeviceintelligence.cts.coveragetests;
 import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_INTENT_CLASSIFICATION;
 
 import static com.google.common.truth.Truth.assertThat;
+import static org.mockito.Mockito.mock;
 
 import android.app.ondeviceintelligence.Feature;
+import android.app.ondeviceintelligence.IOnDeviceIntelligenceManager;
+import android.app.ondeviceintelligence.OnDeviceIntelligenceManager;
+import android.content.Context;
 import android.app.ondeviceintelligence.contentprotection.ContentProtectionModel;
 import android.app.ondeviceintelligence.contentprotection.ProtectionResponse;
 import android.os.Parcel;
@@ -42,7 +46,7 @@ public class ContentProtectionModelTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
-    public void testContentProtectionModelMethods() {
+    public void testContentProtectionModelMethods() throws Exception {
         Feature feature = new Feature.Builder(1).setName("test-feature").build();
         int[] categories =
                 new int[] {ProtectionResponse.CATEGORY_HEALTH, ProtectionResponse.CATEGORY_FINANCE};
@@ -54,6 +58,12 @@ public class ContentProtectionModelTest {
         assertThat(model.getMaxTokenLimit()).isEqualTo(100000);
         assertThat(model.getName()).isEqualTo("test-feature");
         assertThat(model.describeContents()).isEqualTo(0);
+        assertThat(model.getFeature()).isEqualTo(feature);
+        assertThat(model.getManager()).isNull();
+        IOnDeviceIntelligenceManager mockService = mock(IOnDeviceIntelligenceManager.class);
+        OnDeviceIntelligenceManager manager = createManager(mockService);
+        model.setOnDeviceIntelligenceManager(manager);
+        assertThat(model.getManager()).isEqualTo(manager);
     }
 
     @Test
@@ -79,5 +89,12 @@ public class ContentProtectionModelTest {
         assertThat(unparceledModel.getName()).isEqualTo(model.getName());
 
         parcel.recycle();
+    }
+
+    private OnDeviceIntelligenceManager createManager(IOnDeviceIntelligenceManager service) throws Exception {
+        Context mockContext = mock(Context.class);
+        java.lang.reflect.Constructor<OnDeviceIntelligenceManager> constructor =
+                OnDeviceIntelligenceManager.class.getDeclaredConstructor(Context.class, IOnDeviceIntelligenceManager.class);
+        return constructor.newInstance(mockContext, service);
     }
 }
