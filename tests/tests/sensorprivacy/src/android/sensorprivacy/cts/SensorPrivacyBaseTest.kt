@@ -194,7 +194,7 @@ abstract class SensorPrivacyBaseTest(
             }
             intent.putExtra(DELAYED_ACTIVITY_EXTRA, delayedActivity)
             intent.putExtra(DELAYED_ACTIVITY_NEW_TASK_EXTRA, delayedActivityNewTask)
-            doAndWaitForWindowTransition {
+            doAndWaitForAppLaunch {
                 context.startActivity(intent)
             }
             Thread.sleep(3000)
@@ -389,7 +389,9 @@ abstract class SensorPrivacyBaseTest(
 
     fun unblockSensorWithDialogAndAssert() {
         val buttonResId = getDialogPositiveButtonId()
-        UiAutomatorUtils.waitFindObject(By.res(buttonResId)).click()
+        val button = UiAutomatorUtils.waitFindObject(By.res(buttonResId))
+        uiDevice.waitForIdle()
+        button.click()
         eventually {
             assertFalse(isSensorPrivacyEnabled())
         }
@@ -439,9 +441,11 @@ abstract class SensorPrivacyBaseTest(
         // Retry camera connection because external cameras are disconnected
         // if sensor privacy is enabled (b/182204067)
         startTestApp(true)
-        UiAutomatorUtils.waitFindObject(By.text(
+        val button = UiAutomatorUtils.waitFindObject(By.text(
                 Pattern.compile("Cancel", Pattern.CASE_INSENSITIVE)
-        )).click()
+        ))
+        uiDevice.waitForIdle()
+        button.click()
         assertOpRunning(false)
         setSensor(false)
         eventually {
@@ -461,7 +465,9 @@ abstract class SensorPrivacyBaseTest(
         // if sensor privacy is enabled (b/182204067)
         startTestApp(true)
         val buttonResId = getDialogNegativeButtonId()
-        UiAutomatorUtils.waitFindObject(By.res(buttonResId)).click()
+        val button = UiAutomatorUtils.waitFindObject(By.res(buttonResId))
+        uiDevice.waitForIdle()
+        button.click()
         val before = System.currentTimeMillis()
         setSensor(false)
         eventually {
@@ -778,15 +784,16 @@ abstract class SensorPrivacyBaseTest(
      * Perform the requested action, then wait both for the action to complete, and for at least
      * one window transition to occur since the moment the action begins executing.
      */
-    private inline fun doAndWaitForWindowTransition(
+    private inline fun doAndWaitForAppLaunch(
             crossinline block: () -> Unit
     ) {
-        val timeoutOccurred = !uiDevice.performActionAndWait({
-            block()
-        }, Until.newWindow(), NEW_WINDOW_TIMEOUT_MILLIS)
-
-        if (timeoutOccurred) {
-            throw RuntimeException("Timed out waiting for window transition.")
+        block()
+        val success = uiDevice.wait(
+            Until.hasObject(androidx.test.uiautomator.By.pkg(PKG_NAME)),
+            NEW_WINDOW_TIMEOUT_MILLIS
+        )
+        if (!success) {
+            throw RuntimeException("Timed out waiting for app launch.")
         }
     }
 }
