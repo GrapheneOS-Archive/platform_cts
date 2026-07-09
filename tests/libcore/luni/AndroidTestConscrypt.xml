@@ -26,9 +26,11 @@
         <option name="test-file-name" value="CtsConscryptTestCases.apk" />
     </target_preparer>
 
-    <!-- Use the standard Android JUnit runner instead of the custom LibcoreTest -->
-    <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
+    <test class="com.android.compatibility.testtype.LibcoreTest" >
         <option name="package" value="android.conscrypt.cts" />
+        <option name="instrumentation-arg" key="filter"
+            value="com.android.cts.core.runner.ExpectationBasedFilter" />
+        <option name="core-expectation" value="/knownfailures.txt" />
         <option name="runtime-hint" value="15m"/>
         <option name="hidden-api-checks" value="false"/>
     </test>
