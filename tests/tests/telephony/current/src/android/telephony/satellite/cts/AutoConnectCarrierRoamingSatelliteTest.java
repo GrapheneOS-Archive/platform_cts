@@ -435,6 +435,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             logd(TAG, "testOnSatelliteEntitlementStatusUpdated: Setup state to Disabled first");
             grantSatellitePermission();
             requestAttachEnabledForCarrier(subId, true);
+            // Re-adopt permission because ShellIdentityUtils in requestAttachEnabledForCarrier
+            // drops shell permission identity upon completion.
+            grantSatellitePermission();
             requestSatelliteEnabled(subId, true);
 
             // Prepare 'Disabled' state
