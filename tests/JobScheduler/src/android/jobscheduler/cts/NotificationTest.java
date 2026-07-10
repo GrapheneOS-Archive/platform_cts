@@ -62,7 +62,7 @@ public final class NotificationTest extends BaseJobSchedulerTest {
     private static final String TAG = NotificationTest.class.getSimpleName();
     private static final int JOB_ID = NotificationTest.class.hashCode();
     private static final int TEST_NOTIFICATION_ID = 123;
-    private static final long DEFAULT_WAIT_TIMEOUT_MS = 2_000;
+    private static final long DEFAULT_WAIT_TIMEOUT_MS = 2_000L * HW_TIMEOUT_MULTIPLIER;
     private static final String NOTIFICATION_CHANNEL_ID =
             NotificationTest.class.getSimpleName() + "_channel";
 
@@ -116,7 +116,7 @@ public final class NotificationTest extends BaseJobSchedulerTest {
 
         waitUntil(
                 "Notification wasn't posted",
-                15 /* seconds */,
+                15 * HW_TIMEOUT_MULTIPLIER /* seconds */,
                 () -> {
                     StatusBarNotification[] activeNotifications =
                             mNotificationManager.getActiveNotifications();
@@ -129,7 +129,8 @@ public final class NotificationTest extends BaseJobSchedulerTest {
 
         assertThat(kTestEnvironment.awaitStopped()).isTrue();
 
-        SystemClock.sleep(1000); // Wait a bit for NotificationManager to catch up
+        // Wait a bit for NotificationManager to catch up
+        SystemClock.sleep(1000L * HW_TIMEOUT_MULTIPLIER);
         // Notification should remain
         StatusBarNotification[] activeNotifications = mNotificationManager.getActiveNotifications();
         assertThat(activeNotifications).hasLength(1);
@@ -157,7 +158,7 @@ public final class NotificationTest extends BaseJobSchedulerTest {
 
         waitUntil(
                 "Notification wasn't posted",
-                15 /* seconds */,
+                15 * HW_TIMEOUT_MULTIPLIER /* seconds */,
                 () -> {
                     StatusBarNotification[] activeNotifications =
                             mNotificationManager.getActiveNotifications();
@@ -169,7 +170,9 @@ public final class NotificationTest extends BaseJobSchedulerTest {
         mJobScheduler.cancel(JOB_ID);
         assertThat(kTestEnvironment.awaitStopped()).isTrue();
 
-        waitUntil("Notification wasn't removed", 15 /* seconds */,
+        waitUntil(
+                "Notification wasn't removed",
+                15 * HW_TIMEOUT_MULTIPLIER /* seconds */,
                 () -> {
                     // Notification should be gone
                     return mNotificationManager.getActiveNotifications().length == 0;
@@ -260,7 +263,8 @@ public final class NotificationTest extends BaseJobSchedulerTest {
                 // Close the activity so the app isn't considered TOP.
                 testAppInterface.closeActivity(true);
                 uidWatcher.waitFor(UserInitiatedJobTest.WatchUidRunner.CMD_IDLE);
-                SystemClock.sleep(1000); // Wait a bit for JS to process.
+                // Wait a bit for JS to process.
+                SystemClock.sleep(1000L * HW_TIMEOUT_MULTIPLIER);
             }
 
             assertThat(testAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT_MS)).isTrue();
@@ -520,7 +524,7 @@ public final class NotificationTest extends BaseJobSchedulerTest {
 
         waitUntil(
                 "Notification wasn't posted",
-                15 /* seconds */,
+                15 * HW_TIMEOUT_MULTIPLIER /* seconds */,
                 () -> {
                     StatusBarNotification[] activeNotifications =
                             mNotificationManager.getActiveNotifications();
@@ -531,7 +535,7 @@ public final class NotificationTest extends BaseJobSchedulerTest {
         mNotificationManager.cancel(TEST_NOTIFICATION_ID);
         waitUntil(
                 "A user-initiated job notification should not be cancellable by apps.",
-                5 /* seconds */,
+                5 * HW_TIMEOUT_MULTIPLIER /* seconds */,
                 () -> {
                     StatusBarNotification[] activeNotifications =
                             mNotificationManager.getActiveNotifications();
@@ -579,7 +583,7 @@ public final class NotificationTest extends BaseJobSchedulerTest {
 
         waitUntil(
                 "Notification wasn't posted",
-                15 /* seconds */,
+                15 * HW_TIMEOUT_MULTIPLIER /* seconds */,
                 () -> {
                     StatusBarNotification[] activeNotifications =
                             mNotificationManager.getActiveNotifications();
@@ -588,8 +592,9 @@ public final class NotificationTest extends BaseJobSchedulerTest {
                 });
 
         mNotificationManager.cancel(TEST_NOTIFICATION_ID);
-        waitUntil("A non user-initiated job notification should be cancellable by apps.",
-                15 /* seconds */,
+        waitUntil(
+                "A non user-initiated job notification should be cancellable by apps.",
+                15 * HW_TIMEOUT_MULTIPLIER /* seconds */,
                 () -> {
                     // Notification should be gone
                     return mNotificationManager.getActiveNotifications().length == 0;
