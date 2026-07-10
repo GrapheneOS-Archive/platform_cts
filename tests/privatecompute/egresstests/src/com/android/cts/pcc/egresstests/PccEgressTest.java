@@ -47,6 +47,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.PollingCheck;
@@ -106,6 +107,7 @@ public class PccEgressTest {
         assertTrue(
                 "Output does not contain expected enable-trust message: " + enableTrustResult,
                 enableTrustResult.contains("Enabled trusting instrumented client"));
+        SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-rate-limits");
         assertEquals(
                 "Added " + HELPER_APP_PACKAGE + " to allowed packages",
                 addAllowedPackageResult.trim());
@@ -118,7 +120,8 @@ public class PccEgressTest {
             SystemUtil.runShellCommand(
                     "cmd pcc_sandbox remove-allowed-package " + HELPER_APP_PACKAGE);
             SystemUtil.runShellCommand(
-                "cmd pcc_sandbox disable-trust-instrumented-clients " + HELPER_APP_PACKAGE);
+                    "cmd pcc_sandbox disable-trust-instrumented-clients " + HELPER_APP_PACKAGE);
+            SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-rate-limits");
         } finally {
             // Restore assistant role holder
             removeAssistantRoleHolder(HELPER_APP_PACKAGE);
@@ -658,6 +661,184 @@ public class PccEgressTest {
             return (Integer) getInt.invoke(null, "ro.hw_timeout_multiplier", 1);
         } catch (Exception e) {
             return 1;
+        }
+    }
+
+    private void triggerEgressFlowSync(
+            IEgressTriggerService triggerService,
+            String queryId,
+            String queryString,
+            String sessionId,
+            AtomicReference<AssistantQueryResponse> responseRef,
+            AtomicReference<PccEgressException> errorRef)
+            throws Exception {
+        final CountDownLatch latch = new CountDownLatch(1);
+        responseRef.set(null);
+        errorRef.set(null);
+        triggerService.triggerAssistantEgressFlow(
+                queryId,
+                queryString,
+                sessionId,
+                new IEgressTriggerCallback.Stub() {
+                    @Override
+                    public void onResult(AssistantQueryResponse result) {
+                        responseRef.set(result);
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(PccEgressException error) {
+                        errorRef.set(error);
+                        latch.countDown();
+                    }
+                });
+        assertTrue(
+                "Timed out waiting for egress flow",
+                latch.await(5L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
+    }
+
+    @Test
+    @LargeTest
+    public void testEgressRateLimit_attemptLimitExceeded() throws Exception {
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+
+        final int userId = mContext.getUserId();
+        // Disable EgressTestService component to ensure requests fail to bind (attempts only, no
+        // successes)
+        SystemUtil.runWithShellPermissionIdentity(
+                () ->
+                        mContext.getPackageManager()
+                                .setComponentEnabledSetting(
+                                        EGRESS_SERVICE_COMPONENT,
+                                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                        0));
+
+        PollingCheck.check(
+                "EgressTestService did not get disabled",
+                5000L * getHwTimeoutMultiplier(),
+                () -> {
+                    int state =
+                            mContext.getPackageManager()
+                                    .getComponentEnabledSetting(EGRESS_SERVICE_COMPONENT);
+                    return state != PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                            && state != PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+                });
+
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+
+            final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
+            final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
+
+            int rateLimitHitCount = 0;
+            // Send 220 requests (Limit: 200, with a reliability buffer of 20)
+            for (int i = 0; i < 220; i++) {
+                final String sessionId =
+                        "session_attempt_limit_" + i + "_" + System.currentTimeMillis();
+                triggerEgressFlowSync(
+                        triggerService,
+                        "query_" + i,
+                        "some query data",
+                        sessionId,
+                        responseRef,
+                        errorRef);
+
+                assertNotNull("Request " + i + " failed to return error", errorRef.get());
+                int statusCode = errorRef.get().getStatusCode();
+                String errorMessage = errorRef.get().getMessage();
+                if (statusCode == ERROR_UNKNOWN
+                        && errorMessage != null
+                        && errorMessage.contains("IllegalStateException")
+                        && errorMessage.contains("Rate limit exceeded")) {
+                    rateLimitHitCount++;
+                } else {
+                    assertEquals(
+                            "Request " + i + " failed with unexpected error code: " + statusCode,
+                            ERROR_UNABLE_TO_DELIVER_REQUEST,
+                            statusCode);
+                }
+            }
+
+            assertTrue(
+                    "Rate limit was not hit. Target limit: 200, hits logged: " + rateLimitHitCount,
+                    rateLimitHitCount > 0);
+        } finally {
+            SystemUtil.runWithShellPermissionIdentity(
+                    () ->
+                            mContext.getPackageManager()
+                                    .setComponentEnabledSetting(
+                                            EGRESS_SERVICE_COMPONENT,
+                                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                                            0));
+            PollingCheck.check(
+                    "EgressTestService did not get enabled",
+                    5000L * getHwTimeoutMultiplier(),
+                    () -> {
+                        int state =
+                                mContext.getPackageManager()
+                                        .getComponentEnabledSetting(EGRESS_SERVICE_COMPONENT);
+                        return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                                || state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+                    });
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
+        }
+    }
+
+    @Test
+    @LargeTest
+    public void testEgressRateLimit_successLimitExceeded() throws Exception {
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+
+            final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
+            final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
+
+            int rateLimitHitCount = 0;
+            // Send 120 requests (Limit: 100, with a reliability buffer of 20)
+            for (int i = 0; i < 120; i++) {
+                final String sessionId =
+                        "session_success_limit_" + i + "_" + System.currentTimeMillis();
+                triggerEgressFlowSync(
+                        triggerService,
+                        "query_" + i,
+                        "some query data",
+                        sessionId,
+                        responseRef,
+                        errorRef);
+
+                if (errorRef.get() != null) {
+                    int statusCode = errorRef.get().getStatusCode();
+                    String errorMessage = errorRef.get().getMessage();
+                    if (statusCode == ERROR_UNKNOWN
+                            && errorMessage != null
+                            && errorMessage.contains("IllegalStateException")
+                            && errorMessage.contains("Rate limit exceeded")) {
+                        rateLimitHitCount++;
+                    } else {
+                        assertNull(
+                                "Request " + i + " failed with unexpected error: " + errorRef.get(),
+                                errorRef.get());
+                    }
+                } else {
+                    assertNotNull("Response " + i + " was null", responseRef.get());
+                    assertEquals(
+                            "mock_response_for_query_" + i, responseRef.get().getQueryResponse());
+                }
+            }
+
+            assertTrue(
+                    "Rate limit was not hit. Target limit: 100, hits logged: " + rateLimitHitCount,
+                    rateLimitHitCount > 0);
+        } finally {
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
         }
     }
 }
