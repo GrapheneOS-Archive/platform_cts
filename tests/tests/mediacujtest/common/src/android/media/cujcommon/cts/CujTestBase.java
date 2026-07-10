@@ -33,6 +33,7 @@ import android.media.cujcommon.cts.PlayerListener.TestType;
 import android.os.Build;
 import android.os.UserManager;
 import android.telephony.TelephonyManager;
+import android.util.Log;
 
 import androidx.media3.common.audio.AudioManagerCompat;
 import androidx.test.core.app.ActivityScenario;
@@ -46,6 +47,8 @@ import java.util.concurrent.TimeoutException;
  * This class comprises of routines that are generic to all tests.
  */
 public class CujTestBase {
+
+  static final String TAG = "CujTestBase";
 
   static final String SHORTFORM_PLAYBAK_TEST_APP = "android.media.cujsmalltest.cts";
 
@@ -291,10 +294,13 @@ public class CujTestBase {
     if (mListener.getTestType().equals(TestType.AUDIO_OFFLOAD_SPEED_CHANGE_TEST)) {
       expectedTotalTime = (long) (expectedTotalTime / PLAYBACK_RATE_FOR_SPEED_CHANGE_TEST);
     } else if (mListener.getTestType().equals(TestType.AUDIO_OFFLOAD_GAPLESS_TEST_HELPER)) {
+      final long playbackDurationDiff = audioOffloadGaplessPlaybackTime -
+          mListener.getTotalPlaybackTime();
+      Log.i(TAG, "playback duration diff between gapless offload and regular is "
+          + playbackDurationDiff);
       // Validate the playbackduration from with and without audiooffload for gapless
-      assertTrue("The gapless playback time difference with and without audiooffload is more than "
-                 + "500ms",
-              audioOffloadGaplessPlaybackTime - mListener.getTotalPlaybackTime() < 500);
+      assertTrue("The gapless playback time difference(" + playbackDurationDiff + "ms) with and "
+                 + "without audiooffload is more than 500ms", playbackDurationDiff < 500);
       actualTotalTime = audioOffloadGaplessPlaybackTime + mListener.getTotalPlaybackTime();
       expectedTotalTime = expectedTotalTime * 2;
     }
