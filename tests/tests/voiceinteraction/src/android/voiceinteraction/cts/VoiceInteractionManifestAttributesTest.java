@@ -33,11 +33,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Bundle;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
-import android.service.voice.flags.Flags;
 import android.util.Log;
 import android.voiceinteraction.common.Utils;
 import android.voiceinteraction.service.MainInteractionService;
@@ -75,9 +71,6 @@ public class VoiceInteractionManifestAttributesTest {
     private static final String EXTRA_HAS_STRUCTURE = "has_structure";
     private static final String EXTRA_HAS_WINDOW_DATA = "has_window_data";
     private static final String EXTRA_HAS_VIEW_DATA = "has_view_data";
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Rule
     public final StateKeeperRule<String> mStructureEnabledKeeperRule =
@@ -137,7 +130,6 @@ public class VoiceInteractionManifestAttributesTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ASSIST_RESOURCE_ATTRIBUTES)
     public void testAssistDataOnly() throws Exception {
         String serviceClass = "android.voiceinteraction.service.MainInteractionServiceAssistData";
         String serviceComponent = SERVICE_PKG + "/" + serviceClass;
@@ -154,7 +146,6 @@ public class VoiceInteractionManifestAttributesTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ASSIST_RESOURCE_ATTRIBUTES)
     public void testScreenshotOnly() throws Exception {
         String serviceClass =
                 "android.voiceinteraction.service.MainInteractionServiceAssistScreenshot";
@@ -170,7 +161,6 @@ public class VoiceInteractionManifestAttributesTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ASSIST_RESOURCE_ATTRIBUTES)
     public void testAllDisabled() throws Exception {
         String serviceClass = "android.voiceinteraction.service.MainInteractionServiceAllDisabled";
         String serviceComponent = SERVICE_PKG + "/" + serviceClass;
@@ -185,7 +175,6 @@ public class VoiceInteractionManifestAttributesTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ASSIST_RESOURCE_ATTRIBUTES)
     public void testAllEnabled() throws Exception {
         String serviceClass = "android.voiceinteraction.service.MainInteractionServiceAllEnabled";
         String serviceComponent = SERVICE_PKG + "/" + serviceClass;
@@ -203,7 +192,6 @@ public class VoiceInteractionManifestAttributesTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ASSIST_RESOURCE_ATTRIBUTES)
     public void testAssistStructureOnly_hasPermission() throws Exception {
         String serviceClass =
                 "android.voiceinteraction.service.MainInteractionServiceAssistStructure";
@@ -226,7 +214,6 @@ public class VoiceInteractionManifestAttributesTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ASSIST_RESOURCE_ATTRIBUTES)
     public void testAssistStructureOnly_noPermission() throws Exception {
         String serviceClass =
                 "android.voiceinteraction.nopermission.NoPermissionInteractionService";
