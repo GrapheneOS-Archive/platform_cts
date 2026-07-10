@@ -2319,7 +2319,7 @@ public class SQLiteDatabaseTest {
 
         // Compare the actual version to the permitted SQLite release.  The test can compare to
         // multiple releases here, if multiple releases are permitted.
-        final Version[] expectedVersions = {new Version(3, 50, 6)};
+        final Version[] expectedVersions = {new Version(3, 50, 6), new Version(3, 53, 3)};
         for (Version v : expectedVersions) {
             if (versionIsOkay(actualVersion, v)) {
                 return;
