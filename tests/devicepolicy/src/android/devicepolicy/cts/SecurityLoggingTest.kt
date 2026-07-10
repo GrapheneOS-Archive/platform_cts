@@ -27,21 +27,24 @@ import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.dpcOnly
+import com.android.bedstead.enterprise.policies.GlobalSecurityLogging
+import com.android.bedstead.enterprise.policies.SecurityLogging
+import com.android.bedstead.enterprise.profileOwner
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.UserType
-import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
-import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
 import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.harrier.annotations.SlowApiTest
-import com.android.bedstead.enterprise.policies.GlobalSecurityLogging
-import com.android.bedstead.enterprise.policies.SecurityLogging
 import com.android.bedstead.multiuser.additionalUser
+import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
+import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.permissions.CommonPermissions
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
+import com.android.bedstead.remotedpc.RemotePolicyManager
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.BlockingCallback
 import com.android.eventlib.truth.EventLogsSubject.assertThat
@@ -53,8 +56,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
+import org.junit.Assume
 import org.junit.ClassRule
 import org.junit.Rule
+import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.testng.Assert.assertThrows
@@ -131,11 +136,37 @@ class SecurityLoggingTest {
     @Postsubmit(reason = "new test")
     @CannotSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     fun isSecurityLoggingEnabled_notPermitted_throwsException() {
+        // TODO(b/357870197): Clean up the flag check when
+        // policyStreamliningSecurityLoggingEnabled is enabled by default, and update
+        // SecurityLogging.java enterprise policy definition to allow Profile Owner for the getter.
+        if (android.app.admin.flags.Flags.policyStreamliningSecurityLoggingEnabled()) {
+            Assume.assumeFalse(
+                "Profile Owner is permitted for this getter under streamlining flag",
+                isProfileOwner(deviceState.dpc())
+            )
+        }
+
         assertThrows(SecurityException::class.java) {
             deviceState.dpc().devicePolicyManager().isSecurityLoggingEnabled(
                 deviceState.dpc().componentName()
             )
         }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#isSecurityLoggingEnabled"])
+    @RequireFlagsEnabled(
+        android.app.admin.flags.Flags.FLAG_POLICY_STREAMLINING_SECURITY_LOGGING_ENABLED
+    )
+    @EnsureHasProfileOwner
+    fun isSecurityLoggingEnabled_profileOwnerUnderFlag_doesNotThrowException() {
+        val dpc = deviceState.profileOwner()
+
+        // Profile Owner is allowed to call isSecurityLoggingEnabled under the streamlining flag.
+        // It returns false by default.
+        val enabled = dpc.devicePolicyManager().isSecurityLoggingEnabled(dpc.componentName())
+        assertThat(enabled).isFalse()
     }
 
     @CannotSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
@@ -730,6 +761,11 @@ class SecurityLoggingTest {
             localDpm.setAuditLogEnabled(false)
             remoteDpm.setSecurityLoggingEnabled(who, false)
         }
+    }
+
+    private fun isProfileOwner(dpc: RemotePolicyManager): Boolean {
+        return TestApis.devicePolicy()
+            .getProfileOwner(dpc.user())?.componentName() == dpc.componentName()
     }
 
     private fun SecurityEvent.stringAt(idx: Int): String {
