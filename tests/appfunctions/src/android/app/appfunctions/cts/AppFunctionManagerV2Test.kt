@@ -41,6 +41,7 @@ import android.app.appfunctions.testutils.CtsTestUtil.assertWriteAccessible
 import android.app.appfunctions.testutils.CtsTestUtil.assertWriteInaccessible
 import android.app.appfunctions.testutils.CtsTestUtil.retryAssert
 import android.app.appfunctions.testutils.CtsTestUtil.runWithShellPermission
+import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver.waitForOperationCancellation
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver.waitForServiceOnCreate
@@ -86,8 +87,8 @@ import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.junit.Assert.fail
@@ -98,7 +99,6 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import android.app.appfunctions.testutils.SetTemporaryCallerRule
 
 @RunWith(BedsteadJUnit4::class)
 class AppFunctionManagerV2Test {
@@ -144,6 +144,21 @@ class AppFunctionManagerV2Test {
     @Test
     fun checkManagerNotNull() {
         assertThat(mManager).isNotNull()
+    }
+
+    // TODO(b/532861163): Remove this once the compatibility grant is started
+    // running. The other execution test will cover the actual behaviour.
+    @Test
+    @RequiresFlagsEnabled(
+        android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
+    )
+    fun propertySupportAppFunctionUserControl_isTrueInManifest() {
+        val property =
+            context.packageManager.getProperty(
+                AppFunctionManager.PROPERTY_SUPPORT_APP_FUNCTION_USER_CONTROL,
+                context.packageName,
+            )
+        assertThat(property.getBoolean()).isTrue()
     }
 
     @Test
@@ -1429,13 +1444,7 @@ class AppFunctionManagerV2Test {
                 functionUnderTest,
                 AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
             )
-            assertThat(
-                    isAppFunctionEnabled(
-                        CtsApp.PACKAGE_NAME,
-                        functionUnderTest,
-                        manager,
-                    )
-                )
+            assertThat(isAppFunctionEnabled(CtsApp.PACKAGE_NAME, functionUnderTest, manager))
                 .isFalse()
         } finally {
             manager.setAppFunctionEnabled(
