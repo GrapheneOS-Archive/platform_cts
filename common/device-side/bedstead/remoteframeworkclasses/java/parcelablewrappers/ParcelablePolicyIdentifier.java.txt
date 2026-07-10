@@ -54,7 +54,7 @@ public final class ParcelablePolicyIdentifier<T> implements Parcelable {
 
     // Method to reconstruct the original PolicyIdentifier object
     public PolicyIdentifier<T> get() {
-        return new PolicyIdentifier<T>(mIdentifier);
+        return PolicyIdentifier.<T>createForTesting(mIdentifier);
     }
 
     public String getIdentifier() {
