@@ -239,6 +239,34 @@ class BluetoothDeviceTest {
         assertThat(fakeDevice.anonymizedAddress).isEqualTo("XX:XX:XX:XX:BB:CC")
     }
 
+    @RequiresFlagsEnabled(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    @Test
+    fun getLeAppearance() {
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
+
+        // Assert Intent constants
+        assertThat(BluetoothDevice.ACTION_LE_APPEARANCE_CHANGED)
+            .isEqualTo("android.bluetooth.device.action.LE_APPEARANCE_CHANGED")
+        assertThat(BluetoothDevice.EXTRA_LE_APPEARANCE)
+            .isEqualTo("android.bluetooth.device.extra.LE_APPEARANCE")
+
+        // Valid test
+        assertThat(fakeDevice.leAppearance).isEqualTo(0)
+
+        // Bluetooth off test
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.leAppearance).isEqualTo(0)
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REPORT_LE_APPEARANCE_TO_APPS)
+    @Test
+    fun getLeAppearance_withoutPermission() {
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
+
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.leAppearance }
+    }
+
     @Test
     fun getBatteryLevel() {
         // Skip the test if bluetooth or companion device are not present.
