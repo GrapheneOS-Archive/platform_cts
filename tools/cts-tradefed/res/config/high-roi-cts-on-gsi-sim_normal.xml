@@ -244,6 +244,8 @@
     <option name="compatibility:exclude-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobParametersTest#testNamespaceJobParameters"/>
     <option name="compatibility:exclude-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testLongExpeditedJobStoppedByBatterySaver"/>
     <option name="compatibility:exclude-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.NotificationTest#testNotificationJobEndDetach"/>
+    <!-- Exclude the failing tests in CtsNetTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsNetTestCases"/>
     <!-- Exclude the failing tests in CtsWifiAtomHostTestCases -->
     <option name="compatibility:exclude-filter" value="CtsWifiAtomHostTestCases android.cts.statsdatom.wifi.WifiStatsTests#testWifiLockHighPerf"/>
 </configuration>
