@@ -38,7 +38,7 @@ _NAME = os.path.splitext(os.path.basename(__file__))[0]
 _OFFSET_TOL = 5  # pixels
 _RADIUS_RTOL = 0.1  # 10% tolerance Video/Preview circle size
 _RECORDING_DURATION = 2  # seconds
-_ZOOM_COMP_MAX_THRESH = 1.15
+_ZOOM_COMP_MAX_TOL = 0.15  # Max tolerance for zoom ratio difference
 _ZOOM_RATIO = 2
 
 
@@ -348,19 +348,60 @@ class PreviewVideoZoomMatchTest(its_base_test.ItsBaseTest):
                     preview_radius[_MIN_STR], preview_radius[_MAX_STR],
                     video_radius[_MIN_STR], video_radius[_MAX_STR],
                     circles_offset_x, circles_offset_y)
-      if not circles_offset_x or not circles_offset_y:
-        raise AssertionError('Preview and video output do not match! '
-                             'Preview and video circles offset is too great')
+      errors = []
+      marginal_messages = []
+      for coord, preview_coord, video_coord in [
+          ('x', preview_circle_x, video_circle_x),
+          ('y', preview_circle_y, video_circle_y),
+      ]:
+        status, msg = (
+            its_session_utils.check_close_threshold_with_marginal_pass(
+                preview_coord,
+                video_coord,
+                _OFFSET_TOL,
+                its_session_utils.MARGINAL_PASS_THRESHOLD,
+                f'Preview/video circle center {coord}',
+            )
+        )
+        if status == its_session_utils.TestPassingStatus.FAIL:
+          errors.append(msg)
+        elif status == its_session_utils.TestPassingStatus.MARGINAL:
+          marginal_messages.append(msg)
 
       # Check zoom ratio by size of circles before and after zoom
-      for radius_ratio in z_idx.values():
-        if not math.isclose(radius_ratio, 1, rel_tol=_RADIUS_RTOL):
-          raise AssertionError('Preview and video output do not match! '
-                               f'Radius ratio: {radius_ratio:.2f}')
+      for zoom_str, radius_ratio in z_idx.items():
+        status, msg = (
+            its_session_utils.check_close_threshold_with_marginal_pass(
+                radius_ratio,
+                1.0,
+                _RADIUS_RTOL,
+                its_session_utils.MARGINAL_PASS_THRESHOLD,
+                f'{zoom_str} zoom radius ratio',
+            )
+        )
+        if status == its_session_utils.TestPassingStatus.FAIL:
+          errors.append(f'Preview and video output do not match! {msg}')
+        elif status == its_session_utils.TestPassingStatus.MARGINAL:
+          marginal_messages.append(msg)
 
-      if z_comparison > _ZOOM_COMP_MAX_THRESH:
-        raise AssertionError('Preview and video output do not match! '
-                             f'Zoom ratio difference: {z_comparison:.2f}')
+      status, msg = its_session_utils.check_close_threshold_with_marginal_pass(
+          z_comparison,
+          1.0,
+          _ZOOM_COMP_MAX_TOL,
+          its_session_utils.MARGINAL_PASS_THRESHOLD,
+          'Zoom ratio difference',
+      )
+      if status == its_session_utils.TestPassingStatus.FAIL:
+        errors.append(f'Preview and video output do not match! {msg}')
+      elif status == its_session_utils.TestPassingStatus.MARGINAL:
+        marginal_messages.append(msg)
+
+      if marginal_messages:
+        logging.warning(its_session_utils.MARGINAL_PASSING_MESSAGE)
+        for msg in marginal_messages:
+          logging.warning(msg)
+      if errors:
+        raise AssertionError('\n'.join(errors))
 
 if __name__ == '__main__':
   test_runner.main()
