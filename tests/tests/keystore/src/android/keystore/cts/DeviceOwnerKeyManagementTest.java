@@ -162,8 +162,8 @@ public class DeviceOwnerKeyManagementTest {
         if (attestationRecord == null) {
             throw new CertificateParsingException("No attestation data found.");
         }
-        AuthorizationList teeAttestation = attestationRecord.getTeeEnforced();
-        assertThat(teeAttestation).isNotNull();
+        AuthorizationList hardwareAttestation = attestationRecord.getHardwareEnforced();
+        assertThat(hardwareAttestation).isNotNull();
 
         // The frameworks code (in AndroidKeyStoreKeyPairGeneratorSpi.java) populates device ID
         // values from one of 3 places, so the same logic needs to be reproduced here so the tests
@@ -183,30 +183,35 @@ public class DeviceOwnerKeyManagementTest {
         //    vendor code on the device.
         final String platformReportedBrand =
                 TestUtils.isPropertyEmptyOrUnknown(Build.BRAND_FOR_ATTESTATION)
-                ? Build.BRAND : Build.BRAND_FOR_ATTESTATION;
-        assertThat(teeAttestation.getBrand()).isEqualTo(platformReportedBrand);
+                        ? Build.BRAND
+                        : Build.BRAND_FOR_ATTESTATION;
+        assertThat(hardwareAttestation.getBrand()).isEqualTo(platformReportedBrand);
         final String platformReportedDevice =
                 TestUtils.isPropertyEmptyOrUnknown(Build.DEVICE_FOR_ATTESTATION)
-                        ? Build.DEVICE : Build.DEVICE_FOR_ATTESTATION;
-        assertThat(teeAttestation.getDevice()).isEqualTo(platformReportedDevice);
+                        ? Build.DEVICE
+                        : Build.DEVICE_FOR_ATTESTATION;
+        assertThat(hardwareAttestation.getDevice()).isEqualTo(platformReportedDevice);
         final String platformReportedProduct =
                 TestUtils.isPropertyEmptyOrUnknown(Build.PRODUCT_FOR_ATTESTATION)
-                ? Build.PRODUCT : Build.PRODUCT_FOR_ATTESTATION;
-        assertThat(teeAttestation.getProduct()).isEqualTo(platformReportedProduct);
+                        ? Build.PRODUCT
+                        : Build.PRODUCT_FOR_ATTESTATION;
+        assertThat(hardwareAttestation.getProduct()).isEqualTo(platformReportedProduct);
         final String platformReportedManufacturer =
                 TestUtils.isPropertyEmptyOrUnknown(Build.MANUFACTURER_FOR_ATTESTATION)
-                        ? Build.MANUFACTURER : Build.MANUFACTURER_FOR_ATTESTATION;
-        assertThat(teeAttestation.getManufacturer()).isEqualTo(platformReportedManufacturer);
+                        ? Build.MANUFACTURER
+                        : Build.MANUFACTURER_FOR_ATTESTATION;
+        assertThat(hardwareAttestation.getManufacturer()).isEqualTo(platformReportedManufacturer);
         final String platformReportedModel =
                 TestUtils.isPropertyEmptyOrUnknown(Build.MODEL_FOR_ATTESTATION)
-                ? Build.MODEL : Build.MODEL_FOR_ATTESTATION;
-        assertThat(teeAttestation.getModel()).isEqualTo(platformReportedModel);
+                        ? Build.MODEL
+                        : Build.MODEL_FOR_ATTESTATION;
+        assertThat(hardwareAttestation.getModel()).isEqualTo(platformReportedModel);
 
-        assertThat(teeAttestation.getSerialNumber()).isEqualTo(expectedSerial);
-        assertThat(teeAttestation.getImei()).isEqualTo(expectedImei);
-        assertThat(teeAttestation.getMeid()).isEqualTo(expectedMeid);
+        assertThat(hardwareAttestation.getSerialNumber()).isEqualTo(expectedSerial);
+        assertThat(hardwareAttestation.getImei()).isEqualTo(expectedImei);
+        assertThat(hardwareAttestation.getMeid()).isEqualTo(expectedMeid);
 
-        validateSecondImei(teeAttestation.getSecondImei(), expectedSecondImei, useStrongbox);
+        validateSecondImei(hardwareAttestation.getSecondImei(), expectedSecondImei, useStrongbox);
     }
 
     private void validateSecondImei(String attestedSecondImei, String expectedSecondImei,
@@ -261,59 +266,64 @@ public class DeviceOwnerKeyManagementTest {
                     .map(certificate -> (X509Certificate) certificate)
                     .collect(Collectors.toList()));
 
-        com.google.android.attestation.AuthorizationList teeAttestation =
+        com.google.android.attestation.AuthorizationList hardwareAttestation =
                 parsedAttestationRecord.teeEnforced;
 
-        assertThat(teeAttestation).isNotNull();
+        assertThat(hardwareAttestation).isNotNull();
         final String platformReportedBrand =
                 TestUtils.isPropertyEmptyOrUnknown(Build.BRAND_FOR_ATTESTATION)
-                ? Build.BRAND : Build.BRAND_FOR_ATTESTATION;
-        assertThat(new String(teeAttestation.attestationIdBrand.get()))
+                        ? Build.BRAND
+                        : Build.BRAND_FOR_ATTESTATION;
+        assertThat(new String(hardwareAttestation.attestationIdBrand.get()))
                 .isEqualTo(platformReportedBrand);
         final String platformReportedDevice =
                 TestUtils.isPropertyEmptyOrUnknown(Build.DEVICE_FOR_ATTESTATION)
-                        ? Build.DEVICE : Build.DEVICE_FOR_ATTESTATION;
-        assertThat(new String(teeAttestation.attestationIdDevice.get()))
+                        ? Build.DEVICE
+                        : Build.DEVICE_FOR_ATTESTATION;
+        assertThat(new String(hardwareAttestation.attestationIdDevice.get()))
                 .isEqualTo(platformReportedDevice);
         final String platformReportedProduct =
                 TestUtils.isPropertyEmptyOrUnknown(Build.PRODUCT_FOR_ATTESTATION)
-                ? Build.PRODUCT : Build.PRODUCT_FOR_ATTESTATION;
-        assertThat(new String(teeAttestation.attestationIdProduct.get()))
+                        ? Build.PRODUCT
+                        : Build.PRODUCT_FOR_ATTESTATION;
+        assertThat(new String(hardwareAttestation.attestationIdProduct.get()))
                 .isEqualTo(platformReportedProduct);
         final String platformReportedManufacturer =
                 TestUtils.isPropertyEmptyOrUnknown(Build.MANUFACTURER_FOR_ATTESTATION)
-                        ? Build.MANUFACTURER : Build.MANUFACTURER_FOR_ATTESTATION;
-        assertThat(new String(teeAttestation.attestationIdManufacturer.get()))
+                        ? Build.MANUFACTURER
+                        : Build.MANUFACTURER_FOR_ATTESTATION;
+        assertThat(new String(hardwareAttestation.attestationIdManufacturer.get()))
                 .isEqualTo(platformReportedManufacturer);
         final String platformReportedModel =
                 TestUtils.isPropertyEmptyOrUnknown(Build.MODEL_FOR_ATTESTATION)
-                ? Build.MODEL : Build.MODEL_FOR_ATTESTATION;
-        assertThat(new String(teeAttestation.attestationIdModel.get()))
+                        ? Build.MODEL
+                        : Build.MODEL_FOR_ATTESTATION;
+        assertThat(new String(hardwareAttestation.attestationIdModel.get()))
                 .isEqualTo(platformReportedModel);
 
         assertThat(!TextUtils.isEmpty(expectedSerial))
-                .isEqualTo(teeAttestation.attestationIdSerial.isPresent());
+                .isEqualTo(hardwareAttestation.attestationIdSerial.isPresent());
         if (!TextUtils.isEmpty(expectedSerial)) {
-            assertThat(new String(teeAttestation.attestationIdSerial.get()))
+            assertThat(new String(hardwareAttestation.attestationIdSerial.get()))
                     .isEqualTo(expectedSerial);
         }
         assertThat(!TextUtils.isEmpty(expectedImei))
-                .isEqualTo(teeAttestation.attestationIdImei.isPresent());
+                .isEqualTo(hardwareAttestation.attestationIdImei.isPresent());
         if (!TextUtils.isEmpty(expectedImei)) {
-            assertThat(new String(teeAttestation.attestationIdImei.get()))
+            assertThat(new String(hardwareAttestation.attestationIdImei.get()))
                     .isEqualTo(expectedImei);
         }
         assertThat(!TextUtils.isEmpty(expectedMeid))
-                .isEqualTo(teeAttestation.attestationIdMeid.isPresent());
+                .isEqualTo(hardwareAttestation.attestationIdMeid.isPresent());
         if (!TextUtils.isEmpty(expectedMeid)) {
-            assertThat(new String(teeAttestation.attestationIdMeid.get()))
+            assertThat(new String(hardwareAttestation.attestationIdMeid.get()))
                     .isEqualTo(expectedMeid);
         }
         // We only need to read the second imei from the attestation record if it's available.
         // All other validations are performed in validateSecondImei function.
         String attestationIdSecondImei = null;
-        if (teeAttestation.attestationIdSecondImei.isPresent()) {
-            attestationIdSecondImei = new String(teeAttestation.attestationIdSecondImei.get());
+        if (hardwareAttestation.attestationIdSecondImei.isPresent()) {
+            attestationIdSecondImei = new String(hardwareAttestation.attestationIdSecondImei.get());
         }
         validateSecondImei(attestationIdSecondImei, expectedSecondImei, useStrongbox);
     }

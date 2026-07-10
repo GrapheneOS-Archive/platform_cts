@@ -54,7 +54,7 @@ class ParsedAttestationRecord {
     private static final int ATTESTATION_CHALLENGE_INDEX = 4;
     private static final int UNIQUE_ID_INDEX = 5;
     private static final int SW_ENFORCED_INDEX = 6;
-    private static final int TEE_ENFORCED_INDEX = 7;
+    private static final int HARDWARE_ENFORCED_INDEX = 7;
 
     // Some security values. The complete list is in this AOSP file:
     // hardware/libhardware/include/hardware/keymaster_defs.h
@@ -70,7 +70,7 @@ class ParsedAttestationRecord {
     private byte[] uniqueId;
 
     private Map<Integer, ASN1Primitive> softwareEnforcedAuthorizations;
-    private Map<Integer, ASN1Primitive> teeEnforcedAuthorizations;
+    private Map<Integer, ASN1Primitive> hardwareEnforcedAuthorizations;
 
     public int getAttestationVersion() {
         return attestationVersion;
@@ -100,8 +100,8 @@ class ParsedAttestationRecord {
         return softwareEnforcedAuthorizations.keySet();
     }
 
-    public Set<Integer> getTeeEnforcedAuthorizationTags() {
-        return teeEnforcedAuthorizations.keySet();
+    public Set<Integer> getHardwareEnforcedAuthorizationTags() {
+        return hardwareEnforcedAuthorizations.keySet();
     }
 
     private static ASN1Primitive findAuthorizationListEntry(
@@ -114,8 +114,8 @@ class ParsedAttestationRecord {
         return Optional.ofNullable(entry).map(ParsedAttestationRecord::getIntegerFromAsn1);
     }
 
-    public Optional<Integer> getTeeAuthorizationInteger(int tag) {
-        ASN1Primitive entry = findAuthorizationListEntry(teeEnforcedAuthorizations, tag);
+    public Optional<Integer> getHardwareAuthorizationInteger(int tag) {
+        ASN1Primitive entry = findAuthorizationListEntry(hardwareEnforcedAuthorizations, tag);
         return Optional.ofNullable(entry).map(ParsedAttestationRecord::getIntegerFromAsn1);
     }
     public boolean getSoftwareAuthorizationBoolean(int tag) {
@@ -123,8 +123,8 @@ class ParsedAttestationRecord {
         return entry != null;
     }
 
-    public boolean getTeeAuthorizationBoolean(int tag) {
-        ASN1Primitive entry = findAuthorizationListEntry(teeEnforcedAuthorizations, tag);
+    public boolean getHardwareAuthorizationBoolean(int tag) {
+        ASN1Primitive entry = findAuthorizationListEntry(hardwareEnforcedAuthorizations, tag);
         return entry != null;
     }
 
@@ -133,8 +133,8 @@ class ParsedAttestationRecord {
         return Optional.ofNullable(entry).map(ASN1OctetString::getOctets);
     }
 
-    public Optional<byte[]> getTeeAuthorizationByteString(int tag) {
-        ASN1OctetString entry = (ASN1OctetString) findAuthorizationListEntry(teeEnforcedAuthorizations, tag);
+    public Optional<byte[]> getHardwareAuthorizationByteString(int tag) {
+        ASN1OctetString entry = (ASN1OctetString) findAuthorizationListEntry(hardwareEnforcedAuthorizations, tag);
         return Optional.ofNullable(entry).map(ASN1OctetString::getOctets);
     }
 
@@ -200,8 +200,8 @@ class ParsedAttestationRecord {
         this.softwareEnforcedAuthorizations = getAuthorizationMap(
             ((ASN1Sequence) seq.getObjectAt(SW_ENFORCED_INDEX)).toArray());
 
-        this.teeEnforcedAuthorizations = getAuthorizationMap(
-            ((ASN1Sequence) seq.getObjectAt(TEE_ENFORCED_INDEX)).toArray());
+        this.hardwareEnforcedAuthorizations = getAuthorizationMap(
+            ((ASN1Sequence) seq.getObjectAt(HARDWARE_ENFORCED_INDEX)).toArray());
     }
 
     private static SecurityLevel securityLevelToEnum(int securityLevel) {
