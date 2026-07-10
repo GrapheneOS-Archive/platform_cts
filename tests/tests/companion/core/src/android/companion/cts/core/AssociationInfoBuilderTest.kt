@@ -19,6 +19,9 @@ package android.companion.cts.core
 import android.companion.AssociationInfo
 import android.companion.AssociationRequest.DEVICE_PROFILE_WATCH
 import android.companion.AssociationRequest.PERMISSION_GROUP_NEARBY
+import android.companion.CompanionDeviceManager.TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION
+import android.companion.CompanionDeviceManager.TRUST_TYPE_PROACTIVE_ASSISTANCE
+import android.companion.CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION
 import android.companion.Flags
 import android.companion.cts.common.MAC_ADDRESS_A
 import android.companion.cts.common.MAC_ADDRESS_B
@@ -56,7 +59,7 @@ class AssociationInfoBuilderTest : CoreTestBase() {
                 setRemoteAiAgentSupported(true)
             }
             if (Flags.trustPairing()) {
-                setTrustTypes(intArrayOf(1, 2))
+                setTrustTypes(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_PROACTIVE_ASSISTANCE, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION))
             }
         }.build()
 
@@ -74,7 +77,7 @@ class AssociationInfoBuilderTest : CoreTestBase() {
             assertTrue(newAssociationInfo.isRemoteAiAgentSupported)
         }
         if (Flags.trustPairing()) {
-            assertTrue(newAssociationInfo.trustTypes!!.contentEquals(intArrayOf(1, 2)))
+            assertTrue(newAssociationInfo.trustTypes!!.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_PROACTIVE_ASSISTANCE, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
         }
     }
 

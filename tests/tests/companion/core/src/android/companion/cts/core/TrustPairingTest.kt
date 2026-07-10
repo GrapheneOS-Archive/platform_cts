@@ -22,6 +22,7 @@ import android.annotation.CallSuper
 import android.companion.CompanionDeviceManager
 import android.companion.CompanionDeviceManager.ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED
 import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_TRUST_PAIRING
+import android.companion.CompanionDeviceManager.TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION
 import android.companion.CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION
 import android.companion.Flags
 import android.companion.OutOfBandPairingRequest
@@ -102,7 +103,7 @@ class TrustPairingTest : CoreTestBase() {
         val callback = RecordingTrustPairingCallback()
 
         withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
-            cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION), context.mainExecutor, callback)
+            cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION), context.mainExecutor, callback)
         }
 
         // 1. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
@@ -136,8 +137,8 @@ class TrustPairingTest : CoreTestBase() {
         assertTrue(waitFor { cdm.myAssociations[0].isTrusted })
         assertTrue(waitFor { callback.trustedAssociation != null })
         assertNotNull(cdm.myAssociations[0].trustTypes)
-        assertEquals(1, cdm.myAssociations[0].trustTypes!!.size)
-        assertEquals(TRUST_TYPE_SCREEN_AUTOMATION, cdm.myAssociations[0].trustTypes!![0])
+        assertEquals(2, cdm.myAssociations[0].trustTypes!!.size)
+        assertTrue(cdm.myAssociations[0].trustTypes!!.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
     }
 
     @Test
@@ -148,8 +149,8 @@ class TrustPairingTest : CoreTestBase() {
         val output = MessageDemuxer {}
         cdm.attachSystemDataTransport(associationId, input, output)
 
-        // 1. Simulate remote initiator sending MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
-        val remoteInit = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0))
+        // 1. Simulate remote initiator sending MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01) and both trust types (0, 2)
+        val remoteInit = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2))
         input.feedMessage(remoteInit)
 
         // 2. Verify responder companion app receives onTrustPairingResponsePending
@@ -173,8 +174,8 @@ class TrustPairingTest : CoreTestBase() {
         assertTrue(waitFor { cdm.myAssociations[0].isTrusted })
         PrimaryCompanionService.waitToDeviceTrusted(expectedAssociationId = associationId)
         assertNotNull(cdm.myAssociations[0].trustTypes)
-        assertEquals(1, cdm.myAssociations[0].trustTypes!!.size)
-        assertEquals(TRUST_TYPE_SCREEN_AUTOMATION, cdm.myAssociations[0].trustTypes!![0])
+        assertEquals(2, cdm.myAssociations[0].trustTypes!!.size)
+        assertTrue(cdm.myAssociations[0].trustTypes!!.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
     }
 
     @Test
@@ -191,7 +192,7 @@ class TrustPairingTest : CoreTestBase() {
             .build()
 
         withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
-            cdm.requestDeviceTrustPairing(associationId, oobRequest, intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION), context.mainExecutor, callback)
+            cdm.requestDeviceTrustPairing(associationId, oobRequest, intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION), context.mainExecutor, callback)
         }
 
         // 1. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
@@ -225,8 +226,8 @@ class TrustPairingTest : CoreTestBase() {
         assertTrue(waitFor { cdm.myAssociations[0].isTrusted })
         assertTrue(waitFor { callback.trustedAssociation != null })
         assertNotNull(cdm.myAssociations[0].trustTypes)
-        assertEquals(1, cdm.myAssociations[0].trustTypes!!.size)
-        assertEquals(TRUST_TYPE_SCREEN_AUTOMATION, cdm.myAssociations[0].trustTypes!![0])
+        assertEquals(2, cdm.myAssociations[0].trustTypes!!.size)
+        assertTrue(cdm.myAssociations[0].trustTypes!!.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
 
         // 7. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with OOB_REQ flag (0x04) after trust is established
         val oobReqMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
