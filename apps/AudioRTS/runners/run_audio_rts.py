@@ -132,6 +132,7 @@ def create_temp_configs(
 
   temp_configs = []
 
+  grpc_host_port_set = set()
   for index, testbed in enumerate(testbeds):
     testbed = copy.deepcopy(testbed)
     tb_name = testbed.get("Name", f"testbed_{index}")
@@ -143,17 +144,31 @@ def create_temp_configs(
     if args.hardware:
       test_params["hardware"] = args.hardware
 
-    # Force dynamic host port in parallel execution to prevent collisions
+    grpc_host_port = test_params.get("grpc_host_port", 0)
+    if str(grpc_host_port).isdigit():
+      grpc_host_port = int(grpc_host_port)
+    else:
+      logging.warning(
+          "Rig %s: Invalid grpc_host_port '%s'. Overriding to 0 (dynamic).",
+          tb_name,
+          grpc_host_port,
+      )
+      grpc_host_port = 0
+
+    # Override colliding host port to dynamic host port in parallel execution
     if is_parallel:
-      original_port = test_params.get("grpc_host_port", 0)
-      if original_port != 0:
-        logging.warning(
-            "Rig %s: Overriding hardcoded grpc_host_port %s to 0 (dynamic) to"
-            " prevent parallel port collisions.",
-            tb_name,
-            original_port,
-        )
-      test_params["grpc_host_port"] = 0
+      if grpc_host_port != 0:
+        if grpc_host_port not in grpc_host_port_set:
+          grpc_host_port_set.add(grpc_host_port)
+        else:
+          logging.warning(
+              "Rig %s: Overriding hardcoded grpc_host_port %s to 0 (dynamic) to"
+              " prevent parallel port collisions.",
+              tb_name,
+              grpc_host_port,
+          )
+          grpc_host_port = 0
+    test_params["grpc_host_port"] = grpc_host_port
 
     testbed["TestParams"] = test_params
 
