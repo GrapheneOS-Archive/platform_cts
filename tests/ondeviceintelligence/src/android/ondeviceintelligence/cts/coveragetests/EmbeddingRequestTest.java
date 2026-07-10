@@ -17,6 +17,8 @@
 package android.ondeviceintelligence.cts.coveragetests;
 
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q2;
+import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q4;
+import android.os.PersistableBundle;
 import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -64,5 +66,51 @@ public class EmbeddingRequestTest {
             // ignore
         }
         verify(mockPfd).close();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testEmbeddingRequestBuilderAndOptions() {
+        List<Part> parts = List.of(Part.createText("text"));
+        Content content = new Content(parts);
+        PersistableBundle options = new PersistableBundle();
+        options.putInt("test_key", 123);
+
+        EmbeddingRequest request = new EmbeddingRequest.Builder(List.of(content))
+                .setRequestOptions(options)
+                .build();
+
+        assertThat(request.getContent().get(0).getParts().get(0).getText()).isEqualTo("text");
+        assertThat(request.getRequestOptions().getInt("test_key")).isEqualTo(123);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testEmbeddingRequestBuilderParceling() {
+        List<Part> parts = List.of(Part.createText("text"));
+        Content content = new Content(parts);
+        PersistableBundle options = new PersistableBundle();
+        options.putInt("test_key", 123);
+        options.putString(EmbeddingRequest.OPTION_TASK_TYPE, "TEST");
+
+        EmbeddingRequest request = new EmbeddingRequest.Builder(List.of(content))
+                .setRequestOptions(options)
+                .build();
+
+        android.os.Parcel parcel = android.os.Parcel.obtain();
+        request.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+
+        try {
+            EmbeddingRequest unparceledRequest =
+                    EmbeddingRequest.CREATOR.createFromParcel(parcel);
+            assertThat(unparceledRequest.getContent().get(0).getParts().get(0).getText())
+                    .isEqualTo("text");
+            assertThat(unparceledRequest.getRequestOptions().getInt("test_key")).isEqualTo(123);
+            assertThat(unparceledRequest.getRequestOptions()
+                    .getString(EmbeddingRequest.OPTION_TASK_TYPE)).isEqualTo("TEST");
+        } finally {
+            parcel.recycle();
+        }
     }
 }

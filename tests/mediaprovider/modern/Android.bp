@@ -9,8 +9,8 @@ android_test {
     test_config: "AndroidTest.xml",
     srcs: [
         "src/**/*.java",
-        "app/GalleryTestApp/src/**/*.java",
-        "MediaProviderTestHelper/src/**/*.java",
+        ":CtsProviderGalleryTestAppSources",
+        ":CtsMediaProviderTestHelperSources",
         ":CtsModernMediaProviderTestUtils",
     ],
     static_libs: [

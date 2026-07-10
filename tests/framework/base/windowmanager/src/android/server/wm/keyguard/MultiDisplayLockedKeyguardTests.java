@@ -21,10 +21,17 @@ import static android.server.wm.app.Components.DISMISS_KEYGUARD_ACTIVITY;
 import static android.server.wm.app.Components.SHOW_WHEN_LOCKED_ACTIVITY;
 import static android.server.wm.app.Components.TEST_ACTIVITY;
 import static android.server.wm.app.Components.VIRTUAL_DISPLAY_ACTIVITY;
+import static android.view.Display.DEFAULT_DISPLAY;
 
+import static com.android.window.flags.Flags.FLAG_KEYGUARD_DEFAULT_DISPLAY_ON_TOP;
+
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeTrue;
 
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.LockScreenSession;
 import android.server.wm.MultiDisplayTestBase;
 import android.server.wm.WindowManagerState.DisplayContent;
@@ -32,6 +39,7 @@ import android.server.wm.app.Components;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 
 /**
@@ -43,6 +51,9 @@ import org.junit.Test;
 @Presubmit
 @android.server.wm.annotation.Group3
 public class MultiDisplayLockedKeyguardTests extends MultiDisplayTestBase {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     @Override
@@ -164,5 +175,32 @@ public class MultiDisplayLockedKeyguardTests extends MultiDisplayTestBase {
         mWmState.computeState(DISMISS_KEYGUARD_ACTIVITY);
         mWmState.assertVisibility(DISMISS_KEYGUARD_ACTIVITY, true);
         mWmState.assertVisibility(SHOW_WHEN_LOCKED_ACTIVITY, true);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_KEYGUARD_DEFAULT_DISPLAY_ON_TOP)
+    public void testDefaultDisplayOnTopWhenKeyguardShowing() {
+        // Create a secondary display
+        final DisplayContent newDisplay =
+                createManagedVirtualDisplaySession().setPublicDisplay(true).createDisplay();
+
+        // Launch an activity on it to make it the focused display
+        launchActivityOnDisplay(TEST_ACTIVITY, newDisplay.mId);
+        mWmState.waitForValidState(TEST_ACTIVITY);
+        touchAndCancelOnDisplayCenterSync(newDisplay.mId);
+        mWmState.waitForFocusedActivity("TestActivity must be focused", TEST_ACTIVITY);
+        assertEquals(newDisplay.mId, mWmState.getFocusedDisplayId());
+
+        // Lock the device
+        final LockScreenSession lockScreenSession = createManagedLockScreenSession();
+        lockScreenSession.gotoKeyguard();
+
+        // Verify that keyguard is showing
+        mWmState.assertKeyguardShowingAndNotOccluded();
+
+        // Verify that default display has top focus now
+        mWmState.waitAndAssert(
+                state -> state.getFocusedDisplayId() == DEFAULT_DISPLAY,
+                "Default display should gain focus on lock");
     }
 }

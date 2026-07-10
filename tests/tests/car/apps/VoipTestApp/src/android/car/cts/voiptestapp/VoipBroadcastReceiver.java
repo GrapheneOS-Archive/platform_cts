@@ -65,6 +65,13 @@ public class VoipBroadcastReceiver extends BroadcastReceiver {
 
             telecomManager.addNewIncomingCall(VoipConnectionService.ACCOUNT_2, extras);
             Log.i(TAG, "Added incoming call for ACCOUNT_2");
+        } else if ("HANGUP_CALLS".equals(action)) {
+            VoipConnectionService.disconnectAll();
+            Log.i(TAG, "Disconnected all calls");
+        } else if ("UNREGISTER_ACCOUNTS".equals(action)) {
+            telecomManager.unregisterPhoneAccount(VoipConnectionService.ACCOUNT_1);
+            telecomManager.unregisterPhoneAccount(VoipConnectionService.ACCOUNT_2);
+            Log.i(TAG, "Unregistered accounts");
         }
     }
 }

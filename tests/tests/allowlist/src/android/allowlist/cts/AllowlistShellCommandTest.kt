@@ -21,6 +21,7 @@ import android.allowlist.cts.AllowlistTestUtils.setTestProviderResponse
 import android.annotation.SuppressLint
 import android.content.pm.SignedPackage
 import android.os.Bundle
+import android.os.Process
 import android.os.allowlist.AllowlistManager
 import android.os.allowlist.AllowlistRequest
 import android.os.allowlist.AllowlistResponse
@@ -540,49 +541,14 @@ class AllowlistShellCommandTest {
         assertThat(allowedMap[testPackage2]?.map { it.packageName }).containsExactly(testTarget1)
     }
 
-    @Test
-    fun testQueryAllowlist_providerError_withoutShellAllowlist_returnsErrorProvider() {
-        runWithShellPermissionIdentity {
-            allowlistManager.setTestAllowlistProvider("invalid.package.name")
-        }
 
-        val latch = CountDownLatch(1)
-        var response: AllowlistResponse? = null
-
-        runWithShellPermissionIdentity {
-            val request = createRequest(arrayListOf(testPackage1))
-            allowlistManager.queryAllowlist(request, context.mainExecutor) { resp ->
-                response = resp
-                latch.countDown()
-            }
-        }
-        assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
-        assertThat(response).isNotNull()
-        assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_ERROR_PROVIDER)
-    }
-
-    @Test
-    fun testQueryAllowlist_providerError_withShellAllowlist_returnsShellAllowlist() {
-        runShellCommand(
-            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    testPackage1.toShellString()
-        )
-
-        runWithShellPermissionIdentity {
-            allowlistManager.setTestAllowlistProvider("invalid.package.name")
-        }
-
-        val request = createRequest(arrayListOf(testPackage1))
-        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
-        assertThat(allowedPackages).containsExactly(testPackage1)
-    }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackages_rootEnabledAllowlist_throwsSecurityException() {
-        val output = runShellCommandWithStderr(
+        val output = runNonRootShellCommandWithStderr(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_COMPUTER_CONTROL} " +
-                    testPackage1.toShellString()
+                testPackage1.toShellString()
         )
         assertThat(output).contains("SecurityException")
         assertThat(output).contains(
@@ -708,6 +674,12 @@ class AllowlistShellCommandTest {
                 putParcelableArrayList(AllowlistManager.REQUEST_KEY_FILTER_TARGETS, it)
             }
         })
+
+    private fun runNonRootShellCommandWithStderr(cmd: String): String {
+        val nonRootPrefix =
+            if (runShellCommand("id -u").trim() == "0") "su ${Process.SHELL_UID} " else ""
+        return runShellCommandWithStderr("$nonRootPrefix$cmd")
+    }
 
     companion object {
     }

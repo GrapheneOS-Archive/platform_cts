@@ -31,6 +31,7 @@ import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.telecom.cts.MockCallScreeningService.CallScreeningServiceCallbacks;
+import android.telecom.flags.Flags;
 import android.test.InstrumentationTestCase;
 
 import java.util.concurrent.TimeUnit;
@@ -222,14 +223,20 @@ public class CallScreeningServiceTest extends InstrumentationTestCase {
             public void onScreenCall(Call.Details callDetails) {
                 mCallFound = true;
                 mCallerNumberVerificationStatus = callDetails.getCallerNumberVerificationStatus();
-                CallScreeningService.CallResponse response =
+                CallScreeningService.CallResponse.Builder builder =
                         new CallScreeningService.CallResponse.Builder()
-                        .setDisallowCall(true)
-                        .setRejectCall(true)
-                        .setSilenceCall(false)
-                        .setSkipCallLog(true)
-                        .setSkipNotification(true)
-                        .build();
+                                .setDisallowCall(true)
+                                .setRejectCall(true)
+                                .setSilenceCall(false)
+                                .setSkipCallLog(true)
+                                .setSkipNotification(true);
+
+                if (Flags.rejectAsMissedApi()) {
+                    assertFalse(builder.build().isRejectedAsMissed());
+                    builder.setRejectedAsMissed(true);
+                }
+
+                CallScreeningService.CallResponse response = builder.build();
 
                 assertTrue(response.getDisallowCall());
                 assertTrue(response.getRejectCall());
@@ -237,6 +244,10 @@ public class CallScreeningServiceTest extends InstrumentationTestCase {
                 assertTrue(response.getSkipCallLog());
                 assertTrue(response.getSkipNotification());
                 assertEquals(-1 /* initial value */, response.getCallComposerAttachmentsToShow());
+
+                if (Flags.rejectAsMissedApi()) {
+                    assertTrue(response.isRejectedAsMissed());
+                }
 
                 getService().respondToCall(callDetails, response);
                 lock.release();

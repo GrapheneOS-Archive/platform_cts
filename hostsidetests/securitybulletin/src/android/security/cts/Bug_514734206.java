@@ -46,7 +46,7 @@ public class Bug_514734206 extends NonRootSecurityTestCase {
                             .setProcessPatterns(binaryName)
                             .setBacktraceIncludes(
                                     new BacktraceFilterPattern(
-                                            binaryName, "DeprecatedCamera3StreamSplitter::returnOutputBufferLocked"))
+                                            binaryName, "Camera3StreamSplitter::returnOutputBufferLocked"))
                             .setSignals(signals);
 
             NativePoc.builder()

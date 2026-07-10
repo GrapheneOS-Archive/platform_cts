@@ -61,12 +61,19 @@ public class HostsideStatsdAtomTests extends BaseHostJUnit4Test implements IBuil
     public void setUp() throws Exception {
         ConfigUtils.removeConfig(getDevice());
         ReportUtils.clearReports(getDevice());
+        // Exempt all hidden APIs to ensure they are allowed and logged as such (accessDenied=false).
+        // This is necessary because the test verifies the logging of allowed hidden API usage,
+        // and some APIs might be blocked by default depending on the build configuration or leftover
+        // from previous tests.
+        // If an API is blocked, the lookup might throw NoSuchFieldException, preventing the access log.
+        getDevice().executeShellCommand("settings put global hidden_api_blacklist_exemptions *");
     }
 
     @After
     public void tearDown() throws Exception {
         ConfigUtils.removeConfig(getDevice());
         ReportUtils.clearReports(getDevice());
+        getDevice().executeShellCommand("settings delete global hidden_api_blacklist_exemptions");
     }
 
     @Override

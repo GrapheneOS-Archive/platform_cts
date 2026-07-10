@@ -16,7 +16,13 @@
 
 package android.ondeviceintelligence.cts.coveragetests;
 
+import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
+import android.os.PersistableBundle;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q2;
+import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q4;
 
 import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -60,7 +66,7 @@ public class ImageDescriptionModelTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
-    public void testImageDescriptionModelMethods() {
+    public void testImageDescriptionModelMethods() throws Exception {
         Feature feature = new Feature.Builder(1).build();
         android.os.LocaleList locales = android.os.LocaleList.forLanguageTags("en-US");
         ImageDescriptionModel model = new ImageDescriptionModel(feature, "signature", 100, locales);
@@ -69,6 +75,12 @@ public class ImageDescriptionModelTest {
         assertThat(model.getModelSignature()).isEqualTo("signature");
         assertThat(model.getSupportedLocales()).isEqualTo(locales);
         assertThat(model.getName()).isEqualTo("signature");
+        assertThat(model.getFeature()).isEqualTo(feature);
+        assertThat(model.getManager()).isNull();
+        IOnDeviceIntelligenceManager mockService = mock(IOnDeviceIntelligenceManager.class);
+        OnDeviceIntelligenceManager manager = createManager(mockService);
+        model.setOnDeviceIntelligenceManager(manager);
+        assertThat(model.getManager()).isEqualTo(manager);
     }
 
     @Test
@@ -80,7 +92,7 @@ public class ImageDescriptionModelTest {
                         feature, "signature", 100, android.os.LocaleList.getEmptyLocaleList());
         IOnDeviceIntelligenceManager mockService = mock(IOnDeviceIntelligenceManager.class);
         OnDeviceIntelligenceManager manager = createManager(mockService);
-        injectManager(model, manager);
+        model.setOnDeviceIntelligenceManager(manager);
 
         Content content = new Content(List.of(Part.createText("test")));
         Executor executor = Runnable::run;
@@ -106,7 +118,7 @@ public class ImageDescriptionModelTest {
                         feature, "signature", 100, android.os.LocaleList.getEmptyLocaleList());
         IOnDeviceIntelligenceManager mockService = mock(IOnDeviceIntelligenceManager.class);
         OnDeviceIntelligenceManager manager = createManager(mockService);
-        injectManager(model, manager);
+        model.setOnDeviceIntelligenceManager(manager);
 
         CancellationSignal cancellationSignal = new CancellationSignal();
         Executor executor = Runnable::run;
@@ -123,13 +135,30 @@ public class ImageDescriptionModelTest {
         verify(callback).onDownloadCompleted();
     }
 
-    private void injectManager(ImageDescriptionModel model, OnDeviceIntelligenceManager manager)
-            throws Exception {
-        java.lang.reflect.Method method =
-                ImageDescriptionModel.class.getDeclaredMethod(
-                        "setOnDeviceIntelligenceManager", OnDeviceIntelligenceManager.class);
-        method.setAccessible(true);
-        method.invoke(model, manager);
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testPrewarm() throws Exception {
+        Feature feature = new Feature.Builder(1).build();
+        ImageDescriptionModel model =
+                new ImageDescriptionModel(
+                        feature, "signature", 100, android.os.LocaleList.getEmptyLocaleList());
+        IOnDeviceIntelligenceManager mockService = mock(IOnDeviceIntelligenceManager.class);
+        OnDeviceIntelligenceManager manager = createManager(mockService);
+        model.setOnDeviceIntelligenceManager(manager);
+
+        Executor executor = Runnable::run;
+        OutcomeReceiver<PersistableBundle, OnDeviceIntelligenceException> callback = mock(OutcomeReceiver.class);
+
+        model.prewarm(null, executor, callback);
+
+        verify(mockService).processRequest(
+                eq(feature),
+                any(),
+                eq(OnDeviceIntelligenceManager.REQUEST_TYPE_PREPARE),
+                any(),
+                any(),
+                any()
+        );
     }
 
     private OnDeviceIntelligenceManager createManager(IOnDeviceIntelligenceManager service) throws Exception {

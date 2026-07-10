@@ -17,6 +17,7 @@
 package android.jobscheduler.cts;
 
 import static android.app.job.JobInfo.NETWORK_TYPE_ANY;
+import static android.jobscheduler.cts.BaseJobSchedulerTest.HW_TIMEOUT_MULTIPLIER;
 import static android.jobscheduler.cts.JobThrottlingTest.setScreenState;
 import static android.jobscheduler.cts.JobThrottlingTest.setTestPackageStandbyBucket;
 import static android.jobscheduler.cts.TestAppInterface.TEST_APP_PACKAGE;
@@ -73,7 +74,7 @@ import java.util.regex.Pattern;
 
 @RunWith(AndroidJUnit4.class)
 public final class UserInitiatedJobTest {
-    private static final long DEFAULT_WAIT_TIMEOUT_MS = 2_000;
+    private static final long DEFAULT_WAIT_TIMEOUT_MS = 2_000L * HW_TIMEOUT_MULTIPLIER;
     private static final int JOB_ID = UserInitiatedJobTest.class.hashCode();
 
     private final Context mContext =
@@ -246,7 +247,8 @@ public final class UserInitiatedJobTest {
                         + " -u " + UserHandle.myUserId()
                         + " -r " + TEST_APP_PACKAGE);
                 uidWatcher.waitFor(WatchUidRunner.CMD_IDLE);
-                SystemClock.sleep(1000); // Wait a bit for JS to process.
+                // Wait a bit for JS to process.
+                SystemClock.sleep(1000L * HW_TIMEOUT_MULTIPLIER);
             }
 
             mNetworkingHelper.setAllNetworksEnabled(true);
@@ -329,7 +331,8 @@ public final class UserInitiatedJobTest {
             // Close the activity so the app isn't considered TOP.
             mTestAppInterface.closeActivity(true);
             uidWatcher.waitFor(WatchUidRunner.CMD_IDLE);
-            Thread.sleep(1000); // Wait a bit for JS to process.
+            // Wait a bit for JS to process.
+            SystemClock.sleep(1000L * HW_TIMEOUT_MULTIPLIER);
         }
 
         assertThat(mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT_MS)).isTrue();

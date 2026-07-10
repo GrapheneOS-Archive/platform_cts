@@ -95,6 +95,7 @@
         <option name="push" value="ManifestProcessTagOverLimitTestApp.apk->/data/local/tmp/cts/security/ManifestProcessTagOverLimitTestApp.apk" />
         <option name="push" value="ManifestActivityEmbeddingCertsWithinLimitTestApp.apk->/data/local/tmp/cts/security/ManifestActivityEmbeddingCertsWithinLimitTestApp.apk" />
         <option name="push" value="ManifestActivityEmbeddingCertsOverLimitTestApp.apk->/data/local/tmp/cts/security/ManifestActivityEmbeddingCertsOverLimitTestApp.apk" />
+        <option name="push" value="PendingIntentHelperApp.apk->/data/local/tmp/cts/security/PendingIntentHelperApp.apk" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">

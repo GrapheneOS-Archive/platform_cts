@@ -1349,6 +1349,96 @@ public final class FocusHandlingTest extends EndToEndImeTestBase {
         }
     }
 
+    // Regression test for bug 464373709 performed in split-screen.
+    @RequiresFlagsEnabled(Flags.FLAG_DELAY_START_INPUT_WHEN_WINDOW_WITH_UNFOCUSED_EDITOR_LAUNCHES)
+    @Test
+    @ApiTest(
+            apis = {
+                "android.inputmethodservice.InputMethodService#onStartInput",
+                "android.inputmethodservice.InputMethodService#onStartInputView",
+                "android.inputmethodservice.InputMethodService#showSoftInput"
+            })
+    public void testNoAdditionalOnStartInputViewOnWindowLaunchWithoutFocusedEditor_splitScreen()
+            throws Exception {
+        Assume.assumeFalse(isPreventImeStartup());
+        Assume.assumeTrue(TestUtils.supportsSplitScreenMultiWindow());
+
+        try (MockImeSession imeSession = createTestImeSession()) {
+            final String marker = getTestMarker();
+
+            // Launch an activity with a text edit and request focus
+            final TestActivity splitPrimaryActivity =
+                    new TestActivity.Starter()
+                            .asNewTask()
+                            .startSync(
+                                    activity -> {
+                                        final LinearLayout layout = new LinearLayout(activity);
+                                        layout.setOrientation(LinearLayout.VERTICAL);
+
+                                        final EditText editText = new EditText(activity);
+                                        editText.setText("editText");
+                                        editText.setPrivateImeOptions(marker);
+                                        editText.requestFocus();
+
+                                        activity.getWindow()
+                                                .setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+                                        layout.addView(editText);
+                                        return layout;
+                                    },
+                                    TestActivity.class);
+
+            ImeEventStream stream = imeSession.openEventStream();
+
+            // Wait until the MockIme gets bound and started for the TestActivity.
+            expectBindInput(stream, Process.myPid(), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+            expectEvent(stream, editorMatcher("onStartInputView", marker), TIMEOUT);
+            expectEvent(
+                    stream,
+                    showSoftInputMatcher(0),
+                    EventFilterMode.CHECK_EXIT_EVENT_ONLY,
+                    EXPECT_TIMEOUT);
+            expectImeVisible(TIMEOUT);
+            notExpectEvent(stream, editorMatcher("onStartInput", marker), NOT_EXPECT_TIMEOUT);
+            notExpectEvent(stream, editorMatcher("onStartInputView", marker), NOT_EXPECT_TIMEOUT);
+
+            new TestActivity.Starter()
+                    .asMultipleAdjacentTask()
+                    .startSync(
+                            splitPrimaryActivity,
+                            activity -> {
+                                activity.getWindow().setSoftInputMode(SOFT_INPUT_STATE_UNCHANGED);
+
+                                final LinearLayout layout = new LinearLayout(activity);
+                                layout.setOrientation(LinearLayout.VERTICAL);
+
+                                final EditText editText = new EditText(activity);
+                                // Do not request focus for the editText
+                                editText.setText("Unfocused editText");
+                                layout.addView(editText);
+                                return layout;
+                            },
+                            TestActivity2.class);
+
+            waitOnMainUntil(
+                    () -> splitPrimaryActivity.isInMultiWindowMode(),
+                    TIMEOUT,
+                    "The first test activity should have become multi-window");
+
+            expectEvent(
+                    stream,
+                    hideSoftInputMatcher(),
+                    EventFilterMode.CHECK_ENTER_EVENT_ONLY,
+                    EXPECT_TIMEOUT);
+            expectEvent(stream, eventMatcher("onFinishInputView"), EXPECT_TIMEOUT);
+            expectEvent(stream, eventMatcher("onFinishInput"), EXPECT_TIMEOUT);
+
+            expectEvent(stream, eventMatcher("onStartInput"), EXPECT_TIMEOUT);
+            notExpectEvent(stream, eventMatcher("onStartInputView"), NOT_EXPECT_TIMEOUT);
+            notExpectEvent(stream, showSoftInputMatcher(0), NOT_EXPECT_TIMEOUT);
+        }
+    }
+
     @Test
     public void detachServed_withDifferentNextServed_b211105987() throws Exception {
         final AtomicReference<ViewGroup> layoutRef = new AtomicReference<>();

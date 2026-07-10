@@ -35,6 +35,7 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.PersonalContextManager;
 import android.service.personalcontext.cts.EnablePersonalContextTestRule;
+import android.service.personalcontext.cts.SetPersonalContextModeEnabledDefaultRule;
 import android.service.personalcontext.cts.workflows.ComponentManager.RefinerCallback;
 import android.service.personalcontext.cts.workflows.ComponentManager.UnderstanderCallback;
 import android.service.personalcontext.hint.BundleHint;
@@ -49,7 +50,6 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.RequiredServiceRule;
 
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -61,8 +61,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
-// TODO(b/497020098): Re-enable.
-@Ignore("b/496398871")
+/** Build/Install/Run: atest CtsPersonalContextTestCases:HintWorkflowTest */
 @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE)
 @RunWith(AndroidJUnit4.class)
 public class HintWorkflowTest {
@@ -80,6 +79,11 @@ public class HintWorkflowTest {
     @Rule
     public final EnablePersonalContextTestRule mEnablePersonalContext =
             new EnablePersonalContextTestRule();
+
+    @Rule
+    public final SetPersonalContextModeEnabledDefaultRule mSetDefaultModeEnabled =
+            new SetPersonalContextModeEnabledDefaultRule(
+                    SetPersonalContextModeEnabledDefaultRule.Mode.ENABLED);
 
     private PersonalContextManager mPersonalContextManager;
     private boolean mWasEnabled;

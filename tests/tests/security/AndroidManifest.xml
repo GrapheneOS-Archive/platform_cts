@@ -212,6 +212,12 @@
             android:grantUriPermissions="true"
             android:process=":badprovider" />
 
+        <provider
+            android:name="android.security.cts.SimpleProvider"
+            android:authorities="android.security.cts.simple.provider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <activity android:name="android.security.cts.AutomaticZenRuleTests.PocActivity"
                   android:exported="true">
             <intent-filter>

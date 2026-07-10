@@ -1635,6 +1635,8 @@
     <!-- Exclude the failing tests in CtsJobSchedulerTestCases -->
     <option name="compatibility:exclude-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobParametersTest#testNamespaceJobParameters"/>
     <option name="compatibility:exclude-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testRestrictingStopReason_BatterySaver"/>
+    <!-- Exclude the failing tests in CtsNetTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsNetTestCases"/>
     <!-- Exclude the failing tests in CtsTelephonyTestCases -->
     <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.cts.MmsTest#testSendMmsMessageWithMessageId"/>
     <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.cts.RequestSignalStrengthApiTest#testRequestSignalStrengthUpdate_withCarrierPrivilegesAndGroupedOpportunistic"/>

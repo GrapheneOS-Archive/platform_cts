@@ -138,7 +138,7 @@ class CrossProfileNotificationListenerTest {
 
             val notification =
                 Notification.Builder(TestApis.context().instrumentedContext(), CHANNEL_ID)
-                    .setSmallIcon(R.drawable.test_drawable_1)
+                    .setSmallIcon(android.R.drawable.ic_secure)
                     .setContentTitle("Notification")
                     .setContentText("Notification")
                     .setAutoCancel(true)

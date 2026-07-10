@@ -40,13 +40,13 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.concurrent.atomic.AtomicReference;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Declares a virtual INPUT device registered through /dev/uinput or /dev/hid.
@@ -79,6 +79,7 @@ public abstract class VirtualInputDevice implements
 
     @Nullable
     private InputDeviceAssociationByDescriptor mDisplayAssociation;
+    private boolean mIsClosed = false;
 
     /**
      * To be implemented with device specific shell command to execute.
@@ -205,6 +206,11 @@ public abstract class VirtualInputDevice implements
      */
     @Override
     public void close() {
+        if (mIsClosed) {
+            return;
+        }
+        mIsClosed = true;
+
         checkException();
         closeQuietly(mInputStream);
         closeQuietly(mOutputStream);

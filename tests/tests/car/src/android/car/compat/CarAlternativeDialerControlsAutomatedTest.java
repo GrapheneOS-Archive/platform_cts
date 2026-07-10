@@ -31,6 +31,7 @@ import androidx.test.uiautomator.Until;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.SystemUtil;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -116,5 +117,21 @@ public class CarAlternativeDialerControlsAutomatedTest {
         // Wait to see if notification appears (expecting it NOT to appear)
         boolean appeared = uiDevice.wait(Until.hasObject(By.text("Caller 2")), 3000);
         assertFalse("Dialer notification should not be present for self-managed call", appeared);
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        // Disconnect all calls (waiting for receiver to process)
+        SystemUtil.runShellCommand(
+                "am broadcast -W -a HANGUP_CALLS "
+                        + "-n "
+                        + HELPER_APP_PKG
+                        + "/.VoipBroadcastReceiver");
+        // Unregister accounts (waiting for receiver to process)
+        SystemUtil.runShellCommand(
+                "am broadcast -W -a UNREGISTER_ACCOUNTS "
+                        + "-n "
+                        + HELPER_APP_PKG
+                        + "/.VoipBroadcastReceiver");
     }
 }

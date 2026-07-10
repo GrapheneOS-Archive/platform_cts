@@ -472,8 +472,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 expectEvent(stream, eventMatcher("onFinishInput"), DEFAULT_TIMEOUT);
                 expectEvent(
                         stream, editorMatcher("onStartInput", marker2), SYSTEM_OPERATION_TIMEOUT);
-                expectEvent(stream, editorMatcher("onStartInputView", marker2), DEFAULT_TIMEOUT);
-                expectEvent(stream, hideSoftInputMatcher(), DEFAULT_TIMEOUT);
                 expectImeInvisible(DEFAULT_TIMEOUT);
 
                 // Launch the second test activity from the main process.

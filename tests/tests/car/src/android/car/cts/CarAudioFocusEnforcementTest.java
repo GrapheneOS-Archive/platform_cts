@@ -30,6 +30,7 @@ import static org.junit.Assume.assumeTrue;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
+import android.car.CarOccupantZoneManager;
 import android.car.feature.Flags;
 import android.car.media.CarAudioManager;
 import android.car.media.EnforceableAudioFocusCallback;
@@ -121,6 +122,14 @@ public final class CarAudioFocusEnforcementTest extends AbstractCarTestCase {
         mAudioManager = mContext.getSystemService(AudioManager.class);
         mCarAudioManager = getCar().getCarManager(CarAudioManager.class);
         assertWithMessage("CarAudioManager instance").that(mCarAudioManager).isNotNull();
+        CarOccupantZoneManager occupantZoneManager =
+                getCar().getCarManager(CarOccupantZoneManager.class);
+        assertWithMessage("CarOccupantZoneManager instance").that(occupantZoneManager).isNotNull();
+        CarOccupantZoneManager.OccupantZoneInfo myZone = occupantZoneManager.getMyOccupantZone();
+        assertWithMessage("OccupantZoneInfo").that(myZone).isNotNull();
+        assumeTrue(
+                "Focus enforcement is only supported for driver for now",
+                myZone.occupantType == CarOccupantZoneManager.OCCUPANT_TYPE_DRIVER);
         assumeTrue(
                 "Audio focus enforcement is not supported",
                 mCarAudioManager.isAudioFeatureEnabled(AUDIO_FEATURE_FOCUS_ENFORCEMENT));

@@ -39,25 +39,20 @@ public class SimLockTestActivity extends DialogTestListActivity {
     @Override
     protected void setupTests(final ArrayTestListAdapter testAdapter) {
         testAdapter.add(new DialogTestListItem(this,
-                R.string.sim_lock_enroll,
-                "sim_lock_enroll",
-                R.string.sim_lock_enroll_instruction,
+                R.string.sim_lock_manual_enable,
+                "sim_lock_manual_enable",
+                R.string.sim_lock_manual_enable_instruction,
                 new Intent(Settings.ACTION_SECURITY_SETTINGS)));
 
         testAdapter.add(new DialogTestListItem(this,
-                R.string.sim_lock_removal,
-                "sim_lock_removal",
-                R.string.sim_lock_removal_instruction));
+                R.string.sim_lock_manual_reinsertion,
+                "sim_lock_manual_reinsertion",
+                R.string.sim_lock_manual_reinsertion_instruction));
 
         testAdapter.add(new DialogTestListItem(this,
-                R.string.sim_lock_reinsertion,
-                "sim_lock_reinsertion",
-                R.string.sim_lock_reinsertion_instruction));
-
-        testAdapter.add(new DialogTestListItem(this,
-                R.string.sim_lock_unenroll,
-                "sim_lock_unenroll",
-                R.string.sim_lock_unenroll_instruction,
+                R.string.sim_lock_manual_disable,
+                "sim_lock_manual_disable",
+                R.string.sim_lock_manual_disable_instruction,
                 new Intent(Settings.ACTION_SECURITY_SETTINGS)));
     }
 }

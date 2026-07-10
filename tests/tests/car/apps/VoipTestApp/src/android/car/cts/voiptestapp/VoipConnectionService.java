@@ -23,6 +23,8 @@ import android.telecom.ConnectionService;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 import android.util.Log;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * ConnectionService implementation for the CTS automated tests to handle self-managed VoIP calls.
@@ -46,6 +48,24 @@ public class VoipConnectionService extends ConnectionService {
 
     public static final Uri DEFAULT_ADDRESS = Uri.fromParts("tel", "1234567890", null);
 
+    private static final List<VoipConnection> sConnections = new ArrayList<>();
+
+    public static void disconnectAll() {
+        List<VoipConnection> connectionsCopy;
+        synchronized (sConnections) {
+            connectionsCopy = new ArrayList<>(sConnections);
+        }
+        for (VoipConnection connection : connectionsCopy) {
+            connection.onDisconnect();
+        }
+    }
+
+    public static void removeConnection(VoipConnection connection) {
+        synchronized (sConnections) {
+            sConnections.remove(connection);
+        }
+    }
+
     @Override
     public Connection onCreateOutgoingConnection(
             PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
@@ -55,6 +75,9 @@ public class VoipConnectionService extends ConnectionService {
                 request.getAddress() == null ? DEFAULT_ADDRESS : request.getAddress(),
                 TelecomManager.PRESENTATION_ALLOWED);
         connection.setActive();
+        synchronized (sConnections) {
+            sConnections.add(connection);
+        }
         return connection;
     }
 
@@ -67,6 +90,9 @@ public class VoipConnectionService extends ConnectionService {
                 request.getAddress() == null ? DEFAULT_ADDRESS : request.getAddress(),
                 TelecomManager.PRESENTATION_ALLOWED);
         connection.setRinging();
+        synchronized (sConnections) {
+            sConnections.add(connection);
+        }
         return connection;
     }
 }

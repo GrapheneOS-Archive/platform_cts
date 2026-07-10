@@ -276,6 +276,9 @@ public class SessionLifecycleTest extends AutoFillServiceTestCase.ManualActivity
             // Change orientation to make sure save UI can handle this
             mUiBot.setScreenOrientation(initialOrientation);
 
+            // b/528385120: Ensures window re-layout and rotation complete
+            mUiBot.waitForIdle();
+
             // Tap "Save".
             mUiBot.saveForAutofill(true, SAVE_DATA_TYPE_PASSWORD);
 
