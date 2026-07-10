@@ -511,9 +511,6 @@
     <option name="compatibility:include-filter" value="CtsBionicTestCases wchar#wcslcat_no_room"/>
     <option name="compatibility:include-filter" value="CtsBionicTestCases wchar#wcsncat_short_src"/>
     <!-- CtsBluetoothTestCases -->
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#requestSubrateMode_verifyPermissionsAndParameters"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#requestSubrateMode_verifyPermissionsAndParameters_withCmdOptionsDisabled"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#requestSubrateMode_withDisabledAdapter_withCmdOptionsDisabled"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#bluetoothQualityReportReadyCallbacks"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#discoverableTimeout"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#setPreferredAudioProfiles_getPreferredAudioProfiles"/>
@@ -524,6 +521,9 @@
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothDeviceTest#rdiMetadataSetters"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothDeviceTest#setAlias_getAlias_withCmdOptionsDisabled"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothDeviceTest#setPinByteArrayLegacy"/>
+    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattBasicTest#requestSubrateMode_verifyPermissionsAndParameters_withCmdOptionsDisabled"/>
+    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattBasicTest#requestSubrateMode_verifyPermissionsAndParameters"/>
+    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattBasicTest#requestSubrateMode_withDisabledAdapter_withCmdOptionsDisabled"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattConnectionSettingsTest#setPathlossThreshold_invalidInput"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattConnectionSettingsTest#setRssiThreshold_invalidInput"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattConnectionSettingsTest#validatePathlossThreshold"/>

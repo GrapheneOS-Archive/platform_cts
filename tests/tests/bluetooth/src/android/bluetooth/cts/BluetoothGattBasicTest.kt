@@ -52,14 +52,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val TAG = "BasicBluetoothGattTest"
+private const val TAG = "BluetoothGattBasicTest"
 
 /**
  * Tests a small part of the {@link BluetoothGatt} methods without a real Bluetooth device. Other
  * tests that run with real bluetooth connections are located in CtsVerifier.
  */
 @RunWith(AndroidJUnit4::class)
-class BasicBluetoothGattTest {
+class BluetoothGattBasicTest {
     @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().context
