@@ -769,7 +769,7 @@ class ItsSession(object):
     if data[_TAG_STR] != 'gainmapPresent':
       raise error_util.CameraItsError(
           'Invalid response for command: %s' % cmd[_CMD_NAME_STR])
-    return data['strValue']
+    return str(data['strValue']).lower() == 'true'
 
   def start_sensor_events(self):
     """Start collecting sensor events on the device.
