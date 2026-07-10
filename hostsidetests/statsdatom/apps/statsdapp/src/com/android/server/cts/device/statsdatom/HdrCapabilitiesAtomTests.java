@@ -23,6 +23,7 @@ import static android.view.Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION;
 import static android.view.Display.HdrCapabilities.HDR_TYPE_HDR10;
 import static android.view.Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS;
 import static android.view.Display.HdrCapabilities.HDR_TYPE_HLG;
+import static android.view.Display.HdrCapabilities.HDR_TYPE_HLG_PLUS;
 import static android.view.Display.HdrCapabilities.HDR_TYPE_INVALID;
 
 import android.hardware.display.DisplayManager;
@@ -141,6 +142,11 @@ public class HdrCapabilitiesAtomTests {
     @Test
     public void setHdrConversionForceHDR10Plus() {
         setHdrConversionMode(HDR_CONVERSION_FORCE, HDR_TYPE_HDR10_PLUS);
+    }
+
+    @Test
+    public void setHdrConversionForceHLGPlus() {
+        setHdrConversionMode(HDR_CONVERSION_FORCE, HDR_TYPE_HLG_PLUS);
     }
 
     private void setHdrConversionMode(int hdrConversionMode, int preferredType) {

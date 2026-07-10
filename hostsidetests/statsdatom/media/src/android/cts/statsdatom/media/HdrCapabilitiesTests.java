@@ -260,6 +260,8 @@ public class HdrCapabilitiesTests extends DeviceTestCase implements IBuildReceiv
                 return "setHdrConversionForceHLG";
             case 4:
                 return "setHdrConversionForceHDR10Plus";
+            case 6:
+                return "setHdrConversionForceHLGPlus";
             default:
                 fail(String.format(Locale.getDefault(),
                         "HDR type %d does not have a method associated with it in %s, please add "
