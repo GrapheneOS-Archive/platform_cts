@@ -314,6 +314,7 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
                         )
                         .setTimeLimit(Duration.ZERO)
                         .build()
+                assertThat(policy.getTimeLimit()).isEqualTo(Duration.ZERO)
                 setAndVerifyPackageUsagePolicy(
                     policy,
                     supervisionApp,
@@ -348,6 +349,7 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         supervisionApp: TestAppInstance,
         expectEnabled: Boolean,
         expectSuspended: Boolean,
+
     ) {
         // If the app is already in the expected state, then no broadcast will be sent.
         val expectBroadcast = getApplicationEnabledState(policy.packageName) != expectEnabled
