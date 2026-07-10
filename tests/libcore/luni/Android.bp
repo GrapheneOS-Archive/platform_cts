@@ -83,9 +83,6 @@ android_ravenwood_test {
     java_resources: [
         "ravenwood.properties",
     ],
-    ravenizer: {
-        strip_mockito: true,
-    },
 }
 
 android_test {

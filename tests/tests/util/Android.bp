@@ -60,9 +60,6 @@ android_ravenwood_test {
         "cts_defaults",
         "CtsUtilTestCasesDefaults",
     ],
-    ravenizer: {
-        strip_mockito: true,
-    },
     build_resources: true,
     exclude_srcs: [
         "src/**/InstallUtilTest.java",
