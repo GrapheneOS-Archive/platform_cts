@@ -138,3 +138,13 @@ test_module_config {
     test_suites: ["general-tests"],
     include_filters: ["android.provider.cts.media.MediaStore_DownloadsTest"],
 }
+
+filegroup {
+    name: "CtsProviderGalleryTestAppSources",
+    srcs: ["app/GalleryTestApp/src/**/*.java"],
+}
+
+filegroup {
+    name: "CtsMediaProviderTestHelperSources",
+    srcs: ["MediaProviderTestHelper/src/**/*.java"],
+}
