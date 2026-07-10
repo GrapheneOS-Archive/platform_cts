@@ -16,7 +16,6 @@
 package android.telephony.cts;
 
 import static android.telephony.SubscriptionManager.DEFAULT_SUBSCRIPTION_ID;
-import static android.telephony.SubscriptionManager.INVALID_SUBSCRIPTION_ID;
 import static android.telephony.TelephonyManager.SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION;
 import static android.telephony.TelephonyManager.SET_OPPORTUNISTIC_SUB_SUCCESS;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_FET;
@@ -35,6 +34,7 @@ import android.util.Log;
 import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.CarrierPrivilegeUtils;
+import com.android.compatibility.common.util.ThrowingRunnable;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -136,6 +136,15 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
         super.afterTest();
     }
 
+    protected void withCarrierPrivileges(ThrowingRunnable task) throws Throwable {
+        CarrierPrivilegeUtils.withCarrierPrivileges(
+                getContext(), List.of(sPrimarySubId, sOpptSubId), task);
+    }
+
+    protected int getPreferredOpptDataSub() {
+        return sTelephonyManager.getPreferredOpportunisticDataSubscription();
+    }
+
     protected int getPreferredOpptDataSubWithShellPermissions() {
         // TODO(b/457756111): Migrate to Bedstead.
         InstrumentationRegistry.getInstrumentation()
@@ -150,17 +159,6 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
         }
     }
 
-    protected int getPreferredOpptDataSubWithCarrierPrivileges() throws Exception {
-        final int[] preferredOpptSub = new int[] {INVALID_SUBSCRIPTION_ID};
-        CarrierPrivilegeUtils.withCarrierPrivileges(
-                getContext(),
-                List.of(sPrimarySubId, sOpptSubId),
-                () ->
-                        preferredOpptSub[0] =
-                                sTelephonyManager.getPreferredOpportunisticDataSubscription());
-        return preferredOpptSub[0];
-    }
-
     protected void enableOpptSubNetworkService(boolean inService) throws Exception {
         assertThat(
                         sMockModemManager.changeNetworkService(
@@ -172,15 +170,10 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
                 .isTrue();
     }
 
-    protected void setPreferredOpptDataSubWithShellPermissions(
-            int subId, boolean needsValidation, int expectedResult) throws Exception {
+    protected void setPreferredOpptDataSub(int subId, boolean needsValidation, int expectedResult)
+            throws Exception {
         final int[] setOpptResult = new int[] {SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION};
         CountDownLatch latch = new CountDownLatch(1);
-        // TODO(b/457756111): Migrate to Bedstead.
-        InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity();
-        try {
             sTelephonyManager.setPreferredOpportunisticDataSubscription(
                     subId,
                     needsValidation,
@@ -201,45 +194,21 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
             assertThat(latch.await(TIMEOUT_SET_PREFERRED_OPPT_SUB_SECONDS, TimeUnit.SECONDS))
                     .isTrue();
             assertThat(setOpptResult[0]).isEqualTo(expectedResult);
+    }
+
+    protected void setPreferredOpptDataSubWithShellPermissions(
+            int subId, boolean needsValidation, int expectedResult) throws Exception {
+        // TODO(b/457756111): Migrate to Bedstead.
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity();
+        try {
+            setPreferredOpptDataSub(subId, needsValidation, expectedResult);
         } finally {
             InstrumentationRegistry.getInstrumentation()
                     .getUiAutomation()
                     .dropShellPermissionIdentity();
         }
-    }
-
-    protected void setPreferredOpptDataSubWithCarrierPrivileges(
-            int subId, boolean needsValidation, int expectedResult) throws Throwable {
-        final int[] setOpptResult = new int[] {SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION};
-        CountDownLatch latch = new CountDownLatch(1);
-        CarrierPrivilegeUtils.withCarrierPrivileges(
-                getContext(),
-                List.of(sPrimarySubId, sOpptSubId),
-                () -> {
-                    sTelephonyManager.setPreferredOpportunisticDataSubscription(
-                            subId,
-                            needsValidation,
-                            mHandler::post,
-                            new Consumer<Integer>() {
-                                @Override
-                                public void accept(Integer result) {
-                                    Log.d(
-                                            TAG,
-                                            "setPreferredOpportunisticDataSubscription for sub "
-                                                    + subId
-                                                    + " and returns "
-                                                    + result);
-                                    setOpptResult[0] = result;
-                                    latch.countDown();
-                                }
-                            });
-                    assertThat(
-                                    latch.await(
-                                            TIMEOUT_SET_PREFERRED_OPPT_SUB_SECONDS,
-                                            TimeUnit.SECONDS))
-                            .isTrue();
-                    assertThat(setOpptResult[0]).isEqualTo(expectedResult);
-                });
     }
 
     protected static boolean shouldTestOpportunisticSubscription() {

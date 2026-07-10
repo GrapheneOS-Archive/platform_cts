@@ -45,9 +45,11 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
 
     @Test
     @ApiTest(apis = "android.telephony.TelephonyManager#getPreferredOpportunisticDataSubscription")
-    public void testGetPreferredOpptSub_asCarrierApp_isPrimarySubByDefault() throws Exception {
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges())
-                .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+    public void testGetPreferredOpptSub_asCarrierApp_isPrimarySubByDefault() throws Throwable {
+        withCarrierPrivileges(
+                () -> {
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+                });
     }
 
     @Test
@@ -75,13 +77,14 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
             })
     public void testSetPreferredOpptSub_asCarrierApp_toInServiceOpptSub_withoutValidation()
             throws Throwable {
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges())
-                .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
-        waitForActiveDataSub(sPrimarySubId);
-        setPreferredOpptDataSubWithCarrierPrivileges(
-                sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges()).isEqualTo(sOpptSubId);
-        waitForActiveDataSub(sOpptSubId);
+        withCarrierPrivileges(
+                () -> {
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+                    waitForActiveDataSub(sPrimarySubId);
+                    setPreferredOpptDataSub(sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(sOpptSubId);
+                    waitForActiveDataSub(sOpptSubId);
+                });
     }
 
     @Test
@@ -109,13 +112,14 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
             })
     public void testSetPreferredOpptSub_asCarrierApp_toInServiceOpptSub_withValidation()
             throws Throwable {
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges())
-                .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
-        waitForActiveDataSub(sPrimarySubId);
-        setPreferredOpptDataSubWithCarrierPrivileges(
-                sOpptSubId, true, SET_OPPORTUNISTIC_SUB_SUCCESS);
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges()).isEqualTo(sOpptSubId);
-        waitForActiveDataSub(sOpptSubId);
+        withCarrierPrivileges(
+                () -> {
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+                    waitForActiveDataSub(sPrimarySubId);
+                    setPreferredOpptDataSub(sOpptSubId, true, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(sOpptSubId);
+                    waitForActiveDataSub(sOpptSubId);
+                });
     }
 
     @Test
@@ -144,14 +148,15 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
             })
     public void testSetPreferredOpptSub_asCarrierApp_toOutOfServiceOpptSub_withoutValidation()
             throws Throwable {
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges())
-                .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
-        waitForActiveDataSub(sPrimarySubId);
-        enableOpptSubNetworkService(false);
-        setPreferredOpptDataSubWithCarrierPrivileges(
-                sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges()).isEqualTo(sOpptSubId);
-        waitForActiveDataSub(sOpptSubId);
+        withCarrierPrivileges(
+                () -> {
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+                    waitForActiveDataSub(sPrimarySubId);
+                    enableOpptSubNetworkService(false);
+                    setPreferredOpptDataSub(sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(sOpptSubId);
+                    waitForActiveDataSub(sOpptSubId);
+                });
     }
 
     @Ignore("Ignored due to lack of support for network invalidation (b/457792035).")
@@ -182,14 +187,16 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
             })
     public void testSetPreferredOpptSub_asCarrierApp_toOutOfServiceOpptSub_withValidation()
             throws Throwable {
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges())
-                .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
-        waitForActiveDataSub(sPrimarySubId);
-        enableOpptSubNetworkService(false);
-        setPreferredOpptDataSubWithCarrierPrivileges(
-                sOpptSubId, true, SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges()).isEqualTo(sPrimarySubId);
-        waitForActiveDataSub(sPrimarySubId);
+        withCarrierPrivileges(
+                () -> {
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+                    waitForActiveDataSub(sPrimarySubId);
+                    enableOpptSubNetworkService(false);
+                    setPreferredOpptDataSub(
+                            sOpptSubId, true, SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(sPrimarySubId);
+                    waitForActiveDataSub(sPrimarySubId);
+                });
     }
 
     @Test
@@ -220,18 +227,18 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                 "android.telephony.TelephonyManager#setPreferredOpportunisticDataSubscription"
             })
     public void testSetPreferredOpptSub_asCarrierApp_resetToDefault() throws Throwable {
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges())
-                .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
-        waitForActiveDataSub(sPrimarySubId);
-        setPreferredOpptDataSubWithCarrierPrivileges(
-                sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges()).isEqualTo(sOpptSubId);
-        waitForActiveDataSub(sOpptSubId);
-        setPreferredOpptDataSubWithCarrierPrivileges(
-                DEFAULT_SUBSCRIPTION_ID, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
-        assertThat(getPreferredOpptDataSubWithCarrierPrivileges())
-                .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
-        waitForActiveDataSub(sPrimarySubId);
+        withCarrierPrivileges(
+                () -> {
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+                    waitForActiveDataSub(sPrimarySubId);
+                    setPreferredOpptDataSub(sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(sOpptSubId);
+                    waitForActiveDataSub(sOpptSubId);
+                    setPreferredOpptDataSub(
+                            DEFAULT_SUBSCRIPTION_ID, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+                    waitForActiveDataSub(sPrimarySubId);
+                });
     }
 
     @Ignore("Ignored due to b/454690834 causing SecurityException to not be thrown.")
