@@ -21,6 +21,9 @@ import android.service.personalcontext.PersonalContextManager;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
+
 import org.junit.rules.TestRule;
 import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
@@ -37,14 +40,21 @@ public final class EnablePersonalContextTestRule implements TestRule {
         return new Statement() {
             @Override
             public void evaluate() throws Throwable {
-                final PersonalContextManager personalContextManager =
-                        mContext.getSystemService(PersonalContextManager.class);
-                final boolean wasEnabled = personalContextManager.isEnabled();
-                try {
-                    personalContextManager.setEnabled(true);
-                    base.evaluate();
-                } finally {
-                    personalContextManager.setEnabled(wasEnabled);
+                try (PermissionContext ignored =
+                        TestApis.permissions()
+                                .withPermission(
+                                        android.Manifest.permission.PERSONAL_CONTEXT_WRITE_SETTINGS,
+                                        android.Manifest.permission
+                                                .PERSONAL_CONTEXT_READ_SETTINGS)) {
+                    final PersonalContextManager personalContextManager =
+                            mContext.getSystemService(PersonalContextManager.class);
+                    final boolean wasEnabled = personalContextManager.isEnabled();
+                    try {
+                        personalContextManager.setEnabled(true);
+                        base.evaluate();
+                    } finally {
+                        personalContextManager.setEnabled(wasEnabled);
+                    }
                 }
             }
         };

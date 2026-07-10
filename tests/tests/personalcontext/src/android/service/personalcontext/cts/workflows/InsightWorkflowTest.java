@@ -37,6 +37,8 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.PersonalContextManager;
 import android.service.personalcontext.RenderToken;
+import android.service.personalcontext.cts.EnablePersonalContextTestRule;
+import android.service.personalcontext.cts.SetPersonalContextModeEnabledDefaultRule;
 import android.service.personalcontext.cts.workflows.ComponentManager.RendererCallback;
 import android.service.personalcontext.cts.workflows.ComponentManager.UnderstanderCallback;
 import android.service.personalcontext.hint.BundleHint;
@@ -77,6 +79,15 @@ public class InsightWorkflowTest {
             new RequiredServiceRule(PERSONAL_CONTEXT_SERVICE_NAME);
 
     @Rule public final WorkflowTestRule mWorkflow = new WorkflowTestRule();
+
+    @Rule
+    public final EnablePersonalContextTestRule mEnablePersonalContext =
+            new EnablePersonalContextTestRule();
+
+    @Rule
+    public final SetPersonalContextModeEnabledDefaultRule mSetDefaultMode =
+            new SetPersonalContextModeEnabledDefaultRule(
+                    SetPersonalContextModeEnabledDefaultRule.Mode.ENABLED);
 
     private PersonalContextManager mPersonalContextManager;
 
