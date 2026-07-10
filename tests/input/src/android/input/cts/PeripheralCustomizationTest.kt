@@ -37,12 +37,18 @@ import com.android.compatibility.common.util.UserHelper
 import com.android.compatibility.common.util.WindowUtil
 import com.android.cts.input.BlockingQueueEventVerifier
 import com.android.cts.input.CaptureEventActivity
+import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_COPY
+import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_CUT
 import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F1
 import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F2
+import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_LANGUAGE
+import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_PASTE
 import com.android.cts.input.UinputKeyboard
 import com.android.cts.input.inputeventmatchers.withKeyAction
 import com.android.cts.input.inputeventmatchers.withKeyCode
 import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION
+import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_API_V2
+import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_IMPL_V2
 import com.android.hardware.input.Flags.FLAG_SUPPORT_POEM_INPUT_CUSTOMIZATION
 import java.security.MessageDigest
 import org.hamcrest.Matchers.allOf
@@ -562,5 +568,129 @@ class PeripheralCustomizationTest {
             "Timed out waiting for key mapping to update. Expected: $expectedAndroidKeyCode",
             lastError
         )
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#addPeripheralCustomization"
+        ]
+    )
+    @RequiresFlagsEnabled(
+        FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_API_V2,
+        FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_IMPL_V2
+    )
+    fun testAddPeripheralCustomization_keyToCopy() {
+        UinputKeyboard(
+            instrumentation,
+            listOf("KEY_F1", "KEY_COPY")
+        ).use { keyboard ->
+            val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
+            val vendorId = device.vendorId
+            val productId = device.productId
+
+            val trigger = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+            )
+            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_COPY)
+
+            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
+
+            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_COPY)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#addPeripheralCustomization"
+        ]
+    )
+    @RequiresFlagsEnabled(
+        FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_API_V2,
+        FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_IMPL_V2
+    )
+    fun testAddPeripheralCustomization_keyToPaste() {
+        UinputKeyboard(
+            instrumentation,
+            listOf("KEY_F1", "KEY_PASTE")
+        ).use { keyboard ->
+            val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
+            val vendorId = device.vendorId
+            val productId = device.productId
+
+            val trigger = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+            )
+            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_PASTE)
+
+            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
+
+            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_PASTE)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#addPeripheralCustomization"
+        ]
+    )
+    @RequiresFlagsEnabled(
+        FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_API_V2,
+        FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_IMPL_V2
+    )
+    fun testAddPeripheralCustomization_keyToCut() {
+        UinputKeyboard(
+            instrumentation,
+            listOf("KEY_F1", "KEY_CUT")
+        ).use { keyboard ->
+            val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
+            val vendorId = device.vendorId
+            val productId = device.productId
+
+            val trigger = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+            )
+            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_CUT)
+
+            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
+
+            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_CUT)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#addPeripheralCustomization",
+            "android.hardware.input.InputManager#getPeripheralCustomization"
+        ]
+    )
+    @RequiresFlagsEnabled(
+        FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_API_V2,
+        FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_IMPL_V2
+    )
+    fun testAddPeripheralCustomization_keyToSwitchInputLanguage() {
+        UinputKeyboard(
+            instrumentation,
+            listOf("KEY_F1", "KEY_LANGUAGE")
+        ).use { keyboard ->
+            val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
+            val vendorId = device.vendorId
+            val productId = device.productId
+
+            val trigger = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+            )
+            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_SWITCH_INPUT_LANGUAGE)
+
+            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
+
+            val result = inputManager.getPeripheralCustomization(vendorId, productId, trigger)
+            assertNotNull(result)
+            assertTrue(result is SimpleCustomizationAction)
+            assertEquals(action.type, (result as SimpleCustomizationAction).type)
+        }
     }
 }
