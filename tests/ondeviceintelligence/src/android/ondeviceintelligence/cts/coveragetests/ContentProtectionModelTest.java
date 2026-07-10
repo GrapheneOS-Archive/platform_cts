@@ -19,14 +19,15 @@ package android.ondeviceintelligence.cts.coveragetests;
 import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_INTENT_CLASSIFICATION;
 
 import static com.google.common.truth.Truth.assertThat;
+
 import static org.mockito.Mockito.mock;
 
 import android.app.ondeviceintelligence.Feature;
 import android.app.ondeviceintelligence.IOnDeviceIntelligenceManager;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceManager;
-import android.content.Context;
 import android.app.ondeviceintelligence.contentprotection.ContentProtectionModel;
-import android.app.ondeviceintelligence.contentprotection.ProtectionResponse;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionResponse;
+import android.content.Context;
 import android.os.Parcel;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -48,8 +49,9 @@ public class ContentProtectionModelTest {
     @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
     public void testContentProtectionModelMethods() throws Exception {
         Feature feature = new Feature.Builder(1).setName("test-feature").build();
-        int[] categories =
-                new int[] {ProtectionResponse.CATEGORY_HEALTH, ProtectionResponse.CATEGORY_FINANCE};
+        long categories =
+                ContentProtectionResponse.FLAG_CATEGORY_HEALTH
+                        | ContentProtectionResponse.FLAG_CATEGORY_FINANCE;
         ContentProtectionModel model =
                 new ContentProtectionModel(feature, "signature", categories, 100000);
 
@@ -70,8 +72,9 @@ public class ContentProtectionModelTest {
     @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
     public void testContentProtectionModelParceling() {
         Feature feature = new Feature.Builder(1).setName("test-feature").build();
-        int[] categories =
-                new int[] {ProtectionResponse.CATEGORY_HEALTH, ProtectionResponse.CATEGORY_FINANCE};
+        long categories =
+                ContentProtectionResponse.FLAG_CATEGORY_HEALTH
+                        | ContentProtectionResponse.FLAG_CATEGORY_FINANCE;
         ContentProtectionModel model =
                 new ContentProtectionModel(feature, "signature", categories, 100000);
 

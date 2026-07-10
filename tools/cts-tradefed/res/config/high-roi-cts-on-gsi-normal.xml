@@ -1796,10 +1796,10 @@
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ContentProtectionModelTest#testContentProtectionModelMethods"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ContentProtectionModelTest#testContentProtectionModelParceling"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ImageDescriptionModelTest#testDownload"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestMethods"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestParceling"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionResponseTest#testProtectionResponseMethods"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionResponseTest#testProtectionResponseParceling"/>
+    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ContentProtectionRequestTest#testContentProtectionRequestMethods"/>
+    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ContentProtectionRequestTest#testContentProtectionRequestParceling"/>
+    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ContentProtectionResponseTest#testContentProtectionResponseMethods"/>
+    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ContentProtectionResponseTest#testContentProtectionResponseParceling"/>
     <!-- CtsOnDevicePersonalizationE2ETests -->
     <option name="compatibility:include-filter" value="CtsOnDevicePersonalizationE2ETests com.android.ondevicepersonalization.cts.e2e.CtsOdpManagerTests#testExecuteInIsolatedServiceReturnsErrorIfServiceReturnsError"/>
     <!-- CtsOpenGLTestCases -->

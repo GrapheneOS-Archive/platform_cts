@@ -18,13 +18,13 @@ package android.ondeviceintelligence.cts.coveragetests;
 
 import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_INTENT_CLASSIFICATION;
 
-import android.os.PersistableBundle;
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.ondeviceintelligence.Content;
 import android.app.ondeviceintelligence.Part;
-import android.app.ondeviceintelligence.contentprotection.ProtectionRequest;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionRequest;
 import android.os.Parcel;
+import android.os.PersistableBundle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -39,16 +39,16 @@ import java.io.IOException;
 import java.util.List;
 
 @RunWith(AndroidJUnit4.class)
-public class ProtectionRequestTest {
+public class ContentProtectionRequestTest {
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
-    public void testProtectionRequestMethods() throws IOException {
+    public void testContentProtectionRequestMethods() throws IOException {
         Content content = new Content(List.of(Part.createText("text")));
-        try (ProtectionRequest request = new ProtectionRequest(content)) {
+        try (ContentProtectionRequest request = new ContentProtectionRequest(content)) {
             assertThat(request.getContent()).isEqualTo(content);
             assertThat(request.describeContents()).isEqualTo(0);
         }
@@ -56,15 +56,15 @@ public class ProtectionRequestTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
-    public void testProtectionRequestParceling() throws IOException {
+    public void testContentProtectionRequestParceling() throws IOException {
         Content content = new Content(List.of(Part.createText("text")));
-        try (ProtectionRequest request = new ProtectionRequest(content)) {
+        try (ContentProtectionRequest request = new ContentProtectionRequest(content)) {
             Parcel parcel = Parcel.obtain();
             request.writeToParcel(parcel, 0);
             parcel.setDataPosition(0);
 
-            try (ProtectionRequest unparceledRequest =
-                    ProtectionRequest.CREATOR.createFromParcel(parcel)) {
+            try (ContentProtectionRequest unparceledRequest =
+                    ContentProtectionRequest.CREATOR.createFromParcel(parcel)) {
                 assertThat(unparceledRequest.getContent().getParts()).hasSize(1);
                 assertThat(unparceledRequest.getContent().getParts().get(0).getText())
                         .isEqualTo("text");
@@ -75,19 +75,18 @@ public class ProtectionRequestTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
-    public void testProtectionRequestParcelingWithOptions() throws IOException {
+    public void testContentProtectionRequestParcelingWithOptions() throws IOException {
         Content content = new Content(List.of(Part.createText("text")));
         PersistableBundle options = new PersistableBundle();
         options.putString("key", "val");
-        try (ProtectionRequest request = new ProtectionRequest.Builder(content)
-                .setRequestOptions(options)
-                .build()) {
+        try (ContentProtectionRequest request =
+                new ContentProtectionRequest.Builder(content).setRequestOptions(options).build()) {
             Parcel parcel = Parcel.obtain();
             request.writeToParcel(parcel, 0);
             parcel.setDataPosition(0);
 
-            try (ProtectionRequest unparceledRequest =
-                    ProtectionRequest.CREATOR.createFromParcel(parcel)) {
+            try (ContentProtectionRequest unparceledRequest =
+                    ContentProtectionRequest.CREATOR.createFromParcel(parcel)) {
                 assertThat(unparceledRequest.getContent().getParts()).hasSize(1);
                 assertThat(unparceledRequest.getContent().getParts().get(0).getText())
                         .isEqualTo("text");
@@ -99,13 +98,12 @@ public class ProtectionRequestTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
-    public void testProtectionRequestBuilder() throws IOException {
+    public void testContentProtectionRequestBuilder() throws IOException {
         Content content = new Content(List.of(Part.createText("text")));
         PersistableBundle options = new PersistableBundle();
         options.putString("key", "val");
-        try (ProtectionRequest request = new ProtectionRequest.Builder(content)
-                .setRequestOptions(options)
-                .build()) {
+        try (ContentProtectionRequest request =
+                new ContentProtectionRequest.Builder(content).setRequestOptions(options).build()) {
             assertThat(request.getContent()).isEqualTo(content);
             assertThat(request.getRequestOptions().getString("key")).isEqualTo("val");
         }

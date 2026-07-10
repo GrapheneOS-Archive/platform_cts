@@ -33,8 +33,8 @@ import android.app.ondeviceintelligence.ProcessingCallback;
 import android.app.ondeviceintelligence.ProcessingSignal;
 import android.app.ondeviceintelligence.StreamingProcessingCallback;
 import android.app.ondeviceintelligence.TokenInfo;
-import android.app.ondeviceintelligence.contentprotection.ProtectionRequest;
-import android.app.ondeviceintelligence.contentprotection.ProtectionResponse;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionRequest;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionResponse;
 import android.app.ondeviceintelligence.embedding.EmbeddingRequest;
 import android.app.ondeviceintelligence.embedding.EmbeddingResponse;
 import android.app.ondeviceintelligence.embedding.EmbeddingVector;
@@ -473,9 +473,11 @@ public class CtsIsolatedInferenceService extends OnDeviceSandboxedInferenceServi
     public void onScanContent(
             int callerUid,
             @NonNull Feature feature,
-            @NonNull ProtectionRequest request,
+            @NonNull ContentProtectionRequest request,
             @Nullable CancellationSignal cancellationSignal,
-            @NonNull OutcomeReceiver<ProtectionResponse, OnDeviceIntelligenceException> callback) {
+            @NonNull
+                    OutcomeReceiver<ContentProtectionResponse, OnDeviceIntelligenceException>
+                            callback) {
         Log.i(TAG, "onScanContent called");
 
         if (cancellationSignal != null) {
@@ -504,9 +506,11 @@ public class CtsIsolatedInferenceService extends OnDeviceSandboxedInferenceServi
             }
         }
 
-        int[] categories =
-                isSensitive ? new int[] {ProtectionResponse.CATEGORY_HEALTH} : new int[0];
-        ProtectionResponse response = new ProtectionResponse(isSensitive, categories);
+        ContentProtectionResponse response =
+                isSensitive
+                        ? ContentProtectionResponse.createSensitive(
+                                ContentProtectionResponse.FLAG_CATEGORY_HEALTH)
+                        : ContentProtectionResponse.createInsensitive();
 
         callback.onResult(response);
     }
