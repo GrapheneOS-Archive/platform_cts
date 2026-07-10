@@ -541,8 +541,6 @@ class AllowlistShellCommandTest {
         assertThat(allowedMap[testPackage2]?.map { it.packageName }).containsExactly(testTarget1)
     }
 
-
-
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackages_rootEnabledAllowlist_throwsSecurityException() {
@@ -553,6 +551,23 @@ class AllowlistShellCommandTest {
         assertThat(output).contains("SecurityException")
         assertThat(output).contains(
             "Root privileges are required to use this command for allowlist")
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED,
+        android.hardware.biometrics.Flags.FLAG_AGENT_AUTH_XDEVICE_TOKEN
+    )
+    fun testAddPackages_rootEnabledCrossDeviceAuthenticationAllowlist_throwsSecurityException() {
+        val output = runNonRootShellCommandWithStderr(
+            "cmd allowlist add-packages " +
+                    AllowlistManager.ALLOWLIST_ID_COMPANION_CROSS_DEVICE_AUTHENTICATION + " " +
+                    testPackage1.toShellString()
+        )
+        assertThat(output).contains("SecurityException")
+        assertThat(output).contains(
+            "Root privileges are required to use this command for allowlist"
+        )
     }
 
     @Test
