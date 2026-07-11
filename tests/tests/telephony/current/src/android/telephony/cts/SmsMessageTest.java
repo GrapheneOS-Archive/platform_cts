@@ -16,6 +16,10 @@
 
 package android.telephony.cts;
 
+import static android.telephony.NetworkSecurityEvent.ALERT_CATEGORY_DOWNGRADE;
+import static android.telephony.NetworkSecurityEvent.ALERT_STATUS_DETECTED;
+import static android.telephony.NetworkSecurityEvent.REASON_CODE_DOWNGRADE_FORCED_HANDOVER;
+import static android.telephony.ServiceState.RIL_RADIO_TECHNOLOGY_LTE;
 import static android.telephony.cts.util.TelephonyUtils.hexStringToByteArray;
 
 import static androidx.test.InstrumentationRegistry.getContext;
@@ -33,6 +37,7 @@ import android.content.pm.PackageManager;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.telephony.NetworkSecurityEvent;
 import android.telephony.SmsManager;
 import android.telephony.SmsMessage;
 import android.telephony.SubscriptionManager;
@@ -383,5 +388,31 @@ public class SmsMessageTest {
         byte[] submitPdu = {1, 0};
         SmsMessage sms = SmsMessage.createFromNativeSmsSubmitPdu(submitPdu, true);
         assertNull(sms);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_SMS_NETWORK_SECURITY_EVENTS)
+    public void testGetNetworkSecurityEvent() throws Exception {
+        String pdu = "07916164260220F0040B914151245584F600006060605130308A04D4F29C0E";
+        SmsMessage sms =
+                SmsMessage.createFromPdu(hexStringToByteArray(pdu), SmsMessage.FORMAT_3GPP);
+        assertNull(sms.getNetworkSecurityEvent());
+
+        NetworkSecurityEvent event =
+                new NetworkSecurityEvent(
+                        ALERT_CATEGORY_DOWNGRADE,
+                        ALERT_STATUS_DETECTED,
+                        new int[] {REASON_CODE_DOWNGRADE_FORCED_HANDOVER},
+                        123L,
+                        456,
+                        789,
+                        "101112",
+                        RIL_RADIO_TECHNOLOGY_LTE,
+                        false,
+                        System.currentTimeMillis());
+
+        SmsMessage smsWithEvent =
+                SmsMessage.createFromPdu(hexStringToByteArray(pdu), SmsMessage.FORMAT_3GPP, event);
+        assertEquals(event, smsWithEvent.getNetworkSecurityEvent());
     }
 }

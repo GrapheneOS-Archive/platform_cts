@@ -1677,4 +1677,29 @@ public class MockModemManager {
         }
         mMockModemService.getIRadioData((byte) slotId).deactivateAllDataCalls();
     }
+
+    /**
+     * Trigger an unsolicited secure GSM SMS with the given PDU and network security event.
+     *
+     * @param slotId the Id of logical sim slot.
+     * @param pdu the PDU of the SMS.
+     * @param halEvent the network security event of the SMS.
+     */
+    public void triggerSecureGsmSms(
+            int slotId, byte[] pdu, android.hardware.radio.network.NetworkSecurityEvent halEvent) {
+
+        if (mMockModemService == null) {
+            Log.e(TAG, "triggerSecureGsmSms: mMockModemService is null");
+            return;
+        }
+        Log.d(
+                TAG,
+                "triggerSecureGsmSms slotId = "
+                        + slotId
+                        + " pdu = "
+                        + Arrays.toString(pdu)
+                        + " halEvent = "
+                        + halEvent);
+        mMockModemService.unsolicitedSecureGsmSms(slotId, pdu, halEvent);
+    }
 }
