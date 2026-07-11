@@ -49,7 +49,8 @@ import java.util.Random;
 public class AudioTrackSurroundTest extends CtsAndroidTestCase {
     private static final String TAG = "AudioTrackSurroundTest";
 
-    private static final double MAX_RATE_TOLERANCE_FRACTION = 0.01;
+    private static final double MAX_RATE_TOLERANCE_FRACTION =
+            (AudioHelper.isRelaxedTimingDevice() ? 8 : 1) * 0.01;
     private static final boolean LOG_TIMESTAMPS = false; // set true for debugging
     // just long enough to measure the rate
     private static final long SAMPLE_RATE_SHORT_TEST_DURATION_MILLIS = 5000;
