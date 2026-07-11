@@ -23,6 +23,7 @@ import android.Manifest.permission.OBSERVE_ROLE_HOLDERS
 import android.Manifest.permission.QUERY_USERS
 import android.app.supervision.flags.Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS
 import android.app.supervision.flags.Flags.FLAG_ENABLE_SUPERVISION_PACKAGE_USAGE_APIS
+import android.app.usage.AppUsageDuration
 import android.app.usage.AppUsageDurationQuery
 import android.app.usage.UsageStatsManager
 import android.content.Intent
@@ -73,16 +74,8 @@ class UsageStatsTest : BaseSupervisionTest() {
     @ApiTest(
         apis = [
             "android.app.usage.UsageStatsManager#queryAppUsageDuration",
-            "android.app.usage.AppUsageDurationQuery#getStartTimeMillis",
-            "android.app.usage.AppUsageDurationQuery#getEndTimeMillis",
-            "android.app.usage.AppUsageDurationQuery#getIntervalType",
             "android.app.usage.AppUsageDurationQuery.Builder#build",
-            "android.app.usage.AppUsageDurationQuery.Builder#setStartTimeMillis",
-            "android.app.usage.AppUsageDurationQuery.Builder#setEndTimeMillis",
-            "android.app.usage.AppUsageDurationQuery.Builder#setIntervalType",
             "android.app.usage.AppUsageDuration#getPackageName",
-            "android.app.usage.AppUsageDuration#getEndTimeMillis",
-            "android.app.usage.AppUsageDuration#getStartTimeMillis",
             "android.app.usage.AppUsageDuration#getTotalUsageDurationMillis",
         ]
     )
@@ -176,6 +169,60 @@ class UsageStatsTest : BaseSupervisionTest() {
         }
     }
 
+    @Test
+    @ApiTest(
+        apis = [
+            "android.app.usage.AppUsageDuration#getPackageName",
+            "android.app.usage.AppUsageDuration#getEndTimeMillis",
+            "android.app.usage.AppUsageDuration#getStartTimeMillis",
+            "android.app.usage.AppUsageDuration#getTotalUsageDurationMillis",
+        ]
+    )
+    fun appUsageDuration_constructor_validArguments() {
+        val appUsageDuration = AppUsageDuration(NOT_EMPTY_TEST_APP_PKG,
+            TEST_DURATION_MS,
+            TEST_START_TIME_MILLIS,
+            TEST_END_TIME_MILLIS);
+
+        assertThat(appUsageDuration.getPackageName())
+            .isEqualTo(NOT_EMPTY_TEST_APP_PKG);
+        assertThat(appUsageDuration.getTotalUsageDurationMillis())
+            .isEqualTo(TEST_DURATION_MS);
+        assertThat(appUsageDuration.getStartTimeMillis())
+            .isEqualTo(TEST_START_TIME_MILLIS);
+        assertThat(appUsageDuration.getEndTimeMillis())
+            .isEqualTo(TEST_END_TIME_MILLIS);
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.app.usage.AppUsageDurationQuery#getStartTimeMillis",
+            "android.app.usage.AppUsageDurationQuery#getEndTimeMillis",
+            "android.app.usage.AppUsageDurationQuery#getIntervalType",
+            "android.app.usage.AppUsageDurationQuery.Builder#build",
+            "android.app.usage.AppUsageDurationQuery.Builder#setStartTimeMillis",
+            "android.app.usage.AppUsageDurationQuery.Builder#setEndTimeMillis",
+            "android.app.usage.AppUsageDurationQuery.Builder#setIntervalType",
+        ]
+    )
+    fun appUsageDurationQuery_builder_setterMethods() {
+        val query =
+            AppUsageDurationQuery.Builder(
+                    TEST_START_TIME_MILLIS,
+                    TEST_END_TIME_MILLIS,
+                    UsageStatsManager.INTERVAL_DAILY)
+                .setStartTimeMillis(150L)
+                .setEndTimeMillis(250L)
+                .setIntervalType(UsageStatsManager.INTERVAL_WEEKLY)
+                .build()
+
+        assertThat(query.getStartTimeMillis()).isEqualTo(150L)
+        assertThat(query.getEndTimeMillis()).isEqualTo(250L)
+        assertThat(query.getIntervalType())
+            .isEqualTo(UsageStatsManager.INTERVAL_WEEKLY)
+    }
+
     private fun getAppUsageForPackage(
         date: LocalDate,
         zoneId: ZoneId,
@@ -224,5 +271,7 @@ class UsageStatsTest : BaseSupervisionTest() {
             "com.android.bedstead.testapp.NotEmptyTestApp"
         const val TEST_DURATION_MS = 3000L
         const val TOLERANCE_MS = 2000L
+        const val TEST_START_TIME_MILLIS = 100L
+        const val TEST_END_TIME_MILLIS = 200L
     }
 }

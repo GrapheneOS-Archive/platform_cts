@@ -22,6 +22,8 @@ import android.companion.CompanionDeviceManager
 import android.companion.CompanionDeviceManager.ERROR_TRUST_RESUMPTION_FAILED
 import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_TRUST_PAIRING
 import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_TRUST_RESUMPTION
+import android.companion.CompanionDeviceManager.TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION
+import android.companion.CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION
 import android.companion.Flags
 import android.companion.cts.common.CdmMessage
 import android.companion.cts.common.MAC_ADDRESS_A
@@ -96,7 +98,7 @@ class TrustResumptionTest : CoreTestBase() {
             cdm.requestDeviceTrustPairing(
                 associationId,
                 null,
-                intArrayOf(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION),
+                intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION),
                 context.mainExecutor,
                 callback
             )
@@ -147,7 +149,7 @@ class TrustResumptionTest : CoreTestBase() {
             cdm.requestDeviceTrustPairing(
                 associationId,
                 null,
-                intArrayOf(CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION),
+                intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION),
                 context.mainExecutor,
                 callback
             )

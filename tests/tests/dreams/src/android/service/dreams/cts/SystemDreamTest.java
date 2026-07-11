@@ -72,6 +72,8 @@ public class SystemDreamTest extends ActivityManagerTestBase {
             ComponentName.unflattenFromString(
                     TEST_PACKAGE_DREAM_OVERLAY_TEST_APP + "/android.service.dreams.DreamActivity");
 
+    private static final int TIMEOUT_MS = 5_000;
+
     private final DreamCoordinator mDreamCoordinator = new DreamCoordinator(mContext);
 
     /**
@@ -79,7 +81,6 @@ public class SystemDreamTest extends ActivityManagerTestBase {
      * {@link CountDownLatch} when a matching message is received
      */
     private static final class DreamShownReceiver extends BroadcastReceiver {
-        private static final int TIMEOUT_SECONDS = 5;
 
         private final CountDownLatch mLatch;
 
@@ -94,7 +95,7 @@ public class SystemDreamTest extends ActivityManagerTestBase {
 
         Boolean waitUntilShown() {
             try {
-                return mLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                return mLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS);
             } catch (InterruptedException e) {
                 return false;
             }
@@ -104,6 +105,8 @@ public class SystemDreamTest extends ActivityManagerTestBase {
 
     @Before
     public void setup() {
+        mDreamCoordinator.stopDream();
+        mDreamCoordinator.waitForNotDreaming(TIMEOUT_MS);
         mDreamCoordinator.setup();
         mDreamCoordinator.setActiveDream(USER_DREAM_COMPONENT);
     }
@@ -111,6 +114,7 @@ public class SystemDreamTest extends ActivityManagerTestBase {
     @After
     public void tearDown() {
         mDreamCoordinator.stopDream();
+        mDreamCoordinator.waitForNotDreaming(TIMEOUT_MS);
         mDreamCoordinator.setSystemDream(null);
         mDreamCoordinator.restoreDefaults();
         stopTestPackage(TEST_PACKAGE_DREAM_OVERLAY_TEST_APP);

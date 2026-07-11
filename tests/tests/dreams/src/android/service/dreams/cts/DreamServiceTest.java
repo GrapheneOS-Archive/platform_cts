@@ -74,7 +74,9 @@ import java.util.concurrent.TimeUnit;
  */
 @RunWith(AndroidJUnit4.class)
 public class DreamServiceTest extends ActivityManagerTestBase {
-    private static final int TIMEOUT_SECONDS = 30;
+    private static final int TIMEOUT_MS = 30_000;
+    private static final int ATTEMPT_TIMEOUT_MS = 5_000;
+    private static final int EXTENDED_ATTEMPT_TIMEOUT_MS = 15_000;
     private static final String DREAM_APP_PACKAGE_NAME = "android.app.dream.cts.app";
     private static final String DREAM_SERVICE_COMPONENT =
             DREAM_APP_PACKAGE_NAME + "/.SeparateProcessDreamService";
@@ -110,9 +112,10 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     @Override
     public void setUp() throws Exception {
         super.setUp();
+        mDreamCoordinator.stopDream();
         mWmState.waitForKeyguardGone();
         mWmState.waitForDreamGone();
-        mDreamCoordinator.waitForNotDreaming(30000);
+        mDreamCoordinator.waitForNotDreaming(TIMEOUT_MS);
         mWmState.waitForHomeActivityVisible();
         mWmState.waitForAppTransitionIdleOnDisplay(Display.DEFAULT_DISPLAY);
         mDreamCoordinator.setup();
@@ -121,10 +124,14 @@ public class DreamServiceTest extends ActivityManagerTestBase {
 
     @After
     public void tearDown() {
-        mDreamCoordinator.stopDream();
-        mDreamCoordinator.restoreDefaults();
-        stopTestPackage(DREAM_APP_PACKAGE_NAME);
-        Components.forceStopPackage();
+        try {
+            mDreamCoordinator.stopDream();
+            mDreamCoordinator.waitForNotDreaming(TIMEOUT_MS);
+        } finally {
+            mDreamCoordinator.restoreDefaults();
+            stopTestPackage(DREAM_APP_PACKAGE_NAME);
+            Components.forceStopPackage();
+        }
     }
 
     @Test
@@ -246,7 +253,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
                 new IntentFilter(Intent.ACTION_DREAMING_STOPPED));
         try {
             removeRootTasksWithDreamTypeActivity();
-            assertThat(countDownLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+            assertThat(countDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
         } finally {
             mContext.unregisterReceiver(receiver);
         }
@@ -285,14 +292,11 @@ public class DreamServiceTest extends ActivityManagerTestBase {
 
         boolean started = false;
         long startTime = System.currentTimeMillis();
-        long timeoutMs = 30000;
-        long attemptTimeoutMs = 15; // seconds
-
         ControlledDreamSession dreamSession = null;
 
-        while (System.currentTimeMillis() - startTime < timeoutMs) {
+        while (System.currentTimeMillis() - startTime < TIMEOUT_MS) {
             try {
-                mDreamCoordinator.waitForNotDreaming(5000);
+                mDreamCoordinator.waitForNotDreaming(ATTEMPT_TIMEOUT_MS);
                 removeRootTasksWithDreamTypeActivity();
                 dreamSession =
                     new ControlledDreamSession(mContext, dreamComponent, mDreamCoordinator);
@@ -300,7 +304,8 @@ public class DreamServiceTest extends ActivityManagerTestBase {
                 dream.setInteractive(interactive);
                 waitAndAssertResumedActivity(dreamActivity, "Dream activity should be resumed");
                 dreamSession.awaitLifecycle(
-                    ControlledDreamSession.DREAM_LIFECYCLE_ON_FOCUS_GAINED, (int) attemptTimeoutMs);
+                    ControlledDreamSession.DREAM_LIFECYCLE_ON_FOCUS_GAINED,
+                    EXTENDED_ATTEMPT_TIMEOUT_MS / 1000);
                 started = true;
                 break; // Success!
             } catch (AssertionError | InterruptedException e) {
@@ -461,15 +466,13 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     private void startDreamAndVerifyResumed(ComponentName dreamActivity) {
         boolean started = false;
         long startTime = System.currentTimeMillis();
-        long timeoutMs = 30000;
-        long attemptTimeoutMs = 15000;
 
-        while (System.currentTimeMillis() - startTime < timeoutMs) {
+        while (System.currentTimeMillis() - startTime < TIMEOUT_MS) {
             try {
-                mDreamCoordinator.waitForNotDreaming(5000);
+                mDreamCoordinator.waitForNotDreaming(ATTEMPT_TIMEOUT_MS);
                 removeRootTasksWithDreamTypeActivity();
                 mDreamCoordinator.startDream();
-                waitForDreamActivityResumed(dreamActivity, attemptTimeoutMs);
+                waitForDreamActivityResumed(dreamActivity, EXTENDED_ATTEMPT_TIMEOUT_MS);
                 started = true;
                 break;
             } catch (AssertionError e) {

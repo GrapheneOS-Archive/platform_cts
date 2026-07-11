@@ -247,6 +247,7 @@ class CompanionDeviceTestAppActivity : Activity() {
                     intArrayOf(
                         CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION,
                         CompanionDeviceManager.TRUST_TYPE_PROACTIVE_ASSISTANCE,
+                        CompanionDeviceManager.TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION,
                     ),
                     mainExecutor,
                     object : CompanionDeviceManager.TrustPairingCallback() {

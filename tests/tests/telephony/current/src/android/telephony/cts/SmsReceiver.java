@@ -20,7 +20,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.provider.Telephony;
+import android.telephony.NetworkSecurityEvent;
 import android.telephony.SmsMessage;
+import android.telephony.TelephonyManager;
 import android.util.Log;
 
 public class SmsReceiver extends BroadcastReceiver {
@@ -35,13 +37,21 @@ public class SmsReceiver extends BroadcastReceiver {
         Log.i(TAG, "onReceive intent action " + intent.getAction());
         switch (intent.getAction()) {
             case Telephony.Sms.Intents.SMS_DELIVER_ACTION: {
-          // Send broadcast for SmsManagerTest cases
-          context.sendBroadcast(new Intent(ACTION_SMS_DELIVER_DEFAULT_APP));
+                // Send broadcast for SmsManagerTest cases
+                context.sendBroadcast(new Intent(ACTION_SMS_DELIVER_DEFAULT_APP));
                 SmsMessage[] messages = Telephony.Sms.Intents.getMessagesFromIntent(intent);
                 if (messages != null && messages[0] != null) {
                     AsyncSmsMessageListener.getInstance().offerSmsMessage(
                             messages[0].getMessageBody());
                 }
+                NetworkSecurityEvent event =
+                        intent.getParcelableExtra(
+                                TelephonyManager.EXTRA_NETWORK_SECURITY_EVENT,
+                                NetworkSecurityEvent.class);
+                if (event != null) {
+                    AsyncSmsMessageListener.getInstance().offerNetworkSecurityEvent(event);
+                }
+                AsyncSmsMessageListener.getInstance().offerSmsDeliverIntent(intent);
                 break;
             }
             case SmsReceiverHelper.MESSAGE_SENT_ACTION: {
