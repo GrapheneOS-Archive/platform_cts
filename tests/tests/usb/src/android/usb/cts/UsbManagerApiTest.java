@@ -88,7 +88,10 @@ public class UsbManagerApiTest {
         boolean hasUsbHost = pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST);
         boolean hasUsbAccessory =
             pm.hasSystemFeature(PackageManager.FEATURE_USB_ACCESSORY);
-        Assume.assumeTrue(hasUsbHost || hasUsbAccessory);
+        boolean hasUsbDevice =
+                android.hardware.usb.flags.Flags.enableFeatureUsbDevice()
+                        && pm.hasSystemFeature(PackageManager.FEATURE_USB_DEVICE);
+        Assume.assumeTrue(hasUsbHost || hasUsbAccessory || hasUsbDevice);
         Assert.assertNotNull(mUsbManagerSys);
     }
 
