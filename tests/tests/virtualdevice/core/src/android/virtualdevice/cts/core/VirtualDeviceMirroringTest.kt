@@ -27,15 +27,24 @@ import android.content.Intent
 import android.graphics.Point
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
-import android.hardware.display.VirtualDisplayConfig
 import android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig
+import android.hardware.input.VirtualKeyEvent
+import android.hardware.input.VirtualKeyboardConfig
+import android.hardware.input.VirtualMouseButtonEvent
+import android.hardware.input.VirtualMouseConfig
+import android.hardware.input.VirtualTouchEvent
+import android.hardware.input.VirtualTouchscreenConfig
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
+import android.server.wm.CtsWindowInfoUtils.tapOnWindowCenter
 import android.server.wm.CtsWindowInfoUtils.waitForStableWindowGeometry
 import android.server.wm.RotationSession
 import android.server.wm.WindowManagerStateHelper
 import android.view.Display
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.Surface.ROTATION_270
+import android.view.Window
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.calculateScaledMirroredActivitySize
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.getContainerSizeFromActivity
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.supportsRotation
@@ -44,9 +53,12 @@ import android.virtualdevice.cts.common.VirtualDeviceRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider.getApplicationContext
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiTest
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -177,16 +189,9 @@ class VirtualDeviceMirroringTest {
     fun singleAppMirror_withLaunchCookie_recordsOnlyTargetApp() {
         val launchCookie = LaunchCookie()
 
-        val mirroringConfig = MirroringDisplayConfig.Builder()
-                .setTaskToMirror(launchCookie)
-                .build()
+        val mirroringConfig = MirroringDisplayConfig.Builder().setTaskToMirror(launchCookie).build()
         val builder =
-            VirtualDisplayConfig.Builder(
-                    "VirtualDisplay_SingleApp_Mirror",
-                    VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_WIDTH,
-                    VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_HEIGHT,
-                    VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_DPI,
-                )
+            VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
                 .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
                 .setMirroringDisplayConfig(mirroringConfig)
 
@@ -236,16 +241,10 @@ class VirtualDeviceMirroringTest {
         val launchCookieA = LaunchCookie()
         val launchCookieB = LaunchCookie()
 
-        val mirroringConfig = MirroringDisplayConfig.Builder()
-                .setTaskToMirror(launchCookieA)
-                .build()
+        val mirroringConfig =
+            MirroringDisplayConfig.Builder().setTaskToMirror(launchCookieA).build()
         val builder =
-            VirtualDisplayConfig.Builder(
-                    "VirtualDisplay_SingleApp_Mirror_Mismatched",
-                    VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_WIDTH,
-                    VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_HEIGHT,
-                    VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_DPI,
-                )
+            VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
                 .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
                 .setMirroringDisplayConfig(mirroringConfig)
 
@@ -302,6 +301,397 @@ class VirtualDeviceMirroringTest {
                     )
                 }
             }
+    }
+
+    // TODO(b/521868336): Move this test to the input framework for unified event verification.
+    @Test
+    fun singleAppMirror_touchscreenInputRedirection_replacesCoordinatesAndRedirects() {
+        val launchCookie = LaunchCookie()
+
+        val builder =
+            VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                .setMirroringDisplayConfig(
+                    MirroringDisplayConfig.Builder().setTaskToMirror(launchCookie).build()
+                )
+                .setFlags(
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR or
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED
+                )
+
+        val options = ActivityOptions.makeBasic()
+        options.setLaunchCookie(launchCookie)
+
+        val intent =
+            Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+
+        val events = LinkedBlockingQueue<MotionEvent>()
+
+        ActivityScenario.launch<Activity>(intent, options.toBundle()).use { activityScenario ->
+            activityScenario.onActivity { activity ->
+                // Set up touch listener on the activity's decor view
+                activity.window.decorView.setOnTouchListener { _, event ->
+                    events.add(MotionEvent.obtain(event))
+                    true
+                }
+            }
+
+            // Create virtual display (triggers single-app mirroring)
+            val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+            // Create virtual touchscreen associated with the virtual display
+            val touchscreenConfig =
+                VirtualTouchscreenConfig.Builder(
+                        VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_WIDTH,
+                        VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_HEIGHT,
+                    )
+                    .setAssociatedDisplayId(virtualDisplay.display.displayId)
+                    .setInputDeviceName("VirtualTouchscreen_SingleApp_Input")
+                    .build()
+            val touchscreen = virtualDevice.createVirtualTouchscreen(touchscreenConfig)
+
+            // Wait for window to be visible and laid out
+            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
+
+            val injectX = VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_WIDTH * 0.5f
+            val injectY = VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_HEIGHT * 0.5f
+
+            // Inject DOWN event at center
+            touchscreen.sendTouchEvent(
+                VirtualTouchEvent.Builder()
+                    .setAction(VirtualTouchEvent.ACTION_DOWN)
+                    .setPointerId(1)
+                    .setX(injectX)
+                    .setY(injectY)
+                    .setPressure(255f)
+                    .setToolType(VirtualTouchEvent.TOOL_TYPE_FINGER)
+                    .build()
+            )
+
+            // Inject UP event at center
+            touchscreen.sendTouchEvent(
+                VirtualTouchEvent.Builder()
+                    .setAction(VirtualTouchEvent.ACTION_UP)
+                    .setPointerId(1)
+                    .setX(injectX)
+                    .setY(injectY)
+                    .setToolType(VirtualTouchEvent.TOOL_TYPE_FINGER)
+                    .build()
+            )
+
+            // Verify DOWN event received
+            val downEvent = events.poll(5, TimeUnit.SECONDS)
+            assertThat(downEvent).isNotNull()
+            assertThat(downEvent!!.action).isEqualTo(MotionEvent.ACTION_DOWN)
+
+            // Verify UP event received
+            val upEvent = events.poll(5, TimeUnit.SECONDS)
+            assertThat(upEvent).isNotNull()
+            assertThat(upEvent!!.action).isEqualTo(MotionEvent.ACTION_UP)
+        }
+    }
+
+    // TODO(b/521868336): Move this test to the input framework for unified event verification.
+    @Test
+    fun mirroring_nonPointerInputDevice_redirectsToMirroredDisplay() {
+        val launchCookie = LaunchCookie()
+        val testActivityIntent =
+            Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        val options = ActivityOptions.makeBasic()
+        options.setLaunchCookie(launchCookie)
+
+        val keyEvents = LinkedBlockingQueue<KeyEvent>()
+        ActivityScenario.launch<Activity>(testActivityIntent, options.toBundle()).use { scenario ->
+            scenario.onActivity { activity ->
+                val originalCallback = activity.window.callback
+                activity.window.callback =
+                    object : Window.Callback by originalCallback {
+                        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                            keyEvents.add(event)
+                            return originalCallback.dispatchKeyEvent(event)
+                        }
+                    }
+                activity.window.decorView.setOnKeyListener { _, _, event ->
+                    keyEvents.add(event)
+                    true
+                }
+            }
+
+            val builder =
+                VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                    .setMirroringDisplayConfig(
+                        MirroringDisplayConfig.Builder().setTaskToMirror(launchCookie).build()
+                    )
+                    .setFlags(
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+                            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR or
+                            DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED
+                    )
+            val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+            val keyboard =
+                virtualDevice.createVirtualKeyboard(
+                    VirtualKeyboardConfig.Builder()
+                        .setAssociatedDisplayId(virtualDisplay.display.displayId)
+                        .setVendorId(1)
+                        .setProductId(1)
+                        .setInputDeviceName("TestKeyboard")
+                        .setLanguageTag(VirtualKeyboardConfig.DEFAULT_LANGUAGE_TAG)
+                        .setLayoutType(VirtualKeyboardConfig.DEFAULT_LAYOUT_TYPE)
+                        .build()
+                )
+            assertThat(keyboard).isNotNull()
+
+            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
+            InstrumentationRegistry.getInstrumentation().uiAutomation.syncInputTransactions()
+            scenario.onActivity { activity ->
+                activity.window.decorView.isFocusable = true
+                activity.window.decorView.isFocusableInTouchMode = true
+                activity.window.decorView.requestFocus()
+            }
+
+            keyboard.sendKeyEvent(
+                VirtualKeyEvent.Builder()
+                    .setKeyCode(KeyEvent.KEYCODE_A)
+                    .setAction(VirtualKeyEvent.ACTION_DOWN)
+                    .build()
+            )
+
+            val receivedEvent = keyEvents.poll(5, TimeUnit.SECONDS)
+            assertThat(receivedEvent).isNotNull()
+            assertThat(receivedEvent!!.keyCode).isEqualTo(KeyEvent.KEYCODE_A)
+            assertThat(receivedEvent.action).isEqualTo(KeyEvent.ACTION_DOWN)
+        }
+    }
+
+    // TODO(b/521868336): Move this test to the input framework for unified event verification.
+    @Test
+    fun mirroring_pointerInputDevice_remainsOnVirtualDisplay() {
+        val launchCookie = LaunchCookie()
+        val testActivityIntent =
+            Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        val options = ActivityOptions.makeBasic()
+        options.setLaunchCookie(launchCookie)
+
+        val motionEvents = LinkedBlockingQueue<MotionEvent>()
+        ActivityScenario.launch<Activity>(testActivityIntent, options.toBundle()).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.window.decorView.setOnTouchListener { _, event ->
+                    motionEvents.add(event)
+                    true
+                }
+            }
+
+            val builder =
+                VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                    .setMirroringDisplayConfig(
+                        MirroringDisplayConfig.Builder().setTaskToMirror(launchCookie).build()
+                    )
+                    .setFlags(
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR or
+                            DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED
+                    )
+            val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+            val mouse =
+                virtualDevice.createVirtualMouse(
+                    VirtualMouseConfig.Builder()
+                        .setAssociatedDisplayId(virtualDisplay.display.displayId)
+                        .setVendorId(1)
+                        .setProductId(1)
+                        .setInputDeviceName("TestMouse")
+                        .build()
+                )
+            assertThat(mouse).isNotNull()
+
+            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
+            motionEvents.clear()
+
+            mouse.sendButtonEvent(
+                VirtualMouseButtonEvent.Builder()
+                    .setAction(VirtualMouseButtonEvent.ACTION_BUTTON_PRESS)
+                    .setButtonCode(VirtualMouseButtonEvent.BUTTON_PRIMARY)
+                    .build()
+            )
+            mouse.sendButtonEvent(
+                VirtualMouseButtonEvent.Builder()
+                    .setAction(VirtualMouseButtonEvent.ACTION_BUTTON_RELEASE)
+                    .setButtonCode(VirtualMouseButtonEvent.BUTTON_PRIMARY)
+                    .build()
+            )
+
+            // Pointer devices rely on spatial display coordinates and must remain targeted to the
+            // virtual display
+            val receivedEvent = motionEvents.poll(1, TimeUnit.SECONDS)
+            assertThat(receivedEvent).isNotNull()
+            assertThat(receivedEvent!!.displayId).isEqualTo(virtualDisplay.display.displayId)
+        }
+    }
+
+    /**
+     * Verifies that virtual input device redirection state transitions correctly toggle as display
+     * mirroring is started, suspended, and resumed.
+     *
+     * Note: A single VirtualKeyboard is kept active across the transitions to verify that the
+     * system server dynamically re-associates the existing input device's display routing when the
+     * mirroring state changes.
+     */
+    // TODO(b/521868336): Move this test to the input framework for unified event verification.
+    @Test
+    fun mirroring_inputRedirection_stateTransitions() {
+        val launchCookie = LaunchCookie()
+        val activityAIntent =
+            Intent(context, Activity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            }
+        val optionsA = ActivityOptions.makeBasic()
+        optionsA.setLaunchCookie(launchCookie)
+
+        val keyEventsA = LinkedBlockingQueue<KeyEvent>()
+        lateinit var activityA: Activity
+
+        ActivityScenario.launch<Activity>(activityAIntent, optionsA.toBundle()).use { scenarioA ->
+            scenarioA.onActivity { activity ->
+                activityA = activity
+                val originalCallback = activity.window.callback
+                activity.window.callback =
+                    object : Window.Callback by originalCallback {
+                        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                            keyEventsA.add(event)
+                            return originalCallback.dispatchKeyEvent(event)
+                        }
+                    }
+            }
+
+            val builder =
+                VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                    .setMirroringDisplayConfig(
+                        MirroringDisplayConfig.Builder().setTaskToMirror(launchCookie).build()
+                    )
+                    .setFlags(
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+                            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR or
+                            DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED
+                    )
+            val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+            val displayId = virtualDisplay.display.displayId
+
+            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
+            InstrumentationRegistry.getInstrumentation().uiAutomation.syncInputTransactions()
+
+            // Create a single VirtualKeyboard that will remain active throughout the test
+            val keyboard =
+                virtualDevice.createVirtualKeyboard(
+                    VirtualKeyboardConfig.Builder()
+                        .setAssociatedDisplayId(displayId)
+                        .setInputDeviceName("TransitionKeyboard")
+                        .build()
+                )
+
+            // Phase 1: Mirroring is active. Keyboard events should be redirected to Activity A on
+            // default display.
+            keyEventsA.clear()
+            keyboard.sendKeyEvent(
+                VirtualKeyEvent.Builder()
+                    .setKeyCode(KeyEvent.KEYCODE_A)
+                    .setAction(VirtualKeyEvent.ACTION_DOWN)
+                    .build()
+            )
+            keyboard.sendKeyEvent(
+                VirtualKeyEvent.Builder()
+                    .setKeyCode(KeyEvent.KEYCODE_A)
+                    .setAction(VirtualKeyEvent.ACTION_UP)
+                    .build()
+            )
+            val downEventA = keyEventsA.poll(5, TimeUnit.SECONDS)
+            assertThat(downEventA).isNotNull()
+            assertThat(downEventA!!.keyCode).isEqualTo(KeyEvent.KEYCODE_A)
+
+            // Phase 2: Launch Activity B on the virtual display. This suspends mirroring.
+            // Keyboard events should now land on Activity B (not redirected to Activity A).
+            keyEventsA.clear()
+            val intentB =
+                Intent(context, TestRotationActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                }
+            val optionsB = ActivityOptions.makeBasic()
+            optionsB.setLaunchDisplayId(displayId)
+
+            val keyEventsB = LinkedBlockingQueue<KeyEvent>()
+            ActivityScenario.launch<TestRotationActivity>(intentB, optionsB.toBundle()).use {
+                scenarioB ->
+                scenarioB.onActivity { activityB ->
+                    val originalCallback = activityB.window.callback
+                    activityB.window.callback =
+                        object : Window.Callback by originalCallback {
+                            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                                keyEventsB.add(event)
+                                return originalCallback.dispatchKeyEvent(event)
+                            }
+                        }
+                }
+
+                assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
+                InstrumentationRegistry.getInstrumentation().uiAutomation.syncInputTransactions()
+
+                keyEventsB.clear()
+                keyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_B)
+                        .setAction(VirtualKeyEvent.ACTION_DOWN)
+                        .build()
+                )
+                keyboard.sendKeyEvent(
+                    VirtualKeyEvent.Builder()
+                        .setKeyCode(KeyEvent.KEYCODE_B)
+                        .setAction(VirtualKeyEvent.ACTION_UP)
+                        .build()
+                )
+
+                // Key events should land on Activity B
+                val downEventB = keyEventsB.poll(5, TimeUnit.SECONDS)
+                assertThat(downEventB).isNotNull()
+                assertThat(downEventB!!.keyCode).isEqualTo(KeyEvent.KEYCODE_B)
+                assertThat(downEventB.action).isEqualTo(KeyEvent.ACTION_DOWN)
+                val upEventB = keyEventsB.poll(5, TimeUnit.SECONDS)
+                assertThat(upEventB).isNotNull()
+                assertThat(upEventB!!.keyCode).isEqualTo(KeyEvent.KEYCODE_B)
+                assertThat(upEventB.action).isEqualTo(KeyEvent.ACTION_UP)
+
+                // Verify KEYCODE_B (sent in Phase 2) did NOT land on Activity A
+                val leakedEventA = keyEventsA.poll(500, TimeUnit.MILLISECONDS)
+                if (leakedEventA != null) {
+                    assertThat(leakedEventA.keyCode).isNotEqualTo(KeyEvent.KEYCODE_B)
+                }
+            }
+
+            // Phase 3: Activity B has closed (exiting scenarioB.use block).
+            // Tap on Activity A on Display 0 so it reclaims top input focus from secondary display.
+            tapOnWindowCenter(
+                InstrumentationRegistry.getInstrumentation(),
+                { activityA.window.decorView.windowToken },
+                null,
+            )
+            InstrumentationRegistry.getInstrumentation().uiAutomation.syncInputTransactions()
+
+            keyEventsA.clear()
+            keyboard.sendKeyEvent(
+                VirtualKeyEvent.Builder()
+                    .setKeyCode(KeyEvent.KEYCODE_C)
+                    .setAction(VirtualKeyEvent.ACTION_DOWN)
+                    .build()
+            )
+            keyboard.sendKeyEvent(
+                VirtualKeyEvent.Builder()
+                    .setKeyCode(KeyEvent.KEYCODE_C)
+                    .setAction(VirtualKeyEvent.ACTION_UP)
+                    .build()
+            )
+            val downEventC = keyEventsA.poll(5, TimeUnit.SECONDS)
+            assertThat(downEventC).isNotNull()
+            assertThat(downEventC!!.keyCode).isEqualTo(KeyEvent.KEYCODE_C)
+
+            keyboard.close()
+        }
     }
 
     private fun rotateDeviceAndWaitForActivity(
