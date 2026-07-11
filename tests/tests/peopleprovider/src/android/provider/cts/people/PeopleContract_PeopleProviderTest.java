@@ -76,6 +76,7 @@ public class PeopleContract_PeopleProviderTest {
 
     @Before
     public void setUp() throws Exception {
+        CtsFakePeopleDirectoryProvider.reset();
         // Clear all data of ContactsProvider to ensure test isolation
         String clearResult = SystemUtil.runShellCommand("pm clear com.android.providers.contacts");
         Log.d("PeopleProviderTest", "setUp: pm clear result: " + clearResult.trim());
@@ -145,65 +146,70 @@ public class PeopleContract_PeopleProviderTest {
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
     public void testQuery_routesAndPreservesComprehensiveColumns_lookupKey() {
+        CtsFakePeopleDirectoryProvider.FakePerson person = registerUniquePerson("lk");
         Bundle queryArgs =
                 new PeopleContract.Persons.Query.Builder()
                         .addLookupQuery(
                                 TARGET_PACKAGE,
-                                List.of(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.lookupKey()))
+                                List.of(person.lookupKey()))
                         .build();
         verifyPersonQueryResult(
                 queryArgs,
-                CtsFakePeopleDirectoryProvider.DEFAULT_PERSON,
+                person,
                 PeopleContract.Persons.Query.SELECTION_TYPE_LOOKUP_KEY,
-                CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.lookupKey());
+                person.lookupKey());
     }
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
     public void testQuery_routesAndPreservesComprehensiveColumns_phone() {
+        CtsFakePeopleDirectoryProvider.FakePerson person = registerUniquePerson("phone");
         Bundle queryArgs =
                 new PeopleContract.Persons.Query.Builder()
                         .addPhoneQuery(
                                 TARGET_PACKAGE,
-                                List.of(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber()))
+                                List.of(person.phoneNumber()))
                         .build();
         verifyPersonQueryResult(
                 queryArgs,
-                CtsFakePeopleDirectoryProvider.DEFAULT_PERSON,
+                person,
                 PeopleContract.Persons.Query.SELECTION_TYPE_PHONE,
-                CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber());
+                person.phoneNumber());
     }
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
     public void testQuery_routesAndPreservesComprehensiveColumns_email() {
+        CtsFakePeopleDirectoryProvider.FakePerson person = registerUniquePerson("email");
         Bundle queryArgs =
                 new PeopleContract.Persons.Query.Builder()
                         .addEmailQuery(
                                 TARGET_PACKAGE,
-                                List.of(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.email()))
+                                List.of(person.email()))
                         .build();
         verifyPersonQueryResult(
                 queryArgs,
-                CtsFakePeopleDirectoryProvider.DEFAULT_PERSON,
+                person,
                 PeopleContract.Persons.Query.SELECTION_TYPE_EMAIL,
-                CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.email());
+                person.email());
     }
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
     public void testQuery_routesAndPreservesComprehensiveColumns_groupLookupKey() {
+        CtsFakePeopleDirectoryProvider.FakeGroup group = registerUniqueGroup("group");
+        CtsFakePeopleDirectoryProvider.FakePerson person = registerUniquePerson("group");
         Bundle queryArgs =
                 new PeopleContract.Persons.Query.Builder()
                         .addGroupQuery(
                                 TARGET_PACKAGE,
-                                List.of(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.groupLookupKey()))
+                                List.of(person.groupLookupKey()))
                         .build();
         verifyPersonQueryResult(
                 queryArgs,
-                CtsFakePeopleDirectoryProvider.DEFAULT_PERSON,
+                person,
                 PeopleContract.Persons.Query.SELECTION_TYPE_GROUP_LOOKUP_KEY,
-                CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.groupLookupKey());
+                person.groupLookupKey());
     }
 
     @Test
@@ -248,21 +254,22 @@ public class PeopleContract_PeopleProviderTest {
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
     public void testQuery_cacheHitReturnsOldDataWithoutInvalidation() throws Exception {
+        CtsFakePeopleDirectoryProvider.FakePerson person = registerUniquePerson("cachehit");
         Bundle queryArgs =
                 new PeopleContract.Persons.Query.Builder()
                         .addPhoneQuery(
                                 TARGET_PACKAGE,
-                                List.of(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber()))
+                                List.of(person.phoneNumber()))
                         .build();
 
-        // Perform initial query to warm up the ContactsProvider cache with DEFAULT_PERSON.
+        // Perform initial query to warm up the ContactsProvider cache.
         try (Cursor c =
                 queryAndWaitForNotification(PeopleContract.Persons.CONTENT_URI, null, queryArgs)) {
             assertThat(c).isNotNull();
             assertThat(c.moveToFirst()).isTrue();
             int nameIdx = c.getColumnIndex(PeopleContract.Persons.DISPLAY_NAME);
             assertThat(c.getString(nameIdx))
-                    .isEqualTo(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.displayName());
+                    .isEqualTo(person.displayName());
         }
 
         // Simulate an underlying database update on the remote directory provider.
@@ -270,12 +277,12 @@ public class PeopleContract_PeopleProviderTest {
         CtsFakePeopleDirectoryProvider.registerPerson(
                 new CtsFakePeopleDirectoryProvider.FakePerson(
                         "Updated CTS Person",
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.lookupKey(),
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.photoUri(),
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.capability(),
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber(),
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.email(),
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.groupLookupKey()));
+                        person.lookupKey(),
+                        person.photoUri(),
+                        person.capability(),
+                        person.phoneNumber(),
+                        person.email(),
+                        person.groupLookupKey()));
 
         // Assert that without an explicit notifyChange() or requestRefresh(), the system
         // serves the stale cached data (cache hit) rather than re-querying the provider.
@@ -285,23 +292,25 @@ public class PeopleContract_PeopleProviderTest {
             assertThat(c.moveToFirst()).isTrue();
             int nameIdx = c.getColumnIndex(PeopleContract.Persons.DISPLAY_NAME);
             assertThat(c.getString(nameIdx))
-                    .isEqualTo(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.displayName());
+                    .isEqualTo(person.displayName());
         }
     }
 
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
     public void testObserver_crossProcessNotifyChange_triggersClientObserver() throws Exception {
+        // Register a unique person replacing DEFAULT_PERSON for this test
+        CtsFakePeopleDirectoryProvider.FakePerson person1 = registerUniquePerson("obs1");
         // Register a secondary email contact to verify observer isolation (ensuring
         // change notifications for a phone query do not bleed into email observers).
         CtsFakePeopleDirectoryProvider.FakePerson secondaryEmailPerson =
                 new CtsFakePeopleDirectoryProvider.FakePerson(
                         "CTS Integrated Person",
-                        "cts_person_valid_2",
+                        "cts_person_obs2",
                         "content://cts_photo",
                         3,
                         null,
-                        "cts@android.com",
+                        "secondary_obs@android.com", // Unique email
                         null);
         CtsFakePeopleDirectoryProvider.registerPerson(secondaryEmailPerson);
 
@@ -309,7 +318,7 @@ public class PeopleContract_PeopleProviderTest {
                 new PeopleContract.Persons.Query.Builder()
                         .addPhoneQuery(
                                 TARGET_PACKAGE,
-                                List.of(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber()))
+                                List.of(person1.phoneNumber()))
                         .build();
 
         Bundle queryEmail =
@@ -395,14 +404,15 @@ public class PeopleContract_PeopleProviderTest {
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
     public void testNotifyChange_cacheEvictedAndRefreshedWithNotify() throws Exception {
+        CtsFakePeopleDirectoryProvider.FakePerson person1 = registerUniquePerson("evict1");
         CtsFakePeopleDirectoryProvider.FakePerson secondaryEmailPerson =
                 new CtsFakePeopleDirectoryProvider.FakePerson(
                         "CTS Integrated Person",
-                        "cts_person_valid_2",
+                        "cts_person_evict2",
                         "content://cts_photo",
                         3,
                         null,
-                        "secondary@android.com",
+                        "secondary_evict@android.com", // Unique email
                         null);
         CtsFakePeopleDirectoryProvider.registerPerson(secondaryEmailPerson);
 
@@ -410,7 +420,7 @@ public class PeopleContract_PeopleProviderTest {
                 new PeopleContract.Persons.Query.Builder()
                         .addPhoneQuery(
                                 TARGET_PACKAGE,
-                                List.of(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber()))
+                                List.of(person1.phoneNumber()))
                         .build();
         Bundle queryEmail =
                 new PeopleContract.Persons.Query.Builder()
@@ -426,7 +436,7 @@ public class PeopleContract_PeopleProviderTest {
             assertThat(c.moveToFirst()).isTrue();
             int nameIdx = c.getColumnIndex(PeopleContract.Persons.DISPLAY_NAME);
             assertThat(c.getString(nameIdx))
-                    .isEqualTo(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.displayName());
+                    .isEqualTo(person1.displayName());
         }
 
         try (Cursor c =
@@ -443,12 +453,12 @@ public class PeopleContract_PeopleProviderTest {
         CtsFakePeopleDirectoryProvider.registerPerson(
                 new CtsFakePeopleDirectoryProvider.FakePerson(
                         "Updated CTS Person",
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.lookupKey(),
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.photoUri(),
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.capability(),
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber(),
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.email(),
-                        CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.groupLookupKey()));
+                        person1.lookupKey(),
+                        person1.photoUri(),
+                        person1.capability(),
+                        person1.phoneNumber(),
+                        person1.email(),
+                        person1.groupLookupKey()));
         CtsFakePeopleDirectoryProvider.registerPerson(secondaryEmailPerson);
 
         Uri refreshUri =
@@ -483,11 +493,12 @@ public class PeopleContract_PeopleProviderTest {
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
     public void testNotifyChange_groupsCacheEvictedAndRefreshed() throws Exception {
+        CtsFakePeopleDirectoryProvider.FakeGroup group = registerUniqueGroup("notifyg");
         Bundle queryArgs =
                 new PeopleContract.Groups.Query.Builder()
                         .addLookupQuery(
                                 TARGET_PACKAGE,
-                                List.of(CtsFakePeopleDirectoryProvider.DEFAULT_GROUP.lookupKey()))
+                                List.of(group.lookupKey()))
                         .build();
 
         try (Cursor c =
@@ -496,14 +507,14 @@ public class PeopleContract_PeopleProviderTest {
             assertThat(c.moveToFirst()).isTrue();
             int nameIdx = c.getColumnIndex(PeopleContract.Groups.DISPLAY_NAME);
             assertThat(c.getString(nameIdx))
-                    .isEqualTo(CtsFakePeopleDirectoryProvider.DEFAULT_GROUP.displayName());
+                    .isEqualTo(group.displayName());
         }
 
         CtsFakePeopleDirectoryProvider.clearGroups();
         CtsFakePeopleDirectoryProvider.registerGroup(
                 new CtsFakePeopleDirectoryProvider.FakeGroup(
                         "Updated CTS Group",
-                        CtsFakePeopleDirectoryProvider.DEFAULT_GROUP.lookupKey()));
+                        group.lookupKey()));
         Uri refreshUri =
                 PeopleContract.Groups.CONTENT_URI.buildUpon().authority(TARGET_AUTHORITY).build();
 
@@ -537,21 +548,22 @@ public class PeopleContract_PeopleProviderTest {
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_PEOPLE_CONTRACT)
     public void testRequestRefresh_prefetchWarmsCache() throws Exception {
+        CtsFakePeopleDirectoryProvider.FakePerson person = registerUniquePerson("prefetch");
         long rawContactId =
                 CtsContactsProviderUtils.insertContactWithPhone(
-                        mResolver, CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber());
+                        mResolver, person.phoneNumber());
 
         try {
             CtsFakePeopleDirectoryProvider.clearPersons();
             CtsFakePeopleDirectoryProvider.registerPerson(
                     new CtsFakePeopleDirectoryProvider.FakePerson(
                             "Updated CTS Person",
-                            CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.lookupKey(),
-                            CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.photoUri(),
-                            CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.capability(),
-                            CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber(),
-                            CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.email(),
-                            CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.groupLookupKey()));
+                            person.lookupKey(),
+                            person.photoUri(),
+                            person.capability(),
+                            person.phoneNumber(),
+                            person.email(),
+                            person.groupLookupKey()));
 
             // Arm the latch to await the background prefetch query triggered by ContactsProvider,
             // ensuring the cache is fully warmed before we perform our verification query.
@@ -577,7 +589,7 @@ public class PeopleContract_PeopleProviderTest {
                     new PeopleContract.Persons.Query.Builder()
                             .addPhoneQuery(
                                     TARGET_PACKAGE,
-                                    List.of(CtsFakePeopleDirectoryProvider.DEFAULT_PERSON.phoneNumber()))
+                                    List.of(person.phoneNumber()))
                             .build();
 
             try (Cursor c =
@@ -856,5 +868,28 @@ public class PeopleContract_PeopleProviderTest {
             mResolver.unregisterContentObserver(observer);
         }
         return mResolver.query(uri, projection, args, null);
+    }
+
+    private CtsFakePeopleDirectoryProvider.FakePerson registerUniquePerson(String suffix) {
+        CtsFakePeopleDirectoryProvider.FakePerson person =
+                new CtsFakePeopleDirectoryProvider.FakePerson(
+                        "CTS Person " + suffix,
+                        "cts_person_" + suffix,
+                        "content://cts_photo_" + suffix,
+                        3,
+                        "555-" + suffix,
+                        suffix + "@android.com",
+                        "cts_group_" + suffix);
+        CtsFakePeopleDirectoryProvider.registerPerson(person);
+        return person;
+    }
+
+    private CtsFakePeopleDirectoryProvider.FakeGroup registerUniqueGroup(String suffix) {
+        CtsFakePeopleDirectoryProvider.FakeGroup group =
+                new CtsFakePeopleDirectoryProvider.FakeGroup(
+                        "CTS Group " + suffix,
+                        "cts_group_" + suffix);
+        CtsFakePeopleDirectoryProvider.registerGroup(group);
+        return group;
     }
 }
