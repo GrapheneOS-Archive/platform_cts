@@ -213,6 +213,13 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     private static NetworkInfo sNetworkInfo =
             new NetworkInfo(ConnectivityManager.TYPE_WIFI, TelephonyManager.NETWORK_TYPE_UNKNOWN,
                     "wifi", "unknown");
+
+    private interface Sleeper {
+        void sleep(long millis) throws InterruptedException;
+    }
+
+    private final Sleeper mSleeper = Thread::sleep;
+
     private final Object mLock = new Object();
     private static UiDevice sUiDevice;
     private static boolean sWasVerboseLoggingEnabled;
@@ -2475,6 +2482,55 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             stopLocalOnlyHotspot(callback, wifiEnabled);
             unregisterLocalOnlyHotspotSoftApCallback(lohsSoftApCallback);
             uiAutomation.dropShellPermissionIdentity();
+        }
+    }
+
+    @AsbSecurityTest(cveBugId = 515051745)
+    @Test
+    public void testStartLocalOnlyHotspotWithBssidFailsWithoutPermission() throws Exception {
+        if (!sWifiManager.isPortableHotspotSupported()) {
+            return;
+        }
+        SoftApConfiguration.Builder customConfigBuilder =
+                generateSoftApConfigBuilderWithSsid(TEST_SSID_UNQUOTED)
+                        .setPassphrase(TEST_PASSPHRASE, SoftApConfiguration.SECURITY_TYPE_WPA2_PSK);
+
+        customConfigBuilder
+                .setBssid(TEST_MAC)
+                .setMacRandomizationSetting(SoftApConfiguration.RANDOMIZATION_NONE);
+        SoftApConfiguration customConfig = customConfigBuilder.build();
+
+        TestExecutor executor = new TestExecutor();
+        TestLocalOnlyHotspotCallback callback = new TestLocalOnlyHotspotCallback(mLock);
+        boolean wifiEnabled = sWifiManager.isWifiEnabled();
+        try {
+            // No shell permission identity adopted, so we lack NETWORK_SETTINGS.
+            // But we should have NEARBY_WIFI_DEVICES to pass the initial SystemApi check.
+            sWifiManager.startLocalOnlyHotspot(customConfig, executor, callback);
+            // now wait for callback
+            mSleeper.sleep(TEST_WAIT_DURATION_MS);
+
+            executor.runAll();
+
+            if (WifiBuildCompat.isAtLeastB()) {
+                // After Android B, the framework ignores custom configurations (except channel)
+                // from non-privileged apps. Thus, the LOHS starts successfully but we must
+                // verify the customized BSSID was ignored and not applied.
+                assertTrue(callback.onStartedCalled);
+                assertFalse(callback.onFailedCalled);
+                assertNotNull(callback.reservation);
+                SoftApConfiguration startedConfig = callback.reservation.getSoftApConfiguration();
+                assertNotNull(startedConfig);
+                assertNotEquals(TEST_MAC, startedConfig.getBssid());
+            } else {
+                // The framework should reject the custom BSSID because we don't have
+                // NETWORK_SETTINGS.
+                assertFalse(callback.onStartedCalled);
+                assertTrue(callback.onFailedCalled);
+            }
+        } finally {
+            // clean up
+            stopLocalOnlyHotspot(callback, wifiEnabled);
         }
     }
 
