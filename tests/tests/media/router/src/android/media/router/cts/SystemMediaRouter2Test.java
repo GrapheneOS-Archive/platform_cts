@@ -303,6 +303,17 @@ public class SystemMediaRouter2Test {
         assertThat(controller).isSameInstanceAs(mSystemRouter2ForCts.getSystemController());
     }
 
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ANDROID_PACKAGE_NAME_FOR_SYSTEM_PROVIDER)
+    @Test
+    public void systemRoutes_useAndroidPackageName() {
+        var systemRoutes = mSystemRouter2ForCts.getSystemController().getSelectedRoutes();
+
+        for (var systemRoute : systemRoutes) {
+            assertThat(systemRoute.getProviderPackageName())
+                    .isEqualTo(MediaRouter2.PACKAGE_NAME_SYSTEM);
+        }
+    }
+
     @Test
     public void testGetControllerReturnsNullForUnknownId() {
         assertThat(mSystemRouter2ForCts.getController("nonExistentControllerId")).isNull();
