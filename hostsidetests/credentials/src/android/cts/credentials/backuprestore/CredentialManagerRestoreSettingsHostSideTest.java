@@ -162,7 +162,7 @@ public class CredentialManagerRestoreSettingsHostSideTest extends BaseHostJUnit4
     }
 
     @Test
-    public void testSettingsAreNotRestoredIfUserHasChangedThem() throws Exception {
+    public void testSettingsAreNotRestoredDuringSuwIfUserHasChangedThem() throws Exception {
         // 1. Set the CredMan settings before backup.
         setSecureSettingValue(AUTOFILL_SETTING_NAME, AUTOFILL_TEST_SERVICE);
         setSecureSettingValue(CREDMAN_SETTING_NAME, CREDMAN_TEST_SERVICE);
@@ -176,14 +176,55 @@ public class CredentialManagerRestoreSettingsHostSideTest extends BaseHostJUnit4
         setSecureSettingValue(CREDMAN_SETTING_NAME, NEW_SETTINGS_VALUE);
         setSecureSettingValue(CREDMAN_PRIMARY_SETTING_NAME, NEW_SETTINGS_VALUE);
 
-        // 4. Restore the backup.
-        mBackupUtils.restoreAndAssertSuccess("1", SETTINGS_PACKAGE);
+        // 4. Restore the backup with device_provisioned set to 0 (SUW).
+        String originalDeviceProvisioned =
+                getSettingValue(GLOBAL_NAMESPACE, "device_provisioned");
+        try {
+            setSettingValue(GLOBAL_NAMESPACE, "device_provisioned", "0");
+            mBackupUtils.restoreAndAssertSuccess("1", SETTINGS_PACKAGE);
+        } finally {
+            setSettingValue(GLOBAL_NAMESPACE, "device_provisioned", originalDeviceProvisioned);
+        }
 
         // 5. Make sure the settings were not overridden.
         assertSameComponentName(getSecureSettingValue(AUTOFILL_SETTING_NAME), NEW_SETTINGS_VALUE);
         assertSameComponentName(getSecureSettingValue(CREDMAN_SETTING_NAME), NEW_SETTINGS_VALUE);
         assertSameComponentName(
                 getSecureSettingValue(CREDMAN_PRIMARY_SETTING_NAME), NEW_SETTINGS_VALUE);
+    }
+
+    @Test
+    public void testSettingsAreRestoredDuringRestoreAnytimeEvenIfUserHasChangedThem()
+            throws Exception {
+        // 1. Set the CredMan settings before backup.
+        setSecureSettingValue(AUTOFILL_SETTING_NAME, AUTOFILL_TEST_SERVICE);
+        setSecureSettingValue(CREDMAN_SETTING_NAME, CREDMAN_TEST_SERVICE);
+        setSecureSettingValue(CREDMAN_PRIMARY_SETTING_NAME, CREDMAN_TEST_PRIMARY_SERVICE);
+
+        // 2. Run the backup.
+        mBackupUtils.backupNowAndAssertSuccess(SETTINGS_PACKAGE);
+
+        // 3. Simulate the user changing the settings.
+        setSecureSettingValue(AUTOFILL_SETTING_NAME, NEW_SETTINGS_VALUE);
+        setSecureSettingValue(CREDMAN_SETTING_NAME, NEW_SETTINGS_VALUE);
+        setSecureSettingValue(CREDMAN_PRIMARY_SETTING_NAME, NEW_SETTINGS_VALUE);
+
+        // 4. Restore the backup with device_provisioned set to 1 (Restore Anytime).
+        String originalDeviceProvisioned =
+                getSettingValue(GLOBAL_NAMESPACE, "device_provisioned");
+        try {
+            setSettingValue(GLOBAL_NAMESPACE, "device_provisioned", "1");
+            mBackupUtils.restoreAndAssertSuccess("1", SETTINGS_PACKAGE);
+        } finally {
+            setSettingValue(GLOBAL_NAMESPACE, "device_provisioned", originalDeviceProvisioned);
+        }
+
+        // 5. Make sure the preserved settings were restored from backup during Restore Anytime.
+        assertSameComponentName(
+                getSecureSettingValue(AUTOFILL_SETTING_NAME), AUTOFILL_TEST_SERVICE);
+        assertSameComponentName(getSecureSettingValue(CREDMAN_SETTING_NAME), CREDMAN_TEST_SERVICE);
+        assertSameComponentName(
+                getSecureSettingValue(CREDMAN_PRIMARY_SETTING_NAME), CREDMAN_TEST_PRIMARY_SERVICE);
     }
 
     private void assertSameComponentName(String one, String two) {
