@@ -25,6 +25,7 @@ import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_MULTIPLE_ROOT_SCHEMAS_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_SYSTEM_ACCESS;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_V2_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_B_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_B_PRINT_APP_FUNCTION;
@@ -42,6 +43,7 @@ import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_MUL
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_FEWER_TYPES_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_MULTIPLE_ROOT_SCHEMAS_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_PATH;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_REQUIRED_ACCESS_LEVEL_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_PATH_APP_LEVEL;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_PATH_APP_LEVEL_FUNCTIONS_ONLY;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_V3_PATH;
@@ -406,6 +408,34 @@ public class AppFunctionCtsTest {
                 appFnMap,
                 TEST_APP_A_PKG + "/com.example.utils#print1",
                 APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
+    }
+
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER,
+        android.app.appfunctions.flags.Flags.FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS
+    })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    public void indexApp_requiredAccessLevel() throws Throwable {
+        installPackage(mContext, TEST_APP_A_REQUIRED_ACCESS_LEVEL_PATH);
+
+        retryAssert(
+                () -> {
+                    assertThat(searchMobileApplicationWithId(TEST_APP_A_PKG)).isNotNull();
+                });
+
+        Map<String, GenericDocument> appFnMap = searchAppFunctionDocumentsIntoMap(TEST_APP_A_PKG);
+        assertThat(appFnMap).hasSize(2);
+
+        // print1 should have default access level (ANDROID_TRUSTED)
+        GenericDocument print1 = appFnMap.get(TEST_APP_A_PKG + "/com.example.utils#print1");
+        assertThat(print1.getPropertyString("accessLevel"))
+                .isEqualTo("androidTrusted");
+
+        // print2 should have custom access level (SYSTEM)
+        GenericDocument print2 = appFnMap.get(TEST_APP_A_PKG + "/com.example.utils#print2");
+        assertThat(print2.getPropertyString("accessLevel"))
+                .isEqualTo("system");
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER)
