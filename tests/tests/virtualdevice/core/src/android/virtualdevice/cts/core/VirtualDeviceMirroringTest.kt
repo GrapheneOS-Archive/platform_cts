@@ -22,6 +22,7 @@ import android.app.ActivityOptions.LaunchCookie
 import android.companion.virtual.VirtualDeviceManager
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice
 import android.companion.virtualdevice.flags.Flags
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Point
@@ -38,6 +39,7 @@ import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.server.wm.CtsWindowInfoUtils.tapOnWindowCenter
 import android.server.wm.CtsWindowInfoUtils.waitForStableWindowGeometry
+import android.server.wm.CtsWindowInfoUtils.waitForWindowInfo
 import android.server.wm.RotationSession
 import android.server.wm.WindowManagerStateHelper
 import android.view.Display
@@ -56,6 +58,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiTest
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.time.Duration
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -694,12 +697,288 @@ class VirtualDeviceMirroringTest {
         }
     }
 
+    /**
+     * Verifies that transferring mirrored tasks physically moves the activity to the virtual
+     * display.
+     */
+    @ApiTest(
+        apis =
+            [
+                "android.companion.virtual.VirtualDeviceManager.VirtualDevice#transferMirroredTasksToVirtualDisplay"
+            ]
+    )
+    @Test
+    fun transferMirroredTasksToVirtualDisplay_movesActivityFromPrimaryToVirtualDisplay() {
+        val launchCookie = LaunchCookie()
+        launchActivityWithCookie<Activity>(launchCookie) { _, activityComponent, testActivity ->
+            val mirroringConfig = MirroringDisplayConfig.Builder()
+                .setTaskToMirror(launchCookie)
+                .build()
+            val builder =
+                VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                    .setFlags(
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR or
+                            DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED
+                    )
+                    .setMirroringDisplayConfig(mirroringConfig)
+
+            val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+            // Verify activity is initially on the default display, but mirrored.
+            assertActivityOnDisplay(activityComponent, Display.DEFAULT_DISPLAY)
+
+            val mirrored =
+                waitForWindowInfo(
+                    { true },
+                    Duration.ofSeconds(5),
+                    { testActivity.window.decorView.windowToken },
+                    virtualDisplay.display.displayId,
+                )
+            assertWithMessage("Activity should be mirrored to Virtual Display")
+                .that(mirrored)
+                .isTrue()
+
+            // Transfer the mirrored task to the virtual display (takeover).
+            virtualDevice.transferMirroredTasksToVirtualDisplay(virtualDisplay.display.displayId)
+
+            // Verify activity has physically moved to the virtual display.
+            wmState.waitForActivityState(activityComponent, "RESUMED")
+            assertActivityOnDisplay(activityComponent, virtualDisplay.display.displayId)
+        }
+    }
+
+    /**
+     * Verifies that transferring tasks from a virtual display to the primary display moves the
+     * activity.
+     */
+    @ApiTest(
+        apis =
+            [
+                "android.companion.virtual.VirtualDeviceManager.VirtualDevice#transferTasksFromVirtualDisplay"
+            ]
+    )
+    @Test
+    fun transferTasksFromVirtualDisplay_virtualToPrimary_movesActivity() {
+        val builder =
+            VirtualDeviceRule.createTrustedVirtualDisplayConfigBuilder()
+                .setFlags(
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED
+                )
+
+        val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+        val activity = rule.startActivityOnDisplaySync(virtualDisplay, Activity::class.java)
+        val activityComponent = activity.componentName
+
+        virtualDevice.transferTasksFromVirtualDisplay(
+            virtualDisplay.display.displayId,
+            Display.DEFAULT_DISPLAY,
+        )
+
+        assertActivityOnDisplay(activityComponent, Display.DEFAULT_DISPLAY)
+    }
+
+    /**
+     * Verifies that transferring mirrored tasks to an untrusted display throws a SecurityException.
+     */
+    @ApiTest(
+        apis =
+            [
+                "android.companion.virtual.VirtualDeviceManager.VirtualDevice#transferMirroredTasksToVirtualDisplay"
+            ]
+    )
+    @Test
+    fun transferMirroredTasksToVirtualDisplay_untrustedDisplay_throwsException() {
+        val launchCookie = LaunchCookie()
+        launchActivityWithCookie<Activity>(launchCookie) { _, _, _ ->
+            val mirroringConfig = MirroringDisplayConfig.Builder()
+                .setTaskToMirror(launchCookie)
+                .build()
+            val builder =
+                VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                    .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+                    .setMirroringDisplayConfig(mirroringConfig)
+
+            val secondVirtualDevice = rule.createManagedVirtualDevice()
+            val virtualDisplay = rule.createManagedVirtualDisplay(secondVirtualDevice, builder)!!
+
+            assertThrows(SecurityException::class.java) {
+                virtualDevice.transferMirroredTasksToVirtualDisplay(
+                    virtualDisplay.display.displayId
+                )
+            }
+        }
+    }
+
+    /**
+     * Verifies that transferring mirrored tasks to a non-auto-mirror display throws an
+     * IllegalArgumentException.
+     */
+    @ApiTest(
+        apis =
+            [
+                "android.companion.virtual.VirtualDeviceManager.VirtualDevice#transferMirroredTasksToVirtualDisplay"
+            ]
+    )
+    @Test
+    fun transferMirroredTasksToVirtualDisplay_nonAutoMirrorDisplay_throwsException() {
+        val builder = VirtualDeviceRule.createTrustedVirtualDisplayConfigBuilder()
+        val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+        assertThrows(IllegalArgumentException::class.java) {
+            virtualDevice.transferMirroredTasksToVirtualDisplay(virtualDisplay.display.displayId)
+        }
+    }
+
+    /**
+     * Verifies that transferring mirrored tasks to a display not configured for single-app
+     * mirroring throws an IllegalArgumentException.
+     */
+    @ApiTest(
+        apis =
+            [
+                "android.companion.virtual.VirtualDeviceManager.VirtualDevice#transferMirroredTasksToVirtualDisplay"
+            ]
+    )
+    @Test
+    fun transferMirroredTasksToVirtualDisplay_nonSingleAppDisplay_throwsException() {
+        val builder =
+            VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                .setFlags(
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR or
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED
+                )
+
+        val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+        assertThrows(IllegalArgumentException::class.java) {
+            virtualDevice.transferMirroredTasksToVirtualDisplay(virtualDisplay.display.displayId)
+        }
+    }
+
+    /**
+     * Verifies that calling transferTasksFromVirtualDisplay with identical source and destination
+     * displays returns early as a no-op without throwing an exception.
+     */
+    @ApiTest(
+        apis =
+            [
+                "android.companion.virtual.VirtualDeviceManager.VirtualDevice#transferTasksFromVirtualDisplay"
+            ]
+    )
+    @Test
+    fun transferTasksFromVirtualDisplay_sameDisplay_returnsEarly() {
+        val builder = VirtualDeviceRule.createTrustedVirtualDisplayConfigBuilder()
+        val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+        // Calling with identical source and destination display ID should return early gracefully
+        virtualDevice.transferTasksFromVirtualDisplay(
+            virtualDisplay.display.displayId,
+            virtualDisplay.display.displayId,
+        )
+    }
+
+    /** Verifies that calling transferTasksFromVirtualDisplay to DEFAULT_DISPLAY succeeds. */
+    @ApiTest(
+        apis =
+            [
+                "android.companion.virtual.VirtualDeviceManager.VirtualDevice#transferTasksFromVirtualDisplay"
+            ]
+    )
+    @Test
+    fun transferTasksFromVirtualDisplay_toDefaultDisplay_succeeds() {
+        val builder = VirtualDeviceRule.createTrustedVirtualDisplayConfigBuilder()
+        val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+        virtualDevice.transferTasksFromVirtualDisplay(
+            virtualDisplay.display.displayId,
+            Display.DEFAULT_DISPLAY,
+        )
+    }
+
+    /**
+     * Verifies that calling transferTasksFromVirtualDisplay to an unowned display throws
+     * SecurityException.
+     */
+    @ApiTest(
+        apis =
+            [
+                "android.companion.virtual.VirtualDeviceManager.VirtualDevice#transferTasksFromVirtualDisplay"
+            ]
+    )
+    @Test
+    fun transferTasksFromVirtualDisplay_toUnownedDisplay_throws() {
+        val builder = VirtualDeviceRule.createTrustedVirtualDisplayConfigBuilder()
+        val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+        val otherDevice = rule.createManagedVirtualDevice()
+        val otherDisplay = rule.createManagedVirtualDisplay(otherDevice)!!
+        val unownedDisplayId = otherDisplay.display.displayId
+
+        rule.startActivityOnDisplaySync(virtualDisplay, TestRotationActivity::class.java)
+        assertThrows(SecurityException::class.java) {
+            virtualDevice.transferTasksFromVirtualDisplay(
+                virtualDisplay.display.displayId,
+                unownedDisplayId,
+            )
+        }
+    }
+
+    /**
+     * Verifies that calling transferMirroredTasksToVirtualDisplay on an unowned display without
+     * MANAGE_ACTIVITY_TASKS permission throws SecurityException.
+     */
+    @ApiTest(
+        apis =
+            [
+                "android.companion.virtual.VirtualDeviceManager.VirtualDevice#transferMirroredTasksToVirtualDisplay"
+            ]
+    )
+    @Test
+    fun transferMirroredTasksToVirtualDisplay_unownedDisplay_throws() {
+        val unownedDisplayId = 9999
+
+        assertThrows(SecurityException::class.java) {
+            virtualDevice.transferMirroredTasksToVirtualDisplay(unownedDisplayId)
+        }
+    }
+
+    private fun assertActivityOnDisplay(activityComponent: ComponentName, displayId: Int) {
+        wmState.computeState()
+        wmState.assertFocusedActivityOnDisplay(
+            "Activity should be on display $displayId",
+            activityComponent,
+            displayId,
+        )
+    }
+
     private fun rotateDeviceAndWaitForActivity(
         rotationSession: RotationSession,
         initialRotation: Int,
     ) {
         rotationSession.set((initialRotation + 1) % (ROTATION_270 + 1), true)
         waitForStableWindowGeometry(Duration.ofMillis(TIMEOUT_MS.toLong()))
+    }
+
+    private inline fun <reified T : Activity> launchActivityWithCookie(
+        launchCookie: LaunchCookie,
+        crossinline block: (ActivityScenario<T>, ComponentName, T) -> Unit,
+    ) {
+        val options = ActivityOptions.makeBasic().apply { setLaunchCookie(launchCookie) }
+        val intent =
+            Intent(getApplicationContext(), T::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        ActivityScenario.launch<T>(intent, options.toBundle()).use { scenario ->
+            lateinit var componentName: ComponentName
+            lateinit var activityInstance: T
+            scenario.onActivity { activity ->
+                componentName = activity.componentName
+                activityInstance = activity
+            }
+            waitForStableWindowGeometry(Duration.ofMillis(TIMEOUT_MS.toLong()))
+            block(scenario, componentName, activityInstance)
+        }
     }
 
     class TestRotationActivity : Activity()
