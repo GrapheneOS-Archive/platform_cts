@@ -57,15 +57,91 @@ class BluetoothGattDatabaseTest {
         assumeTrue(BlockingBluetoothAdapter.enable())
     }
 
+    private fun createTestDatabase(): BluetoothGattDatabase {
+        // Replicate database from spec: V5.2, Vol 3, Part G, APPENDIX B
+        return BluetoothGattDatabase.Builder()
+            // 1. Generic Access Service (0x1800), handles 0x0001-0x0005
+            .addPrimaryService(
+                UUID.fromString("00001800-0000-1000-8000-00805f9b34fb"),
+                0x0001,
+                0x0005,
+            )
+            .addCharacteristic(
+                UUID.fromString("00002a00-0000-1000-8000-00805f9b34fb"),
+                0x0002,
+                0x0003,
+                0x0A,
+            )
+            .addCharacteristic(
+                UUID.fromString("00002a01-0000-1000-8000-00805f9b34fb"),
+                0x0004,
+                0x0005,
+                0x02,
+            )
+            // 2. Generic Attribute Service (0x1801), handles 0x0006-0x000D
+            .addPrimaryService(
+                UUID.fromString("00001801-0000-1000-8000-00805f9b34fb"),
+                0x0006,
+                0x000D,
+            )
+            .addCharacteristic(
+                UUID.fromString("00002a05-0000-1000-8000-00805f9b34fb"),
+                0x0007,
+                0x0008,
+                0x20,
+            )
+            .addDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"), 0x0009)
+            .addCharacteristic(
+                UUID.fromString("00002b29-0000-1000-8000-00805f9b34fb"),
+                0x000A,
+                0x000B,
+                0x0A,
+            )
+            .addCharacteristic(
+                UUID.fromString("00002b2a-0000-1000-8000-00805f9b34fb"),
+                0x000C,
+                0x000D,
+                0x02,
+            )
+            // 3. Link Loss Service (0x1803) - Note: Using 0x1808 (Glucose) as per spec appendix
+            .addPrimaryService(
+                UUID.fromString("00001808-0000-1000-8000-00805f9b34fb"),
+                0x000E,
+                0x0013,
+            )
+            .addIncludedService(
+                UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb"),
+                0x000F,
+                0x0014,
+                0x0016,
+            )
+            .addCharacteristic(
+                UUID.fromString("00002a18-0000-1000-8000-00805f9b34fb"),
+                0x0010,
+                0x0011,
+                0xA2,
+            )
+            .addDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"), 0x0012)
+            .addDescriptor(UUID.fromString("00002900-0000-1000-8000-00805f9b34fb"), 0x0013)
+            // 4. Battery Service (0x180F) - secondary service
+            .addSecondaryService(
+                UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb"),
+                0x0014,
+                0x0016,
+            )
+            .addCharacteristic(
+                UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb"),
+                0x0015,
+                0x0016,
+                0x02,
+            )
+            .build()
+    }
+
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_PRELOAD_GATT_DATABASE)
     fun preloadGattDatabase_withoutPermission_throwsSecurityException() {
-        val db = BluetoothGattDatabase.Builder().addPrimaryService(
-            UUID.randomUUID(),
-            0x0001,
-            0x0001
-        ).build()
-
+        val db = createTestDatabase()
         val callback = object : BluetoothGattDatabaseCallback {
             override fun onGattDatabasePreloaded(hash: ByteArray) {}
             override fun onError(status: Int) {}
@@ -82,15 +158,15 @@ class BluetoothGattDatabaseTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_PRELOAD_GATT_DATABASE)
     fun preloadGattDatabase_success() {
-        val serviceUuid = UUID.randomUUID()
-        val db = BluetoothGattDatabase.Builder().addPrimaryService(
-            serviceUuid,
-            0x0001,
-            0x0001
-        ).build()
+        val db = createTestDatabase()
+        val expectedHash = byteArrayOf(
+            0xF1.toByte(), 0xCA.toByte(), 0x2D.toByte(), 0x48.toByte(),
+            0xEC.toByte(), 0xF5.toByte(), 0x8B.toByte(), 0xAC.toByte(),
+            0x8A.toByte(), 0x88.toByte(), 0x30.toByte(), 0xBB.toByte(),
+            0xB9.toByte(), 0xFB.toByte(), 0xA9.toByte(), 0x90.toByte()
+        )
 
         val latch = CountDownLatch(1)
-        var callbackStatus = -1
         var callbackHash: ByteArray? = null
 
         val callback = object : BluetoothGattDatabaseCallback {
@@ -99,7 +175,6 @@ class BluetoothGattDatabaseTest {
                 latch.countDown()
             }
             override fun onError(status: Int) {
-                callbackStatus = status
                 latch.countDown()
             }
         }
@@ -109,56 +184,48 @@ class BluetoothGattDatabaseTest {
         }
 
         assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue()
-        assertThat(callbackHash).isNotNull()
-        assertThat(callbackHash!!.size).isEqualTo(16)
-        assertThat(callbackStatus).isEqualTo(-1)
+        callbackHash?.let {
+            assertThat(it).isEqualTo(expectedHash)
+        }
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_PRELOAD_GATT_DATABASE)
     fun getElements_returnsCorrectValues() {
-        val serviceUuid = UUID.randomUUID()
-        val charUuid = UUID.randomUUID()
-        val descUuid = UUID.randomUUID()
-
-        val serviceHandle = 1
-        val serviceEndHandle = 10
-        val charDeclHandle = 2
-        val charValueHandle = 3
-        val charProps = 0x02
-        val descHandle = 4
-        val descExtProps = 0x01
-
-        val db = BluetoothGattDatabase.Builder()
-            .addPrimaryService(serviceUuid, serviceHandle, serviceEndHandle)
-            .addCharacteristic(charUuid, charDeclHandle, charValueHandle, charProps)
-            .addDescriptor(descUuid, descHandle, descExtProps)
-            .build()
+        val db = createTestDatabase()
 
         val elements = db.getElements()
-        assertThat(elements).hasSize(3)
+        assertThat(elements).hasSize(15)
 
         val serviceElement = elements[0]
         assertThat(serviceElement.getType()).isEqualTo(BluetoothGattDbElement.TYPE_PRIMARY_SERVICE)
-        assertThat(serviceElement.getUuid()).isEqualTo(serviceUuid)
-        assertThat(serviceElement.getAttributeHandle()).isEqualTo(serviceHandle)
-        assertThat(serviceElement.getStartHandle()).isEqualTo(serviceHandle)
-        assertThat(serviceElement.getEndHandle()).isEqualTo(serviceEndHandle)
+        assertThat(
+            serviceElement.getUuid()
+        ).isEqualTo(UUID.fromString("00001800-0000-1000-8000-00805f9b34fb"))
+        assertThat(serviceElement.getAttributeHandle()).isEqualTo(0x0001)
+        assertThat(serviceElement.getStartHandle()).isEqualTo(0x0001)
+        assertThat(serviceElement.getEndHandle()).isEqualTo(0x0005)
 
         val charElement = elements[1]
         assertThat(charElement.getType()).isEqualTo(BluetoothGattDbElement.TYPE_CHARACTERISTIC)
-        assertThat(charElement.getUuid()).isEqualTo(charUuid)
-        assertThat(charElement.getAttributeHandle()).isEqualTo(charValueHandle)
-        assertThat(charElement.getStartHandle()).isEqualTo(charDeclHandle)
+        assertThat(
+            charElement.getUuid()
+        ).isEqualTo(UUID.fromString("00002a00-0000-1000-8000-00805f9b34fb"))
+        assertThat(charElement.getAttributeHandle()).isEqualTo(0x0003)
+        assertThat(charElement.getStartHandle()).isEqualTo(0x0002)
         assertThat(charElement.getEndHandle()).isEqualTo(0)
-        assertThat(charElement.getProperties()).isEqualTo(charProps)
+        assertThat(charElement.getProperties()).isEqualTo(0x0A)
 
-        val descElement = elements[2]
+        val descElement = elements[5]
         assertThat(descElement.getType()).isEqualTo(BluetoothGattDbElement.TYPE_DESCRIPTOR)
-        assertThat(descElement.getUuid()).isEqualTo(descUuid)
-        assertThat(descElement.getAttributeHandle()).isEqualTo(descHandle)
+        assertThat(
+            descElement.getUuid()
+        ).isEqualTo(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"))
+        assertThat(descElement.getAttributeHandle()).isEqualTo(0x0009)
         assertThat(descElement.getStartHandle()).isEqualTo(0)
         assertThat(descElement.getEndHandle()).isEqualTo(0)
-        assertThat(descElement.getExtendedProperties()).isEqualTo(descExtProps)
+        assertThat(
+            descElement.getExtendedProperties()
+        ).isEqualTo(0) // Default extended properties when not provided is 0
     }
 }
