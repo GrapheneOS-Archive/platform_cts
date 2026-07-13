@@ -40,16 +40,7 @@ android_test {
 
 android_ravenwood_test {
     name: "CtsProtoTestCasesRavenwood",
-    defaults: ["cts_defaults"],
-    srcs: [
-        "src/**/*.java",
-        "src/**/*.proto",
-    ],
-    proto: {
-        type: "nano",
+    import: {
+        name: "CtsProtoTestCases",
     },
-    static_libs: [
-        "junit",
-    ],
-    auto_gen_config: true,
 }
