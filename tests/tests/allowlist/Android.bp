@@ -38,6 +38,7 @@ android_test {
         "kotlin-test",
         "android.app.appfunctions.flags-aconfig-java",
         "android.permission.flags-aconfig-java-export",
+        "android.hardware.biometrics.flags-aconfig-java",
     ],
     test_suites: [
         "cts",
