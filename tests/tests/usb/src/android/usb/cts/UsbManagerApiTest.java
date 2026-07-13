@@ -32,6 +32,7 @@ import android.hardware.usb.UsbManager.PowerProfileInfoListener;
 import android.hardware.usb.UsbPort;
 import android.hardware.usb.UsbPortStatus;
 import android.hardware.usb.flags.Flags;
+import android.os.Build;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -332,8 +333,8 @@ public class UsbManagerApiTest {
      * thrown when MANAGE_USB is not held.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_POWER_PROFILE_REPORTING)
     public void test_UsbApiForBc12TypeRegisterSecurity() throws Exception {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 37);
         // Adopt MANAGE_USB permission.
         try (PermissionContext p = TestApis.permissions().withPermission(MANAGE_USB)) {
             // Should pass with permission
@@ -374,8 +375,8 @@ public class UsbManagerApiTest {
      * thrown when MANAGE_USB is not held.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_POWER_PROFILE_REPORTING)
     public void test_UsbApiForBc12TypeUnregisterSecurity() throws Exception {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 37);
         // Adopt MANAGE_USB permission.
         try (PermissionContext p = TestApis.permissions().withPermission(MANAGE_USB)) {
             // Should pass with permission
@@ -408,8 +409,8 @@ public class UsbManagerApiTest {
      * thrown when MANAGE_USB is not held.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_POWER_PROFILE_REPORTING)
     public void test_UsbApiForPowerProfileInfoRegisterSecurity() throws Exception {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 37);
         // Adopt MANAGE_USB permission.
         try (PermissionContext p = TestApis.permissions().withPermission(MANAGE_USB)) {
             // Should pass with permission
@@ -455,8 +456,8 @@ public class UsbManagerApiTest {
      * thrown when MANAGE_USB is not held.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_POWER_PROFILE_REPORTING)
     public void test_UsbApiForPowerProfileInfoUnregisterSecurity() throws Exception {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 37);
         // Adopt MANAGE_USB permission.
         try (PermissionContext p = TestApis.permissions().withPermission(MANAGE_USB)) {
             // Should pass with permission
