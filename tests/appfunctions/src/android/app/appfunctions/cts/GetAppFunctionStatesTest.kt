@@ -35,6 +35,7 @@ import android.app.appfunctions.testutils.CtsTestUtil.runWithShellPermission
 import android.app.appfunctions.testutils.DynamicRegistrationActivity
 import android.app.appfunctions.testutils.DynamicRegistrationActivity.Companion.ACTION_REGISTER_APP_FUNCTION
 import android.app.appfunctions.testutils.ITestAppFunctionRegistrationService
+import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appfunctions.testutils.TestAppFunctionRegistrationService
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver
 import android.content.ComponentName
@@ -73,9 +74,7 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import android.app.appfunctions.testutils.SetTemporaryCallerRule
 
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
 @RunWith(BedsteadJUnit4::class)
 class GetAppFunctionStatesTest {
     @get:Rule val setTemporaryCallerRule = SetTemporaryCallerRule()

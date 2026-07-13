@@ -51,6 +51,7 @@ import android.app.appfunctions.testutils.CtsTestUtil.unfreezeProcess
 import android.app.appfunctions.testutils.DynamicRegistrationActivity
 import android.app.appfunctions.testutils.ITestAppFunctionProxyManagerService
 import android.app.appfunctions.testutils.ITestAppFunctionRegistrationService
+import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appfunctions.testutils.TestAppFunctionProxyManagerService
 import android.app.appfunctions.testutils.TestAppFunctionRegistrationService
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver
@@ -81,7 +82,6 @@ import com.android.xts.root.annotations.RequireRootInstrumentation
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assume.assumeNotNull
@@ -91,12 +91,8 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import android.app.appfunctions.testutils.SetTemporaryCallerRule
 
 @RunWith(BedsteadJUnit4::class)
-@RequiresFlagsEnabled(
-    Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS,
-)
 class ObserveAppFunctionsTest {
     @get:Rule val setTemporaryCallerRule = SetTemporaryCallerRule()
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
@@ -745,7 +741,10 @@ class ObserveAppFunctionsTest {
 
             setInteractionAllowlist(
                 CtsApp.TEST_ALLOWLIST_PACKAGE,
-                listOf(CtsApp.TEST_ALLOWLIST_PACKAGE, DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+                listOf(
+                    CtsApp.TEST_ALLOWLIST_PACKAGE,
+                    DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE
+                ),
             )
 
             retryAssert {

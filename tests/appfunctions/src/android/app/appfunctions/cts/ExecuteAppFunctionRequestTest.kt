@@ -20,26 +20,19 @@ import android.app.AppInteractionAttribution
 import android.app.appfunctions.AppFunctionActivityId
 import android.app.appfunctions.AppFunctionName
 import android.app.appfunctions.ExecuteAppFunctionRequest
-import android.app.appfunctions.flags.Flags
 import android.app.appsearch.GenericDocument
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.Parcel
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.compatibility.common.util.ApiTest
 import com.google.common.truth.Truth.assertThat
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_FUNCTION_MANAGER)
 class ExecuteAppFunctionRequestTest {
-    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @ApiTest(
         apis =
@@ -124,7 +117,6 @@ class ExecuteAppFunctionRequestTest {
             ]
     )
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_INTERACTION_API)
     fun build_withoutAttribution() {
         val extras = Bundle()
         extras.putString("extra", "value")
@@ -165,7 +157,6 @@ class ExecuteAppFunctionRequestTest {
             ]
     )
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_INTERACTION_API)
     fun build_withAttribution() {
         val extras = Bundle()
         extras.putString("extra", "value")
@@ -196,7 +187,6 @@ class ExecuteAppFunctionRequestTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     fun build_withoutActivityId() {
         val extras = Bundle()
         extras.putString("extra", "value")
@@ -221,7 +211,6 @@ class ExecuteAppFunctionRequestTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     fun build_withActivityId() {
         val extras = Bundle()
         extras.putString("extra", "value")
@@ -248,7 +237,6 @@ class ExecuteAppFunctionRequestTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     fun build_withFunctionName() {
         val extras = Bundle()
         extras.putString("extra", "value")
