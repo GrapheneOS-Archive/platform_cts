@@ -821,5 +821,7 @@ class AllowlistManagerTest {
             .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_PREINSTALLED")
         assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_TYPE_DOWNLOADED)
             .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_DOWNLOADED")
+        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_EXPIRATION_TIME_MILLIS)
+            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_EXPIRATION_TIME_MILLIS")
     }
 }
