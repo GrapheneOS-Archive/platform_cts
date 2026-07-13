@@ -47,15 +47,14 @@ import android.app.ondeviceintelligence.InferenceInfo;
 import android.app.ondeviceintelligence.ModelDownloadCallback;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceManager;
-import android.app.ondeviceintelligence.GatewaySession;
 import android.app.ondeviceintelligence.Part;
 import android.app.ondeviceintelligence.ProcessingCallback;
 import android.app.ondeviceintelligence.ProcessingSignal;
 import android.app.ondeviceintelligence.StreamingProcessingCallback;
 import android.app.ondeviceintelligence.TokenInfo;
 import android.app.ondeviceintelligence.contentprotection.ContentProtectionModel;
-import android.app.ondeviceintelligence.contentprotection.ProtectionRequest;
-import android.app.ondeviceintelligence.contentprotection.ProtectionResponse;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionRequest;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionResponse;
 import android.app.ondeviceintelligence.embedding.EmbeddingModel;
 import android.app.ondeviceintelligence.embedding.EmbeddingRequest;
 import android.app.ondeviceintelligence.embedding.EmbeddingResponse;
@@ -74,21 +73,15 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.IBinder;
 import android.os.OutcomeReceiver;
-import android.os.Parcel;
-import android.os.RemoteException;
 import android.os.PersistableBundle;
 import android.os.Process;
 import android.os.UserHandle;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
 import android.provider.Settings;
-import android.service.ondeviceintelligence.OnDeviceIntelligenceGatewayService;
 import android.service.ondeviceintelligence.OnDeviceIntelligenceService;
 import android.service.ondeviceintelligence.OnDeviceSandboxedInferenceService.LifecycleListener;
-import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -98,7 +91,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.DeviceConfigStateChangerRule;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -115,7 +107,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
@@ -2494,10 +2485,9 @@ public class OnDeviceIntelligenceManagerTest extends BaseOnDeviceIntelligenceTes
                         assertThat(result.getModelSignature())
                                 .isEqualTo("test-content-protection-model");
                         assertThat(result.getSupportedSensitivityCategories())
-                                .asList()
-                                .containsExactly(
-                                        ProtectionResponse.CATEGORY_HEALTH,
-                                        ProtectionResponse.CATEGORY_FINANCE);
+                                .isEqualTo(
+                                        ContentProtectionResponse.FLAG_CATEGORY_HEALTH
+                                                | ContentProtectionResponse.FLAG_CATEGORY_FINANCE);
                         latch.countDown();
                     }
 
@@ -2523,16 +2513,18 @@ public class OnDeviceIntelligenceManagerTest extends BaseOnDeviceIntelligenceTes
                     public void onResult(ContentProtectionModel model) {
                         Content content =
                                 new Content(List.of(Part.createText("this is safe content")));
-                        try (ProtectionRequest request = new ProtectionRequest(content)) {
+                        try (ContentProtectionRequest request =
+                                new ContentProtectionRequest(content)) {
                             model.scanContent(
                                     request,
                                     null,
                                     EXECUTOR,
                                     new OutcomeReceiver<>() {
                                         @Override
-                                        public void onResult(ProtectionResponse result) {
+                                        public void onResult(ContentProtectionResponse result) {
                                             assertThat(result.isSensitive()).isFalse();
-                                            assertThat(result.getDetectedCategories()).isEmpty();
+                                            assertThat(result.getDetectedCategories())
+                                                    .isEqualTo(0L);
                                             latch.countDown();
                                         }
 
@@ -2542,7 +2534,7 @@ public class OnDeviceIntelligenceManagerTest extends BaseOnDeviceIntelligenceTes
                                         }
                                     });
                         } catch (IOException e) {
-                            fail("Error closing ProtectionRequest: " + e);
+                            fail("Error closing ContentProtectionRequest: " + e);
                         }
                     }
 
@@ -2568,19 +2560,20 @@ public class OnDeviceIntelligenceManagerTest extends BaseOnDeviceIntelligenceTes
                     public void onResult(ContentProtectionModel model) {
                         Content content =
                                 new Content(List.of(Part.createText("sensitive content")));
-                        try (ProtectionRequest request = new ProtectionRequest(content)) {
+                        try (ContentProtectionRequest request =
+                                new ContentProtectionRequest(content)) {
                             model.scanContent(
                                     request,
                                     null,
                                     EXECUTOR,
                                     new OutcomeReceiver<>() {
                                         @Override
-                                        public void onResult(ProtectionResponse result) {
+                                        public void onResult(ContentProtectionResponse result) {
                                             assertThat(result.isSensitive()).isTrue();
                                             assertThat(result.getDetectedCategories())
-                                                    .asList()
-                                                    .containsExactly(
-                                                            ProtectionResponse.CATEGORY_HEALTH);
+                                                    .isEqualTo(
+                                                            ContentProtectionResponse
+                                                                    .FLAG_CATEGORY_HEALTH);
                                             latch.countDown();
                                         }
 
@@ -2590,7 +2583,7 @@ public class OnDeviceIntelligenceManagerTest extends BaseOnDeviceIntelligenceTes
                                         }
                                     });
                         } catch (IOException e) {
-                            fail("Error closing ProtectionRequest: " + e);
+                            fail("Error closing ContentProtectionRequest: " + e);
                         }
                     }
 

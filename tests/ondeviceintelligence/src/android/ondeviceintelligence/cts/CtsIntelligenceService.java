@@ -26,7 +26,7 @@ import android.app.ondeviceintelligence.Feature;
 import android.app.ondeviceintelligence.FeatureDetails;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
 import android.app.ondeviceintelligence.contentprotection.ContentProtectionModel;
-import android.app.ondeviceintelligence.contentprotection.ProtectionResponse;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionResponse;
 import android.app.ondeviceintelligence.embedding.EmbeddingModel;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionModel;
 import android.content.Intent;
@@ -149,7 +149,8 @@ public class CtsIntelligenceService extends OnDeviceIntelligenceService {
         return new ContentProtectionModel(
                 getSampleFeature(5),
                 "test-content-protection-model",
-                new int[] {ProtectionResponse.CATEGORY_HEALTH, ProtectionResponse.CATEGORY_FINANCE},
+                ContentProtectionResponse.FLAG_CATEGORY_HEALTH
+                        | ContentProtectionResponse.FLAG_CATEGORY_FINANCE,
                 /* maxTokenLimit= */ 100000);
     }
 
