@@ -71,6 +71,9 @@ private fun createDrawingTabletRegisterCommand(display: Display): UinputRegister
 
 /**
  * A drawing tablet that has the same resolution as the provided targeted display.
+ *
+ * **Note:** Direct instantiation is discouraged. Use [UinputDeviceRule.createDrawingTablet]
+ * to guarantee safe lifecycle teardown (b/532885513).
  */
 class UinputDrawingTablet(instrumentation: Instrumentation, display: Display) : UinputTouchDevice(
     instrumentation,
