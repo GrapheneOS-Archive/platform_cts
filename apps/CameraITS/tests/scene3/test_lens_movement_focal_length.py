@@ -98,16 +98,13 @@ def _capture_and_save_burst(cam, fmt, gain, exp, af_fd, min_fd, log_path):
   return caps, fds
 
 
-def _process_frame(cap, i, fd, props, white_level, patch_coords,
-                   name_with_log_path, timestamp_init):
+def _process_frame(cap, i, fd, patch_coords, name_with_log_path, timestamp_init):
   """Processes a single frame to extract sharpness and ArUco marker data.
 
   Args:
     cap: The capture result for the frame.
     i: The index of the frame in the burst (0-based).
     fd: The focus distance requested for the frame.
-    props: Camera properties.
-    white_level: The sensor's white level.
     patch_coords: Tuple (x, y, w, h) defining the chart area.
     name_with_log_path: Base name for saving debug images.
     timestamp_init: The timestamp of the first frame for relative timing.
@@ -157,23 +154,21 @@ def _process_frame(cap, i, fd, props, white_level, patch_coords,
     logging.debug('Frame %d: Could not detect enough ArUco markers.', i)
     data['marker_distance'] = 0
 
-  y, _, _ = image_processing_utils.convert_capture_to_planes(cap, props)
+  y, _, _ = image_processing_utils.convert_capture_to_yuv_uint8_planes(cap)
   chart = image_processing_utils.get_image_patch(
       y, patch_x, patch_y, patch_w, patch_h)
-  image_processing_utils.write_image(
+  image_processing_utils.write_uint8_image(
       chart, f'{name_with_log_path}_sharpness_{i}.jpg')
-  data['sharpness'] = (
-      white_level * image_processing_utils.compute_image_sharpness(chart))
+  data['sharpness'] = image_processing_utils.compute_image_sharpness(chart)
   return data, img_bgr, aruco_detected
 
 
 def take_caps_and_determine_sharpness(
-    cam, props, fmt, gain, exp, af_fd, min_fd, log_path):
+    cam, fmt, gain, exp, af_fd, min_fd, log_path):
   """Return sharpness and ArUco marker distance of the captured images.
 
   Args:
     cam: An open device session.
-    props: Properties of cam.
     fmt: dict; capture format.
     gain: Sensitivity for the request.
     exp: Exposure time for the request.
@@ -185,7 +180,6 @@ def take_caps_and_determine_sharpness(
     Object containing reported sharpness and marker distance of the output
     image.
   """
-  white_level = int(props['android.sensor.info.whiteLevel'])
   name_with_log_path = f'{os.path.join(log_path, _NAME)}'
 
   caps, fds = _capture_and_save_burst(
@@ -208,7 +202,7 @@ def take_caps_and_determine_sharpness(
     fd = fds[i]
     patch_coords = (patch_x, patch_y, patch_w, patch_h)
     data, img_bgr, aruco_detected = _process_frame(
-        cap, i, fd, props, white_level, patch_coords,
+        cap, i, fd, patch_coords,
         name_with_log_path, timestamp_init)
 
     if img_bgr is not None:
@@ -306,7 +300,7 @@ class LensMovementFocalLengthTest(its_base_test.ItsBaseTest):
       logging.debug('Using YUV capture size: %s', target_size)
 
       frame_data = take_caps_and_determine_sharpness(
-          cam, props, fmt, s, e, af_fd, min_focus_distance, self.log_path)
+          cam, fmt, s, e, af_fd, min_focus_distance, self.log_path)
 
       # Analyze distance changes vs focal length changes
       # Compare initial frames (at af_fd) to final frames (at min_fd)
