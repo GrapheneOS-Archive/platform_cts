@@ -103,7 +103,7 @@ def do_capture_and_determine_sharpness(
           chart, f'{name_with_log_path}_edge={edge_mode}.jpg')
       edge_mode_res = cap['metadata']['android.edge.mode']
     sharpness_list.append(
-        image_processing_utils.compute_image_sharpness(chart)*255)
+        image_processing_utils.compute_image_sharpness(chart))
   logging.debug('edge mode: %d, sharpness values: %s',
                 edge_mode_res, sharpness_list)
   return {'edge_mode': edge_mode_res, 'sharpness': np.mean(sharpness_list)}
