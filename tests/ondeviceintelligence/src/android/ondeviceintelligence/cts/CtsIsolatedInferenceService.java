@@ -632,4 +632,18 @@ public class CtsIsolatedInferenceService extends OnDeviceSandboxedInferenceServi
         inferenceInfo.endTimeMs = endTime;
         return MessageNano.toByteArray(inferenceInfo);
     }
+
+    @Override
+    public void onGetLatestInferenceInfo(
+            int callerUid,
+            long startTimeEpochMillis,
+            @NonNull OutcomeReceiver<List<InferenceInfo>, OnDeviceIntelligenceException> callback) {
+        List<InferenceInfo> list = new ArrayList<>();
+        list.add(new InferenceInfo.Builder(1)
+                .setStartTimeMillis(startTimeEpochMillis + 100)
+                .setEndTimeMillis(startTimeEpochMillis + 200)
+                .build());
+        callback.onResult(list);
+    }
 }
+
