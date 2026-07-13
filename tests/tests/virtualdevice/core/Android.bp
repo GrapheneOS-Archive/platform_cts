@@ -29,6 +29,7 @@ android_test {
 
     static_libs: [
         "CtsVirtualDeviceCommonLib",
+        "CtsSurfaceValidatorLib",
         "display_flags_lib",
         "junit-params",
     ],

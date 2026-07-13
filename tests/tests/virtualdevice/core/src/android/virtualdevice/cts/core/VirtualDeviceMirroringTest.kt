@@ -25,6 +25,8 @@ import android.companion.virtualdevice.flags.Flags
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Point
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
@@ -42,11 +44,18 @@ import android.server.wm.CtsWindowInfoUtils.waitForStableWindowGeometry
 import android.server.wm.CtsWindowInfoUtils.waitForWindowInfo
 import android.server.wm.RotationSession
 import android.server.wm.WindowManagerStateHelper
+import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface.ROTATION_270
+import android.view.View
+import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
+import android.view.cts.surfacevalidator.BitmapPixelChecker
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.calculateScaledMirroredActivitySize
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.getContainerSizeFromActivity
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.supportsRotation
@@ -57,6 +66,7 @@ import androidx.test.core.app.ApplicationProvider.getApplicationContext
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiTest
+import com.android.compatibility.common.util.PollingCheck
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.time.Duration
@@ -97,6 +107,165 @@ class VirtualDeviceMirroringTest {
             context
                 .getSystemService(DisplayManager::class.java)!!
                 .getDisplay(Display.DEFAULT_DISPLAY)!!
+    }
+
+    @ApiTest(
+        apis =
+            [
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setSensitiveContentProtectionEnabled",
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig#isSensitiveContentProtectionEnabled",
+            ]
+    )
+    @Test
+    fun sensitiveContent_withSensitiveContentProtectionEnabled_isRedacted() {
+        runSensitiveContentTest(
+            sensitiveContentProtectionEnabled = true,
+            contentSensitive = true,
+            expectedColor = Color.BLACK,
+            threshold = 0.9f,
+        )
+    }
+
+    @ApiTest(
+        apis =
+            [
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setSensitiveContentProtectionEnabled",
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig#isSensitiveContentProtectionEnabled",
+            ]
+    )
+    @Test
+    fun sensitiveContent_withoutSensitiveContentProtectionEnabled_isNotRedacted() {
+        runSensitiveContentTest(
+            sensitiveContentProtectionEnabled = false,
+            contentSensitive = true,
+            expectedColor = Color.RED,
+            threshold = 0.8f,
+        )
+    }
+
+    @ApiTest(
+        apis =
+            [
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setSensitiveContentProtectionEnabled",
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig#isSensitiveContentProtectionEnabled",
+            ]
+    )
+    @Test
+    fun sensitiveContent_withSensitiveContentProtectionEnabled_butNoSensitiveContent_isNotRedacted() {
+        runSensitiveContentTest(
+            sensitiveContentProtectionEnabled = true,
+            contentSensitive = false,
+            expectedColor = Color.RED,
+            threshold = 0.8f,
+        )
+    }
+
+    @ApiTest(
+        apis =
+            [
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setSensitiveContentProtectionEnabled",
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig#isSensitiveContentProtectionEnabled",
+            ]
+    )
+    @Test
+    fun sensitiveContent_withSensitiveContentProtectionDefault_isNotRedacted() {
+        runSensitiveContentTest(
+            sensitiveContentProtectionEnabled = null,
+            contentSensitive = true,
+            expectedColor = Color.RED,
+            threshold = 0.8f,
+        )
+    }
+
+    private fun runSensitiveContentTest(
+        sensitiveContentProtectionEnabled: Boolean?,
+        contentSensitive: Boolean,
+        expectedColor: Int,
+        threshold: Float,
+    ) {
+        val testActivityIntent = Intent(context, Activity::class.java)
+        testActivityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        // We must match the aspect ratio of the default display to prevent letterboxing or
+        // pillarboxing when mirroring. Mismatched aspect ratios cause black bars to flank the
+        // content, dropping the percentage of expected pixels below the verification threshold.
+        val displayContext = context.createDisplayContext(defaultDisplay)
+        val windowMetrics =
+            displayContext.getSystemService(WindowManager::class.java).maximumWindowMetrics
+        val defaultDisplayBounds = windowMetrics.bounds
+        val builder =
+            VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder(
+                    defaultDisplayBounds.width(),
+                    defaultDisplayBounds.height(),
+                )
+                .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+
+        if (sensitiveContentProtectionEnabled != null) {
+            val mirroringConfig =
+                MirroringDisplayConfig.Builder()
+                    .setSensitiveContentProtectionEnabled(sensitiveContentProtectionEnabled)
+                    .build()
+            builder.setMirroringDisplayConfig(mirroringConfig)
+        }
+
+        val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+        val activityScenario: ActivityScenario<Activity> =
+            ActivityScenario.launch(testActivityIntent)
+        activityScenario.use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setShowWhenLocked(true)
+                activity.setTurnScreenOn(true)
+                activity.setTheme(android.R.style.Theme_NoTitleBar_Fullscreen)
+                val windowInsetsController = activity.window.insetsController
+                if (windowInsetsController != null) {
+                    windowInsetsController.hide(
+                        WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
+                    )
+                    windowInsetsController.systemBarsBehavior =
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+                val view = View(activity)
+                view.setBackgroundColor(Color.RED)
+                view.layoutParams =
+                    ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                if (contentSensitive) {
+                    view.contentSensitivity = View.CONTENT_SENSITIVITY_SENSITIVE
+                }
+                activity.setContentView(view)
+            }
+
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
+
+            val uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation()
+            var matchedRatio = 0.0f
+            PollingCheck.waitFor(5000) {
+                val screenshot = uiAutomation.takeScreenshot(virtualDisplay.display.displayId)
+                try {
+                    val swBitmap = screenshot.copy(Bitmap.Config.ARGB_8888, false)
+                    try {
+                        val bounds = Rect(0, 0, swBitmap.width, swBitmap.height)
+                        val pixelChecker = BitmapPixelChecker(expectedColor)
+                        val numMatchingPixels = pixelChecker.getNumMatchingPixels(swBitmap, bounds)
+                        matchedRatio =
+                            numMatchingPixels.toFloat() / (bounds.width() * bounds.height())
+                        Log.i(
+                            "VirtualDeviceMirroringTest",
+                            "matchedRatio for color $expectedColor: $matchedRatio",
+                        )
+                        matchedRatio >= threshold
+                    } finally {
+                        swBitmap.recycle()
+                    }
+                } finally {
+                    screenshot.recycle()
+                }
+            }
+        }
     }
 
     /**
