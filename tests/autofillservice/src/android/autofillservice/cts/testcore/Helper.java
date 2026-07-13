@@ -154,6 +154,25 @@ public final class Helper {
             .repeat(LARGE_STRING_CHAR, LARGE_STRING_SIZE);
 
     /**
+     * Minimum virtual view ID ({@code 0x10000} / {@code 65536}) assigned by WebView to internal
+     * HTML DOM elements ({@code <input>}, {@code <select>}, etc.) exposed to AutofillManager.
+     *
+     * <p>Virtual view IDs (`AutofillId.getAutofillVirtualId()`) fall into two distinct categories
+     * in WebView:
+     *
+     * <ul>
+     *   <li><b>`>= MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT` (`>= 65536`)</b>: Represents an actual
+     *       inner HTML element inside the rendered web page where AutofillManager performs autofill
+     *       operations.
+     *   <li><b>`< MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT` (`< 65536`)</b>: Represents an outer
+     *       structural or container view / accessibility node inside the WebView hierarchy (e.g.,
+     *       container nodes dispatched during accessibility focus synchronization when WebView
+     *       gains focus).
+     * </ul>
+     */
+    public static final int MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT = 65536;
+
+    /**
      * Can be used in cases where the autofill values is required by irrelevant (like adding a
      * value to an authenticated dataset).
      */

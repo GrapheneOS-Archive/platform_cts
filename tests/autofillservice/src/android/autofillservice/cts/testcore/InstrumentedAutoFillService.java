@@ -49,6 +49,7 @@ import android.service.autofill.FillResponse;
 import android.service.autofill.SaveCallback;
 import android.service.autofill.SavedDatasetsInfoCallback;
 import android.util.Log;
+import android.view.autofill.AutofillId;
 import android.view.inputmethod.InlineSuggestionsRequest;
 
 import androidx.annotation.NonNull;
@@ -545,6 +546,37 @@ public class InstrumentedAutoFillService extends AutofillService {
 
         private boolean mReportUnhandledFillRequest = true;
         private boolean mReportUnhandledSaveRequest = true;
+        private boolean mIgnoreAccessibilityFocusChanges = false;
+
+        /**
+         * Sets whether this {@link Replier} should ignore fill requests triggered by outer
+         * container accessibility focus events (`AutofillId.getAutofillVirtualId() <
+         * Helper.MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT`).
+         *
+         * <p>When testing Autofill interaction with WebView, WebView dispatches accessibility focus
+         * events (`TYPE_VIEW_ACCESSIBILITY_FOCUSED`) on outer container nodes whenever view focus
+         * is gained or synchronized. Because AutofillManager intercepts both view focus and
+         * accessibility focus events, these container accessibility events trigger secondary
+         * `onFillRequest` Binder calls from AutofillManager.
+         *
+         * <p>By enabling this option (`true`), tests can focus exclusively on verifying the primary
+         * fill requests triggered for the actual inner HTML DOM elements inside Chrome/WebView
+         * where autofill takes place (`>= Helper.MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT`), while
+         * safely acknowledging and dropping intermediate container accessibility focus requests (`<
+         * Helper.MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT`) once primary responses are consumed.
+         */
+        public void setIgnoreAccessibilityFocusChanges(boolean ignore) {
+            mIgnoreAccessibilityFocusChanges = ignore;
+        }
+
+        /**
+         * Returns whether this {@link Replier} is ignoring fill requests triggered by outer
+         * container accessibility focus events (`AutofillId.getAutofillVirtualId() <
+         * Helper.MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT`).
+         */
+        public boolean isIgnoringAccessibilityFocusChanges() {
+            return mIgnoreAccessibilityFocusChanges;
+        }
 
         private List<FillEventHistory> mFillEventHistory = new ArrayList<>();
 
@@ -620,9 +652,37 @@ public class InstrumentedAutoFillService extends AutofillService {
          * Gets the next fill request, in the order received.
          */
         public FillRequest getNextFillRequest() {
+            return getNextFillRequest(mIgnoreAccessibilityFocusChanges);
+        }
+
+        /**
+         * Gets the next fill request, filtering out container accessibility focus requests if
+         * {@code ignoreAccessibilityFocus} is true.
+         */
+        public FillRequest getNextFillRequest(boolean ignoreAccessibilityFocus) {
             FillRequest request;
             try {
-                request = mFillRequests.poll(FILL_TIMEOUT.ms(), TimeUnit.MILLISECONDS);
+                while (true) {
+                    request = mFillRequests.poll(FILL_TIMEOUT.ms(), TimeUnit.MILLISECONDS);
+                    if (request != null && ignoreAccessibilityFocus) {
+                        AutofillId id = null;
+                        if (request.contexts != null && !request.contexts.isEmpty()) {
+                            id = request.contexts.get(request.contexts.size() - 1).getFocusedId();
+                        }
+                        if (id != null
+                                && id.isVirtual()
+                                && id.getAutofillVirtualId()
+                                        < Helper.MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT) {
+                            Log.d(
+                                    TAG,
+                                    "getNextFillRequest(): ignoring accessibility focus request for"
+                                            + " id "
+                                            + id);
+                            continue;
+                        }
+                    }
+                    break;
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("Interrupted", e);
@@ -821,6 +881,7 @@ public class InstrumentedAutoFillService extends AutofillService {
             mAcceptedPackageName = null;
             mReportUnhandledFillRequest = true;
             mReportUnhandledSaveRequest = true;
+            mIgnoreAccessibilityFocusChanges = false;
             mFillEventHistory = new ArrayList<FillEventHistory>();
         }
 
@@ -829,6 +890,25 @@ public class InstrumentedAutoFillService extends AutofillService {
                 InlineSuggestionsRequest inlineRequest, IntentSender delayFillIntentSender,
                 int requestId) {
             boolean hasLazyResponse = mLazyResponses.size() > 0;
+            boolean ignoredAccessibilityRequest = false;
+            AutofillId focusedId = null;
+            if (contexts != null && !contexts.isEmpty()) {
+                focusedId = contexts.get(contexts.size() - 1).getFocusedId();
+            }
+            if (mIgnoreAccessibilityFocusChanges
+                    && focusedId != null
+                    && focusedId.isVirtual()
+                    && focusedId.getAutofillVirtualId()
+                            < Helper.MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT) {
+                Log.d(
+                        TAG,
+                        "onFillRequest(): replying immediately with null for secondary"
+                                + " accessibility focus id "
+                                + focusedId);
+                ignoredAccessibilityRequest = true;
+                callback.onSuccess(null);
+                return;
+            }
             try {
                 CannedFillResponse response = null;
                 try {
@@ -947,7 +1027,7 @@ public class InstrumentedAutoFillService extends AutofillService {
             } catch (Throwable t) {
                 addException(t);
             } finally {
-                if (!hasLazyResponse) {
+                if (!hasLazyResponse && !ignoredAccessibilityRequest) {
                     Log.v(
                             TAG,
                             "onFillRequest("
