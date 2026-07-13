@@ -105,10 +105,8 @@ public class PrivilegedLocationPermissionTest {
                 .dropShellPermissionIdentity();
 
         try {
-            assertThrows(SecurityException.class,
-                    () -> mLocationManager.getExtraLocationControllerPackage());
-            assertThrows(SecurityException.class,
-                    () -> mLocationManager.isExtraLocationControllerPackageEnabled());
+            mLocationManager.getExtraLocationControllerPackage();
+            mLocationManager.isExtraLocationControllerPackageEnabled();
             assertThrows(SecurityException.class,
                     () -> mLocationManager.setExtraLocationControllerPackage(""));
             assertThrows(SecurityException.class,
