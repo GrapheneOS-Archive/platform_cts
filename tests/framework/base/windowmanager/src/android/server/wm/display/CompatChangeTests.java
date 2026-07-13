@@ -110,6 +110,7 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
+import android.server.wm.DesktopModeTestUtil;
 import android.server.wm.HelperActivities;
 import android.server.wm.MultiDisplayTestBase;
 import android.server.wm.WindowManagerState;
@@ -2019,6 +2020,9 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     @EnableCompatChanges({OVERRIDE_EXCLUDE_CAPTION_INSETS_FROM_APP_BOUNDS})
     public void testAllowExcludeCaptionInsets_propertyUnset_overrideAllowed() {
         assumeTrue("Skipping test: freeform windowing is not supported.", supportsFreeform());
+        assumeTrue(
+                "Desktop mode is not supported",
+                new DesktopModeTestUtil(mContext.getResources()).canEnterDesktopMode());
 
         try (var session =
                 new ActivitySessionCloseable(RESPONSIVE_ACTIVITY, WINDOWING_MODE_FREEFORM)) {
@@ -2037,6 +2041,9 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     @EnableCompatChanges({OVERRIDE_EXCLUDE_CAPTION_INSETS_FROM_APP_BOUNDS})
     public void testAllowExcludeCaptionInsets_propertyFalse_overrideNotAllowed() {
         assumeTrue("Skipping test: freeform windowing is not supported.", supportsFreeform());
+        assumeTrue(
+                "Desktop mode is not supported",
+                new DesktopModeTestUtil(mContext.getResources()).canEnterDesktopMode());
 
         try (var session =
                 new ActivitySessionCloseable(
