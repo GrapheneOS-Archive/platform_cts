@@ -16,6 +16,7 @@
 
 package android.devicepolicy.cts;
 
+import static android.app.admin.flags.Flags.FLAG_ALLOW_REMOVING_LAST_NON_HEADLESS_USER;
 import static android.content.pm.PackageManager.FEATURE_DEVICE_ADMIN;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
@@ -30,6 +31,10 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static org.junit.Assert.assertThrows;
 
 import android.app.admin.DevicePolicyManager;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner;
@@ -61,6 +66,9 @@ public final class WipeDataTest {
     @ClassRule @Rule
     public static final DeviceState sDeviceState = new DeviceState();
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     @Postsubmit(reason = "new test")
     @Test
     @EnsureHasWorkProfile(dpcIsPrimary = true)
@@ -91,6 +99,7 @@ public final class WipeDataTest {
     @RequireHeadlessSystemUserMode(reason = "tests headless user behaviour")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#wipeData")
     @EnsureHasDeviceOwner
+    @RequiresFlagsDisabled(FLAG_ALLOW_REMOVING_LAST_NON_HEADLESS_USER)
     public void wipeData_noAdditionalUsers_throwsException() {
         assertThrows("Should prevent the removal of last full user",
                 IllegalStateException.class,
@@ -121,6 +130,7 @@ public final class WipeDataTest {
     @EnsureHasAdditionalUser
     @RequireRunOnSystemUser(switchedToUser = ANY)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#wipeData")
+    @RequiresFlagsDisabled(FLAG_ALLOW_REMOVING_LAST_NON_HEADLESS_USER)
     public void wipeData_systemUser_throwsIllegalStateException() {
         assertThrows("System user should not be removed",
                 IllegalStateException.class,
@@ -133,9 +143,43 @@ public final class WipeDataTest {
     @EnsureHasNoAdditionalUser
     @RequireRunOnInitialUser
     @RequireHeadlessSystemUserMode(reason = "tests headless user behaviour")
+    @RequiresFlagsDisabled(FLAG_ALLOW_REMOVING_LAST_NON_HEADLESS_USER)
     public void wipeData_headless_lastUser_throwsIllegalStateException() {
         assertThrows("Last full user should not be removed",
                 IllegalStateException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().wipeData(/* flags= */ 0));
+    }
+    @Postsubmit(reason = "new test")
+    @Test
+    @EnsureHasDeviceOwner
+    @EnsureHasAdditionalUser
+    @RequireRunOnSystemUser(switchedToUser = ANY)
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#wipeData")
+    @RequiresFlagsEnabled(FLAG_ALLOW_REMOVING_LAST_NON_HEADLESS_USER)
+    public void wipeData_systemUser_doesNotThrow() {
+        dpc(sDeviceState).devicePolicyManager().wipeData(/* flags= */ 0);
+    }
+
+    @Postsubmit(reason = "new test")
+    @Test
+    @EnsureHasProfileOwner(onUser = INITIAL_USER)
+    @EnsureHasNoAdditionalUser
+    @RequireRunOnInitialUser
+    @RequireHeadlessSystemUserMode(reason = "tests headless user behaviour")
+    @RequiresFlagsEnabled(FLAG_ALLOW_REMOVING_LAST_NON_HEADLESS_USER)
+    public void wipeData_headless_lastUser_doesNotThrow() {
+        dpc(sDeviceState).devicePolicyManager().wipeData(/* flags= */ 0);
+    }
+
+    @Postsubmit(reason = "new test")
+    @Test
+    @EnsureHasNoAdditionalUser
+    @RequireRunOnInitialUser
+    @RequireHeadlessSystemUserMode(reason = "tests headless user behaviour")
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#wipeData")
+    @EnsureHasDeviceOwner
+    @RequiresFlagsEnabled(FLAG_ALLOW_REMOVING_LAST_NON_HEADLESS_USER)
+    public void wipeData_noAdditionalUsers_doesNotThrow() {
+        dpc(sDeviceState).devicePolicyManager().wipeData(/* flags= */ 0);
     }
 }
