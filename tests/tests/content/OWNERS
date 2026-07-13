@@ -16,5 +16,6 @@ per-file ActivityRequireContentUriPermissionFromCallerTest.java = mpgroover@goog
 per-file SaferIntentTest.java = topjohnwu@google.com
 per-file AvailableDocumentIntentsTest.java = file:platform/frameworks/base:/core/java/android/os/storage/OWNERS
 per-file DocumentsUIUsedContentApiTest.java = file:platform/frameworks/base:/core/java/android/os/storage/OWNERS
+per-file MemoryBudgetTest.java = file:platform/frameworks/base:/MEMORY_BUDGET_OWNERS
 
 include platform/frameworks/base:/OWNERS
