@@ -232,13 +232,16 @@ public class VirtualDisplayConfigTest {
     @Test
     @ApiTest(apis = {
             "android.hardware.display.VirtualDisplayConfig#getMirroringDisplayConfig",
-            "android.hardware.display.VirtualDisplayConfig.Builder#setMirroringDisplayConfig"
+            "android.hardware.display.VirtualDisplayConfig.Builder#setMirroringDisplayConfig",
+            "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setSensitiveContentProtectionEnabled",
+            "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig#isSensitiveContentProtectionEnabled"
     })
     @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
     public void getMirroringDisplayConfig_returnsSetConfig() {
         LaunchCookie launchCookie = new LaunchCookie();
         MirroringDisplayConfig mirroringConfig = new MirroringDisplayConfig.Builder()
                 .setTaskToMirror(launchCookie)
+                .setSensitiveContentProtectionEnabled(true)
                 .build();
         VirtualDisplayConfig config =
                 new VirtualDisplayConfig.Builder(NAME, WIDTH, HEIGHT, DENSITY)
@@ -247,18 +250,23 @@ public class VirtualDisplayConfigTest {
                         .build();
         assertThat(config.getMirroringDisplayConfig()).isEqualTo(mirroringConfig);
         assertThat(config.getMirroringDisplayConfig().getTaskToMirror()).isEqualTo(launchCookie);
+        assertThat(config.getMirroringDisplayConfig().isSensitiveContentProtectionEnabled())
+                .isTrue();
     }
 
     @Test
     @ApiTest(apis = {
             "android.hardware.display.VirtualDisplayConfig.Builder#setMirroringDisplayConfig",
-            "android.hardware.display.VirtualDisplayConfig#getMirroringDisplayConfig"
+            "android.hardware.display.VirtualDisplayConfig#getMirroringDisplayConfig",
+            "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setSensitiveContentProtectionEnabled",
+            "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig#isSensitiveContentProtectionEnabled"
     })
     @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
     public void parcelAndUnparcel_withMirroringDisplayConfig() {
         LaunchCookie launchCookie = new LaunchCookie();
         MirroringDisplayConfig mirroringConfig = new MirroringDisplayConfig.Builder()
                 .setTaskToMirror(launchCookie)
+                .setSensitiveContentProtectionEnabled(true)
                 .build();
         VirtualDisplayConfig config =
                 new VirtualDisplayConfig.Builder(NAME, WIDTH, HEIGHT, DENSITY)
@@ -275,5 +283,34 @@ public class VirtualDisplayConfigTest {
         assertThat(recreatedConfig.getMirroringDisplayConfig()).isEqualTo(mirroringConfig);
         assertThat(recreatedConfig.getMirroringDisplayConfig().getTaskToMirror())
                 .isEqualTo(launchCookie);
+        assertThat(
+                recreatedConfig.getMirroringDisplayConfig().isSensitiveContentProtectionEnabled())
+                        .isTrue();
+    }
+
+    @Test
+    @ApiTest(apis = {
+            "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setSensitiveContentProtectionEnabled",
+            "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig#isSensitiveContentProtectionEnabled"
+    })
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
+    public void mirroringDisplayConfig_equals() {
+        LaunchCookie launchCookie = new LaunchCookie();
+        MirroringDisplayConfig config1 = new MirroringDisplayConfig.Builder()
+                .setTaskToMirror(launchCookie)
+                .setSensitiveContentProtectionEnabled(true)
+                .build();
+        MirroringDisplayConfig config2 = new MirroringDisplayConfig.Builder()
+                .setTaskToMirror(launchCookie)
+                .setSensitiveContentProtectionEnabled(true)
+                .build();
+        MirroringDisplayConfig config3 = new MirroringDisplayConfig.Builder()
+                .setTaskToMirror(launchCookie)
+                .setSensitiveContentProtectionEnabled(false)
+                .build();
+
+        assertThat(config1).isEqualTo(config2);
+        assertThat(config1.hashCode()).isEqualTo(config2.hashCode());
+        assertThat(config1).isNotEqualTo(config3);
     }
 }
