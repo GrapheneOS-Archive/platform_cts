@@ -18,7 +18,6 @@ package android.appwidget.cts
 
 import android.app.PendingIntent
 import android.app.PendingIntent.FLAG_IMMUTABLE
-import android.app.UiAutomation
 import android.appwidget.AppWidgetEvent
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
@@ -45,9 +44,7 @@ import android.widget.ListView
 import android.widget.RemoteViews
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.android.compatibility.common.util.DeviceConfigStateHelper
-import com.android.compatibility.common.util.ProtoUtils
 import com.android.compatibility.common.util.SystemUtil
-import com.android.server.job.nano.JobSchedulerServiceDumpProto
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.coroutines.resume
@@ -255,21 +252,14 @@ class WidgetEventsTest : AppWidgetTestCase() {
     @Test
     fun periodicJobIsScheduled() = runBlocking<Unit> {
         // check for initial state with events jobs disabled
-        waitForJobSchedulerState(instrumentation.uiAutomation, "no events job") { state ->
-            state.registeredJobs.toList().none { job ->
-                job.dump.jobInfo.service.className ==
-                    "com.android.server.appwidget.ReportWidgetEventsJob"
-            }
+        waitForJobSchedulerState("no events job") { dump ->
+            !isReportWidgetEventsJobRegistered(dump)
         }
 
         // Set the reports interval, and check that a job is scheduled.
         setWidgetEventsReportInterval(15.minutes.inWholeMilliseconds)
-        waitForJobSchedulerState(instrumentation.uiAutomation, "events job present") { state ->
-            state.registeredJobs.toList().any { job ->
-                job.dump.jobInfo.service.className ==
-                    "com.android.server.appwidget.ReportWidgetEventsJob" &&
-                    job.dump.jobInfo.periodIntervalMs == 15.minutes.inWholeMilliseconds
-            }
+        waitForJobSchedulerState("events job present") { dump ->
+            isReportWidgetEventsJobRegistered(dump, "+15m0s0ms")
         }
 
         val hostView = bindWidgetWithRemoteViews(
@@ -455,18 +445,14 @@ private fun widgetEventsForId(
     }
 
 private suspend fun waitForJobSchedulerState(
-    uiAutomation: UiAutomation,
     debugTag: String,
     timeout: Duration = 10.seconds,
-    predicate: (JobSchedulerServiceDumpProto) -> Boolean,
+    predicate: (String) -> Boolean,
 ) {
     val result = withTimeoutOrNull(timeout) {
         do {
-            val dump = ProtoUtils.getProto(
-                uiAutomation,
-                JobSchedulerServiceDumpProto::class.java,
-                "dumpsys jobscheduler --proto",
-            )
+            // Restrict the dump to core package to avoid irrelevant lines.
+            val dump = SystemUtil.runShellCommand("dumpsys jobscheduler android")
             if (predicate(dump)) break
             delay(250.milliseconds)
         } while (true)
@@ -475,6 +461,36 @@ private suspend fun waitForJobSchedulerState(
     assertWithMessage(
         "Timed out while waiting for job scheduler to have expected state: $debugTag"
     ).that(result).isNotNull()
+}
+
+private fun isReportWidgetEventsJobRegistered(
+    dump: String,
+    expectedPeriodicInterval: String? = null,
+): Boolean {
+    val registeredJobsLines =
+        dump.lineSequence()
+            .dropWhile { !it.trim().startsWith("Registered ") || !it.endsWith(" jobs:") }
+            .drop(1)
+            .takeWhile { it.startsWith(" ") || it.isEmpty() }
+
+    var isTargetJob = false
+    for (line in registeredJobsLines) {
+        val trimmed = line.trimStart()
+        if (trimmed.startsWith("JOB ")) {
+            if (isTargetJob && expectedPeriodicInterval == null) {
+                return true
+            }
+            isTargetJob =
+                trimmed.contains("android/com.android.server.appwidget.ReportWidgetEventsJob")
+        } else if (
+            isTargetJob &&
+                expectedPeriodicInterval != null &&
+                trimmed.startsWith("PERIODIC: interval=$expectedPeriodicInterval")
+        ) {
+            return true
+        }
+    }
+    return isTargetJob && expectedPeriodicInterval == null
 }
 
 /** Waits for the View to have a child with the expected ID */
