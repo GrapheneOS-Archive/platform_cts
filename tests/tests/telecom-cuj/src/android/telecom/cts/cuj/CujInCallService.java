@@ -23,6 +23,7 @@ import android.telecom.Call;
 import android.telecom.InCallService;
 import android.util.Log;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,24 +34,41 @@ import java.util.concurrent.TimeUnit;
 public class CujInCallService extends InCallService {
 
     public static class CujCallCallback extends Call.Callback {
+        private final Object mLock = new Object();
         private String mExpectedEvent = null;
         private CountDownLatch mExpectedEventLatch = new CountDownLatch(1);
+        private final List<String> mReceivedEvents = new ArrayList<>();
 
         @Override
         public void onConnectionEvent(Call call, String event, Bundle extras) {
-            if (Objects.equals(event, mExpectedEvent)) {
-                mExpectedEventLatch.countDown();
+            synchronized (mLock) {
+                mReceivedEvents.add(event);
+                if (Objects.equals(event, mExpectedEvent)) {
+                    mExpectedEventLatch.countDown();
+                }
             }
         }
 
         public void setExpectedEvent(String expectedEvent) {
-            mExpectedEvent = expectedEvent;
-            mExpectedEventLatch = new CountDownLatch(1);
+            synchronized (mLock) {
+                mExpectedEvent = expectedEvent;
+                mExpectedEventLatch = new CountDownLatch(1);
+                if (mReceivedEvents.contains(expectedEvent)) {
+                    mExpectedEventLatch.countDown();
+                }
+            }
         }
 
         public boolean waitOnExpectedEvent(long timeout) {
+            CountDownLatch latch;
+            synchronized (mLock) {
+                if (mExpectedEvent != null && mReceivedEvents.contains(mExpectedEvent)) {
+                    return true;
+                }
+                latch = mExpectedEventLatch;
+            }
             try {
-                return mExpectedEventLatch.await(timeout, TimeUnit.SECONDS);
+                return latch.await(timeout, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 return false;
             }
@@ -78,6 +96,7 @@ public class CujInCallService extends InCallService {
         sLastCall = null;
         sLastCallExtrasAtStart = null;
         sCallIdToCall.clear();
+        sCallIdToCallback.clear();
         return super.onUnbind(intent);
     }
 
@@ -100,6 +119,7 @@ public class CujInCallService extends InCallService {
     public void onCallRemoved(Call call) {
         Log.i(TAG, String.format("onCallRemoved: call=[%s]", call));
         sCallIdToCall.remove(call.getDetails().getId());
+        sCallIdToCallback.remove(call.getDetails().getId());
     }
 
     public static boolean isServiceBound() {
