@@ -35,12 +35,8 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.compatibility.common.util.BatteryUtils;
 import com.android.compatibility.common.util.BeforeAfterRule;
 import com.android.compatibility.common.util.OnFailureRule;
-import com.android.compatibility.common.util.ProtoUtils;
 import com.android.compatibility.common.util.UserSettings;
 import com.android.compatibility.common.util.UserSettings.Namespace;
-import com.android.server.job.nano.JobSchedulerServiceDumpProto;
-import com.android.server.job.nano.StateControllerProto;
-
 import org.junit.Rule;
 import org.junit.rules.RuleChain;
 import org.junit.runner.Description;
@@ -121,19 +117,8 @@ public class BatterySavingTestBase {
      * Wait until {@code dumpsys jobscheduler} shows the expected "Force all apps standby" state.
      */
     public void waitUntilJobForceAppStandby(boolean expected) throws Exception {
-        waitUntil("Force all apps standby still " + !expected + " (job)", () -> {
-            JobSchedulerServiceDumpProto proto = ProtoUtils.getProto(
-                    InstrumentationRegistry.getInstrumentation().getUiAutomation(),
-                    JobSchedulerServiceDumpProto.class,
-                    ProtoUtils.DUMPSYS_JOB_SCHEDULER);
-            for (StateControllerProto controllerProto : proto.controllers) {
-                if (controllerProto.hasBackground()) {
-                    return controllerProto.getBackground().appStateTracker.forceAllAppsStandby
-                            == expected;
-                }
-            }
-            return false;
-        });
+        waitUntil("Force all apps standby still " + !expected + " (job)", () ->
+                runShellCommand("dumpsys jobscheduler").contains("Force all apps standby: " + expected));
     }
 
     /** Wait until {@code dumpsys activity} shows the expected "mForceBackgroundCheck" state. */
