@@ -53,6 +53,7 @@ class AgentTaskEventTest {
     private val icon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
     private val background: Icon = Icon
         .createWithResource(context, android.R.drawable.ic_menu_gallery)
+    private val contentDescription: CharSequence = "test content description"
 
     @Before
     fun setUp() {
@@ -67,15 +68,15 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
-        "android.agenticon.AgentTaskEvent.Builder#Builder",
-        "android.agenticon.AgentTaskEvent.Builder#build",
-        "android.agenticon.AgentTaskEvent#getText",
-        "android.agenticon.AgentTaskEvent#getClickAction",
-        "android.agenticon.AgentTaskEvent#getIcon",
-        "android.agenticon.AgentTaskEvent#getTextBackground"
-    ]
+            "android.agenticon.AgentTaskEvent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.Builder#build",
+            "android.agenticon.AgentTaskEvent#getText",
+            "android.agenticon.AgentTaskEvent#getClickAction",
+            "android.agenticon.AgentTaskEvent#getIcon",
+            "android.agenticon.AgentTaskEvent#getTextBackground"
+        ]
     )
-    fun testBuilder_validArgs_succeeds() {
+    fun testBuilder_validArgs_succeeds_deprecated() {
         val event = AgentTaskEvent.Builder(text)
             .build()
 
@@ -89,10 +90,136 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
+        "android.agenticon.AgentTaskEvent.Builder#Builder",
+        "android.agenticon.AgentTaskEvent.Builder#build",
+        "android.agenticon.AgentTaskEvent#getText",
+        "android.agenticon.AgentTaskEvent#getClickAction",
+        "android.agenticon.AgentTaskEvent#getLeadingIcons",
+        "android.agenticon.AgentTaskEvent#getTrailingIcons",
+        "android.agenticon.AgentTaskEvent#getBackground",
+        "android.agenticon.AgentTaskEvent#getContentDescription"
+    ]
+    )
+    fun testBuilder_text_validArgs_succeeds() {
+        val event = AgentTaskEvent.Builder(text)
+            .build()
+
+        assertThat(event).isNotNull()
+        assertThat(event.text).isEqualTo(text)
+        assertThat(event.background).isNull()
+        assertThat(event.clickAction).isNull()
+        assertThat(event.leadingIcons).isEmpty()
+        assertThat(event.trailingIcons).isEmpty()
+        assertThat(event.contentDescription).isNull()
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.Builder#build",
+            "android.agenticon.AgentTaskEvent#getText",
+            "android.agenticon.AgentTaskEvent#getClickAction",
+            "android.agenticon.AgentTaskEvent#getLeadingIcons",
+            "android.agenticon.AgentTaskEvent#getTrailingIcons",
+            "android.agenticon.AgentTaskEvent#getBackground",
+            "android.agenticon.AgentTaskEvent#getContentDescription"
+        ]
+    )
+    fun testBuilder_leadingIcons_validArgs_succeeds() {
+        val event = AgentTaskEvent.Builder(
+            /*leadingIcons =*/
+            listOf(icon),
+            /*trailingIcons =*/
+            emptyList(),
+        ).build()
+
+        assertThat(event).isNotNull()
+        assertThat(event.text).isNull()
+        assertThat(event.clickAction).isNull()
+        assertThat(event.background).isNull()
+        assertThat(event.leadingIcons).containsExactly(icon)
+        assertThat(event.trailingIcons).isEmpty()
+        assertThat(event.contentDescription).isNull()
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.Builder#build",
+            "android.agenticon.AgentTaskEvent#getText",
+            "android.agenticon.AgentTaskEvent#getClickAction",
+            "android.agenticon.AgentTaskEvent#getLeadingIcons",
+            "android.agenticon.AgentTaskEvent#getTrailingIcons",
+            "android.agenticon.AgentTaskEvent#getBackground",
+            "android.agenticon.AgentTaskEvent#getContentDescription"
+        ]
+    )
+    fun testBuilder_trailingIcons_validArgs_succeeds() {
+        val event = AgentTaskEvent.Builder(
+            /*leadingIcons =*/
+            emptyList(),
+            /*trailingIcons =*/
+            listOf(icon),
+        ).build()
+
+        assertThat(event).isNotNull()
+        assertThat(event.text).isNull()
+        assertThat(event.clickAction).isNull()
+        assertThat(event.background).isNull()
+        assertThat(event.leadingIcons).isEmpty()
+        assertThat(event.trailingIcons).containsExactly(icon)
+        assertThat(event.contentDescription).isNull()
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent#getMaxAllowedLeadingIcons"
+        ]
+    )
+    fun testMaxLeadingIcons_atLeastOne() {
+        assertThat(AgentTaskEvent.getMaxAllowedLeadingIcons()).isAtLeast(1)
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent#getMaxAllowedLeadingIcons"
+        ]
+    )
+    fun testMaxLeadingIcons_correctValue() {
+        assertThat(AgentTaskEvent.getMaxAllowedLeadingIcons()).isEqualTo(1)
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent#getMaxAllowedTrailingIcons"
+        ]
+    )
+    fun testMaxTrailingIcons_atLeastOne() {
+        assertThat(AgentTaskEvent.getMaxAllowedTrailingIcons()).isAtLeast(1)
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent#getMaxAllowedTrailingIcons"
+        ]
+    )
+    fun testMaxTrailingIcons_correctValue() {
+        assertThat(AgentTaskEvent.getMaxAllowedTrailingIcons()).isAtLeast(3)
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
         "android.agenticon.AgentTaskEvent.Builder#Builder"
     ]
     )
-    fun testBuilder_nullRequiredArgs_throwsNPE() {
+    fun testBuilder_nullText_throwsNPE() {
         assertThrows(NullPointerException::class.java) {
             AgentTaskEvent.Builder(nullValue<CharSequence>())
         }
@@ -101,12 +228,94 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
-        "android.agenticon.AgentTaskEvent.Builder#setIcon",
-        "android.agenticon.AgentTaskEvent.Builder#setTextBackground",
-        "android.agenticon.AgentTaskEvent.Builder#setClickAction"
-    ]
+            "android.agenticon.AgentTaskEvent.Builder#Builder"
+        ]
     )
-    fun testBuilder_setters_work() {
+    fun testBuilder_emptyText_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException::class.java) {
+            AgentTaskEvent.Builder("")
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#Builder"
+        ]
+    )
+    fun testBuilder_nullIconLeadingIconsList_throwsNPE() {
+        assertThrows(NullPointerException::class.java) {
+            AgentTaskEvent.Builder(
+                /*leadingIcons=*/
+                nullValue(),
+                /*trailingIcons=*/
+                listOf(icon),
+            )
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#Builder"
+        ]
+    )
+    fun testBuilder_nullIconTrailingIconsList_throwsNPE() {
+        assertThrows(NullPointerException::class.java) {
+            AgentTaskEvent.Builder(
+                /*leadingIcons=*/
+                listOf(icon),
+                /*trailingIcons=*/
+                nullValue(),
+            )
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#Builder"
+        ]
+    )
+    fun testBuilder_emptyIconLists_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException::class.java) {
+            AgentTaskEvent.Builder(emptyList(), emptyList())
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#Builder"
+        ]
+    )
+    fun testBuilder_leadingIconListWithNull_throwsNPE() {
+        assertThrows(NullPointerException::class.java) {
+            AgentTaskEvent.Builder(listOf(null), listOf(icon))
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#Builder"
+        ]
+    )
+    fun testBuilder_trailingIconListWithNull_throwsNPE() {
+        assertThrows(NullPointerException::class.java) {
+            AgentTaskEvent.Builder(listOf(icon), listOf(null))
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#setIcon",
+            "android.agenticon.AgentTaskEvent.Builder#setTextBackground",
+            "android.agenticon.AgentTaskEvent.Builder#setClickAction"
+        ]
+    )
+    fun testBuilder_setters_work_deprecated() {
         val event = AgentTaskEvent.Builder(text)
             .setClickAction(activityPendingIntent)
             .setIcon(icon)
@@ -122,12 +331,55 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
-        "android.agenticon.AgentTaskEvent.Builder#setIcon",
-        "android.agenticon.AgentTaskEvent.Builder#setTextBackground",
-        "android.agenticon.AgentTaskEvent.Builder#setClickAction"
+        "android.agenticon.AgentTaskEvent.Builder#setBackground",
+        "android.agenticon.AgentTaskEvent.Builder#setClickAction",
+        "android.agenticon.AgentTaskEvent.Builder#setLeadingIcons",
+        "android.agenticon.AgentTaskEvent.Builder#setTrailingIcons",
+        "android.agenticon.AgentTaskEvent.Builder#setContentDescription"
     ]
     )
-    fun testBuilder_settersNull_work() {
+    fun testBuilder_setters_work() {
+        val leadingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
+        val trailingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
+        val event = AgentTaskEvent.Builder(text)
+            .setClickAction(activityPendingIntent)
+            .setLeadingIcons(listOf(leadingIcon))
+            .setTrailingIcons(listOf(trailingIcon))
+            .setBackground(background)
+            .setContentDescription(contentDescription)
+            .build()
+
+        assertThat(event.text).isEqualTo(text)
+        assertThat(event.clickAction).isEqualTo(activityPendingIntent)
+        assertThat(event.leadingIcons).containsExactly(leadingIcon)
+        assertThat(event.trailingIcons).containsExactly(trailingIcon)
+        assertThat(event.background).isEqualTo(background)
+        assertThat(event.contentDescription).isEqualTo(contentDescription)
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#setText"
+        ]
+    )
+    fun testBuilder_setText_work() {
+        val event = AgentTaskEvent.Builder(listOf(icon), emptyList())
+            .setText(text)
+            .build()
+
+        assertThat(event.text).isEqualTo(text)
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#setIcon",
+            "android.agenticon.AgentTaskEvent.Builder#setTextBackground",
+            "android.agenticon.AgentTaskEvent.Builder#setClickAction"
+        ]
+    )
+    fun testBuilder_settersNull_work_deprecated() {
         val event = AgentTaskEvent.Builder(text)
             .setClickAction(activityPendingIntent)
             .setIcon(icon)
@@ -145,10 +397,43 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
-        "android.agenticon.AgentTaskEvent.Builder#Builder"
+        "android.agenticon.AgentTaskEvent.Builder#setLeadingIcons",
+        "android.agenticon.AgentTaskEvent.Builder#setTrailingIcons",
+        "android.agenticon.AgentTaskEvent.Builder#setBackground",
+        "android.agenticon.AgentTaskEvent.Builder#setClickAction",
+        "android.agenticon.AgentTaskEvent.Builder#setContentDescription"
     ]
     )
-    fun testBuilder_copyConstructor_works() {
+    fun testBuilder_settersNullOrEmpty_work() {
+        val leadingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
+        val trailingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
+        val event = AgentTaskEvent.Builder(text)
+            .setClickAction(activityPendingIntent)
+            .setLeadingIcons(listOf(leadingIcon))
+            .setTrailingIcons(listOf(trailingIcon))
+            .setBackground(background)
+            .setContentDescription(contentDescription)
+            .setLeadingIcons(emptyList())
+            .setTrailingIcons(emptyList())
+            .setBackground(null)
+            .setClickAction(null)
+            .setContentDescription(null)
+            .build()
+
+        assertThat(event.leadingIcons).isEmpty()
+        assertThat(event.trailingIcons).isEmpty()
+        assertThat(event.background).isNull()
+        assertThat(event.clickAction).isNull()
+        assertThat(event.contentDescription).isNull()
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#Builder"
+        ]
+    )
+    fun testBuilder_copyConstructor_works_deprecated() {
         val originalBuilder = AgentTaskEvent.Builder(text)
             .setClickAction(activityPendingIntent)
             .setIcon(icon)
@@ -166,12 +451,39 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
-        "android.agenticon.AgentTaskEvent#writeToParcel",
-        "android.agenticon.AgentTaskEvent#describeContents",
-        "android.agenticon.AgentTaskEvent#CREATOR"
+        "android.agenticon.AgentTaskEvent.Builder#Builder"
     ]
     )
-    fun testParcelable_works() {
+    fun testBuilder_copyConstructor_works() {
+        val leadingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
+        val trailingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
+        val originalBuilder = AgentTaskEvent.Builder(text)
+            .setClickAction(activityPendingIntent)
+            .setLeadingIcons(listOf(leadingIcon))
+            .setTrailingIcons(listOf(trailingIcon))
+            .setBackground(background)
+            .setContentDescription(contentDescription)
+
+        val copiedBuilder = AgentTaskEvent.Builder(originalBuilder)
+        val event = copiedBuilder.build()
+
+        assertThat(event.text).isEqualTo(text)
+        assertThat(event.clickAction).isEqualTo(activityPendingIntent)
+        assertThat(event.leadingIcons).containsExactly(leadingIcon)
+        assertThat(event.trailingIcons).containsExactly(trailingIcon)
+        assertThat(event.background).isEqualTo(background)
+        assertThat(event.contentDescription).isEqualTo(contentDescription)
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent#writeToParcel",
+            "android.agenticon.AgentTaskEvent#describeContents",
+            "android.agenticon.AgentTaskEvent#CREATOR"
+        ]
+    )
+    fun testParcelable_works_deprecated() {
         val event = AgentTaskEvent.Builder(text)
             .setClickAction(activityPendingIntent)
             .setIcon(icon)
@@ -195,13 +507,124 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
-        "android.agenticon.AgentTaskEvent.Builder#setClickAction"
+        "android.agenticon.AgentTaskEvent#writeToParcel",
+        "android.agenticon.AgentTaskEvent#describeContents",
+        "android.agenticon.AgentTaskEvent#CREATOR"
     ]
     )
+    fun testParcelable_works() {
+        val leadingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
+        val trailingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
+        val event = AgentTaskEvent.Builder(text)
+            .setClickAction(activityPendingIntent)
+            .setLeadingIcons(listOf(leadingIcon))
+            .setTrailingIcons(listOf(trailingIcon))
+            .setBackground(background)
+            .setContentDescription(contentDescription)
+            .build()
+
+        val parcel = Parcel.obtain()
+        event.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+
+        val createdEvent = AgentTaskEvent.CREATOR.createFromParcel(parcel)
+        parcel.recycle()
+
+        assertThat(createdEvent).isNotNull()
+        assertThat(createdEvent.text.toString()).isEqualTo(event.text.toString())
+        assertThat(createdEvent.clickAction).isEqualTo(event.clickAction)
+        assertThat(createdEvent.background!!.resId).isEqualTo(event.background!!.resId)
+
+        assertThat(createdEvent.leadingIcons.size).isEqualTo(event.leadingIcons.size)
+        createdEvent.leadingIcons
+            .zip(event.leadingIcons)
+            .forEach { (createdIcon, originalIcon) ->
+                assertThat(createdIcon.resId).isEqualTo(originalIcon.resId)
+            }
+
+        createdEvent.trailingIcons
+            .zip(event.trailingIcons)
+            .forEach { (createdIcon, originalIcon) ->
+                assertThat(createdIcon.resId).isEqualTo(originalIcon.resId)
+            }
+
+        assertThat(createdEvent.contentDescription).isEqualTo(event.contentDescription)
+    }
+
+    @Test
+    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Builder#setClickAction"])
     fun testBuilder_setClickAction_invalidBroadcast_throwsException() {
         val builder = AgentTaskEvent.Builder(text)
         assertThrows(IllegalArgumentException::class.java) {
             builder.setClickAction(broadcastPendingIntent)
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Builder#build"])
+    fun testBuilder_noTextOrIcon_throwsException() {
+        val builder = AgentTaskEvent.Builder(text).setText(null)
+        assertThrows(IllegalStateException::class.java) {
+            builder.build()
+        }
+
+        builder.setText("")
+        assertThrows(IllegalStateException::class.java) {
+            builder.build()
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Builder#Builder"])
+    fun testBuilder_tooManyLeadingIcons_throwsException() {
+        val leadingIcons = buildList {
+            repeat(AgentTaskEvent.getMaxAllowedLeadingIcons() + 1) {
+                add(Icon.createWithResource(context, android.R.drawable.ic_menu_help))
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AgentTaskEvent.Builder(leadingIcons, emptyList())
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Builder#setLeadingIcons"])
+    fun testSetLeadingIcons_tooManyLeadingIcons_throwsException() {
+        val leadingIcons = buildList {
+            repeat(AgentTaskEvent.getMaxAllowedLeadingIcons() + 1) {
+                add(Icon.createWithResource(context, android.R.drawable.ic_menu_help))
+            }
+        }
+        val builder = AgentTaskEvent.Builder("test")
+        assertThrows(IllegalArgumentException::class.java) {
+            builder.setLeadingIcons(leadingIcons)
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Builder#Builder"])
+    fun testBuilder_tooManyTrailingIcons_throwsException() {
+        val trailingIcons = buildList {
+            repeat(AgentTaskEvent.getMaxAllowedTrailingIcons() + 1) {
+                add(Icon.createWithResource(context, android.R.drawable.ic_menu_help))
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AgentTaskEvent.Builder(emptyList(), trailingIcons)
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Builder#Builder"])
+    fun testSetTrailingIcons_tooManyTrailingIcons_throwsException() {
+        val trailingIcons = buildList {
+            repeat(AgentTaskEvent.getMaxAllowedTrailingIcons() + 1) {
+                add(Icon.createWithResource(context, android.R.drawable.ic_menu_help))
+            }
+        }
+        val builder = AgentTaskEvent.Builder("test")
+        assertThrows(IllegalArgumentException::class.java) {
+            builder.setTrailingIcons(trailingIcons)
         }
     }
 
