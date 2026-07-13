@@ -99,6 +99,14 @@ class AppFunctionMetadataTestHelper {
                             .setPropertyBoolean("restrictCallersWithExecuteAppFunctions", true)
                             .setPropertyString("serviceName", TEST_SERVICE_NAME)
                             .setPropertyString("scope", "global")
+                            .apply {
+                                if (
+                                    android.app.appfunctions.flags.Flags
+                                        .enableRestrictingFunctionCallers()
+                                ) {
+                                    setPropertyString("accessLevel", "androidTrusted")
+                                }
+                            }
                             .build(),
                         AppFunctionPackageMetadata.create(PACKAGE_NAME, listOf()),
                     )
@@ -128,6 +136,14 @@ class AppFunctionMetadataTestHelper {
                             .setPropertyBoolean("restrictCallersWithExecuteAppFunctions", true)
                             .setPropertyString("serviceName", TEST_SERVICE_NAME)
                             .setPropertyString("scope", "global")
+                            .apply {
+                                if (
+                                    android.app.appfunctions.flags.Flags
+                                        .enableRestrictingFunctionCallers()
+                                ) {
+                                    setPropertyString("accessLevel", "androidTrusted")
+                                }
+                            }
                             .build(),
                         AppFunctionPackageMetadata.create(PACKAGE_NAME, listOf()),
                     )
@@ -288,6 +304,14 @@ class AppFunctionMetadataTestHelper {
                             )
                             .setPropertyString("serviceName", TEST_SERVICE_NAME)
                             .setPropertyString("scope", "global")
+                            .apply {
+                                if (
+                                    android.app.appfunctions.flags.Flags
+                                        .enableRestrictingFunctionCallers()
+                                ) {
+                                    setPropertyString("accessLevel", "androidTrusted")
+                                }
+                            }
                             .build(),
                         PackageMetadata.DYNAMIC_SCHEMA_PACKAGE_METADATA,
                     )
@@ -312,6 +336,14 @@ class AppFunctionMetadataTestHelper {
                             .setPropertyLong("packageNameHash", PACKAGE_NAME.hashCode().toLong())
                             .setPropertyString("serviceName", TEST_SERVICE_NAME)
                             .setPropertyString("scope", "global")
+                            .apply {
+                                if (
+                                    android.app.appfunctions.flags.Flags
+                                        .enableRestrictingFunctionCallers()
+                                ) {
+                                    setPropertyString("accessLevel", "androidTrusted")
+                                }
+                            }
                             .build(),
                         PackageMetadata.DYNAMIC_SCHEMA_PACKAGE_METADATA,
                     )
@@ -336,6 +368,14 @@ class AppFunctionMetadataTestHelper {
                             .setPropertyLong(PROPERTY_SCHEMA_VERSION, 7L)
                             .setPropertyString("serviceName", TEST_SERVICE_NAME)
                             .setPropertyString("scope", "global")
+                            .apply {
+                                if (
+                                    android.app.appfunctions.flags.Flags
+                                        .enableRestrictingFunctionCallers()
+                                ) {
+                                    setPropertyString("accessLevel", "androidTrusted")
+                                }
+                            }
                             .build(),
                         PackageMetadata.DYNAMIC_SCHEMA_PACKAGE_METADATA,
                     )
@@ -429,6 +469,14 @@ class AppFunctionMetadataTestHelper {
                             .setPropertyBoolean("restrictCallersWithExecuteAppFunctions", true)
                             .setPropertyString("serviceName", TEST_SERVICE_NAME)
                             .setPropertyString("scope", "global")
+                            .apply {
+                                if (
+                                    android.app.appfunctions.flags.Flags
+                                        .enableRestrictingFunctionCallers()
+                                ) {
+                                    setPropertyString("accessLevel", "androidTrusted")
+                                }
+                            }
                             .build(),
                         PackageMetadata.PACKAGE_METADATA,
                     )
@@ -537,6 +585,14 @@ class AppFunctionMetadataTestHelper {
                                 )
                                 .setPropertyString("functionId", "add")
                                 .setPropertyString("scope", "global")
+                                .apply {
+                                    if (
+                                        android.app.appfunctions.flags.Flags
+                                            .enableRestrictingFunctionCallers()
+                                    ) {
+                                        setPropertyString("accessLevel", "androidTrusted")
+                                    }
+                                }
                                 .setPropertyString("serviceName", TEST_SERVICE_NAME)
                                 .build(),
                             PACKAGE_METADATA,
@@ -577,6 +633,14 @@ class AppFunctionMetadataTestHelper {
                                     true,
                                 )
                                 .setPropertyString("scope", "global")
+                                .apply {
+                                    if (
+                                        android.app.appfunctions.flags.Flags
+                                            .enableRestrictingFunctionCallers()
+                                    ) {
+                                        setPropertyString("accessLevel", "androidTrusted")
+                                    }
+                                }
                                 .setPropertyString("serviceName", TEST_SERVICE_NAME)
                                 .build(),
                             PACKAGE_METADATA,

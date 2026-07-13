@@ -46,7 +46,6 @@ import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 @RequiresFlagsEnabled({
-    com.android.server.am.Flags.FLAG_ENABLE_ACTIVITY_MANAGER_STRUCTURED_SERVICE,
     android.os.Flags.FLAG_NATIVE_FRAMEWORK_PROTOTYPE
 })
 public class NativeServiceGTestRunner {

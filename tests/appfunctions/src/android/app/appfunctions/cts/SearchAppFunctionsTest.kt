@@ -21,7 +21,6 @@ import android.app.appfunctions.AppFunctionMetadata
 import android.app.appfunctions.AppFunctionName
 import android.app.appfunctions.AppFunctionSchemaMetadata
 import android.app.appfunctions.AppFunctionSearchSpec
-import android.app.appfunctions.flags.Flags
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.LegacySchemaHelperApp
@@ -37,14 +36,12 @@ import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackage
 import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackageAsUser
 import android.app.appfunctions.testutils.CtsTestUtil.retryAssert
 import android.app.appfunctions.testutils.CtsTestUtil.runWithShellPermission
+import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.flagging.AconfigPackage
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrimaryUser
@@ -70,13 +67,10 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import android.app.appfunctions.testutils.SetTemporaryCallerRule
 
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
 @RunWith(BedsteadJUnit4::class)
 class SearchAppFunctionsTest {
     @get:Rule val setTemporaryCallerRule = SetTemporaryCallerRule()
-    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -813,7 +807,8 @@ class SearchAppFunctionsTest {
                         MultiServicesHelperApp.Service2.TEST_SERVICE_NAME,
                     ),
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    /* flags= */ 0,
+                    /* flags= */
+                    0,
                 )
 
             retryAssert {

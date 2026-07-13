@@ -34,5 +34,6 @@
         <option name="class" value="com.android.cts.profiling.utils.SocFrequencyDataTest" />
         <option name="class" value="com.android.cts.profiling.utils.TraceParserTest" />
         <option name="class" value="com.android.cts.profiling.utils.TraceValidatorTest" />
+        <option name="class" value="com.android.cts.profiling.utils.WorkItemDataTest" />
     </test>
 </configuration>

@@ -320,6 +320,15 @@ public final class AutoFillServiceTestCase {
 
         private final AutofillLoggingTestRule mLoggingRule = new AutofillLoggingTestRule(TAG);
 
+        protected final TestRule mClearAutofillCacheRule =
+                (base, description) -> new Statement() {
+                    @Override
+                    public void evaluate() throws Throwable {
+                        Helper.clearAutofillManagerCache(sContext);
+                        base.evaluate();
+                    }
+                };
+
         protected final SafeCleanerRule mSafeCleanerRule = new SafeCleanerRule()
                 .setDumper(mLoggingRule)
                 .run(() -> sReplier.assertNoUnhandledFillRequests())
@@ -448,6 +457,10 @@ public final class AutoFillServiceTestCase {
                 // Include invisible view group in assist structure should be on by default
                 .around(new DeviceConfigStateChangerRule(sContext, DeviceConfig.NAMESPACE_AUTOFILL,
                         "include_invisible_view_group_in_assist_structure", Boolean.toString(true)))
+
+                //
+                // Clear AutofillManager cache before test
+                .around(mClearAutofillCacheRule)
 
                 //
                 // Finally, let subclasses add their own rules (like ActivityTestRule)

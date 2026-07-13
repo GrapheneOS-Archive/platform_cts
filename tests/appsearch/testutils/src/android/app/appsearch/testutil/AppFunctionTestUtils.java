@@ -22,6 +22,7 @@ import static android.app.appsearch.testutil.AppsIndexerTestUtils.installPackage
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.retryAssert;
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.searchMobileApplicationWithId;
 import static android.app.appsearch.testutil.FrameworkFlagUtils.isFlagEnabled;
+import static android.app.appfunctions.flags.Flags.FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -56,6 +57,8 @@ public final class AppFunctionTestUtils {
             TEST_APP_ROOT_FOLDER + "CtsAppSearchIndexerTestAppBV1.apk";
     public static final String TEST_APP_A_DYNAMIC_SCHEMA_PATH =
             TEST_APP_ROOT_FOLDER + "CtsAppSearchIndexerTestAppADynamicSchema.apk";
+    public static final String TEST_APP_A_REQUIRED_ACCESS_LEVEL_PATH =
+            TEST_APP_ROOT_FOLDER + "CtsAppSearchIndexerTestAppARequiredAccessLevel.apk";
     public static final String TEST_APP_A_DYNAMIC_SCHEMA_PATH_APP_LEVEL =
             TEST_APP_ROOT_FOLDER + "CtsAppSearchIndexerTestAppADynamicSchemaAppLevel.apk";
     public static final String TEST_APP_A_DYNAMIC_SCHEMA_PATH_APP_LEVEL_FUNCTIONS_ONLY =
@@ -117,6 +120,14 @@ public final class AppFunctionTestUtils {
                             TEST_APP_FUNCTIONS_SERVICE,
                             "global",
                             /* addAppLevelProperties= */ true);
+
+    public static final GenericDocument APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_SYSTEM_ACCESS =
+            buildAppFunctionDocument(
+                    TEST_APP_A_PKG,
+                    "print2",
+                    TEST_APP_FUNCTIONS_SERVICE,
+                    "global",
+                    "system");
 
     /**
      * Print app function generic document as defined in the app_appfunctions_v2.xml of dynamic
@@ -321,6 +332,9 @@ public final class AppFunctionTestUtils {
                         .setPropertyString(
                                 "mobileApplicationQualifiedId",
                                 "android$apps-db/apps#" + TEST_APP_A_PKG);
+        if (isFlagEnabled(FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS)) {
+            builder.setPropertyString("accessLevel", "androidTrusted");
+        }
         if (addAppLevelProperties) {
             builder.setPropertyString(
                     "serviceName", "com.android.cts.appsearch.indexertestapp.a.AppFunctionService");
@@ -354,6 +368,9 @@ public final class AppFunctionTestUtils {
                         .setPropertyString(
                                 "mobileApplicationQualifiedId",
                                 "android$apps-db/apps#" + TEST_APP_B_PKG);
+        if (isFlagEnabled(FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS)) {
+            builder.setPropertyString("accessLevel", "androidTrusted");
+        }
 
         if (addAppLevelProperties) {
             builder.setPropertyString("serviceName", TEST_APP_FUNCTIONS_SERVICE);
@@ -460,11 +477,39 @@ public final class AppFunctionTestUtils {
     }
 
     private static GenericDocument buildAppFunctionDocument(
+            String packageName, String functionSuffix, String serviceName, String scope, String accessLevel) {
+        return buildAppFunctionDocument(
+                packageName,
+                functionSuffix,
+                serviceName,
+                scope,
+                isFlagEnabled(
+                        android.app.appfunctions.flags.Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS),
+                accessLevel);
+    }
+
+    private static GenericDocument buildAppFunctionDocument(
             String packageName,
             String functionSuffix,
             String serviceName,
             String scope,
             boolean addAppLevelProperties) {
+        return buildAppFunctionDocument(
+                packageName,
+                functionSuffix,
+                serviceName,
+                scope,
+                addAppLevelProperties,
+                "androidTrusted");
+    }
+
+    private static GenericDocument buildAppFunctionDocument(
+            String packageName,
+            String functionSuffix,
+            String serviceName,
+            String scope,
+            boolean addAppLevelProperties,
+            String accessLevel) {
         GenericDocument.Builder builder =
                 new GenericDocument.Builder<>(
                                 NAMESPACE_APP_FUNCTIONS,
@@ -492,6 +537,10 @@ public final class AppFunctionTestUtils {
             builder.setPropertyBoolean("enabledByDefault", !"@null".equals(serviceName));
         } else {
             builder.setPropertyString("functionId", "com.example.utils#" + functionSuffix);
+        }
+
+        if (isFlagEnabled(FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS)) {
+            builder.setPropertyString("accessLevel", accessLevel);
         }
 
         GenericDocument schemaMetadata =

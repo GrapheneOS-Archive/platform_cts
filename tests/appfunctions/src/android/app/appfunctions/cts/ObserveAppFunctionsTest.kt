@@ -51,6 +51,7 @@ import android.app.appfunctions.testutils.CtsTestUtil.unfreezeProcess
 import android.app.appfunctions.testutils.DynamicRegistrationActivity
 import android.app.appfunctions.testutils.ITestAppFunctionProxyManagerService
 import android.app.appfunctions.testutils.ITestAppFunctionRegistrationService
+import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appfunctions.testutils.TestAppFunctionProxyManagerService
 import android.app.appfunctions.testutils.TestAppFunctionRegistrationService
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver
@@ -81,7 +82,6 @@ import com.android.xts.root.annotations.RequireRootInstrumentation
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assume.assumeNotNull
@@ -91,12 +91,8 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import android.app.appfunctions.testutils.SetTemporaryCallerRule
 
 @RunWith(BedsteadJUnit4::class)
-@RequiresFlagsEnabled(
-    Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS,
-)
 class ObserveAppFunctionsTest {
     @get:Rule val setTemporaryCallerRule = SetTemporaryCallerRule()
     @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
@@ -642,6 +638,78 @@ class ObserveAppFunctionsTest {
 
     @Test
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
+        Manifest.permission.QUERY_ALL_PACKAGES,
+    )
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ALLOWLIST_IN_GET_STATE_API)
+    fun changeEnabledState_notAllowlistedWithSystemPermission_shouldSeeAllUpdates() =
+        doBlocking {
+            runWithInteractionAllowlisted(
+                CtsApp.TEST_ALLOWLIST_PACKAGE,
+                listOf(TestAllowlistPackage("some.other.package", CtsApp.CERTIFICATE)),
+            ) {
+                val observer = TestClientObserver()
+                var observation: AppFunctionObservation? = null
+                try {
+                    observation = observeAppFunctions(observer)
+
+                    assertChangedEnabledStateNotified(
+                        observer,
+                        CtsApp.FunctionNames.ADD,
+                        AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                    )
+                    assertChangedEnabledStateNotified(
+                        observer,
+                        DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT,
+                        AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                    )
+                } finally {
+                    observation?.cancel()
+                    resetEnabledStates()
+                }
+            }
+        }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(
+        Manifest.permission.DISCOVER_APP_FUNCTIONS,
+        Manifest.permission.QUERY_ALL_PACKAGES,
+    )
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ALLOWLIST_IN_GET_STATE_API)
+    fun changeEnabledState_notAllowlistedWithDiscoverPermission_shouldSeeAllUpdates() =
+        doBlocking {
+            runWithInteractionAllowlisted(
+                CtsApp.TEST_ALLOWLIST_PACKAGE,
+                listOf(TestAllowlistPackage("some.other.package", CtsApp.CERTIFICATE)),
+            ) {
+                val observer = TestClientObserver()
+                var observation: AppFunctionObservation? = null
+                try {
+                    observation = observeAppFunctions(observer)
+
+                    assertChangedEnabledStateNotified(
+                        observer,
+                        CtsApp.FunctionNames.ADD,
+                        AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                    )
+                    assertChangedEnabledStateNotified(
+                        observer,
+                        DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT,
+                        AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
+                    )
+                } finally {
+                    observation?.cancel()
+                    resetEnabledStates()
+                }
+            }
+        }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#observeAppFunctions"])
     @IncludeRunOnPrimaryUser
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(
@@ -673,7 +741,10 @@ class ObserveAppFunctionsTest {
 
             setInteractionAllowlist(
                 CtsApp.TEST_ALLOWLIST_PACKAGE,
-                listOf(CtsApp.TEST_ALLOWLIST_PACKAGE, DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+                listOf(
+                    CtsApp.TEST_ALLOWLIST_PACKAGE,
+                    DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE
+                ),
             )
 
             retryAssert {

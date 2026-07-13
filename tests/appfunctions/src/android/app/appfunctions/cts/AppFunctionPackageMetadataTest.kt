@@ -17,23 +17,15 @@
 package android.app.appfunctions.cts
 
 import android.app.appfunctions.AppFunctionPackageMetadata
-import android.app.appfunctions.flags.Flags
 import android.app.appsearch.GenericDocument
 import android.os.Parcel
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
 class AppFunctionPackageMetadataTest {
-
-    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Test
     fun parcelAndUnparcel() {

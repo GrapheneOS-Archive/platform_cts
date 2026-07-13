@@ -24,7 +24,6 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 @RequiresFlagsEnabled({
-    com.android.server.am.Flags.FLAG_ENABLE_ACTIVITY_MANAGER_STRUCTURED_SERVICE,
     android.os.Flags.FLAG_NATIVE_FRAMEWORK_PROTOTYPE
 })
 public final class NativeServiceTest extends NativeServiceTestBase {

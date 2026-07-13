@@ -97,7 +97,6 @@ class RuntimeMetadataTest {
         uninstallPackage(TEST_APP_B_PKG)
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     @Test
     fun createAppFunctionStaticMetadata() = doBlockingWithPermissions {
         installPackage(TEST_APP_A_V2_PATH)
@@ -127,7 +126,6 @@ class RuntimeMetadataTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
     fun installPackageWithAppFunction_runtimeMetadataExist_noFunctionIdProperty() =
         doBlockingWithPermissions(Manifest.permission.EXECUTE_APP_FUNCTIONS) {
             installPackage(AppFunctionMetadataTestHelper.LegacySchemaHelperApp.APK_PATH)
@@ -176,7 +174,7 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    fun installPackageWithAppFunction_runtimeMetadataVisible_withOnlyReadAppFunctionMetadataPermission() =
+    fun installPackageWithAppFunction_visible_withOnlyReadAppFunctionMetadataPermission() =
         doBlockingWithPermissions(Manifest.permission.DISCOVER_APP_FUNCTIONS) {
             installPackage(TEST_APP_A_V2_PATH)
 
@@ -187,7 +185,7 @@ class RuntimeMetadataTest {
         }
 
     @Test
-    fun installPackageWithAppFunction_runtimeMetadataVisible_withOnlyExecuteAppFunctionSystemPermission() =
+    fun installPackageWithAppFunction_visible_withOnlyExecuteAppFunctionSystemPermission() =
         doBlockingWithPermissions(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM) {
             installPackage(TEST_APP_A_V2_PATH)
 

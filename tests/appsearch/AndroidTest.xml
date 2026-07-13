@@ -43,6 +43,8 @@
         <option name="push"
             value="CtsAppSearchIndexerTestAppADynamicSchema.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppADynamicSchema.apk" />
         <option name="push"
+            value="CtsAppSearchIndexerTestAppARequiredAccessLevel.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppARequiredAccessLevel.apk" />
+        <option name="push"
             value="CtsAppSearchIndexerTestAppADynamicSchemaAppLevel.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppADynamicSchemaAppLevel.apk" />
         <option name="push"
             value="CtsAppSearchIndexerTestAppAAppLevelFunctionsOnly.apk->/data/local/tmp/cts/appsearch/CtsAppSearchIndexerTestAppAAppLevelFunctionsOnly.apk" />

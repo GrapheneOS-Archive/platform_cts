@@ -2701,6 +2701,11 @@ public class AudioTrackTest {
         final int TEST_DELTA_MS = 100;
         final int testSteps = TEST_TIME_MS / TEST_DELTA_MS;
 
+        // compute timing tolerance
+        final int tolerance100MsInFrames = 100 * TEST_SR / 1000;
+        int toleranceInFrames = Math.max(tolerance100MsInFrames, minBufferSize / frameSize);
+        toleranceInFrames *= AudioHelper.isRelaxedTimingDevice() ? 2 : 1;
+
         for (int i = 0; i < speedAndPitch.length; ++i) {
             final float speedStart = speedAndPitch[i][0][0];
             final float pitchStart = speedAndPitch[i][0][1];
@@ -2748,9 +2753,6 @@ public class AudioTrackTest {
                 playbackParams.setSpeed(playbackParams.getSpeed() + speedInc);
             }
             final int endPosition = track.getPlaybackHeadPosition();
-            final int tolerance100MsInFrames = 100 * TEST_SR / 1000;
-            final int toleranceInFrames = Math.max(tolerance100MsInFrames,
-                    (int) (minBufferSize / frameSize));
             Log.d(TAG, "Total playback time: " + (timeNs - startTimeNs) / 1000000
                     + " ms, tolerance: " + toleranceInFrames + " frames");
             assertEquals(TAG, anticipatedPosition, endPosition, toleranceInFrames);

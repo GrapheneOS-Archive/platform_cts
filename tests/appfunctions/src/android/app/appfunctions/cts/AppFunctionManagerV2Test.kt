@@ -1225,6 +1225,46 @@ class AppFunctionManagerV2Test {
     @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
     @Test
     @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ALLOWLIST_IN_GET_STATE_API)
+    fun isAppFunctionEnabled_notAllowlistedWithSystemPermission_returnsTrue() = doBlocking {
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(TestAllowlistPackage("some.other.package", CtsApp.CERTIFICATE)),
+        ) {
+            assertThat(
+                    isAppFunctionEnabled(
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
+                    )
+                )
+                .isTrue()
+        }
+    }
+
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
+    @Test
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(Manifest.permission.DISCOVER_APP_FUNCTIONS)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_ALLOWLIST_IN_GET_STATE_API)
+    fun isAppFunctionEnabled_notAllowlistedWithDiscoverPermission_returnsTrue() = doBlocking {
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(TestAllowlistPackage("some.other.package", CtsApp.CERTIFICATE)),
+        ) {
+            assertThat(
+                    isAppFunctionEnabled(
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
+                    )
+                )
+                .isTrue()
+        }
+    }
+
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#isAppFunctionEnabled"])
+    @Test
+    @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun isAppFunctionEnabled_functionNotExist() {
         assertFailsWith<IllegalArgumentException>("function not found") {

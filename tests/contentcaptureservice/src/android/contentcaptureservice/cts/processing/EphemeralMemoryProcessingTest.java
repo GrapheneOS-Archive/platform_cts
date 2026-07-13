@@ -32,7 +32,6 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.hint.CapturedText;
 import android.service.personalcontext.hint.ContextHint;
-import android.service.personalcontext.PersonalContextManager;
 import android.service.personalcontext.hint.RecentViewHint;
 import android.service.personalcontext.hint.UserInputHint;
 import android.service.personalcontext.hint.UserInputText;
@@ -147,13 +146,6 @@ public class EphemeralMemoryProcessingTest {
     context
         .getApplicationContext()
         .setContentCaptureOptions(android.content.ContentCaptureOptions.forWhitelistingItself());
-    android.service.personalcontext.PersonalContextManager personalContextManager =
-        context.getSystemService(android.service.personalcontext.PersonalContextManager.class);
-    if (personalContextManager != null) {
-      SystemUtil.runWithShellPermissionIdentity(
-          () -> personalContextManager.setPersonalContextModeEnabled(context.getPackageName(), true),
-          "android.permission.CHANGE_PERSONAL_CONTEXT_MODE");
-    }
     // Reset the static latch so we wait for this test case's fetch
     CtsConfigurationProviderService.sRulesFetchedLatch = new CountDownLatch(1);
     // Configure test app package as a temporary configuration provider using DeviceConfig
@@ -197,13 +189,6 @@ public class EphemeralMemoryProcessingTest {
       context.unbindService(mConnection);
     }
     context.getApplicationContext().setContentCaptureOptions(null);
-    android.service.personalcontext.PersonalContextManager personalContextManager =
-        context.getSystemService(android.service.personalcontext.PersonalContextManager.class);
-    if (personalContextManager != null) {
-      SystemUtil.runWithShellPermissionIdentity(
-          () -> personalContextManager.setPersonalContextModeEnabled(context.getPackageName(), false),
-          "android.permission.CHANGE_PERSONAL_CONTEXT_MODE");
-    }
     android.app.role.RoleManager roleManager =
         context.getSystemService(android.app.role.RoleManager.class);
     CountDownLatch roleLatch = new CountDownLatch(1);
@@ -282,64 +267,6 @@ public class EphemeralMemoryProcessingTest {
       }
       assertThat(foundUserInput).isTrue();
       assertThat(foundRecentView).isTrue();
-    }
-  }
-
-  @Test
-  public void testContentCaptureDisabledWhenPersonalContextOff() throws Exception {
-    Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-    android.service.personalcontext.PersonalContextManager personalContextManager =
-        context.getSystemService(android.service.personalcontext.PersonalContextManager.class);
-    assertThat(personalContextManager).isNotNull();
-    SystemUtil.runWithShellPermissionIdentity(
-        () -> personalContextManager.setPersonalContextModeEnabled(context.getPackageName(), false),
-        "android.permission.CHANGE_PERSONAL_CONTEXT_MODE");
-
-    try (ActivityScenario<EphemeralMemoryActivity> scenario =
-        ActivityScenario.launch(EphemeralMemoryActivity.class)) {
-      scenario.onActivity(
-          activity -> {
-            EditText searchInput = activity.findViewById(R.id.search_input);
-            searchInput.requestFocus();
-            searchInput.setText("Search Query With PC Off");
-            android.view.contentcapture.ContentCaptureManager contentCaptureManager =
-                activity.getSystemService(android.view.contentcapture.ContentCaptureManager.class);
-            assertThat(contentCaptureManager == null
-                || !contentCaptureManager.isContentCaptureEnabled()).isTrue();
-            android.view.contentcapture.ContentCaptureSession session =
-                searchInput.getContentCaptureSession();
-            if (session != null) {
-              session.notifyViewTextChanged(searchInput.getAutofillId(), "Search Query With PC Off");
-              session.flush();
-            }
-          });
-      Thread.sleep(500);
-      scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
-      mCallbackLatch.await(5, TimeUnit.SECONDS);
-      for (ContextHint hint : mReceivedHints) {
-        if (hint instanceof UserInputHint) {
-          UserInputHint userInputHint = (UserInputHint) hint;
-          UserInputText text = userInputHint.getUserInputText();
-          if (text != null
-              && text.getText() != null
-              && text.getText().contains("Search Query With PC Off")) {
-            org.junit.Assert.fail(
-                "Should not generate user input hints when PersonalContext is disabled");
-          }
-        } else if (hint instanceof RecentViewHint) {
-          RecentViewHint recentViewHint = (RecentViewHint) hint;
-          List<CapturedText> capturedTexts = recentViewHint.getCapturedTexts();
-          if (capturedTexts != null) {
-            for (CapturedText ct : capturedTexts) {
-              if (ct.getViewNodeText() != null
-                  && ct.getViewNodeText().contains("Search Query With PC Off")) {
-                org.junit.Assert.fail(
-                    "Should not generate recent view hints when PersonalContext is disabled");
-              }
-            }
-          }
-        }
-      }
     }
   }
 

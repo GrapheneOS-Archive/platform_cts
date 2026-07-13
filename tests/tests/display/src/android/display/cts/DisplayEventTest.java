@@ -34,10 +34,6 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.PowerManager;
 import android.os.RemoteException;
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.UiDeviceUtils;
 import android.support.test.uiautomator.UiDevice;
 import android.sysprop.SurfaceFlingerProperties;
@@ -51,11 +47,9 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 import com.android.compatibility.common.util.FeatureUtil;
-import com.android.server.display.feature.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -90,9 +84,6 @@ public class DisplayEventTest extends TestBase {
     private PowerManager mPowerManager;
 
     private Display mDisplay;
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Rule
     public AdoptShellPermissionsRule mAdoptShellPermissionsRule =
@@ -188,20 +179,7 @@ public class DisplayEventTest extends TestBase {
     }
 
     @Test
-    @RequiresFlagsDisabled(Flags.FLAG_DELAY_IMPLICIT_RR_REGISTRATION_UNTIL_RR_ACCESSED)
-    public void test_displayRrChangedEvent_delayImplicitRegistrationUntilRrAccessedDisabled() {
-        assumeTrue(notInConcurrentDisplayState());
-        registerDisplayListener();
-
-        switchRefreshRate();
-
-        waitDisplayEvent(Display.DEFAULT_DISPLAY, DISPLAY_CHANGED);
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_DELAY_IMPLICIT_RR_REGISTRATION_UNTIL_RR_ACCESSED)
-    @Ignore("b/426424608")
-    public void test_noDisplayRrChangedEvent_delayImplicitRegistrationUntilRrAccessedEnabled() {
+    public void test_noDisplayRrChangedEvent() {
         assumeTrue(notInConcurrentDisplayState());
 
         // Reset the implicit RR callbacks registration
