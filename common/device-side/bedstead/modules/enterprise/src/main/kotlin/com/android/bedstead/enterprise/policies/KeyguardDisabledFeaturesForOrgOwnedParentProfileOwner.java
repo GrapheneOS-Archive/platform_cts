@@ -16,8 +16,6 @@
 
 package com.android.bedstead.enterprise.policies;
 
-import static android.app.admin.DevicePolicyManager.KEYGUARD_DISABLE_SECURE_CAMERA;
-
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CANNOT_BE_APPLIED_BY_ROLE_HOLDER;
@@ -25,29 +23,22 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.INHER
 import static com.android.bedstead.permissions.CommonPermissions.MANAGE_DEVICE_POLICY_KEYGUARD;
 
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
-import com.android.bedstead.enterprise.PolicyArguments;
-
-import java.util.Collections;
-import java.util.Set;
 
 /**
- * Policy for keyguard disabled features which are only available to parent instance of
- * organization owned profile owners
- * <p/>
- * See {@code DevicePolicyManager#setKeyguardDisabledFeatures(ComponentName, int)} for more
+ * Policy for keyguard disabled features which are only available to parent instance of organization
+ * owned profile owners
+ *
+ * <p>See {@code DevicePolicyManager#setKeyguardDisabledFeatures(ComponentName, int)} for more
  * details.
  */
 @EnterprisePolicy(
-        dpc = APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
-                | CANNOT_BE_APPLIED_BY_ROLE_HOLDER
-                | APPLIES_TO_OWN_USER | INHERITABLE,
-        permissions = @EnterprisePolicy.Permission(
-                appliedWith = MANAGE_DEVICE_POLICY_KEYGUARD, appliesTo = APPLIES_TO_OWN_USER))
-public final class KeyguardDisabledFeaturesForOrgOwnedParentProfileOwner
-        extends PolicyArguments<Integer> {
-
-    @Override
-    public Set<Integer> validArguments() {
-        return Collections.singleton(KEYGUARD_DISABLE_SECURE_CAMERA);
-    }
-}
+        dpc =
+                APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
+                        | CANNOT_BE_APPLIED_BY_ROLE_HOLDER
+                        | APPLIES_TO_OWN_USER
+                        | INHERITABLE,
+        permissions =
+                @EnterprisePolicy.Permission(
+                        appliedWith = MANAGE_DEVICE_POLICY_KEYGUARD,
+                        appliesTo = APPLIES_TO_OWN_USER))
+public final class KeyguardDisabledFeaturesForOrgOwnedParentProfileOwner {}
