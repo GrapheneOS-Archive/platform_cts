@@ -89,7 +89,7 @@ index 123456..789012 100644
         requests = xts_suggest.parse_diff(diff_text)
         self.assertEqual(len(requests), 1)
         req = requests[0]
-        self.assertEqual(req['file_name'], 'path/to/File.java')
+        self.assertEqual(req['file_path'], 'path/to/File.java')
 
         # We expect 3 blocks: context, change, context
         self.assertEqual(len(req['contents']), 3)
@@ -108,7 +108,7 @@ index 123456..789012 100644
 
     def test_construct_text_proto(self):
         req = {
-            'file_name': 'path/to/File.java',
+            'file_path': 'path/to/File.java',
             'contents': [
                 {
                     'diff_abs': ['unchanged'],
@@ -119,7 +119,7 @@ index 123456..789012 100644
         }
         proto = xts_suggest.construct_text_proto(req, 'my_branch')
         expected = (
-            'file_name: "path/to/File.java"\n'
+            'file_path: "path/to/File.java"\n'
             'branch: "my_branch"\n'
             'contents {\n'
             '  diff_abs: "unchanged"\n'
