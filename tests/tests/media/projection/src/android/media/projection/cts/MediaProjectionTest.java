@@ -217,10 +217,10 @@ public class MediaProjectionTest {
                 new Point(maxWindowMetrics.width(), maxWindowMetrics.height()));
     }
 
-    @ApiTest(apis = "android.media.projection.MediaProjection#setRecordingOverlayStopAtLayer")
+    @ApiTest(apis = "android.media.projection.MediaProjection#setCaptureLayersBelow")
     @RequiresFlagsEnabled(FLAG_RECORDING_OVERLAY_STOP_AT_LAYER)
     @Test
-    public void testSetRecordingOverlayStopAtLayer_overlayNotCaptured() throws Exception {
+    public void testSetCaptureLayersBelow_overlayNotCaptured() throws Exception {
         MediaProjection mediaProjection = mMediaProjectionRule.startMediaProjection();
 
         Context context = mMediaProjectionRule.getActivity();
@@ -241,7 +241,7 @@ public class MediaProjectionTest {
 
             // Verify overlay is not captured when set as the stop layer
             runWithShellPermissionIdentity(() -> {
-                mediaProjection.setRecordingOverlayStopAtLayer(overlayView);
+                mediaProjection.setCaptureLayersBelow(overlayView.getWindowId());
             }, android.Manifest.permission.REMOTE_DISPLAY_PROVIDER);
 
             VirtualDisplay virtualDisplay =
@@ -260,10 +260,10 @@ public class MediaProjectionTest {
         }
     }
 
-    @ApiTest(apis = "android.media.projection.MediaProjection#setRecordingOverlayStopAtLayer")
+    @ApiTest(apis = "android.media.projection.MediaProjection#setCaptureLayersBelow")
     @RequiresFlagsEnabled(FLAG_RECORDING_OVERLAY_STOP_AT_LAYER)
     @Test
-    public void testSetRecordingOverlayStopAtLayer_multipleOverlays_onlyTopOverlayNotCaptured()
+    public void testSetCaptureLayersBelow_multipleOverlays_onlyTopOverlayNotCaptured()
             throws Exception {
         MediaProjection mediaProjection = mMediaProjectionRule.startMediaProjection();
 
@@ -296,7 +296,7 @@ public class MediaProjectionTest {
             // Verify only the first overlay is captured when the second overlay
             // is set as the stop layer
             runWithShellPermissionIdentity(() -> {
-                mediaProjection.setRecordingOverlayStopAtLayer(overlayView2);
+                mediaProjection.setCaptureLayersBelow(overlayView2.getWindowId());
             }, android.Manifest.permission.REMOTE_DISPLAY_PROVIDER);
 
             VirtualDisplay virtualDisplay =
@@ -324,10 +324,10 @@ public class MediaProjectionTest {
         }
     }
 
-    @ApiTest(apis = "android.media.projection.MediaProjection#setRecordingOverlayStopAtLayer")
+    @ApiTest(apis = "android.media.projection.MediaProjection#setCaptureLayersBelow")
     @RequiresFlagsEnabled(FLAG_RECORDING_OVERLAY_STOP_AT_LAYER)
     @Test
-    public void testSetRecordingOverlayStopAtLayer_multipleOverlays_neitherCaptured()
+    public void testSetCaptureLayersBelow_multipleOverlays_neitherCaptured()
             throws Exception {
         MediaProjection mediaProjection = mMediaProjectionRule.startMediaProjection();
 
@@ -359,7 +359,7 @@ public class MediaProjectionTest {
 
             // Verify neither overlay is captured when the first overlay is set as the stop layer
             runWithShellPermissionIdentity(() -> {
-                mediaProjection.setRecordingOverlayStopAtLayer(overlayView1);
+                mediaProjection.setCaptureLayersBelow(overlayView1.getWindowId());
             }, android.Manifest.permission.REMOTE_DISPLAY_PROVIDER);
 
             VirtualDisplay virtualDisplay =
@@ -388,10 +388,10 @@ public class MediaProjectionTest {
         }
     }
 
-    @ApiTest(apis = "android.media.projection.MediaProjection#setRecordingOverlayStopAtLayer")
+    @ApiTest(apis = "android.media.projection.MediaProjection#setCaptureLayersBelow")
     @RequiresFlagsEnabled(FLAG_RECORDING_OVERLAY_STOP_AT_LAYER)
     @Test
-    public void testSetRecordingOverlayStopAtLayer_overlayRemoved_secondOverlayCaptured()
+    public void testSetCaptureLayersBelow_overlayRemoved_secondOverlayCaptured()
             throws Exception {
         MediaProjection mediaProjection = mMediaProjectionRule.startMediaProjection();
 
@@ -423,7 +423,7 @@ public class MediaProjectionTest {
 
             // Verify neither overlay is captured when the first overlay is set as the stop layer
             runWithShellPermissionIdentity(() -> {
-                mediaProjection.setRecordingOverlayStopAtLayer(overlayView1);
+                mediaProjection.setCaptureLayersBelow(overlayView1.getWindowId());
             }, android.Manifest.permission.REMOTE_DISPLAY_PROVIDER);
 
             VirtualDisplay virtualDisplay =
