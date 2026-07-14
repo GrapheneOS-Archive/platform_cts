@@ -112,9 +112,7 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
         return R.string.ringer_mode_info;
     }
 
-    @Override
-    protected void onCreate(Bundle savedState) {
-        super.onCreate(savedState);
+    private void initConfiguration() {
         mAudioManager = (AudioManager) mContext.getSystemService(Context.AUDIO_SERVICE);
         Vibrator vibrator = (Vibrator) mContext.getSystemService(Context.VIBRATOR_SERVICE);
         mHasVibrator = (vibrator != null) && vibrator.hasVibrator();
@@ -154,6 +152,8 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
 
     @Override
     protected List<InteractiveTestCase> createTestItems() {
+        initConfiguration();
+
         List<InteractiveTestCase> tests = new ArrayList<>();
         tests.add(new SetModeAllTest());
         tests.add(new SetModePriorityTest());
@@ -681,7 +681,13 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
     protected class SetModeNormalTest extends InteractiveTestCase {
         @Override
         protected View inflate(ViewGroup parent) {
-            return createRetryItem(parent, R.string.attention_ringer_mode_not_silent);
+            // On single-volume builds where ringer mode tests are active (!mSkipRingerTests,
+            // meaning config_showNotificationSoundPreference is true), display the desktop prompt.
+            int stringId =
+                    (mIsSingleVolume && !mSkipRingerTests)
+                            ? R.string.attention_ringer_mode_not_silent_desktop
+                            : R.string.attention_ringer_mode_not_silent;
+            return createRetryItem(parent, stringId);
         }
 
         @Override
