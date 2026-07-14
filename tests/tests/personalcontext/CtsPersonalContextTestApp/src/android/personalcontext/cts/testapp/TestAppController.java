@@ -153,7 +153,7 @@ public class TestAppController extends Service {
                 Log.w(TAG, "flush complete");
             } catch (Exception e) {
                 Log.w(TAG, "Flush failed", e);
-                throw new RemoteException(e);
+                throw new IllegalStateException("Flush failed", e);
             }
         }
 
