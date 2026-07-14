@@ -2595,8 +2595,6 @@ public class OnDeviceIntelligenceManagerTest extends BaseOnDeviceIntelligenceTes
         assertThat(latch.await(5, SECONDS)).isTrue();
     }
 
-
-
     private void updateSecureSettings() {
         Settings.Secure.putLong(mContext.getContentResolver(),
                 Settings.Secure.ON_DEVICE_INTELLIGENCE_UNBIND_TIMEOUT_MS, SECONDS.toMillis(1));
@@ -2616,6 +2614,47 @@ public class OnDeviceIntelligenceManagerTest extends BaseOnDeviceIntelligenceTes
     private static boolean isSystemUser() {
         return Process.myUserHandle().equals(UserHandle.SYSTEM);
     }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void getLatestInferenceInfoAsyncReturnSuccessfully() throws Exception {
+        assumeTrue(isSystemUser());
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.DUMP,
+                        Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.processRequest(new Feature.Builder(1).build(),
+                Bundle.EMPTY, REQUEST_TYPE_POPULATE_INFERENCE_INFO_CALLBACK, null,
+                null, EXECUTOR, new ProcessingCallback() {
+                    @Override
+                    public void onResult(@NonNull Bundle result) {
+                        statusLatch.countDown();
+                    }
+
+                    @Override
+                    public void onError(@NonNull OnDeviceIntelligenceException error) {
+                        Log.e(TAG, "Error Occurred", error);
+                    }
+                });
+        assertThat(statusLatch.await(1, SECONDS)).isTrue();
+        CompletableFuture<List<InferenceInfo>> future = new CompletableFuture<>();
+        mOnDeviceIntelligenceManager.getLatestInferenceInfo(0, EXECUTOR,
+                new OutcomeReceiver<List<InferenceInfo>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<InferenceInfo> result) {
+                        future.complete(result);
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        future.completeExceptionally(error);
+                    }
+                });
+        List<InferenceInfo> inferenceInfoList = future.get(5, SECONDS);
+        assertThat(inferenceInfoList).isNotEmpty();
+    }
+
 
     public static void setTestableBroadcastKeys(String[] broadcastKeys, String packageName) {
         runShellCommand(
