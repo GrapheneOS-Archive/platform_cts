@@ -23,6 +23,7 @@ import static android.view.WindowInsets.Type.systemBars;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -53,12 +54,14 @@ import android.view.cts.surfacevalidator.PixelChecker;
 import android.view.cts.surfacevalidator.PixelColor;
 import android.view.cts.surfacevalidator.SaveBitmapHelper;
 import android.widget.FrameLayout;
+import android.window.InputTransferToken;
 
 import androidx.annotation.Nullable;
 import androidx.core.view.WindowCompat;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.compatibility.common.util.ApiTest;
 import com.android.server.display.feature.flags.Flags;
 
 import org.junit.After;
@@ -251,9 +254,41 @@ public class DisplayManagerTest {
         }
     }
 
+    @Test
+    @ApiTest(apis = {"android.hardware.display.DisplayManager#getDisplayForHostToken"})
+    @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_SCVH_PRIVATE_DISPLAY_SUPPORT)
+    public void testGetDisplayForHostToken_nullTokenThrows() {
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        mActivity
+                                .getSystemService(DisplayManager.class)
+                                .getDisplayForHostToken(null));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.hardware.display.DisplayManager#getDisplayForHostToken"})
+    @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_SCVH_PRIVATE_DISPLAY_SUPPORT)
+    public void testGetDisplayForHostToken_happyPath() throws InterruptedException {
+        mActivity.waitForReady();
+        mInstrumentation.waitForIdleSync();
+
+        InputTransferToken token = mActivity.getInputTransferToken();
+        assertNotNull(token);
+
+        DisplayManager dm = mActivity.getSystemService(DisplayManager.class);
+        Display display = dm.getDisplayForHostToken(token);
+        assertNotNull(display);
+        assertEquals(mActivity.getDisplay().getDisplayId(), display.getDisplayId());
+    }
+
     public static class TestActivity extends Activity {
         private final CountDownLatch mReadyLatch = new CountDownLatch(2);
         private FrameLayout mFrameLayout;
+
+        public InputTransferToken getInputTransferToken() {
+            return mFrameLayout.getRootSurfaceControl().getInputTransferToken();
+        }
 
         @Override
         protected void onCreate(@Nullable Bundle savedInstanceState) {
