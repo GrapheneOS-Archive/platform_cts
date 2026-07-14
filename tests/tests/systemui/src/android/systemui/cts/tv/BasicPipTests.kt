@@ -18,11 +18,14 @@ package android.systemui.cts.tv
 
 import android.Manifest.permission.READ_DREAM_STATE
 import android.Manifest.permission.WRITE_DREAM_STATE
+import android.Manifest.permission.WRITE_SECURE_SETTINGS
 import android.app.WindowConfiguration
 import android.content.pm.PackageManager
 import android.os.ServiceManager
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.Postsubmit
+import android.provider.Settings
+import android.provider.Settings.Secure.SCREENSAVER_ENABLED
 import android.server.wm.Condition
 import android.server.wm.WindowManagerState
 import android.server.wm.annotation.Group2
@@ -36,11 +39,11 @@ import androidx.annotation.CallSuper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.compatibility.common.util.SystemUtil
 import com.android.compatibility.common.util.ThrowingSupplier
+import kotlin.test.assertTrue
 import org.junit.Assume
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.test.assertTrue
 
 /**
  * Tests most basic picture in picture (PiP) behavior.
@@ -102,14 +105,33 @@ class BasicPipTests : TvTestBase() {
     /** Ensure an app in pip mode remains open throughout the device dreaming and waking. */
     @Test
     fun pipApp_remainsOpen_afterScreensaver() {
-        launchActivity(PIP_ACTIVITY, ACTION_ENTER_PIP)
-        waitForEnterPip()
+        val userId = android.os.UserHandle.myUserId()
+        val contentResolver = context.contentResolver
+        val previousScreensaverEnabled =
+            Settings.Secure.getInt(contentResolver, SCREENSAVER_ENABLED, 0) == 1
 
         runWithDreamManager { dreamManager ->
-            dreamManager.dream()
-            dreamManager.waitForDream()
-            dreamManager.awaken()
-            dreamManager.waitForAwake()
+            val defaultDream = dreamManager.getDefaultDreamComponentForUser(userId)
+            Assume.assumeNotNull(defaultDream)
+            val previousDreamComponents = dreamManager.getDreamComponentsForUser(userId)
+
+            try {
+                // Explicitly configure the dream state.
+                dreamManager.setDreamComponentsForUser(userId, arrayOf(defaultDream))
+                dreamManager.setScreensaverEnabled(true)
+
+                launchActivity(PIP_ACTIVITY, ACTION_ENTER_PIP)
+                waitForEnterPip()
+
+                dreamManager.dream()
+                dreamManager.waitForDream()
+                dreamManager.awaken()
+                dreamManager.waitForAwake()
+            } finally {
+                // Restore previous dream state.
+                dreamManager.setDreamComponentsForUser(userId, previousDreamComponents)
+                dreamManager.setScreensaverEnabled(previousScreensaverEnabled)
+            }
         }
 
         assertLaunchedNotFocused()
@@ -117,18 +139,21 @@ class BasicPipTests : TvTestBase() {
 
     private fun assertLaunchedNotFocused() {
         wmState.assertActivityDisplayed(PIP_ACTIVITY)
-        wmState.assertNotFocusedWindow("PiP Window must not be focused!",
-            PIP_ACTIVITY.windowName())
+        wmState.assertNotFocusedWindow(
+            "PiP Window must not be focused!",
+            PIP_ACTIVITY.windowName()
+        )
     }
 
     /** Run the given actions on a dream manager, acquiring appropriate permissions.  */
     private fun <T> runWithDreamManager(actions: (IDreamManager) -> T): T {
         val dreamManager: IDreamManager = IDreamManager.Stub.asInterface(
-            ServiceManager.getServiceOrThrow(DreamService.DREAM_SERVICE))
+            ServiceManager.getServiceOrThrow(DreamService.DREAM_SERVICE)
+        )
 
         return SystemUtil.runWithShellPermissionIdentity(ThrowingSupplier {
             actions(dreamManager)
-        }, READ_DREAM_STATE, WRITE_DREAM_STATE)
+        }, READ_DREAM_STATE, WRITE_DREAM_STATE, WRITE_SECURE_SETTINGS)
     }
 
     /** Wait for the device to enter dream state. Throw on timeout. */
