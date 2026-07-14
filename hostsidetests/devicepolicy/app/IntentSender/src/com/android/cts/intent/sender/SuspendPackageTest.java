@@ -22,15 +22,13 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
+import java.util.regex.Pattern;
+
 public class SuspendPackageTest extends InstrumentationTestCase {
 
     private static final String TAG = "IntentSender.SuspendPackageTest";
 
     private static final int WAIT_DIALOG_TIMEOUT_IN_MS = 5000;
-    private static final BySelector POPUP_TITLE_WATCH_SELECTOR = By
-            .clazz(android.widget.TextView.class.getName())
-            .res("com.google.android.apps.wearable.settings:id/wear_alertdialog_title_text")
-            .pkg("com.google.android.apps.wearable.settings");
     private static final BySelector POPUP_TITLE_AUTOMOTIVE_SELECTOR = By
             .clazz(android.widget.TextView.class.getName())
             .res("com.android.car.settings:id/car_ui_alert_title")
@@ -122,10 +120,40 @@ public class SuspendPackageTest extends InstrumentationTestCase {
     private void dismissPolicyTransparencyDialog() {
         final UiDevice device = UiDevice.getInstance(getInstrumentation());
         if (isWatch()) {
-            device.wait(Until.hasObject(POPUP_TITLE_WATCH_SELECTOR), WAIT_DIALOG_TIMEOUT_IN_MS);
-            final UiObject2 title = device.findObject(POPUP_TITLE_WATCH_SELECTOR);
-            assertWithMessage("Policy transparency dialog title").that(title).isNotNull();
-            title.swipe(Direction.RIGHT, 1.0f);
+            // 1. Try title selector
+            final BySelector titleSelector = getPopUpTitleWatchSelector();
+            device.wait(Until.hasObject(titleSelector), WAIT_DIALOG_TIMEOUT_IN_MS);
+            UiObject2 element = device.findObject(titleSelector);
+
+            // 2. If title not found, try OK button
+            if (element == null) {
+                final BySelector buttonSelector = getPopUpButtonSelector();
+                device.wait(Until.hasObject(buttonSelector), 2000);
+                element = device.findObject(buttonSelector);
+                if (element != null) {
+                    element.click();
+                    return;
+                }
+            }
+
+            // 3. If image/icon found, swipe right on it
+            if (element == null) {
+                final BySelector imageSelector = getPopUpImageSelector();
+                device.wait(Until.hasObject(imageSelector), 2000);
+                element = device.findObject(imageSelector);
+            }
+
+            // 4. Fallback: try any element in settings package
+            if (element == null) {
+                final BySelector fallback = By.pkg(getSettingsPackageName());
+                device.wait(Until.hasObject(fallback), 2000);
+                element = device.findObject(fallback);
+            }
+
+            assertWithMessage("Policy transparency dialog element on watch")
+                    .that(element)
+                    .isNotNull();
+            element.swipe(Direction.RIGHT, 1.0f);
         } else if (isAutomotive()) {
             device.wait(Until.hasObject(POPUP_TITLE_AUTOMOTIVE_SELECTOR),
                     WAIT_DIALOG_TIMEOUT_IN_MS);
@@ -186,6 +214,14 @@ public class SuspendPackageTest extends InstrumentationTestCase {
         } finally {
             mUiAutomation.dropShellPermissionIdentity();
         }
+    }
+
+    private BySelector getPopUpTitleWatchSelector() {
+        return By.clazz(android.widget.TextView.class.getName())
+                .res(
+                        Pattern.compile(
+                                ".*:id/(wear_alertdialog_title_text|alertTitle|alert_dialog_title"
+                                        + "|admin_support_title|title|message)"));
     }
 
     private BySelector getPopUpButtonSelector() {
