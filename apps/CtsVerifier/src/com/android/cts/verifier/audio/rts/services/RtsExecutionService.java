@@ -22,7 +22,6 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.IBinder;
 import android.util.Log;
 
@@ -31,19 +30,18 @@ import androidx.annotation.Nullable;
 import com.android.cts.audiorts.proto.RtsTestEntry;
 import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.verifier.R;
-import com.android.cts.verifier.TestListActivity;
 import com.android.cts.verifier.audio.rts.RtsTestActivity;
 import com.android.cts.verifier.audio.rts.RtsTestRegistry;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
 import com.android.cts.verifier.audio.rts.base.RigCapability;
 import com.android.cts.verifier.audio.rts.base.RtsBaseTest;
 import com.android.cts.verifier.audio.rts.base.RtsHostConnection;
+import com.android.cts.verifier.audio.rts.utils.RtsTestUtils;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -225,14 +223,12 @@ public class RtsExecutionService extends Service {
     private void executeDiscoveryPush(int startId, RtsHostConnection connection) {
         List<RtsTestEntry> entries = new ArrayList<>();
         String[] testFqcns = RtsTestRegistry.RTS_TESTS;
-        PackageManager pm = getPackageManager();
-
         for (String testFqcn : testFqcns) {
             try {
                 Class<?> clazz = loadTestClass(testFqcn);
                 AudioRTS rtsAnnotation = clazz.getAnnotation(AudioRTS.class);
 
-                if (!isTestSupportedByDevice(rtsAnnotation, pm)) {
+                if (!RtsTestUtils.isTestSupported(this, rtsAnnotation)) {
                     Log.i(TAG, "Skipping unsupported test: " + clazz.getName());
                     continue;
                 }
@@ -303,44 +299,5 @@ public class RtsExecutionService extends Service {
         broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_MESSAGE, message);
         sendBroadcast(broadcastIntent);
         stopSelf(startId);
-    }
-
-    private boolean isTestSupportedByDevice(AudioRTS annotation, PackageManager pm) {
-        if (annotation == null) {
-            return true;
-        }
-
-        // Judge by the current display mode
-        String currentMode = TestListActivity.getDisplayMode(this).toUpperCase(Locale.getDefault());
-        AudioRTS.DisplayMode mode = annotation.displayMode();
-
-        if (mode != null) {
-            switch (mode) {
-                case SINGLE_DISPLAY_MODE -> {
-                    if (!currentMode.equals("UNFOLDED")) return false;
-                }
-                case FOLDED_DISPLAY_MODE -> {
-                    if (!currentMode.equals("FOLDED")) return false;
-                }
-                case MULTIPLE_DISPLAY_MODE -> {
-                    // Do nothing
-                }
-            }
-        }
-
-        // --- Hardware Feature Checks ---
-        for (String feature : annotation.excludedFeatures()) {
-            if (pm.hasSystemFeature(feature)) {
-                return false;
-            }
-        }
-
-        for (String feature : annotation.requiredFeatures()) {
-            if (!pm.hasSystemFeature(feature)) {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

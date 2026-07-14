@@ -20,6 +20,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.Resources;
+import android.hardware.devicestate.DeviceState;
+import android.hardware.devicestate.DeviceStateManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -34,10 +37,14 @@ import com.android.cts.verifier.ArrayTestListAdapter;
 import com.android.cts.verifier.DialogTestListActivity;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.TestListActivity;
-import com.android.cts.verifier.TestListAdapter;
+import com.android.cts.verifier.TestListAdapter.TestListItem;
 import com.android.cts.verifier.TestResult;
+import com.android.cts.verifier.audio.rts.base.AudioRTS;
 import com.android.cts.verifier.audio.rts.services.RtsExecutionService;
+import com.android.cts.verifier.audio.rts.utils.RtsTestUtils;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -48,6 +55,9 @@ public class RtsTestActivity extends DialogTestListActivity {
     private static final String TAG = "RtsTestActivity";
     private static final Pattern CAMEL_CASE_PATTERN =
             Pattern.compile("(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])");
+
+    private DeviceStateManager mDeviceStateManager;
+    private FoldStateListener mFoldStateListener;
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
@@ -192,9 +202,101 @@ public class RtsTestActivity extends DialogTestListActivity {
 
     @Override
     protected void setupTests(ArrayTestListAdapter adapter) {
+        // For foldable devices, the initial loading is deferred to FoldStateListener (registered
+        // in onStart). The listener receives the physical state immediately upon registration
+        // and loads the correct tests. We only load tests here for non-foldable devices using
+        // the default/global display mode, preventing redundant loads or UI flashes on foldables.
+        if (!adapter.isFoldableDevice()) {
+            loadTestsForMode(adapter, TestListActivity.getDisplayMode(this));
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (mAdapter != null && mAdapter.isFoldableDevice()) {
+            Log.i(TAG, "Device is foldable. Registering fold state listener.");
+            mFoldStateListener = new FoldStateListener(this);
+            mDeviceStateManager = getSystemService(DeviceStateManager.class);
+            mDeviceStateManager.registerCallback(getMainExecutor(), mFoldStateListener);
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (mDeviceStateManager != null && mFoldStateListener != null) {
+            Log.i(TAG, "Unregistering fold state listener.");
+            mDeviceStateManager.unregisterCallback(mFoldStateListener);
+        }
+    }
+
+    private void loadTestsForMode(ArrayTestListAdapter adapter, String displayMode) {
+        adapter.clear();
         String[] testFqcns = RtsTestRegistry.RTS_TESTS;
+        List<TestListItem> items = new ArrayList<>();
         for (String testFqcn : testFqcns) {
-            adapter.add(new RtsTestListItem(this, formatToDisplayName(testFqcn), testFqcn));
+            try {
+                Class<?> clazz = Class.forName(testFqcn);
+                AudioRTS annotation = clazz.getAnnotation(AudioRTS.class);
+                if (RtsTestUtils.isTestSupported(this, annotation, displayMode)) {
+                    items.add(new RtsTestListItem(this, formatToDisplayName(testFqcn), testFqcn));
+                }
+            } catch (ClassNotFoundException e) {
+                Log.w(TAG, "Failed to load test class: " + testFqcn, e);
+            }
+        }
+        adapter.addAll(items);
+        adapter.loadTestResults();
+    }
+
+    private class FoldStateListener implements DeviceStateManager.DeviceStateCallback {
+        private final int[] mFoldedDeviceStates;
+        private boolean mFirstFoldCheck = false;
+        private boolean mIsDeviceFolded = false;
+
+        FoldStateListener(Context context) {
+            Resources systemRes = context.getResources();
+            int foldedStatesArrayIdentifier =
+                    systemRes.getIdentifier("config_foldedDeviceStates", "array", "android");
+            if (foldedStatesArrayIdentifier != 0) {
+                mFoldedDeviceStates = systemRes.getIntArray(foldedStatesArrayIdentifier);
+            } else {
+                Log.w(
+                        TAG,
+                        "config_foldedDeviceStates resource not found. Defaulting to empty"
+                                + " states.");
+                mFoldedDeviceStates = new int[0];
+            }
+        }
+
+        @Override
+        public final void onDeviceStateChanged(DeviceState state) {
+            int stateIdentifier = state.getIdentifier();
+            boolean folded = false;
+            for (int foldedState : mFoldedDeviceStates) {
+                if (foldedState == stateIdentifier) {
+                    folded = true;
+                    break;
+                }
+            }
+
+            if (!mFirstFoldCheck || mIsDeviceFolded != folded) {
+                mIsDeviceFolded = folded;
+                mFirstFoldCheck = true;
+                Log.i(TAG, "Device fold state changed. Folded: " + folded);
+
+                String newDisplayMode = folded ? "folded" : "unfolded";
+
+                // Updating the display mode in TestListActivity to make sure the testId matches
+                // when updating the test results. But for now it won't reflect to the
+                // display mode status shown in the TestListActivity.
+                TestListActivity.setDisplayMode(RtsTestActivity.this, newDisplayMode);
+
+                if (mAdapter != null) {
+                    loadTestsForMode((ArrayTestListAdapter) mAdapter, newDisplayMode);
+                }
+            }
         }
     }
 
