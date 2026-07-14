@@ -21,6 +21,7 @@ import static android.app.cts.AppExitInfoConstants.STUB_PACKAGE_NAME;
 
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.CMD_ANR_WARNING_LISTENER;
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.CMD_ENTERED_PIP;
 import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.CMD_WINDOW_FOCUSED;
 import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.KEY_ANR_DESCRIPTION;
 import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.KEY_ANR_ID;
@@ -46,6 +47,7 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityManager.RunningAppProcessInfo;
 import android.app.ActivityOptions;
+import android.app.ActivityTaskManager;
 import android.app.AnrTypes;
 import android.app.ApplicationExitInfo;
 import android.app.ApplicationExitInfo.AnrInfo;
@@ -188,6 +190,7 @@ public final class ActivityManagerAppExitInfoTest {
     private static final int ACTION_ACQUIRE_STABLE_PROVIDER = 6;
     private static final int ACTION_KILL_PROVIDER = 7;
     private static final int ACTION_UNREGISTER_ANR_LISTENER = 8;
+    private static final int ACTION_ENTER_PIP = 9;
     private static final int CRASH_SIGNAL = OsConstants.SIGSEGV;
 
     private static final long TOMBSTONE_FETCH_TIMEOUT_MS = 10_000;
@@ -357,6 +360,11 @@ public final class ActivityManagerAppExitInfoTest {
                     break;
                 case CMD_WINDOW_FOCUSED:
                     receivedWindowGainedFocusMessage();
+                    break;
+                case CMD_ENTERED_PIP:
+                    if (mLatch != null) {
+                        mLatch.countDown();
+                    }
                     break;
                 default:
                     break;
@@ -1676,6 +1684,83 @@ public final class ActivityManagerAppExitInfoTest {
     }
 
     @Test
+    public void testRemoveRootTaskExitReason_DelayedKill() throws Exception {
+        long now = System.currentTimeMillis();
+
+        // 1. Start service to get PID and keep process alive
+        startService(ACTION_NONE, STUB_SERVICE_NAME, false, false);
+        int pid = mStubPackagePid;
+
+        // 2. Start activity in the same process
+        Intent activityIntent = new Intent();
+        activityIntent.setClassName(STUB_PACKAGE_NAME, STUB_PACKAGE_NAME + SIMPLE_ACTIVITY);
+        activityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        activityIntent.putExtra(EXTRA_ACTION, ACTION_ENTER_PIP);
+        activityIntent.putExtra(EXTRA_MESSENGER, mMessenger);
+        mLatch = new CountDownLatch(1);
+        mContext.startActivity(activityIntent);
+        awaitForLatch(mLatch, WAITFOR_WINDOW_FOCUS_MILLIS, "App to enter PIP");
+
+        // 3. Remove the PIP task
+        runWithShellPermissionIdentity(
+                () -> {
+                    final int[] taskId = {-1};
+                    PollingCheck.check(
+                            "Could not find pinned task",
+                            5000,
+                            () -> {
+                                List<ActivityManager.RunningTaskInfo> tasks =
+                                        ActivityTaskManager.getInstance().getTasks(100);
+                                for (ActivityManager.RunningTaskInfo task : tasks) {
+                                    if (task.topActivity != null
+                                            && task.topActivity
+                                                    .getPackageName()
+                                                    .equals(STUB_PACKAGE_NAME)
+                                            && task.getWindowingMode()
+                                                    == WindowConfiguration.WINDOWING_MODE_PINNED) {
+                                        taskId[0] = task.id;
+                                        return true;
+                                    }
+                                }
+                                return false;
+                            });
+                    ActivityTaskManager.getInstance().removeTask(taskId[0]);
+                });
+
+        // 4. Assert process is still alive (because service is running)
+        SystemClock.sleep(WAITFOR_SETTLE_DOWN);
+        assertTrue("Process should still be alive", isProcessAlive(pid));
+
+        // 5. Stop the service
+        startService(ACTION_FINISH, STUB_SERVICE_NAME, false, false, false, false, null);
+
+        // 6. Wait for process to die
+        waitForGone(mWatcher);
+
+        long now2 = System.currentTimeMillis();
+        List<ApplicationExitInfo> list =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        STUB_PACKAGE_NAME,
+                        pid,
+                        1,
+                        mActivityManager::getHistoricalProcessExitReasons,
+                        android.Manifest.permission.DUMP);
+
+        assertTrue(list != null && list.size() == 1);
+        verify(
+                list.get(0),
+                pid,
+                mStubPackageUid,
+                STUB_PACKAGE_NAME,
+                ApplicationExitInfo.REASON_USER_REQUESTED,
+                null,
+                null,
+                now,
+                now2);
+        assertEquals(ApplicationExitInfo.SUBREASON_REMOVE_TASK, list.get(0).getSubReason());
+    }
+
+    @Test
     public void testPackageDisabled() throws Exception {
         // Start a process and do nothing
         startService(ACTION_NONE, STUB_SERVICE_NAME, false, false);
@@ -2515,5 +2600,17 @@ public final class ActivityManagerAppExitInfoTest {
                         + " for pid: "
                         + pid);
         return null;
+    }
+
+    private boolean isProcessAlive(int pid) {
+        final ActivityManager am = mContext.getSystemService(ActivityManager.class);
+        return ShellIdentityUtils.invokeMethodWithShellPermissions(
+                am,
+                (a) -> {
+                    List<RunningAppProcessInfo> list = a.getRunningAppProcesses();
+                    if (list == null) return false;
+                    return list.stream().anyMatch(info -> info.pid == pid);
+                },
+                android.Manifest.permission.REAL_GET_TASKS);
     }
 }
