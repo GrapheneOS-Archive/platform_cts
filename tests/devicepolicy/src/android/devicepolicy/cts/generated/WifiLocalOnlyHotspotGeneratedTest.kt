@@ -18,7 +18,7 @@
 package android.devicepolicy.cts
 
 import android.app.admin.flags.Flags
-import android.app.admin.policy.DeviceConnectivityManagement
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
@@ -63,20 +63,17 @@ public final class WifiLocalOnlyHotspotPolicyScopeDevice
 @ApiTest(
     apis =
         [
-            "android.app.admin.policy.DeviceConnectivityManagement#WIFI_LOCAL_ONLY_HOTSPOT",
-            "android.app.admin.policy.DeviceConnectivityManagement#WIFI_LOCAL_ONLY_HOTSPOT_DISABLED",
-            "android.app.admin.policy.DeviceConnectivityManagement#WIFI_LOCAL_ONLY_HOTSPOT_ENABLED",
+            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_LOCAL_ONLY_HOTSPOT",
+            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_LOCAL_ONLY_HOTSPOT_DISABLED",
+            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_LOCAL_ONLY_HOTSPOT_ENABLED",
         ]
 )
 class WifiLocalOnlyHotspotGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier by lazy { DeviceConnectivityManagement.WIFI_LOCAL_ONLY_HOTSPOT }
+    override val policyIdentifier by lazy { Wifi.WIFI_LOCAL_ONLY_HOTSPOT }
 
     override val validValues by lazy {
-        listOf(
-            DeviceConnectivityManagement.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED,
-            DeviceConnectivityManagement.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED,
-        )
+        listOf(Wifi.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED, Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED)
     }
 
     override val invalidValueTestCases by lazy {
