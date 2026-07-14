@@ -8056,6 +8056,31 @@ public class TelephonyManagerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(android.security.Flags.FLAG_SIM_PIN_AUTO_MANAGEMENT_ADDITIONS)
+    public void testUnenrollSimInAutoPinManagementWithNewPin_noPermission() {
+        TelephonyManager tm = mTelephonyManager.createForSubscriptionId(mTestSub);
+
+        OutcomeReceiver<Void, TelephonyManager.SimAutoPinManagementException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(Void result) {
+                        fail("Should not get a positive result.");
+                    }
+
+                    @Override
+                    public void onError(TelephonyManager.SimAutoPinManagementException error) {
+                        fail("Should not get an error.");
+                    }
+                };
+
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        tm.unenrollSimFromAutoPinManagement(
+                                "1234", getContext().getMainExecutor(), callback));
+    }
+
+    @Test
     @RequiresFlagsEnabled(android.security.Flags.FLAG_AUTO_SIM_PIN_MANAGEMENT)
     public void testGetAutoManagedPinForSim_noPermission() {
         TelephonyManager tm = mTelephonyManager.createForSubscriptionId(mTestSub);
