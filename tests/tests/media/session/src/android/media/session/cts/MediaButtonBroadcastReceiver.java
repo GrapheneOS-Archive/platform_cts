@@ -26,22 +26,26 @@ import android.view.KeyEvent;
 import java.util.function.Consumer;
 
 public class MediaButtonBroadcastReceiver extends BroadcastReceiver {
-    public static Consumer<KeyEvent> mCallback;
+    private static final Object sLock = new Object();
+    private static Consumer<KeyEvent> sCallback;
 
     @Override
     public void onReceive(Context context, Intent intent) {
         assertEquals(Intent.ACTION_MEDIA_BUTTON, intent.getAction());
         KeyEvent keyEvent = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
-        synchronized (MediaButtonBroadcastReceiver.class) {
-            if (mCallback != null) {
-                mCallback.accept(keyEvent);
-            }
+        Consumer<KeyEvent> callback;
+        synchronized (sLock) {
+            callback = sCallback;
+        }
+        if (callback != null) {
+            callback.accept(keyEvent);
         }
     }
 
-    public static synchronized void setCallback(Consumer<KeyEvent> callback) {
-        synchronized (MediaButtonBroadcastReceiver.class) {
-            mCallback = callback;
+    /** Sets the callback to receive key events processed by this receiver. */
+    public static void setCallback(Consumer<KeyEvent> callback) {
+        synchronized (sLock) {
+            sCallback = callback;
         }
     }
 }
