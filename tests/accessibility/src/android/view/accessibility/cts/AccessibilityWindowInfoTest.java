@@ -88,7 +88,7 @@ public class AccessibilityWindowInfoTest {
         Parcel parcel = Parcel.obtain();
         AccessibilityWindowInfo w1 = AccessibilityWindowInfo.obtain();
 
-        w1.setWindowControlId(42);
+        w1.setControllingWindowId(42);
         w1.addControlledWindow(100);
         w1.addControlledWindow(101);
 

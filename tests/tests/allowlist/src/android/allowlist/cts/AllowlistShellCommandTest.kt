@@ -20,12 +20,14 @@ import android.allowlist.cts.AllowlistTestUtils.TEST_PROVIDER_PACKAGE
 import android.allowlist.cts.AllowlistTestUtils.setTestProviderResponse
 import android.annotation.SuppressLint
 import android.content.pm.SignedPackage
+import android.content.pm.SignedPackageWithMetadata
 import android.os.Bundle
 import android.os.Process
 import android.os.allowlist.AllowlistManager
 import android.os.allowlist.AllowlistRequest
 import android.os.allowlist.AllowlistResponse
 import android.os.allowlist.SignedPackageMultiMap
+import android.os.allowlist.SignedPackageWithMetadataMultiMap
 import android.permission.flags.Flags
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
@@ -99,7 +101,7 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(arrayListOf())
-        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedPackages = queryAllowlistPackages(request)
         assertThat(allowedPackages).contains(testPackage1)
         assertThat(allowedPackages).contains(testPackage2)
     }
@@ -117,7 +119,7 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(arrayListOf())
-        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedPackages = queryAllowlistPackages(request)
         assertThat(allowedPackages).contains(testPackageCertHistory)
     }
 
@@ -134,7 +136,7 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(arrayListOf(testPackageCertHistory))
-        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedPackages = queryAllowlistPackages(request)
         assertThat(allowedPackages).containsExactly(testPackageCertHistory)
     }
 
@@ -146,7 +148,7 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(null)
-        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedPackages = queryAllowlistPackages(request)
         assertThat(allowedPackages).contains(testPackage1)
         assertThat(allowedPackages).contains(testPackage2)
     }
@@ -159,7 +161,7 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(arrayListOf(testPackage1))
-        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedPackages = queryAllowlistPackages(request)
         assertThat(allowedPackages).containsExactly(testPackage1)
     }
 
@@ -170,7 +172,7 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(arrayListOf(testPackage1, testPackage2))
-        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedPackages = queryAllowlistPackages(request)
         assertThat(allowedPackages).contains(SignedPackage("*", null))
     }
 
@@ -183,7 +185,7 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(arrayListOf(), arrayListOf())
-        val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedMap = queryAllowlistPackageTargets(request)
         assertThat(allowedMap).containsKey(testPackage1)
         assertThat(allowedMap[testPackage1]?.map { it.packageName }).containsExactly(
             testTarget1,
@@ -200,7 +202,7 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(null, null)
-        val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedMap = queryAllowlistPackageTargets(request)
         assertThat(allowedMap).containsKey(testPackage1)
         assertThat(allowedMap[testPackage1]?.map { it.packageName }).containsExactly(
             testTarget1,
@@ -223,7 +225,7 @@ class AllowlistShellCommandTest {
 
         val signedTestTarget2 = SignedPackage(testTarget2, null)
         val request = createRequest(arrayListOf(testPackage1), arrayListOf(signedTestTarget2))
-        val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedMap = queryAllowlistPackageTargets(request)
         assertThat(allowedMap).containsKey(testPackage1)
         assertThat(allowedMap[testPackage1]?.map { it.packageName }).containsExactly(testTarget2)
     }
@@ -237,7 +239,7 @@ class AllowlistShellCommandTest {
 
         val signedTestTarget2 = SignedPackage(testTarget2, null)
         val request = createRequest(arrayListOf(testPackage1), arrayListOf(signedTestTarget2))
-        val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedMap = queryAllowlistPackageTargets(request)
         val wildCardPackage = SignedPackage("*", null)
         assertThat(allowedMap).containsKey(wildCardPackage)
         assertThat(allowedMap[wildCardPackage]?.map { it.packageName }).containsExactly(testTarget2)
@@ -252,7 +254,7 @@ class AllowlistShellCommandTest {
 
         val signedTestTarget1 = SignedPackage(testTarget1, null)
         val request = createRequest(arrayListOf(testPackage2), arrayListOf(signedTestTarget1))
-        val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedMap = queryAllowlistPackageTargets(request)
         assertThat(allowedMap).containsKey(testPackage2)
         assertThat(allowedMap[testPackage2]).contains(SignedPackage("*", null))
     }
@@ -273,7 +275,7 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(arrayListOf(), arrayListOf())
-        val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedMap = queryAllowlistPackageTargets(request)
         assertThat(allowedMap).containsKey(testPackageCertHistory)
         assertThat(allowedMap[testPackageCertHistory]).containsExactly(signedTestTarget1)
     }
@@ -286,7 +288,7 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(arrayListOf())
-        var allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        var allowedPackages = queryAllowlistPackages(request)
         assertThat(allowedPackages).containsExactly(testPackage1, testPackage2)
 
         runShellCommand(
@@ -294,7 +296,7 @@ class AllowlistShellCommandTest {
                     testPackage1.toShellString()
         )
 
-        allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        allowedPackages = queryAllowlistPackages(request)
         assertThat(allowedPackages).containsExactly(testPackage2)
     }
 
@@ -312,14 +314,14 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(arrayListOf(), arrayListOf())
-        var allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        var allowedMap = queryAllowlistPackageTargets(request)
         assertThat(allowedMap.keys).containsExactly(testPackage1, testPackage2)
 
         runShellCommand(
             "cmd allowlist remove-package ${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     testPackage1.toShellString()
         )
-        allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        allowedMap = queryAllowlistPackageTargets(request)
         assertThat(allowedMap.keys).containsExactly(testPackage2)
     }
 
@@ -336,7 +338,7 @@ class AllowlistShellCommandTest {
         )
 
         val request = createRequest(arrayListOf())
-        var allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        var allowedPackages = queryAllowlistPackages(request)
         assertThat(allowedPackages).containsExactly(testPackage1, testPackageCertHistory)
 
         runShellCommand(
@@ -344,7 +346,7 @@ class AllowlistShellCommandTest {
                     testPackageCertHistory.toShellStringWithCertHistory()
         )
 
-        allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        allowedPackages = queryAllowlistPackages(request)
         assertThat(allowedPackages).containsExactly(testPackage1)
     }
 
@@ -500,7 +502,7 @@ class AllowlistShellCommandTest {
 
         val testPackage3 = SignedPackage("test.package3", byteArrayOf(0x3))
         val request = createRequest(arrayListOf(testPackage1, testPackage2, testPackage3))
-        val allowedPackages = queryAllowlistPackages(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedPackages = queryAllowlistPackages(request)
         assertThat(allowedPackages).containsExactly(testPackage1, testPackage2)
     }
 
@@ -530,7 +532,7 @@ class AllowlistShellCommandTest {
         }
 
         val request = createRequest(arrayListOf(testPackage1), arrayListOf())
-        val allowedMap = queryAllowlistPackageTargets(AllowlistManager.ALLOWLIST_ID_TEST, request)
+        val allowedMap = queryAllowlistPackageTargets(request)
         assertThat(allowedMap).containsKey(testPackage1)
         assertThat(allowedMap[testPackage1]?.map { it.packageName }).containsExactly(
             testTarget1,
@@ -540,8 +542,6 @@ class AllowlistShellCommandTest {
         assertThat(allowedMap).containsKey(testPackage2)
         assertThat(allowedMap[testPackage2]?.map { it.packageName }).containsExactly(testTarget1)
     }
-
-
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
@@ -553,6 +553,23 @@ class AllowlistShellCommandTest {
         assertThat(output).contains("SecurityException")
         assertThat(output).contains(
             "Root privileges are required to use this command for allowlist")
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED,
+        android.hardware.biometrics.Flags.FLAG_AGENT_AUTH_XDEVICE_TOKEN
+    )
+    fun testAddPackages_rootEnabledCrossDeviceAuthenticationAllowlist_throwsSecurityException() {
+        val output = runNonRootShellCommandWithStderr(
+            "cmd allowlist add-packages " +
+                    AllowlistManager.ALLOWLIST_ID_COMPANION_CROSS_DEVICE_AUTHENTICATION + " " +
+                    testPackage1.toShellString()
+        )
+        assertThat(output).contains("SecurityException")
+        assertThat(output).contains(
+            "Root privileges are required to use this command for allowlist"
+        )
     }
 
     @Test
@@ -602,10 +619,7 @@ class AllowlistShellCommandTest {
         assertThat(output).contains("Added [SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}] to the Shell allowlist 7")
     }
 
-    private fun queryAllowlistPackages(
-        allowlistId: Int,
-        request: AllowlistRequest,
-    ): List<SignedPackage> {
+    private fun executeAllowlistQuery(request: AllowlistRequest): AllowlistResponse {
         val latch = CountDownLatch(1)
         var response: AllowlistResponse? = null
 
@@ -618,33 +632,40 @@ class AllowlistShellCommandTest {
         assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
         assertThat(response).isNotNull()
         assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_SUCCESS)
-        return response.data.getParcelableArrayList(
+        return response!!
+    }
+
+    private fun queryAllowlistPackages(
+        request: AllowlistRequest,
+    ): List<SignedPackage> =
+        executeAllowlistQuery(request).data.getParcelableArrayList(
             AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES,
             SignedPackage::class.java
         ) ?: emptyList()
-    }
 
     private fun queryAllowlistPackageTargets(
-        allowlistId: Int,
         request: AllowlistRequest
-    ): Map<SignedPackage, List<SignedPackage>> {
-        val latch = CountDownLatch(1)
-        var response: AllowlistResponse? = null
-
-        runWithShellPermissionIdentity {
-            allowlistManager.queryAllowlist(request, context.mainExecutor) { resp ->
-                response = resp
-                latch.countDown()
-            }
-        }
-        assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
-        assertThat(response).isNotNull()
-        assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_SUCCESS)
-        return response.data.getParcelable(
+    ): Map<SignedPackage, List<SignedPackage>> =
+        executeAllowlistQuery(request).data.getParcelable(
             AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGE_MULTI_MAP,
             SignedPackageMultiMap::class.java
         )?.map ?: emptyMap()
-    }
+
+    private fun queryAllowlistPackagesWithMetadata(
+        request: AllowlistRequest,
+    ): List<SignedPackageWithMetadata> =
+        executeAllowlistQuery(request).data.getParcelableArrayList(
+            AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA,
+            SignedPackageWithMetadata::class.java
+        ) ?: emptyList()
+
+    private fun queryAllowlistPackageTargetsWithMetadata(
+        request: AllowlistRequest
+    ): Map<SignedPackageWithMetadata, List<SignedPackageWithMetadata>> =
+        executeAllowlistQuery(request).data.getParcelable(
+            AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP,
+            SignedPackageWithMetadataMultiMap::class.java
+        )?.map ?: emptyMap()
 
     private fun SignedPackage.toShellString(): String =
         if (hasCertificateDigest()) {
@@ -679,6 +700,548 @@ class AllowlistShellCommandTest {
         val nonRootPrefix =
             if (runShellCommand("id -u").trim() == "0") "su ${Process.SHELL_UID} " else ""
         return runShellCommandWithStderr("$nonRootPrefix$cmd")
+    }
+
+    private fun queryAllowlistMetadataBoolean(
+        request: AllowlistRequest,
+        key: String
+    ): Boolean =
+        executeAllowlistQuery(request).data.getBoolean(key, false)
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddMetadata_registeredStoreRegionSupported_writesMetadataToAllowlist() {
+        runShellCommand(
+            "cmd allowlist add-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}:boolean:true"
+        )
+
+        val request = createRequest()
+        val result = queryAllowlistMetadataBoolean(
+            request,
+            AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED
+        )
+        assertThat(result).isTrue()
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testRemoveMetadata_registeredStoreRegionSupported_removesMetadataFromAllowlist() {
+        runShellCommand(
+            "cmd allowlist add-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}:boolean:true"
+        )
+
+        val request = createRequest()
+        val result = queryAllowlistMetadataBoolean(
+            request,
+            AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED
+        )
+        assertThat(result).isTrue()
+
+        runShellCommand(
+            "cmd allowlist remove-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED
+        )
+
+        val response = executeAllowlistQuery(request)
+        assertThat(response.data.containsKey(AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED)).isFalse()
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testListShellAllowlist_withMetadata_dumpedShellAllowlist() {
+        runShellCommand(
+            "cmd allowlist add-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}:boolean:true"
+        )
+
+        val output =
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
+        assertThat(output).contains("Allowlist-level metadata from Shell allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}:")
+        assertThat(output).contains("${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}: true")
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackagesWithMetadata_returnsPackagesWithMetadata() {
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} " +
+                    "${AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED}:boolean:true;" +
+                    "key_str:string:val1"
+        )
+
+        val request = createRequest()
+        val allowedPackages = queryAllowlistPackagesWithMetadata(request)
+        assertThat(allowedPackages).hasSize(1)
+        assertThat(allowedPackages[0].signedPackage).isEqualTo(testPackage1)
+        assertThat(
+            allowedPackages[0].metadata.getBoolean(
+                AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED
+            )
+        ).isTrue()
+        assertThat(allowedPackages[0].metadata.getString("key_str")).isEqualTo("val1")
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackagesWithMetadata_arrayTypes_returnsPackagesWithMetadata() {
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} key_int_arr:int-array:1,2,3;key_str_arr:string-array:foo,bar"
+        )
+
+        val request = createRequest()
+        val allowedPackages = queryAllowlistPackagesWithMetadata(request)
+        assertThat(allowedPackages).hasSize(1)
+        assertThat(allowedPackages[0].signedPackage).isEqualTo(testPackage1)
+        assertThat(allowedPackages[0].metadata.getIntArray("key_int_arr")).isEqualTo(intArrayOf(1, 2, 3))
+        assertThat(allowedPackages[0].metadata.getStringArray("key_str_arr")).isEqualTo(arrayOf("foo", "bar"))
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackagesWithMetadata_samePackage_overwritesMetadata() {
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} key_str:string:old_val"
+        )
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} key_str:string:new_val"
+        )
+
+        val request = createRequest()
+        val allowedPackages = queryAllowlistPackagesWithMetadata(request)
+        assertThat(allowedPackages).hasSize(1)
+        assertThat(allowedPackages[0].signedPackage).isEqualTo(testPackage1)
+        assertThat(allowedPackages[0].metadata.getString("key_str")).isEqualTo("new_val")
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackagesWithMetadata_emptyFilter_returnsAllPackages() {
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} key_bool:boolean:true"
+        )
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage2.toShellString()} key_int:int:42"
+        )
+
+        val request = createRequest(arrayListOf())
+        val allowedPackages = queryAllowlistPackagesWithMetadata(request)
+        assertThat(allowedPackages.map { it.signedPackage }).containsExactly(testPackage1, testPackage2)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackagesWithMetadata_nonEmptyFilter_returnsFilteredPackages() {
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} key_bool:boolean:true"
+        )
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage2.toShellString()} key_int:int:42"
+        )
+
+        val request = createRequest(arrayListOf(testPackage1))
+        val allowedPackages = queryAllowlistPackagesWithMetadata(request)
+        assertThat(allowedPackages).hasSize(1)
+        assertThat(allowedPackages[0].signedPackage).isEqualTo(testPackage1)
+        assertThat(allowedPackages[0].metadata.getBoolean("key_bool")).isTrue()
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackagesWithMetadata_addWildcard_returnsWildcardPackage() {
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "* key_str:string:wildcard"
+        )
+
+        val request = createRequest(arrayListOf(testPackage1))
+        val allowedPackages = queryAllowlistPackagesWithMetadata(request)
+        assertThat(allowedPackages).hasSize(1)
+        assertThat(allowedPackages[0].signedPackage).isEqualTo(SignedPackage("*", null))
+        assertThat(allowedPackages[0].metadata.getString("key_str")).isEqualTo("wildcard")
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackagesWithMetadata_withCertHistory_returnsPackageWithCertHistory() {
+        val testPackageCertHistory = SignedPackage.createWithCertificateDigestHistory(
+            "test.package.certhistory",
+            certHistory
+        )
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackageCertHistory.toShellStringWithCertHistory()} key_long:long:100"
+        )
+
+        val request = createRequest(arrayListOf())
+        val allowedPackages = queryAllowlistPackagesWithMetadata(request)
+        assertThat(allowedPackages).hasSize(1)
+        assertThat(allowedPackages[0].signedPackage).isEqualTo(testPackageCertHistory)
+        assertThat(allowedPackages[0].metadata.getLong("key_long")).isEqualTo(100L)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackageWithMetadataMultiMap_returnsMultiMapWithMetadata() {
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellStringWithCertHistory()} srckey:string:srcval " +
+                    "$testTarget1 pkgkey:boolean:true"
+        )
+
+        val request = createRequest()
+        val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
+        assertThat(allowedMap).hasSize(1)
+        val srcPackage = allowedMap.keys.first()
+        assertThat(srcPackage.signedPackage).isEqualTo(testPackage1)
+        assertThat(srcPackage.metadata.getString("srckey")).isEqualTo("srcval")
+        val targetPackages = allowedMap[srcPackage]!!
+        assertThat(targetPackages).hasSize(1)
+        assertThat(targetPackages[0].signedPackage.packageName).isEqualTo(testTarget1)
+        assertThat(targetPackages[0].metadata.getBoolean("pkgkey")).isTrue()
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackageWithMetadataMultiMap_samePackage_overwritesMetadata() {
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} srckey:string:old_src " +
+                    "$testTarget1 pkgkey:string:old_tgt"
+        )
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} srckey:string:new_src " +
+                    "$testTarget1 pkgkey:string:new_tgt"
+        )
+
+        val request = createRequest()
+        val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
+        assertThat(allowedMap.keys).hasSize(1)
+        val srcPackage = allowedMap.keys.first()
+        assertThat(srcPackage.signedPackage).isEqualTo(testPackage1)
+        assertThat(srcPackage.metadata.getString("srckey")).isEqualTo("new_src")
+        val targetPackages = allowedMap[srcPackage]!!
+        assertThat(targetPackages).hasSize(1)
+        assertThat(targetPackages[0].signedPackage.packageName).isEqualTo(testTarget1)
+        assertThat(targetPackages[0].metadata.getString("pkgkey")).isEqualTo("new_tgt")
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackageWithMetadataMultiMap_emptyFilter_returnsAll() {
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} srckey:string:srcval " +
+                    "$testTarget1,$testTarget2 pkgkey:boolean:true"
+        )
+
+        val request = createRequest(arrayListOf(), arrayListOf())
+        val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
+        assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(testPackage1)
+        val srcPackage = allowedMap.keys.first()
+        assertThat(allowedMap[srcPackage]?.map { it.signedPackage.packageName }).containsExactly(
+            testTarget1,
+            testTarget2
+        )
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackageWithMetadataMultiMap_filterPackage_returnsFilteredPackagesAndTargets() {
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} srckey:string:srcval1 " +
+                    "$testTarget1,$testTarget2 pkgkey:boolean:true"
+        )
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage2.toShellString()} srckey:string:srcval2 " +
+                    "$testTarget1 pkgkey:boolean:true"
+        )
+
+        val signedTestTarget2 = SignedPackage(testTarget2, null)
+        val request = createRequest(arrayListOf(testPackage1), arrayListOf(signedTestTarget2))
+        val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
+        assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(testPackage1)
+        val srcPackage = allowedMap.keys.first()
+        assertThat(allowedMap[srcPackage]?.map { it.signedPackage.packageName }).containsExactly(testTarget2)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackageWithMetadataMultiMap_addWildcardForPackage_returnsWildcardPackage() {
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "* srckey:string:srcval " +
+                    "$testTarget1,$testTarget2 pkgkey:boolean:true"
+        )
+
+        val signedTestTarget2 = SignedPackage(testTarget2, null)
+        val request = createRequest(arrayListOf(testPackage1), arrayListOf(signedTestTarget2))
+        val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
+        assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(SignedPackage("*", null))
+        val wildCardPackage = allowedMap.keys.first()
+        assertThat(allowedMap[wildCardPackage]?.map { it.signedPackage.packageName }).containsExactly(testTarget2)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackageWithMetadataMultiMap_addWildcardForTargets_returnsWildcardTargets() {
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage2.toShellString()} srckey:string:srcval " +
+                    "* pkgkey:boolean:true"
+        )
+
+        val signedTestTarget1 = SignedPackage(testTarget1, null)
+        val request = createRequest(arrayListOf(testPackage2), arrayListOf(signedTestTarget1))
+        val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
+        assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(testPackage2)
+        val srcPackage = allowedMap.keys.first()
+        assertThat(allowedMap[srcPackage]?.map { it.signedPackage }).containsExactly(SignedPackage("*", null))
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAddPackageWithMetadataMultiMap_withCertHistoryForPackage_returnsCorrectMultiMap() {
+        val testPackageCertHistory = SignedPackage.createWithCertificateDigestHistory(
+            "test.package.certhistory",
+            certHistory
+        )
+        val signedTestTarget1 = SignedPackage(testTarget1, null)
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackageCertHistory.toShellStringWithCertHistory()} srckey:string:srcval " +
+                    "$testTarget1 pkgkey:boolean:true"
+        )
+
+        val request = createRequest(arrayListOf(), arrayListOf())
+        val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
+        assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(testPackageCertHistory)
+        val srcPackage = allowedMap.keys.first()
+        assertThat(allowedMap[srcPackage]?.map { it.signedPackage }).containsExactly(signedTestTarget1)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testRemovePackage_removedFromShellPackagesWithMetadataAllowlist() {
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} key_bool:boolean:true"
+        )
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage2.toShellString()} key_bool:boolean:false"
+        )
+
+        val request = createRequest(arrayListOf())
+        var allowedPackages = queryAllowlistPackagesWithMetadata(request)
+        assertThat(allowedPackages.map { it.signedPackage }).containsExactly(testPackage1, testPackage2)
+
+        runShellCommand(
+            "cmd allowlist remove-package ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    testPackage1.toShellString()
+        )
+
+        allowedPackages = queryAllowlistPackagesWithMetadata(request)
+        assertThat(allowedPackages.map { it.signedPackage }).containsExactly(testPackage2)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testRemovePackage_removedFromShellPackageWithMetadataMultiMapAllowlist() {
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} srckey:string:srcval1 " +
+                    "$testTarget1,$testTarget2 pkgkey:boolean:true"
+        )
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage2.toShellString()} srckey:string:srcval2 " +
+                    "$testTarget1 pkgkey:boolean:true"
+        )
+
+        val request = createRequest(arrayListOf(), arrayListOf())
+        var allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
+        assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(testPackage1, testPackage2)
+
+        runShellCommand(
+            "cmd allowlist remove-package ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    testPackage1.toShellString()
+        )
+        allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
+        assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(testPackage2)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testClearShellAllowlist_withMetadata_allowlistCleared() {
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} key_bool:boolean:true"
+        )
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage2.toShellString()} srckey:string:srcval " +
+                    "$testTarget1 pkgkey:boolean:true"
+        )
+
+        var output =
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
+        assertThat(output).contains("Allowed packages with metadata from Shell allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}:")
+        assertThat(output).contains("SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}, metadata=Bundle[{key_bool=true}]}")
+
+        runShellCommand(
+            "cmd allowlist clear-shell-allowlist " +
+                    AllowlistManager.ALLOWLIST_ID_TEST
+        )
+        output =
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
+        assertThat(output).contains(
+            "No Shell allowlist for ID " +
+                    AllowlistManager.ALLOWLIST_ID_TEST
+        )
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testListShellAllowlist_withPackagesWithMetadata_dumpedShellAllowlist() {
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} key_bool:boolean:true"
+        )
+
+        val output =
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
+        assertThat(output).contains("Allowed packages with metadata from Shell allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}:")
+        assertThat(output).contains("SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}, metadata=Bundle[{key_bool=true}]}")
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testListShellAllowlist_withPackageWithMetadataMultiMap_dumpedShellAllowlist() {
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage2.toShellString()} srckey:string:srcval " +
+                    "$testTarget1,$testTarget2 pkgkey:boolean:true"
+        )
+
+        val output =
+            runShellCommand(
+                "cmd allowlist list-shell-allowlist " +
+                        AllowlistManager.ALLOWLIST_ID_TEST
+            )
+        assertThat(output).contains("Allowed package and target apps with metadata from Shell allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}:")
+        assertThat(output).contains("SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.package2, certificateDigestHistory=[02]}, metadata=Bundle[{srckey=srcval}]}")
+        assertThat(output).contains("SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.target1, certificateDigestHistory=null}, metadata=Bundle[{pkgkey=true}]}")
+        assertThat(output).contains("SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.target2, certificateDigestHistory=null}, metadata=Bundle[{pkgkey=true}]}")
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testQueryAllowlist_withTestProvider_mergedPackagesWithMetadataWithProvider() {
+        runShellCommand(
+            "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} key_bool:boolean:true"
+        )
+
+        val testPackageWithMetadata2 = SignedPackageWithMetadata(
+            testPackage2,
+            Bundle().apply { putString("key_str", "val2") }
+        )
+        val responseData = Bundle().apply {
+            putParcelableArrayList(
+                AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA,
+                arrayListOf(testPackageWithMetadata2)
+            )
+        }
+        val customResponse =
+            AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
+
+        runWithShellPermissionIdentity {
+            setTestProviderResponse(context, customResponse)
+        }
+
+        val testPackage3 = SignedPackage("test.package3", byteArrayOf(0x3))
+        val request = createRequest(arrayListOf(testPackage1, testPackage2, testPackage3))
+        val allowedPackages = queryAllowlistPackagesWithMetadata(request)
+        assertThat(allowedPackages.map { it.signedPackage }).containsExactly(
+            testPackage1,
+            testPackage2
+        )
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testQueryAllowlist_withTestProvider_mergedPackageWithMetadataMultiMapWithProvider() {
+        runShellCommand(
+            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackage1.toShellString()} srckey:string:srcval " +
+                    "$testTarget1 pkgkey:boolean:true"
+        )
+
+        val signedTestTarget1 = SignedPackage(testTarget1, null)
+        val signedTestTarget2 = SignedPackage(testTarget2, null)
+        val targetMetadata = Bundle().apply { putBoolean("pkgkey", true) }
+        val source2 = SignedPackageWithMetadata(testPackage2, Bundle().apply { putString("srckey", "srcval2") })
+        val target2 = SignedPackageWithMetadata(signedTestTarget2, targetMetadata)
+        val target1 = SignedPackageWithMetadata(signedTestTarget1, targetMetadata)
+        val responseData = Bundle().apply {
+            putParcelable(
+                AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP,
+                SignedPackageWithMetadataMultiMap(mapOf(
+                    SignedPackageWithMetadata(testPackage1, Bundle().apply { putString("srckey", "srcval") }) to listOf(target2),
+                    source2 to listOf(target1)
+                ))
+            )
+        }
+        val customResponse =
+            AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData)
+
+        runWithShellPermissionIdentity {
+            setTestProviderResponse(context, customResponse)
+        }
+
+        val request = createRequest(arrayListOf(testPackage1), arrayListOf())
+        val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
+        assertThat(allowedMap.keys.map { it.signedPackage }).contains(
+            testPackage1
+        )
+        val srcPackage1Key = allowedMap.keys.first { it.signedPackage == testPackage1 }
+        assertThat(allowedMap[srcPackage1Key]?.map { it.signedPackage.packageName }).containsExactly(
+            testTarget1,
+            testTarget2
+        )
+
+        assertThat(allowedMap.keys.map { it.signedPackage }).contains(
+            testPackage2
+        )
+        val srcPackage2Key = allowedMap.keys.first { it.signedPackage == testPackage2 }
+        assertThat(allowedMap[srcPackage2Key]?.map { it.signedPackage.packageName }).containsExactly(
+            testTarget1
+        )
     }
 
     companion object {

@@ -24,10 +24,10 @@ import static org.junit.Assert.assertTrue;
 import android.media.AudioFormat;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
-import android.media.MediaFormat;
 import android.media.MediaCodecList;
+import android.media.MediaFormat;
+import android.media.encoder.cts.EncoderTestXheAac.WavInfo;
 import android.media.swcodec.flags.Flags;
-import android.os.Build;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -41,15 +41,14 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.DataOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-
-import android.media.encoder.cts.EncoderTestXheAac.WavInfo;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Random;
 
@@ -73,31 +72,97 @@ public class EncDecTestXheAac {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
-    public void before() {
-        int apiLevel = Build.VERSION.SDK_INT;
-        if (Build.VERSION.PREVIEW_SDK_INT > 0) {
-            apiLevel++;
+    public void before() throws IOException {
+        MediaFormat format = new MediaFormat();
+        format.setString(MediaFormat.KEY_MIME, MediaFormat.MIMETYPE_AUDIO_AAC);
+        format.setInteger(
+                MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectXHE);
+        format.setInteger(MediaFormat.KEY_SAMPLE_RATE, 44100);
+        format.setInteger(MediaFormat.KEY_CHANNEL_COUNT, 2);
+        format.setInteger(MediaFormat.KEY_BIT_RATE, 128000);
+        String[] encoderNames = getEncoderNamesForFormat(format);
+        String[] decoderNames = getDecoderNamesForFormat(format);
+        boolean canInstantiateEnc = false;
+        boolean canInstantiateDec = false;
+        for (String name : encoderNames) {
+            try {
+                MediaCodec codec = createEncoderByName(name, format);
+                if (codec != null) {
+                    canInstantiateEnc = true;
+                    codec.release();
+                }
+            } catch (Exception ignored) {
+                // Codec cannot be instantiated or configured on this device; skip it.
+            }
         }
-        Assume.assumeTrue("Test only runs on Android C or later",
-                apiLevel >= Build.VERSION_CODES.BAKLAVA + 1);
+        for (String name : decoderNames) {
+            try {
+                MediaCodec codec = createDecoderByName(name, format);
+                if (codec != null) {
+                    canInstantiateDec = true;
+                    codec.release();
+                }
+            } catch (Exception ignored) {
+                // Codec cannot be instantiated or configured on this device; skip it.
+            }
+        }
+        Assume.assumeTrue(
+                "Device must support both xHE-AAC encoder and decoder",
+                canInstantiateEnc && canInstantiateDec);
     }
 
-    private MediaCodec createEncoder(MediaFormat format)
-            throws IOException {
+    private static String[] getEncoderNamesForFormat(MediaFormat format) {
         MediaCodecList mcl = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
-        String encoderName = mcl.findEncoderForFormat(format);
-        MediaCodec codec = MediaCodec.createByCodecName(encoderName);
+        ArrayList<String> names = new ArrayList<>();
+        for (MediaCodecInfo info : mcl.getCodecInfos()) {
+            if (!info.isEncoder()) {
+                continue;
+            }
+            try {
+                MediaCodecInfo.CodecCapabilities caps =
+                        info.getCapabilitiesForType(format.getString(MediaFormat.KEY_MIME));
+                if (caps != null && caps.isFormatSupported(format)) {
+                    names.add(info.getName());
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Codec does not support this MIME type; ignore and check next codec.
+            }
+        }
+        return names.toArray(new String[0]);
+    }
+
+    private static String[] getDecoderNamesForFormat(MediaFormat format) {
+        MediaCodecList mcl = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
+        ArrayList<String> names = new ArrayList<>();
+        for (MediaCodecInfo info : mcl.getCodecInfos()) {
+            if (info.isEncoder()) {
+                continue;
+            }
+            try {
+                MediaCodecInfo.CodecCapabilities caps =
+                        info.getCapabilitiesForType(format.getString(MediaFormat.KEY_MIME));
+                if (caps != null && caps.isFormatSupported(format)) {
+                    names.add(info.getName());
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Codec does not support this MIME type; ignore and check next codec.
+            }
+        }
+        return names.toArray(new String[0]);
+    }
+
+    private MediaCodec createEncoderByName(String name, MediaFormat format) throws IOException {
+        MediaCodec codec = MediaCodec.createByCodecName(name);
         codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
         return codec;
     }
 
-    private MediaCodec createDecoder(MediaFormat format) throws IOException {
-        MediaCodec codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
+    private MediaCodec createDecoderByName(String name, MediaFormat format) throws IOException {
+        MediaCodec codec = MediaCodec.createByCodecName(name);
         format.setString(MediaFormat.KEY_MIME, MediaFormat.MIMETYPE_AUDIO_AAC);
-        format.setInteger(MediaFormat.KEY_AAC_PROFILE,
-                MediaCodecInfo.CodecProfileLevel.AACObjectXHE);
+        format.setInteger(
+                MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectXHE);
         codec.configure(format, null, null, 0 /* decode */);
-
         return codec;
     }
 
@@ -372,45 +437,95 @@ public class EncDecTestXheAac {
                         (outputPresentationTimeUs + tolerance) >= inputPresentationTimeUs);
     }
 
-    private void encodeDecodeXheAacOnePass(String inputFileName, String outputPath,
-                                           MediaFormat format) throws Exception {
+    private void encodeDecodeXheAacOnePass(
+            String inputFileName, String outputPath, MediaFormat format) throws Exception {
         WavInfo wavInfo = EncoderTestXheAac.getWavFileInfo(inputFileName);
         format.setInteger(MediaFormat.KEY_SAMPLE_RATE, wavInfo.sampleRate);
         format.setInteger(MediaFormat.KEY_CHANNEL_COUNT, wavInfo.channels);
-        MediaCodec encoder = createEncoder(format);
-        MediaCodec decoder = createDecoder(format);
+        String[] encoderNames = getEncoderNamesForFormat(format);
+        String[] decoderNames = getDecoderNamesForFormat(format);
+        assertTrue("No xHE-AAC encoder found", encoderNames.length > 0);
+        assertTrue("No xHE-AAC decoder found", decoderNames.length > 0);
 
-        FileInputStream fis = null;
+        for (int encIdx = 0; encIdx < encoderNames.length; encIdx++) {
+            for (int decIdx = 0; decIdx < decoderNames.length; decIdx++) {
+                String encName = encoderNames[encIdx];
+                String decName = decoderNames[decIdx];
+                MediaCodec encoder = null;
+                MediaCodec decoder = null;
+                FileInputStream fis = null;
+                try {
+                    encoder = createEncoderByName(encName, format);
+                    assertNotNull("Failed to create xHE-AAC encoder " + encName, encoder);
+                    decoder = createDecoderByName(decName, format);
+                    assertNotNull("Failed to create xHE-AAC decoder " + decName, decoder);
 
-        try {
-            fis = EncoderTestXheAac.openWavFile(inputFileName, wavInfo);
-            encodeDecode(encoder, decoder, fis, sSaveResults ? new File(outputPath) : null,
-                    wavInfo);
-        } finally {
-            if (fis != null) {
-                fis.close();
-            }
-            if (encoder != null) {
-                try {
-                    encoder.stop();
-                } catch (Exception e) {
-                    Log.w(TAG, "Exception while stopping encoder", e);
+                    fis = EncoderTestXheAac.openWavFile(inputFileName, wavInfo);
+                    String outPath =
+                            (encoderNames.length > 1 || decoderNames.length > 1)
+                                    ? outputPath + "_" + encIdx + "_" + decIdx
+                                    : outputPath;
+                    encodeDecode(
+                            encoder,
+                            decoder,
+                            fis,
+                            sSaveResults ? new File(outPath) : null,
+                            wavInfo);
+                } finally {
+                    if (fis != null) {
+                        fis.close();
+                    }
+                    if (encoder != null) {
+                        try {
+                            encoder.stop();
+                        } catch (Exception e) {
+                            Log.w(TAG, "Exception while stopping encoder", e);
+                        }
+                        encoder.release();
+                    }
+                    if (decoder != null) {
+                        try {
+                            decoder.stop();
+                        } catch (Exception e) {
+                            Log.w(TAG, "Exception while stopping decoder", e);
+                        }
+                        decoder.release();
+                    }
                 }
-                encoder.release();
-            }
-            if (decoder != null) {
-                try {
-                    decoder.stop();
-                } catch (Exception e) {
-                    Log.w(TAG, "Exception while stopping decoder", e);
-                }
-                decoder.release();
             }
         }
     }
 
-    private void encodeDecodeXheAacOnePassWithBandwidth(short[] samples, String outputPath,
-            MediaFormat format, int expectedBandwidth) throws Exception {
+    private void encodeDecodeXheAacOnePassWithBandwidth(
+            short[] samples, String outputPath, MediaFormat format, int expectedBandwidth)
+            throws Exception {
+        String[] encoderNames = getEncoderNamesForFormat(format);
+        String[] decoderNames = getDecoderNamesForFormat(format);
+        assertTrue("No xHE-AAC encoder found", encoderNames.length > 0);
+        assertTrue("No xHE-AAC decoder found", decoderNames.length > 0);
+
+        for (int encIdx = 0; encIdx < encoderNames.length; encIdx++) {
+            for (int decIdx = 0; decIdx < decoderNames.length; decIdx++) {
+                String encName = encoderNames[encIdx];
+                String decName = decoderNames[decIdx];
+                String outPath =
+                        (encoderNames.length > 1 || decoderNames.length > 1)
+                                ? outputPath + "_" + encIdx + "_" + decIdx
+                                : outputPath;
+                encodeDecodeXheAacOnePassWithBandwidthForCodecs(
+                        encName, decName, samples, outPath, format, expectedBandwidth);
+            }
+        }
+    }
+
+    private void encodeDecodeXheAacOnePassWithBandwidthForCodecs(
+            String encName,
+            String decName,
+            short[] samples,
+            String outputPath,
+            MediaFormat format,
+            int expectedBandwidth)
+            throws Exception {
         WavInfo wavInfo = new WavInfo();
         wavInfo.sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE);
         wavInfo.channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
@@ -425,9 +540,14 @@ public class EncDecTestXheAac {
 
         File outputFile = sSaveResults ? new File(outputPath) : null;
 
-        MediaCodec encoder = createEncoder(format);
-        MediaCodec decoder = createDecoder(format);
+        MediaCodec encoder = null;
+        MediaCodec decoder = null;
         try {
+            encoder = createEncoderByName(encName, format);
+            assertNotNull("Failed to create xHE-AAC encoder " + encName, encoder);
+            decoder = createDecoderByName(decName, format);
+            assertNotNull("Failed to create xHE-AAC decoder " + decName, decoder);
+
             encoder.start();
             decoder.start();
 
@@ -479,7 +599,7 @@ public class EncDecTestXheAac {
                 }
 
                 // Feed encoded to the decoder
-                if(!sawEncodedEOS) {
+                if (!sawEncodedEOS) {
                     int outputBufferId = encoder.dequeueOutputBuffer(info, K_TIMEOUT_US);
 
                     if (outputBufferId >= 0) {
@@ -572,23 +692,72 @@ public class EncDecTestXheAac {
             }
 
         } finally {
-            try {
-                encoder.stop();
-            } catch (Exception e) {
-                Log.w(TAG, "Exception while stopping encoder", e);
+            if (encoder != null) {
+                try {
+                    encoder.stop();
+                } catch (Exception e) {
+                    Log.w(TAG, "Exception while stopping encoder", e);
+                }
+                encoder.release();
             }
-            encoder.release();
-            try {
-                decoder.stop();
-            } catch (Exception e) {
-                Log.w(TAG, "Exception while stopping decoder", e);
+            if (decoder != null) {
+                try {
+                    decoder.stop();
+                } catch (Exception e) {
+                    Log.w(TAG, "Exception while stopping decoder", e);
+                }
+                decoder.release();
             }
-            decoder.release();
         }
     }
 
-    private double encodeDecodeXheAacOnePassWithMeasurement(short[] samples, String outputPath,
-            MediaFormat format, int skipSecondsForRMS) throws Exception {
+    private void encodeDecodeXheAacOnePassWithMeasurement(
+            short[] samples,
+            String outputPath,
+            MediaFormat format,
+            int skipSecondsForRMS,
+            double expectedRmsDb,
+            double tolerance)
+            throws Exception {
+        String[] encoderNames = getEncoderNamesForFormat(format);
+        String[] decoderNames = getDecoderNamesForFormat(format);
+        assertTrue("No xHE-AAC encoder found", encoderNames.length > 0);
+        assertTrue("No xHE-AAC decoder found", decoderNames.length > 0);
+
+        for (int encIdx = 0; encIdx < encoderNames.length; encIdx++) {
+            for (int decIdx = 0; decIdx < decoderNames.length; decIdx++) {
+                String encName = encoderNames[encIdx];
+                String decName = decoderNames[decIdx];
+                String outPath =
+                        (encoderNames.length > 1 || decoderNames.length > 1)
+                                ? outputPath + "_" + encIdx + "_" + decIdx
+                                : outputPath;
+                double rmsDb =
+                        encodeDecodeXheAacOnePassWithMeasurementForCodecs(
+                                encName, decName, samples, outPath, format, skipSecondsForRMS);
+                if (Math.abs(rmsDb - expectedRmsDb) > tolerance) {
+                    throw new Exception(
+                            "RMS value not as expected for combination "
+                                    + encName
+                                    + " / "
+                                    + decName
+                                    + ": got "
+                                    + rmsDb
+                                    + ", expected "
+                                    + expectedRmsDb);
+                }
+            }
+        }
+    }
+
+    private double encodeDecodeXheAacOnePassWithMeasurementForCodecs(
+            String encName,
+            String decName,
+            short[] samples,
+            String outputPath,
+            MediaFormat format,
+            int skipSecondsForRMS)
+            throws Exception {
         WavInfo wavInfo = new WavInfo();
         wavInfo.sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE);
         wavInfo.channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
@@ -603,9 +772,13 @@ public class EncDecTestXheAac {
 
         File outputFile = sSaveResults ? new File(outputPath) : null;
 
-        MediaCodec encoder = createEncoder(format);
-        MediaCodec decoder = createDecoder(format);
+        MediaCodec encoder = null;
+        MediaCodec decoder = null;
         try {
+            encoder = createEncoderByName(encName, format);
+            assertNotNull("Failed to create xHE-AAC encoder " + encName, encoder);
+            decoder = createDecoderByName(decName, format);
+            assertNotNull("Failed to create xHE-AAC decoder " + decName, decoder);
             encoder.start();
             decoder.start();
 
@@ -657,7 +830,7 @@ public class EncDecTestXheAac {
                 }
 
                 // Feed encoded to the decoder
-                if(!sawEncodedEOS) {
+                if (!sawEncodedEOS) {
                     int outputBufferId = encoder.dequeueOutputBuffer(info, K_TIMEOUT_US);
 
                     if (outputBufferId >= 0) {
@@ -748,18 +921,22 @@ public class EncDecTestXheAac {
             return rms[0]; // return combined RMS for l+r
 
         } finally {
-            try {
-                encoder.stop();
-            } catch (Exception e) {
-                Log.w(TAG, "Exception while stopping encoder", e);
+            if (encoder != null) {
+                try {
+                    encoder.stop();
+                } catch (Exception e) {
+                    Log.w(TAG, "Exception while stopping encoder", e);
+                }
+                encoder.release();
             }
-            encoder.release();
-            try {
-                decoder.stop();
-            } catch (Exception e) {
-                Log.w(TAG, "Exception while stopping decoder", e);
+            if (decoder != null) {
+                try {
+                    decoder.stop();
+                } catch (Exception e) {
+                    Log.w(TAG, "Exception while stopping decoder", e);
+                }
+                decoder.release();
             }
-            decoder.release();
         }
     }
 
@@ -834,19 +1011,18 @@ public class EncDecTestXheAac {
 
         // Measure RMS after 3 seconds to allow leveler to reach target loudness
         int skipSecondsForRMS = 3;
-        double rmsDb = encodeDecodeXheAacOnePassWithMeasurement(sineWave,
-                "/data/local/tmp/sine_stereo.snd",
-                format,
-                skipSecondsForRMS);
-
         // The RMS of a 1kHz sine equals its loudness in LUFS. Therefore the target level of -16.0
         // LUFS should be reached.
         double expectedRmsDb = -16.0;
         double tolerance = 0.5;
 
-        if (Math.abs(rmsDb - expectedRmsDb) > tolerance){
-            throw new Exception("RMS value not as expected");
-        }
+        encodeDecodeXheAacOnePassWithMeasurement(
+                sineWave,
+                "/data/local/tmp/sine_stereo.snd",
+                format,
+                skipSecondsForRMS,
+                expectedRmsDb,
+                tolerance);
     }
 
     @Test

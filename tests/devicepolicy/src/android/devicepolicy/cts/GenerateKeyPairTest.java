@@ -570,36 +570,36 @@ public final class GenerateKeyPairTest {
             Certificate leaf, String expectedSerial, String expectedImei, String expectedMeid)
             throws java.security.cert.CertificateParsingException {
         Attestation attestationRecord = Attestation.loadFromCertificate((X509Certificate) leaf);
-        AuthorizationList teeAttestation = attestationRecord.getTeeEnforced();
-        assertThat(teeAttestation).isNotNull();
+        AuthorizationList hardwareAttestation = attestationRecord.getHardwareEnforced();
+        assertThat(hardwareAttestation).isNotNull();
         final String platformReportedBrand =
                 isPropertyEmptyOrUnknown(Build.BRAND_FOR_ATTESTATION)
                         ? Build.BRAND
                         : Build.BRAND_FOR_ATTESTATION;
-        assertThat(teeAttestation.getBrand()).isEqualTo(platformReportedBrand);
+        assertThat(hardwareAttestation.getBrand()).isEqualTo(platformReportedBrand);
         final String platformReportedDevice =
                 isPropertyEmptyOrUnknown(Build.DEVICE_FOR_ATTESTATION)
                         ? Build.DEVICE
                         : Build.DEVICE_FOR_ATTESTATION;
-        assertThat(teeAttestation.getDevice()).isEqualTo(platformReportedDevice);
+        assertThat(hardwareAttestation.getDevice()).isEqualTo(platformReportedDevice);
         final String platformReportedProduct =
                 isPropertyEmptyOrUnknown(Build.PRODUCT_FOR_ATTESTATION)
                         ? Build.PRODUCT
                         : Build.PRODUCT_FOR_ATTESTATION;
-        assertThat(teeAttestation.getProduct()).isEqualTo(platformReportedProduct);
+        assertThat(hardwareAttestation.getProduct()).isEqualTo(platformReportedProduct);
         final String platformReportedManufacturer =
                 isPropertyEmptyOrUnknown(Build.MANUFACTURER_FOR_ATTESTATION)
                         ? Build.MANUFACTURER
                         : Build.MANUFACTURER_FOR_ATTESTATION;
-        assertThat(teeAttestation.getManufacturer()).isEqualTo(platformReportedManufacturer);
+        assertThat(hardwareAttestation.getManufacturer()).isEqualTo(platformReportedManufacturer);
         final String platformReportedModel =
                 isPropertyEmptyOrUnknown(Build.MODEL_FOR_ATTESTATION)
                         ? Build.MODEL
                         : Build.MODEL_FOR_ATTESTATION;
-        assertThat(teeAttestation.getModel()).isEqualTo(platformReportedModel);
-        assertThat(teeAttestation.getSerialNumber()).isEqualTo(expectedSerial);
-        assertThat(teeAttestation.getImei()).isEqualTo(expectedImei);
-        assertThat(teeAttestation.getMeid()).isEqualTo(expectedMeid);
+        assertThat(hardwareAttestation.getModel()).isEqualTo(platformReportedModel);
+        assertThat(hardwareAttestation.getSerialNumber()).isEqualTo(expectedSerial);
+        assertThat(hardwareAttestation.getImei()).isEqualTo(expectedImei);
+        assertThat(hardwareAttestation.getMeid()).isEqualTo(expectedMeid);
     }
 
     private static void validateSignatureChain(List<Certificate> chain, PublicKey leafKey)

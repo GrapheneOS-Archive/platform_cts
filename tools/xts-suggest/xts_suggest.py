@@ -123,9 +123,9 @@ def parse_diff(diff_text):
                 requests.append(current_request)
 
             match = re.match(r'diff --git a/(.*) b/(.*)', line)
-            file_name = match.group(2) if match else "unknown"
+            file_path = match.group(2) if match else "unknown"
 
-            if file_name == "/dev/null" or file_name == "unknown":
+            if file_path == "/dev/null" or file_path == "unknown":
                 current_request = None
                 i += 1
                 while i < len(lines) and not lines[i].startswith('diff --git'):
@@ -133,7 +133,7 @@ def parse_diff(diff_text):
                 continue
 
             current_request = {
-                'file_name': file_name,
+                'file_path': file_path,
                 'contents': []
             }
             i += 1
@@ -191,7 +191,7 @@ def parse_diff(diff_text):
 
 def construct_text_proto(req, branch):
     lines = []
-    lines.append(f'file_name: "{req["file_name"]}"')
+    lines.append(f'file_path: "{req["file_path"]}"')
     if branch:
         lines.append(f'branch: "{branch}"')
     for content in req['contents']:
@@ -284,7 +284,7 @@ def main():
     # Filter requests by supported extensions
     filtered_requests = [
         r for r in requests
-        if r['file_name'].endswith(SUPPORTED_EXTENSIONS)
+        if r['file_path'].endswith(SUPPORTED_EXTENSIONS)
     ]
 
     if not filtered_requests:
@@ -294,13 +294,14 @@ def main():
     all_suggestions = []
 
     def process_request(req):
-        abs_path = os.path.join(git_root, req['file_name'])
+        abs_path = os.path.join(git_root, req['file_path'])
         package_name = extract_package(abs_path, args.verbose)
+        display_path = req['file_path']
         if path_prefix:
-            req['file_name'] = os.path.join(path_prefix, req['file_name'])
+            display_path = os.path.join(path_prefix, req['file_path'])
 
         if args.verbose:
-            print(f"Analyzing local diff in '{req['file_name']}'...")
+            print(f"Analyzing local diff in '{display_path}'...")
 
         text_proto = construct_text_proto(req, args.branch)
         if args.verbose:
@@ -328,11 +329,11 @@ def main():
             response_json = call_stubby(args.service, text_proto)
 
         if args.verbose:
-            print(f"--- Response JSON for {req['file_name']} ---")
+            print(f"--- Response JSON for {display_path} ---")
             print(json.dumps(response_json, indent=2))
             print("---------------------")
 
-        return req['file_name'], response_json, package_name
+        return display_path, response_json, package_name
 
     # Run Stubby calls in parallel
     with concurrent.futures.ThreadPoolExecutor() as executor:
@@ -345,15 +346,15 @@ def main():
             for future, r in future_to_req.items():
                 if r == req:
                     try:
-                        _, response_json, package_name = future.result()
+                        display_path, response_json, package_name = future.result()
                         if response_json:
                             suggestions = parse_response(response_json)
                             for module, signatures in suggestions.items():
                                 for sig in signatures:
-                                    score = calculate_relevance(req['file_name'], sig, package_name)
+                                    score = calculate_relevance(display_path, sig, package_name)
                                     all_suggestions.append((score, f"{module}:{sig}"))
                     except Exception as exc:
-                        print(f"Error analyzing {req['file_name']}: {exc}", file=sys.stderr)
+                        print(f"Error analyzing {display_path}: {exc}", file=sys.stderr)
                     break
 
     if not all_suggestions:

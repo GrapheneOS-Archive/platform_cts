@@ -23,5 +23,9 @@
             android:name=".PersistAcrossRebootsActivity"
             android:persistableMode="persistAcrossReboots"
             android:exported="true" />
+        <activity
+            android:name=".DocumentPersistAcrossRebootsActivity"
+            android:persistableMode="persistAcrossReboots"
+            android:exported="true" />
     </application>
 </manifest>

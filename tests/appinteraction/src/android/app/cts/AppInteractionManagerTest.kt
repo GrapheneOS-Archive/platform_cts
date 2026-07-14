@@ -386,8 +386,8 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getValidAgents"])
     @Test
-    fun getValidAgents_agentMustRequestPermission() {
-        val agents = callWithShellPermissionIdentity { appInteractionManager.validAgents }
+    fun getAgentPackageNames_agentMustRequestPermission() {
+        val agents = callWithShellPermissionIdentity { appInteractionManager.agentPackageNames }
         assertWithMessage("Expected $AGENT_PKG_NAME to be in agents list")
             .that(agents)
             .contains(AGENT_PKG_NAME)
@@ -398,33 +398,59 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getValidAgents"])
     @Test
-    fun getValidAgents_requiresPermission() {
+    fun getAgentPackageNames_requiresPermission() {
         assertFailsWith<SecurityException>(
             "Expected getValidAgents to throw a security exception without permission"
         ) {
-            appInteractionManager.validAgents
+            appInteractionManager.agentPackageNames
         }
     }
 
-    @ApiTest(apis = ["android.app.AppInteractionManager#getValidTargets"])
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAgentAccessFlags"])
     @Test
-    fun getValidTargets_targetMustHaveAppFunctionService() {
-        val targets = callWithShellPermissionIdentity { appInteractionManager.validTargets }
-        assertWithMessage("Expected $AGENT_PKG_NAME to not be in target list")
-            .that(targets)
-            .doesNotContain(AGENT_PKG_NAME)
-        assertWithMessage("Expected $TARGET_PKG_NAME to be in targets list")
-            .that(targets)
-            .contains(TARGET_PKG_NAME)
+    fun getAgentAccessFlags_targetMustHaveAppFunctionService() {
+        val agentAccessFlags = callWithShellPermissionIdentity {
+            appInteractionManager.getAgentAccessFlags(AGENT_PKG_NAME)
+        }
+        assertWithMessage("Expected $AGENT_PKG_NAME to not be in target flags map")
+            .that(agentAccessFlags.containsKey(AGENT_PKG_NAME))
+            .isFalse()
+        assertWithMessage("Expected $TARGET_PKG_NAME to be in target  flags map")
+            .that(agentAccessFlags.containsKey(TARGET_PKG_NAME))
+            .isTrue()
     }
 
-    @ApiTest(apis = ["android.app.AppInteractionManager#getValidTargets"])
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAgentAccessFlags"])
     @Test
-    fun getValidTargets_requiresPermission() {
+    fun getAgentAccessFlags_requiresPermission() {
         assertFailsWith<SecurityException>(
-            "Expected getValidTargets to throw a security exception without permission"
+            "Expected getAgentAccessFlags to throw a security exception without permission"
         ) {
-            appInteractionManager.validTargets
+            appInteractionManager.getAgentAccessFlags(AGENT_PKG_NAME)
+        }
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
+    @Test
+    fun getTargetAccessFlags_targetMustHaveAppFunctionService() {
+        val targetAccessFlags = callWithShellPermissionIdentity {
+            appInteractionManager.getTargetAccessFlags(TARGET_PKG_NAME)
+        }
+        assertWithMessage("Expected $TARGET_PKG_NAME to not be in agent flags map")
+            .that(targetAccessFlags.containsKey(TARGET_PKG_NAME))
+            .isFalse()
+        assertWithMessage("Expected $AGENT_PKG_NAME to be in agent flags map")
+            .that(targetAccessFlags.containsKey(AGENT_PKG_NAME))
+            .isTrue()
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
+    @Test
+    fun getTargetAccessFlags_requiresPermission() {
+        assertFailsWith<SecurityException>(
+            "Expected getTargetAccessFlags to throw a security exception without permission"
+        ) {
+            appInteractionManager.getTargetAccessFlags(TARGET_PKG_NAME)
         }
     }
 

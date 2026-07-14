@@ -14,13 +14,13 @@
       "name": "CtsBluetoothTestCases",
       "options": [
         {
-          "include-filter": "android.bluetooth.cts.BasicBluetoothGattTest"
-        },
-        {
           "include-filter": "android.bluetooth.cts.BluetoothConfigTest"
         },
         {
           "include-filter": "android.bluetooth.cts.BluetoothDeviceTest"
+        },
+        {
+          "include-filter": "android.bluetooth.cts.BluetoothGattBasicTest"
         },
         {
           "include-filter": "android.bluetooth.cts.BluetoothHeadsetTest"

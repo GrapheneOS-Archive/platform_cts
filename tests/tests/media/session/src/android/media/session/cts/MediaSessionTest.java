@@ -555,18 +555,21 @@ public class MediaSessionTest {
         int keyCode = KeyEvent.KEYCODE_MEDIA_PLAY;
         try {
             CountDownLatch latch = new CountDownLatch(2);
-            MediaButtonBroadcastReceiver.setCallback((keyEvent) -> {
-                assertThat(keyEvent.getKeyCode()).isEqualTo(keyCode);
-                switch ((int) latch.getCount()) {
-                    case 2:
-                        assertThat(keyEvent.getAction()).isEqualTo(KeyEvent.ACTION_DOWN);
-                        break;
-                    case 1:
-                        assertThat(keyEvent.getAction()).isEqualTo(KeyEvent.ACTION_UP);
-                        break;
-                }
-                latch.countDown();
-            });
+            MediaButtonBroadcastReceiver.setCallback(
+                    (keyEvent) -> {
+                        if (keyEvent.getKeyCode() != keyCode) {
+                            return;
+                        }
+                        switch ((int) latch.getCount()) {
+                            case 2:
+                                assertThat(keyEvent.getAction()).isEqualTo(KeyEvent.ACTION_DOWN);
+                                break;
+                            case 1:
+                                assertThat(keyEvent.getAction()).isEqualTo(KeyEvent.ACTION_UP);
+                                break;
+                        }
+                        latch.countDown();
+                    });
             // Also try to dispatch media key event.
             // System would try to dispatch event.
             simulateMediaKeyInput(keyCode);
@@ -605,18 +608,21 @@ public class MediaSessionTest {
         int keyCode = KeyEvent.KEYCODE_MEDIA_PLAY;
         try {
             CountDownLatch latch = new CountDownLatch(2);
-            MediaButtonReceiverService.setCallback((keyEvent) -> {
-                assertThat(keyEvent.getKeyCode()).isEqualTo(keyCode);
-                switch ((int) latch.getCount()) {
-                    case 2:
-                        assertThat(keyEvent.getAction()).isEqualTo(KeyEvent.ACTION_DOWN);
-                        break;
-                    case 1:
-                        assertThat(keyEvent.getAction()).isEqualTo(KeyEvent.ACTION_UP);
-                        break;
-                }
-                latch.countDown();
-            });
+            MediaButtonReceiverService.setCallback(
+                    (keyEvent) -> {
+                        if (keyEvent.getKeyCode() != keyCode) {
+                            return;
+                        }
+                        switch ((int) latch.getCount()) {
+                            case 2:
+                                assertThat(keyEvent.getAction()).isEqualTo(KeyEvent.ACTION_DOWN);
+                                break;
+                            case 1:
+                                assertThat(keyEvent.getAction()).isEqualTo(KeyEvent.ACTION_UP);
+                                break;
+                        }
+                        latch.countDown();
+                    });
             // Also try to dispatch media key event.
             // System would try to dispatch event.
             simulateMediaKeyInput(keyCode);

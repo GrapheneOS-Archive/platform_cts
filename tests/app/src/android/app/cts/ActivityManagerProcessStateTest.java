@@ -1558,6 +1558,7 @@ public final class ActivityManagerProcessStateTest {
             uid2Watcher.clearHistory();
             // Return to home.
             mTargetContext.startActivity(homeIntent);
+            mInstrumentation.getUiAutomation().syncInputTransactions();
             uid2Watcher.waitFor(WatchUidRunner.CMD_CACHED, null);
             uid2Watcher.expect(WatchUidRunner.CMD_PROCSTATE, WatchUidRunner.STATE_HEAVY_WEIGHT);
 

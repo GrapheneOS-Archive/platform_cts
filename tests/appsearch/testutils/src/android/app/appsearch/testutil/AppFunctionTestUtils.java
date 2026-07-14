@@ -16,13 +16,13 @@
 
 package android.app.appsearch.testutil;
 
+import static android.app.appfunctions.flags.Flags.FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS;
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.TEST_APP_A_PKG;
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.collectAllResults;
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.installPackage;
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.retryAssert;
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.searchMobileApplicationWithId;
 import static android.app.appsearch.testutil.FrameworkFlagUtils.isFlagEnabled;
-import static android.app.appfunctions.flags.Flags.FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -310,8 +310,7 @@ public final class AppFunctionTestUtils {
 
     private static GenericDocument createAppAV2PrintAppFunction() {
         return createAppAV2PrintAppFunction(
-                isFlagEnabled(
-                        android.app.appfunctions.flags.Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS));
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN);
     }
 
     private static GenericDocument createAppAV2PrintAppFunction(boolean addAppLevelProperties) {
@@ -347,9 +346,7 @@ public final class AppFunctionTestUtils {
     }
 
     private static GenericDocument createAppBPrintFunction() {
-        return createAppBPrintFunction(
-                isFlagEnabled(
-                        android.app.appfunctions.flags.Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS));
+        return createAppBPrintFunction(Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN);
     }
 
     private static GenericDocument createAppBPrintFunction(boolean addAppLevelProperties) {
@@ -472,8 +469,7 @@ public final class AppFunctionTestUtils {
                 functionSuffix,
                 serviceName,
                 scope,
-                isFlagEnabled(
-                        android.app.appfunctions.flags.Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS));
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN);
     }
 
     private static GenericDocument buildAppFunctionDocument(
@@ -483,8 +479,7 @@ public final class AppFunctionTestUtils {
                 functionSuffix,
                 serviceName,
                 scope,
-                isFlagEnabled(
-                        android.app.appfunctions.flags.Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS),
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN,
                 accessLevel);
     }
 

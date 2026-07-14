@@ -319,7 +319,7 @@ final class DataFormatter {
                 break;
             case TYPE_POLICY_IDENTIFIER:
                 String policyId = extras.getString(extraValueName);
-                value = new PolicyIdentifier<>(policyId);
+                value = PolicyIdentifier.createForTesting(policyId);
                 logMarshalling(
                         "Got PolicyIdentifier", index, extraTypeName, type, extraValueName, value);
                 break;

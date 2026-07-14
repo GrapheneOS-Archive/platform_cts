@@ -16,6 +16,7 @@
 
 package android.server.wm.activity.lifecycle
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.PersistableBundle
 import android.server.wm.activity.lifecycle.LifecycleConstants.ON_CREATE
@@ -231,6 +232,284 @@ class ActivityLifecyclePersistableModeTests : ActivityLifecycleClientTestBase() 
         )
     }
 
+    /**
+     * Verifies that an activity configured with persistableMode="persistAcrossReboots" correctly
+     * saves its state into a PersistableBundle and receives it back during a runtime recreate, even
+     * when launched with FLAG_ACTIVITY_NEW_DOCUMENT.
+     */
+    @ApiTest(
+        apis =
+            [
+                "android.content.pm.ActivityInfo#persistableMode",
+                "android.R.attr#persistableMode",
+                "android.content.Intent#FLAG_ACTIVITY_NEW_DOCUMENT",
+                "android.content.pm.ActivityInfo#PERSIST_ACROSS_REBOOTS",
+            ]
+    )
+    @Test
+    @Throws(Exception::class)
+    fun testPersistableAcrossReboots_withNewDocumentFlag() {
+        val activity =
+            Launcher(DocumentPersistableAcrossRebootsActivity::class.java)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+                .launch()
+
+        transitionLog.clear()
+
+        val monitor =
+            getInstrumentation()
+                .addMonitor(
+                    DocumentPersistableAcrossRebootsActivity::class.java.name,
+                    /* result= */
+                    null,
+                    /* blocking= */
+                    false,
+                )
+
+        getInstrumentation().runOnMainSync { activity.recreate() }
+
+        waitAndAssertActivityStates(
+            state(
+                DocumentPersistableAcrossRebootsActivity::class.java,
+                ON_TOP_POSITION_GAINED
+            )
+        )
+
+        val recreatedActivity =
+            monitor.waitForActivityWithTimeout(
+                5000
+            ) as DocumentPersistableAcrossRebootsActivity
+        assertNotNull(recreatedActivity)
+        assertNotNull(recreatedActivity.stateFromOnCreate)
+        assertEquals(TEST_VALUE, recreatedActivity.stateFromOnCreate!!.getString(TEST_KEY))
+
+        getInstrumentation().removeMonitor(monitor)
+
+        val expectedSequence =
+            listOf(
+                ON_TOP_POSITION_LOST,
+                ON_PAUSE,
+                ON_STOP,
+                ON_SAVE_INSTANCE_STATE_PERSISTABLE,
+                ON_DESTROY,
+                ON_CREATE,
+                ON_CREATE_PERSISTABLE_WITH_DATA,
+                ON_START,
+                ON_RESTORE_INSTANCE_STATE_PERSISTABLE_WITH_DATA,
+                ON_POST_CREATE,
+                ON_POST_CREATE_PERSISTABLE_WITH_DATA,
+                ON_RESUME,
+                ON_TOP_POSITION_GAINED,
+            )
+
+        assertSequence(
+            DocumentPersistableAcrossRebootsActivity::class.java,
+            transitionLog,
+            expectedSequence,
+            "recreate",
+        )
+
+        recreatedActivity.finishAndRemoveTask()
+    }
+
+    /**
+     * Verifies that for an activity configured with persistableMode="persistNever", the runtime
+     * framework does NOT route or pass a PersistableBundle during recreate, even when launched with
+     * FLAG_ACTIVITY_NEW_DOCUMENT.
+     */
+    @ApiTest(
+        apis =
+            [
+                "android.content.pm.ActivityInfo#persistableMode",
+                "android.R.attr#persistableMode",
+                "android.content.Intent#FLAG_ACTIVITY_NEW_DOCUMENT",
+                "android.content.pm.ActivityInfo#PERSIST_NEVER",
+            ]
+    )
+    @Test
+    @Throws(Exception::class)
+    fun testPersistableNever_withNewDocumentFlag() {
+        val activity =
+            Launcher(DocumentPersistableNeverActivity::class.java)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+                .launch()
+
+        transitionLog.clear()
+
+        val monitor =
+            getInstrumentation()
+                .addMonitor(
+                    DocumentPersistableNeverActivity::class.java.name,
+                    /* result= */
+                    null,
+                    /* blocking= */
+                    false,
+                )
+
+        getInstrumentation().runOnMainSync { activity.recreate() }
+
+        waitAndAssertActivityStates(
+            state(DocumentPersistableNeverActivity::class.java, ON_TOP_POSITION_GAINED)
+        )
+
+        val recreatedActivity =
+            monitor.waitForActivityWithTimeout(5000) as DocumentPersistableNeverActivity
+        assertNotNull(recreatedActivity)
+        assertNull(recreatedActivity.stateFromOnCreate)
+
+        getInstrumentation().removeMonitor(monitor)
+
+        val expectedSequence =
+            listOf(
+                ON_TOP_POSITION_LOST,
+                ON_PAUSE,
+                ON_STOP,
+                ON_DESTROY,
+                ON_CREATE,
+                ON_START,
+                ON_POST_CREATE,
+                ON_RESUME,
+                ON_TOP_POSITION_GAINED,
+            )
+
+        assertSequence(
+            DocumentPersistableNeverActivity::class.java,
+            transitionLog,
+            expectedSequence,
+            "recreate",
+        )
+
+        recreatedActivity.finishAndRemoveTask()
+    }
+
+    /**
+     * Verifies that for a task started with a NEW_DOCUMENT activity configured with
+     * persistableMode="persistAcrossReboots", launching a second activity on top configured with
+     * default persistableMode ("persistRootOnly") results in the root activity executing
+     * persistable lifecycle callbacks (saving state with PersistableBundle), while the top
+     * activity executes standard non-persistable lifecycle callbacks (without PersistableBundle).
+     */
+    @ApiTest(
+        apis =
+            [
+                "android.content.pm.ActivityInfo#persistableMode",
+                "android.R.attr#persistableMode",
+                "android.content.Intent#FLAG_ACTIVITY_NEW_DOCUMENT",
+                "android.content.pm.ActivityInfo#PERSIST_ACROSS_REBOOTS",
+                "android.content.pm.ActivityInfo#PERSIST_ROOT_ONLY",
+            ]
+    )
+    @Test
+    @Throws(Exception::class)
+    fun testNewDocumentTask_rootPersistable_topDefaultPersistable() {
+        // Launch root activity with persistAcrossReboots and NEW_DOCUMENT flag
+        val rootActivity =
+            Launcher(DocumentPersistableAcrossRebootsActivity::class.java)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+                .launch()
+
+        transitionLog.clear()
+
+        val topActivityMonitor =
+            getInstrumentation()
+                .addMonitor(
+                    PersistableRootOnlyCallbackTrackingActivity::class.java.name,
+                    /* result= */
+                    null,
+                    /* blocking= */
+                    false,
+                )
+
+        // Launch second activity with default persistableMode (persistRootOnly) on top in the same
+        // task.
+        getInstrumentation().runOnMainSync {
+            rootActivity.startActivity(
+                Intent(rootActivity, PersistableRootOnlyCallbackTrackingActivity::class.java)
+            )
+        }
+
+        waitAndAssertActivityStates(
+            state(PersistableRootOnlyCallbackTrackingActivity::class.java, ON_TOP_POSITION_GAINED),
+            state(
+                DocumentPersistableAcrossRebootsActivity::class.java,
+                ON_SAVE_INSTANCE_STATE_PERSISTABLE
+            ),
+        )
+
+        val topActivity =
+            topActivityMonitor.waitForActivityWithTimeout(5000)
+                as PersistableRootOnlyCallbackTrackingActivity
+        assertNotNull(topActivity)
+        getInstrumentation().removeMonitor(topActivityMonitor)
+
+        // Verify root activity received ON_SAVE_INSTANCE_STATE_PERSISTABLE when stopped by top
+        // activity.
+        val expectedRootSequence =
+            listOf(
+                ON_TOP_POSITION_LOST,
+                ON_PAUSE,
+                ON_STOP,
+                ON_SAVE_INSTANCE_STATE_PERSISTABLE,
+            )
+
+        assertSequence(
+            DocumentPersistableAcrossRebootsActivity::class.java,
+            transitionLog,
+            expectedRootSequence,
+            "launchOnTop",
+        )
+
+        // Recreate top activity and verify it does NOT receive persistable lifecycle callbacks
+        transitionLog.clear()
+
+        val recreateMonitor =
+            getInstrumentation()
+                .addMonitor(
+                    PersistableRootOnlyCallbackTrackingActivity::class.java.name,
+                    /* result= */
+                    null,
+                    /* blocking= */
+                    false,
+                )
+
+        getInstrumentation().runOnMainSync { topActivity.recreate() }
+
+        waitAndAssertActivityStates(
+            state(PersistableRootOnlyCallbackTrackingActivity::class.java, ON_TOP_POSITION_GAINED)
+        )
+
+        val recreatedTopActivity =
+            recreateMonitor.waitForActivityWithTimeout(5000)
+                as PersistableRootOnlyCallbackTrackingActivity
+        assertNotNull(recreatedTopActivity)
+        assertNull(recreatedTopActivity.stateFromOnCreate)
+
+        getInstrumentation().removeMonitor(recreateMonitor)
+
+        val expectedTopSequence =
+            listOf(
+                ON_TOP_POSITION_LOST,
+                ON_PAUSE,
+                ON_STOP,
+                ON_DESTROY,
+                ON_CREATE,
+                ON_START,
+                ON_POST_CREATE,
+                ON_RESUME,
+                ON_TOP_POSITION_GAINED,
+            )
+
+        assertSequence(
+            PersistableRootOnlyCallbackTrackingActivity::class.java,
+            transitionLog,
+            expectedTopSequence,
+            "recreate",
+        )
+
+        recreatedTopActivity.finish()
+        rootActivity.finishAndRemoveTask()
+    }
+
     open class BasePersistableCallbackTrackingActivity : CallbackTrackingActivity() {
         var stateFromOnCreate: PersistableBundle? = null
         var stateFromOnRestore: PersistableBundle? = null
@@ -285,6 +564,10 @@ class ActivityLifecyclePersistableModeTests : ActivityLifecycleClientTestBase() 
     class PersistableNeverCallbackTrackingActivity : BasePersistableCallbackTrackingActivity()
 
     class PersistableRootOnlyCallbackTrackingActivity : BasePersistableCallbackTrackingActivity()
+
+    class DocumentPersistableAcrossRebootsActivity : BasePersistableCallbackTrackingActivity()
+
+    class DocumentPersistableNeverActivity : BasePersistableCallbackTrackingActivity()
 
     companion object {
         const val TEST_KEY = "test_key"

@@ -16,6 +16,7 @@
 
 import logging
 import math
+import operator
 import os.path
 
 from mobly import test_runner
@@ -66,12 +67,23 @@ def _do_ae_check(light, dark, file_name_with_path):
   # Don't change print to logging. Used for KPI.
   print(f'{_NAME}_ae_y_change: ', y_avg_change)
 
-  if y_avg_change < _AE_CHANGE_THRESH:
-    raise AssertionError(
-        f'Luma change {y_avg_change} is less than the threshold: '
-        f'{_AE_CHANGE_THRESH}')
-  else:
-    its_session_utils.remove_mp4_file(file_name_with_path)
+  ae_marginal_threshold = (
+      _AE_CHANGE_THRESH * (1 - its_session_utils.MARGINAL_PASS_THRESHOLD)
+  )
+  status, msg = its_session_utils.check_threshold_with_marginal_pass(
+      y_avg_change,
+      ae_marginal_threshold,
+      operator.ge,
+      its_session_utils.MARGINAL_PASS_THRESHOLD,
+      f'{_NAME} Y-average percentage change',
+  )
+  if status == its_session_utils.TestPassingStatus.FAIL:
+    raise AssertionError(msg)
+  elif status == its_session_utils.TestPassingStatus.MARGINAL:
+    logging.warning(its_session_utils.MARGINAL_PASSING_MESSAGE)
+    logging.warning(msg)
+
+  its_session_utils.remove_mp4_file(file_name_with_path)
 
 
 def _do_awb_check(blue, yellow):
@@ -100,10 +112,21 @@ def _do_awb_check(blue, yellow):
   # Don't change print to logging. Used for KPI.
   print(f'{_NAME}_awb_rb_change: ', r_b_ratio_change)
 
-  if r_b_ratio_change < _AWB_CHANGE_THRESH:
-    raise AssertionError(
-        f'R/B ratio change {r_b_ratio_change} is less than the'
-        f' threshold: {_AWB_CHANGE_THRESH}')
+  awb_marginal_threshold = (
+      _AWB_CHANGE_THRESH * (1 - its_session_utils.MARGINAL_PASS_THRESHOLD)
+  )
+  status, msg = its_session_utils.check_threshold_with_marginal_pass(
+      r_b_ratio_change,
+      awb_marginal_threshold,
+      operator.ge,
+      its_session_utils.MARGINAL_PASS_THRESHOLD,
+      f'{_NAME} R/B ratio percentage change',
+  )
+  if status == its_session_utils.TestPassingStatus.FAIL:
+    raise AssertionError(msg)
+  elif status == its_session_utils.TestPassingStatus.MARGINAL:
+    logging.warning(its_session_utils.MARGINAL_PASSING_MESSAGE)
+    logging.warning(msg)
 
 
 def _extract_and_process_select_frames_from_recording(

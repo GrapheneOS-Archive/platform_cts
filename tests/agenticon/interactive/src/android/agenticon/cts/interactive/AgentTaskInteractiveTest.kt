@@ -20,15 +20,18 @@ import android.agenticon.AgentTaskEvent
 import android.agenticon.AgentTaskOutcome
 import android.agenticon.AgentTaskState
 import android.agenticon.AgentTaskUpdate
+import android.app.ActivityOptions
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.OutcomeReceiver
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.view.Display
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.bedstead.nene.TestApis
 import com.android.compatibility.common.util.ApiTest
@@ -40,10 +43,13 @@ import com.android.interactive.steps.agenticon.GetSettingValueStep
 import com.android.interactive.steps.agenticon.GoToSettingsAndToggleOffStep
 import com.android.interactive.steps.agenticon.GoToSettingsAndToggleOnStep
 import com.android.interactive.steps.agenticon.VerifyAnimatedIconStep
+import com.android.interactive.steps.agenticon.VerifyBoxSurroundsIconStep
 import com.android.interactive.steps.agenticon.VerifyIconAndTextVisibleStep
 import com.android.interactive.steps.agenticon.VerifyIconVisibleStep
+import com.android.interactive.steps.agenticon.VerifySettingDisabledStep
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executor
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -197,5 +203,73 @@ class AgentTaskInteractiveTest {
 
         val passed = Step.execute(VerifyIconAndTextVisibleStep::class.java)
         assertTrue("Tester verified that both icon and text are visible in sequence", passed)
+    }
+
+    @Test
+    @Interactive
+    @ApiTest(
+        apis = [
+            "android.app.StatusBarManager#setAgentTask",
+            "android.app.StatusBarManager#getAgentStateScreenLocation"
+        ]
+    )
+    fun testSetAgentTaskState_getAgentStateScreenLocation_boxSurroundsIcon() {
+        Step.execute(EnableSettingStep::class.java)
+        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
+
+        val icon = Icon.createWithResource(context, R.drawable.ic_test_icon)
+        val state = AgentTaskState.Builder(icon, "Test State Description").build()
+        val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
+
+        statusBarManager.setAgentTask(update, executor, emptyReceiver)
+
+        val iconVisible = Step.execute(VerifyIconVisibleStep::class.java)
+        assertTrue("Tester verified that the icon is visible", iconVisible)
+
+        // The agent icon UI is only guaranteed to appear on the default display, so only check
+        // those bounds
+        val displayId = Display.DEFAULT_DISPLAY
+        val bounds = statusBarManager.getAgentStateScreenLocation(displayId)
+        assertThat(bounds).isNotNull()
+
+        val activityOptions = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
+        val intent = Intent(context, AgentScreenLocationActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            putExtra(AgentScreenLocationActivity.EXTRA_BOUNDS, bounds)
+        }
+        TestApis.activities().startActivity(intent, activityOptions.toBundle())
+
+        try {
+            val boxSurroundsIcon = Step.execute(VerifyBoxSurroundsIconStep::class.java)
+            assertTrue(
+                "Tester verified that the box surrounds the agent icon",
+                boxSurroundsIcon
+            )
+        } finally {
+            AgentScreenLocationActivity.instance?.finish()
+            statusBarManager.setAgentTask(null, executor, emptyReceiver)
+            TestApis.ui().goHome()
+        }
+    }
+
+    @Test
+    @Interactive
+    @ApiTest(apis = ["android.app.StatusBarManager#setAgentTask"])
+    fun testSetAgentTaskState_settingDisabled_iconNotVisibleInStatusBarAndShade() {
+        Step.execute(GoToSettingsAndToggleOffStep::class.java)
+        assertThat(Step.execute(GetSettingValueStep::class.java)).isFalse()
+
+        val icon = Icon.createWithResource(context, R.drawable.ic_test_icon)
+        val state = AgentTaskState.Builder(icon, "Test State Description").build()
+        val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
+
+        statusBarManager.setAgentTask(update, executor, emptyReceiver)
+
+        val isIconVisible = Step.execute(VerifySettingDisabledStep::class.java)
+        assertFalse(
+            "Tester verified that the icon is NOT visible in Status Bar" +
+            " and Shade when setting is disabled",
+            isIconVisible
+        )
     }
 }

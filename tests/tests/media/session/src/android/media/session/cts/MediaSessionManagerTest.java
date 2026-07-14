@@ -312,10 +312,14 @@ public class MediaSessionManagerTest {
                 && lhs.getRepeatCount() == repeatCount).isTrue();
     }
 
-    private void injectInputEvent(int keyCode, boolean longPress) throws IOException {
+    /**
+     * Injects a long-press key event via shell command. Prefer {@link #simulateMediaKeyInput(int)}
+     * unless long-press testing is explicitly required.
+     */
+    private void injectLongPressKey(int keyCode) throws IOException {
         // Injecting key with instrumentation requires a window/view, but we don't have it.
-        // Inject key event through the adb commend to workaround.
-        final String command = "input keyevent " + (longPress ? "--longpress " : "") + keyCode;
+        // Inject key event through the adb command to workaround.
+        final String command = "input keyevent --longpress " + keyCode;
         SystemUtil.runShellCommand(getInstrumentation(), command);
     }
 
@@ -343,7 +347,7 @@ public class MediaSessionManagerTest {
         // Ensure that the listener is called for long-press.
         VolumeKeyLongPressListener listener = new VolumeKeyLongPressListener(3, handler);
         mSessionManager.setOnVolumeKeyLongPressListener(listener, handler);
-        injectInputEvent(KeyEvent.KEYCODE_VOLUME_DOWN, true);
+        injectLongPressKey(KeyEvent.KEYCODE_VOLUME_DOWN);
         assertThat(listener.mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
         assertThat(listener.mKeyEvents).hasSize(3);
         assertKeyEventEquals(listener.mKeyEvents.get(0),
@@ -356,13 +360,13 @@ public class MediaSessionManagerTest {
         // Ensure the the listener isn't called for short-press.
         listener = new VolumeKeyLongPressListener(1, handler);
         mSessionManager.setOnVolumeKeyLongPressListener(listener, handler);
-        injectInputEvent(KeyEvent.KEYCODE_VOLUME_DOWN, false);
+        simulateMediaKeyInput(KeyEvent.KEYCODE_VOLUME_DOWN);
         assertThat(listener.mCountDownLatch.await(WAIT_MS, TimeUnit.MILLISECONDS)).isFalse();
         assertThat(listener.mKeyEvents).isEmpty();
 
         // Ensure that the listener isn't called anymore.
         mSessionManager.setOnVolumeKeyLongPressListener(null, handler);
-        injectInputEvent(KeyEvent.KEYCODE_VOLUME_DOWN, true);
+        injectLongPressKey(KeyEvent.KEYCODE_VOLUME_DOWN);
         assertThat(listener.mCountDownLatch.await(WAIT_MS, TimeUnit.MILLISECONDS)).isFalse();
         assertThat(listener.mKeyEvents).isEmpty();
     }
@@ -394,7 +398,7 @@ public class MediaSessionManagerTest {
         // and any other media sessions don't get the key.
         MediaKeyListener listener = new MediaKeyListener(2, true, handler);
         mSessionManager.setOnMediaKeyListener(listener, handler);
-        injectInputEvent(KeyEvent.KEYCODE_HEADSETHOOK, false);
+        simulateMediaKeyInput(KeyEvent.KEYCODE_HEADSETHOOK);
         assertThat(listener.mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
         assertThat(listener.mKeyEvents).hasSize(2);
         assertKeyEventEquals(
@@ -408,7 +412,7 @@ public class MediaSessionManagerTest {
         // and another media session gets the key.
         listener = new MediaKeyListener(2, false, handler);
         mSessionManager.setOnMediaKeyListener(listener, handler);
-        injectInputEvent(KeyEvent.KEYCODE_HEADSETHOOK, false);
+        simulateMediaKeyInput(KeyEvent.KEYCODE_HEADSETHOOK);
         assertThat(listener.mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
         assertThat(listener.mKeyEvents).hasSize(2);
         assertKeyEventEquals(
@@ -426,7 +430,7 @@ public class MediaSessionManagerTest {
         listener = new MediaKeyListener(1, true, handler);
         mSessionManager.setOnMediaKeyListener(listener, handler);
         mSessionManager.setOnMediaKeyListener(null, handler);
-        injectInputEvent(KeyEvent.KEYCODE_HEADSETHOOK, false);
+        simulateMediaKeyInput(KeyEvent.KEYCODE_HEADSETHOOK);
         assertThat(listener.mCountDownLatch.await(WAIT_MS, TimeUnit.MILLISECONDS)).isFalse();
         assertThat(listener.mKeyEvents).isEmpty();
     }
@@ -458,7 +462,7 @@ public class MediaSessionManagerTest {
         // Dispatch key events 5 times.
         KeyEvent event = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY);
         // (1), (2): dispatch through key -- this will trigger event twice for up & down.
-        injectInputEvent(KeyEvent.KEYCODE_HEADSETHOOK, false);
+        simulateMediaKeyInput(KeyEvent.KEYCODE_HEADSETHOOK);
         // (3): dispatch through controller
         session.getController().dispatchMediaButtonEvent(event);
 

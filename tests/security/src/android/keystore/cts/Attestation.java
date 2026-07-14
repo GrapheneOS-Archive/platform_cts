@@ -91,7 +91,7 @@ public abstract class Attestation {
     byte[] attestationChallenge;
     byte[] uniqueId;
     AuthorizationList softwareEnforced;
-    AuthorizationList teeEnforced;
+    AuthorizationList hardwareEnforced;
     Set<String> unexpectedExtensionOids;
 
     /**
@@ -180,8 +180,8 @@ public abstract class Attestation {
         return softwareEnforced;
     }
 
-    public AuthorizationList getTeeEnforced() {
-        return teeEnforced;
+    public AuthorizationList getHardwareEnforced() {
+        return hardwareEnforced;
     }
 
     public Set<String> getUnexpectedExtensionOids() {
@@ -209,10 +209,10 @@ public abstract class Attestation {
             s.append("\nUnique ID (base64): [" + BaseEncoding.base64().encode(uniqueId) + "]");
         }
 
-        s.append("\n-- SW enforced --");
+        s.append("\n-- Software enforced --");
         s.append(softwareEnforced);
-        s.append("\n-- TEE enforced --");
-        s.append(teeEnforced);
+        s.append("\n-- Hardware enforced --");
+        s.append(hardwareEnforced);
 
         return s.toString();
     }

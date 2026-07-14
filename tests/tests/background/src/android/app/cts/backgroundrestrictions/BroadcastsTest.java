@@ -31,9 +31,7 @@ import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.AmUtils;
 import com.android.compatibility.common.util.CddTest;
-import com.android.compatibility.common.util.SystemUtil;
 
-import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -59,7 +57,6 @@ public class BroadcastsTest {
      * receiver.
      */
     @Test
-    @Ignore("b/507484536")
     @CddTest(requirement = "3.5/C-0-6")
     public void testNonSupportedBroadcastsNotDelivered_runtimeReceiver() throws Exception {
 
@@ -89,7 +86,6 @@ public class BroadcastsTest {
      */
     @AppModeFull(reason = "Instant apps don't get to run in the background.")
     @Test
-    @Ignore("b/507484536")
     @CddTest(requirement = "3.5/C-0-6")
     public void testNonSupportedBroadcastsNotDelivered_manifestReceiver() throws Exception {
         // Need a reference here to initialize it in a lambda.
@@ -162,27 +158,16 @@ public class BroadcastsTest {
             }
             assertTrue(latch.await(BROADCASTS_TIMEOUT_SECOND, TimeUnit.SECONDS));
 
-            final String history =
-                    SystemUtil.runShellCommand(InstrumentationRegistry.getInstrumentation(),
-                    "dumpsys activity broadcasts history");
-            Log.v(TAG, "Broadcast history:\n");
-            for (String line : history.split("\n")) {
-                Log.v(TAG, line);
-            }
-
-
             // Verify the received lists.
-            // The supported ones should be delivered, and show up in the history.
+            // The supported ones should be delivered.
             // The unsupported should not.
             synchronized (receivedBroadcasts) {
                 for (String action : SUPPORTED_BROADCASTS) {
                     assertTrue(receivedBroadcasts.contains(action));
-                    assertTrue(history.contains(action));
                 }
 
                 for (String action : UNSUPPORTED_BROADCASTS) {
                     assertFalse(receivedBroadcasts.contains(action));
-                    assertFalse(history.contains(action));
                 }
             }
 

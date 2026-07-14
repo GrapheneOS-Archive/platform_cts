@@ -71,7 +71,6 @@ def take_caps_and_determine_sharpness(
 
   # initialize variables and take data sets
   data_set = {}
-  white_level = int(props['android.sensor.info.whiteLevel'])
   min_fd = props['android.lens.info.minimumFocusDistance']
   fds = [af_fd] * _NUM_FRAMES_PER_FD + [min_fd] * _NUM_FRAMES_PER_FD
   reqs = []
@@ -99,13 +98,12 @@ def take_caps_and_determine_sharpness(
       timestamp_init = timestamp
     timestamp -= timestamp_init
     data['timestamp'] = timestamp
-    y, _, _ = image_processing_utils.convert_capture_to_planes(cap, props)
+    y, _, _ = image_processing_utils.convert_capture_to_yuv_uint8_planes(cap)
     chart = image_processing_utils.get_image_patch(
         y, patch_x, patch_y, patch_w, patch_h)
-    image_processing_utils.write_image(
+    image_processing_utils.write_uint8_image(
         chart, f'{name_with_log_path}_sharpness_{i}.jpg')
-    data['sharpness'] = (
-        white_level * image_processing_utils.compute_image_sharpness(chart))
+    data['sharpness'] = image_processing_utils.compute_image_sharpness(chart)
     data_set[i+_START_FRAME] = data
   return data_set
 

@@ -16,8 +16,6 @@
 
 package android.app.appsearch.cts.appsindexer;
 
-import static android.app.appfunctions.flags.Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS;
-import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES_2;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_FEWER_TYPES_PRINT_APP_FUNCTION;
@@ -25,7 +23,6 @@ import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_MULTIPLE_ROOT_SCHEMAS_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES;
-import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_SYSTEM_ACCESS;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_A_V2_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_B_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.APP_B_PRINT_APP_FUNCTION;
@@ -39,18 +36,18 @@ import static android.app.appsearch.testutil.AppFunctionTestUtils.PROPERTY_SCHEM
 import static android.app.appsearch.testutil.AppFunctionTestUtils.PROPERTY_SCHEMA_VERSION;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_APP_FUNCTION_SERVICE_DISABLED;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_BOTH_APP_AND_SERVICE_FUNCTIONS;
-import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_MULTI_SERVICE_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_FEWER_TYPES_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_MULTIPLE_ROOT_SCHEMAS_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_PATH;
-import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_REQUIRED_ACCESS_LEVEL_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_PATH_APP_LEVEL;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_DYNAMIC_SCHEMA_PATH_APP_LEVEL_FUNCTIONS_ONLY;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_MULTI_SERVICE_PATH;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_REQUIRED_ACCESS_LEVEL_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_A_V3_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_B_DYNAMIC_SCHEMA_PATH;
+import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_B_MULTIPLE_APP_LEVEL_XML_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_B_PKG;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_B_V1_PATH;
-import static android.app.appsearch.testutil.AppFunctionTestUtils.TEST_APP_B_MULTIPLE_APP_LEVEL_XML_PATH;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.assertContainsAppFunctionDocument;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.clearTimestampsAndParentTypesInDocument;
 import static android.app.appsearch.testutil.AppFunctionTestUtils.installAppAndGetAppFunctions;
@@ -64,9 +61,6 @@ import static android.app.appsearch.testutil.AppsIndexerTestUtils.installPackage
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.retryAssert;
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.searchMobileApplicationWithId;
 import static android.app.appsearch.testutil.AppsIndexerTestUtils.uninstallPackage;
-import static android.app.appsearch.testutil.FrameworkFlagUtils.isFlagEnabled;
-import static android.app.appsearch.testutil.FrameworkFlagUtils.assumeFlagIsEnabled;
-import static android.app.appsearch.testutil.FrameworkFlagUtils.assumeFlagIsDisabled;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -84,8 +78,8 @@ import androidx.test.filters.SdkSuppress;
 import com.android.appsearch.flags.Flags;
 
 import com.google.common.collect.Iterables;
+
 import org.junit.After;
-import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -351,8 +345,7 @@ public class AppFunctionCtsTest {
                 .isEqualTo(APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION);
     }
 
-    @RequiresFlagsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void indexAppWithDynamicSchema_appLevelDefinition() throws Throwable {
         Map<String, GenericDocument> appFnMap =
@@ -366,8 +359,7 @@ public class AppFunctionCtsTest {
                 APP_A_DYNAMIC_SCHEMA_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES);
     }
 
-    @RequiresFlagsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void indexAppWithDynamicSchema_noServiceAppLevelFunctionsOnly() throws Throwable {
         Map<String, GenericDocument> appFnMap =
@@ -387,8 +379,7 @@ public class AppFunctionCtsTest {
                 APP_A_DYNAMIC_SCHEMA_APP_LEVEL_PRINT_APP_FUNCTION_WITH_APP_LEVEL_PROPERTIES_2);
     }
 
-    @RequiresFlagsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void indexAppWithDynamicSchema_appAndServiceLevelFunctions() throws Throwable {
         Map<String, GenericDocument> appFnMap =
@@ -659,11 +650,8 @@ public class AppFunctionCtsTest {
         }
     }
 
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER,
-        FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS
-    })
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @RequiresFlagsEnabled({Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void indexApp_updateToAppWithAppLevelFunctions() throws Throwable {
         {
@@ -703,11 +691,8 @@ public class AppFunctionCtsTest {
         }
     }
 
-    @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER,
-        FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS
-    })
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @RequiresFlagsEnabled({Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER})
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void indexApp_withAppLevelFunctions_updateToAppWithoutAppLevelFunctions()
             throws Throwable {
@@ -792,8 +777,9 @@ public class AppFunctionCtsTest {
         }
     }
 
-    @RequiresFlagsDisabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @SdkSuppress(
+            minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            maxSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void indexApp_appFunctionServiceEnabledInRuntime_functionsIndexed() throws Throwable {
         {
@@ -829,8 +815,9 @@ public class AppFunctionCtsTest {
         }
     }
 
-    @RequiresFlagsDisabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @SdkSuppress(
+            minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            maxSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void indexApp_appFunctionServiceDisabledInRuntime_functionsRemoved() throws Throwable {
         {
@@ -865,9 +852,8 @@ public class AppFunctionCtsTest {
         Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
         Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
     })
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     public void indexApp_multipleAppLevelXml_functionsIndexed() throws Throwable {
-        // Platform flag for app level app functions.
-        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
 
         installPackage(mContext, TEST_APP_B_MULTIPLE_APP_LEVEL_XML_PATH);
 
@@ -888,11 +874,9 @@ public class AppFunctionCtsTest {
         Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
         Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
     })
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void indexApp_multiService_functionsIndexedFromEnabledServices() throws Throwable {
-        // Platform flag for app level app functions.
-        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
 
         installAndAssertMultiServiceApk();
     }
@@ -901,11 +885,10 @@ public class AppFunctionCtsTest {
         Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
         Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
     })
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void indexApp_multiService_serviceDisabledInRuntime_functionsRemoved() throws Throwable {
-        // Platform flag for app level app functions.
-        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
+
         // Install the multi service apk and assert that functions from enabled services are
         // indexed.
         installAndAssertMultiServiceApk();
@@ -938,11 +921,9 @@ public class AppFunctionCtsTest {
         Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
         Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
     })
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void indexApp_multiService_serviceEnabledInRuntime_functionsIndexed() throws Throwable {
-        // Platform flag for app level app functions.
-        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
         // Install the multi service apk and assert that functions from enabled services are
         // indexed.
         installAndAssertMultiServiceApk();
@@ -977,12 +958,10 @@ public class AppFunctionCtsTest {
         Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
         Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
     })
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void indexApp_multiService_serviceEnabledDisabledInRuntime_functionsIndexed()
             throws Throwable {
-        // Platform flag for app level app functions.
-        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
         // Install the multi service apk and assert that functions from enabled services (A and B)
         // are indexed and functions from disabled service C are not indexed.
         installAndAssertMultiServiceApk();
@@ -1022,11 +1001,9 @@ public class AppFunctionCtsTest {
         Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
         Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
     })
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void indexApp_updateToAppWithMultiService_functionsIndexed() throws Throwable {
-        // Platform flag for app level app functions.
-        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
         {
             installPackage(mContext, TEST_APP_A_DYNAMIC_SCHEMA_PATH);
 
@@ -1050,11 +1027,9 @@ public class AppFunctionCtsTest {
         Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
         Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
     })
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void indexApp_downgradeFromAppWithMultiService_functionsRemoved() throws Throwable {
-        // Platform flag for app level app functions.
-        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
         {
             installAndAssertMultiServiceApk();
         }
@@ -1075,15 +1050,14 @@ public class AppFunctionCtsTest {
     }
 
     @RequiresFlagsEnabled({
-        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER,
-        Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML
+        Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML,
+        Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER
     })
+    @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void
             indexApp_onlyDynamicAppFunctionsFlagDisabled_onlyIndexesLastEnabledServiceFunctions()
                     throws Throwable {
-        // Ensure platform flag is disabled indicating below Android 37.
-        assumeFlagIsDisabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
         installPackage(mContext, TEST_APP_A_MULTI_SERVICE_PATH);
 
         // Retry till the indexer has completed a run.
@@ -1102,11 +1076,11 @@ public class AppFunctionCtsTest {
 
     @RequiresFlagsEnabled({Flags.FLAG_ENABLE_APP_FUNCTIONS_SCHEMA_PARSER})
     @RequiresFlagsDisabled(Flags.FLAG_ENABLE_HANDLING_MULTIPLE_APP_FUNCTION_XML)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @Test
     public void
             indexApp_onlyHandlingMultipleAppFunctionXmlFlagDisabled_onlyIndexesLastServiceFunctions()
                     throws Throwable {
-        assumeFlagIsEnabled(FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS);
         installPackage(mContext, TEST_APP_A_MULTI_SERVICE_PATH);
 
         // Retry till the indexer has completed a run.

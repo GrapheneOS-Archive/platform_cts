@@ -48,8 +48,8 @@ import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_SPECIAL_FEATURE;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_TV;
 import static android.media.router.cts.StubMediaRoute2ProviderService.ROUTE_NAME_VARIABLE_VOLUME;
-import static android.media.router.cts.StubMediaRoute2ProviderService.VOLUME_ACCESSIBILITY_LABEL;
 import static android.permission.flags.Flags.FLAG_ACCESS_LOCAL_NETWORK_PERMISSION_ENABLED;
+import static android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -96,7 +96,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.StaleObjectException;
-import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.UiObjectNotFoundException;
 import androidx.test.uiautomator.UiScrollable;
@@ -138,6 +137,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -155,13 +155,10 @@ public class OutputSwitcherTest {
     private static final int TIMEOUT_MS = 30_000;
     private static final int SHORT_TIMEOUT_MS = 5_000;
 
-    // This comes from the value of com.android.systemui.R.string.media_output_item_connected_state
+    // This is the lower-case version of the string referenced by
+    // com.android.systemui.R.string.media_output_item_connected_state
     // (frameworks/base/packages/SystemUI/res/values/strings.xml)
-    private static final String CONNECTED_STATE = "Connected";
-
-    // This comes from the value of com.android.settingslib.R.string.media_transfer_this_device_name
-    // (frameworks/base/packages/SettingsLib/res/values/strings.xml)
-    public static final String THIS_DEVICE_PREFIX = "This ";
+    private static final String CONNECTED_STATE = "connected";
 
     // This comes from the value of
     // com.android.systemui.R.string.cast_to_other_device_stop_dialog_button
@@ -938,10 +935,7 @@ public class OutputSwitcherTest {
 
         mRouter2.showSystemOutputSwitcher();
         int initialVolume = mAudioManager.getStreamVolume(STREAM_MUSIC);
-        int expectedVolume =
-                setVolumeForRoute(
-                        By.textStartsWith(THIS_DEVICE_PREFIX).pkg(SYSTEM_UI_PACKAGE),
-                        initialVolume);
+        int expectedVolume = setVolumeForRoute(getSelfDeviceSelector(), initialVolume);
         waitForStreamMusicVolume(expectedVolume);
 
         int currentVolume = getStreamMusicVolume();
@@ -1214,12 +1208,7 @@ public class OutputSwitcherTest {
         }
         Bundle arguments = new Bundle();
         arguments.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, targetVolume);
-        assertThat(
-                        volumeSlider.performAction(
-                                AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS
-                                        .getId(),
-                                arguments))
-                .isTrue();
+        assertThat(volumeSlider.performAction(ACTION_SET_PROGRESS.getId(), arguments)).isTrue();
         return targetVolume;
     }
 
@@ -1299,10 +1288,15 @@ public class OutputSwitcherTest {
     }
 
     private static void clickThisDeviceRoute() throws UiObjectNotFoundException {
-        UiObject2 route =
-                UiAutomatorUtils2.waitFindObject(
-                        By.textStartsWith(THIS_DEVICE_PREFIX).pkg(SYSTEM_UI_PACKAGE), TIMEOUT_MS);
+        UiObject2 route = UiAutomatorUtils2.waitFindObject(getSelfDeviceSelector(), TIMEOUT_MS);
         route.click();
+    }
+
+    private static BySelector getSelfDeviceSelector() {
+        // The default value is com.android.settingslib.R.string.media_transfer_this_device_name
+        // (frameworks/base/packages/SettingsLib/res/values/strings.xml). Some vendors might have
+        // a "Speaker" label or a label staring with "Speaker".
+        return By.text(Pattern.compile("^(This .*|Speaker( .*)?)$")).pkg(SYSTEM_UI_PACKAGE);
     }
 
     // This finds an element with the given route name, and then tries to find an element with an
@@ -1342,16 +1336,12 @@ public class OutputSwitcherTest {
     private static void clickNearestElementMatchingSelector(
             UiObject2 startNode, BySelector selector) {
         UiObject2[] foundElement = {null};
-        UiAutomatorUtils2.assertWithUiDump(
-                () ->
-                        PollingCheck.waitFor(
-                                TIMEOUT_MS,
-                                () -> {
-                                    foundElement[0] =
-                                            findNearestElementMatchingSelector(startNode, selector);
-                                    return foundElement[0] != null;
-                                },
-                                "Unable to find element matching selector : " + selector));
+        waitForWithUiDump(
+                () -> {
+                    foundElement[0] = findNearestElementMatchingSelector(startNode, selector);
+                    return foundElement[0] != null;
+                },
+                "Unable to find element matching selector : " + selector);
         foundElement[0].click();
     }
 
@@ -1397,48 +1387,26 @@ public class OutputSwitcherTest {
     }
 
     private AccessibilityNodeInfo waitForVolumeSliderNode(
-            AccessibilityNodeInfo startAcessibilityNode) throws Exception {
+            AccessibilityNodeInfo startAccessibilityNode) throws Exception {
         AtomicReference<AccessibilityNodeInfo> volumeSliderRef = new AtomicReference<>();
-
-        PollingCheck.waitFor(
-                TIMEOUT_MS,
+        waitForWithUiDump(
                 () -> {
-                    volumeSliderRef.set(
-                            findNearestAccessibilityNodeMatching(
-                                    startAcessibilityNode,
-                                    (node) -> {
-                                        CharSequence contentDescription =
-                                                node.getContentDescription();
-                                        // We look for a contentDescription that starts with our
-                                        // target string instead of an exact match, because code in
-                                        // the material design BaseSlider class appends a "," to the
-                                        // end of the contentDescription as a hack to introduce a
-                                        // slight pause in the accessibility text to speech output.
-                                        if (contentDescription == null
-                                                || !contentDescription
-                                                        .toString()
-                                                        .startsWith(VOLUME_ACCESSIBILITY_LABEL)) {
-                                            return false;
-                                        }
-                                        if (node.getRangeInfo() == null) {
-                                            return false;
-                                        }
-                                        return node.getActionList()
-                                                .contains(
-                                                        AccessibilityNodeInfo.AccessibilityAction
-                                                                .ACTION_SET_PROGRESS);
-                                    }));
+                    volumeSliderRef.set(findVolumeSliderNode(startAccessibilityNode));
                     return volumeSliderRef.get() != null;
                 },
-                () -> {
-                    UiAutomatorUtils2.assertWithUiDump(
-                            () -> {
-                                throw new TimeoutException();
-                            });
-                    return "Timed out waiting to find Volume slider";
-                });
-
+                "Timed out waiting to find Volume slider");
         return volumeSliderRef.get();
+    }
+
+    private static AccessibilityNodeInfo findVolumeSliderNode(AccessibilityNodeInfo startNode) {
+        return findNearestAccessibilityNodeMatching(
+                startNode,
+                (node) -> {
+                    // Simply check for the presence of a slider without additional checks to allow
+                    // for differences in OEMs' implementations.
+                    return node.getRangeInfo() != null
+                            && node.getActionList().contains(ACTION_SET_PROGRESS);
+                });
     }
 
     private static void assertDialogShowsConnectionTo(String routeName) throws Exception {
@@ -1446,43 +1414,44 @@ public class OutputSwitcherTest {
     }
 
     private static void assertDialogShowsConnectionToThisDevice() throws Exception {
-        assertDialogShowsConnectionToRoute(
-                By.textStartsWith(THIS_DEVICE_PREFIX).pkg(SYSTEM_UI_PACKAGE));
+        assertDialogShowsConnectionToRoute(getSelfDeviceSelector());
     }
 
     private static void assertDialogShowsConnectionToRoute(BySelector selector) throws Exception {
-        UiDevice uiDevice = UiAutomatorUtils2.getUiDevice();
-        UiAutomatorUtils2.assertWithUiDump(
-                () ->
-                        PollingCheck.waitFor(
-                                TIMEOUT_MS,
-                                () -> {
-                                    try {
-                                        UiObject2 routeNode = uiDevice.findObject(selector);
-                                        return routeNode != null && hasConnectedState(routeNode);
-                                    } catch (StaleObjectException e) {
-                                        return false;
-                                    }
-                                },
-                                "Timed out waiting for node to have state description '"
-                                        + CONNECTED_STATE
-                                        + "'"));
+        UiAutomatorUtils2.waitFindObject(selector, TIMEOUT_MS);
+        waitForWithUiDump(
+                () -> {
+                    try {
+                        UiObject2 routeNode = UiAutomatorUtils2.getUiDevice().findObject(selector);
+                        return routeNode != null && hasConnectedState(routeNode);
+                    } catch (StaleObjectException e) {
+                        return false;
+                    }
+                },
+                "Timed out waiting for route element matching selector "
+                        + selector
+                        + " to have"
+                        + " connected state (e.g. containing '"
+                        + CONNECTED_STATE
+                        + "')");
     }
 
     private static boolean hasConnectedState(UiObject2 routeNode) {
-        UiObject2 obj = routeNode;
+        AccessibilityNodeInfo match =
+                findNearestAccessibilityNodeMatching(
+                        routeNode.getAccessibilityNodeInfo(),
+                        node -> {
+                            return descriptionContainsConnected(node.getStateDescription())
+                                    || descriptionContainsConnected(node.getContentDescription());
+                        });
+        return match != null;
+    }
 
-        // We're looking for a particular accessibility state description, either on the route node
-        // itself or one of its parents.
-        while (obj != null) {
-            CharSequence stateDescription = obj.getAccessibilityNodeInfo().getStateDescription();
-            if (stateDescription != null
-                    && CONNECTED_STATE.equalsIgnoreCase(stateDescription.toString())) {
-                return true;
-            }
-            obj = obj.getParent();
-        }
-        return false;
+    private static boolean descriptionContainsConnected(CharSequence desc) {
+        return desc != null
+                && desc.toString()
+                        .toLowerCase(Locale.ROOT)
+                        .contains(OutputSwitcherTest.CONNECTED_STATE);
     }
 
     private static Map<String, MediaRoute2Info> routeMap(List<MediaRoute2Info> routes) {
@@ -1501,5 +1470,11 @@ public class OutputSwitcherTest {
 
     private Map<String, MediaRoute2Info> deselectableRoutes(RoutingController controller) {
         return routeMap(controller.getDeselectableRoutes());
+    }
+
+    /** Waits for the condition to become true, dumping the UI state when it fails. */
+    private static void waitForWithUiDump(BooleanSupplier condition, String errorMessage) {
+        UiAutomatorUtils2.assertWithUiDump(
+                () -> PollingCheck.waitFor(TIMEOUT_MS, condition, errorMessage));
     }
 }

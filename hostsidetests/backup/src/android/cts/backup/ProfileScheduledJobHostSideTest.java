@@ -21,9 +21,6 @@ import static com.google.common.truth.Truth.assertThat;
 import android.platform.test.annotations.AppModeFull;
 
 import com.android.compatibility.common.util.BackupUtils;
-import com.android.compatibility.common.util.ProtoUtils;
-import com.android.server.job.JobSchedulerServiceDumpProto;
-import com.android.server.job.JobStatusShortInfoProto;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 
@@ -220,15 +217,11 @@ public class ProfileScheduledJobHostSideTest extends BaseMultiUserBackupHostSide
 
     /** Returns {@code true} if there is a system job scheduled with the specified parameters. */
     private boolean isSystemJobScheduled(int jobId, String jobName) throws Exception {
-        // TODO: Look into making a higher level adb command or a system API for this instead.
-        //  (e.g. "adb shell cmd jobscheduler is-job-scheduled system JOB-ID JOB-NAME")
-        final JobSchedulerServiceDumpProto dump =
-                ProtoUtils.getProto(mDevice, JobSchedulerServiceDumpProto.parser(),
-                        ProtoUtils.DUMPSYS_JOB_SCHEDULER);
-        for (JobSchedulerServiceDumpProto.RegisteredJob job : dump.getRegisteredJobsList()) {
-            final JobStatusShortInfoProto info = job.getInfo();
-            if (info.getCallingUid() == 1000 && info.getJobId() == jobId
-                    && jobName.equals(info.getBatteryName())) {
+        final String dump = mDevice.executeShellCommand("dumpsys jobscheduler android");
+        final String expectedIdSuffix = "1000/" + jobId + ":";
+        for (String line : dump.split("\\r?\\n")) {
+            if (line.contains("JOB ") && line.contains(expectedIdSuffix)
+                    && line.contains(jobName)) {
                 return true;
             }
         }

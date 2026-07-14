@@ -33,9 +33,11 @@ import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.UserSettings
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -155,6 +157,27 @@ class StatusBarManagerAgentTaskTests {
             receiver
         )
         latch.await(10L, TimeUnit.SECONDS)
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.StatusBarManager#getAgentStateScreenLocation"])
+    fun testGetAgentStateScreenLocation_notAssistant_error() {
+        // If nothing is set, then no app is the assistant
+        assertThrows(ExecutionException::class.java) {
+            statusBarManager.getAgentStateScreenLocation(0)
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.StatusBarManager#getAgentStateScreenLocation"])
+    fun testGetAgentStateScreenLocation_settingIsDisabled_error() {
+        assumeTrue(statusBarManager.isAgentTaskFeatureSupported())
+
+        userSettings.set(KEY, "0")
+
+        assertThrows(ExecutionException::class.java) {
+            statusBarManager.getAgentStateScreenLocation(0)
+        }
     }
 
     companion object {

@@ -27,6 +27,11 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".AgentScreenLocationActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar"
+            android:label="CTS Agent Screen Location Activity" />
+
         <!-- The activity alias to define the default icon and launcher action for the agent task space -->
         <activity-alias
             android:name=".AgentTaskAlias"

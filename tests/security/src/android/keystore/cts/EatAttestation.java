@@ -76,7 +76,7 @@ public class EatAttestation extends Attestation {
                     softwareEnforced =
                             new AuthorizationList(
                                     (Map) submods.get(new UnicodeString(EatClaim.SUBMOD_SOFTWARE)));
-                    teeEnforced =
+                    hardwareEnforced =
                             new AuthorizationList(
                                     (Map) submods.get(new UnicodeString(EatClaim.SUBMOD_TEE)));
                     break;
@@ -115,8 +115,8 @@ public class EatAttestation extends Attestation {
 
     /** Find the submod containing the key information, and return its security level. */
     public int getAttestationSecurityLevel() {
-        if (teeEnforced != null && teeEnforced.getAlgorithm() != null) {
-            return teeEnforced.getSecurityLevel();
+        if (hardwareEnforced != null && hardwareEnforced.getAlgorithm() != null) {
+            return hardwareEnforced.getSecurityLevel();
         } else if (softwareEnforced != null && softwareEnforced.getAlgorithm() != null) {
             return softwareEnforced.getSecurityLevel();
         } else {
