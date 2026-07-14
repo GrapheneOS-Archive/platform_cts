@@ -91,10 +91,15 @@ class BlockingSettingsPreferenceServiceClient(val packageName: String) {
         grantRequiredPermissions: Boolean = true
     ): GetValueResult {
         if (grantRequiredPermissions) {
-            permissions().withPermission(
-                *metadata.readPermissions.toTypedArray().plus(READ_SYSTEM_PREFERENCES)
-            ).use {
-                return getValueResultInternal(metadata)
+            try {
+                permissions().withPermission(
+                    *metadata.readPermissions.toTypedArray().plus(READ_SYSTEM_PREFERENCES)
+                ).use {
+                    return getValueResultInternal(metadata)
+                }
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "Failed to adopt read permissions for ${metadata.key}", e)
+                return GetValueResult.Builder(GetValueResult.RESULT_UNSUPPORTED).build()
             }
         } else {
             return getValueResultInternal(metadata)
@@ -104,16 +109,19 @@ class BlockingSettingsPreferenceServiceClient(val packageName: String) {
     private fun getValueResultInternal(
         metadata: SettingsPreferenceMetadata
     ): GetValueResult {
-        val callback = DefaultBlockingCallback<GetValueResult>()
-
-        client.getPreferenceValue(
-            GetValueRequest.Builder(metadata.screenKey, metadata.key).build(),
-            context.mainExecutor
-        ) { result ->
-            callback.triggerCallback(result)
+        return try {
+            val callback = DefaultBlockingCallback<GetValueResult>()
+            client.getPreferenceValue(
+                GetValueRequest.Builder(metadata.screenKey, metadata.key).build(),
+                context.mainExecutor
+            ) { result ->
+                callback.triggerCallback(result)
+            }
+            callback.await(SHORT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Failed or timed out getting preference value for ${metadata.key}", e)
+            GetValueResult.Builder(GetValueResult.RESULT_UNSUPPORTED).build()
         }
-
-        return callback.await(SHORT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     }
 
     /**
@@ -125,13 +133,18 @@ class BlockingSettingsPreferenceServiceClient(val packageName: String) {
         grantRequiredPermissions: Boolean = true
     ): SetValueResult {
         if (grantRequiredPermissions) {
-            permissions().withPermission(
-                *READ_AND_WRITE_SYSTEM_PREFERENCES_PERMISSIONS.plus(metadata.writePermissions)
-            ).use {
-                return setValueResultInternalWithRetryingMechanism(
-                    metadata,
-                    settingsPreferenceValue
-                )
+            try {
+                permissions().withPermission(
+                    *READ_AND_WRITE_SYSTEM_PREFERENCES_PERMISSIONS.plus(metadata.writePermissions)
+                ).use {
+                    return setValueResultInternalWithRetryingMechanism(
+                        metadata,
+                        settingsPreferenceValue
+                    )
+                }
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "Failed to adopt write permissions for ${metadata.key}", e)
+                return SetValueResult.Builder(SetValueResult.RESULT_UNSUPPORTED).build()
             }
         } else {
             return setValueResultInternalWithRetryingMechanism(metadata, settingsPreferenceValue)
@@ -171,19 +184,23 @@ class BlockingSettingsPreferenceServiceClient(val packageName: String) {
         metadata: SettingsPreferenceMetadata,
         settingsPreferenceValue: SettingsPreferenceValue
     ): SetValueResult {
-        val callback = DefaultBlockingCallback<SetValueResult>()
-        client.setPreferenceValue(
-            SetValueRequest.Builder(
-                metadata.screenKey,
-                metadata.key,
-                settingsPreferenceValue
-            ).build(),
-            context.mainExecutor
-        ) { result ->
-            callback.triggerCallback(result)
+        return try {
+            val callback = DefaultBlockingCallback<SetValueResult>()
+            client.setPreferenceValue(
+                SetValueRequest.Builder(
+                    metadata.screenKey,
+                    metadata.key,
+                    settingsPreferenceValue
+                ).build(),
+                context.mainExecutor
+            ) { result ->
+                callback.triggerCallback(result)
+            }
+            callback.await(SHORT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Failed or timed out setting preference value for ${metadata.key}", e)
+            SetValueResult.Builder(SetValueResult.RESULT_UNSUPPORTED).build()
         }
-
-        return callback.await(SHORT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     }
 
     companion object {

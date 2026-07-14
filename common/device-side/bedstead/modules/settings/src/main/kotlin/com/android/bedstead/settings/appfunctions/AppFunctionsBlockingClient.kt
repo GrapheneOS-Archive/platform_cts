@@ -49,14 +49,20 @@ internal class AppFunctionsBlockingClient(private val packageName: String) {
     }
 
     internal fun getDeviceStateMetadataItemization(): Array<out GenericDocument> {
-        return getResultDocument("getDeviceStateMetadata").getPropertyDocumentArray(
+        val result = getResultDocument("getDeviceStateMetadata")
+        return result.getPropertyDocumentArray(
             "androidAppfunctionsReturnValue.itemizationTypes"
-        )!!
+        ) ?: emptyArray()
     }
 
     internal fun getResultDocument(functionIdentifier: String): GenericDocument {
         val request = ExecuteAppFunctionRequest.Builder(packageName, functionIdentifier).build()
-        return executeAppFunction(request).resultDocument
+        return try {
+            executeAppFunction(request).resultDocument
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Failed to get result document for $functionIdentifier", e)
+            GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "").build()
+        }
     }
 
     /**
@@ -83,7 +89,12 @@ internal class AppFunctionsBlockingClient(private val packageName: String) {
             .setParameters(params)
             .build()
 
-        return executeAppFunction(request).resultDocument
+        return try {
+            executeAppFunction(request).resultDocument
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Failed to get device state item for $key", e)
+            GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "").build()
+        }
     }
 
     /**
@@ -119,18 +130,29 @@ internal class AppFunctionsBlockingClient(private val packageName: String) {
             "setDeviceStateItem"
         ).setParameters(params).build()
 
-        return executeAppFunction(request).resultDocument
+        return try {
+            executeAppFunction(request).resultDocument
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Failed to set device state item for $key", e)
+            GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "").build()
+        }
     }
 
     private fun executeAppFunction(
         request: ExecuteAppFunctionRequest
     ): ExecuteAppFunctionResponse {
-        var allowlistSet = false
         try {
             setAppFunctionAllowlist(request.targetPackageName)
-            allowlistSet = true
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Failed to set app function allowlist", e)
+        }
+
+        try {
             val callback = DefaultBlockingCallback<Any>()
-            TestApis.permissions().withPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS).use {
+            TestApis.permissions().withPermission(
+                Manifest.permission.EXECUTE_APP_FUNCTIONS,
+                Manifest.permission.EXECUTE_APP_FUNCTIONS_SYSTEM,
+            ).use {
                 appFunctionManager.executeAppFunction(
                     request,
                     context.mainExecutor,
@@ -160,8 +182,10 @@ internal class AppFunctionsBlockingClient(private val packageName: String) {
                 }
             }
         } finally {
-            if (allowlistSet) {
+            try {
                 clearAppFunctionAllowlist()
+            } catch (e: Exception) {
+                Log.w(LOG_TAG, "Failed to clear app function allowlist", e)
             }
         }
     }

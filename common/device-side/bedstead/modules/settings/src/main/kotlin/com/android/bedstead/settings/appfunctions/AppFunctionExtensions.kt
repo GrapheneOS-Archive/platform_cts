@@ -45,18 +45,18 @@ internal fun GenericDocument.asDeviceStateMetadataResult(
 ): List<PerScreenMetadata> =
     getPropertyDocumentArray(
         "androidAppfunctionsReturnValue.perScreenMetadata"
-    )!!.map {
+    )?.map {
         it.asPerScreenMetadata(appFunctionsCache)
-    }
+    } ?: emptyList()
 
 internal fun GenericDocument.asDeviceStateResult(
     appFunctionsCache: AppFunctionsCache?
 ): List<PerScreenDeviceStates> =
     getPropertyDocumentArray(
         "androidAppfunctionsReturnValue.perScreenDeviceStates"
-    )!!.map {
+    )?.map {
         it.asPerScreenDeviceStates(appFunctionsCache)
-    }
+    } ?: emptyList()
 
 private fun GenericDocument.asPerScreenDeviceStates(
     appFunctionsCache: AppFunctionsCache?
