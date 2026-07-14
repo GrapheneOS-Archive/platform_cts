@@ -31,12 +31,10 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.Build;
 import android.os.ConditionVariable;
-import android.os.Flags;
 import android.os.IBinder;
 import android.os.IInterface;
 import android.os.RemoteCallbackList;
 import android.platform.test.annotations.AppModeSdkSandbox;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
@@ -224,7 +222,6 @@ public class RemoteCallbackListTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     public void testGetExecutor() throws Exception {
         Executor executor =
                 new Executor() {
@@ -240,7 +237,6 @@ public class RemoteCallbackListTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     public void testGetMaxQueueSize() throws Exception {
         RemoteCallbackList<IInterface> rc =
                 new RemoteCallbackList.Builder<IInterface>(
@@ -252,7 +248,6 @@ public class RemoteCallbackListTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     public void testGetFrozenCalleePolicy() throws Exception {
         RemoteCallbackList<IInterface> rc =
                 new RemoteCallbackList.Builder<IInterface>(
@@ -263,7 +258,6 @@ public class RemoteCallbackListTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     public void testDropCallbacksWhenFrozen() throws Exception {
         RemoteCallbackList<IInterface> rc = new RemoteCallbackList.Builder<IInterface>(
                 RemoteCallbackList.FROZEN_CALLEE_POLICY_DROP)
@@ -278,7 +272,6 @@ public class RemoteCallbackListTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     public void testQueueCallbacksWhenFrozen() throws Exception {
         RemoteCallbackList<IInterface> rc = new RemoteCallbackList.Builder<IInterface>(
                 RemoteCallbackList.FROZEN_CALLEE_POLICY_ENQUEUE_ALL)
@@ -303,7 +296,6 @@ public class RemoteCallbackListTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     public void testQueueMostRecentCallbackWhenFrozen() throws Exception {
         RemoteCallbackList<IInterface> rc = new RemoteCallbackList.Builder<IInterface>(
                 RemoteCallbackList.FROZEN_CALLEE_POLICY_ENQUEUE_MOST_RECENT)
@@ -325,7 +317,6 @@ public class RemoteCallbackListTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     public void testRemoveQueuedCallbacksOnUnregistration() throws Exception {
         RemoteCallbackList<IInterface> rc = new RemoteCallbackList.Builder<IInterface>(
                 RemoteCallbackList.FROZEN_CALLEE_POLICY_ENQUEUE_ALL).build();
@@ -341,7 +332,6 @@ public class RemoteCallbackListTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     public void testDropCallbacksWhenQueueGrowsTooBig() throws Exception {
         RemoteCallbackList<IInterface> rc = new RemoteCallbackList.Builder<IInterface>(
                 RemoteCallbackList.FROZEN_CALLEE_POLICY_ENQUEUE_ALL).setMaxQueueSize(3).build();
@@ -366,7 +356,6 @@ public class RemoteCallbackListTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     public void testInvokeInterfaceDiedCallback() throws Exception {
         LinkedBlockingQueue<IInterface> invocationRecords = new LinkedBlockingQueue<>();
         RemoteCallbackList<IInterface> rc = new RemoteCallbackList.Builder<IInterface>(
