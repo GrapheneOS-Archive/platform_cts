@@ -49,4 +49,10 @@ public class ArrayTestListAdapter extends TestListAdapter {
         mRows.addAll(items);
         notifyDataSetChanged();
     }
+
+    /** Clears all items from the adapter. */
+    public void clear() {
+        mRows.clear();
+        notifyDataSetChanged();
+    }
 }
