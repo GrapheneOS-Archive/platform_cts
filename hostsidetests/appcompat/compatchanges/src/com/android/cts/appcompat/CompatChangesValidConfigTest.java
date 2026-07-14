@@ -148,6 +148,7 @@ public final class CompatChangesValidConfigTest extends CompatChangeGatingTestCa
                     "SEND_CHOOSER_RESULT",
                     "SKIP_ACTIVITY_RECREATION_ON_CONFIG_CHANGE",
                     "UNIVERSAL_RESIZABLE_BY_DEFAULT",
+                    "OVERRIDE_OPT_OUT_UNIVERSAL_RESIZABLE_ORIENTATION",
                     "ENABLE_HARDCODED_XR_APP_COMPAT_OVERRIDES",
                     "LIMIT_REAR_CAMERA_AVAILABLE_STREAM_RESOLUTIONS",
                     "OVERRIDE_REAR_CAMERA_CAMERA_CHARACTERISTICS_ROTATE_90",
