@@ -969,23 +969,18 @@ public class AtomTests {
             return false;
         }
 
-        Network[] networks = connManager.getAllNetworks();
-        for (Network network : networks) {
-            if (network == null) {
-                continue;
-            }
+        Network network = connManager.getActiveNetwork();
 
-            NetworkCapabilities caps = connManager.getNetworkCapabilities(network);
-            if (caps == null) {
-                continue;
-            }
-
-            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                return true;
-            }
+        if (network == null) {
+            return false;
         }
 
-        return false;
+        NetworkCapabilities caps = connManager.getNetworkCapabilities(network);
+        if (caps == null) {
+            return false;
+        }
+
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
     }
 
     @Test
