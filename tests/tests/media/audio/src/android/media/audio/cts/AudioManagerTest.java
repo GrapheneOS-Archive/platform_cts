@@ -43,6 +43,7 @@ import static android.media.AudioManager.VIBRATE_SETTING_ONLY_SILENT;
 import static android.media.AudioManager.VIBRATE_TYPE_NOTIFICATION;
 import static android.media.AudioManager.VIBRATE_TYPE_RINGER;
 import static android.media.AudioTrack.WRITE_BLOCKING;
+import static android.media.audio.Flags.FLAG_MULTI_DEVICE_SUPPORT_API;
 import static android.media.audio.Flags.FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION_SPECIAL;
 import static android.media.audio.Flags.FLAG_SCO_MANAGED_BY_AUDIO;
 import static android.media.audio.cts.AudioTestUtil.resetVolumeIndex;
@@ -3972,6 +3973,43 @@ public class AudioManagerTest {
             SystemUtil.runShellCommand("cmd hdmi_control cec_setting set hdmi_cec_enabled 1");
         } else {
             SystemUtil.runShellCommand("cmd hdmi_control cec_setting set hdmi_cec_enabled 0");
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_MULTI_DEVICE_SUPPORT_API)
+    public void testShouldSonificationPlayMuteRing() throws Exception {
+        // Adopt permissions to call the API
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        Manifest.permission.QUERY_AUDIO_STATE,
+                        Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED);
+
+        int initialRingerMode = mAudioManager.getRingerMode();
+        try {
+            Utils.toggleNotificationPolicyAccess(
+                    mContext.getPackageName(), getInstrumentation(), true);
+
+            // Mute STREAM_RING by setting ringer mode to SILENT
+            mAudioManager.setRingerMode(RINGER_MODE_SILENT);
+            assumeTrue("Ringer mode not SILENT",
+                    mAudioManager.getRingerMode() == RINGER_MODE_SILENT);
+
+            AudioAttributes ringtoneAttributes = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .build();
+
+            // When STREAM_RING is muted, sonification / notification play should return false
+            assertFalse("shouldSonificationPlay should be false when ringer is silent",
+                    mAudioManager.shouldSonificationPlay(ringtoneAttributes));
+            assertFalse("shouldNotificationSoundPlay should be false when ringer is silent",
+                    mAudioManager.shouldNotificationSoundPlay(ringtoneAttributes));
+        } finally {
+            mAudioManager.setRingerMode(initialRingerMode);
+            Utils.toggleNotificationPolicyAccess(
+                    mContext.getPackageName(), getInstrumentation(), false);
+            getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
         }
     }
 
