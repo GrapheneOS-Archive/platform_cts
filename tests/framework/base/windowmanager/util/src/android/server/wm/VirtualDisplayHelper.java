@@ -27,6 +27,7 @@ import static android.view.Display.DEFAULT_DISPLAY;
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import android.graphics.PixelFormat;
+import android.hardware.HardwareBuffer;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.ImageReader;
@@ -41,6 +42,7 @@ public class VirtualDisplayHelper {
     private boolean mPublicDisplay = false;
     private boolean mCanShowWithInsecureKeyguard = false;
     private boolean mShowSystemDecorations = false;
+    private long mUsage = HardwareBuffer.USAGE_CPU_READ_OFTEN;
 
     private static final String VIRTUAL_DISPLAY_NAME = "CtsVirtualDisplay";
     /** See {@link DisplayManager#VIRTUAL_DISPLAY_FLAG_CAN_SHOW_WITH_INSECURE_KEYGUARD}. */
@@ -69,6 +71,12 @@ public class VirtualDisplayHelper {
 
     public VirtualDisplayHelper setShowSystemDecorations(boolean showSystemDecorations) {
         mShowSystemDecorations = showSystemDecorations;
+        return this;
+    }
+
+    /** Sets the consumer usage flags for the underlying {@link ImageReader}. */
+    public VirtualDisplayHelper setUsage(long usage) {
+        mUsage = usage;
         return this;
     }
 
@@ -105,7 +113,7 @@ public class VirtualDisplayHelper {
     }
 
     private void createVirtualDisplay() {
-        mReader = ImageReader.newInstance(WIDTH, HEIGHT, PixelFormat.RGBA_8888, 2);
+        mReader = ImageReader.newInstance(WIDTH, HEIGHT, PixelFormat.RGBA_8888, 2, mUsage);
 
         final DisplayManager displayManager = getInstrumentation()
                 .getContext().getSystemService(DisplayManager.class);
@@ -122,10 +130,21 @@ public class VirtualDisplayHelper {
             flags |= VIRTUAL_DISPLAY_FLAG_SHOULD_SHOW_SYSTEM_DECORATIONS;
         }
 
-        logAlways("createVirtualDisplay: " + WIDTH + "x" + HEIGHT + ", dpi: " + DENSITY
-                + ", publicDisplay=" + mPublicDisplay
-                + ", canShowWithInsecureKeyguard=" + mCanShowWithInsecureKeyguard
-                + ", showSystemDecorations=" + mShowSystemDecorations);
+        logAlways(
+                "createVirtualDisplay: "
+                        + WIDTH
+                        + "x"
+                        + HEIGHT
+                        + ", dpi: "
+                        + DENSITY
+                        + ", publicDisplay="
+                        + mPublicDisplay
+                        + ", canShowWithInsecureKeyguard="
+                        + mCanShowWithInsecureKeyguard
+                        + ", showSystemDecorations="
+                        + mShowSystemDecorations
+                        + ", usage=0x"
+                        + Long.toHexString(mUsage));
 
         mVirtualDisplay = displayManager.createVirtualDisplay(
                 VIRTUAL_DISPLAY_NAME, WIDTH, HEIGHT, DENSITY, mReader.getSurface(), flags);
