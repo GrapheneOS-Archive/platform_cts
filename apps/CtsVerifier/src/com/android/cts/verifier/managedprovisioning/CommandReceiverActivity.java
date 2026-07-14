@@ -844,11 +844,12 @@ public class CommandReceiverActivity extends Activity {
                         + valueStr);
 
         if ("null".equals(type)) {
-            PolicyIdentifier<?> policyId = new PolicyIdentifier<>(policyKey);
+            PolicyIdentifier<?> policyId = PolicyIdentifier.createForTesting(policyKey);
             mDpm.setPolicy(policyId, scope, null);
         } else if ("int".equals(type)) {
             int value = Integer.parseInt(valueStr);
-            PolicyIdentifier<Integer> policyId = new PolicyIdentifier<>(policyKey);
+            PolicyIdentifier<Integer> policyId =
+                    PolicyIdentifier.<Integer>createForTesting(policyKey);
             mDpm.setPolicy(policyId, scope, value);
         } else {
             Log.e(TAG, "Unsupported policy value type: " + type);
