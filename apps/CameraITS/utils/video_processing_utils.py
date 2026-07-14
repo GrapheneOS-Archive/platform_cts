@@ -77,6 +77,52 @@ class CommonPreviewSizeData:
   largest_quality: str
 
 
+_BSF_METADATA_FILTERS = {
+    'h264': (
+        'h264_metadata=colour_primaries=1:transfer_characteristics=1:'
+        'matrix_coefficients=1:video_full_range_flag=0'
+    ),
+    'hevc': (
+        'hevc_metadata=colour_primaries=1:transfer_characteristics=1:'
+        'matrix_coefficients=1:video_full_range_flag=0'
+    ),
+}
+
+
+def _run_bsf_fallback(
+    log_path, video_file_name, cmd, suffix, image_prefix, error_msg_prefix
+):
+  """Helper to run BSF fallback if default extraction fails."""
+  codec = get_video_codec(log_path, video_file_name)
+  bsf_filter = _BSF_METADATA_FILTERS.get(codec.lower()) if codec else None
+  if not bsf_filter:
+    raise AssertionError(
+        f'No {error_msg_prefix} extracted. Unsupported codec: {codec}'
+    )
+
+  fallback_cmd = cmd[:1] + ['-bsf:v', bsf_filter] + cmd[1:]
+  logging.debug('Executing fallback BSF command: %s', ' '.join(fallback_cmd))
+  _ = subprocess.call(
+      fallback_cmd,
+      stdin=subprocess.DEVNULL,
+      stdout=subprocess.DEVNULL,
+      stderr=subprocess.DEVNULL,
+  )
+
+  suffix = f'.{suffix}' if not suffix.startswith('.') else suffix
+  files = sorted([
+      f for f in os.listdir(log_path)
+      if f.startswith(image_prefix) and f.endswith(suffix)
+  ])
+
+  if not files:
+    raise AssertionError(
+        f'No {error_msg_prefix} extracted after BSF fallback.'
+    )
+  logging.info('BSF fallback succeeded.')
+  return files
+
+
 def get_preview_video_sizes_union(cam, camera_id, min_area=0):
   """Returns largest and smallest common size and quality of preview and video.
 
@@ -224,7 +270,12 @@ def extract_key_frames_from_video(log_path, video_file_name):
   logging.debug('Extracted key frames: %s', key_frame_files)
   logging.debug('Length of key_frame_files: %d', len(key_frame_files))
   if not key_frame_files:
-    raise AssertionError('No key frames extracted. Check source video.')
+    logging.warning(
+        'Default key frame extraction failed. Attempting BSF fallback.'
+    )
+    key_frame_files = _run_bsf_fallback(
+        log_path, video_file_name, cmd, '.png', ffmpeg_image_name, 'key frames'
+    )
 
   return key_frame_files
 
@@ -294,7 +345,12 @@ def extract_all_frames_from_video(
       [file for file in os.listdir(log_path) if
        (file.endswith(img_format) and ffmpeg_image_name in file)])
   if not files:
-    raise AssertionError('No frames extracted. Check source video.')
+    logging.warning(
+        'Default frame extraction failed. Attempting BSF fallback.'
+    )
+    files = _run_bsf_fallback(
+        log_path, video_file_name, cmd, img_format, ffmpeg_image_name, 'frames'
+    )
 
   return files
 
@@ -402,6 +458,28 @@ def get_frame_deltas(video_file_name_with_path, timestamp_type='pts'):
     return deltas
   else:
     raise AssertionError('ffprobe failed to provide frame delta data')
+
+
+def get_video_codec(log_path, video_file_name):
+  """Gets the video codec using ffprobe."""
+  cmd = [
+      'ffprobe',
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'stream=codec_name',
+      '-of',
+      'default=noprint_wrappers=1:nokey=1',
+      os.path.join(log_path, video_file_name),
+  ]
+  try:
+    return subprocess.check_output(
+        cmd, text=True, stderr=subprocess.STDOUT
+    ).strip()
+  except subprocess.CalledProcessError as e:
+    raise AssertionError(f'ffprobe failed: {e.output}') from e
 
 
 def get_video_colorspace(log_path, video_file_name):
