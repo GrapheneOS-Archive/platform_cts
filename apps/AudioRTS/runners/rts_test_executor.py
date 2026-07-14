@@ -30,7 +30,6 @@ from mobly import test_runner
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import adb
 from services import test_sync_servicer
-from snippet_uiautomator import uiautomator
 import yaml
 
 # Port for the device to connect to
@@ -264,10 +263,6 @@ class RtsTestExecutor(base_test.BaseTestClass):
     except Exception as e:
       self.server.stop(grace=_GRPC_SHUTDOWN_GRACE_SEC)
       raise RuntimeError(f"Failed to set up adb reverse forwarding: {e}") from e
-
-    self.dut.services.register(
-        uiautomator.ANDROID_SERVICE_NAME, uiautomator.UiAutomatorService
-    )
 
   def _discover_verification_targets(
       self,
