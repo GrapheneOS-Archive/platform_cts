@@ -29,7 +29,6 @@ import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ListView;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import com.android.cts.audiorts.proto.RtsTestResult;
@@ -131,10 +130,6 @@ public class RtsTestActivity extends DialogTestListActivity {
         super.onCreate(savedInstanceState);
         handleIntent(getIntent());
 
-        TextView progressView = findViewById(R.id.rts_progress);
-        if (progressView != null) {
-            progressView.setText(com.android.cts.verifier.audio.rts.R.string.rts_test_progress);
-        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
