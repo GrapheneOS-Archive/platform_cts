@@ -24,6 +24,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -124,6 +125,7 @@ public class RtsTestActivity extends DialogTestListActivity {
         if (progressView != null) {
             progressView.setText(com.android.cts.verifier.audio.rts.R.string.rts_test_progress);
         }
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     @Override

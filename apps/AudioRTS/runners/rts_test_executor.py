@@ -120,6 +120,17 @@ class RtsTestExecutor(base_test.BaseTestClass):
       logging.info("--> Test log available at: %s", test_log_path)
     logging.info("========== FINISHED TEST: %s ==========", test_name)
 
+  def _unlock_and_wake_device(self) -> None:
+    """Wakes screen and dismisses keyguard."""
+    try:
+      logging.info("Ensuring device is awake and unlocked...")
+      # Wake screen (does not turn off if already awake)
+      self.dut.adb.shell(["input", "keyevent", "KEYCODE_WAKEUP"])
+      # Dismiss lockscreen (if Swipe/None)
+      self.dut.adb.shell(["wm", "dismiss-keyguard"])
+    except Exception as e:
+      logging.warning("Failed to wake or unlock device via ADB: %s", e)
+
   def pre_run(self) -> None:
     """Initializes infrastructure, executes dynamic discovery, and generates tests."""
     if self._pre_run_executed:
@@ -128,6 +139,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
 
     logging.debug("Start RtsTestExecutor.pre_run")
     self.dut = self.register_controller(android_device)[0]
+    self._unlock_and_wake_device()
 
     # Inject custom console formatter to strip Mobly's hardcoded tracebacks
     class ConsoleFormatter(logging.Formatter):
