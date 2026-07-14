@@ -95,6 +95,7 @@ class InSensorZoomTest(its_base_test.ItsBaseTest):
       reuse_session = False
       # Capture RAW images with different zoom ratios with stream use case
       # CROPPED_RAW set
+      marginal_pass_msg = []
       for _, z in enumerate(z_list):
         req['android.control.zoomRatio'] = z
         if first_api_level >= its_session_utils.ANDROID15_API_LEVEL:
@@ -169,6 +170,20 @@ class InSensorZoomTest(its_base_test.ItsBaseTest):
           raise AssertionError(
               f'RMS diff {rms_diff:.4f} of downscaled cropped RAW & full, '
               f'ATOL: {_THRESHOLD_MAX_RMS_DIFF_CROPPED_RAW_USE_CASE}')
+        else:
+          marginal_pass_tol = (
+              _THRESHOLD_MAX_RMS_DIFF_CROPPED_RAW_USE_CASE
+              * its_session_utils.MARGINAL_PASS_FACTOR
+          )
+          if rms_diff >= marginal_pass_tol:
+            marginal_pass_msg.append(
+                f'zoom ratio: {z:.2f}, RMS diff: {rms_diff:.4f}, '
+                f'ATOL: {marginal_pass_tol:.4f}')
+
+      if marginal_pass_msg:
+        for msg in marginal_pass_msg:
+          logging.warning('%s\n%s',
+                          its_session_utils.MARGINAL_PASSING_MESSAGE, msg)
 
 
 if __name__ == '__main__':
