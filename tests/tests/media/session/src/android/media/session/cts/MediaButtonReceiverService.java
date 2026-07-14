@@ -26,15 +26,17 @@ import java.util.function.Consumer;
 
 public class MediaButtonReceiverService extends IntentService {
     private static final String TAG = "MediaButtonReceiverService";
-    public static Consumer<KeyEvent> mCallback;
+    private static final Object sLock = new Object();
+    private static Consumer<KeyEvent> sCallback;
 
     public MediaButtonReceiverService() {
         super(TAG);
     }
 
-    public static synchronized void setCallback(Consumer<KeyEvent> callback) {
-        synchronized (MediaButtonReceiverService.class) {
-            mCallback = callback;
+    /** Sets the callback to receive key events processed by this service. */
+    public static void setCallback(Consumer<KeyEvent> callback) {
+        synchronized (sLock) {
+            sCallback = callback;
         }
     }
 
@@ -42,10 +44,12 @@ public class MediaButtonReceiverService extends IntentService {
     protected void onHandleIntent(Intent intent) {
         assertEquals(Intent.ACTION_MEDIA_BUTTON, intent.getAction());
         KeyEvent keyEvent = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
-        synchronized (MediaButtonReceiverService.class) {
-            if (mCallback != null) {
-                mCallback.accept(keyEvent);
-            }
+        Consumer<KeyEvent> callback;
+        synchronized (sLock) {
+            callback = sCallback;
+        }
+        if (callback != null) {
+            callback.accept(keyEvent);
         }
     }
 }
