@@ -30,6 +30,7 @@ import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import android.telecom.Call;
@@ -50,6 +51,8 @@ import android.telecom.flags.Flags;
 public class ExternalCallTest extends BaseTelecomTestWithMockServices {
     public static final int CONNECTION_PROPERTIES = Connection.PROPERTY_IS_EXTERNAL_CALL;
     public static final int CONNECTION_CAPABILITIES = Connection.CAPABILITY_CAN_PULL_CALL;
+    private static final int TIME_BETWEEN_FOCUS_ATTEMPTS_MILLIS = 500;
+    private static final int MAX_FOCUS_ATTEMPTS = 10;
 
     private MockConnection mExternalConnection;
 
@@ -251,29 +254,32 @@ public class ExternalCallTest extends BaseTelecomTestWithMockServices {
      */
     @RequiresApi(Build.VERSION_CODES.N_MR1)
     public void testExternalTetheredCallProperties() throws Exception {
-        if (!mShouldTestTelecom || !Flags.supportTetheredCallProperty()) {
+        if (!mShouldTestTelecom) {
             return;
         }
 
-        Call call = placeExternalCall();
+        if (Flags.supportTetheredCallProperty()) {
+            Call call = placeExternalCall();
 
-        mExternalConnection.setConnectionProperties(
-                Connection.PROPERTY_IS_EXTERNAL_CALL | Connection.PROPERTY_IS_TETHERED_CALL);
+            mExternalConnection.setConnectionProperties(
+                    Connection.PROPERTY_IS_EXTERNAL_CALL | Connection.PROPERTY_IS_TETHERED_CALL);
 
-        // Check Call details properties updates
-        assertCallProperties(
-                call,
-                Call.Details.PROPERTY_IS_EXTERNAL_CALL | Call.Details.PROPERTY_IS_TETHERED_CALL);
-        assertTrue(call.getDetails().hasProperty(Call.Details.PROPERTY_IS_TETHERED_CALL));
+            // Check Call details properties updates
+            assertCallProperties(
+                    call,
+                    Call.Details.PROPERTY_IS_EXTERNAL_CALL
+                            | Call.Details.PROPERTY_IS_TETHERED_CALL);
+            assertTrue(call.getDetails().hasProperty(Call.Details.PROPERTY_IS_TETHERED_CALL));
 
-        // Verify that the local audio mode remains MODE_NORMAL (no local audio path is opened)
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        assertAudioMode(audioManager, MODE_NORMAL);
+            // Verify that the local audio mode remains MODE_NORMAL (no local audio path is opened)
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            assertAudioMode(audioManager, MODE_NORMAL);
 
-        mExternalConnection.setConnectionProperties(0);
-        TestUtils.waitOnAllHandlers(getInstrumentation());
+            mExternalConnection.setConnectionProperties(0);
+            TestUtils.waitOnAllHandlers(getInstrumentation());
 
-        assertFalse(call.getDetails().hasProperty(Call.Details.PROPERTY_IS_TETHERED_CALL));
+            assertFalse(call.getDetails().hasProperty(Call.Details.PROPERTY_IS_TETHERED_CALL));
+        }
     }
 
     /**
@@ -282,59 +288,70 @@ public class ExternalCallTest extends BaseTelecomTestWithMockServices {
      */
     @RequiresApi(Build.VERSION_CODES.O)
     public void testExternalTetheredCallRequestsAndReleasesFocus() throws Exception {
-        if (!mShouldTestTelecom || !Flags.supportTetheredCallProperty()) {
+        if (!mShouldTestTelecom) {
             return;
         }
 
-        // Establish simulated media focus before placing call
-        AudioManager audioManager = mContext.getSystemService(AudioManager.class);
-        LinkedBlockingQueue<Integer> focusQueue = new LinkedBlockingQueue<>();
-        AudioFocusRequest musicFocusRequest =
-                new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                        .setAudioAttributes(
-                                new AudioAttributes.Builder()
-                                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                        .build())
-                        .setOnAudioFocusChangeListener(focusChange -> focusQueue.offer(focusChange))
-                        .build();
+        if (Flags.supportTetheredCallProperty()) {
+            // Establish simulated media focus before placing call
+            AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+            LinkedBlockingQueue<Integer> focusQueue = new LinkedBlockingQueue<>();
+            AudioFocusRequest musicFocusRequest =
+                    new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                            .setAudioAttributes(
+                                    new AudioAttributes.Builder()
+                                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                            .build())
+                            .setOnAudioFocusChangeListener(
+                                    focusChange -> focusQueue.offer(focusChange))
+                            .build();
 
-        int focusResult = audioManager.requestAudioFocus(musicFocusRequest);
-        assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, focusResult);
+            int focusResult = requestAudioFocusWithRetry(audioManager, musicFocusRequest);
+            assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, focusResult);
 
-        try {
-            placeExternalCall();
+            try {
+                placeExternalCall();
 
-            // Set the tethered call property
-            mExternalConnection.setConnectionProperties(
-                    Connection.PROPERTY_IS_EXTERNAL_CALL | Connection.PROPERTY_IS_TETHERED_CALL);
-            TestUtils.waitOnAllHandlers(getInstrumentation());
+                // Guard against Telecom properties change race by triggering state transitions
+                mExternalConnection.setConnectionProperties(
+                        mExternalConnection.getConnectionProperties()
+                                & ~Connection.PROPERTY_IS_EXTERNAL_CALL);
+                TestUtils.waitOnAllHandlers(getInstrumentation());
 
-            // Verify focus lost (transient loss expected because of the active call)
-            Integer newFocus =
-                    focusQueue.poll(WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-            assertNotNull("Audio focus loss event was not received when call was active", newFocus);
-            assertTrue(
-                    "Expected focus loss but was " + newFocus,
-                    newFocus == AudioManager.AUDIOFOCUS_LOSS
-                            || newFocus == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+                mExternalConnection.setConnectionProperties(
+                        mExternalConnection.getConnectionProperties()
+                        | Connection.PROPERTY_IS_EXTERNAL_CALL
+                        | Connection.PROPERTY_IS_TETHERED_CALL);
+                TestUtils.waitOnAllHandlers(getInstrumentation());
 
-            // Disconnect the call
-            mExternalConnection.setConnectionProperties(0);
-            mExternalConnection.setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
-            mExternalConnection.destroy();
-            TestUtils.waitOnAllHandlers(getInstrumentation());
+                // Verify focus lost (transient loss expected because of the active call)
+                Integer newFocus =
+                        focusQueue.poll(WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                assertNotNull(
+                        "Audio focus loss event was not received when call was active", newFocus);
+                assertTrue(
+                        "Expected focus loss but was " + newFocus,
+                        newFocus == AudioManager.AUDIOFOCUS_LOSS
+                                || newFocus == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
 
-            // Verify focus is regained (GAIN focus reported to listener)
-            Integer regainedFocus =
-                    focusQueue.poll(WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-            assertNotNull(
-                    "Audio focus gain event was not received when call disconnected",
-                    regainedFocus);
-            assertEquals(AudioManager.AUDIOFOCUS_GAIN, regainedFocus.intValue());
+                // Disconnect the call
+                mExternalConnection.setConnectionProperties(0);
+                mExternalConnection.setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
+                mExternalConnection.destroy();
+                TestUtils.waitOnAllHandlers(getInstrumentation());
 
-        } finally {
-            audioManager.abandonAudioFocusRequest(musicFocusRequest);
+                // Verify focus is regained (GAIN focus reported to listener)
+                Integer regainedFocus =
+                        focusQueue.poll(WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                assertNotNull(
+                        "Audio focus gain event was not received when call disconnected",
+                        regainedFocus);
+                assertEquals(AudioManager.AUDIOFOCUS_GAIN, regainedFocus.intValue());
+
+            } finally {
+                audioManager.abandonAudioFocusRequest(musicFocusRequest);
+            }
         }
     }
 
@@ -356,5 +373,22 @@ public class ExternalCallTest extends BaseTelecomTestWithMockServices {
         assertCallProperties(call, Call.Details.PROPERTY_IS_EXTERNAL_CALL);
         assertCallCapabilities(call, Call.Details.CAPABILITY_CAN_PULL_CALL);
         return call;
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private int requestAudioFocusWithRetry(AudioManager audioManager, AudioFocusRequest request) {
+        final int[] result = {AudioManager.AUDIOFOCUS_REQUEST_FAILED};
+        runWithShellPermissionIdentity(() -> {
+            for (int attempts = 0; attempts < MAX_FOCUS_ATTEMPTS; attempts++) {
+                result[0] = audioManager.requestAudioFocus(request);
+                if (result[0] != AudioManager.AUDIOFOCUS_REQUEST_FAILED) {
+                    break;
+                }
+                if (attempts < MAX_FOCUS_ATTEMPTS - 1) {
+                    SystemClock.sleep(TIME_BETWEEN_FOCUS_ATTEMPTS_MILLIS);
+                }
+            }
+        });
+        return result[0];
     }
 }
