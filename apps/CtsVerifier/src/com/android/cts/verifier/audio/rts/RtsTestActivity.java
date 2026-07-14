@@ -32,16 +32,20 @@ import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.android.cts.audiorts.proto.RtsTestResult;
+import com.android.compatibility.common.util.ReportLog;
 import com.android.cts.verifier.ArrayTestListAdapter;
 import com.android.cts.verifier.DialogTestListActivity;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.TestListActivity;
+import com.android.cts.verifier.TestListAdapter;
 import com.android.cts.verifier.TestListAdapter.TestListItem;
 import com.android.cts.verifier.TestResult;
+import com.android.cts.verifier.TestResultHistoryCollection;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
 import com.android.cts.verifier.audio.rts.services.RtsExecutionService;
 import com.android.cts.verifier.audio.rts.utils.RtsTestUtils;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -71,40 +75,73 @@ public class RtsTestActivity extends DialogTestListActivity {
                     if (ACTION_RTS_TEST_FINISHED.equals(intent.getAction())) {
                         String testFqcn = intent.getStringExtra(EXTRA_TEST_NAME);
                         Log.i(TAG, "Received test finished broadcast for: " + testFqcn);
-                        int resultInt =
+
+                        int statusInt =
                                 intent.getIntExtra(
-                                        EXTRA_TEST_RESULT, RtsTestResult.TEST_RESULT_UNKNOWN_VALUE);
-                        RtsTestResult result = RtsTestResult.forNumber(resultInt);
-                        if (result == null) {
-                            result = RtsTestResult.TEST_RESULT_UNKNOWN;
+                                        EXTRA_TEST_STATUS,
+                                        TestStatus.TEST_STATUS_UNSPECIFIED.getNumber());
+                        TestStatus status = TestStatus.forNumber(statusInt);
+                        if (status == null) {
+                            status = TestStatus.TEST_STATUS_UNSPECIFIED;
                         }
 
                         String message = intent.getStringExtra(EXTRA_TEST_MESSAGE);
-
-                        if (result == RtsTestResult.TEST_RESULT_PASSED) {
-                            TestResult.setPassedResult(RtsTestActivity.this, testFqcn, message);
-                        } else if (result == RtsTestResult.TEST_RESULT_FAILED) {
-                            TestResult.setFailedResult(RtsTestActivity.this, testFqcn, message);
-                        } else if (result == RtsTestResult.TEST_RESULT_SKIPPED) {
-                            Log.i(
-                                    TAG,
-                                    "Test "
-                                            + testFqcn
-                                            + " was skipped. Marking as PASS. Message: "
-                                            + message);
-                            TestResult.setPassedResult(RtsTestActivity.this, testFqcn, message);
-                        } else if (result == RtsTestResult.TEST_RESULT_UNKNOWN) {
-                            Log.i(
-                                    TAG,
-                                    "Test "
-                                            + testFqcn
-                                            + " result unknown. Marking as FAILED. Message: "
-                                            + message);
-                            TestResult.setFailedResult(RtsTestActivity.this, testFqcn, message);
-                        }
+                        setCtsvTestResult(testFqcn, status, message, null, null);
                     }
                 }
             };
+
+    private void setCtsvTestResult(
+            String testFqcn,
+            TestStatus status,
+            String message,
+            ReportLog reportLog,
+            TestResultHistoryCollection historyCollection) {
+        boolean passed;
+        switch (status) {
+            case TEST_STATUS_PASSED:
+            case TEST_STATUS_PASSED_ON_COMPLETION:
+            case TEST_STATUS_MARGINAL_PASSED:
+            case TEST_STATUS_SKIPPED:
+            case TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE:
+            case TEST_STATUS_FAILED_NOT_YET_MANDATED:
+                passed = true;
+                break;
+            case TEST_STATUS_FAILED:
+            case TEST_STATUS_NOT_RUN:
+            case TEST_STATUS_UNSPECIFIED:
+            default:
+                passed = false;
+                break;
+        }
+
+        String ctsvTestId =
+                TestListAdapter.setTestNameSuffix(TestListActivity.getDisplayMode(), testFqcn);
+
+        if (passed) {
+            Log.i(
+                    TAG,
+                    "Test: "
+                            + ctsvTestId
+                            + " status: "
+                            + status.name()
+                            + " -> marking as PASS. Message: "
+                            + message);
+            TestResult.setPassedResult(
+                    RtsTestActivity.this, ctsvTestId, message, reportLog, historyCollection);
+        } else {
+            Log.i(
+                    TAG,
+                    "Test: "
+                            + ctsvTestId
+                            + " status: "
+                            + status.name()
+                            + " -> marking as FAIL. Message: "
+                            + message);
+            TestResult.setFailedResult(
+                    RtsTestActivity.this, ctsvTestId, message, reportLog, historyCollection);
+        }
+    }
 
     public static final String ACTION_START_RTS_TEST =
             "com.android.cts.verifier.action.START_RTS_TEST";
@@ -115,8 +152,10 @@ public class RtsTestActivity extends DialogTestListActivity {
     public static final String EXTRA_TEST_NAME = "test_name";
     public static final String EXTRA_PORT = "port";
     public static final String EXTRA_AUDIO_API = "audio_api";
-    public static final String EXTRA_TEST_RESULT = "test_result";
+    public static final String EXTRA_TEST_STATUS = "test_status";
     public static final String EXTRA_TEST_MESSAGE = "test_message";
+    public static final String EXTRA_DISPLAY_MODE = "display_mode";
+    public static final String EXTRA_RIG_NAME = "rig_name";
 
     public RtsTestActivity() {
         super(
@@ -128,6 +167,8 @@ public class RtsTestActivity extends DialogTestListActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Update display mode before super.onCreate() is called to load test list correctly.
+        handleDisplayMode(getIntent());
         super.onCreate(savedInstanceState);
         handleIntent(getIntent());
 
@@ -136,6 +177,17 @@ public class RtsTestActivity extends DialogTestListActivity {
             progressView.setText(com.android.cts.verifier.audio.rts.R.string.rts_test_progress);
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private void handleDisplayMode(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        String displayMode = intent.getStringExtra(EXTRA_DISPLAY_MODE);
+        if (displayMode != null) {
+            // Override the default display mode only if it is explicitly provided.
+            TestListActivity.setDisplayMode(displayMode);
+        }
     }
 
     @Override

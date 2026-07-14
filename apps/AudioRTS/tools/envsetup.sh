@@ -26,6 +26,14 @@ export AUDIO_RTS_TOP=$( cd -- "${SCRIPT_DIR}/.." &> /dev/null && pwd )
 echo "AUDIO_RTS_TOP=${AUDIO_RTS_TOP}"
 
 export PYTHONPATH="${AUDIO_RTS_TOP}:${AUDIO_RTS_TOP}/runners:${AUDIO_RTS_TOP}/proto:${PYTHONPATH}"
+
+# When inside an AOSP tree, inject intermediate protobuf output paths
+if [[ -n "${ANDROID_BUILD_TOP}" ]]; then
+    METRICS_GEN="${ANDROID_BUILD_TOP}/out/soong/.intermediates/platform_testing/libraries/schema-test-metrics/ctsv_audio_test_metrics_protos_full_py_gen/gen"
+    RTS_API_GEN="${ANDROID_BUILD_TOP}/out/soong/.intermediates/cts/apps/AudioRTS/proto/audio_rts_api_proto_py_gen/gen"
+    export PYTHONPATH="${METRICS_GEN}:${RTS_API_GEN}:${PYTHONPATH}"
+fi
+
 echo "PYTHONPATH configured: $PYTHONPATH"
 
 # Prevent Python from writing bytecode (.pyc) files to the source tree

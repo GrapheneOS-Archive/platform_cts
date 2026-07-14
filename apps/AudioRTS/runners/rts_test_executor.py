@@ -21,16 +21,24 @@ import os
 import sys
 import time
 
+from adl.proto.testmetrics import ctsv_audio_metrics_pb2 as audio_metrics
 import audio_rts_api_pb2
 import audio_rts_api_pb2_grpc
 import grpc
 from mobly import asserts
 from mobly import base_test
+from mobly import signals
 from mobly import test_runner
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import adb
 from services import test_sync_servicer
 import yaml
+
+# Types for audio test metrics
+TestStatus = audio_metrics.CtsVerifierAudioTestCases.TestStatus
+AudioTestInfo = audio_metrics.CtsVerifierAudioTestCases.AudioTestInfo
+SkipReason = AudioTestInfo.SkipReason
+AudioTestHarness = AudioTestInfo.AudioTestHarness
 
 # Port for the device to connect to
 _DEVICE_GRPC_PORT = 8080
@@ -515,6 +523,9 @@ class RtsTestExecutor(base_test.BaseTestClass):
     """
     logging.info("Initiating RTS Test Lifecycle for: %s", test_fqcn)
 
+    display_mode = self.user_params.get("display_mode", "unfolded")
+    rig_name = self.user_params.get("rig_name", "")
+
     cmd = [
         "am",
         "start",
@@ -531,6 +542,12 @@ class RtsTestExecutor(base_test.BaseTestClass):
         "--ei",
         "port",
         str(self.device_grpc_port),
+        "--es",
+        "display_mode",
+        display_mode,
+        "--es",
+        "rig_name",
+        rig_name,
     ]
     for key, val in extras.items():
       cmd.extend(["--es" if isinstance(val, str) else "--ei", key, str(val)])
@@ -546,6 +563,9 @@ class RtsTestExecutor(base_test.BaseTestClass):
     try:
       self.wait_and_assert_rts_test_result(test_fqcn, timeout=scaled_timeout)
     except Exception as e:
+      if isinstance(e, (signals.TestPass, signals.TestSkip)):
+        raise
+
       logging.error(
           "Test execution failed: %s. Forcing stop to reset state.", e
       )
@@ -596,28 +616,68 @@ class RtsTestExecutor(base_test.BaseTestClass):
         result, f"[{component_name}] Test result not received from device."
     )
 
-    verdict_str = audio_rts_api_pb2.RtsTestResult.Name(result)
-    logging.info("GRPC_VERDICT: %s", verdict_str)
+    # Unpack the nested AudioMetricsRecord protobuf
+    asserts.assert_true(
+        result.HasField("audio_metrics_record"),
+        f"[{component_name}] Metrics record not received from the test result.",
+    )
+    metrics_record = result.audio_metrics_record
+
+    # Extract test info block
+    test_info = metrics_record.test_info
+    status = test_info.test_status
+    skip_reason = test_info.skip_reason
+    test_detail = test_info.test_detail
+    display_mode = test_info.display_mode
+    test_harness_str = AudioTestHarness.Name(test_info.test_harness)
+    status_str = TestStatus.Name(status)
+    skip_reason_str = SkipReason.Name(skip_reason)
+
+    logging.info("--- Test Result Received ---")
+    logging.info("Test: %s", component_name)
+    logging.info("Display Mode: %s", display_mode)
+    logging.info("Test Harness: %s", test_harness_str)
+    logging.info("Test Status: %s", status_str)
+    if skip_reason:
+      logging.info("Skip Reason: %s", skip_reason_str)
+    if test_detail:
+      logging.info("Test Detail: %s", test_detail)
+    logging.info("---------------------------------------")
 
     status_map = {
-        audio_rts_api_pb2.TEST_RESULT_PASSED: "pass",
-        audio_rts_api_pb2.TEST_RESULT_SKIPPED: "skip",
+        TestStatus.TEST_STATUS_PASSED: "pass",
+        TestStatus.TEST_STATUS_MARGINAL_PASSED: "pass*",
+        TestStatus.TEST_STATUS_SKIPPED: "skip",
+        TestStatus.TEST_STATUS_FAILED_NOT_YET_MANDATED: "fail*",
+        TestStatus.TEST_STATUS_FAILED: "fail",
     }
-    status = status_map.get(result, "fail")
+    shortened_status = status_map.get(status, "fail")
     self._emit_event(
-        "test_status_change", {"test": component_name, "status": status}
+        "test_status_change",
+        {"test": component_name, "status": shortened_status},
     )
 
-    if result not in (
-        audio_rts_api_pb2.TEST_RESULT_PASSED,
-        audio_rts_api_pb2.TEST_RESULT_SKIPPED,
+    # Centrally map outcomes directly to Mobly native verdicts & assertions
+    if status in (
+        TestStatus.TEST_STATUS_PASSED,
+        TestStatus.TEST_STATUS_MARGINAL_PASSED,
+        TestStatus.TEST_STATUS_FAILED_NOT_YET_MANDATED,
     ):
-      asserts.fail(
-          f"[{component_name}] Test explicitly failed on device with result:"
-          f" {verdict_str}"
+      logging.info(
+          "[%s] Test completed successfully: %s", component_name, status_str
       )
 
-    logging.info("%s completed successfully.", component_name)
+    elif status == TestStatus.TEST_STATUS_SKIPPED:
+      asserts.skip(skip_reason_str)
+
+    else:
+      failure_msg = (
+          f"[{component_name}] Test explicitly failed on device with status:"
+          f" {status_str}"
+      )
+      if test_detail:
+        failure_msg += f". Detail: {test_detail}"
+      asserts.fail(failure_msg)
 
   def teardown_class(self) -> None:
     """Tears down the universal executor class."""
