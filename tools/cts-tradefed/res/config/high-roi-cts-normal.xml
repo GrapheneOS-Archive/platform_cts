@@ -1915,12 +1915,6 @@
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.AdvertiseDataTest#transportDiscoveryData"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.AdvertiseSettingsTest#defaultSettings"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.AdvertisingSetParametersTest#setPeerAddress"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#getConnectionState"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#getDevicesMatchingConnectionStates"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#getServices"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#requestSubrateMode_verifyPermissionsAndParameters"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#requestSubrateMode_withDisabledAdapter"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#writeCharacteristic_withValueOverMaxLength"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothA2dpTest#closeProfileProxy"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothA2dpTest#getBufferConstraints"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothA2dpTest#getCodecStatus"/>
@@ -2032,6 +2026,12 @@
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothDeviceTest#testBluetoothAddress"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothDeviceTest#testSetOnHeadDetectionEnabled_permissionsAndEdgeCases"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothDeviceTest#testSetOnHead_permissionsAndEdgeCases"/>
+    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattBasicTest#getConnectionState"/>
+    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattBasicTest#getDevicesMatchingConnectionStates"/>
+    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattBasicTest#getServices"/>
+    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattBasicTest#requestSubrateMode_verifyPermissionsAndParameters"/>
+    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattBasicTest#requestSubrateMode_withDisabledAdapter"/>
+    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattBasicTest#writeCharacteristic_withValueOverMaxLength"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattCallbackTest#fakeCallbackCoverage"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattCharacteristicTest#getService"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothGattConnectionSettingsTest#setPathlossThreshold_invalidInput"/>
