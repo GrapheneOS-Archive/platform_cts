@@ -77,6 +77,8 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
     private static final String KEY_USE_FIXED_VOLUME = "use_fixed_volume";
     private static final String KEY_IS_TELEVISION = "is_television";
     private static final String KEY_IS_SINGLE_VOLUME = "is_single_volume";
+    private static final String KEY_SHOW_NOTIFICATION_SOUND_PREFERENCE =
+            "show_notification_sound_preference";
     private static final String KEY_IS_WATCH = "is_watch";
     private static final String KEY_SKIP_RINGER_TESTS = "skip_ringer_tests";
     private static final String KEY_SKIP_TOUCH_SOUND_TESTS = "skip_touch_sound_tests";
@@ -94,6 +96,7 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
     private boolean mUseFixedVolume;
     private boolean mIsTelevision;
     private boolean mIsSingleVolume;
+    private boolean mShowNotificationSoundPreference;
     private boolean mIsWatch;
     private boolean mSkipRingerTests;
     private boolean mSkipTouchSoundTests;
@@ -109,21 +112,41 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
         return R.string.ringer_mode_info;
     }
 
+    @Override
     protected void onCreate(Bundle savedState) {
         super.onCreate(savedState);
         mAudioManager = (AudioManager) mContext.getSystemService(Context.AUDIO_SERVICE);
         Vibrator vibrator = (Vibrator) mContext.getSystemService(Context.VIBRATOR_SERVICE);
         mHasVibrator = (vibrator != null) && vibrator.hasVibrator();
-        mUseFixedVolume = mContext.getResources().getBoolean(
-                Resources.getSystem().getIdentifier("config_useFixedVolume", "bool", "android"));
+
+        int fixedVolId =
+                Resources.getSystem().getIdentifier("config_useFixedVolume", "bool", "android");
+        mUseFixedVolume = (fixedVolId != 0) && mContext.getResources().getBoolean(fixedVolId);
+
         PackageManager packageManager = mContext.getPackageManager();
-        mIsTelevision = packageManager != null
-                && (packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-                || packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION));
-        mIsSingleVolume = mContext.getResources().getBoolean(
-                Resources.getSystem().getIdentifier("config_single_volume", "bool", "android"));
-        mSkipRingerTests = mUseFixedVolume || mIsTelevision || mIsSingleVolume;
-        mIsWatch = packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH);
+        mIsTelevision =
+                packageManager != null
+                        && (packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                                || packageManager.hasSystemFeature(
+                                        PackageManager.FEATURE_TELEVISION));
+
+        int singleVolId =
+                Resources.getSystem().getIdentifier("config_single_volume", "bool", "android");
+        mIsSingleVolume = (singleVolId != 0) && mContext.getResources().getBoolean(singleVolId);
+
+        int notifPrefId =
+                Resources.getSystem()
+                        .getIdentifier("config_showNotificationSoundPreference", "bool", "android");
+        mShowNotificationSoundPreference =
+                (notifPrefId != 0) && mContext.getResources().getBoolean(notifPrefId);
+
+        mSkipRingerTests =
+                mUseFixedVolume
+                        || mIsTelevision
+                        || (mIsSingleVolume && !mShowNotificationSoundPreference);
+        mIsWatch =
+                packageManager != null
+                        && packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH);
         mSkipTouchSoundTests = mIsWatch;
     }
 
@@ -706,7 +729,9 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
 
         @Override
         protected void tearDown() {
-            mAudioManager.setRingerMode(RINGER_MODE_NORMAL);
+            if (!mSkipRingerTests) {
+                mAudioManager.setRingerMode(RINGER_MODE_NORMAL);
+            }
             next();
         }
     }
@@ -1300,6 +1325,11 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
         reportLog.addValue(KEY_IS_TELEVISION, mIsTelevision, ResultType.NEUTRAL, ResultUnit.NONE);
         reportLog.addValue(
                 KEY_IS_SINGLE_VOLUME, mIsSingleVolume, ResultType.NEUTRAL, ResultUnit.NONE);
+        reportLog.addValue(
+                KEY_SHOW_NOTIFICATION_SOUND_PREFERENCE,
+                mShowNotificationSoundPreference,
+                ResultType.NEUTRAL,
+                ResultUnit.NONE);
         reportLog.addValue(KEY_IS_WATCH, mIsWatch, ResultType.NEUTRAL, ResultUnit.NONE);
         reportLog.addValue(
                 KEY_SKIP_RINGER_TESTS, mSkipRingerTests, ResultType.NEUTRAL, ResultUnit.NONE);
