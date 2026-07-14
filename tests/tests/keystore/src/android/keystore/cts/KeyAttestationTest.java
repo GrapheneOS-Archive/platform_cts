@@ -841,11 +841,11 @@ public class KeyAttestationTest {
         AuthorizationList nonKeyDetailsList;
         if (attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_TRUSTED_ENVIRONMENT
                 || attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_STRONG_BOX) {
-            keyDetailsList = attestation.getTeeEnforced();
+            keyDetailsList = attestation.getHardwareEnforced();
             nonKeyDetailsList = attestation.getSoftwareEnforced();
         } else {
             keyDetailsList = attestation.getSoftwareEnforced();
-            nonKeyDetailsList = attestation.getTeeEnforced();
+            nonKeyDetailsList = attestation.getHardwareEnforced();
         }
         assertNull(nonKeyDetailsList.getAlgorithm());
         assertEquals(variant, keyDetailsList.mlDsaVariantAsString());
@@ -1532,7 +1532,7 @@ public class KeyAttestationTest {
             throws NoSuchAlgorithmException, NameNotFoundException {
         AttestationApplicationId aaid = null;
         int kmVersion = attestation.getKeymasterVersion();
-        assertNull(attestation.getTeeEnforced().getAttestationApplicationId());
+        assertNull(attestation.getHardwareEnforced().getAttestationApplicationId());
         aaid = attestation.getSoftwareEnforced().getAttestationApplicationId();
 
         if (kmVersion >= 3) {
@@ -1554,11 +1554,11 @@ public class KeyAttestationTest {
         final AuthorizationList nonKeyDetailsList;
         if (attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_TRUSTED_ENVIRONMENT
                 || attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_STRONG_BOX) {
-            keyDetailsList = attestation.getTeeEnforced();
+            keyDetailsList = attestation.getHardwareEnforced();
             nonKeyDetailsList = attestation.getSoftwareEnforced();
         } else {
             keyDetailsList = attestation.getSoftwareEnforced();
-            nonKeyDetailsList = attestation.getTeeEnforced();
+            nonKeyDetailsList = attestation.getHardwareEnforced();
         }
 
         if (devicePropertiesAttestation) {
@@ -1597,9 +1597,9 @@ public class KeyAttestationTest {
     }
 
     private void checkAttestationNoUniqueIds(Attestation attestation) {
-        assertNull(attestation.getTeeEnforced().getImei());
-        assertNull(attestation.getTeeEnforced().getMeid());
-        assertNull(attestation.getTeeEnforced().getSerialNumber());
+        assertNull(attestation.getHardwareEnforced().getImei());
+        assertNull(attestation.getHardwareEnforced().getMeid());
+        assertNull(attestation.getHardwareEnforced().getSerialNumber());
         assertNull(attestation.getSoftwareEnforced().getImei());
         assertNull(attestation.getSoftwareEnforced().getMeid());
         assertNull(attestation.getSoftwareEnforced().getSerialNumber());
@@ -1706,11 +1706,12 @@ public class KeyAttestationTest {
     private void checkOrigin(Attestation attestation) {
         assertTrue("Origin must be defined",
                 attestation.getSoftwareEnforced().getOrigin() != null ||
-                        attestation.getTeeEnforced().getOrigin() != null);
+                        attestation.getHardwareEnforced().getOrigin() != null);
         if (attestation.getKeymasterVersion() != 0) {
-            assertTrue("Origin may not be defined in both SW and TEE, except on keymaster0",
-                    attestation.getSoftwareEnforced().getOrigin() == null ||
-                            attestation.getTeeEnforced().getOrigin() == null);
+            assertTrue(
+                    "Origin may not be defined in both software and hardware, except on keymaster0",
+                    attestation.getSoftwareEnforced().getOrigin() == null
+                            || attestation.getHardwareEnforced().getOrigin() == null);
         }
 
         if (attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_SOFTWARE) {
@@ -1719,11 +1720,11 @@ public class KeyAttestationTest {
                     attestation.getSoftwareEnforced().getOrigin(), is(KM_ORIGIN_GENERATED));
         } else if (attestation.getKeymasterVersion() == 0) {
             assertThat("For KeyMaster version 0,"
-                            + "TeeEnforced origin must be " + KM_ORIGIN_UNKNOWN,
-                    attestation.getTeeEnforced().getOrigin(), is(KM_ORIGIN_UNKNOWN));
+                            + "HardwareEnforced origin must be " + KM_ORIGIN_UNKNOWN,
+                    attestation.getHardwareEnforced().getOrigin(), is(KM_ORIGIN_UNKNOWN));
         } else {
-            assertThat("TeeEnforced origin must be " + KM_ORIGIN_GENERATED,
-                    attestation.getTeeEnforced().getOrigin(), is(KM_ORIGIN_GENERATED));
+            assertThat("HardwareEnforced origin must be " + KM_ORIGIN_GENERATED,
+                    attestation.getHardwareEnforced().getOrigin(), is(KM_ORIGIN_GENERATED));
         }
     }
 
@@ -1731,21 +1732,21 @@ public class KeyAttestationTest {
         assertFalse("All applications was not requested",
                 attestation.getSoftwareEnforced().isAllApplications());
         assertFalse("All applications was not requested",
-                attestation.getTeeEnforced().isAllApplications());
+                attestation.getHardwareEnforced().isAllApplications());
         assertFalse("Allow while on body was not requested",
                 attestation.getSoftwareEnforced().isAllowWhileOnBody());
         assertFalse("Allow while on body was not requested",
-                attestation.getTeeEnforced().isAllowWhileOnBody());
-        assertNull("Auth binding was not requiested",
+                attestation.getHardwareEnforced().isAllowWhileOnBody());
+        assertNull("Auth binding was not requested",
                 attestation.getSoftwareEnforced().getUserAuthType());
-        assertNull("Auth binding was not requiested",
-                attestation.getTeeEnforced().getUserAuthType());
+        assertNull("Auth binding was not requested",
+                attestation.getHardwareEnforced().getUserAuthType());
         assertTrue("noAuthRequired must be true",
                 attestation.getSoftwareEnforced().isNoAuthRequired()
-                        || attestation.getTeeEnforced().isNoAuthRequired());
-        assertFalse("auth is either software or TEE",
+                        || attestation.getHardwareEnforced().isNoAuthRequired());
+        assertFalse("noAuthRequired must not be set in both software and hardware",
                 attestation.getSoftwareEnforced().isNoAuthRequired()
-                        && attestation.getTeeEnforced().isNoAuthRequired());
+                        && attestation.getHardwareEnforced().isNoAuthRequired());
 
         // Note that there are two nearly identical KeyMint tags related to rollback resistance.
         // Tag::ROLLBACK_RESISTANT existed until Keymaster 3.0 and Tag::ROLLBACK_RESISTANCE replaced
@@ -1760,7 +1761,7 @@ public class KeyAttestationTest {
     private void checkValidityPeriod(Attestation attestation, Date startTime,
             boolean includesValidityDates) {
         AuthorizationList validityPeriodList = attestation.getSoftwareEnforced();
-        AuthorizationList nonValidityPeriodList = attestation.getTeeEnforced();
+        AuthorizationList nonValidityPeriodList = attestation.getHardwareEnforced();
 
         // A bug in Android S leads Android S devices with KeyMint1 not to add a creationDateTime.
         boolean creationDateTimeBroken =
@@ -1803,11 +1804,14 @@ public class KeyAttestationTest {
             assertNotNull("Usage expiration date time should not be null in SoftwareEnforced"
                     + " authorization list.", usageExpirationDateTime);
 
-            assertNull("Active date time must not be included in TeeEnforced authorization list.",
+            assertNull(
+                    "Active date time must not be included in HardwareEnforced authorization list.",
                     nonValidityPeriodList.getActiveDateTime());
-            assertNull("Origination date time must not be included in TeeEnforced authorization"
-                    + "list.", nonValidityPeriodList.getOriginationExpireDateTime());
-            assertNull("Usage expiration date time must not be included in TeeEnforced"
+            assertNull(
+                    "Origination date time must not be included in HardwareEnforced authorization"
+                            + "list.",
+                    nonValidityPeriodList.getOriginationExpireDateTime());
+            assertNull("Usage expiration date time must not be included in HardwareEnforced"
                             + " authorization list.",
                     nonValidityPeriodList.getUsageExpireDateTime());
 
@@ -1822,24 +1826,24 @@ public class KeyAttestationTest {
 
     private void checkDigests(Attestation attestation, Set<Integer> expectedDigests) {
         Set<Integer> softwareEnforcedDigests = attestation.getSoftwareEnforced().getDigests();
-        Set<Integer> teeEnforcedDigests = attestation.getTeeEnforced().getDigests();
+        Set<Integer> hardwareEnforcedDigests = attestation.getHardwareEnforced().getDigests();
 
         if (softwareEnforcedDigests == null) {
             softwareEnforcedDigests = ImmutableSet.of();
         }
-        if (teeEnforcedDigests == null) {
-            teeEnforcedDigests = ImmutableSet.of();
+        if (hardwareEnforcedDigests == null) {
+            hardwareEnforcedDigests = ImmutableSet.of();
         }
 
         Set<Integer> allDigests = ImmutableSet.<Integer>builder()
                 .addAll(softwareEnforcedDigests)
-                .addAll(teeEnforcedDigests)
+                .addAll(hardwareEnforcedDigests)
                 .build();
         Set<Integer> intersection = new ArraySet<>();
         intersection.addAll(softwareEnforcedDigests);
-        intersection.retainAll(teeEnforcedDigests);
+        intersection.retainAll(hardwareEnforcedDigests);
 
-        assertThat("Set of digests from software enforced and Tee enforced must match"
+        assertThat("Set of digests from softwareEnforced and hardwareEnforced must match"
                 + " with expected digests set.", allDigests, is(expectedDigests));
         assertTrue("Digest sets must be disjoint", intersection.isEmpty());
 
@@ -1849,17 +1853,17 @@ public class KeyAttestationTest {
                     softwareEnforcedDigests, is(expectedDigests));
         } else {
             if (attestation.getKeymasterVersion() == 1) {
-                // KM1 implementations may not support SHA512 in the TEE
+                // KM1 implementations may not support hardware-backed SHA512
                 assertTrue("KeyMaster version 1 may not support SHA256, in which case it must be"
                                 + " software-emulated.",
                         softwareEnforcedDigests.contains(KM_DIGEST_SHA_2_512)
-                                || teeEnforcedDigests.contains(KM_DIGEST_SHA_2_512));
+                                || hardwareEnforcedDigests.contains(KM_DIGEST_SHA_2_512));
 
-                assertThat("Tee enforced digests should have digests {none and SHA2-256}",
-                        teeEnforcedDigests, hasItems(KM_DIGEST_NONE, KM_DIGEST_SHA_2_256));
+                assertThat("hardwareEnforced digests should have digests {none and SHA2-256}",
+                        hardwareEnforcedDigests, hasItems(KM_DIGEST_NONE, KM_DIGEST_SHA_2_256));
             } else {
-                assertThat("Tee enforced digests should have all expected digests.",
-                        teeEnforcedDigests, is(expectedDigests));
+                assertThat("hardwareEnforced digests should have all expected digests.",
+                        hardwareEnforcedDigests, is(expectedDigests));
             }
         }
     }
@@ -1869,28 +1873,31 @@ public class KeyAttestationTest {
         Set<Integer> expectedPurposes = buildPurposeSet(purposes);
         if (attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_SOFTWARE
                 || attestation.getKeymasterVersion() == 0) {
-            assertThat("Purposes in software-enforced should match expected set",
+            assertThat("Purposes in softwareEnforced should match expected set",
                     attestation.getSoftwareEnforced().getPurposes(), is(expectedPurposes));
-            assertNull("Should be no purposes in TEE-enforced",
-                    attestation.getTeeEnforced().getPurposes());
+            assertNull("No purposes expected in hardwareEnforced",
+                    attestation.getHardwareEnforced().getPurposes());
         } else {
-            assertThat("Purposes in TEE-enforced should match expected set",
-                    attestation.getTeeEnforced().getPurposes(), is(expectedPurposes));
-            assertNull("No purposes in software-enforced",
+            assertThat("Purposes in hardwareEnforced should match expected set",
+                    attestation.getHardwareEnforced().getPurposes(), is(expectedPurposes));
+            assertNull("No purposes expected in softwareEnforced",
                     attestation.getSoftwareEnforced().getPurposes());
         }
         return expectedPurposes;
     }
 
-    private void checkSystemPatchLevel(int teeOsPatchLevel, int systemPatchLevel) {
+    private void checkSystemPatchLevel(int hardwareOsPatchLevel, int systemPatchLevel) {
         if (TestUtils.isGsiImage()) {
             // b/168663786: When using a GSI image, the system patch level might be
-            // greater than or equal to the OS patch level reported from TEE.
-            assertThat("For GSI image TEE os patch level should be less than or equal to system"
-                    + " patch level.", teeOsPatchLevel, lessThanOrEqualTo(systemPatchLevel));
+            // greater than or equal to the OS patch level reported from the hardware.
+            assertThat(
+                    "For GSI image, hardware-enforced OS patch level should be less than or equal"
+                        + " to system patch level.",
+                    hardwareOsPatchLevel,
+                    lessThanOrEqualTo(systemPatchLevel));
         } else {
-            assertThat("TEE os patch level must be equal to system patch level.",
-                    teeOsPatchLevel, is(systemPatchLevel));
+            assertThat("Hardware-enforced OS patch level must be equal to system patch level.",
+                    hardwareOsPatchLevel, is(systemPatchLevel));
         }
     }
 
@@ -1909,7 +1916,7 @@ public class KeyAttestationTest {
                         .or(is(400))
                         .or(is(500)));
 
-        AuthorizationList teeEnforced = attestation.getTeeEnforced();
+        AuthorizationList hardwareEnforced = attestation.getHardwareEnforced();
         AuthorizationList softwareEnforced = attestation.getSoftwareEnforced();
 
         int systemOsVersion = getSystemOsVersion();
@@ -1937,9 +1944,9 @@ public class KeyAttestationTest {
                 checkModuleHash(attestation);
                 assertThat(
                         "TEE enforced OS version and system OS version must be same.",
-                        teeEnforced.getOsVersion(),
+                        hardwareEnforced.getOsVersion(),
                         is(systemOsVersion));
-                checkSystemPatchLevel(teeEnforced.getOsPatchLevel(), systemPatchLevel);
+                checkSystemPatchLevel(hardwareEnforced.getOsPatchLevel(), systemPatchLevel);
                 break;
 
             case KM_SECURITY_LEVEL_STRONG_BOX:
@@ -1963,9 +1970,9 @@ public class KeyAttestationTest {
                 checkModuleHash(attestation);
                 assertThat(
                         "StrongBox enforced OS version and system OS version must be same.",
-                        teeEnforced.getOsVersion(),
+                        hardwareEnforced.getOsVersion(),
                         is(systemOsVersion));
-                checkSystemPatchLevel(teeEnforced.getOsPatchLevel(), systemPatchLevel);
+                checkSystemPatchLevel(hardwareEnforced.getOsPatchLevel(), systemPatchLevel);
                 break;
 
             case KM_SECURITY_LEVEL_SOFTWARE:
@@ -1982,7 +1989,7 @@ public class KeyAttestationTest {
                 }
 
                 assertNull("Software attestation cannot provide root of trust",
-                        teeEnforced.getRootOfTrust());
+                        hardwareEnforced.getRootOfTrust());
 
                 break;
 
@@ -2241,11 +2248,11 @@ public class KeyAttestationTest {
         AuthorizationList nonKeyDetailsList;
         if (attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_TRUSTED_ENVIRONMENT
                 || attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_STRONG_BOX) {
-            keyDetailsList = attestation.getTeeEnforced();
+            keyDetailsList = attestation.getHardwareEnforced();
             nonKeyDetailsList = attestation.getSoftwareEnforced();
         } else {
             keyDetailsList = attestation.getSoftwareEnforced();
-            nonKeyDetailsList = attestation.getTeeEnforced();
+            nonKeyDetailsList = attestation.getHardwareEnforced();
         }
         assertEquals(keySize, keyDetailsList.getKeySize().intValue());
         assertNull(nonKeyDetailsList.getKeySize());
@@ -2269,7 +2276,7 @@ public class KeyAttestationTest {
             // KM0 implementations don't support padding info, so it's always in the
             // software-enforced list.
             paddingModes = attestation.getSoftwareEnforced().getPaddingModesAsStrings();
-            assertNull(attestation.getTeeEnforced().getPaddingModes());
+            assertNull(attestation.getHardwareEnforced().getPaddingModes());
         } else {
             paddingModes = keyDetailsList.getPaddingModesAsStrings();
             assertNull(nonKeyDetailsList.getPaddingModes());
@@ -2295,11 +2302,11 @@ public class KeyAttestationTest {
         AuthorizationList nonKeyDetailsList;
         if (attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_TRUSTED_ENVIRONMENT
                 || attestation.getKeymasterSecurityLevel() == KM_SECURITY_LEVEL_STRONG_BOX) {
-            keyDetailsList = attestation.getTeeEnforced();
+            keyDetailsList = attestation.getHardwareEnforced();
             nonKeyDetailsList = attestation.getSoftwareEnforced();
         } else {
             keyDetailsList = attestation.getSoftwareEnforced();
-            nonKeyDetailsList = attestation.getTeeEnforced();
+            nonKeyDetailsList = attestation.getHardwareEnforced();
         }
         assertEquals(keySize, keyDetailsList.getKeySize().intValue());
         assertEquals(keySize, sECKeySizes.get(ecCurve).intValue());

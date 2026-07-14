@@ -130,7 +130,7 @@ public class AttestationTest {
         // Tag::IDENTITY_CREDENTIAL_KEY is used in attestations produced by the Identity Credential
         // HAL when that HAL attests to Credential Keys.
         boolean isIdentityCredentialKey =
-                record.getTeeAuthorizationBoolean(KM_TAG_IDENTITY_CREDENTIAL_KEY);
+                record.getHardwareAuthorizationBoolean(KM_TAG_IDENTITY_CREDENTIAL_KEY);
         assertTrue(isIdentityCredentialKey);
     }
 
