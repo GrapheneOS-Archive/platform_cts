@@ -21,7 +21,6 @@ import static android.provider.Settings.Secure.STYLUS_HANDWRITING_DEFAULT_VALUE;
 import static android.provider.Settings.Secure.STYLUS_HANDWRITING_ENABLED;
 import static android.view.inputmethod.ConnectionlessHandwritingCallback.CONNECTIONLESS_HANDWRITING_ERROR_NO_TEXT_RECOGNIZED;
 import static android.view.inputmethod.ConnectionlessHandwritingCallback.CONNECTIONLESS_HANDWRITING_ERROR_UNSUPPORTED;
-import static android.view.inputmethod.Flags.FLAG_ADAPTIVE_HANDWRITING_BOUNDS;
 import static android.view.inputmethod.Flags.FLAG_CONNECTIONLESS_HANDWRITING;
 import static android.view.inputmethod.Flags.FLAG_HOME_SCREEN_HANDWRITING_DELEGATOR;
 import static android.view.inputmethod.Flags.FLAG_INHERIT_IME_HANDWRITING_SURFACE_BOUNDS_FROM_PARENT_SURFACE;
@@ -3142,11 +3141,12 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
         }
     }
 
-    @ApiTest(apis = {
-            "android.view.inputmethod.InputMethodService#setStylusHandwritingRegion",
-    })
+    @ApiTest(
+            apis = {
+                "android.view.inputmethod.InputMethodService#setStylusHandwritingRegion",
+            })
     @Test
-    @RequiresFlagsEnabled({FLAG_ADAPTIVE_HANDWRITING_BOUNDS, FLAG_DEVICE_ASSOCIATIONS})
+    @RequiresFlagsEnabled(FLAG_DEVICE_ASSOCIATIONS)
     public void testSetStylusHandwritingRegion() throws Exception {
         final InputMethodManager imm = mContext.getSystemService(InputMethodManager.class);
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
