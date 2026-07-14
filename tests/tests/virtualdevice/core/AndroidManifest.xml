@@ -18,6 +18,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="android.virtualdevice.cts.core">
 
+    <!-- Needed so that VirtualDeviceMirroringTest can add overlays.
+         b/534691207 tracks removing this permission requirement to
+         match the MediaProjection behavior. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+
     <application android:debuggable="true">
         <uses-library android:name="android.test.runner" />
         <activity android:name="android.app.Activity" />
