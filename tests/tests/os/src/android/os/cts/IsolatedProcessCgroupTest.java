@@ -26,8 +26,13 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.IBinder;
 import android.os.Process;
+import android.provider.DeviceConfig;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
+import androidx.test.filters.SdkSuppress;
+import org.junit.Assume;
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
 import com.google.common.util.concurrent.AbstractFuture;
 import java.io.BufferedReader;
 import java.io.File;
@@ -40,6 +45,14 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+/**
+ * Test that isolated processes are grouped under their parent application's cgroup UID directory.
+ *
+ * <p>Historically, isolated processes were placed in their own isolated UID cgroup directory.
+ * This test verifies that they are correctly mapped to the parent app's UID cgroup to ensure
+ * proper resource accounting (e.g. memory limits) for the app as a whole.
+ */
+@SdkSuppress(minSdkVersion = 38)
 @RunWith(AndroidJUnit4.class)
 public class IsolatedProcessCgroupTest {
     private Context mContext;
@@ -51,6 +64,8 @@ public class IsolatedProcessCgroupTest {
 
     @Test
     public void testIsolatedProcessCgroup() throws Exception {
+        Assume.assumeTrue("Isolated process accounting flag is disabled",
+                isIsolatedProcessAccountingEnabled());
         final IsolatedServiceConnection peer = new IsolatedServiceConnection();
         final Intent intent = new Intent(mContext, IsolatedCgroupService.class);
         assertTrue(mContext.bindService(intent, peer, Context.BIND_AUTO_CREATE));
@@ -89,6 +104,16 @@ public class IsolatedProcessCgroupTest {
             } catch (TimeoutException e) {
                 throw new RuntimeException(e);
             }
+        }
+    }
+
+    private boolean isIsolatedProcessAccountingEnabled() {
+        try (PermissionContext p = TestApis.permissions().withPermission(
+                "android.permission.READ_DEVICE_CONFIG")) {
+            return DeviceConfig.getBoolean(
+                    "system_performance",
+                    "com.android.server.am.isolated_process_accounting",
+                    false);
         }
     }
 
