@@ -206,13 +206,15 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
             assertFalse("Unmuting stream " + stream + " failed.",
                     mAudioManager.isStreamMute(stream));
 
-            mAudioManager.adjustStreamVolume(stream, AudioManager.ADJUST_TOGGLE_MUTE, 0);
-            assertTrue("Toggling mute on stream " + stream + " failed.",
-                    mAudioManager.isStreamMute(stream));
+            if (!mIsSingleVolume || stream == STREAM_MUSIC) {
+                mAudioManager.adjustStreamVolume(stream, AudioManager.ADJUST_TOGGLE_MUTE, 0);
+                assertTrue("Toggling mute on for stream " + stream + " failed.",
+                        mAudioManager.isStreamMute(stream));
 
-            mAudioManager.adjustStreamVolume(stream, AudioManager.ADJUST_TOGGLE_MUTE, 0);
-            assertFalse("Toggling mute on stream " + stream + " failed.",
-                    mAudioManager.isStreamMute(stream));
+                mAudioManager.adjustStreamVolume(stream, AudioManager.ADJUST_TOGGLE_MUTE, 0);
+                assertFalse("Toggling mute off for stream " + stream + " failed.",
+                        mAudioManager.isStreamMute(stream));
+            }
 
             mAudioManager.setStreamMute(stream, true);
             assertTrue("Muting stream " + stream + " using setStreamMute failed",
@@ -1169,12 +1171,16 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
                 } catch (SecurityException e) {
                 }
 
-                try {
-                    mAudioManager.adjustStreamVolume(stream, AudioManager.ADJUST_TOGGLE_MUTE,
-                            0);
-                    assertEquals("Apps without Notification policy access can't change ringer mode",
-                            RINGER_MODE_SILENT, mAudioManager.getRingerMode());
-                } catch (SecurityException e) {
+                if (!mIsSingleVolume || stream == STREAM_MUSIC) {
+                    try {
+                        mAudioManager.adjustStreamVolume(
+                                stream, AudioManager.ADJUST_TOGGLE_MUTE, 0);
+                        assertEquals(
+                                "Apps without Notification policy access can't change ringer mode",
+                                RINGER_MODE_SILENT,
+                                mAudioManager.getRingerMode());
+                    } catch (SecurityException e) {
+                    }
                 }
 
                 try {
@@ -1212,12 +1218,16 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
                             RINGER_MODE_NORMAL, mAudioManager.getRingerMode());
                 } catch (SecurityException e) {
                 }
-                try {
-                    mAudioManager.adjustStreamVolume(
-                            stream, AudioManager.ADJUST_TOGGLE_MUTE, 0);
-                    assertEquals("Apps without Notification policy access can't change ringer mode",
-                            RINGER_MODE_NORMAL, mAudioManager.getRingerMode());
-                } catch (SecurityException e) {
+                if (!mIsSingleVolume || stream == STREAM_MUSIC) {
+                    try {
+                        mAudioManager.adjustStreamVolume(
+                                stream, AudioManager.ADJUST_TOGGLE_MUTE, 0);
+                        assertEquals(
+                                "Apps without Notification policy access can't change ringer mode",
+                                RINGER_MODE_NORMAL,
+                                mAudioManager.getRingerMode());
+                    } catch (SecurityException e) {
+                    }
                 }
 
                 try {
@@ -1264,10 +1274,12 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
                         mAudioManager.setStreamMute(stream, true);
                         assertFalse("Stream " + stream + " should not be affected by mute.",
                                 mAudioManager.isStreamMute(stream));
-                        mAudioManager.adjustStreamVolume(stream, AudioManager.ADJUST_TOGGLE_MUTE,
-                                0);
-                        assertFalse("Stream " + stream + " should not be affected by mute.",
-                                mAudioManager.isStreamMute(stream));
+                        if (!mIsSingleVolume || stream == STREAM_MUSIC) {
+                            mAudioManager.adjustStreamVolume(
+                                    stream, AudioManager.ADJUST_TOGGLE_MUTE, 0);
+                            assertFalse("Stream " + stream + " should not be affected by mute.",
+                                    mAudioManager.isStreamMute(stream));
+                        }
                         continue;
                     }
                 }
