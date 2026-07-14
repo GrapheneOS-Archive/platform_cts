@@ -51,6 +51,11 @@ public class CVE_2025_48628 extends NonRootSecurityTestCase {
             try (AutoCloseable withsecondaryUser = secondaryUser.withUser()) {
                 final int secondaryUserId = secondaryUser.getTestUserId();
 
+                // Install 'test' application in secondary user as well to prevent cross-user
+                // LoadedApk crashes.
+                installPackageAsUser(
+                        "CVE-2025-48628-test.apk", false /* grantPermission */, secondaryUserId);
+
                 // Install 'helper' application in secondary user.
                 installPackageAsUser(
                         "CVE-2025-48628-helper.apk", false /* grantPermission */, secondaryUserId);
