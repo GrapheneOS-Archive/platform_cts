@@ -3891,6 +3891,11 @@ public class AudioManagerTest {
             getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
         }
 
+        assumeTrue(
+                "HSUM platforms can not use AppOpsManager#setUidMode without extra permissions, "
+                        + "skipping remaining checks",
+                !isAutomotive() && !isPc());
+
         // 3. Test with AppOp allowed (even without permission)
         try {
             SystemUtil.runWithShellPermissionIdentity(
@@ -3965,6 +3970,11 @@ public class AudioManagerTest {
     private boolean isAutomotive() {
         PackageManager pm = mContext.getPackageManager();
         return pm.hasSystemFeature(pm.FEATURE_AUTOMOTIVE);
+    }
+
+    private boolean isPc() {
+        PackageManager pm = mContext.getPackageManager();
+        return pm.hasSystemFeature(PackageManager.FEATURE_PC);
     }
 
     private void enableCec(boolean enable) {
