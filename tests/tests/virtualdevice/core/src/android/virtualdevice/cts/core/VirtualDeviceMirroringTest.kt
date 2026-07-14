@@ -1261,9 +1261,8 @@ class VirtualDeviceMirroringTest {
     fun transferMirroredTasksToVirtualDisplay_movesActivityFromPrimaryToVirtualDisplay() {
         val launchCookie = LaunchCookie()
         launchActivityWithCookie<Activity>(launchCookie) { _, activityComponent, testActivity ->
-            val mirroringConfig = MirroringDisplayConfig.Builder()
-                .setTaskToMirror(launchCookie)
-                .build()
+            val mirroringConfig =
+                MirroringDisplayConfig.Builder().setTaskToMirror(launchCookie).build()
             val builder =
                 VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
                     .setFlags(
@@ -1342,9 +1341,8 @@ class VirtualDeviceMirroringTest {
     fun transferMirroredTasksToVirtualDisplay_untrustedDisplay_throwsException() {
         val launchCookie = LaunchCookie()
         launchActivityWithCookie<Activity>(launchCookie) { _, _, _ ->
-            val mirroringConfig = MirroringDisplayConfig.Builder()
-                .setTaskToMirror(launchCookie)
-                .build()
+            val mirroringConfig =
+                MirroringDisplayConfig.Builder().setTaskToMirror(launchCookie).build()
             val builder =
                 VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
                     .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
@@ -1490,6 +1488,76 @@ class VirtualDeviceMirroringTest {
 
         assertThrows(SecurityException::class.java) {
             virtualDevice.transferMirroredTasksToVirtualDisplay(unownedDisplayId)
+        }
+    }
+
+    @ApiTest(
+        apis = ["android.hardware.display.VirtualDisplayConfig.Builder#setMirroringDisplayConfig"]
+    )
+    @Test
+    fun createVirtualDisplay_taskToMirrorWithoutAutoMirrorFlag_throwsIllegalArgumentException() {
+        val mirroringConfig =
+            MirroringDisplayConfig.Builder().setTaskToMirror(LaunchCookie()).build()
+        val builder =
+            VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                .setMirroringDisplayConfig(mirroringConfig)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            rule.createManagedVirtualDisplay(virtualDevice, builder)
+        }
+    }
+
+    @ApiTest(
+        apis = ["android.hardware.display.VirtualDisplayConfig.Builder#setMirroringDisplayConfig"]
+    )
+    @Test
+    fun createVirtualDisplay_sensitiveContentProtectionWithoutAutoMirrorFlag_throwsIllegalArgumentException() {
+        val mirroringConfig =
+            MirroringDisplayConfig.Builder().setSensitiveContentProtectionEnabled(true).build()
+        val builder =
+            VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                .setMirroringDisplayConfig(mirroringConfig)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            rule.createManagedVirtualDisplay(virtualDevice, builder)
+        }
+    }
+
+    @ApiTest(
+        apis = ["android.hardware.display.VirtualDisplayConfig.Builder#setMirroringDisplayConfig"]
+    )
+    @Test
+    fun createVirtualDisplay_captureLayersBelowWithoutAutoMirrorFlag_throwsIllegalArgumentException() {
+        val testActivityIntent = Intent(context, Activity::class.java)
+        ActivityScenario.launch<Activity>(testActivityIntent).use { scenario ->
+            var overlayView: View? = null
+            scenario.onActivity { activity ->
+                overlayView = View(activity)
+                val wm = activity.getSystemService(WindowManager::class.java)
+                val params =
+                    WindowManager.LayoutParams(
+                        100,
+                        100,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT,
+                    )
+                wm.addView(overlayView, params)
+            }
+
+            assertThat(waitForWindowVisible(overlayView!!)).isTrue()
+
+            val mirroringConfig =
+                MirroringDisplayConfig.Builder()
+                    .setCaptureLayersBelow(overlayView!!.windowId)
+                    .build()
+            val builder =
+                VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                    .setMirroringDisplayConfig(mirroringConfig)
+
+            assertThrows(IllegalArgumentException::class.java) {
+                rule.createManagedVirtualDisplay(virtualDevice, builder)
+            }
         }
     }
 
