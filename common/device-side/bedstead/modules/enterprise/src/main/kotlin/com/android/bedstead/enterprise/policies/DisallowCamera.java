@@ -16,6 +16,7 @@
 
 package com.android.bedstead.enterprise.policies;
 
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_ON_USER0;
@@ -41,6 +42,7 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
             APPLIED_BY_DEVICE_OWNER | APPLIED_BY_PROFILE_OWNER_ON_USER0 | APPLIES_GLOBALLY,
             APPLIED_BY_PROFILE_OWNER_PROFILE
                     | APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
+                    | APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
                     | APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
                     | APPLIES_TO_OWN_USER
                     | CANNOT_BE_APPLIED_BY_ROLE_HOLDER
