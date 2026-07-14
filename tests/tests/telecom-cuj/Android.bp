@@ -48,7 +48,7 @@ android_library {
         "aidl/**/I*.aidl",
     ],
     sdk_version: "test_current",
-    min_sdk_version: "23",
+    min_sdk_version: "36",
     visibility: [
         "//packages/modules/Telephony:__subpackages__",
     ],

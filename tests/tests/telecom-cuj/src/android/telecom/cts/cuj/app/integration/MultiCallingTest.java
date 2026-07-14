@@ -36,6 +36,7 @@ import android.telecom.cts.apps.WaitUntil;
 import android.telecom.cts.cuj.BaseAppVerifier;
 import android.telecom.cts.cuj.CujInCallService;
 
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -405,6 +406,74 @@ public class MultiCallingTest extends BaseAppVerifier {
             controls.add(managedApp);
             controls.add(transactionalApp);
             tearDownApps(controls);
+        }
+    }
+
+    /**
+     * Test the scenario where there is a <b>MANAGED</b> ongoing call and a new <b>MANAGED</b>
+     * incoming call is answered on the <b>SAME</b> application, and then the calls are conferenced.
+     * The expectation is both participants retain unique telemetry IDs.
+     */
+    @Test
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_CALL_METRICS_API)
+    public void testMultiCalling_SingleApp_ConferenceUniqueTelemetryIds() throws Exception {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        CallAttributes outgoingAttributes =
+                getDefaultAttributes(ManagedConnectionServiceApp, true /*isOutgoing*/);
+        CallAttributes incomingAttributes =
+                getDefaultAttributes(ManagedConnectionServiceApp, false /*isOutgoing*/);
+        AppControlWrapper managedApp = null;
+
+        try {
+            managedApp = bindToApp(ManagedConnectionServiceApp);
+
+            // Add first call
+            String mo = addCallAndVerify(managedApp, outgoingAttributes);
+            setCallStateAndVerify(managedApp, mo, STATE_ACTIVE);
+
+            // Add second call
+            String mt = addCallAndVerify(managedApp, incomingAttributes);
+            answerViaInCallServiceAndVerify(mt, VideoProfile.STATE_AUDIO_ONLY);
+            verifyCallIsInState(mo, STATE_HOLDING);
+
+            // Wait for both calls to be added to in-call service
+            android.telecom.Call call1 = CujInCallService.sCallIdToCall.get(mo);
+            android.telecom.Call call2 = CujInCallService.sCallIdToCall.get(mt);
+            assertNotNull("Call 1 should exist", call1);
+            assertNotNull("Call 2 should exist", call2);
+
+            // Conference the calls
+            call1.conference(call2);
+
+            // Verify telemetry IDs
+            int call1TelemetryId = call1.getDetails().getTelemetryId();
+            int call2TelemetryId = call2.getDetails().getTelemetryId();
+
+            assertTrue("Call 1 telemetry ID should be valid", call1TelemetryId >= 0);
+            assertTrue("Call 2 telemetry ID should be valid", call2TelemetryId >= 0);
+            assertTrue("Telemetry IDs must be unique for each participant", call1TelemetryId != call2TelemetryId);
+
+            // Cleanup
+            setCallStateAndVerify(managedApp, mo, STATE_DISCONNECTED);
+            setCallStateAndVerify(managedApp, mt, STATE_DISCONNECTED);
+            WaitUntil.waitUntilConditionIsTrueOrTimeout(
+                    new Condition() {
+                        @Override
+                        public Object expected() {
+                            return 0;
+                        }
+
+                        @Override
+                        public Object actual() {
+                            return CujInCallService.getCurrentCallCount();
+                        }
+                    },
+                    10000,
+                    "Conference call was not removed from InCallService");
+        } finally {
+            tearDownApp(managedApp);
         }
     }
 }
