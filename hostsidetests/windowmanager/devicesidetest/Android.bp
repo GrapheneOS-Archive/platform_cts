@@ -24,6 +24,7 @@ android_test_helper_app {
     ],
     static_libs: [
         "androidx.test.ext.junit",
+        "cts-wm-deviceside-components-lib",
         "cts-wm-util",
     ],
 }

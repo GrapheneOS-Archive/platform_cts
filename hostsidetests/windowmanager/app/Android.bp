@@ -15,11 +15,30 @@
 android_test_helper_app {
     name: "CtsWindowManagerDeviceSideApp",
     defaults: ["cts_defaults"],
-    sdk_version: "current",
+    sdk_version: "test_current",
     test_suites: [
         "general-tests",
     ],
     srcs: [
         "src/**/*.kt",
     ],
+    exclude_srcs: [":cts-wm-deviceside-components"],
+    static_libs: [
+        "cts-wm-deviceside-components-lib",
+    ],
+}
+
+filegroup {
+    name: "cts-wm-deviceside-components",
+    srcs: ["**/Components.kt"],
+    visibility: ["//visibility:private"],
+}
+
+java_library {
+    name: "cts-wm-deviceside-components-lib",
+    srcs: [":cts-wm-deviceside-components"],
+    static_libs: ["cts-wm-components-lib"],
+
+    sdk_version: "test_current",
+    visibility: ["//cts/hostsidetests/windowmanager:__subpackages__"],
 }

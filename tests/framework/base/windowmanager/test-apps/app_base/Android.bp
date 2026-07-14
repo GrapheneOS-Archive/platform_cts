@@ -19,7 +19,6 @@ package {
 filegroup {
     name: "cts-wm-components-base",
     srcs: [
-        "**/ComponentsBase.java",
         "**/ComponentsProvider.kt",
         "**/ComponentsProviderExtension.kt",
     ],
@@ -45,6 +44,7 @@ java_library {
     visibility: [
         "//cts/tests/framework/base/windowmanager/util",
         "//cts/tests/framework/base/windowmanager:__subpackages__",
+        "//cts/hostsidetests/windowmanager:__subpackages__",
     ],
 }
 

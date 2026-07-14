@@ -17,7 +17,6 @@
 
 package com.android.cts.windowmanager.deviceside
 
-import android.content.ComponentName
 import android.os.Process
 import android.server.wm.ShellCommandHelper
 import android.server.wm.UiDeviceUtils
@@ -27,6 +26,9 @@ import android.server.wm.WindowManagerStateHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.android.compatibility.common.util.UiAutomatorUtils2
+import com.android.cts.windowmanager.deviceside.Components.PERSIST_ACROSS_REBOOTS_ACTIVITY
+import com.android.cts.windowmanager.deviceside.Components.PersistAcrossRebootsActivity.DEFAULT_VALUE
+import com.android.cts.windowmanager.deviceside.Components.PersistAcrossRebootsActivity.PERSISTED_VALUE
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -35,10 +37,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PersistAcrossRebootsActivityTest {
-    @get:Rule
-    val mWakeUpAndUnlockRule = WakeUpAndUnlockRule()
+    @get:Rule val wakeUpAndUnlockRule = WakeUpAndUnlockRule()
 
-    val mWmState = WindowManagerStateHelper()
+    val wmState = WindowManagerStateHelper()
 
     @Before
     fun setUp() {
@@ -46,20 +47,20 @@ class PersistAcrossRebootsActivityTest {
         // This ensures any previously open apps or setup wizards don't steal
         // focus and cause the test activity launch to fail or be obscured.
         UiDeviceUtils.pressHomeButton()
-        mWmState.waitForHomeActivityVisible()
+        wmState.waitForHomeActivityVisible()
         ShellCommandHelper.executeShellCommand(LAUNCH_ACTIVITY_COMMAND)
-        mWmState.waitForActivityState(
-            PERSIST_ACROSS_REBOOTS_COMPONENT,
-            WindowManagerState.STATE_RESUMED
+        wmState.waitForActivityState(
+            PERSIST_ACROSS_REBOOTS_ACTIVITY,
+            WindowManagerState.STATE_RESUMED,
         )
     }
 
     @After
     fun tearDown() {
         UiDeviceUtils.pressHomeButton()
-        mWmState.waitForActivityState(
-            PERSIST_ACROSS_REBOOTS_COMPONENT,
-            WindowManagerState.STATE_STOPPED
+        wmState.waitForActivityState(
+            PERSIST_ACROSS_REBOOTS_ACTIVITY,
+            WindowManagerState.STATE_STOPPED,
         )
     }
 
@@ -74,19 +75,11 @@ class PersistAcrossRebootsActivityTest {
     }
 
     companion object {
-        val PERSIST_ACROSS_REBOOTS_COMPONENT =
-            ComponentName.createRelative(
-                "com.android.cts.windowmanager.deviceside",
-                ".PersistAcrossRebootsActivity"
-            )
         private val LAUNCH_ACTIVITY_COMMAND =
             String.format(
                 "am start -n %s --user %d",
-                PERSIST_ACROSS_REBOOTS_COMPONENT.flattenToShortString(),
-                Process.myUserHandle().identifier
+                PERSIST_ACROSS_REBOOTS_ACTIVITY.flattenToShortString(),
+                Process.myUserHandle().identifier,
             )
-
-        private const val DEFAULT_VALUE = "default_value"
-        private const val PERSISTED_VALUE = "persisted_value"
     }
 }
