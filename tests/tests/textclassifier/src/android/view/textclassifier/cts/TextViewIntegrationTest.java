@@ -213,6 +213,82 @@ public class TextViewIntegrationTest {
         assertThat(toolbarContainer.getContentDescription()).isNull();
     }
 
+    @Test
+    @ApiTest(apis = "android.widget.TextView#setTextClassifier")
+    public void smartSelection_setTextClassifierUsesNewClassifierAfterDismiss() throws Exception {
+        Assume.assumeTrue(isAtLeastS());
+        ActivityScenario<TextViewActivity> scenario = rule.getScenario();
+        final String text = "Link: https://www.android.com";
+        scenario.onActivity(
+                activity -> {
+                    TextView textView = activity.findViewById(R.id.textview);
+                    textView.setTextIsSelectable(true);
+                    textView.setText(text);
+                    textView.setTextClassifier(null);
+                });
+        try {
+            UiObject2 textview = waitForObject(By.text(text));
+            textview.click(3_000);
+            waitForObject(By.res("android", "floating_popup_container"));
+            assertThat(mSimpleTextClassifier.getClassifyTextInvocationCount()).isEqualTo(0);
+
+            // Switch the text classifier to a custom one, dismiss and re-show the ActionMode.
+            scenario.onActivity(
+                    activity -> {
+                        TextView textView = activity.findViewById(R.id.textview);
+                        textView.setTextClassifier(mSimpleTextClassifier);
+                    });
+            sDevice.pressBack();
+
+            textview.click(3_000);
+            assertFloatingToolbarIsDisplayed();
+            assertThat(mSimpleTextClassifier.getClassifyTextInvocationCount()).isGreaterThan(0);
+        } catch (Throwable t) {
+            dumpScreenInformation("smartSelection_setTextClassifierAfterDismiss");
+            throw t;
+        }
+    }
+
+    @Test
+    @ApiTest(apis = "android.widget.TextView#setTextClassifier")
+    public void smartSelection_setTextClassifierToNullUsesOldClassifierAfterDismiss()
+            throws Exception {
+        Assume.assumeTrue(isAtLeastS());
+        ActivityScenario<TextViewActivity> scenario = rule.getScenario();
+        final String text = "Link: https://www.android.com";
+        scenario.onActivity(
+                activity -> {
+                    TextView textView = activity.findViewById(R.id.textview);
+                    textView.setTextIsSelectable(true);
+                    textView.setText(text);
+                    textView.setTextClassifier(mSimpleTextClassifier);
+                });
+        try {
+            UiObject2 textview = waitForObject(By.text(text));
+            textview.click(3_000);
+            assertFloatingToolbarIsDisplayed();
+            assertThat(mSimpleTextClassifier.getClassifyTextInvocationCount()).isGreaterThan(0);
+            mSimpleTextClassifier.resetInvocationCounts();
+
+            // Switch the text classifier back to null (default), dismiss and re-show the
+            // ActionMode.
+            scenario.onActivity(
+                    activity -> {
+                        TextView textView = activity.findViewById(R.id.textview);
+                        textView.setTextClassifier(null);
+                    });
+            sDevice.pressBack();
+
+            textview.click(3_000);
+            waitForObject(By.res("android", "floating_popup_container"));
+            assertThat(mSimpleTextClassifier.getClassifyTextInvocationCount()).isEqualTo(0);
+        } catch (Throwable t) {
+            dumpScreenInformation(
+                    "smartSelection_setTextClassifierToNullUsesOldClassifierAfterDismiss");
+            throw t;
+        }
+    }
+
     private void smartSelectionInternal(String testName) throws Exception {
         ActivityScenario<TextViewActivity> scenario = rule.getScenario();
         final String TEXT = "Link: https://www.android.com";
@@ -282,6 +358,10 @@ public class TextViewIntegrationTest {
 
         public int getClassifyTextInvocationCount() {
             return mClassifyTextInvocationCount;
+        }
+
+        public void resetInvocationCounts() {
+            mClassifyTextInvocationCount = 0;
         }
 
         @Override
