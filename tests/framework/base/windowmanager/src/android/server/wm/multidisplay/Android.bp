@@ -36,6 +36,7 @@ android_test {
         "cts-wm-components-lib",
         "cts-wm-resources",
         "cts-wm-util",
+        "com.android.window.flags.window-aconfig-java",
         "display_flags_lib",
         "junit",
         "ui-trace-collector",
