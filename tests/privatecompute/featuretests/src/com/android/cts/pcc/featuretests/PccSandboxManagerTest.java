@@ -26,6 +26,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.privatecompute.AuditLogDataEntry;
 import android.app.privatecompute.AuditLogDataQuery;
+import android.app.privatecompute.AuditLogMetadata;
 import android.app.privatecompute.MigrationException;
 import android.app.privatecompute.MigrationRequestResult;
 import android.app.privatecompute.PccAuditException;
@@ -676,6 +677,41 @@ public class PccSandboxManagerTest {
                     .that(pkg.packageName)
                     .isEqualTo(settingsPackageName);
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testGetAuditLogMetadata_untrustedApp_throwsSecurityException() {
+        OutcomeReceiver<AuditLogMetadata, PccAuditException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(AuditLogMetadata result) {}
+
+                    @Override
+                    public void onError(PccAuditException error) {}
+                };
+        assertThrows(
+                SecurityException.class,
+                () -> mPccSandboxManager.getAuditLogMetadata(mContext.getMainExecutor(), callback));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testGetAuditLogMetadata_nullArguments_throwsException() {
+        OutcomeReceiver<AuditLogMetadata, PccAuditException> callback =
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(AuditLogMetadata result) {}
+
+                    @Override
+                    public void onError(PccAuditException error) {}
+                };
+        assertThrows(
+                NullPointerException.class,
+                () -> mPccSandboxManager.getAuditLogMetadata(null, callback));
+        assertThrows(
+                NullPointerException.class,
+                () -> mPccSandboxManager.getAuditLogMetadata(mContext.getMainExecutor(), null));
     }
 }
 
