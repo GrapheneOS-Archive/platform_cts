@@ -42,6 +42,7 @@ _EXPECTED_NUMBER_OF_CODES = 256
 _HOST_SIDE_SERVER_PORT = 51501  # Arbitrary port number
 _HTTP_SERVER_STR = 'http.server'
 _MAX_DROPPED_FRAMES = 5
+_MAX_VIDEO_SCALING_FOR_TEST = 2
 _SECURE_PLAYBACK_CODEC_NAME = 'media.secureplayback.extra.CODEC_NAME'
 _SECURE_PLAYBACK_CTS_VERIFIER_TEST_LIST_NAME = 'Secure Playback Test'
 _SECURE_PLAYBACK_EXTRA_STREAMING_URI = (
@@ -219,13 +220,17 @@ class SecurePlaybackTest(secure_playback_base_test.SecurePlaybackBaseTest):
     while True:
       response = input('Align Playback Analysis Tool and enter "y" to continue.'
                        ' If video is too large, enter a number'
-                       ' in (0, 2] to scale the video... ')
+                       f' in (0, {_MAX_VIDEO_SCALING_FOR_TEST}] to '
+                       'scale the video... ')
       if response.lower() == 'y':
         break
       else:
         try:
           self.video_scaling = float(response)
-          if self.video_scaling <= 0 or self.video_scaling > 2:
+          if (
+              self.video_scaling <= 0
+              or self.video_scaling > _MAX_VIDEO_SCALING_FOR_TEST
+          ):
             logging.error(
                 'Invalid video scaling factor: %.2f', self.video_scaling
             )
