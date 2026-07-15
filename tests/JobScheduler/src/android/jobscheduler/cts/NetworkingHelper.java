@@ -17,6 +17,7 @@
 package android.jobscheduler.cts;
 
 import static android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED;
+import static android.net.NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED;
 import static android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED;
 import static android.net.NetworkCapabilities.TRANSPORT_ETHERNET;
 import static android.net.NetworkCapabilities.TRANSPORT_WIFI;
@@ -31,6 +32,7 @@ import static junit.framework.Assert.fail;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assume.assumeFalse;
 
 import android.Manifest;
 import android.annotation.NonNull;
@@ -121,6 +123,10 @@ public class NetworkingHelper implements AutoCloseable {
                 mContext.getContentResolver(), Settings.Secure.LOCATION_MODE);
         mInitialWiFiState = mHasWifi && isWifiEnabled();
 
+        assumeFalse(
+                "Test skipped due to unrestricted Ethernet connection",
+                hasUnrestrictedEthernetConnection());
+
         ensureSavedWifiNetwork();
     }
 
@@ -201,13 +207,19 @@ public class NetworkingHelper implements AutoCloseable {
     }
 
     boolean hasEthernetConnection() {
+        return hasEthernetConnection(false);
+    }
+
+    private boolean hasEthernetConnection(boolean requireUnrestricted) {
         if (!mHasEthernet) return false;
         Network[] networks = mConnectivityManager.getAllNetworks();
         for (Network network : networks) {
             NetworkCapabilities networkCapabilities =
                     mConnectivityManager.getNetworkCapabilities(network);
             if (networkCapabilities != null
-                    && networkCapabilities.hasTransport(TRANSPORT_ETHERNET)) {
+                    && networkCapabilities.hasTransport(TRANSPORT_ETHERNET)
+                    && (!requireUnrestricted
+                            || networkCapabilities.hasCapability(NET_CAPABILITY_NOT_RESTRICTED))) {
                 return true;
             }
         }
@@ -545,6 +557,17 @@ public class NetworkingHelper implements AutoCloseable {
         } else {
             return ssid;
         }
+    }
+
+    /**
+     * Returns true if the device has an active, unrestricted Ethernet connection.
+     *
+     * <p>Unrestricted Ethernet connections typically become the default network and cannot be
+     * displaced by Wi-Fi. This interferes with tests that expect Wi-Fi to be the default network
+     * when enabled.
+     */
+    private boolean hasUnrestrictedEthernetConnection() {
+        return hasEthernetConnection(true);
     }
 
     static class NetworkTracker extends ConnectivityManager.NetworkCallback {
