@@ -575,57 +575,92 @@ class AgentTaskEventTest {
     }
 
     @Test
-    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Builder#Builder"])
-    fun testBuilder_tooManyLeadingIcons_throwsException() {
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.Builder#build"
+        ]
+    )
+    fun testBuilder_tooManyLeadingIcons_truncatesList() {
         val leadingIcons = buildList {
             repeat(AgentTaskEvent.getMaxAllowedLeadingIcons() + 1) {
                 add(Icon.createWithResource(context, android.R.drawable.ic_menu_help))
             }
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            AgentTaskEvent.Builder(leadingIcons, emptyList())
-        }
+        val event = AgentTaskEvent.Builder(leadingIcons, emptyList()).build()
+
+        assertThat(event.leadingIcons)
+            .containsExactlyElementsIn(
+                leadingIcons.take(AgentTaskEvent.getMaxAllowedLeadingIcons())
+            ).inOrder()
     }
 
     @Test
-    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Builder#setLeadingIcons"])
-    fun testSetLeadingIcons_tooManyLeadingIcons_throwsException() {
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#setLeadingIcons",
+            "android.agenticon.AgentTaskEvent.Builder#build"
+        ]
+    )
+    fun testSetLeadingIcons_tooManyLeadingIcons_truncatesList() {
         val leadingIcons = buildList {
             repeat(AgentTaskEvent.getMaxAllowedLeadingIcons() + 1) {
                 add(Icon.createWithResource(context, android.R.drawable.ic_menu_help))
             }
         }
-        val builder = AgentTaskEvent.Builder("test")
-        assertThrows(IllegalArgumentException::class.java) {
-            builder.setLeadingIcons(leadingIcons)
-        }
+        val event = AgentTaskEvent.Builder("test")
+            .setLeadingIcons(leadingIcons)
+            .build()
+
+        assertThat(event.leadingIcons)
+            .containsExactlyElementsIn(
+                leadingIcons.take(AgentTaskEvent.getMaxAllowedLeadingIcons())
+            ).inOrder()
     }
 
     @Test
-    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Builder#Builder"])
-    fun testBuilder_tooManyTrailingIcons_throwsException() {
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.Builder#build"
+        ]
+    )
+    fun testBuilder_tooManyTrailingIcons_truncatesList() {
         val trailingIcons = buildList {
             repeat(AgentTaskEvent.getMaxAllowedTrailingIcons() + 1) {
                 add(Icon.createWithResource(context, android.R.drawable.ic_menu_help))
             }
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            AgentTaskEvent.Builder(emptyList(), trailingIcons)
-        }
+
+        val event = AgentTaskEvent.Builder(emptyList(), trailingIcons).build()
+
+        assertThat(event.trailingIcons)
+            .containsExactlyElementsIn(
+                trailingIcons.take(AgentTaskEvent.getMaxAllowedTrailingIcons())
+            ).inOrder()
     }
 
     @Test
-    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Builder#Builder"])
-    fun testSetTrailingIcons_tooManyTrailingIcons_throwsException() {
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskEvent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.Builder#build"
+        ]
+    )
+    fun testSetTrailingIcons_tooManyTrailingIcons_truncatesList() {
         val trailingIcons = buildList {
             repeat(AgentTaskEvent.getMaxAllowedTrailingIcons() + 1) {
                 add(Icon.createWithResource(context, android.R.drawable.ic_menu_help))
             }
         }
-        val builder = AgentTaskEvent.Builder("test")
-        assertThrows(IllegalArgumentException::class.java) {
-            builder.setTrailingIcons(trailingIcons)
-        }
+        val event = AgentTaskEvent.Builder("test")
+            .setTrailingIcons(trailingIcons)
+            .build()
+
+        assertThat(event.trailingIcons)
+            .containsExactlyElementsIn(
+                trailingIcons.take(AgentTaskEvent.getMaxAllowedTrailingIcons())
+            ).inOrder()
     }
 
     @Suppress("UNCHECKED_CAST")
