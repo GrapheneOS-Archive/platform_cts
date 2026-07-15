@@ -96,7 +96,10 @@ android_test {
 
 android_ravenwood_test {
     name: "CtsSurfaceControlTestsRavenwood",
-    auto_gen_config: true,
+    import: {
+        name: "CtsSurfaceControlTests",
+        include_classes: false,
+    },
     defaults: [
         "CtsSurfaceControlTests_javalibs",
     ],

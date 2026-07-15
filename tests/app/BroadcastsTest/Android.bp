@@ -51,6 +51,10 @@ android_test {
 
 android_ravenwood_test {
     name: "CtsBroadcastTestCasesRavenwood",
+    import: {
+        name: "CtsBroadcastTestCases",
+        include_classes: false,
+    },
     static_libs: [
         "androidx.annotation_annotation",
         "androidx.test.rules",
@@ -59,7 +63,6 @@ android_ravenwood_test {
     srcs: [
         "src/android/app/cts/broadcasts/BroadcastOptionsTest.java",
     ],
-    auto_gen_config: true,
 }
 
 android_test_helper_app {
