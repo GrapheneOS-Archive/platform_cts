@@ -125,7 +125,8 @@ class AutoRevokeTest {
         private const val READ_CALENDAR = "android.permission.READ_CALENDAR"
         private const val BLUETOOTH_CONNECT = "android.permission.BLUETOOTH_CONNECT"
 
-        private val UNINSTALL_WATCH_RES_PATTERN = Pattern.compile(".*id/.*(button1|positive_button)")
+        private val UNINSTALL_WATCH_RES_PATTERN =
+            Pattern.compile(".*id/.*(button1|positive_button)")
         private val UNINSTALL_WATCH_DESC_PATTERN =
             Pattern.compile("OK|Confirm", Pattern.CASE_INSENSITIVE)
         private val UNINSTALL_PHONE_TEXT_PATTERN =
@@ -168,6 +169,7 @@ class AutoRevokeTest {
             // picker" which may cover another UI elements on freeform window configuration.
             runShellCommandOrThrow("input keyevent 82")
         }
+        runShellCommandOrThrow("input keyevent KEYCODE_HOME")
         runShellCommandOrThrow("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
         resetJob(context)
 
