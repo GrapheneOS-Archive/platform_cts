@@ -52,12 +52,12 @@ public final class PowerPolicyTestAnalyzer {
     }
 
     public TestResultTable snapshotTestResult() throws Exception {
-        String shellOutput = mHostTest.fetchActivityDumpsys();
+        String shellOutput = mHostTest.fetchServiceDumpsys();
         return getTestResults(shellOutput, false);
     }
 
     public TestResultTable getLatestTestResultEntry() throws Exception {
-        String shellOutput = mHostTest.fetchActivityDumpsys();
+        String shellOutput = mHostTest.fetchServiceDumpsys();
         return getTestResults(shellOutput, true);
     }
 

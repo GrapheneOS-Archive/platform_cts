@@ -59,10 +59,10 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     private static final int DEFAULT_TIMEOUT_SEC = 20;
     private static final int BOOT_TIMEOUT_SEC = 60;
     private static final String ANDROID_CLIENT_PKG = "android.car.cts.app";
-    private static final String ANDROID_CLIENT_ACTIVITY = ANDROID_CLIENT_PKG
-            + "/.PowerPolicyTestActivity";
+    private static final String ANDROID_CLIENT_SERVICE = ANDROID_CLIENT_PKG
+            + "/.PowerPolicyTestService";
     private static final String TEST_COMMAND_HEADER =
-            "am start -W -n " + ANDROID_CLIENT_ACTIVITY + " --es powerpolicy ";
+            "am start-foreground-service -n " + ANDROID_CLIENT_SERVICE + " --es powerpolicy ";
 
     private static final int[] DEFAULT_STATE_MACHINE_AT_ON_VHAL_REQS = {
             PowerPolicyConstants.VhalPowerStateReq.ON,
@@ -325,8 +325,8 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         testHelper.checkTotalRegisteredPolicies(registeredPoliciesNumber);
     }
 
-    public String fetchActivityDumpsys() throws Exception {
-        return executeCommand("dumpsys activity %s", ANDROID_CLIENT_ACTIVITY);
+    public String fetchServiceDumpsys() throws Exception {
+        return executeCommand("dumpsys activity service %s", ANDROID_CLIENT_SERVICE);
     }
 
     private void waitForOnState() throws Exception {
@@ -532,7 +532,7 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         CommonTestUtils.waitUntil(
                 "timed out waiting for client app to report a HEALTH_REPORT status=OK",
                 DEFAULT_TIMEOUT_SEC,
-                () -> verifyActiveTestcase(this.fetchActivityDumpsys(), clientTestcase));
+                () -> verifyActiveTestcase(this.fetchServiceDumpsys(), clientTestcase));
 
         registerPowerPolicyListener(component, getTestRunningUserId());
 

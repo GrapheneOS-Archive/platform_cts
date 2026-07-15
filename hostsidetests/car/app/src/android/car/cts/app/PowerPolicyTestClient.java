@@ -22,10 +22,12 @@ import android.car.hardware.power.CarPowerPolicyFilter;
 import android.os.Bundle;
 import android.util.Log;
 
+import androidx.annotation.GuardedBy;
 import androidx.annotation.Nullable;
 
 import java.io.PrintWriter;
-import java.util.HashMap;
+import java.io.StringWriter;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -44,40 +46,67 @@ public final class PowerPolicyTestClient {
     private static final String TEST_CMD_RESET_POLICY_LISTENERS = "resetlisteners";
     private static final int MAX_THREAD_POOL_SIZE = 1;
 
-    private final HashMap<String, PowerPolicyListenerImpl> mListenerMap = new HashMap<>();
+    // mListenerMap stores registered power policy listeners. It is declared as a
+    // ConcurrentHashMap to ensure thread-safety if it is accessed from multiple threads
+    // (e.g. via dump()) in the future.
+    private final ConcurrentHashMap<String, PowerPolicyListenerImpl> mListenerMap = new ConcurrentHashMap<>();
+
     private final Executor mExecutor = Executors.newFixedThreadPool(MAX_THREAD_POOL_SIZE);
-    private final PrintWriter mResultLog;
+    private final Object mLock = new Object();
+
+    private static final int RESULT_LOG_SIZE = 4096;
+
+    // LocalLog is not available for cts. Use StringWriter instead.
+    // The host side test will kill and restart the app for each test case,
+    // therefore 4KB buffer size is sufficient.
+    @GuardedBy("mLock")
+    private final StringWriter mResultBuf = new StringWriter(RESULT_LOG_SIZE);
+
+    @GuardedBy("mLock")
+    private final PrintWriter mResultLog = new PrintWriter(mResultBuf);
+
+    @GuardedBy("mLock")
     private String mCurrentTestcase = "Unknown";
+
+    @GuardedBy("mLock")
     private CarPowerManager mPowerManager;
 
-    PowerPolicyTestClient(PrintWriter resultLog) {
-        mResultLog = resultLog;
-    }
+    PowerPolicyTestClient() {}
 
     public void printResult(String msg) {
         if (msg != null) {
-            mResultLog.print(msg);
+            synchronized (mLock) {
+                mResultLog.print(msg);
+            }
         }
     }
 
     public void printlnResult() {
-        mResultLog.println();
+        synchronized (mLock) {
+            mResultLog.println();
+        }
     }
 
     public void printlnResult(@Nullable String msg) {
-        if (msg == null) {
-            mResultLog.println();
-            return;
+        synchronized (mLock) {
+            if (msg == null) {
+                mResultLog.println();
+                return;
+            }
+            mResultLog.println(msg);
         }
-        mResultLog.println(msg);
     }
 
     public void printfResult(String format, Object... args) {
-        mResultLog.printf(format, args);
+        synchronized (mLock) {
+            mResultLog.printf(format, args);
+        }
     }
 
     public void printResultHeader(String msg) {
-        mResultLog.printf("%s%s: %s ## ", TEST_RESULT_HEADER, mCurrentTestcase, msg);
+        synchronized (mLock) {
+            mResultLog.printf("%s%s: %s ## ", TEST_RESULT_HEADER, mCurrentTestcase, msg);
+        }
     }
 
     @Nullable
@@ -125,23 +154,33 @@ public final class PowerPolicyTestClient {
     }
 
     public void setPowerManager(CarPowerManager pm) {
-        mPowerManager = pm;
+        synchronized (mLock) {
+            mPowerManager = pm;
+        }
     }
 
     public CarPowerManager getPowerManager() {
-        return mPowerManager;
+        synchronized (mLock) {
+            return mPowerManager;
+        }
     }
 
     public void setTestcase(String testcase) {
-        mCurrentTestcase = testcase;
+        synchronized (mLock) {
+            mCurrentTestcase = testcase;
+        }
     }
 
     public void clearTestcase() {
-        mCurrentTestcase = "Unknown";
+        synchronized (mLock) {
+            mCurrentTestcase = "Unknown";
+        }
     }
 
     public String getTestcase() {
-        return mCurrentTestcase;
+        synchronized (mLock) {
+            return mCurrentTestcase;
+        }
     }
 
     public void cleanup() {
@@ -161,7 +200,11 @@ public final class PowerPolicyTestClient {
         PowerPolicyListenerImpl listener = new PowerPolicyListenerImpl(this, compName);
         CarPowerPolicyFilter filter = new CarPowerPolicyFilter.Builder()
                 .setComponents(compId).build();
-        mPowerManager.addPowerPolicyListener(mExecutor, filter, listener);
+        CarPowerManager pm = getPowerManager();
+        if (pm == null) {
+            throw new IllegalStateException("CarPowerManager is not initialized");
+        }
+        pm.addPowerPolicyListener(mExecutor, filter, listener);
         mListenerMap.put(compName, listener);
         Log.d(TAG, "registered policy listener: " + compName);
     }
@@ -171,7 +214,11 @@ public final class PowerPolicyTestClient {
         if (listener == null) {
             throw new IllegalArgumentException("no power component listener: " + compName);
         }
-        mPowerManager.removePowerPolicyListener(listener);
+        CarPowerManager pm = getPowerManager();
+        if (pm == null) {
+            throw new IllegalStateException("CarPowerManager is not initialized");
+        }
+        pm.removePowerPolicyListener(listener);
         Log.d(TAG, "unregistered policy listener: " + compName);
     }
 
@@ -211,6 +258,14 @@ public final class PowerPolicyTestClient {
             String msg = String.format("%s expects %d params but received %d",
                     tokens[0], expectedParamCount, tokens.length);
             throw new IllegalArgumentException(msg);
+        }
+    }
+
+    public void dump(PrintWriter writer) {
+        synchronized (mLock) {
+            String status = mPowerManager == null ? "NOT_READY" : "OK";
+            writer.printf("PowerPolicyTestHealth: HEALTH_REPORT ## status=%s, testcase=%s\n%s\n",
+                    status, mCurrentTestcase, mResultBuf);
         }
     }
 }

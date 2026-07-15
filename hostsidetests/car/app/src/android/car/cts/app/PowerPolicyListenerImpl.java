@@ -30,7 +30,7 @@ public final class PowerPolicyListenerImpl implements
 
     private final PowerPolicyTestClient mTestClient;
     private final String mComponentName;
-    private CarPowerPolicy mCurrentPolicy;
+    private volatile CarPowerPolicy mCurrentPolicy;
 
     PowerPolicyListenerImpl(PowerPolicyTestClient testClient, String compName) {
         mTestClient = testClient;
