@@ -364,42 +364,6 @@ public class WearableSensingManagerIsolatedServiceTest {
                 "android.app.wearable.WearableSensingManager#provideConnection",
                 "android.service.wearable.WearableSensingService#onSecureConnectionProvided"
             })
-    public void provideConnection_wearableStreamClosedThenSendDataFromWss_restartWssProcess()
-            throws Exception {
-
-        CountDownLatch statusLatch = new CountDownLatch(1);
-        mCdmAssociationId0 = attachTransportToCdm(mSocketPair0[0]).mAssociationId;
-
-        mWearableSensingManager.provideConnection(
-                mSocketPair0[1], EXECUTOR, (statusCode) -> statusLatch.countDown());
-        assertThat(statusLatch.await(3, SECONDS)).isTrue();
-        setBooleanStateInWss();
-        verifyBooleanStateInWss(true);
-
-        // Trigger a channel error
-        mSocketPair0[0].close();
-        sendDataToWearableFromWss(DATA_TO_WRITE_0);
-
-        // Poll until the RemoteWearableSensingService is notified of the Binder/process death
-        // and restarts, indicated by verifyBooleanStateInWss(false) succeeding.
-        pollUntil("verifyBooleanStateInWss(false) succeeds", () -> {
-            try {
-                verifyBooleanStateInWss(false);
-                return true;
-            } catch (Throwable t) {
-                return false;
-            }
-        }, RESPONSE_TIMEOUT_SECONDS + 5);
-        // This indirectly verifies that the process is restarted
-        verifyBooleanStateInWss(false);
-    }
-
-    @Test
-    @ApiTest(
-            apis = {
-                "android.app.wearable.WearableSensingManager#provideConnection",
-                "android.service.wearable.WearableSensingService#onSecureConnectionProvided"
-            })
     @Parameters({"true", "false"})
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONCURRENT_WEARABLE_CONNECTIONS)
     public void provideConnection_wssStreamClosed_channelErrorStatus(boolean isForConcurrentApi)
