@@ -23,7 +23,7 @@ import android.app.appfunctions.AppFunctionSchemaMetadata
 import android.app.appfunctions.AppFunctionSearchSpec
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
-import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.LegacySchemaHelperApp
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.HelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.MultiServicesHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.UpdatableHelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils.assertAppFunctionMetadataEquals
@@ -214,9 +214,9 @@ class SearchAppFunctionsTest {
 
             assertThat(functionsGroupByPackage.keys).containsAnyIn(getVisiblePackages())
             assertThat(
-                    functionsGroupByPackage[LegacySchemaHelperApp.PACKAGE_NAME]!!.map { it.name }
+                    functionsGroupByPackage[HelperApp.PACKAGE_NAME]!!.map { it.name }
                 )
-                .containsExactlyElementsIn(LegacySchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
+                .containsExactlyElementsIn(HelperApp.FunctionNames.ALL_FUNCTIONS)
             assertThat(
                     functionsGroupByPackage[DynamicSchemaHelperApp.PACKAGE_NAME]!!.map { it.name }
                 )
@@ -232,25 +232,25 @@ class SearchAppFunctionsTest {
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_appLevelAppFunctionsWithV1Xml_shouldSeeAllPlatformFields() = doBlocking {
         installPackage(
-            LegacySchemaHelperApp.APK_PATH,
-            LegacySchemaHelperApp.PACKAGE_NAME,
+            HelperApp.APK_PATH,
+            HelperApp.PACKAGE_NAME,
             context,
             checkIndexation = true,
         )
 
         val searchSpec =
             AppFunctionSearchSpec.Builder()
-                .setPackageNames(setOf(LegacySchemaHelperApp.PACKAGE_NAME))
+                .setPackageNames(setOf(HelperApp.PACKAGE_NAME))
                 .build()
         val results: List<AppFunctionMetadata> = manager.searchAppFunctions(searchSpec)
 
         assertThat(results.map { it.name })
-            .containsExactlyElementsIn(LegacySchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
+            .containsExactlyElementsIn(HelperApp.FunctionNames.ALL_FUNCTIONS)
         assertThat(
                 results
                     .single {
                         it.name ==
-                            LegacySchemaHelperApp.FunctionNames.CONTEXT_CONCAT_STRINGS_FUNCTION
+                            HelperApp.FunctionNames.CONTEXT_CONCAT_STRINGS_FUNCTION
                     }
                     .getScope()
             )
@@ -259,7 +259,7 @@ class SearchAppFunctionsTest {
                 results
                     .single {
                         it.name ==
-                            LegacySchemaHelperApp.FunctionNames.CONTEXT_CONCAT_STRINGS_FUNCTION
+                            HelperApp.FunctionNames.CONTEXT_CONCAT_STRINGS_FUNCTION
                     }
                     .getMetadataDocument()
                     .getPropertyBoolean(AppFunctionMetadata.PROPERTY_ENABLED_BY_DEFAULT)
@@ -321,11 +321,11 @@ class SearchAppFunctionsTest {
 
                 assertThat(functionsGroupByPackage.keys).containsAnyIn(getVisiblePackages())
                 assertThat(
-                        functionsGroupByPackage[LegacySchemaHelperApp.PACKAGE_NAME]!!.map {
+                        functionsGroupByPackage[HelperApp.PACKAGE_NAME]!!.map {
                             it.name
                         }
                     )
-                    .containsExactlyElementsIn(LegacySchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
+                    .containsExactlyElementsIn(HelperApp.FunctionNames.ALL_FUNCTIONS)
                 assertThat(
                         functionsGroupByPackage[DynamicSchemaHelperApp.PACKAGE_NAME]!!.map {
                             it.name
@@ -355,8 +355,8 @@ class SearchAppFunctionsTest {
             val functionsGroupByPackage = results.groupBy { it.packageMetadata.packageName }
 
             assertThat(functionsGroupByPackage.keys).containsAnyIn(getVisiblePackages())
-            assertThat(functionsGroupByPackage[LegacySchemaHelperApp.PACKAGE_NAME]?.map { it.name })
-                .containsExactlyElementsIn(LegacySchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
+            assertThat(functionsGroupByPackage[HelperApp.PACKAGE_NAME]?.map { it.name })
+                .containsExactlyElementsIn(HelperApp.FunctionNames.ALL_FUNCTIONS)
             assertThat(
                     functionsGroupByPackage[DynamicSchemaHelperApp.PACKAGE_NAME]?.map { it.name }
                 )
@@ -373,14 +373,14 @@ class SearchAppFunctionsTest {
     fun searchAppFunctionsFromLegacySchema_shouldSucceedWithPermission() = doBlocking {
         val searchSpec =
             AppFunctionSearchSpec.Builder()
-                .setPackageNames(setOf(LegacySchemaHelperApp.PACKAGE_NAME))
+                .setPackageNames(setOf(HelperApp.PACKAGE_NAME))
                 .build()
 
         val resultAppFunctionsByName: Map<AppFunctionName, AppFunctionMetadata> =
             manager.searchAppFunctions(searchSpec).associateBy { it.name }
 
         assertThat(resultAppFunctionsByName.keys)
-            .containsExactlyElementsIn(LegacySchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
+            .containsExactlyElementsIn(HelperApp.FunctionNames.ALL_FUNCTIONS)
     }
 
     @Test
@@ -390,11 +390,11 @@ class SearchAppFunctionsTest {
     fun searchAppFunctionsFromLegacySchema_shouldReturnCorrectMetadata() = doBlocking {
         val searchSpec =
             AppFunctionSearchSpec.Builder()
-                .setPackageNames(setOf(LegacySchemaHelperApp.PACKAGE_NAME))
+                .setPackageNames(setOf(HelperApp.PACKAGE_NAME))
                 .setFunctionNames(
                     setOf(
-                        LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT,
-                        LegacySchemaHelperApp.FunctionNames.ADD_DISABLED_BY_DEFAULT,
+                        HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT,
+                        HelperApp.FunctionNames.ADD_DISABLED_BY_DEFAULT,
                     )
                 )
                 .build()
@@ -403,12 +403,12 @@ class SearchAppFunctionsTest {
             manager.searchAppFunctions(searchSpec).associateBy { it.name }
 
         assertAppFunctionMetadataEquals(
-            resultAppFunctionsByName[LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT]!!,
-            LegacySchemaHelperApp.FunctionMetadata.ADD_ENABLED_BY_DEFAULT,
+            resultAppFunctionsByName[HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT]!!,
+            HelperApp.FunctionMetadata.ADD_ENABLED_BY_DEFAULT,
         )
         assertAppFunctionMetadataEquals(
-            resultAppFunctionsByName[LegacySchemaHelperApp.FunctionNames.ADD_DISABLED_BY_DEFAULT]!!,
-            LegacySchemaHelperApp.FunctionMetadata.ADD_DISABLED_BY_DEFAULT,
+            resultAppFunctionsByName[HelperApp.FunctionNames.ADD_DISABLED_BY_DEFAULT]!!,
+            HelperApp.FunctionMetadata.ADD_DISABLED_BY_DEFAULT,
         )
     }
 
@@ -677,7 +677,7 @@ class SearchAppFunctionsTest {
             "Test requires an additional user different from the primary user.",
             secondaryUser != TestApis.users().instrumented(),
         )
-        uninstallPackageAsUser(LegacySchemaHelperApp.PACKAGE_NAME, secondaryUser)
+        uninstallPackageAsUser(HelperApp.PACKAGE_NAME, secondaryUser)
         installExistingPackageAsUser(CtsApp.PACKAGE_NAME, secondaryUser)
         installExistingPackageAsUser(DynamicSchemaHelperApp.PACKAGE_NAME, secondaryUser)
         retryAssert {
@@ -688,7 +688,7 @@ class SearchAppFunctionsTest {
                         .getInstalledPackages(0)
                         .map { it.packageName }
                 )
-                .doesNotContain(LegacySchemaHelperApp.PACKAGE_NAME)
+                .doesNotContain(HelperApp.PACKAGE_NAME)
             assertThat(
                     getAllStaticMetadataPackages(
                         context.createContextAsUser(secondaryUser.userHandle(), 0)
@@ -713,7 +713,7 @@ class SearchAppFunctionsTest {
                     AppFunctionSearchSpec.Builder()
                         .setPackageNames(
                             setOf(
-                                LegacySchemaHelperApp.PACKAGE_NAME, // Not installed on second user
+                                HelperApp.PACKAGE_NAME, // Not installed on second user
                                 DynamicSchemaHelperApp.PACKAGE_NAME,
                             )
                         )
