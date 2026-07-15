@@ -63,6 +63,29 @@ class SmsTestHelper {
         return mContentResolver.insert(Telephony.Sms.CONTENT_URI, mContentValues);
     }
 
+    public Uri insertTestSms(String testAddress, String testSmsBody, long createdTimeMillis,
+            boolean isRestricted) {
+        ContentValues values = new ContentValues();
+        values.put(Telephony.Sms.ADDRESS, testAddress);
+        values.put(Telephony.Sms.BODY, testSmsBody);
+        values.put(Telephony.Sms.DATE, createdTimeMillis);
+        values.put(Telephony.ReadRestriction.RESTRICTED, isRestricted);
+        return mContentResolver.insert(Telephony.Sms.CONTENT_URI, values);
+    }
+
+    public Uri insertTestMms(long threadId, String testMmsSubject, long createdTimeMillis,
+            boolean isRestricted) {
+        ContentValues values = new ContentValues();
+        values.put(Telephony.Mms.TEXT_ONLY, 1);
+        values.put(Telephony.Mms.SUBJECT, testMmsSubject);
+        values.put(Telephony.ReadRestriction.RESTRICTED, isRestricted);
+        values.put(Telephony.Mms.DATE, createdTimeMillis);
+        values.put(Telephony.Mms.THREAD_ID, threadId);
+        values.put(Telephony.Mms.MESSAGE_TYPE, PduHeaders.MESSAGE_TYPE_SEND_REQ);
+        values.put(Telephony.Mms.MESSAGE_BOX, Telephony.Mms.MESSAGE_BOX_INBOX);
+        return mContentResolver.insert(Telephony.Mms.CONTENT_URI, values);
+    }
+
     public Uri insertTestOtpSmsAndWaitForOtpDetection(String testAddress, String testSmsBody,
             long createdTimeMillis) {
         return insertTestOtpSmsAndWaitForOtpDetection(
