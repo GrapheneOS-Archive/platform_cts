@@ -17,7 +17,9 @@
 package android.systemui.cts
 
 import android.graphics.Bitmap
+import android.os.Build
 import android.systemui.cts.BasePaletteTest.PaletteParams
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -28,6 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.core.view.drawToBitmap
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.FeatureUtil
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -41,6 +44,11 @@ import platform.test.screenshot.matchers.PixelPerfectMatcher
 
 abstract class BaseComposePaletteTest(params: PaletteParams) : BasePaletteTest(params) {
 
+    private val isUpdatingGoldens: Boolean by lazy {
+        val arg = InstrumentationRegistry.getArguments().getString("update_goldens")
+        arg?.lowercase() in listOf("true", "1")
+    }
+
     private val goldenPathManager by lazy {
         GoldenPathManager(
             appContext = mContext,
@@ -50,6 +58,13 @@ abstract class BaseComposePaletteTest(params: PaletteParams) : BasePaletteTest(p
                 PathConfig(
                     PathElementNoContext("platform", true) {
                         if (FeatureUtil.isWatch()) "wear" else "default"
+                    },
+                    PathElementNoContext("sdkVersionFull", true) {
+                        if (isUpdatingGoldens) {
+                            "v${Build.VERSION.SDK_INT_FULL}"
+                        } else {
+                            "v${getGoldenVersionForDevice(Build.VERSION.SDK_INT_FULL)}"
+                        }
                     }
                 ),
         )
@@ -103,5 +118,52 @@ abstract class BaseComposePaletteTest(params: PaletteParams) : BasePaletteTest(p
                 )
             )
             .assertGoldenImage(goldenName)
+    }
+
+    companion object {
+        private const val TAG = "BaseComposePaletteTest"
+
+        /**
+         * Known golden version baselines in ascending order.
+         */
+        val GOLDEN_VERSION_BASELINES = listOf(
+            Build.VERSION_CODES_FULL.CINNAMON_BUN, // 3700000 (pre ag/40128724)
+            Build.VERSION_CODES_FULL.CINNAMON_BUN_1, // 3700001 (post ag/40128724)
+        ).sorted()
+
+        /**
+         * Resolves the closest golden version baseline that is less than or equal to the device's
+         * running SDK_INT_FULL value.
+         */
+        @JvmStatic
+        fun getGoldenVersionForDevice(deviceSdkFull: Int): Int {
+            val exactMatch = GOLDEN_VERSION_BASELINES.find { it == deviceSdkFull }
+            if (exactMatch != null) {
+                Log.i(
+                    TAG,
+                    "Exact golden version match found for SDK_INT_FULL $deviceSdkFull: v$exactMatch"
+                )
+                return exactMatch
+            }
+
+            val flooredVersion = GOLDEN_VERSION_BASELINES.filter { it <= deviceSdkFull }.maxOrNull()
+
+            return if (flooredVersion != null) {
+                Log.i(
+                    TAG,
+                    "Flooring SDK_INT_FULL $deviceSdkFull to closest lower golden baseline: " +
+                        "v$flooredVersion"
+                )
+                flooredVersion
+            } else {
+                val minVersion = GOLDEN_VERSION_BASELINES.first()
+                Log.w(
+                    TAG,
+                    "Device SDK_INT_FULL $deviceSdkFull is lower than minimum golden baseline " +
+                        "v$minVersion. Falling back to v$minVersion"
+                )
+                minVersion
+            }
+        }
     }
 }
