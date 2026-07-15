@@ -32,6 +32,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.test.rule.ActivityTestRule;
 
 import com.android.compatibility.common.util.Timeout;
 import com.android.compatibility.common.util.UserSettings;
@@ -84,6 +85,26 @@ public final class Helper {
             throw new IllegalStateException(String.format(fmt, args)
                     + " in " + GENERIC_TIMEOUT_MS + "ms");
         }
+    }
+
+    /**
+     * Runs the view modification on the main thread and blocks the test thread until the
+     * RenderThread has committed the frame.
+     */
+    public static void runOnMainAndDrawSync(
+            @NonNull ActivityTestRule<?> rule, @NonNull View view, @NonNull Runnable runnable)
+            throws InterruptedException {
+        final CountDownLatch latch = new CountDownLatch(1);
+        try {
+            rule.runOnUiThread(
+                    () -> {
+                        runnable.run();
+                        view.getViewTreeObserver().registerFrameCommitCallback(latch::countDown);
+                    });
+        } catch (Throwable t) {
+            throw new RuntimeException(t);
+        }
+        await(latch, "Draw pass timed out");
     }
 
     /**
