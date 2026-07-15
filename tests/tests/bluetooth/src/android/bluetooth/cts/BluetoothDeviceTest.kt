@@ -33,6 +33,7 @@ import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.BondStatus
 import android.bluetooth.EncryptionStatus
 import android.bluetooth.OobData
+import android.bluetooth.TakStatus
 import android.bluetooth.test_utils.BlockingBluetoothAdapter
 import android.bluetooth.test_utils.Permissions
 import android.bluetooth.test_utils.TestUtil
@@ -43,6 +44,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.ParcelUuid
 import android.platform.test.annotations.RequiresFlagsDisabled
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
@@ -69,6 +71,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.hamcrest.MockitoHamcrest
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
@@ -1192,5 +1196,78 @@ class BluetoothDeviceTest {
             assertThat(fakeDevice.setHeadUnitBuild("HU_Build")).isTrue()
             assertThat(fakeDevice.setHeadUnitSoftwareVersion("HU_SW")).isTrue()
         }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    @Test
+    fun startTakSession() {
+        // Skip the test if bluetooth or companion device are not present.
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
+
+        val key = ByteArray(16) { 1 }
+        val uuid = ParcelUuid(UUID.randomUUID())
+        val callback = mock<BluetoothDevice.TakCallback>()
+
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> {
+            fakeDevice.startTakSession(key, uuid, context.mainExecutor, callback)
+        }
+
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
+
+        fakeDevice.startTakSession(key, uuid, context.mainExecutor, callback)
+        verify(callback, timeout(2_000))
+            .onTakSessionStatusChanged(
+                eq(fakeDevice),
+                argThat { status ->
+                    status.statusCode == BluetoothStatusCodes.ERROR_TAK_UNAVAILABLE_NOT_CONNECTED &&
+                        status.uuid == uuid &&
+                        status.state == BluetoothDevice.TAK_STATE_NONE
+                },
+            )
+
+        // Verify invalid key length throws IllegalArgumentException
+        val invalidKey = ByteArray(10)
+        assertFailsWith<IllegalArgumentException> {
+            fakeDevice.startTakSession(invalidKey, uuid, context.mainExecutor, callback)
+        }
+
+        // Verify behavior when Bluetooth is disabled
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        val callbackDisabled = mock<BluetoothDevice.TakCallback>()
+        fakeDevice.startTakSession(key, uuid, context.mainExecutor, callbackDisabled)
+        verify(callbackDisabled, timeout(2_000))
+            .onTakSessionStatusChanged(
+                eq(fakeDevice),
+                argThat { status ->
+                    status.statusCode == BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ENABLED &&
+                        status.uuid == uuid &&
+                        status.state == BluetoothDevice.TAK_STATE_NONE
+                },
+            )
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_ENCRYPTION_USING_TRANSIENT_APPLICATION_KEY)
+    @Test
+    fun getTakStatus() {
+        // Skip the test if bluetooth or companion device are not present.
+        assumeTrue(context.hasBluetooth() && hasCompanionDevice)
+
+        uiAutomation.dropShellPermissionIdentity()
+        assertFailsWith<SecurityException> { fakeDevice.takStatus }
+        uiAutomation.adoptShellPermissionIdentity(BLUETOOTH_CONNECT, BLUETOOTH_PRIVILEGED)
+
+        assertThat(fakeDevice.takStatus).isNull()
+
+        val sampleUuid = ParcelUuid(UUID.randomUUID())
+        val takStatus =
+            TakStatus(sampleUuid, BluetoothDevice.TAK_STATE_NONE, BluetoothStatusCodes.SUCCESS)
+        assertThat(takStatus.uuid).isEqualTo(sampleUuid)
+        assertThat(takStatus.state).isEqualTo(BluetoothDevice.TAK_STATE_NONE)
+        assertThat(takStatus.statusCode).isEqualTo(BluetoothStatusCodes.SUCCESS)
+
+        // Verify behavior when Bluetooth is disabled
+        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
+        assertThat(fakeDevice.takStatus).isNull()
     }
 }
