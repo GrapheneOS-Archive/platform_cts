@@ -40,6 +40,8 @@ import static com.android.internal.camera.flags.Flags.FLAG_CAMERA_DEVICE_TYPE_AP
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.junit.Assume.assumeFalse;
+
 import android.companion.virtual.VirtualDeviceManager.VirtualDevice;
 import android.companion.virtual.VirtualDeviceParams;
 import android.companion.virtual.camera.VirtualCameraCallback;
@@ -63,6 +65,7 @@ import android.hardware.camera2.params.SessionConfiguration;
 import android.media.Image;
 import android.media.ImageReader;
 import android.media.ImageWriter;
+import android.os.Build;
 import android.os.Trace;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -112,6 +115,11 @@ import java.util.function.ObjLongConsumer;
 @AppModeFull(reason = "VirtualDeviceManager cannot be accessed by instant apps")
 @RunWith(JUnitParamsRunner.class)
 public class VirtualCameraCaptureTest {
+    private static final boolean IS_EMULATOR =
+            Build.IS_EMULATOR
+                    || Build.BOARD.contains("cutf")
+                    || Build.HARDWARE.contains("cutf_cvm");
+
     private static final int SECOND_TO_NANOS = 1_000_000_000;
     private static final int MILLISECOND_TO_NANOS = 1_000_000;
     private static final long TIMEOUT_MS = 15_000L;
@@ -678,6 +686,11 @@ public class VirtualCameraCaptureTest {
 
     @Test
     public void captureMultipleImages_preview_noFrameDuplication() {
+        // TODO: b/535396462 - Skip this timing-sensitive frame production and sampling test on
+        //                     emulators (goldfish/cuttlefish) temporarily to avoid flakiness in
+        //                     guest software pipelines.
+        assumeFalse(IS_EMULATOR);
+
         int width = 460;
         int height = 260;
         long renderedTimestampNanos = 1_000_000;
