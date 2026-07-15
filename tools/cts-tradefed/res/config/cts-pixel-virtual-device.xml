@@ -1817,9 +1817,9 @@
     <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.cts.CallComposerTest#testUploadPictureWithFile"/>
     <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.cts.MmsTest#testSendMmsMessageWithMessageId"/>
     <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsManagerTest#testGetSmsOtpTrustedAppIds_rolesTrusted"/>
-    <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testNotificationContent_AutoConnect"/>
+    <option name="compatibility:exclude-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testNotificationContent_AutoConnect"/>
     <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.cts.CallComposerTest#testUploadPictureAsStream"/>
-    <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testNotificationDismissed_AutoConnect"/>
+    <option name="compatibility:exclude-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testNotificationDismissed_AutoConnect"/>
     <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.cts.CallComposerTest#testExcessivelyLargePictureAsStream"/>
     <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsManagerTest#testOtpSmsBroadcastReceivedByDefaultTrustedRoleHolders"/>
     <option name="compatibility:exclude-filter" value="CtsTileServiceTestCases android.quicksettings.cts.BooleanTileServiceTest#testTileInDumpAndHasBooleanState"/>
