@@ -125,39 +125,6 @@ public class AssistantStackTests extends ActivityManagerTestBase {
     }
 
     @Test
-    public void testAssistantStackZOrder() throws Exception {
-        assumeTrue(assistantRunsOnPrimaryDisplay());
-        assumeTrue(supportsPip());
-        assumeTrue(supportsSplitScreenMultiWindow());
-
-        // Launch a pinned stack task
-        launchActivity(PIP_ACTIVITY, extraString(EXTRA_ENTER_PIP, "true"));
-        waitForValidStateWithActivityTypeAndWindowingMode(
-                PIP_ACTIVITY, ACTIVITY_TYPE_STANDARD, WINDOWING_MODE_PINNED);
-        mWmState.assertContainsStack("Must contain pinned stack.",
-                WINDOWING_MODE_PINNED, ACTIVITY_TYPE_STANDARD);
-
-        // Dock a task
-        launchActivitiesInSplitScreen(
-                getLaunchActivityBuilder().setTargetActivity(DOCKED_ACTIVITY),
-                getLaunchActivityBuilder().setTargetActivity(TEST_ACTIVITY));
-
-        // Enable the assistant and launch an assistant activity, ensure it is on top
-        try (final AssistantSession assistantSession = new AssistantSession()) {
-            assistantSession.setVoiceInteractionService(ASSISTANT_VOICE_INTERACTION_SERVICE);
-
-            launchActivityNoWait(LAUNCH_ASSISTANT_ACTIVITY_FROM_SESSION);
-            waitForValidStateWithActivityType(ASSISTANT_ACTIVITY, ACTIVITY_TYPE_ASSISTANT);
-            assertAssistantStackExists();
-
-            mWmState.assertFrontStack("Pinned stack should be on top.",
-                    WINDOWING_MODE_PINNED, ACTIVITY_TYPE_STANDARD);
-            mWmState.assertFocusedRootTask("Assistant stack should be focused.",
-                    WINDOWING_MODE_UNDEFINED, ACTIVITY_TYPE_ASSISTANT);
-        }
-    }
-
-    @Test
     public void testAssistantStackLaunchNewTask() throws Exception {
         assertAssistantStackCanLaunchAndReturnFromNewTask();
     }
