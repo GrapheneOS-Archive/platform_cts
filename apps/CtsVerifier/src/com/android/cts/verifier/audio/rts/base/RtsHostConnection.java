@@ -122,10 +122,10 @@ public class RtsHostConnection {
         }
     }
 
-    public void startTest(String testId) {
+    public void startTest(String testFqcn) {
         TestSyncServiceGrpc.TestSyncServiceBlockingStub stub = getTestSyncStub();
         if (stub != null) {
-            StartTestRequest request = StartTestRequest.newBuilder().setTestName(testId).build();
+            StartTestRequest request = StartTestRequest.newBuilder().setTestFqcn(testFqcn).build();
             stub.startTest(request);
         }
     }

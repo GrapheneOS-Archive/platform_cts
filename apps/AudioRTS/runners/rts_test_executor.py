@@ -49,6 +49,11 @@ _GRPC_SERVER_MAX_WORKERS = 10
 _GRPC_SERVER_ADDRESS = "127.0.0.1"
 
 
+def _get_test_shortname(test_fqcn: str) -> str:
+  """Returns the short name of the test."""
+  return test_fqcn.split(".")[-1]
+
+
 class RtsTestExecutor(base_test.BaseTestClass):
   """Universal Mobly test suite.
 
@@ -103,12 +108,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
     if self.sync_servicer:
       self.sync_servicer.reset_state()
 
-    test_name = (
-        self.current_test_info.name
-        if hasattr(self, "current_test_info")
-        else "Unknown Test"
-    )
-    logging.info("========== STARTING TEST: %s ==========", test_name)
+    logging.info("========== STARTING TEST ==========")
 
   def teardown_test(self) -> None:
     """Cleans up the sandbox state after each verification module."""
@@ -116,17 +116,13 @@ class RtsTestExecutor(base_test.BaseTestClass):
         "Preserving running state of %s for next test case.", self._PACKAGE
     )
 
-    test_name = (
-        self.current_test_info.name
-        if hasattr(self, "current_test_info")
-        else "Unknown Test"
-    )
     if hasattr(self, "current_test_info"):
       test_log_path = os.path.join(
           os.path.dirname(self.log_path), "test_log.DEBUG"
       )
       logging.info("--> Test log available at: %s", test_log_path)
-    logging.info("========== FINISHED TEST: %s ==========", test_name)
+
+    logging.info("========== FINISHED TEST ==========")
 
   def _unlock_and_wake_device(self) -> None:
     """Wakes screen and dismisses keyguard."""
@@ -177,15 +173,14 @@ class RtsTestExecutor(base_test.BaseTestClass):
     self._start_grpc_server_and_forwarding()
 
     req_tests = self._get_requested_tests_from_params()
-    is_fqcn_execution = bool(req_tests) and all("." in t for t in req_tests)
 
     # If FQCN targets are explicitly requested, skip discovery and execute them
     # directly.
-    if is_fqcn_execution:
+    if bool(req_tests) and all("." in t for t in req_tests):
       logging.info("Executing FQCN targets directly. Skipping discovery.")
       self._executable_targets = list(req_tests)
       self.test_shortname_to_fqcn_mapping = {
-          t.split(".")[-1]: t for t in self._executable_targets
+          _get_test_shortname(t): t for t in self._executable_targets
       }
     else:
       registered_entries = self._discover_verification_targets()
@@ -316,7 +311,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
       return []
 
     self.test_shortname_to_fqcn_mapping = {
-        entry.test_name.split(".")[-1]: entry.test_name
+        _get_test_shortname(entry.test_fqcn): entry.test_fqcn
         for entry in registered_entries
     }
 
@@ -450,11 +445,11 @@ class RtsTestExecutor(base_test.BaseTestClass):
         len(registered_entries),
     )
     for entry in registered_entries:
-      test_shortname = entry.test_name.split(".")[-1]
+      test_shortname = _get_test_shortname(entry.test_fqcn)
       logging.info(
           "  - %s | Hardware: %s",
           test_shortname,
-          list(entry.required_hardware),
+          list(entry.required_rig_capabilities),
       )
     logging.info("==================================================")
 
@@ -467,36 +462,38 @@ class RtsTestExecutor(base_test.BaseTestClass):
 
     for entry in registered_entries:
       # 1. Filter by explicitly requested tests (CLI manual override)
-      test_shortname = entry.test_name.split(".")[-1]
+      test_shortname = _get_test_shortname(entry.test_fqcn)
       if req_set and test_shortname not in req_set:
         continue
 
       # 2. Capability-Based Routing: Does the rig have ALL hardware this test requires?
       test_requirements = {
-          req.strip().upper() for req in entry.required_hardware if req.strip()
+          req.strip().upper()
+          for req in entry.required_rig_capabilities
+          if req.strip()
       }
 
       if not test_requirements.issubset(rig_capabilities):
         missing = test_requirements - rig_capabilities
         logging.warning(
             "Skipping %s (Rig lacks required hardware: %s)",
-            entry.test_name,
+            entry.test_fqcn,
             list(missing),
         )
         if req_set and test_shortname in req_set:
           self._emit_event(
-              "test_status_change", {"test": entry.test_name, "status": "skip"}
+              "test_status_change", {"test": entry.test_fqcn, "status": "skip"}
           )
         continue
 
-      target_list.append(entry.test_name)
+      target_list.append(entry.test_fqcn)
 
     if not target_list:
       logging.warning(
           "No registered verification targets matched active parameters."
       )
     else:
-      display_targets = [t.split(".")[-1] for t in target_list]
+      display_targets = [_get_test_shortname(t) for t in target_list]
       logging.info(
           "Successfully resolved %d executable verification targets: %s",
           len(target_list),
@@ -516,7 +513,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
     """Executes the full RTS test lifecycle: launches on DUT and asserts result.
 
     Args:
-      test_name: FQCN of the test case to execute on device.
+      test_fqcn: FQCN of the test case to execute on device.
       timeout_sec: Max allowed duration in seconds for the test.
       audio_api: Flag identifying the audio backend to invoke (Oboe/AAudio/etc).
       **extras: Additional intent parameters to inject on start.
@@ -534,7 +531,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
         "-a",
         f"{self._PACKAGE}.action.START_RTS_TEST",
         "--es",
-        "test_name",
+        "test_fqcn",
         test_fqcn,
         "--ei",
         "audio_api",
@@ -576,12 +573,12 @@ class RtsTestExecutor(base_test.BaseTestClass):
       raise
 
   def wait_and_assert_rts_test_result(
-      self, component_name: str, timeout: int = 30
+      self, test_fqcn: str, timeout: int = 30
   ) -> None:
     """Waits for test completion and asserts PASS or SKIP.
 
     Args:
-      component_name: FQCN of the test target.
+      test_fqcn: FQCN of the test target.
       timeout: Maximum duration in seconds to await result.
 
     Raises:
@@ -589,7 +586,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
       TimeoutError: If the execution timeout threshold is exceeded.
     """
     logging.info(
-        "Waiting for %s to complete (timeout=%ds)...", component_name, timeout
+        "Waiting for %s to complete (timeout=%ds)...", test_fqcn, timeout
     )
     start_time = time.time()
     while time.time() - start_time < timeout:
@@ -599,27 +596,25 @@ class RtsTestExecutor(base_test.BaseTestClass):
         pids = self.dut.adb.shell(f"pidof {self._PACKAGE}").strip()
         if not pids:
           raise RuntimeError(
-              f"[{component_name}] {self._PACKAGE} crashed or stopped"
+              f"[{test_fqcn}] {self._PACKAGE} crashed or stopped"
               " prematurely during test."
           )
       except adb.AdbError:
         raise RuntimeError(
-            f"[{component_name}] {self._PACKAGE} process not found on device."
+            f"[{test_fqcn}] {self._PACKAGE} process not found on device."
         ) from None
     else:
-      raise TimeoutError(
-          f"Test timed out waiting for {component_name} completion."
-      )
+      raise TimeoutError(f"Test timed out waiting for {test_fqcn} completion.")
 
     result = self.sync_servicer.get_test_result()
     asserts.assert_is_not_none(
-        result, f"[{component_name}] Test result not received from device."
+        result, f"[{test_fqcn}] Test result not received from device."
     )
 
     # Unpack the nested AudioMetricsRecord protobuf
     asserts.assert_true(
         result.HasField("audio_metrics_record"),
-        f"[{component_name}] Metrics record not received from the test result.",
+        f"[{test_fqcn}] Metrics record not received from the test result.",
     )
     metrics_record = result.audio_metrics_record
 
@@ -634,7 +629,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
     skip_reason_str = SkipReason.Name(skip_reason)
 
     logging.info("--- Test Result Received ---")
-    logging.info("Test: %s", component_name)
+    logging.info("Test: %s", test_fqcn)
     logging.info("Display Mode: %s", display_mode)
     logging.info("Test Harness: %s", test_harness_str)
     logging.info("Test Status: %s", status_str)
@@ -654,7 +649,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
     shortened_status = status_map.get(status, "fail")
     self._emit_event(
         "test_status_change",
-        {"test": component_name, "status": shortened_status},
+        {"test": test_fqcn, "status": shortened_status},
     )
 
     # Centrally map outcomes directly to Mobly native verdicts & assertions
@@ -664,7 +659,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
         TestStatus.TEST_STATUS_FAILED_NOT_YET_MANDATED,
     ):
       logging.info(
-          "[%s] Test completed successfully: %s", component_name, status_str
+          "[%s] Test completed successfully: %s", test_fqcn, status_str
       )
 
     elif status == TestStatus.TEST_STATUS_SKIPPED:
@@ -672,7 +667,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
 
     else:
       failure_msg = (
-          f"[{component_name}] Test explicitly failed on device with status:"
+          f"[{test_fqcn}] Test explicitly failed on device with status:"
           f" {status_str}"
       )
       if test_detail:
@@ -681,17 +676,17 @@ class RtsTestExecutor(base_test.BaseTestClass):
 
   def teardown_class(self) -> None:
     """Tears down the universal executor class."""
-    logging.info("Start RtsTestExecutor.teardown_class")
+    logging.debug("Start RtsTestExecutor.teardown_class")
     if self.dut is not None:
       try:
         self.dut.adb.reverse(["--remove", f"tcp:{self.device_grpc_port}"])
-        logging.info("ADB reverse forwarding rule successfully removed.")
+        logging.debug("ADB reverse forwarding rule successfully removed.")
       except adb.AdbError as e:
         logging.warning("Failed to remove adb reverse: %s", e)
 
     if self.server:
       self.server.stop(grace=_GRPC_SHUTDOWN_GRACE_SEC)
-      logging.info("gRPC server stopped")
+      logging.debug("gRPC server stopped")
 
 
 if __name__ == "__main__":

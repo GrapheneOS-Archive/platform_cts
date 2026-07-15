@@ -20,7 +20,7 @@ service TestSyncService {
 }
 
 message StartTestRequest {
-  string test_name = 1;
+  string test_fqcn = 1;
 }
 
 message StartTestResponse {
@@ -40,8 +40,8 @@ message RegisterRtsTestsRequest {
 }
 
 message RtsTestEntry {
-  string test_name = 1;
-  repeated string required_hardware = 2;
+  string test_fqcn = 1;
+  repeated string required_rig_capabilities = 2;
 }
 
 message RegisterRtsTestsResponse {

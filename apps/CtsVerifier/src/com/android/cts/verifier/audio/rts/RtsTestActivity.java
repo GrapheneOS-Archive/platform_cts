@@ -72,7 +72,7 @@ public class RtsTestActivity extends DialogTestListActivity {
                 @Override
                 public void onReceive(Context context, Intent intent) {
                     if (ACTION_RTS_TEST_FINISHED.equals(intent.getAction())) {
-                        String testFqcn = intent.getStringExtra(EXTRA_TEST_NAME);
+                        String testFqcn = intent.getStringExtra(EXTRA_TEST_FQCN);
                         Log.i(TAG, "Received test finished broadcast for: " + testFqcn);
 
                         int statusInt =
@@ -147,8 +147,7 @@ public class RtsTestActivity extends DialogTestListActivity {
     public static final String ACTION_LIST_TESTS = "com.android.cts.verifier.action.LIST_TESTS";
     public static final String ACTION_RTS_TEST_FINISHED =
             "com.android.cts.verifier.action.RTS_TEST_FINISHED";
-    // TODO(fredjksung): Update EXTRA_TEST_NAME to EXTRA_TEST_FQCN.
-    public static final String EXTRA_TEST_NAME = "test_name";
+    public static final String EXTRA_TEST_FQCN = "test_fqcn";
     public static final String EXTRA_PORT = "port";
     public static final String EXTRA_AUDIO_API = "audio_api";
     public static final String EXTRA_TEST_STATUS = "test_status";
@@ -195,12 +194,12 @@ public class RtsTestActivity extends DialogTestListActivity {
         if (intent != null) {
             String action = intent.getAction();
             if (ACTION_START_RTS_TEST.equals(action)) {
-                String testFqcn = intent.getStringExtra(EXTRA_TEST_NAME);
+                String testFqcn = intent.getStringExtra(EXTRA_TEST_FQCN);
 
                 if (testFqcn != null) {
                     startRtsTestService(testFqcn, intent.getExtras());
                 } else {
-                    Log.w(TAG, "handleIntent: " + EXTRA_TEST_NAME + " is null");
+                    Log.w(TAG, "handleIntent: " + EXTRA_TEST_FQCN + " is null");
                 }
             } else if (ACTION_LIST_TESTS.equals(action)) {
                 Log.i(
@@ -370,7 +369,7 @@ public class RtsTestActivity extends DialogTestListActivity {
             intent.putExtras(extras);
         }
 
-        intent.putExtra(EXTRA_TEST_NAME, testFqcn);
+        intent.putExtra(EXTRA_TEST_FQCN, testFqcn);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(intent);
