@@ -29,6 +29,7 @@ import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.utils.Assert.assertThrows
+import com.android.bedstead.nene.utils.Poll
 import com.android.compatibility.common.util.ApiTest
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.Test
@@ -65,13 +66,19 @@ class CellularDataUsageTest {
                 MobileNetworks.CELLULAR_DATA_USAGE_DISABLED,
             )
 
-        TestApis.permissions().withPermission(android.Manifest.permission.READ_PHONE_STATE).use {
-            assertThat(
+        Poll.forValue("isDataEnabledForReason DATA_ENABLED_REASON_DEVICE_POLICY") {
+            TestApis.permissions()
+                .withPermission(android.Manifest.permission.READ_PHONE_STATE)
+                .use {
                     telephonyManager.isDataEnabledForReason(
                         TelephonyManager.DATA_ENABLED_REASON_DEVICE_POLICY
                     )
-                )
-                .isFalse()
+                }
+        }
+            .errorOnFail()
+            .toBeEqualTo(false)
+
+        TestApis.permissions().withPermission(android.Manifest.permission.READ_PHONE_STATE).use {
             assertThat(telephonyManager.isDataEnabled()).isFalse()
         }
     }
@@ -94,14 +101,17 @@ class CellularDataUsageTest {
                 MobileNetworks.CELLULAR_DATA_USAGE_USER_CHOICE,
             )
 
-        TestApis.permissions().withPermission(android.Manifest.permission.READ_PHONE_STATE).use {
-            assertThat(
+        Poll.forValue("isDataEnabledForReason DATA_ENABLED_REASON_DEVICE_POLICY") {
+            TestApis.permissions()
+                .withPermission(android.Manifest.permission.READ_PHONE_STATE)
+                .use {
                     telephonyManager.isDataEnabledForReason(
                         TelephonyManager.DATA_ENABLED_REASON_DEVICE_POLICY
                     )
-                )
-                .isTrue()
+                }
         }
+            .errorOnFail()
+            .toBeEqualTo(true)
     }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPolicy"])
