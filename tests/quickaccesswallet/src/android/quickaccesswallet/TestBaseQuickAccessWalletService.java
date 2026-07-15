@@ -38,6 +38,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * Extends {@link QuickAccessWalletService} to allow for a different manifest configuration.
@@ -46,7 +47,11 @@ public class TestBaseQuickAccessWalletService extends QuickAccessWalletService{
     private static final String TAG = "QAWalletServiceBase";
 
     private static GetWalletCardsError sWalletCardsError;
-    private static GetWalletCardsResponse sWalletCardsResponse;
+    // Use a dynamic provider (Supplier) to return a fresh response instance on
+    // each request. This avoids issues in CTS tests where a shared static
+    // response might contain hardware bitmaps that are mutated or recycled,
+    // matching production behavior where the service creates fresh cards.
+    private static Supplier<GetWalletCardsResponse> sWalletCardsResponseProvider;
     private static boolean sWalletDismissed;
     private static List<SelectWalletCardRequest> sSelectWalletCardRequests = new ArrayList<>();
     private static CountDownLatch sRequestCountDownLatch = new CountDownLatch(0);
@@ -55,7 +60,7 @@ public class TestBaseQuickAccessWalletService extends QuickAccessWalletService{
 
     public static void resetStaticFields() {
         sWalletCardsError = null;
-        sWalletCardsResponse = null;
+        sWalletCardsResponseProvider = null;
         sWalletDismissed = false;
         sSelectWalletCardRequests = new ArrayList<>();
         sRequestCountDownLatch = new CountDownLatch(0);
@@ -86,7 +91,8 @@ public class TestBaseQuickAccessWalletService extends QuickAccessWalletService{
             callback.onFailure(error);
             return;
         }
-        GetWalletCardsResponse response = sWalletCardsResponse;
+        GetWalletCardsResponse response =
+                sWalletCardsResponseProvider != null ? sWalletCardsResponseProvider.get() : null;
         if (response == null) {
             Bitmap bitmap = Bitmap.createBitmap(
                     request.getCardWidthPx(), request.getCardHeightPx(), Bitmap.Config.ARGB_8888);
@@ -120,8 +126,26 @@ public class TestBaseQuickAccessWalletService extends QuickAccessWalletService{
         return sWalletDismissed;
     }
 
-    public static void setWalletCardsResponse(GetWalletCardsResponse response) {
-        sWalletCardsResponse = response;
+    /** Sets a response provider that returns a full GetWalletCardsResponse. */
+    public static void setResponseProvider(Supplier<GetWalletCardsResponse> provider) {
+        sWalletCardsResponseProvider = provider;
+    }
+
+    /** Sets a response provider that returns a single card. */
+    public static void setSingleCardProvider(Supplier<WalletCard> cardProvider) {
+        sWalletCardsResponseProvider =
+                () -> {
+                    WalletCard card = cardProvider.get();
+                    List<WalletCard> cards = card == null ? null : Collections.singletonList(card);
+                    return new GetWalletCardsResponse(cards, 0);
+                };
+    }
+
+    /** Sets a response provider with a list of cards and a selected index. */
+    public static void setCardsProvider(
+            Supplier<List<WalletCard>> cardsProvider, int selectedIndex) {
+        sWalletCardsResponseProvider =
+                () -> new GetWalletCardsResponse(cardsProvider.get(), selectedIndex);
     }
 
     public static void setWalletCardsError(GetWalletCardsError error) {

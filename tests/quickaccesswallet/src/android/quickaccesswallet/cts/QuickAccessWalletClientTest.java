@@ -77,7 +77,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -346,10 +345,11 @@ public class QuickAccessWalletClientTest {
 
     @Test
     public void testGetWalletCards_invalidCard_nullId_fails() throws Exception {
-        WalletCard card = new WalletCard.Builder(null, createCardImage(), "Card",
-                createPendingIntent()).build();
-        TestQuickAccessWalletService.setWalletCardsResponse(
-                new GetWalletCardsResponse(Collections.singletonList(card), 0));
+        TestQuickAccessWalletService.setSingleCardProvider(
+                () ->
+                        new WalletCard.Builder(
+                                        null, createCardImage(), "Card", createPendingIntent())
+                                .build());
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
@@ -360,10 +360,10 @@ public class QuickAccessWalletClientTest {
 
     @Test
     public void testGetWalletCards_invalidCard_nullImage_fails() throws Exception {
-        WalletCard card = new WalletCard.Builder("cardId", null, "Card",
-                createPendingIntent()).build();
-        TestQuickAccessWalletService.setWalletCardsResponse(
-                new GetWalletCardsResponse(Collections.singletonList(card), 0));
+        TestQuickAccessWalletService.setSingleCardProvider(
+                () ->
+                        new WalletCard.Builder("cardId", null, "Card", createPendingIntent())
+                                .build());
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
@@ -374,10 +374,11 @@ public class QuickAccessWalletClientTest {
 
     @Test
     public void testGetWalletCards_invalidCard_nullContentDesc_fails() throws Exception {
-        WalletCard card = new WalletCard.Builder("cardId", createCardImage(), null,
-                createPendingIntent()).build();
-        TestQuickAccessWalletService.setWalletCardsResponse(
-                new GetWalletCardsResponse(Collections.singletonList(card), 0));
+        TestQuickAccessWalletService.setSingleCardProvider(
+                () ->
+                        new WalletCard.Builder(
+                                        "cardId", createCardImage(), null, createPendingIntent())
+                                .build());
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
@@ -388,9 +389,8 @@ public class QuickAccessWalletClientTest {
 
     @Test
     public void testGetWalletCards_invalidCard_nullPendingIntent_fails() throws Exception {
-        WalletCard card = new WalletCard.Builder("cardId", createCardImage(), "card", null).build();
-        TestQuickAccessWalletService.setWalletCardsResponse(
-                new GetWalletCardsResponse(Collections.singletonList(card), 0));
+        TestQuickAccessWalletService.setSingleCardProvider(
+                () -> new WalletCard.Builder("cardId", createCardImage(), "card", null).build());
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
@@ -401,11 +401,12 @@ public class QuickAccessWalletClientTest {
 
     @Test
     public void testGetWalletCards_invalidResponse_tooManyCards_fails() throws Exception {
-        WalletCard card = new WalletCard.Builder("cardId", createCardImage(), "card",
-                createPendingIntent()).build();
-        List<WalletCard> walletCards = Arrays.asList(card, card, card, card, card, card, card);
-        TestQuickAccessWalletService.setWalletCardsResponse(
-                new GetWalletCardsResponse(walletCards, 0));
+        TestQuickAccessWalletService.setCardsProvider(
+                () -> {
+                    WalletCard card = createStandardWalletCardBuilder().build();
+                    return Collections.nCopies(7, card);
+                },
+                0);
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
@@ -416,9 +417,7 @@ public class QuickAccessWalletClientTest {
 
     @Test
     public void testGetWalletCards_zeroCards_isAllowed() throws Exception {
-        List<WalletCard> walletCards = Collections.emptyList();
-        TestQuickAccessWalletService.setWalletCardsResponse(
-                new GetWalletCardsResponse(walletCards, 0));
+        TestQuickAccessWalletService.setCardsProvider(Collections::emptyList, 0);
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
@@ -429,7 +428,7 @@ public class QuickAccessWalletClientTest {
 
     @Test
     public void testGetWalletCards_invalidResponse_nullCards_fails() throws Exception {
-        TestQuickAccessWalletService.setWalletCardsResponse(new GetWalletCardsResponse(null, 0));
+        TestQuickAccessWalletService.setCardsProvider(() -> null, 0);
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
@@ -440,11 +439,12 @@ public class QuickAccessWalletClientTest {
 
     @Test
     public void testGetWalletCards_invalidResponse_negativeIndex_fails() throws Exception {
-        WalletCard card = new WalletCard.Builder("cardId", createCardImage(), "card",
-                createPendingIntent()).build();
-        List<WalletCard> walletCards = Arrays.asList(card, card, card);
-        TestQuickAccessWalletService.setWalletCardsResponse(
-                new GetWalletCardsResponse(walletCards, -1));
+        TestQuickAccessWalletService.setCardsProvider(
+                () -> {
+                    WalletCard card = createStandardWalletCardBuilder().build();
+                    return Collections.nCopies(3, card);
+                },
+                -1);
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
@@ -455,11 +455,12 @@ public class QuickAccessWalletClientTest {
 
     @Test
     public void testGetWalletCards_invalidResponse_indexOutOfBounds_fails() throws Exception {
-        WalletCard card = new WalletCard.Builder("cardId", createCardImage(), "card",
-                createPendingIntent()).build();
-        List<WalletCard> walletCards = Arrays.asList(card, card, card);
-        TestQuickAccessWalletService.setWalletCardsResponse(
-                new GetWalletCardsResponse(walletCards, 3));
+        TestQuickAccessWalletService.setCardsProvider(
+                () -> {
+                    WalletCard card = createStandardWalletCardBuilder().build();
+                    return Collections.nCopies(3, card);
+                },
+                3);
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
@@ -474,12 +475,11 @@ public class QuickAccessWalletClientTest {
                 mContext.getPackageManager()
                         .hasSystemFeature(
                                 PackageManager.FEATURE_WALLET_LOCATION_BASED_SUGGESTIONS));
-        WalletCard card =
-                new WalletCard.Builder("cardId", createCardImage(), "Card", createPendingIntent())
-                        .setCardLocations(List.of(new Location("test")))
-                        .build();
-        TestQuickAccessWalletService.setWalletCardsResponse(
-                new GetWalletCardsResponse(Collections.singletonList(card), 0));
+        TestQuickAccessWalletService.setSingleCardProvider(
+                () ->
+                        createStandardWalletCardBuilder()
+                                .setCardLocations(List.of(new Location("test")))
+                                .build());
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
@@ -496,12 +496,11 @@ public class QuickAccessWalletClientTest {
                 mContext.getPackageManager()
                         .hasSystemFeature(
                                 PackageManager.FEATURE_WALLET_LOCATION_BASED_SUGGESTIONS));
-        WalletCard card =
-                new WalletCard.Builder("cardId", createCardImage(), "Card", createPendingIntent())
-                        .setCardLocations(List.of(new Location("test")))
-                        .build();
-        TestQuickAccessWalletService.setWalletCardsResponse(
-                new GetWalletCardsResponse(Collections.singletonList(card), 0));
+        TestQuickAccessWalletService.setSingleCardProvider(
+                () ->
+                        createStandardWalletCardBuilder()
+                                .setCardLocations(List.of(new Location("test")))
+                                .build());
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
@@ -710,6 +709,10 @@ public class QuickAccessWalletClientTest {
         Intent intent = new Intent(mContext, QuickAccessWalletActivity.class);
         return PendingIntent
                 .getActivity(mContext, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private WalletCard.Builder createStandardWalletCardBuilder() {
+        return new WalletCard.Builder("cardId", createCardImage(), "card", createPendingIntent());
     }
 
     private static class TestCallback implements
