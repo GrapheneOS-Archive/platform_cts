@@ -168,7 +168,7 @@ android_library {
     lint: {
         baseline_filename: "lint-baseline.xml",
     },
-    min_sdk_version: "24",
+    min_sdk_version: "36",
 }
 
 java_library {

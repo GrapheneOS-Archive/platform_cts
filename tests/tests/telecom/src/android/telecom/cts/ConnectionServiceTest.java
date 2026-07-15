@@ -39,6 +39,7 @@ import android.telecom.ConnectionService;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
 
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiTest;
@@ -363,6 +364,35 @@ public class ConnectionServiceTest extends BaseTelecomTestWithMockServices {
                     .dropShellPermissionIdentity();
         }
 
+    }
+
+    @ApiTest(apis = {"android.telecom.Connection#getTelemetryId"})
+    public void testExistingConnectionTelemetryId() {
+        if (!mShouldTestTelecom || !android.telecom.flags.Flags.callMetricsApi()) {
+            return;
+        }
+
+        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                .adoptShellPermissionIdentity("android.permission.MODIFY_PHONE_STATE");
+        try {
+            placeAndVerifyCall();
+            verifyConnectionForOutgoingCall().setActive();
+
+            final MockConnection connection = new MockConnection();
+            connection.setActive();
+            connection.setCallDirection(Call.Details.DIRECTION_INCOMING);
+            CtsConnectionService.addExistingConnectionToTelecom(TEST_PHONE_ACCOUNT_HANDLE,
+                    connection);
+            assertNumCalls(mInCallCallbacks.getService(), 2);
+            mInCallCallbacks.lock.drainPermits();
+
+            int telemetryId = connection.getTelemetryId();
+            assertTrue("Telemetry ID should be in range 0-2047: " + telemetryId,
+                    telemetryId >= 0 && telemetryId < 2048);
+        } finally {
+            InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                    .dropShellPermissionIdentity();
+        }
     }
 
     public void testCallFilteringCompletionInfoParcelable() {
