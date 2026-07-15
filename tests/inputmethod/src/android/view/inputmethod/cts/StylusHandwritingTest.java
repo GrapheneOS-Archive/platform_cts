@@ -24,6 +24,7 @@ import static android.view.inputmethod.ConnectionlessHandwritingCallback.CONNECT
 import static android.view.inputmethod.Flags.FLAG_ADAPTIVE_HANDWRITING_BOUNDS;
 import static android.view.inputmethod.Flags.FLAG_CONNECTIONLESS_HANDWRITING;
 import static android.view.inputmethod.Flags.FLAG_HOME_SCREEN_HANDWRITING_DELEGATOR;
+import static android.view.inputmethod.Flags.FLAG_INHERIT_IME_HANDWRITING_SURFACE_BOUNDS_FROM_PARENT_SURFACE;
 import static android.view.inputmethod.Flags.FLAG_INITIATION_WITHOUT_INPUT_CONNECTION;
 import static android.view.inputmethod.InputMethodInfo.ACTION_STYLUS_HANDWRITING_SETTINGS;
 
@@ -84,6 +85,7 @@ import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.cts.util.EndToEndImeTestBase;
+import android.view.inputmethod.cts.util.FixedDeviceOrientationSession;
 import android.view.inputmethod.cts.util.MockTestActivityUtil;
 import android.view.inputmethod.cts.util.NoOpInputConnection;
 import android.view.inputmethod.cts.util.TestActivity;
@@ -3234,6 +3236,138 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                 verifyOnFinishStylusHandwriting(stream, marker);
                 TestUtils.injectStylusUpEvent(pointer);
                 verifyStylusHandwritingWindowIsNotShown(stream, imeSession);
+            }
+        }
+    }
+
+    /**
+     * Verifies that the HandwritingEventReceiverSurface dynamically inherits screen bounds after a
+     * display rotation.
+     */
+    @Test
+    @RequiresFlagsEnabled({
+        FLAG_DEVICE_ASSOCIATIONS,
+        FLAG_INHERIT_IME_HANDWRITING_SURFACE_BOUNDS_FROM_PARENT_SURFACE
+    })
+    public void testHandwriting_validSurfaceBoundsAfterRotation() throws Exception {
+        assumeTrue(
+                mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_SCREEN_PORTRAIT));
+        assumeTrue(
+                mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_SCREEN_LANDSCAPE));
+
+        final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        try (FixedDeviceOrientationSession session =
+                        new FixedDeviceOrientationSession(
+                                FixedDeviceOrientationSession.Orientation.LANDSCAPE);
+                MockImeSession imeSession =
+                        MockImeSession.create(
+                                instrumentation.getContext(),
+                                instrumentation.getUiAutomation(),
+                                new ImeSettings.Builder())) {
+
+            final ImeEventStream stream = imeSession.openEventStream();
+            final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
+
+            // Launch an Activity with a full-screen EditText
+            final AtomicReference<EditText> editTextRef = new AtomicReference<>();
+            new TestActivity.Starter()
+                    .withWindowingMode(WINDOWING_MODE_FULLSCREEN)
+                    .startSync(
+                            activity -> {
+                                final LinearLayout layout = new LinearLayout(activity);
+                                layout.setLayoutParams(
+                                        new ViewGroup.LayoutParams(
+                                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                                ViewGroup.LayoutParams.MATCH_PARENT));
+                                layout.setOrientation(LinearLayout.VERTICAL);
+
+                                final EditText editText = new EditText(activity);
+                                editText.setPrivateImeOptions(marker);
+                                editText.setAutoHandwritingEnabled(true);
+
+                                LinearLayout.LayoutParams params =
+                                        new LinearLayout.LayoutParams(
+                                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                                ViewGroup.LayoutParams.MATCH_PARENT);
+                                layout.addView(editText, params);
+
+                                editTextRef.set(editText);
+                                editText.requestFocus();
+                                return layout;
+                            },
+                            TestActivity.class);
+
+            final EditText editText = editTextRef.get();
+            expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
+
+            final Display display = editText.getDisplay();
+            try (UinputTouchDevice stylus = new UinputStylus(instrumentation, display)) {
+                // 1. Initiate handwriting session in landscape mode
+                final int touchSlop = getTouchSlop();
+                int startX = editText.getWidth() / 2;
+                int startY = editText.getHeight() / 2;
+                int endX = startX + 2 * touchSlop;
+                int endY = startY + 2 * touchSlop;
+
+                UinputTouchDevice.Pointer pointer =
+                        TestUtils.injectStylusDownEvent(stylus, editText, startX, startY);
+                TestUtils.injectStylusMoveEvents(
+                        pointer, editText, startX, startY, endX, endY, NUMBER_OF_INJECTED_EVENTS);
+
+                try {
+                    expectEvent(stream, editorMatcher("onStartStylusHandwriting", marker), TIMEOUT);
+                    verifyStylusHandwritingWindowIsShown(stream, imeSession);
+                } finally {
+                    TestUtils.injectStylusUpEvent(pointer);
+                }
+
+                imeSession.callFinishStylusHandwriting();
+                verifyOnFinishStylusHandwriting(stream, marker);
+
+                // 2. Rotate to portrait mode
+                final int initialRotation = display.getRotation();
+                session.setDeviceOrientation(FixedDeviceOrientationSession.Orientation.PORTRAIT);
+                TestUtils.waitOnMainUntil(
+                        () -> display.getRotation() != initialRotation,
+                        TIMEOUT);
+                instrumentation.waitForIdleSync();
+
+                // 3. Inject stylus events at a spot where coordinates are outside of the screen for
+                // landscape mode but not for portrait mode.
+                //
+                //    0               W           H
+                // 0  ┌───────────────┬───────────┐
+                //    │               │           │
+                //    │               │           │
+                //    │               │           │
+                //    │               │           │  landscape
+                //    │               │           │
+                //    │               │           │
+                // W  ├───────────────┼───────────┘
+                //    │               │
+                //    │               │
+                //    │               │
+                //    │       x       │  portrait
+                // H  └───────────────┘
+                //
+                //   x – the spot where we inject the following events
+                startX = editText.getWidth() / 2;
+                startY = editText.getHeight() - 2 * touchSlop;
+                endX = startX + 2 * touchSlop;
+                endY = startY;
+
+                pointer = TestUtils.injectStylusDownEvent(stylus, editText, startX, startY);
+                TestUtils.injectStylusMoveEvents(
+                        pointer, editText, startX, startY, endX, endY, NUMBER_OF_INJECTED_EVENTS);
+
+                try {
+                    expectEvent(stream, editorMatcher("onStartStylusHandwriting", marker), TIMEOUT);
+                    verifyStylusHandwritingWindowIsShown(stream, imeSession);
+                } finally {
+                    TestUtils.injectStylusUpEvent(pointer);
+                }
             }
         }
     }
