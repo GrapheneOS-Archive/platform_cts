@@ -22,8 +22,6 @@ import android.graphics.Color;
 import android.graphics.RectF;
 import android.graphics.pdf.component.HighlightAnnotation;
 import android.graphics.pdf.component.PdfAnnotationType;
-import android.graphics.pdf.flags.Flags;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
@@ -36,7 +34,6 @@ import org.junit.runner.RunWith;
 import java.util.List;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
 public class HighlightAnnotationTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();

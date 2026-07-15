@@ -2160,7 +2160,6 @@ public class PdfRendererTest {
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testGetPageAnnotationsThrowsIllegalStateException_WhenPageClosed()
             throws IOException {
         PdfRenderer renderer = createRenderer(ONE_STAMP_ANNOTATION, mContext);
@@ -2174,7 +2173,6 @@ public class PdfRendererTest {
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testAddPageAnnotationThrowsIllegalStateException_WhenPageClosed()
             throws IOException {
         PdfRenderer renderer = createRenderer(ONE_STAMP_ANNOTATION, mContext);
@@ -2196,7 +2194,6 @@ public class PdfRendererTest {
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testAddPageAnnotationThrowsNullPointerException_OnAddingNullAnnotation()
             throws IOException {
         PdfRenderer renderer = createRenderer(ONE_STAMP_ANNOTATION, mContext);
@@ -2210,7 +2207,6 @@ public class PdfRendererTest {
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testRemovePageAnnotationThrowsIllegalStateException_WhenPageClosed()
             throws IOException {
         PdfRenderer renderer = createRenderer(ONE_STAMP_ANNOTATION, mContext);
@@ -2225,7 +2221,6 @@ public class PdfRendererTest {
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testRemovePageAnnotationThrowsIllegalArgumentException_OnPassingInvalidId()
             throws IOException {
         PdfRenderer renderer = createRenderer(ONE_STAMP_ANNOTATION, mContext);
@@ -2248,7 +2243,6 @@ public class PdfRendererTest {
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testUpdatePageAnnotationThrowsIllegalStateException_WhenPageClosed()
             throws IOException {
         PdfRenderer renderer = createRenderer(ONE_STAMP_ANNOTATION, mContext);
@@ -2275,7 +2269,6 @@ public class PdfRendererTest {
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testUpdatePageAnnotationThrowsIllegalArgumentException_OnPassingInvalidId()
             throws IOException {
         PdfRenderer renderer = createRenderer(ONE_STAMP_ANNOTATION, mContext);
@@ -2301,7 +2294,6 @@ public class PdfRendererTest {
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testUpdatePageAnnotationThrowsNullPointerException_OnPassingNullAnnotation()
             throws IOException {
         PdfRenderer renderer = createRenderer(ONE_STAMP_ANNOTATION, mContext);
@@ -2322,7 +2314,6 @@ public class PdfRendererTest {
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testUpdatePageAnnotationThrowsIllegalArgumentException_OnPassingDifferentTypeAnnot()
             throws IOException {
         PdfRenderer renderer = createRenderer(ONE_STAMP_ANNOTATION, mContext);
