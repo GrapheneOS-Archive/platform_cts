@@ -15,6 +15,7 @@
 import argparse
 import concurrent.futures
 import copy
+import functools
 import json
 import logging
 import os
@@ -40,6 +41,30 @@ class TestbedSequenceResult(NamedTuple):
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
 )
+
+
+@functools.cache
+def get_runners_dir() -> str:
+  """Returns the absolute path to the directory containing this runner script."""
+  return os.path.dirname(os.path.abspath(__file__))
+
+
+@functools.cache
+def get_project_top() -> str:
+  """Returns the absolute path to the project root directory."""
+  return os.path.dirname(get_runners_dir())
+
+
+@functools.cache
+def get_proto_dir() -> str:
+  """Returns the absolute path to the proto compilation directory."""
+  return os.path.join(get_project_top(), "proto")
+
+
+@functools.cache
+def get_executor_path() -> str:
+  """Returns the absolute path to the sibling executor script."""
+  return os.path.join(get_runners_dir(), "rts_test_executor.py")
 
 
 def _get_test_shortname(name: str) -> str:
@@ -84,17 +109,6 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
       help="Force parallel execution across all matching/detected testbeds.",
   )
   return parser.parse_known_args()
-
-
-def resolve_paths(config_arg: str) -> tuple[str, str]:
-  """Resolves absolute paths for external partner execution."""
-  config_path = os.path.abspath(config_arg)
-  if not os.path.exists(config_path):
-    logging.error("Config file not found: %s", config_path)
-    sys.exit(1)
-
-  project_top = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-  return config_path, project_top
 
 
 def create_temp_configs(
@@ -193,10 +207,10 @@ def create_temp_configs(
 
 
 def build_mobly_command(
-    executor_path: str, config_path: str, remaining_args: list[str]
+    config_path: str, remaining_args: list[str]
 ) -> list[str]:
   """Constructs the complete subprocess launch command."""
-  cmd = [sys.executable, executor_path, "-c", config_path]
+  cmd = [sys.executable, get_executor_path(), "-c", config_path]
   if remaining_args:
     cmd.extend(remaining_args)
   return cmd
@@ -437,20 +451,18 @@ def _prepare_test_config(
 
 
 def _run_single_config(
-    executor_path: str,
     config_path: str,
     tb_name: str,
     run_name: str,
     log_dir: str,
     event_log_path: str,
     remaining_args: list[str],
-    env: dict[str, str],
 ) -> int:
   """Executes a single test run using the specified config and logs stdout/stderr."""
   tb_log_dir = os.path.join(log_dir, tb_name, run_name)
   stdout_log_path = os.path.join(log_dir, f"{tb_name}_{run_name}_stdout.log")
-  cmd = build_mobly_command(executor_path, config_path, remaining_args)
-  sub_env = env.copy()
+  cmd = build_mobly_command(config_path, remaining_args)
+  sub_env = _get_subprocess_env()
   sub_env["MOBLY_LOGPATH"] = tb_log_dir
   sub_env["ARTS_EVENT_LOG"] = event_log_path
 
@@ -466,13 +478,10 @@ def _run_single_config(
 
 
 def _discover_tests_for_testbed(
-    executor_path: str,
     tb_name: str,
     temp_config_path: str,
     remaining_args: list[str],
-    env: dict[str, str],
     log_dir: str,
-    event_log_path: str,
 ) -> list[str] | None:
   """Performs the dynamic discovery phase for a single testbed."""
   logging.debug(
@@ -493,14 +502,12 @@ def _discover_tests_for_testbed(
           discovery_output_path=discovery_output_path,
       )
       code = _run_single_config(
-          executor_path=executor_path,
           config_path=single_config_path,
           tb_name=tb_name,
           run_name="discovery",
           log_dir=log_dir,
-          event_log_path=event_log_path,
+          event_log_path=os.devnull,
           remaining_args=remaining_args,
-          env=env,
       )
       if code != 0:
         logging.error(
@@ -527,14 +534,11 @@ def _discover_tests_for_testbed(
 
 
 def _resolve_testbed_test_targets(
-    executor_path: str,
     tb_name: str,
     temp_config_path: str,
     requested_tests: list[str],
     remaining_args: list[str],
-    env: dict[str, str],
     log_dir: str,
-    event_log_path: str,
 ) -> list[str] | None:
   """Performs dynamic discovery if needed, and maps/filters the target tests."""
   # If we only have FQCNs (no short names, not empty), we can skip discovery.
@@ -545,13 +549,10 @@ def _resolve_testbed_test_targets(
     return list(requested_tests)
 
   discovered_tests = _discover_tests_for_testbed(
-      executor_path=executor_path,
       tb_name=tb_name,
       temp_config_path=temp_config_path,
       remaining_args=remaining_args,
-      env=env,
       log_dir=log_dir,
-      event_log_path=event_log_path,
   )
 
   if discovered_tests is None:
@@ -577,32 +578,25 @@ def _resolve_testbed_test_targets(
 
 
 def run_testbed_sequence(
-    executor_path: str,
     tb_name: str,
     temp_config_path: str,
     requested_tests: list[str],
     remaining_args: list[str],
-    env: dict[str, str],
     log_dir: str,
 ) -> TestbedSequenceResult:
   """Executes a list of tests sequentially in separate subprocesses for a single testbed."""
   event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
 
   final_test_targets = _resolve_testbed_test_targets(
-      executor_path=executor_path,
       tb_name=tb_name,
       temp_config_path=temp_config_path,
       requested_tests=requested_tests,
       remaining_args=remaining_args,
-      env=env,
       log_dir=log_dir,
-      event_log_path=event_log_path,
   )
 
   if final_test_targets is None:
     return TestbedSequenceResult(tb_name, -1, [])
-  if not final_test_targets:
-    return TestbedSequenceResult(tb_name, 0, [])
 
   # Write initial master resolved targets list to event log
   # so dashboard renders properly.
@@ -616,6 +610,9 @@ def run_testbed_sequence(
       f.write(json.dumps(master_event) + "\n")
   except Exception as e:
     logging.warning("Failed to initialize event log for %s: %s", tb_name, e)
+
+  if not final_test_targets:
+    return TestbedSequenceResult(tb_name, 0, [])
 
   # Run configured tests 1-by-1 sequentially (process isolation)
   overall_code = 0
@@ -633,14 +630,12 @@ def run_testbed_sequence(
             output_config_path=single_config_path,
         )
         code = _run_single_config(
-            executor_path=executor_path,
             config_path=single_config_path,
             tb_name=tb_name,
             run_name=short_name,
             log_dir=log_dir,
             event_log_path=event_log_path,
             remaining_args=remaining_args,
-            env=env,
         )
         if code != 0:
           overall_code = code
@@ -658,6 +653,7 @@ def resolve_tests_for_testbeds(
   """Resolves the test list for each testbed, using explicit parameters or configuration file."""
   resolved_mapping = {}
 
+  # If explicit tests are specified, use them for all testbeds.
   if args.tests:
     explicit_tests = [t.strip() for t in args.tests.split(",") if t.strip()]
     for tb_name, _ in temp_configs:
@@ -666,6 +662,7 @@ def resolve_tests_for_testbeds(
     logging.info("Explicit tests from cmd line: %s", resolved_mapping)
     return resolved_mapping
 
+  # Otherwise, use the configuration file to resolve the tests for each testbed.
   for tb_name, temp_config_path in temp_configs:
     tb_tests = []
     try:
@@ -690,22 +687,18 @@ def resolve_tests_for_testbeds(
 
 
 def execute_parallel_pool(
-    executor_path: str,
     temp_configs: list[tuple[str, str]],
     resolved_mapping: dict[str, list[str]],
     remaining_args: list[str],
-    env: dict[str, str],
     log_dir: str,
 ) -> dict[str, int]:
   """Runs multiple testbed subprocesses concurrently with a live dashboard.
 
   Args:
-    executor_path: Path to the executor script (rts_test_executor.py).
     temp_configs: A list of tuples containing (testbed_name, config_file_path).
     resolved_mapping: A dictionary mapping testbed names to their resolved tests
       list.
     remaining_args: Unparsed remaining command-line arguments to forward.
-    env: The environment variables dictionary for the subprocesses.
     log_dir: Log directory where testbed stdout files are written.
 
   Returns:
@@ -725,19 +718,17 @@ def execute_parallel_pool(
 
       if not requested_tests:
         logging.info(
-            "No target tests configured for testbed %s. Discoveer tests from"
+            "No target tests configured for testbed %s. Discover tests from"
             " device.",
             tb_name,
         )
 
       future = executor.submit(
           run_testbed_sequence,
-          executor_path,
           tb_name,
           temp_config_path,
           requested_tests,
           remaining_args,
-          env,
           log_dir,
       )
       futures_mapping[future] = tb_name
@@ -836,13 +827,15 @@ def _get_testbed_rig_mapping(config_content: dict) -> dict[str, str]:
   return tb_rig_names
 
 
-def _setup_environment(project_top: str) -> dict[str, str]:
-  """Configures PYTHONPATH for subprocess execution environment."""
-  runners_dir = os.path.join(project_top, "runners")
-  proto_dir = os.path.join(project_top, "proto")
+def _get_subprocess_env() -> dict[str, str]:
+  """Constructs and returns the environment dictionary for subprocess execution."""
   env = os.environ.copy()
   current_pythonpath = env.get("PYTHONPATH", "")
-  additional_paths = os.pathsep.join([project_top, runners_dir, proto_dir])
+  additional_paths = os.pathsep.join([
+      get_project_top(),
+      get_runners_dir(),
+      get_proto_dir(),
+  ])
   env["PYTHONPATH"] = (
       f"{additional_paths}{os.pathsep}{current_pythonpath}"
       if current_pythonpath
@@ -901,11 +894,19 @@ def main() -> int:
   """CLI bootstrap launcher delegating execution to Universal Host Orchestrator."""
   args, remaining_args = parse_args()
 
-  config_path, project_top = resolve_paths(args.config)
+  # Verify that the executor script exists.
+  if not os.path.exists(get_executor_path()):
+    logging.error("Required executor script not found: %s", get_executor_path())
+    return 1
+
+  config_path = os.path.abspath(args.config)
+  if not os.path.exists(config_path):
+    logging.error("Config file not found: %s", config_path)
+    return 1
 
   # Load master capabilities matrix
   matrix_path = os.path.join(
-      project_top, "config", "rig_capabilities_matrix.yaml"
+      get_project_top(), "config", "rig_capabilities_matrix.yaml"
   )
   capabilities_matrix = {}
   if os.path.exists(matrix_path):
@@ -933,20 +934,6 @@ def main() -> int:
   temp_configs = create_temp_configs(
       config_content, target_testbeds, args, is_parallel
   )
-
-  # Setup execution environment path
-  env = _setup_environment(project_top)
-
-  executor_path = os.path.join(
-      os.path.dirname(os.path.abspath(__file__)), "rts_test_executor.py"
-  )
-  if not os.path.exists(executor_path):
-    logging.error(
-        "Universal executor script missing from repository: %s", executor_path
-    )
-    for _, path in temp_configs:
-      os.remove(path)
-    return 1
 
   # Setup the master output log directory in /tmp. This directory is left intact
   # after execution to allow developers to inspect debug logs and collect run
@@ -976,11 +963,9 @@ def main() -> int:
         logging.info("    - (no tests assigned from config or CLI)")
 
     exit_codes = execute_parallel_pool(
-        executor_path,
         temp_configs,
         resolved_mapping,
         remaining_args,
-        env,
         log_dir,
     )
   finally:
