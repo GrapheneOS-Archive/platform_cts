@@ -19,6 +19,8 @@ package android.view.inputmethod.cts;
 import static android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS;
 import static android.content.Intent.FLAG_RECEIVER_FOREGROUND;
 import static android.content.pm.PackageManager.FEATURE_INPUT_METHODS;
+import static android.view.WindowInsets.Type.ime;
+import static android.view.WindowInsets.Type.navigationBars;
 import static android.view.WindowManager.LayoutParams.TYPE_INPUT_METHOD_DIALOG;
 import static android.view.inputmethod.cts.util.TestUtils.getOnMainSync;
 import static android.view.inputmethod.cts.util.TestUtils.isInputMethodPickerShown;
@@ -33,37 +35,48 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
+import android.animation.ValueAnimator;
 import android.app.Instrumentation;
+import android.app.WindowConfiguration;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Debug;
 import android.os.SystemClock;
 import android.os.UserHandle;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.annotations.SecurityTest;
+import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.WindowManagerStateHelper;
 import android.text.TextUtils;
 import android.util.Log;
+import android.util.Pair;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsAnimation;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.Flags;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.InputMethodSubtype;
+import android.view.inputmethod.cts.util.EndToEndImeTestBase;
 import android.view.inputmethod.cts.util.TestActivity;
+import android.view.inputmethod.cts.util.TestUtils;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.LinearLayout.LayoutParams;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
@@ -72,26 +85,33 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
+import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
+import java.time.temporal.ChronoUnit;
 import org.junit.After;
+import org.junit.AfterClass;
 import org.junit.Before;
+import org.junit.BeforeClass;
+import org.junit.Rule;
 import org.junit.Test;
 
 import java.io.File;
 import java.io.IOException;
 import java.lang.ref.Cleaner;
 import java.lang.reflect.Field;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 @MediumTest
-public final class InputMethodManagerTest {
+public final class InputMethodManagerTest extends EndToEndImeTestBase {
 
     private static final String TAG = "InputMethodManagerTest";
     private static final String MOCK_IME_ID = "com.android.cts.mockime/.MockIme";
@@ -111,6 +131,9 @@ public final class InputMethodManagerTest {
     /** Percentage to scroll by, to reach the top of a scrollable item. */
     private static final float SCROLL_TOP_PERCENT = 100;
 
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private final DeviceFlagsValueProvider mFlagsValueProvider = new DeviceFlagsValueProvider();
 
     private final WindowManagerStateHelper mWmStateHelper = new WindowManagerStateHelper();
@@ -119,6 +142,18 @@ public final class InputMethodManagerTest {
     private Context mContext;
     private InputMethodManager mImManager;
     private boolean mNeedsImeReset = false;
+
+    @BeforeClass
+    public static void setUpClass() {
+        enableVerboseImeTrackerLogging();
+
+        ValueAnimator.setDurationScale(1);
+    }
+
+    @AfterClass
+    public static void tearDownClass() {
+        revertVerboseImeTrackerLogging();
+    }
 
     @Before
     public void setup() {
@@ -437,6 +472,253 @@ public final class InputMethodManagerTest {
         waitForWithGc(() -> receivedSignalCleaned.getCount() == 0);
     }
 
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.inputmethod.InputMethodManager#getImeShowAnimationDurationOverride",
+                "android.view.inputmethod.InputMethodManager#setImeShowAnimationDurationOverride",
+                "android.view.inputmethod.InputMethodManager#getImeHideAnimationDurationOverride",
+                "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverride",
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_CONFIGURABLE_IME_ANIMATION_DURATION)
+    public void testValidImeAnimationDurationOverrides() throws InterruptedException {
+        assumeFalse(
+                "Automotive multi-window runs activities in multi-window mode, while this test"
+                    + " tests a fullscreen behavior.",
+                isAutomotiveMultiWindow());
+
+        withFullscreenEditorActivity(
+                editor -> {
+                    assertAnimationDurationOverrides(editor, null, null);
+
+                    var defaultDurations = getAnimationDurationsMillis(editor, ime());
+                    long defaultShowDuration = defaultDurations.first;
+                    long defaultHideDuration = defaultDurations.second;
+
+                    mImManager.setImeShowAnimationDurationOverride(
+                            editor, ChronoUnit.FOREVER.getDuration());
+                    mImManager.setImeHideAnimationDurationOverride(
+                            editor, ChronoUnit.FOREVER.getDuration());
+                    var maxDurations = getAnimationDurationsMillis(editor, ime());
+                    mImManager.setImeShowAnimationDurationOverride(editor, null);
+                    mImManager.setImeHideAnimationDurationOverride(editor, null);
+                    long maxShowDuration = maxDurations.first;
+                    long maxHideDuration = maxDurations.second;
+
+                    // Choose durations which are no longer than the maximum durations, and try to
+                    // choose durations which differ from each other and from their respective
+                    // default durations. If a maximum duration is no longer than a few
+                    // milliseconds, the last two conditions may not be upheld, but it is not
+                    // generally possible to uphold them in such a case.
+                    long customShowDuration = maxShowDuration * 1 / 5;
+                    if (customShowDuration == defaultShowDuration) {
+                        customShowDuration = maxShowDuration * 2 / 5;
+                    }
+                    long customHideDuration = maxHideDuration * 3 / 5;
+                    if (customHideDuration == defaultHideDuration) {
+                        customHideDuration = maxHideDuration * 4 / 5;
+                    }
+
+                    mImManager.setImeShowAnimationDurationOverride(
+                            editor, Duration.ofMillis(customShowDuration));
+                    assertAnimationDurationOverrides(
+                            editor, Duration.ofMillis(customShowDuration), null);
+                    assertAnimationDurations(
+                            editor, ime(), customShowDuration, defaultHideDuration);
+
+                    mImManager.setImeHideAnimationDurationOverride(
+                            editor, Duration.ofMillis(customHideDuration));
+                    assertAnimationDurationOverrides(
+                            editor,
+                            Duration.ofMillis(customShowDuration),
+                            Duration.ofMillis(customHideDuration));
+                    assertAnimationDurations(editor, ime(), customShowDuration, customHideDuration);
+
+                    mImManager.setImeHideAnimationDurationOverride(editor, null);
+                    assertAnimationDurationOverrides(
+                            editor, Duration.ofMillis(customShowDuration), null);
+                    assertAnimationDurations(
+                            editor, ime(), customShowDuration, defaultHideDuration);
+
+                    mImManager.setImeShowAnimationDurationOverride(editor, null);
+                    assertAnimationDurationOverrides(editor, null, null);
+                    assertAnimationDurations(
+                            editor, ime(), defaultShowDuration, defaultHideDuration);
+                });
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.inputmethod.InputMethodManager#setImeShowAnimationDurationOverride",
+                "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverride",
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_CONFIGURABLE_IME_ANIMATION_DURATION)
+    public void testImeAnimationDurationOverridesDoNotAffectNonImeAnimations()
+            throws InterruptedException {
+        assumeFalse(
+                "Automotive devices may not invoke callbacks for non-IME animations",
+                mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
+
+        withFullscreenEditorActivity(
+                editor -> {
+                    assertAnimationDurationOverrides(editor, null, null);
+
+                    var defaultDurations = getAnimationDurationsMillis(editor, navigationBars());
+                    long defaultShowDuration = defaultDurations.first;
+                    long defaultHideDuration = defaultDurations.second;
+
+                    mImManager.setImeShowAnimationDurationOverride(editor, Duration.ofMillis(1531));
+                    mImManager.setImeHideAnimationDurationOverride(editor, Duration.ofMillis(3459));
+                    assertAnimationDurations(
+                            editor, navigationBars(), defaultShowDuration, defaultHideDuration);
+                });
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.inputmethod.InputMethodManager#getImeShowAnimationDurationOverride",
+                "android.view.inputmethod.InputMethodManager#setImeShowAnimationDurationOverride",
+                "android.view.inputmethod.InputMethodManager#getImeHideAnimationDurationOverride",
+                "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverride",
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_CONFIGURABLE_IME_ANIMATION_DURATION)
+    public void testInvalidImeAnimationDurationOverrides() {
+        assumeFalse(
+                "Automotive multi-window runs activities in multi-window mode, while this test"
+                        + " tests a fullscreen behavior.",
+                isAutomotiveMultiWindow());
+
+        withFullscreenEditorActivity(
+                editor -> {
+                    assertThrows(
+                            IllegalArgumentException.class,
+                            () ->
+                                    mImManager.setImeShowAnimationDurationOverride(
+                                            editor, Duration.ofSeconds(-5)));
+                    assertThrows(
+                            IllegalArgumentException.class,
+                            () ->
+                                    mImManager.setImeHideAnimationDurationOverride(
+                                            editor, Duration.ofSeconds(-12)));
+
+                    assertNull(
+                            "Invalid show duration is not stored",
+                            mImManager.getImeShowAnimationDurationOverride(editor));
+                    assertNull(
+                            "Invalid hide duration is not stored",
+                            mImManager.getImeHideAnimationDurationOverride(editor));
+                });
+    }
+
+    private void withFullscreenEditorActivity(ThrowingConsumer<EditText> function) {
+        var editorRef = new AtomicReference<EditText>();
+        var testActivity =
+                new TestActivity.Starter()
+                        .asNewTask()
+                        .withWindowingMode(WindowConfiguration.WINDOWING_MODE_FULLSCREEN)
+                        .startSync(
+                                activity -> {
+                                    var editor = new EditText(activity);
+                                    editor.requestFocus();
+                                    editorRef.set(editor);
+                                    return editor;
+                                },
+                                TestActivity.class);
+        var editor = editorRef.get();
+
+        // TestActivity.Starter#startSync finishes after onCreate, which in turn is called after the
+        // initial windowing mode has been set.
+        assertFalse(
+                "The activity must not be in multi-window mode",
+                testActivity.isInMultiWindowMode());
+
+        try {
+            function.accept(editor);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+
+        testActivity.finish();
+    }
+
+    private void assertAnimationDurationOverrides(
+            @NonNull View view, @Nullable Duration showDuration, @Nullable Duration hideDuration) {
+        assertEquals(
+                "Show animation duration override should match",
+                showDuration,
+                mImManager.getImeShowAnimationDurationOverride(view));
+        assertEquals(
+                "Hide animation duration override should match",
+                hideDuration,
+                mImManager.getImeHideAnimationDurationOverride(view));
+    }
+
+    private void assertAnimationDurations(
+            @NonNull View view, int types, long showDurationMillis, long hideDurationMillis)
+            throws InterruptedException {
+        var durations = getAnimationDurationsMillis(view, types);
+        assertEquals(
+                "Show animation duration should match",
+                showDurationMillis,
+                durations.first.longValue());
+        assertEquals(
+                "Hide animation duration should match",
+                hideDurationMillis,
+                durations.second.longValue());
+    }
+
+    private Pair<Long, Long> getAnimationDurationsMillis(@NonNull View view, int types)
+            throws InterruptedException {
+        var durationQueue = new ArrayBlockingQueue<Long>(1);
+        var callback =
+                new WindowInsetsAnimation.Callback(
+                        WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP) {
+                    @Override
+                    public void onPrepare(@NonNull WindowInsetsAnimation animation) {
+                        if (animation.getTypeMask() == types) {
+                            durationQueue.add(animation.getDurationMillis());
+                        }
+                    }
+
+                    @Override
+                    @NonNull
+                    public WindowInsets onProgress(
+                            @NonNull WindowInsets insets,
+                            @NonNull List<WindowInsetsAnimation> runningAnimations) {
+                        return insets;
+                    }
+                };
+
+        TestUtils.runOnMainSync(() -> view.setWindowInsetsAnimationCallback(callback));
+
+        boolean initiallyShown =
+                TestUtils.getOnMainSync(() -> view.getRootWindowInsets().isVisible(types));
+        if (initiallyShown) {
+            TestUtils.runOnMainSync(
+                    () -> {
+                        // Hide if initially shown
+                        if (view.getRootWindowInsets().isVisible(types)) {
+                            view.getWindowInsetsController().hide(types);
+                        }
+                    });
+            var ignoredDuration = durationQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+        }
+
+        TestUtils.runOnMainSync(() -> view.getWindowInsetsController().show(types));
+        var showDuration = durationQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+        assertNotNull(showDuration);
+
+        TestUtils.runOnMainSync(() -> view.getWindowInsetsController().hide(types));
+        var hideDuration = durationQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+        assertNotNull(hideDuration);
+
+        TestUtils.runOnMainSync(() -> view.setWindowInsetsAnimationCallback(null));
+
+        return Pair.create(showDuration, hideDuration);
+    }
+
     /**
      * Creates the test activity and waits for it to start, and then shows the IME Switcher menu.
      *
@@ -532,5 +814,10 @@ public final class InputMethodManagerTest {
             runShellCommandOrThrow("ime enable --user " + UserHandle.myUserId() + " " + id);
         }
         mNeedsImeReset = true;
+    }
+
+    @FunctionalInterface
+    public interface ThrowingConsumer<T> {
+        void accept(T t) throws Exception;
     }
 }
