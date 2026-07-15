@@ -1030,11 +1030,19 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         if (connectType == CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC) {
             bundle.putBoolean(CarrierConfigManager.KEY_EMERGENCY_MESSAGING_SUPPORTED_BOOL, true);
 
-            PersistableBundle plmnSpecificConfig = new PersistableBundle();
-            plmnSpecificConfig.putIntArray(
-                    CarrierConfigManager.KEY_SATELLITE_TECHNOLOGY_INT_ARRAY, supportedSatTechs);
             PersistableBundle satelliteConfigPerPlmnBundle = new PersistableBundle();
-            satelliteConfigPerPlmnBundle.putPersistableBundle(satellitePlmn, plmnSpecificConfig);
+            PersistableBundle homePlmnSpecificConfig = new PersistableBundle();
+            homePlmnSpecificConfig.putIntArray(
+                    CarrierConfigManager.KEY_SATELLITE_TECHNOLOGY_INT_ARRAY, supportedSatTechs);
+            satelliteConfigPerPlmnBundle.putPersistableBundle(satellitePlmn, homePlmnSpecificConfig);
+
+            List<String> testAllowedPlmns = Arrays.asList("40445", "40446", "40447");
+            for (String testPlmn : testAllowedPlmns) {
+                PersistableBundle testPlmnSpecificConfig = new PersistableBundle();
+                testPlmnSpecificConfig.putIntArray(
+                        CarrierConfigManager.KEY_SATELLITE_TECHNOLOGY_INT_ARRAY, supportedSatTechs);
+                satelliteConfigPerPlmnBundle.putPersistableBundle(testPlmn, testPlmnSpecificConfig);
+            }
             bundle.putPersistableBundle(
                     CarrierConfigManager.KEY_SATELLITE_CONFIGS_PER_PLMN_BUNDLE,
                     satelliteConfigPerPlmnBundle);
