@@ -726,26 +726,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionRegistrationTest#unregisterAndReregister_duringExecution_doesNotBlockOrInterrupt"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSearchSpecTest#parcelAndUnparcel_allFieldsSet"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionServiceTest#callAppFunctionService_doesNotHaveAccessToCallingPackage"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#createSession_inDifferentUserWithInteractionPermission_succeed"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#createSession_inDifferentUserWithoutInteractionPermission_fail"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#createSession_manualClose_shouldCallSessionClosed"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#createSession_timeout_sessionClosed"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_cancellationSignal_cancellationTimedOut_unbind"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_cancellationSignal_cancelled_unbind"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_disabledByDefault_fail"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_disabledInRuntime_fail"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_emptyPackage"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_largeBytes_success"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_onRemoteProcessKilled"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_otherNonExistingTargetPackage_withPermission"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_otherNonExistingTargetPackage_withoutPermission"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_sessionClosedBeforeExecution_fail"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_sessionClosed_resultStillReturned"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_success_async"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_withAttribution_attributionNotPropagated"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeAppFunction_withPermissionAndAccess_getUris"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeSelfAppFunctionWithPermission_processStateIsBfgs"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#executeSelfAppFunctionWithoutPermission_processStateIsNotBfgs"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionStateTest#constructor_andGetters_disabled"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionStateTest#constructor_andGetters_enabled"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionStateTest#equals_andHashCode"/>
