@@ -28,7 +28,6 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 
 import com.android.cts.audiorts.proto.RtsTestEntry;
-import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.rts.RtsTestActivity;
 import com.android.cts.verifier.audio.rts.RtsTestRegistry;
@@ -37,6 +36,8 @@ import com.android.cts.verifier.audio.rts.base.RigCapability;
 import com.android.cts.verifier.audio.rts.base.RtsBaseTest;
 import com.android.cts.verifier.audio.rts.base.RtsHostConnection;
 import com.android.cts.verifier.audio.rts.utils.RtsTestUtils;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -116,11 +117,11 @@ public class RtsExecutionService extends Service {
                                         testClass.getConstructor(Context.class);
 
                                 RtsBaseTest.TestListener listener =
-                                        (result, message) -> {
+                                        (status, message) -> {
                                             Log.i(
                                                     TAG,
-                                                    "Test execution finished cleanly. Result: "
-                                                            + result
+                                                    "Test execution finished cleanly. Status: "
+                                                            + status
                                                             + " | "
                                                             + message);
                                             Intent broadcastIntent =
@@ -131,8 +132,8 @@ public class RtsExecutionService extends Service {
                                             broadcastIntent.putExtra(
                                                     RtsTestActivity.EXTRA_TEST_NAME, testFqcn);
                                             broadcastIntent.putExtra(
-                                                    RtsTestActivity.EXTRA_TEST_RESULT,
-                                                    result.getNumber());
+                                                    RtsTestActivity.EXTRA_TEST_STATUS,
+                                                    status.getNumber());
                                             broadcastIntent.putExtra(
                                                     RtsTestActivity.EXTRA_TEST_MESSAGE, message);
                                             sendBroadcast(broadcastIntent);
@@ -295,7 +296,7 @@ public class RtsExecutionService extends Service {
         broadcastIntent.setPackage(getPackageName());
         broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_NAME, testFqcn);
         broadcastIntent.putExtra(
-                RtsTestActivity.EXTRA_TEST_RESULT, RtsTestResult.TEST_RESULT_FAILED_VALUE);
+                RtsTestActivity.EXTRA_TEST_STATUS, TestStatus.TEST_STATUS_FAILED.getNumber());
         broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_MESSAGE, message);
         sendBroadcast(broadcastIntent);
         stopSelf(startId);

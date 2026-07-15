@@ -26,8 +26,21 @@ import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.TestListActivity;
-import com.android.cts.verifier.TestListAdapter;
+import com.android.cts.verifier.audio.reportlog.AudioArtifactReporter;
+import com.android.cts.verifier.audio.reportlog.AudioMetricsRepository;
+import com.android.cts.verifier.audio.reportlog.AudioTestInfoManager;
+import com.android.cts.verifier.audio.reportlog.AudioTestInfoReporter;
+import com.android.cts.verifier.audio.rts.RtsTestActivity;
 
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.AudioTestHarness;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -39,10 +52,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 // TODO(fredjksung): Remove AudioRTS annotation for base class once actual tests are implemented.
 @AudioRTS(enabled = false)
-public abstract class RtsBaseTest {
+public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifactReporter {
     private static final String TAG = "RtsBaseTest";
 
     private final AtomicBoolean mIsFinished = new AtomicBoolean(false);
+    private final CountDownLatch mLifecycleLatch = new CountDownLatch(1);
     private RtsHostConnection mHostConnection;
     private Thread mTestThread;
     private final Handler mMainHandler;
@@ -52,13 +66,10 @@ public abstract class RtsBaseTest {
     protected TestListener mTestListener;
     protected Bundle mConfig;
     protected CtsVerifierReportLog mReportLog;
-
-    private final CountDownLatch mLifecycleLatch = new CountDownLatch(1);
-    private RtsTestResult mFinalResult = RtsTestResult.TEST_RESULT_UNKNOWN;
-    private String mFinalMessage = "";
+    private AudioTestInfoManager mTestInfoManager;
 
     public interface TestListener {
-        void onTestFinished(RtsTestResult result, String message);
+        void onTestFinished(TestStatus status, String message);
     }
 
     public void onServiceConnected() {
@@ -66,35 +77,28 @@ public abstract class RtsBaseTest {
                 TAG,
                 "onServiceConnected: Host connection ready, spawning background execution thread.");
 
-        createReportLog(getReportSectionName());
-
         mTestThread =
                 new Thread(
                         () -> {
                             try {
                                 if (mHostConnection != null) {
-                                    mHostConnection.startTest(getTestId());
+                                    mHostConnection.startTest(getTestName());
                                 } else {
-                                    mFinalResult = RtsTestResult.TEST_RESULT_FAILED;
-                                    mFinalMessage = "Host connection not available";
-                                    mLifecycleLatch.countDown();
+                                    markAsFailed("Host connection not available");
                                 }
                             } catch (Exception e) {
                                 Log.e(TAG, "Failed to submit remote host handshake: ", e);
-                                mFinalResult = RtsTestResult.TEST_RESULT_FAILED;
-                                mFinalMessage =
-                                        "Host bridge connection handshake failed during setup";
-                                mLifecycleLatch.countDown();
+                                markAsFailed(
+                                        "Host bridge connection handshake failed during setup");
                             }
 
-                            if (mFinalResult != RtsTestResult.TEST_RESULT_FAILED) {
+                            if (getTestInfo().getTestStatus() != TestStatus.TEST_STATUS_FAILED) {
                                 try {
+                                    clearArtifacts(getTestInfo());
                                     runTestLogic();
                                 } catch (Exception e) {
                                     Log.e(TAG, "Unhandled exception inside runTestLogic: ", e);
-                                    finishTest(
-                                            RtsTestResult.TEST_RESULT_FAILED,
-                                            "Runtime Exception inside logic: " + e.toString());
+                                    markAsFailed("Runtime Exception inside logic: " + e.toString());
                                 }
                             }
 
@@ -116,17 +120,15 @@ public abstract class RtsBaseTest {
                                             TAG,
                                             "RtsBaseTest Loop: Test execution timed out! Forcing"
                                                     + " failure result.");
-                                    mFinalResult = RtsTestResult.TEST_RESULT_FAILED;
-                                    mFinalMessage =
+                                    markAsFailed(
                                             "Framework execution timeout after "
                                                     + timeoutSec
-                                                    + " seconds.";
+                                                    + " seconds.");
                                 }
                             } catch (InterruptedException e) {
                                 Log.w(TAG, "Framework lifecycle thread interrupted.");
                                 Thread.currentThread().interrupt();
-                                mFinalResult = RtsTestResult.TEST_RESULT_FAILED;
-                                mFinalMessage = "Framework lifecycle thread execution interrupted.";
+                                markAsFailed("Framework lifecycle thread execution interrupted.");
                             }
 
                             // Centralized, safe framework thread consolidation!
@@ -134,12 +136,20 @@ public abstract class RtsBaseTest {
                                     TAG,
                                     "RtsBaseTest Loop: Thread context ready, processing final"
                                             + " consolidations...");
-                            reportTestMetrics();
+
+                            AudioMetricsRecord finalRecord = compileMetricsRecord();
+                            reportTestMetrics(finalRecord);
                             onTestCleanup();
+
+                            // Wrap the record inside the gRPC message wrapper
+                            RtsTestResult testResult =
+                                    RtsTestResult.newBuilder()
+                                            .setAudioMetricsRecord(finalRecord)
+                                            .build();
 
                             try {
                                 if (mHostConnection != null && mHostConnection.isBound()) {
-                                    mHostConnection.reportTestResult(getTestId(), mFinalResult);
+                                    mHostConnection.reportTestResult(testResult);
                                 }
                             } catch (Exception e) {
                                 Log.e(
@@ -154,11 +164,12 @@ public abstract class RtsBaseTest {
                                     () -> {
                                         if (mTestListener != null) {
                                             mTestListener.onTestFinished(
-                                                    mFinalResult, mFinalMessage);
+                                                    finalRecord.getTestInfo().getTestStatus(),
+                                                    finalRecord.getTestInfo().getTestDetail());
                                         }
                                     });
                         },
-                        "RtsTestThread_" + getTestId());
+                        "RtsTestThread_" + getTestName());
         mTestThread.start();
     }
 
@@ -168,7 +179,7 @@ public abstract class RtsBaseTest {
             Log.i(TAG, "Interrupting running test worker thread due to link connection failure.");
             mTestThread.interrupt();
         }
-        finishTest(RtsTestResult.TEST_RESULT_FAILED, "Remote host connection dropped unexpectedly");
+        markAsFailed("Remote host connection dropped unexpectedly");
     }
 
     public RtsBaseTest(Context context) {
@@ -188,10 +199,40 @@ public abstract class RtsBaseTest {
                                 RtsBaseTest.this.onServiceDisconnected();
                             }
                         });
+        mReportLog =
+                new CtsVerifierReportLog(
+                        PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME,
+                        AudioMetricsRepository.ROOT_METRICS_FIELD_NAME);
     }
 
     protected Context getContext() {
         return mContext;
+    }
+
+    @Override
+    public Context getReporterContext() {
+        return getContext();
+    }
+
+    protected void writeArtifact(String fileName, byte[] content) {
+        File dir = getArtifactDir(getTestInfo());
+        if (!dir.exists()) {
+            if (!dir.mkdirs()) {
+                Log.e(TAG, "Failed to create directory: " + dir.getAbsolutePath());
+                return;
+            }
+        }
+        File file = new File(dir, fileName);
+        try (FileOutputStream fos = new FileOutputStream(file)) {
+            fos.write(content);
+            Log.i(TAG, "Saved artifact: " + file.getAbsolutePath());
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to write artifact: " + fileName, e);
+        }
+    }
+
+    protected void writeArtifact(String fileName, String content) {
+        writeArtifact(fileName, content.getBytes());
     }
 
     public void setTestConfig(Bundle config) {
@@ -218,17 +259,60 @@ public abstract class RtsBaseTest {
         mTestListener = listener;
     }
 
-    protected abstract String getTestId();
+    private static AudioTestHarness mapRigNameToHarness(String rigName) {
+        if (rigName == null || rigName.isEmpty()) {
+            return AudioTestHarness.UNSPECIFIED;
+        }
 
-    protected abstract String getReportSectionName();
+        String upperRigName = rigName.toUpperCase(Locale.ROOT);
+        for (AudioTestHarness harness : AudioTestHarness.values()) {
+            if (harness.name().equals(upperRigName)) {
+                return harness;
+            }
+        }
 
-    protected abstract void reportTestMetrics();
+        throw new IllegalArgumentException("Unknown rigName: " + rigName
+                + ". Must match one of AudioTestHarness enum values.");
+    }
 
     /** Triggers host connection binding. */
     public void runTest() {
         mIsFinished.set(false);
-        mFinalResult = RtsTestResult.TEST_RESULT_UNKNOWN;
-        mFinalMessage = "";
+
+        String rigName = getConfigString(RtsTestActivity.EXTRA_RIG_NAME, "");
+        AudioTestHarness harness = AudioTestHarness.UNSPECIFIED;
+        String setupError = null;
+
+        try {
+            harness = mapRigNameToHarness(rigName);
+        } catch (IllegalArgumentException e) {
+            setupError = "Invalid rig configuration: " + e.getMessage();
+        }
+
+        mTestInfoManager =
+                new AudioTestInfoManager(
+                        getTestName(),
+                        TestListActivity.getDisplayMode(),
+                        harness);
+
+        mTestInfoManager.addListener(
+                new AudioTestInfoManager.TestInfoListener() {
+                    @Override
+                    public void onTestInfoChanged(AudioTestInfo newInfo) {
+                        TestStatus status = newInfo.getTestStatus();
+                        if (status != TestStatus.TEST_STATUS_UNSPECIFIED) {
+                            finishTest();
+                            // Remove the listener to avoid triggering finishTest() multiple
+                            // times.
+                            mTestInfoManager.removeListener(this);
+                        }
+                    }
+                });
+
+        if (setupError != null) {
+            markAsFailed(setupError);
+        }
+
         String host = getConfigString("host", "localhost");
         int port = getConfigInt("port", 8080);
         mHostConnection.bind(host, port);
@@ -243,23 +327,24 @@ public abstract class RtsBaseTest {
     /** Teardown hook allowing concrete tests to safely release local resources before reporting. */
     protected void onTestCleanup() {}
 
-    protected void createReportLog(String sectionName) {
-        String reportSectionName =
-                TestListAdapter.setTestNameSuffix(TestListActivity.getDisplayMode(), sectionName);
-        mReportLog =
-                new CtsVerifierReportLog(
-                        PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME, reportSectionName);
-    }
-
-    protected void finishTest(RtsTestResult result, String message) {
+    private void finishTest() {
         if (!mIsFinished.compareAndSet(false, true)) {
             return;
         }
-        Log.i(TAG, "finishTest caught - result: " + result + " | description: " + message);
-        mFinalResult = result;
-        mFinalMessage = message;
+        Log.i(TAG, "finishTest caught - status: " + getTestInfo().getTestStatus()
+                + " | description: " + getTestInfo().getTestDetail());
 
         // Trigger latch reduction to immediately awaken the background executor thread
         mLifecycleLatch.countDown();
+    }
+
+    @Override
+    public AudioTestInfoManager getTestInfoManager() {
+        return mTestInfoManager;
+    }
+
+    @Override
+    public CtsVerifierReportLog getReportLog() {
+        return mReportLog;
     }
 }

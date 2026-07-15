@@ -85,8 +85,8 @@ public interface AudioTestInfoReporter {
         return recordCase.name().toLowerCase(Locale.ROOT);
     }
 
-    /** Universal contract to compile, verify, and submit metrics to disk. */
-    default void reportTestMetrics() {
+    /** Compiles the finalized structured metrics record protobuf. */
+    default AudioMetricsRecord compileMetricsRecord() {
         AudioMetricsRecord.Builder recordBuilder =
                 AudioMetricsRecord.newBuilder().setTestInfo(getTestInfo());
 
@@ -106,10 +106,17 @@ public interface AudioTestInfoReporter {
 
             recordPerformanceClassTestResults();
         }
+        return recordBuilder.build();
+    }
 
-        // 2. Always compile and submit the metrics repository (preserving PASSED, FAILED, NOT_RUN,
-        // and SKIPPED)
-        AudioMetricsRepository.submit(getReportLog(), recordBuilder.build());
+    /** Universal contract to compile, verify, and submit metrics to disk. */
+    default void reportTestMetrics() {
+        reportTestMetrics(compileMetricsRecord());
+    }
+
+    /** Submits a pre-compiled metrics record directly to disk without rebuilding. */
+    default void reportTestMetrics(AudioMetricsRecord record) {
+        AudioMetricsRepository.submit(getReportLog(), record);
     }
 
     default AudioTestInfo getTestInfo() {
