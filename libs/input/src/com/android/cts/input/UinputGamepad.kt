@@ -75,6 +75,9 @@ private fun createGamepadRegisterCommand(): UinputRegisterCommand {
 
 /**
  * A gamepad that currently only sends a single button.
+ *
+ * **Note:** Direct instantiation is discouraged. Use [UinputDeviceRule.createGamepad]
+ * to guarantee safe lifecycle teardown (b/532885513).
  */
 class UinputGamepad(instrumentation: Instrumentation) : UinputDevice(
     instrumentation,

@@ -92,6 +92,9 @@ private fun createTouchPadRegisterCommand(name: String): UinputRegisterCommand {
 /**
  * A touch pad that has the a fixed resolution (see AbsInfo for ABS_MT_POSITION_X / Y). Gets
  * associated with the specific display.
+ *
+ * **Note:** Direct instantiation is discouraged. Use [UinputDeviceRule.createTouchPad]
+ * to guarantee safe lifecycle teardown (b/532885513).
  */
 class UinputTouchPad(
     instrumentation: Instrumentation,

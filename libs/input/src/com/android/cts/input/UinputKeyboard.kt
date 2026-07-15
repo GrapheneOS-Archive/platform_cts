@@ -47,6 +47,9 @@ private fun createKeyboardRegisterCommand(
 
 /**
  * A Keyboard that only has a few common keys (lots of keys are missing, for simplicity).
+ *
+ * **Note:** Direct instantiation is discouraged. Use [UinputDeviceRule.createKeyboard]
+ * to guarantee safe lifecycle teardown (b/532885513).
  */
 class UinputKeyboard(
     instrumentation: Instrumentation,
