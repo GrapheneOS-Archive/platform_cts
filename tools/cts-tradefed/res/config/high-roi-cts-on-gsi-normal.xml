@@ -547,7 +547,6 @@
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#bluetoothQualityReportReadyCallbacks"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#discoverableTimeout"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#setPreferredAudioProfiles_getPreferredAudioProfiles"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothBasicGattTest#requestSubrateMode_verifyPermissionsAndParameters"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothCddTest#C_3_BleRequirements"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothConfigTest#profileEnabledValue"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothDeviceTest#disconnect_acl_with_transport"/>
@@ -2034,8 +2033,6 @@
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestMethods"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestParceling"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestParcelingWithOptions"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionResponseTest#testProtectionResponseMethods"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionResponseTest#testProtectionResponseParceling"/>
     <!-- CtsOnDevicePersonalizationE2ETests -->
     <option name="compatibility:include-filter" value="CtsOnDevicePersonalizationE2ETests com.android.ondevicepersonalization.cts.e2e.CtsOdpManagerTests#testExecuteInIsolatedServiceReturnsErrorIfServiceReturnsError"/>
     <!-- CtsOpenGLTestCases -->
@@ -2983,9 +2980,6 @@
     <option name="compatibility:include-filter" value="CtsTextClassifierCrashTestCases android.view.textclassifier.cts.TextClassifierServiceCrashTest#testTextClassifierServiceCrash_bypassesStabilityBackoff_nonPcc"/>
     <option name="compatibility:include-filter" value="CtsTextClassifierCrashTestCases android.view.textclassifier.cts.TextClassifierServiceCrashTest#testTextClassifierServiceCrash_bypassesStabilityBackoff_pcc_flagDisabled"/>
     <!-- CtsTextClassifierTestCases -->
-    <option name="compatibility:include-filter" value="CtsTextClassifierTestCases android.view.textclassifier.cts.TextClassifierServiceCrashTest#testTextClassifierServiceCrash_bypassesStabilityBackoff_nonPcc"/>
-    <option name="compatibility:include-filter" value="CtsTextClassifierTestCases android.view.textclassifier.cts.TextClassifierServiceCrashTest#testTextClassifierServiceCrash_bypassesStabilityBackoff_pcc_flagDisabled"/>
-    <option name="compatibility:include-filter" value="CtsTextClassifierTestCases android.view.textclassifier.cts.TextClassifierServiceCrashTest#testTextClassifierServiceCrash_triggersStabilityBackoff_pcc"/>
     <option name="compatibility:include-filter" value="CtsTextClassifierTestCases android.view.textclassifier.cts.TextViewIntegrationTest#smartSelection_toolbarContainerNoContentDescription"/>
     <!-- CtsTextTestCases -->
     <option name="compatibility:include-filter" value="CtsTextTestCases android.text.cts.BoringLayoutUseBoundsTest#testBreakOvershoot_bounds_inside"/>
