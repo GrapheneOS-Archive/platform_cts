@@ -76,6 +76,10 @@ class InterfaceChecker {
         HIDDEN_INTERFACE_METHOD_ALLOW_LIST.add("public abstract android.view.InsetsState android.view.WindowInsetsController.getState()");
         HIDDEN_INTERFACE_METHOD_ALLOW_LIST.add("public abstract int android.view.WindowInsetsController.getRequestedVisibleTypes()");
         HIDDEN_INTERFACE_METHOD_ALLOW_LIST.add("public abstract void android.view.WindowInsetsController.setAnimationsDisabled(boolean)");
+        HIDDEN_INTERFACE_METHOD_ALLOW_LIST.add("public abstract long android.view.WindowInsetsController.getImeHideAnimationDurationOverride()");
+        HIDDEN_INTERFACE_METHOD_ALLOW_LIST.add("public abstract long android.view.WindowInsetsController.getImeShowAnimationDurationOverride()");
+        HIDDEN_INTERFACE_METHOD_ALLOW_LIST.add("public abstract void android.view.WindowInsetsController.setImeHideAnimationDurationOverride(long)");
+        HIDDEN_INTERFACE_METHOD_ALLOW_LIST.add("public abstract void android.view.WindowInsetsController.setImeShowAnimationDurationOverride(long)");
         HIDDEN_INTERFACE_METHOD_ALLOW_LIST.add("public abstract void android.view.inputmethod.InputMethod.hideSoftInputWithToken(int,android.os.ResultReceiver,android.os.IBinder)");
         HIDDEN_INTERFACE_METHOD_ALLOW_LIST.add("public abstract boolean android.view.WindowInsetsAnimationController.hasZeroInsetsIme()");
         HIDDEN_INTERFACE_METHOD_ALLOW_LIST.add("public abstract long android.view.WindowInsetsAnimationController.getDurationMs()");

@@ -204,13 +204,20 @@ class ThirtySixtyFpsPreviewFoVMatchTest(its_base_test.ItsBaseTest):
       logging.debug('fps60 aspect ratio: %f', fps60_aspect_ratio)
 
       # Identifying failure
-      fail_msg = []
-      if not math.isclose(fps30_aspect_ratio, fps60_aspect_ratio,
-                          abs_tol=_ASPECT_RATIO_ATOL):
-        fail_msg.append('Circle aspect_ratio changed too much: '
-                        f'fps30 ratio: {fps30_aspect_ratio}, '
-                        f'fps60 ratio: {fps60_aspect_ratio}, '
-                        f'RTOL <= {_ASPECT_RATIO_ATOL}. ')
+      errors = []
+      marginal_pass = []
+
+      status_aspect, msg_aspect = its_session_utils.check_close_threshold_with_marginal_pass(
+          value=fps60_aspect_ratio,
+          threshold=fps30_aspect_ratio,
+          abs_tol=_ASPECT_RATIO_ATOL,
+          marginal_factor=its_session_utils.MARGINAL_PASS_THRESHOLD,
+          context='Circle aspect_ratio'
+      )
+      if status_aspect == its_session_utils.TestPassingStatus.FAIL:
+        errors.append(msg_aspect)
+      elif status_aspect == its_session_utils.TestPassingStatus.MARGINAL:
+        marginal_pass.append(msg_aspect)
 
       # Distance between centers, x_offset and y_offset are relative to the
       # radius of the circle, so they're normalized. Not pixel values.
@@ -226,23 +233,42 @@ class ThirtySixtyFpsPreviewFoVMatchTest(its_base_test.ItsBaseTest):
       img_np_array = fps30_frame.shape
       center_offset_threshold = (
           _calculate_center_offset_threshold(img_np_array))
-      if center_offset > center_offset_threshold:
-        fail_msg.append('Circle moved too much: fps30 center: '
-                        f'{fps30_center}, '
-                        f'fps60 center: {fps60_center}, '
-                        f'expected distance < {center_offset_threshold}, '
-                        f'actual_distance: {center_offset}. ')
 
-        raise AssertionError(fail_msg)
+      marginal_center_offset_threshold = center_offset_threshold * (
+          1 - its_session_utils.MARGINAL_PASS_THRESHOLD)
+
+      if center_offset > center_offset_threshold:
+        errors.append('Circle moved too much: fps30 center: '
+                      f'{fps30_center}, fps60 center: {fps60_center}, '
+                      f'expected distance <= {center_offset_threshold:.4f}, '
+                      f'actual_distance: {center_offset:.4f}.')
+      elif center_offset >= marginal_center_offset_threshold:
+        marginal_pass.append(f'Circle moved is MARGINAL: {center_offset:.4f} '
+                             f'(Limit: {center_offset_threshold:.4f}, '
+                             f'Marginal Limit: {marginal_center_offset_threshold:.4f})')
+
       fps30_radius = fps30_circle[_RADIUS]
       fps60_radius = fps60_circle[_RADIUS]
-      if not math.isclose(
-          fps30_radius, fps60_radius, rel_tol=_RADIUS_RTOL):
-        fail_msg.append('Too much FoV change: '
-                        f'fps30 radius: {fps30_radius}, '
-                        f'fps60 radius: {fps60_radius}, '
-                        f'RTOL: {_RADIUS_RTOL}. ')
-        raise AssertionError(fail_msg)
+
+      status_radius, msg_radius = its_session_utils.check_close_threshold_with_marginal_pass(
+          value=fps60_radius,
+          threshold=fps30_radius,
+          abs_tol=_RADIUS_RTOL * max(fps30_radius, fps60_radius),
+          marginal_factor=its_session_utils.MARGINAL_PASS_THRESHOLD,
+          context='Circle radius'
+      )
+      if status_radius == its_session_utils.TestPassingStatus.FAIL:
+        errors.append(msg_radius)
+      elif status_radius == its_session_utils.TestPassingStatus.MARGINAL:
+        marginal_pass.append(msg_radius)
+
+      if marginal_pass:
+        logging.warning(its_session_utils.MARGINAL_PASSING_MESSAGE)
+        for msg in marginal_pass:
+          logging.warning(msg)
+
+      if errors:
+        raise AssertionError('\n'.join(errors))
 
 if __name__ == '__main__':
   test_runner.main()

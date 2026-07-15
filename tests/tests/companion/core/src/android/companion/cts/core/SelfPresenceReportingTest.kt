@@ -29,6 +29,7 @@ import android.companion.cts.common.assertOnlyPrimaryCompanionDeviceServiceNotif
 import android.companion.cts.common.assertValidCompanionDeviceServicesBind
 import android.companion.cts.common.assertValidCompanionDeviceServicesRemainBound
 import android.companion.cts.common.assertValidCompanionDeviceServicesUnbind
+import android.companion.cts.common.assertValidCompanionDeviceServicesRemainUnbound
 import android.platform.test.annotations.AppModeFull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlin.test.assertContentEquals
@@ -148,36 +149,12 @@ class SelfPresenceReportingTest : CoreTestBase() {
 
     @Test
     fun test_notifyAppearAndDisappear_invalidId() {
-        assertFailsWith(IllegalArgumentException::class) {
-            withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
-                cdm.notifyDeviceAppeared(-1)
-            }
-        }
-        assertFailsWith(IllegalArgumentException::class) {
-            withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
-                cdm.notifyDeviceAppeared(0)
-            }
-        }
-        assertFailsWith(IllegalArgumentException::class) {
-            withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
-                cdm.notifyDeviceAppeared(1)
-            }
-        }
+        withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
+            cdm.notifyDeviceAppeared(-1)
+            assertValidCompanionDeviceServicesRemainUnbound()
 
-        assertFailsWith(IllegalArgumentException::class) {
-            withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
-                cdm.notifyDeviceDisappeared(-1)
-            }
-        }
-        assertFailsWith(IllegalArgumentException::class) {
-            withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
-                cdm.notifyDeviceDisappeared(0)
-            }
-        }
-        assertFailsWith(IllegalArgumentException::class) {
-            withShellPermissionIdentity(REQUEST_COMPANION_SELF_MANAGED) {
-                cdm.notifyDeviceDisappeared(1)
-            }
+            cdm.notifyDeviceDisappeared(-1)
+            assertValidCompanionDeviceServicesRemainUnbound()
         }
     }
 

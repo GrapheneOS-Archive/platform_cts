@@ -16,8 +16,6 @@
 
 package android.os.cts;
 
-import static android.os.Flags.batterySaverSupportedCheckApi;
-
 import static com.android.compatibility.common.util.TestUtils.waitUntil;
 
 import static org.junit.Assert.assertEquals;
@@ -139,7 +137,7 @@ public class PowerManagerTest {
     @Test
     public void testPowerManager_getPowerSaveMode() {
         PowerManager manager = BatteryUtils.getPowerManager();
-        if (batterySaverSupportedCheckApi() && !manager.isBatterySaverSupported()) {
+        if (!manager.isBatterySaverSupported()) {
             return;
         }
 
@@ -163,7 +161,7 @@ public class PowerManagerTest {
     @Test
     public void testPowerManager_setDynamicPowerSavings() {
         PowerManager manager = BatteryUtils.getPowerManager();
-        if (batterySaverSupportedCheckApi() && !manager.isBatterySaverSupported()) {
+        if (!manager.isBatterySaverSupported()) {
             return;
         }
 
@@ -187,7 +185,7 @@ public class PowerManagerTest {
     @Test
     public void testPowerManager_batteryDischargePrediction() throws Exception {
         final PowerManager manager = BatteryUtils.getPowerManager();
-        if (batterySaverSupportedCheckApi() && !manager.isBatterySaverSupported()) {
+        if (!manager.isBatterySaverSupported()) {
             return;
         }
 

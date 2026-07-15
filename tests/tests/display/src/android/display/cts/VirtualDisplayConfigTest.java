@@ -29,6 +29,7 @@ import android.graphics.SurfaceTexture;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplayConfig;
 import android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig;
+import android.os.Binder;
 import android.os.Parcel;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -36,7 +37,9 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.DisplayMetrics;
 import android.view.DisplayCutout;
 import android.view.Surface;
+import android.view.WindowId;
 
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.compatibility.common.util.ApiTest;
@@ -136,6 +139,7 @@ public class VirtualDisplayConfigTest {
         assertThat(config.getDisplayCutout()).isNull();
         assertThat(config.getDefaultBrightness()).isEqualTo(0.0f);
         assertThat(config.isIgnoreActivitySizeRestrictions()).isFalse();
+        assertThat(config.getMirroringDisplayConfig()).isNull();
     }
 
     @Test
@@ -312,5 +316,69 @@ public class VirtualDisplayConfigTest {
         assertThat(config1).isEqualTo(config2);
         assertThat(config1.hashCode()).isEqualTo(config2.hashCode());
         assertThat(config1).isNotEqualTo(config3);
+    }
+
+    @Test
+    @ApiTest(apis = {
+            "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setCaptureLayersBelow",
+            "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig#getCaptureLayersBelow"
+    })
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
+    public void parcelAndUnparcel_withCaptureLayersBelow() {
+        final WindowId windowId = createWindowId();
+        final MirroringDisplayConfig mirroringConfig = new MirroringDisplayConfig.Builder()
+                .setCaptureLayersBelow(windowId)
+                .build();
+
+        final VirtualDisplayConfig originalConfig =
+                new VirtualDisplayConfig.Builder(NAME, WIDTH, HEIGHT, DENSITY)
+                        .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+                        .setMirroringDisplayConfig(mirroringConfig)
+                        .build();
+
+        assertThat(originalConfig.getMirroringDisplayConfig().getCaptureLayersBelow())
+                .isEqualTo(windowId);
+
+        final Parcel parcel = Parcel.obtain();
+        originalConfig.writeToParcel(parcel, /* flags= */ 0);
+        parcel.setDataPosition(0);
+        final VirtualDisplayConfig recreatedConfig =
+                VirtualDisplayConfig.CREATOR.createFromParcel(parcel);
+
+        assertThat(recreatedConfig.getMirroringDisplayConfig().getCaptureLayersBelow())
+                .isEqualTo(windowId);
+    }
+
+    @Test
+    @ApiTest(apis = {
+            "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setCaptureLayersBelow",
+            "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig#getCaptureLayersBelow"
+    })
+    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SINGLE_APP_MIRRORING)
+    public void builder_setCaptureLayersBelow_withWindowId_succeeds() {
+        final WindowId windowId = createWindowId();
+        final MirroringDisplayConfig mirroringConfig = new MirroringDisplayConfig.Builder()
+                .setCaptureLayersBelow(windowId)
+                .build();
+
+        final VirtualDisplayConfig config =
+                new VirtualDisplayConfig.Builder(NAME, WIDTH, HEIGHT, DENSITY)
+                        .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+                        .setMirroringDisplayConfig(mirroringConfig)
+                        .build();
+
+        assertThat(config.getMirroringDisplayConfig().getCaptureLayersBelow())
+                .isEqualTo(windowId);
+    }
+
+    private static WindowId createWindowId() {
+        final Parcel parcel = Parcel.obtain();
+        try {
+            parcel.writeStrongBinder(new Binder());
+            parcel.setDataPosition(0);
+            return WindowId.CREATOR.createFromParcel(parcel);
+        } finally {
+            parcel.recycle();
+        }
     }
 }

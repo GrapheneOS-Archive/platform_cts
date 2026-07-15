@@ -250,11 +250,11 @@ public class VibrationEffectXmlSerializationV2Test {
     }
 
     @Test
-    public void testParseFromXml_invalidXml_throwsIOException() {
+    public void testParseFromXml_invalidXml_throwsVibrationParseException() {
         String xml = "<hapticPattern version=\"2.0\"><invalidTag/></hapticPattern>";
         ByteArrayInputStream inputStream = new ByteArrayInputStream(
                 xml.getBytes(StandardCharsets.UTF_8));
-        assertThrows(IOException.class, () -> VibrationEffect.parseFromXml(inputStream));
+        assertThrows(VibrationEffect.VibrationParseException.class, () -> VibrationEffect.parseFromXml(inputStream));
     }
 
     @Test

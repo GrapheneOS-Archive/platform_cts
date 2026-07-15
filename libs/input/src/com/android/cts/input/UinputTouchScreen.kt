@@ -64,6 +64,9 @@ private fun createTouchScreenRegisterCommand(display: Display): UinputRegisterCo
 /**
  * A UinputTouchDevice that has the properties of a typical touchscreen. The touchscreen has the
  * same resolution as the provided display.
+ *
+ * **Note:** Direct instantiation is discouraged. Use [UinputDeviceRule.createTouchScreen]
+ * to guarantee safe lifecycle teardown (b/532885513).
  */
 class UinputTouchScreen(instrumentation: Instrumentation, display: Display) : UinputTouchDevice(
     instrumentation,

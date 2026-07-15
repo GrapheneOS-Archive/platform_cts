@@ -19,5 +19,4 @@
         README file found in the AudioRTS directory included in the CTS Verifier bundle
         (cd AudioRTS; source build/envsetup.sh;).
         \n\n3. Setup the test scene described in the AudioRTS README file.</string>
-    <string name="rts_test_progress">Audio RTS test progress will be shown here.\n</string>
 </resources>

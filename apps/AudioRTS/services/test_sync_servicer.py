@@ -45,7 +45,7 @@ class TestSyncServicer(audio_rts_api_pb2_grpc.TestSyncServiceServicer):
       request: audio_rts_api_pb2.StartTestRequest,
       context: grpc.ServicerContext,
   ) -> StartTestResponse:
-    logging.info("gRPC OnTestStart: %s", request.test_name)
+    logging.debug("gRPC OnTestStart: %s", request.test_fqcn)
     self._test_completion_event.clear()
     with self._lock:
       self._test_result = None
@@ -56,11 +56,9 @@ class TestSyncServicer(audio_rts_api_pb2_grpc.TestSyncServiceServicer):
       request: audio_rts_api_pb2.EndTestRequest,
       context: grpc.ServicerContext,
   ) -> EndTestResponse:
-    logging.info(
-        "gRPC OnTestEnd: %s, Result: %s",
-        request.test_name,
-        RtsTestResult.Name(request.result),
-    )
+    test_name = request.result.audio_metrics_record.test_info.test_name
+    test_status = request.result.audio_metrics_record.test_info.test_status
+    logging.debug("gRPC OnTestEnd. Test: %s, Status: %s", test_name, test_status)
     with self._lock:
       self._test_result = request.result
     self._test_completion_event.set()

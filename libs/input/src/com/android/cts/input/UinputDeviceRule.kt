@@ -16,7 +16,9 @@
 
 package com.android.cts.input
 
+import android.app.Instrumentation
 import android.util.Log
+import android.view.Display
 import java.util.Collections
 import org.junit.rules.ExternalResource
 
@@ -32,7 +34,7 @@ import org.junit.rules.ExternalResource
  *
  * @Test
  * fun testUinputKeyboard() {
- *     val keyboard = uinputDeviceRule.createDevice { UinputKeyboard(instrumentation) }
+ *     val keyboard = uinputDeviceRule.createKeyboard(instrumentation)
  *     // ... use the keyboard ...
  *     // No need to manually close the device. The rule handles that automatically.
  * }
@@ -41,6 +43,49 @@ import org.junit.rules.ExternalResource
 class UinputDeviceRule : ExternalResource() {
 
     private val devices: MutableList<AutoCloseable> = Collections.synchronizedList(mutableListOf())
+
+    fun createKeyboard(instrumentation: Instrumentation): UinputKeyboard =
+        createDevice { UinputKeyboard(instrumentation) }
+
+    fun createKeyboard(
+        instrumentation: Instrumentation,
+        keys: List<String>
+    ): UinputKeyboard = createDevice { UinputKeyboard(instrumentation, keys) }
+
+    fun createMouse(instrumentation: Instrumentation): UinputMouse =
+        createDevice { UinputMouse(instrumentation) }
+
+    fun createAbsoluteMouse(
+        instrumentation: Instrumentation,
+        display: Display
+    ): UinputAbsoluteMouse = createDevice { UinputAbsoluteMouse(instrumentation, display) }
+
+    fun createGamepad(instrumentation: Instrumentation): UinputGamepad =
+        createDevice { UinputGamepad(instrumentation) }
+
+    fun createTouchScreen(
+        instrumentation: Instrumentation,
+        display: Display
+    ): UinputTouchScreen = createDevice { UinputTouchScreen(instrumentation, display) }
+
+    fun createTouchPad(
+        instrumentation: Instrumentation,
+        display: Display
+    ): UinputTouchPad = createDevice { UinputTouchPad(instrumentation, display) }
+
+    fun createDrawingTablet(
+        instrumentation: Instrumentation,
+        display: Display
+    ): UinputDrawingTablet = createDevice { UinputDrawingTablet(instrumentation, display) }
+
+    fun createStylus(
+        instrumentation: Instrumentation,
+        display: Display
+    ): UinputStylus = createDevice { UinputStylus(instrumentation, display) }
+
+    fun createBluetoothStylusButtons(
+        instrumentation: Instrumentation
+    ): UinputBluetoothStylus = createDevice { UinputBluetoothStylus(instrumentation) }
 
     /**
      * Registers an existing [AutoCloseable] uinput device for automatic cleanup on test completion.
@@ -53,7 +98,7 @@ class UinputDeviceRule : ExternalResource() {
     /**
      * Creates and registers a device using the provided block.
      */
-    fun <T : AutoCloseable> createDevice(factory: () -> T): T {
+    private fun <T : AutoCloseable> createDevice(factory: () -> T): T {
         val device = factory()
         devices.add(device)
         return device

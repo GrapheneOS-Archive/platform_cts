@@ -104,6 +104,7 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
     private static final boolean IS_VIRTUAL_DEVICE = android.os.Build.IS_EMULATOR ||
             android.os.Build.HARDWARE.contains("cutf_cvm");
     private static final int RECORDING_DURATION_MS = 1000;
+    private static final int SURFACE_UPDATE_RECORDING_DURATION_MS = 3000;
     private static final int PREVIEW_DURATION_MS = 3000;
     private static final float DURATION_MARGIN = 0.2f;
     private static final double FRAME_DURATION_ERROR_TOLERANCE_MS = 3.0;
@@ -813,7 +814,7 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
                     // Start with preview first
                     session.setRepeatingRequest(recordingRequest, previewCallback, mHandler);
 
-                    SystemClock.sleep(RECORDING_DURATION_MS);
+                    SystemClock.sleep(SURFACE_UPDATE_RECORDING_DURATION_MS);
 
                     // Enable the deferred MediaCodec output
                     recordConfig.addSurface(recordingSurface);
@@ -827,7 +828,7 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
                             mHandler);
                     mediaCodec.start();
 
-                    SystemClock.sleep(RECORDING_DURATION_MS);
+                    SystemClock.sleep(SURFACE_UPDATE_RECORDING_DURATION_MS);
 
                     session.stopRepeating();
 
@@ -845,7 +846,7 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
                     recordingRequest = recordingRequestBuilder.build();
 
                     session.setRepeatingRequest(recordingRequest, previewCallback, mHandler);
-                    SystemClock.sleep(RECORDING_DURATION_MS);
+                    SystemClock.sleep(SURFACE_UPDATE_RECORDING_DURATION_MS);
 
                     session.close();
                     verify(mockCallback, timeout(SESSION_CLOSE_TIMEOUT_MS).

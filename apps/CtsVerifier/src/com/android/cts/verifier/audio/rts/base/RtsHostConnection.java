@@ -114,19 +114,18 @@ public class RtsHostConnection {
         return false;
     }
 
-    public void reportTestResult(String testId, RtsTestResult result) {
+    public void reportTestResult(RtsTestResult result) {
         TestSyncServiceGrpc.TestSyncServiceBlockingStub stub = getTestSyncStub();
         if (stub != null) {
-            EndTestRequest request =
-                    EndTestRequest.newBuilder().setTestName(testId).setResult(result).build();
+            EndTestRequest request = EndTestRequest.newBuilder().setResult(result).build();
             stub.endTest(request);
         }
     }
 
-    public void startTest(String testId) {
+    public void startTest(String testFqcn) {
         TestSyncServiceGrpc.TestSyncServiceBlockingStub stub = getTestSyncStub();
         if (stub != null) {
-            StartTestRequest request = StartTestRequest.newBuilder().setTestName(testId).build();
+            StartTestRequest request = StartTestRequest.newBuilder().setTestFqcn(testFqcn).build();
             stub.startTest(request);
         }
     }

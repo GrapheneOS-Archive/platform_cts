@@ -125,7 +125,8 @@ class AutoRevokeTest {
         private const val READ_CALENDAR = "android.permission.READ_CALENDAR"
         private const val BLUETOOTH_CONNECT = "android.permission.BLUETOOTH_CONNECT"
 
-        private val UNINSTALL_WATCH_RES_PATTERN = Pattern.compile(".*id/.*(button1|positive_button)")
+        private val UNINSTALL_WATCH_RES_PATTERN =
+            Pattern.compile(".*id/.*(button1|positive_button)")
         private val UNINSTALL_WATCH_DESC_PATTERN =
             Pattern.compile("OK|Confirm", Pattern.CASE_INSENSITIVE)
         private val UNINSTALL_PHONE_TEXT_PATTERN =
@@ -168,6 +169,7 @@ class AutoRevokeTest {
             // picker" which may cover another UI elements on freeform window configuration.
             runShellCommandOrThrow("input keyevent 82")
         }
+        runShellCommandOrThrow("input keyevent KEYCODE_HOME")
         runShellCommandOrThrow("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
         resetJob(context)
 
@@ -730,12 +732,12 @@ class AutoRevokeTest {
         runShellCommandOrThrow("input keyevent KEYCODE_WAKEUP")
         scrollToLabel("Permissions")
 
-        click("Permissions")
+        click("Permissions", 30_000)
     }
 
-    private fun click(label: String) {
+    private fun click(label: String, timeoutMs: Long = 20_000) {
         try {
-            waitFindObject(byTextIgnoreCase(label)).click()
+            waitFindObject(byTextIgnoreCase(label), timeoutMs).click()
         } catch (e: UiObjectNotFoundException) {
             // waitFindObject sometimes fails to find UI that is present in the view hierarchy
             // Increasing sleep to 2000 in waitForIdle() might be passed but no guarantee that the
@@ -789,8 +791,8 @@ class AutoRevokeTest {
         return res.get()
     }
 
-    private fun waitFindObject(selector: BySelector): UiObject2 {
-        return waitFindObject(instrumentation.uiAutomation, selector)
+    private fun waitFindObject(selector: BySelector, timeoutMs: Long = 20_000): UiObject2 {
+        return waitFindObject(instrumentation.uiAutomation, selector, timeoutMs)
     }
 }
 

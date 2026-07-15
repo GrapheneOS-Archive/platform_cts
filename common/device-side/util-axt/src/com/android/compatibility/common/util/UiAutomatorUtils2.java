@@ -144,6 +144,7 @@ public class UiAutomatorUtils2 {
         boolean isAtEnd = false;
         boolean wasScrolledUpAlready = false;
         boolean scrolledPastCollapsibleToolbar = false;
+        int scrollableIndex = 0;
 
         final int minViewHeightPx = convertDpToPx(MIN_VIEW_HEIGHT_DP);
 
@@ -173,7 +174,8 @@ public class UiAutomatorUtils2 {
                     Log.v(LOG_TAG, selector + " not found on the screen, try scrolling.");
                 }
                 final double deadZone = getSwipeDeadZonePct();
-                UiScrollable scrollable = new UiScrollable(new UiSelector().scrollable(true));
+                UiScrollable scrollable = new UiScrollable(
+                        new UiSelector().scrollable(true).instance(scrollableIndex));
                 scrollable.setSwipeDeadZonePercentage(deadZone);
                 if (scrollable.exists()) {
                     if (!scrolledPastCollapsibleToolbar) {
@@ -185,6 +187,7 @@ public class UiAutomatorUtils2 {
                         if (wasScrolledUpAlready) {
                             if (start + timeoutMs > System.currentTimeMillis()) {
                                 Log.v(LOG_TAG, "Retrying before timeout is reached");
+                                scrollableIndex++;
                                 view = null;
                                 isAtEnd = false;
                                 wasScrolledUpAlready = false;
@@ -240,6 +243,10 @@ public class UiAutomatorUtils2 {
                                 + ", isAtEnd=" + isAtEnd);
                     }
                 } else {
+                    if (scrollableIndex > 0) {
+                        // Exhausted all scrollable views
+                        return null;
+                    }
                     Log.v(LOG_TAG, "There might be a collapsing toolbar, but no scrollable view."
                             + " Try to collapse");
                     // There might be a collapsing toolbar, but no scrollable view. Try to collapse

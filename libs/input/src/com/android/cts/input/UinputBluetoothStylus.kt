@@ -40,6 +40,10 @@ private fun createBluetoothStylusRegisterCommand(): UinputRegisterCommand {
 
 /**
  * A Bluetooth stylus that only sends buttons. Does not send the position.
+ *
+ * **Note:** Direct instantiation is discouraged. Use
+ * [UinputDeviceRule.createBluetoothStylusButtons] to guarantee safe lifecycle
+ * teardown (b/532885513).
  */
 class UinputBluetoothStylus(instrumentation: Instrumentation) : UinputDevice(
     instrumentation,

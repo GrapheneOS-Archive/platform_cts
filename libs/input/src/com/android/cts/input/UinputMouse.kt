@@ -63,6 +63,9 @@ private fun createMouseRegisterCommand(): UinputRegisterCommand {
 
 /**
  * A three-button mouse.
+ *
+ * **Note:** Direct instantiation is discouraged. Use [UinputDeviceRule.createMouse]
+ * to guarantee safe lifecycle teardown (b/532885513).
  */
 class UinputMouse(instrumentation: Instrumentation) : UinputDevice(
     instrumentation,

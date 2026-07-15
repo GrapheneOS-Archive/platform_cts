@@ -633,6 +633,19 @@
         <service android:name="android.app.stubs.shared.CommandService"
              android:exported="true" />
 
+        <!-- Allows the app to register as the current agent. -->
+        <activity android:name="android.app.stubs.AssistantActivity"
+             android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.app.action.AGENT_TASK_MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
     </application>
 
 </manifest>

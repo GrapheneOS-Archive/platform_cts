@@ -35,7 +35,7 @@ public @interface AudioRTS {
 
     DisplayMode displayMode() default DisplayMode.SINGLE_DISPLAY_MODE;
 
-    RigCapability[] requiredHardware() default {};
+    RigCapability[] requiredRigCapabilities() default {};
 
     String[] requiredFeatures() default {};
 

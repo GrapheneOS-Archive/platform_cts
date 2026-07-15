@@ -1871,7 +1871,6 @@ public class PdfRendererPreVTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testGetPageAnnotationsThrowsIllegalStateException_WhenPageClosed()
             throws IOException {
         PdfRendererPreV renderer = createPreVRenderer(ONE_STAMP_ANNOTATION, mContext, null);
@@ -1882,7 +1881,6 @@ public class PdfRendererPreVTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testAddPageAnnotationThrowsIllegalStateException_WhenPageClosed()
             throws IOException {
         PdfRendererPreV renderer = createPreVRenderer(ONE_STAMP_ANNOTATION, mContext, null);
@@ -1901,7 +1899,6 @@ public class PdfRendererPreVTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testAddPageAnnotationThrowsNullPointerException_OnAddingNullAnnotation()
             throws IOException {
         PdfRendererPreV renderer = createPreVRenderer(ONE_STAMP_ANNOTATION, mContext, null);
@@ -1912,7 +1909,6 @@ public class PdfRendererPreVTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testRemovePageAnnotationThrowsIllegalStateException_WhenPageClosed()
             throws IOException {
         PdfRendererPreV renderer = createPreVRenderer(ONE_STAMP_ANNOTATION, mContext, null);
@@ -1924,7 +1920,6 @@ public class PdfRendererPreVTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testRemovePageAnnotationThrowsIllegalArgumentException_OnPassingInvalidId()
             throws IOException {
         PdfRendererPreV renderer = createPreVRenderer(ONE_STAMP_ANNOTATION, mContext, null);
@@ -1944,7 +1939,6 @@ public class PdfRendererPreVTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testUpdatePageAnnotationThrowsIllegalStateException_WhenPageClosed()
             throws IOException {
         PdfRendererPreV renderer = createPreVRenderer(ONE_STAMP_ANNOTATION, mContext, null);
@@ -1968,7 +1962,6 @@ public class PdfRendererPreVTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testUpdatePageAnnotationThrowsIllegalArgumentException_OnPassingInvalidId()
             throws IOException {
         PdfRendererPreV renderer = createPreVRenderer(ONE_STAMP_ANNOTATION, mContext, null);
@@ -1991,7 +1984,6 @@ public class PdfRendererPreVTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testUpdatePageAnnotationThrowsNullPointerException_OnPassingNullAnnotation()
             throws IOException {
         PdfRendererPreV renderer = createPreVRenderer(ONE_STAMP_ANNOTATION, mContext, null);
@@ -2009,7 +2001,6 @@ public class PdfRendererPreVTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
     public void testUpdatePageAnnotationThrowsIllegalArgumentException_OnPassingDifferentTypeAnnot()
             throws IOException {
         PdfRendererPreV renderer = createPreVRenderer(ONE_STAMP_ANNOTATION, mContext, null);

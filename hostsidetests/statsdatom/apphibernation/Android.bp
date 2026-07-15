@@ -21,5 +21,8 @@ java_test_host {
     team: "trendy_team_orchestration_frameworks",
     defaults: ["CtsStatsdAtomHostTest_defaults"],
     srcs: ["src/**/*.java"],
+    static_libs: [
+        "compatibility-host-util-axt",
+    ],
     test_config: "AndroidTest.xml",
 }

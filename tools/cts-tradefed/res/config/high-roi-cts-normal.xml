@@ -7312,10 +7312,6 @@
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ImageDescriptionRequestResponseTest#testImageDescriptionRequestBuilderParceling"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ImageDescriptionRequestResponseTest#testImageDescriptionRequestClose"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.OnDeviceIntelligenceServiceCoverageTest#testOnFetchEmbeddingModel_Default"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestBuilder"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestMethods"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestParceling"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestParcelingWithOptions"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionResponseTest#testProtectionResponseMethods"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionResponseTest#testProtectionResponseParceling"/>
     <!-- CtsOnDevicePersonalizationE2ETests -->

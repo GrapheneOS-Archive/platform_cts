@@ -59,6 +59,9 @@ private fun createAbsoluteMouseRegisterCommand(display: Display): UinputRegister
 /**
  * An absolute mouse device that has the same resolution as the provided targeted display.
  * This device behaves somewhat similarly to a drawing tablet, but reports itself as a mouse.
+ *
+ * **Note:** Direct instantiation is discouraged. Use [UinputDeviceRule.createAbsoluteMouse]
+ * to guarantee safe lifecycle teardown (b/532885513).
  */
 class UinputAbsoluteMouse(instrumentation: Instrumentation, display: Display) : UinputTouchDevice(
     instrumentation,

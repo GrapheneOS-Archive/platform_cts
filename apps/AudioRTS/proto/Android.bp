@@ -21,6 +21,8 @@ genrule {
     name: "audio_rts_api_proto_py_gen",
     srcs: [
         "audio_rts_api.proto",
+        ":ctsv_audio_test_metrics_protos_full",
+        ":libprotobuf-internal-descriptor-proto",
     ],
     out: [
         "audio_rts_api_pb2.py",
@@ -31,11 +33,12 @@ genrule {
         "protoc-gen-grpc-python-plugin",
     ],
     cmd: "$(location aprotoc) " +
-        "-I$$(dirname $(in)) " +
+        "-Icts/apps/AudioRTS/proto " +
+        "-Iplatform_testing/libraries/schema-test-metrics -Iexternal/protobuf/src " +
         "--python_out=$(genDir) " +
         "--grpc_python_out=$(genDir) " +
         "--plugin=protoc-gen-grpc_python=$(location protoc-gen-grpc-python-plugin) " +
-        "$(in)",
+        "audio_rts_api.proto",
 }
 
 // Compiles the generated Python sources into a library
@@ -44,30 +47,47 @@ python_library_host {
     srcs: [":audio_rts_api_proto_py_gen"],
 }
 
-// Generates Java sources (messages and gRPC stubs) from the .proto file
-java_genrule {
-    name: "audio_rts_api_proto_java_gen",
+// Generates Proto Lite messages for ARTS API.
+java_library {
+    name: "audio_rts_api_proto_java_base",
     host_supported: true,
-    srcs: ["audio_rts_api.proto"],
-    out: ["audio_rts_api_proto.srcjar"],
-    tools: [
-        "aprotoc",
-        "protoc-gen-grpc-java-plugin",
-        "soong_zip",
+    srcs: [
+        "audio_rts_api.proto",
     ],
-    cmd: "mkdir -p $(genDir)/gen && " +
-        "$(location aprotoc) --java_opt=annotate_code=false -I$$(dirname $(in)) " +
-        "--java_out=lite:$(genDir)/gen " +
-        "--plugin=protoc-gen-grpc-java=$(location protoc-gen-grpc-java-plugin) " +
-        "--grpc-java_out=lite:$(genDir)/gen " +
-        "$(in) && " +
-        "$(location soong_zip) -o $(out) -C $(genDir)/gen -D $(genDir)/gen",
+    proto: {
+        type: "lite",
+        local_include_dirs: ["."],
+        include_dirs: [
+            "external/protobuf/src",
+            "platform_testing/libraries/schema-test-metrics",
+        ],
+    },
+    libs: [
+        "schema_test_metrics_all_test_metrics_java_proto",
+    ],
+    static_libs: [
+        "libprotobuf-java-lite",
+    ],
 }
 
+// Generates Proto Lite gRPC stubs for ARTS API.
 java_library {
     name: "audio_rts_api_proto_java",
     host_supported: true,
-    srcs: [":audio_rts_api_proto_java_gen"],
+    srcs: [
+        "audio_rts_api.proto",
+    ],
+    proto: {
+        plugin: "grpc-java-plugin",
+        output_params: [
+            "lite",
+        ],
+        local_include_dirs: ["."],
+        include_dirs: [
+            "external/protobuf/src",
+            "platform_testing/libraries/schema-test-metrics",
+        ],
+    },
     libs: [
         "javax_annotation-api_1.3.2",
     ],
@@ -77,6 +97,6 @@ java_library {
         "opencensus-java-api",
         "opencensus-java-contrib-grpc-metrics",
         "guava",
+        "audio_rts_api_proto_java_base",
     ],
-    sdk_version: "current",
 }

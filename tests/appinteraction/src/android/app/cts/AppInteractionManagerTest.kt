@@ -16,6 +16,8 @@
 
 package android.app.cts
 
+import android.Manifest
+import android.app.AppInteractionException
 import android.app.AppInteractionManager
 import android.app.AppInteractionManager.ACCESS_FLAG_MASK_ALL
 import android.app.AppInteractionManager.ACCESS_FLAG_MASK_USER
@@ -29,31 +31,54 @@ import android.app.AppInteractionManager.ACCESS_REQUEST_STATE_DENIED
 import android.app.AppInteractionManager.ACCESS_REQUEST_STATE_GRANTED
 import android.app.AppInteractionManager.ACCESS_REQUEST_STATE_UNREQUESTABLE
 import android.app.AppInteractionManager.ACTION_REQUEST_APP_INTERACTION_ACCESS
+import android.app.AppInteractionSession
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.OutcomeReceiver
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.core.app.ApplicationProvider
+import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
+import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrimaryUser
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUser
+import com.android.bedstead.enterprise.workProfile
+import com.android.bedstead.flags.annotations.RequireFlagsEnabled
+import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.bedstead.harrier.DeviceState
+import com.android.bedstead.multiuser.additionalUser
+import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
+import com.android.bedstead.multiuser.annotations.RequireRunOnPrivateProfile
+import com.android.bedstead.nene.TestApis
+import com.android.bedstead.nene.users.UserReference
+import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.ApiTest
+import com.android.compatibility.common.util.SystemUtil
 import com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity
 import com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
 import kotlin.test.assertFailsWith
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.junit.After
+import org.junit.Assume.assumeNotNull
+import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.ClassRule
 import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
 
-@RequiresFlagsEnabled(FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED)
+@RunWith(BedsteadJUnit4::class)
+@RequireFlagsEnabled(FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED)
 class AppInteractionManagerTest {
-    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     // Class instantiation occurs before test rules are evaluated; instantiating inline would
@@ -118,8 +143,8 @@ class AppInteractionManagerTest {
     fun getAccessRequestState_otherOverrideUser() {
         setAppInteractionFlags(ACCESS_FLAG_OTHER_DENIED or ACCESS_FLAG_USER_GRANTED)
         assertWithMessage(
-            "Expected access to be denied for other denied flag, even if user granted set"
-        )
+                "Expected access to be denied for other denied flag, even if user granted set"
+            )
             .that(getAccessRequestState(AGENT_PKG_NAME, TARGET_PKG_NAME))
             .isEqualTo(ACCESS_REQUEST_STATE_DENIED)
     }
@@ -189,8 +214,8 @@ class AppInteractionManagerTest {
     @Test
     fun getAccessRequestState_agentLacksPermission_unrequestable() {
         assertWithMessage(
-            "Expected access to be unrequestable for an app without EXECUTE_APP_FUNCTIONS"
-        )
+                "Expected access to be unrequestable for an app without EXECUTE_APP_FUNCTIONS"
+            )
             .that(getAccessRequestState(TARGET_PKG_NAME, context.packageName))
             .isEqualTo(ACCESS_REQUEST_STATE_UNREQUESTABLE)
     }
@@ -199,8 +224,8 @@ class AppInteractionManagerTest {
     @Test
     fun getAccessRequestState_targetHasNoService_unrequestable() {
         assertWithMessage(
-            "Expected access to be unrequestable for a target with no AppFunctionService"
-        )
+                "Expected access to be unrequestable for a target with no AppFunctionService"
+            )
             .that(getAccessRequestState(context.packageName, AGENT_PKG_NAME))
             .isEqualTo(ACCESS_REQUEST_STATE_UNREQUESTABLE)
     }
@@ -228,9 +253,9 @@ class AppInteractionManagerTest {
                 .getSystemService(AppInteractionManager::class.java)!!
         }
         assertWithMessage(
-            "Context should pull package name from the opPackageName for " +
-                "getAppInteractionAppRequestState"
-        )
+                "Context should pull package name from the opPackageName for " +
+                    "getAppInteractionAppRequestState"
+            )
             .that(otherPkgAppInteractionManager.getAccessRequestState(TARGET_PKG_NAME))
             .isEqualTo(ACCESS_REQUEST_STATE_GRANTED)
     }
@@ -373,8 +398,8 @@ class AppInteractionManagerTest {
             }
             setAppInteractionFlags(0, AGENT_PKG_NAME, TARGET_PKG_NAME)
             assertWithMessage(
-                "Expected latch to time out waiting for a callback after removing the callback"
-            )
+                    "Expected latch to time out waiting for a callback after removing the callback"
+                )
                 .that(latch2.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS))
                 .isEqualTo(false)
         } finally {
@@ -454,6 +479,137 @@ class AppInteractionManagerTest {
         }
     }
 
+    @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @Test
+    @IncludeRunOnPrimaryUser
+    @IncludeRunOnSecondaryUser
+    fun createSession_inCurrentUser_success() = doBlocking {
+        val params =
+            AppInteractionSession.CreateParams.Builder()
+                .setOnStartIntentSenderCallback(Runnable::run, {})
+                .setTargetPackages(listOf(context.packageName))
+                .build()
+
+        val result = appInteractionManager.createSession(params)
+
+        assertThat(result.isSuccess).isTrue()
+        val session = result.getOrNull()
+        assertThat(session).isNotNull()
+        checkNotNull(session).close()
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @EnsureHasAdditionalUser
+    @EnsureHasPermission(Manifest.permission.INTERACT_ACROSS_USERS)
+    fun createSession_inDifferentUser_fail() = doBlocking {
+        val secondaryUser = sDeviceState.additionalUser()
+        assumeTrue(
+            "Test requires an additional user different from the primary user.",
+            secondaryUser != TestApis.users().instrumented(),
+        )
+        try {
+            installExistingPackageAsUser(context.packageName, secondaryUser)
+            val secondaryContext = context.createContextAsUser(secondaryUser.userHandle(), 0)
+            val secondaryManager =
+                secondaryContext.getSystemService(AppInteractionManager::class.java)
+            assumeNotNull(secondaryManager)
+
+            val params =
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback(Runnable::run, {})
+                    .setTargetPackages(listOf(context.packageName))
+                    .build()
+            val result = secondaryManager.createSession(params)
+
+            assertThat(result.isSuccess).isFalse()
+            val exception = checkNotNull(result.exceptionOrNull())
+            assertThat(exception).isInstanceOf(AppInteractionException::class.java)
+        } finally {
+            uninstallPackageAsUser(context.packageName, secondaryUser)
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @RequireRunOnWorkProfile
+    fun createSession_runInWorkProfile_fail() = doBlocking {
+        val params =
+            AppInteractionSession.CreateParams.Builder()
+                .setOnStartIntentSenderCallback(Runnable::run, {})
+                .setTargetPackages(listOf(context.packageName))
+                .build()
+
+        val result = appInteractionManager.createSession(params)
+
+        assertThat(result.exceptionOrNull()).isInstanceOf(AppInteractionException::class.java)
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @RequireRunOnPrivateProfile
+    fun createSession_runInPrivateProfile_fail() = doBlocking {
+        val params =
+            AppInteractionSession.CreateParams.Builder()
+                .setOnStartIntentSenderCallback(Runnable::run, {})
+                .setTargetPackages(listOf(context.packageName))
+                .build()
+
+        val result = appInteractionManager.createSession(params)
+
+        assertThat(result.exceptionOrNull()).isInstanceOf(AppInteractionException::class.java)
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @EnsureHasWorkProfile
+    @EnsureHasPermission(Manifest.permission.INTERACT_ACROSS_USERS_FULL)
+    fun createSession_crossUser_targetWorkProfile_fail() = doBlocking {
+        val workProfileUser = sDeviceState.workProfile()
+        assumeTrue(
+            "Work profile user must be different from the primary user.",
+            workProfileUser != TestApis.users().instrumented(),
+        )
+        try {
+            installExistingPackageAsUser(context.packageName, workProfileUser)
+            val workProfileContext = context.createContextAsUser(workProfileUser.userHandle(), 0)
+            val workProfileManager =
+                workProfileContext.getSystemService(AppInteractionManager::class.java)
+            assumeNotNull(workProfileManager)
+
+            val params =
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback(Runnable::run, {})
+                    .setTargetPackages(listOf(context.packageName))
+                    .build()
+            val result = workProfileManager.createSession(params)
+
+            assertThat(result.exceptionOrNull()).isInstanceOf(AppInteractionException::class.java)
+        } finally {
+            uninstallPackageAsUser(context.packageName, workProfileUser)
+        }
+    }
+
+    private suspend fun AppInteractionManager.createSession(
+        params: AppInteractionSession.CreateParams
+    ): Result<AppInteractionSession> {
+        return suspendCancellableCoroutine { cont ->
+            createSession(
+                params,
+                Runnable::run,
+                object : OutcomeReceiver<AppInteractionSession, AppInteractionException> {
+                    override fun onResult(result: AppInteractionSession) {
+                        cont.resume(Result.success(result))
+                    }
+
+                    override fun onError(e: AppInteractionException) {
+                        cont.resume(Result.failure(e))
+                    }
+                },
+            )
+        }
+    }
+
     private fun getAppInteractionFlags(
         agentPackageName: String = AGENT_PKG_NAME,
         targetPackageName: String = TARGET_PKG_NAME,
@@ -471,8 +627,24 @@ class AppInteractionManagerTest {
             agentPackageName,
             targetPackageName,
             flagMask,
-            flags
+            flags,
         )
+    }
+
+    /** Install an existing package to the user. */
+    private suspend fun installExistingPackageAsUser(
+        packageName: String,
+        user: UserReference,
+        context: Context? = null,
+    ) {
+        val userId = user.id()
+        assertThat(SystemUtil.runShellCommand("pm install-existing --user $userId $packageName"))
+            .isEqualTo("Package $packageName installed for user: $userId\n")
+    }
+
+    private fun uninstallPackageAsUser(packageName: String, user: UserReference) {
+        val userId = user.id()
+        SystemUtil.runShellCommand("pm uninstall --user $userId $packageName")
     }
 
     private fun setAppInteractionFlags(
@@ -481,7 +653,11 @@ class AppInteractionManagerTest {
         targetPackageName: String = TARGET_PKG_NAME,
     ) = updateFlags(ACCESS_FLAG_MASK_ALL, flags, agentPackageName, targetPackageName)
 
+    private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
+
     companion object {
+        @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
+
         const val AGENT_PKG_NAME = "android.app.appfunctions.cts.agent.helper"
         const val TARGET_PKG_NAME = "android.app.appfunctions.cts.helper"
         const val INVALID_PKG_NAME = "invalid_pkg"

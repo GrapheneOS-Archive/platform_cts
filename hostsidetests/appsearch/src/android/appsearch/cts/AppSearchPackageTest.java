@@ -84,9 +84,11 @@ public class AppSearchPackageTest extends AppSearchHostTestBase {
 
     @Test
     public void testPackageUninstall_immediatelyReboot() throws Exception {
+        // package A grants visibility to package B.
         runDeviceTestAsUserInPkgA("testPutDocuments", mPrimaryUserId);
         runDeviceTestAsUserInPkgA("closeAndFlush", mPrimaryUserId);
-        runDeviceTestAsUserInPkgA("testGetDocuments_exist", mPrimaryUserId);
+        // package B should be able to query the document from package A
+        runDeviceTestAsUserInPkgB("testGlobalGetDocuments_exist", mPrimaryUserId);
         // We won't be able to verify the uninstall is not done before we reboot the device.
         // This test is a safety that we could prune dead package data when we unlock the user. Any
         // flaky in the testGetDocuments_nonexist assert means we have a problem.
@@ -97,11 +99,12 @@ public class AppSearchPackageTest extends AppSearchHostTestBase {
         // manually unlock your device screen after it got fully rebooted. Or remove your screen
         // lock pin before the test. Otherwise it will hang.
         rebootAndWaitUntilReady();
-        installPackageAsUser(TARGET_APK_A, /* grantPermission= */true, mPrimaryUserId);
         boolean isPruned = false;
         for (int i = 0; i < 10; i++) {
             try {
-                runDeviceTestAsUserInPkgA("testGetDocuments_nonexist", mPrimaryUserId);
+                // package A has been uninstalled. It's document should have been deleted and not be
+                // accessible by package B.
+                runDeviceTestAsUserInPkgB("testGlobalGetDocuments_nonexist", mPrimaryUserId);
                 isPruned = true;
             } catch (Throwable t) {
                 // The prune task hasn't done yet, sleeping 1s before polling again.
