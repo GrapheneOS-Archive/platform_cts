@@ -26,10 +26,8 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.Build;
 import android.os.ConditionVariable;
-import android.os.Flags;
 import android.os.IBinder;
 import android.os.RemoteException;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
@@ -72,7 +70,6 @@ public class BinderFrozenTest {
      * Tests whether onFrozenStateChanged is called
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     @ApiTest(apis = {"android.os.IBinder#addFrozenStateChangeCallback"})
     public void testOnFrozenStateChangedCalled() throws Exception {
         final FrozenTestHelper helper = new FrozenTestHelper();
@@ -88,7 +85,6 @@ public class BinderFrozenTest {
      * Tests that onFrozenStateChanged is not called after callback is removed
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     @ApiTest(apis = {
         "android.os.IBinder#addFrozenStateChangeCallback",
         "android.os.IBinder#removeFrozenStateChangeCallback"
@@ -107,7 +103,6 @@ public class BinderFrozenTest {
      * Tests that onFrozenStateChanged is not called after callback is removed
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BINDER_FROZEN_STATE_CHANGE_CALLBACK)
     @ApiTest(apis = {
         "android.os.IBinder#addFrozenStateChangeCallback",
         "android.os.IBinder#removeFrozenStateChangeCallback"
