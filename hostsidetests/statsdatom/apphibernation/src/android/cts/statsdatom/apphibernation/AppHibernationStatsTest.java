@@ -16,7 +16,6 @@
 
 package android.cts.statsdatom.apphibernation;
 
-import com.android.tradefed.util.RunUtil;
 import static com.google.common.truth.Truth.assertThat;
 
 import android.cts.statsdatom.lib.AtomTestUtils;
@@ -24,20 +23,20 @@ import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
 import android.cts.statsdatom.lib.ReportUtils;
 
+import com.android.compatibility.common.util.SystemUtil;
 import com.android.os.AtomsProto;
 import com.android.os.StatsLog;
 import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.testtype.DeviceTestCase;
 import com.android.tradefed.testtype.IBuildReceiver;
+import com.android.tradefed.util.RunUtil;
 
 import java.util.List;
 
 public class AppHibernationStatsTest extends DeviceTestCase implements IBuildReceiver {
-    private static final String CMD_APP_HIBERNATION_SET_STATE =
-            "cmd app_hibernation set-state %s %s %s";
     private static final String CMD_ENABLE_APP_HIBERNATION =
             "device_config put app_hibernation app_hibernation_enabled true";
-    private static final String GLOBAL_OPTION = "--global";
+    private static final long STATE_TRANSITION_TIMEOUT_MS = 5000;
     private IBuildInfo mCtsBuild;
 
     @Override
@@ -66,50 +65,85 @@ public class AppHibernationStatsTest extends DeviceTestCase implements IBuildRec
 
     public void testUserLevelAppHibernationStateChanged_fromNotHibernatingToHibernating()
             throws Exception {
-        getDevice().executeShellCommand(
-                getHibernationCommand(DeviceUtils.STATSD_ATOM_TEST_PKG,
-                        /* isGlobal */ false, /* isHibernating */ false));
+        getDevice()
+                .executeShellCommand(
+                        getSetHibernationCommand(
+                                DeviceUtils.STATSD_ATOM_TEST_PKG,
+                                /* isGlobal */ false, /* isHibernating */
+                                false));
+        waitUntilState(
+                DeviceUtils.STATSD_ATOM_TEST_PKG, /* isGlobal */ false, /* expectedState */ false);
         ConfigUtils.uploadConfigForPushedAtomWithUid(getDevice(), DeviceUtils.STATSD_ATOM_TEST_PKG,
                 AtomsProto.Atom.USER_LEVEL_HIBERNATION_STATE_CHANGED_FIELD_NUMBER,
                 /*uidInAttributionChain=*/false);
 
-        getDevice().executeShellCommand(
-                getHibernationCommand(DeviceUtils.STATSD_ATOM_TEST_PKG,
-                        /* isGlobal */ false, /* isHibernating */ true));
+        getDevice()
+                .executeShellCommand(
+                        getSetHibernationCommand(
+                                DeviceUtils.STATSD_ATOM_TEST_PKG,
+                                /* isGlobal */ false, /* isHibernating */
+                                true));
+        waitUntilState(
+                DeviceUtils.STATSD_ATOM_TEST_PKG, /* isGlobal */ false, /* expectedState */ true);
 
         // Sorted list of events in order in which they occurred.
-        final List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        assertThat(data.size()).isAtLeast(1);
-        assertUserLevelHibernationStateChangedEvent(data, /* isHibernating */ true,
-                getDevice().getCurrentUser());
+        SystemUtil.eventually(
+                () -> {
+                    final List<StatsLog.EventMetricData> data =
+                            ReportUtils.getEventMetricDataList(getDevice());
+                    assertThat(data.size()).isAtLeast(1);
+                    assertUserLevelHibernationStateChangedEvent(
+                            data, /* isHibernating */ true, getDevice().getCurrentUser());
+                },
+                STATE_TRANSITION_TIMEOUT_MS);
     }
 
     public void testUserLevelAppHibernationStateChanged_fromHibernatingToNotHibernating()
             throws Exception {
-        getDevice().executeShellCommand(
-                getHibernationCommand(DeviceUtils.STATSD_ATOM_TEST_PKG,
-                        /* isGlobal */ false, /* isHibernating */ true));
+        getDevice()
+                .executeShellCommand(
+                        getSetHibernationCommand(
+                                DeviceUtils.STATSD_ATOM_TEST_PKG,
+                                /* isGlobal */ false, /* isHibernating */
+                                true));
+        waitUntilState(
+                DeviceUtils.STATSD_ATOM_TEST_PKG, /* isGlobal */ false, /* expectedState */ true);
         ConfigUtils.uploadConfigForPushedAtomWithUid(getDevice(), DeviceUtils.STATSD_ATOM_TEST_PKG,
                 AtomsProto.Atom.USER_LEVEL_HIBERNATION_STATE_CHANGED_FIELD_NUMBER,
                 /*uidInAttributionChain=*/false);
 
-        getDevice().executeShellCommand(
-                getHibernationCommand(DeviceUtils.STATSD_ATOM_TEST_PKG,
-                        /* isGlobal */ false, /* isHibernating */ false));
+        getDevice()
+                .executeShellCommand(
+                        getSetHibernationCommand(
+                                DeviceUtils.STATSD_ATOM_TEST_PKG,
+                                /* isGlobal */ false, /* isHibernating */
+                                false));
+        waitUntilState(
+                DeviceUtils.STATSD_ATOM_TEST_PKG, /* isGlobal */ false, /* expectedState */ false);
 
         // Sorted list of events in order in which they occurred.
-        final List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        assertThat(data.size()).isAtLeast(1);
-        assertUserLevelHibernationStateChangedEvent(data, /* isHibernating */ false,
-                getDevice().getCurrentUser());
+        SystemUtil.eventually(
+                () -> {
+                    final List<StatsLog.EventMetricData> data =
+                            ReportUtils.getEventMetricDataList(getDevice());
+                    assertThat(data.size()).isAtLeast(1);
+                    assertUserLevelHibernationStateChangedEvent(
+                            data, /* isHibernating */ false, getDevice().getCurrentUser());
+                },
+                STATE_TRANSITION_TIMEOUT_MS);
     }
 
     public void testUserLevelHibernatedApps() throws Exception {
         ConfigUtils.uploadConfigForPulledAtom(getDevice(), DeviceUtils.STATSD_ATOM_TEST_PKG,
                 AtomsProto.Atom.USER_LEVEL_HIBERNATED_APPS_FIELD_NUMBER);
-        getDevice().executeShellCommand(
-                getHibernationCommand(DeviceUtils.STATSD_ATOM_TEST_PKG,
-                        /* isGlobal */ false, /* isHibernating */ true));
+        getDevice()
+                .executeShellCommand(
+                        getSetHibernationCommand(
+                                DeviceUtils.STATSD_ATOM_TEST_PKG,
+                                /* isGlobal */ false, /* isHibernating */
+                                true));
+        waitUntilState(
+                DeviceUtils.STATSD_ATOM_TEST_PKG, /* isGlobal */ false, /* expectedState */ true);
 
         AtomTestUtils.sendAppBreadcrumbReportedAtom(getDevice());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
@@ -129,9 +163,14 @@ public class AppHibernationStatsTest extends DeviceTestCase implements IBuildRec
     public void testGlobalHibernatedApps() throws Exception {
         ConfigUtils.uploadConfigForPulledAtom(getDevice(), DeviceUtils.STATSD_ATOM_TEST_PKG,
                 AtomsProto.Atom.GLOBAL_HIBERNATED_APPS_FIELD_NUMBER);
-        getDevice().executeShellCommand(
-                getHibernationCommand(DeviceUtils.STATSD_ATOM_TEST_PKG,
-                        /* isGlobal */ true, /* isHibernating */ true));
+        getDevice()
+                .executeShellCommand(
+                        getSetHibernationCommand(
+                                DeviceUtils.STATSD_ATOM_TEST_PKG,
+                                /* isGlobal */ true, /* isHibernating */
+                                true));
+        waitUntilState(
+                DeviceUtils.STATSD_ATOM_TEST_PKG, /* isGlobal */ true, /* expectedState */ true);
 
         AtomTestUtils.sendAppBreadcrumbReportedAtom(getDevice());
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
@@ -147,19 +186,42 @@ public class AppHibernationStatsTest extends DeviceTestCase implements IBuildRec
         for (StatsLog.EventMetricData d : data) {
             AtomsProto.UserLevelHibernationStateChanged atom =
                     d.getAtom().getUserLevelHibernationStateChanged();
-            if (atom.getPackageName().equals(DeviceUtils.STATSD_ATOM_TEST_PKG)) {
-                assertThat(atom.getUserId()).isEqualTo(currentUser);
-                assertThat(atom.getIsHibernating()).isEqualTo(isHibernating);
+            if (atom.getPackageName().equals(DeviceUtils.STATSD_ATOM_TEST_PKG)
+                    && atom.getUserId() == currentUser
+                    && atom.getIsHibernating() == isHibernating) {
                 return;
             }
         }
-        fail(String.format("Did not find a matching event for package %s",
-                DeviceUtils.STATSD_ATOM_TEST_PKG));
+        fail(
+                String.format(
+                        "Did not find a matching event for package %s, user %d with"
+                                + " isHibernating %b",
+                        DeviceUtils.STATSD_ATOM_TEST_PKG, currentUser, isHibernating));
     }
 
-    private static String getHibernationCommand(
-            String packageName, boolean isGlobal, boolean isHibernating) {
-        return String.format(CMD_APP_HIBERNATION_SET_STATE,
-                (isGlobal ? GLOBAL_OPTION : ""), packageName, isHibernating);
+    private void waitUntilState(String packageName, boolean isGlobal, boolean expectedState)
+            throws Exception {
+        final String cmd =
+                isGlobal
+                        ? String.format("cmd app_hibernation get-state --global %s", packageName)
+                        : String.format(
+                                "cmd app_hibernation get-state --user %d %s",
+                                getDevice().getCurrentUser(), packageName);
+        SystemUtil.eventually(
+                () -> {
+                    String output = getDevice().executeShellCommand(cmd).trim();
+                    assertThat(output).isEqualTo(String.valueOf(expectedState));
+                },
+                STATE_TRANSITION_TIMEOUT_MS);
+    }
+
+    private String getSetHibernationCommand(
+            String packageName, boolean isGlobal, boolean isHibernating) throws Exception {
+        return isGlobal
+                ? String.format(
+                        "cmd app_hibernation set-state --global %s %b", packageName, isHibernating)
+                : String.format(
+                        "cmd app_hibernation set-state --user %d %s %b",
+                        getDevice().getCurrentUser(), packageName, isHibernating);
     }
 }
