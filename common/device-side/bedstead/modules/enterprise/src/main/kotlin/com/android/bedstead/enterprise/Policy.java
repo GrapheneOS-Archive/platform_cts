@@ -31,7 +31,6 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLI
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_PARENT;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_UNAFFILIATED_OTHER_USERS;
-import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CAN_BE_DELEGATED;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.INHERITABLE;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedDeviceOwnerSecondaryUserKt.includeRunOnAffiliatedDeviceOwnerSecondaryUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnCloneProfileAlongsideManagedProfileKt.includeRunOnCloneProfileAlongsideManagedProfile;
@@ -110,7 +109,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -135,185 +133,109 @@ public final class Policy {
                     DELEGATION_CERT_SELECTION,
                     DELEGATION_SECURITY_LOGGING);
 
+    // APPLIED_BY_ states that can generate delegate test cases
+    private static final int DELEGATABLE_APPLIED_BY_STATES =
+            APPLIED_BY_SINGLE_DEVICE_OWNER
+                    | APPLIED_BY_SYSTEM_DEVICE_OWNER
+                    | APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
+                    | APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
+                    | APPLIED_BY_PROFILE_OWNER_ON_USER0
+                    | APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
+                    | APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE;
+
     // This is a map containing all Include* annotations and the flags which lead to them
     // This is not validated - every state must have a single APPLIED_BY annotation
-    private static final ImmutableMap<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>>
-            STATE_ANNOTATIONS =
-                    ImmutableMap
-                            .<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>>builder()
-                            .put(
-                                    APPLIED_BY_SYSTEM_DEVICE_OWNER | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(includeRunOnSystemDeviceOwnerUser()))
-                            .put(
-                                    APPLIED_BY_SYSTEM_DEVICE_OWNER
-                                            | APPLIES_TO_OWN_USER
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(includeRunOnSystemDeviceOwnerUser()))
-                            .put(
-                                    APPLIED_BY_SYSTEM_DEVICE_OWNER
-                                            | APPLIES_TO_UNAFFILIATED_OTHER_USERS,
-                                    singleAnnotation(
-                                            includeRunOnUnaffiliatedDeviceOwnerSecondaryUser()))
-                            .put(
-                                    APPLIED_BY_SYSTEM_DEVICE_OWNER
-                                            | APPLIES_TO_UNAFFILIATED_OTHER_USERS
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnUnaffiliatedDeviceOwnerSecondaryUser()))
-                            .put(
-                                    APPLIED_BY_SYSTEM_DEVICE_OWNER
-                                            | APPLIES_TO_AFFILIATED_OTHER_USERS,
-                                    singleAnnotation(
-                                            includeRunOnAffiliatedDeviceOwnerSecondaryUser()))
-                            .put(
-                                    APPLIED_BY_SYSTEM_DEVICE_OWNER
-                                            | APPLIES_TO_AFFILIATED_OTHER_USERS
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnAffiliatedDeviceOwnerSecondaryUser()))
-                            .put(
-                                    APPLIED_BY_SINGLE_DEVICE_OWNER | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(includeRunOnSingleDeviceOwnerUser()))
-                            .put(
-                                    APPLIED_BY_SINGLE_DEVICE_OWNER
-                                            | APPLIES_TO_OWN_USER
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(includeRunOnSingleDeviceOwnerUser()))
-                            .put(
-                                    APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
-                                            | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(
-                                            includeRunOnAffiliatedProfileOwnerAdditionalUser()))
-                            .put(
-                                    APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
-                                            | APPLIES_TO_OWN_USER
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnAffiliatedProfileOwnerAdditionalUser()))
-                            .put(
-                                    APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
-                                            | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(includeRunOnProfileOwnerAdditionalUser()))
-                            .put(
-                                    APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
-                                            | APPLIES_TO_OWN_USER
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnProfileOwnerAdditionalUser()))
-                            .put(
-                                    APPLIED_BY_PROFILE_OWNER_ON_USER0 | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(includeRunOnProfileOwnerPrimaryUser()))
-                            .put(
-                                    APPLIED_BY_PROFILE_OWNER_ON_USER0
-                                            | APPLIES_TO_OWN_USER
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnProfileOwnerPrimaryUser()))
-                            .put(
-                                    APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(
-                                            includeRunOnProfileOwnerProfileWithNoDeviceOwner()))
-                            .put(
-                                    APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_OWN_USER
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnProfileOwnerProfileWithNoDeviceOwner()))
-                            .put(
-                                    APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(includeRunOnOrganizationOwnedProfileOwner()))
-                            .put(
-                                    APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_OWN_USER
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnOrganizationOwnedProfileOwner()))
-                            .put(
-                                    APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_PARENT,
-                                    singleAnnotation(
-                                            includeRunOnParentOfProfileOwnerWithNoDeviceOwner()))
-                            .put(
-                                    APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_PARENT
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnParentOfProfileOwnerWithNoDeviceOwner()))
-                            .put(
-                                    APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_PARENT,
-                                    singleAnnotation(
-                                            includeRunOnParentOfOrganizationOwnedProfileOwner()))
-                            .put(
-                                    APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_PARENT
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnParentOfOrganizationOwnedProfileOwner()))
-                            .put(
-                                    APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_UNAFFILIATED_OTHER_USERS,
-                                    singleAnnotation(
-                                            includeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfile()))
-                            .put(
-                                    APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_UNAFFILIATED_OTHER_USERS
-                                            | CAN_BE_DELEGATED,
-                                    generateDelegateAnnotation(
-                                            includeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfile()))
-                            .put(
-                                    APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_UNAFFILIATED_OTHER_USERS,
-                                    singleAnnotation(
-                                            includeRunOnSecondaryUserInDifferentProfileGroupToOrganizationOwnedProfileOwnerProfileUsingParentInstance()))
+    private static final ImmutableMap<Integer, Set<Annotation>> STATE_ANNOTATIONS =
+            ImmutableMap.<Integer, Set<Annotation>>builder()
+                    .put(
+                            APPLIED_BY_SYSTEM_DEVICE_OWNER | APPLIES_TO_OWN_USER,
+                            ImmutableSet.of(includeRunOnSystemDeviceOwnerUser()))
+                    .put(
+                            APPLIED_BY_SYSTEM_DEVICE_OWNER | APPLIES_TO_UNAFFILIATED_OTHER_USERS,
+                            ImmutableSet.of(includeRunOnUnaffiliatedDeviceOwnerSecondaryUser()))
+                    .put(
+                            APPLIED_BY_SYSTEM_DEVICE_OWNER | APPLIES_TO_AFFILIATED_OTHER_USERS,
+                            ImmutableSet.of(includeRunOnAffiliatedDeviceOwnerSecondaryUser()))
+                    .put(
+                            APPLIED_BY_SINGLE_DEVICE_OWNER | APPLIES_TO_OWN_USER,
+                            ImmutableSet.of(includeRunOnSingleDeviceOwnerUser()))
+                    .put(
+                            APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER | APPLIES_TO_OWN_USER,
+                            ImmutableSet.of(includeRunOnAffiliatedProfileOwnerAdditionalUser()))
+                    .put(
+                            APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER | APPLIES_TO_OWN_USER,
+                            ImmutableSet.of(includeRunOnProfileOwnerAdditionalUser()))
+                    .put(
+                            APPLIED_BY_PROFILE_OWNER_ON_USER0 | APPLIES_TO_OWN_USER,
+                            ImmutableSet.of(includeRunOnProfileOwnerPrimaryUser()))
+                    .put(
+                            APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE | APPLIES_TO_OWN_USER,
+                            ImmutableSet.of(includeRunOnProfileOwnerProfileWithNoDeviceOwner()))
+                    .put(
+                            APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
+                                    | APPLIES_TO_OWN_USER,
+                            ImmutableSet.of(includeRunOnOrganizationOwnedProfileOwner()))
+                    .put(
+                            APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE | APPLIES_TO_PARENT,
+                            ImmutableSet.of(includeRunOnParentOfProfileOwnerWithNoDeviceOwner()))
+                    .put(
+                            APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE | APPLIES_TO_PARENT,
+                            ImmutableSet.of(includeRunOnParentOfOrganizationOwnedProfileOwner()))
+                    .put(
+                            APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
+                                    | APPLIES_TO_UNAFFILIATED_OTHER_USERS,
+                            ImmutableSet.of(
+                                    includeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfile()))
+                    .put(
+                            APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
+                                    | APPLIES_TO_UNAFFILIATED_OTHER_USERS,
+                            ImmutableSet.of(
+                                    includeRunOnSecondaryUserInDifferentProfileGroupToOrganizationOwnedProfileOwnerProfileUsingParentInstance()))
 
-                            // The model here is that APPLIED_BY_PARENT + APPLIES_TO_OWN_USER means
-                            // it applies to the parent of the DPC - I'm not sure this is the best
-                            // model (APPLIES_TO_PARENT would also be reasonable)
-                            .put(
-                                    APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(
-                                            includeRunOnParentOfProfileOwnerUsingParentInstance()))
-                            .put(
-                                    APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(
-                                            includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance()))
-                            .put(
-                                    APPLIED_BY_FINANCED_DEVICE_OWNER | APPLIES_TO_OWN_USER,
-                                    singleAnnotation(includeRunOnFinancedDeviceOwnerUser()))
-                            .put(
-                                    APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_OWN_USER
-                                            | INHERITABLE,
-                                    multipleAnnotations(
-                                            includeRunOnCloneProfileAlongsideManagedProfileUsingParentInstance(),
-                                            includeRunOnPrivateProfileAlongsideManagedProfileUsingParentInstance()))
-                            .put(
-                                    APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_OWN_USER
-                                            | INHERITABLE,
-                                    multipleAnnotations(
-                                            includeRunOnCloneProfileAlongsideOrganizationOwnedProfileUsingParentInstance(),
-                                            includeRunOnPrivateProfileAlongsideOrganizationOwnedProfileUsingParentInstance()))
-                            .put(
-                                    APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_PARENT
-                                            | INHERITABLE,
-                                    multipleAnnotations(
-                                            includeRunOnCloneProfileAlongsideOrganizationOwnedProfile(),
-                                            includeRunOnPrivateProfileAlongsideOrganizationOwnedProfile()))
-                            .put(
-                                    APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
-                                            | APPLIES_TO_PARENT
-                                            | INHERITABLE,
-                                    multipleAnnotations(
-                                            includeRunOnCloneProfileAlongsideManagedProfile(),
-                                            includeRunOnPrivateProfileAlongsideManagedProfile()))
-                            .build();
+                    // The model here is that APPLIED_BY_PARENT + APPLIES_TO_OWN_USER means
+                    // it applies to the parent of the DPC - I'm not sure this is the best
+                    // model (APPLIES_TO_PARENT would also be reasonable)
+                    .put(
+                            APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
+                                    | APPLIES_TO_OWN_USER,
+                            ImmutableSet.of(includeRunOnParentOfProfileOwnerUsingParentInstance()))
+                    .put(
+                            APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
+                                    | APPLIES_TO_OWN_USER,
+                            ImmutableSet.of(
+                                    includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance()))
+                    .put(
+                            APPLIED_BY_FINANCED_DEVICE_OWNER | APPLIES_TO_OWN_USER,
+                            ImmutableSet.of(includeRunOnFinancedDeviceOwnerUser()))
+                    .put(
+                            APPLIED_BY_PARENT_INSTANCE_OF_NON_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
+                                    | APPLIES_TO_OWN_USER
+                                    | INHERITABLE,
+                            ImmutableSet.of(
+                                    includeRunOnCloneProfileAlongsideManagedProfileUsingParentInstance(),
+                                    includeRunOnPrivateProfileAlongsideManagedProfileUsingParentInstance()))
+                    .put(
+                            APPLIED_BY_PARENT_INSTANCE_OF_ORGANIZATIONAL_OWNED_PROFILE_OWNER_PROFILE
+                                    | APPLIES_TO_OWN_USER
+                                    | INHERITABLE,
+                            ImmutableSet.of(
+                                    includeRunOnCloneProfileAlongsideOrganizationOwnedProfileUsingParentInstance(),
+                                    includeRunOnPrivateProfileAlongsideOrganizationOwnedProfileUsingParentInstance()))
+                    .put(
+                            APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
+                                    | APPLIES_TO_PARENT
+                                    | INHERITABLE,
+                            ImmutableSet.of(
+                                    includeRunOnCloneProfileAlongsideOrganizationOwnedProfile(),
+                                    includeRunOnPrivateProfileAlongsideOrganizationOwnedProfile()))
+                    .put(
+                            APPLIED_BY_UNAFFILIATED_PROFILE_OWNER_PROFILE
+                                    | APPLIES_TO_PARENT
+                                    | INHERITABLE,
+                            ImmutableSet.of(
+                                    includeRunOnCloneProfileAlongsideManagedProfile(),
+                                    includeRunOnPrivateProfileAlongsideManagedProfile()))
+                    .build();
     // This must contain one key for every APPLIED_BY that is being used, and maps to the
     // "default" for testing that DPC type
     // in general this will be a state which runs on the same user as the dpc.
@@ -475,58 +397,64 @@ public final class Policy {
         return new AutoAnnotation_Policy_includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance();
     }
 
-    private static Function<EnterprisePolicyWrapper, Set<Annotation>> singleAnnotation(
-            Annotation annotation) {
-        return (i) -> ImmutableSet.of(annotation);
-    }
+    private static Stream<Annotation> generateDelegateAnnotation(
+            Annotation annotation, EnterprisePolicyWrapper policy) {
+        Annotation[] existingAnnotations =
+                filterAnnotations(
+                        annotation.annotationType().getAnnotations(), EnsureHasNoDelegate.class);
+        return policy.getDelegatedScopes().stream()
+                .map(
+                        scope -> {
+                            Annotation[] newAnnotations =
+                                    Arrays.copyOf(
+                                            existingAnnotations, existingAnnotations.length + 1);
+                            newAnnotations[newAnnotations.length - 1] =
+                                    ensureHasDelegate(
+                                            EnsureHasDelegate.AdminType.PRIMARY,
+                                            new String[] {scope},
+                                            /* isPrimary= */ true);
 
-    private static Function<EnterprisePolicyWrapper, Set<Annotation>> multipleAnnotations(
-            Annotation... annotations) {
-        return (i) -> ImmutableSet.copyOf(annotations);
-    }
-
-    private static Function<EnterprisePolicyWrapper, Set<Annotation>> generateDelegateAnnotation(
-            Annotation annotation) {
-        return (policy) -> {
-            Annotation[] existingAnnotations =
-                    filterAnnotations(
-                            annotation.annotationType().getAnnotations(),
-                            EnsureHasNoDelegate.class);
-            return policy.getDelegatedScopes().stream()
-                    .map(
-                            scope -> {
-                                Annotation[] newAnnotations =
-                                        Arrays.copyOf(
-                                                existingAnnotations,
-                                                existingAnnotations.length + 1);
-                                newAnnotations[newAnnotations.length - 1] =
-                                        ensureHasDelegate(
-                                                EnsureHasDelegate.AdminType.PRIMARY,
-                                                new String[] {scope},
-                                                /* isPrimary= */ true);
-
-                                return new DynamicParameterizedAnnotation(
-                                        annotation.annotationType().getSimpleName()
-                                                + "Delegate_"
-                                                + scope,
-                                        newAnnotations);
-                            })
-                    .collect(Collectors.toSet());
-        };
+                            return new DynamicParameterizedAnnotation(
+                                    annotation.annotationType().getSimpleName()
+                                            + "Delegate_"
+                                            + scope,
+                                    newAnnotations);
+                        });
     }
 
     private static Stream<Annotation> maybeAddDelegationTestCases(
-            int stateFlags, EnterprisePolicyWrapper enterprisePolicy, Annotation baseAnnotation) {
+            int stateFlags,
+            boolean canBeDelegated,
+            EnterprisePolicyWrapper enterprisePolicy,
+            Set<Annotation> baseAnnotations) {
         Stream.Builder<Annotation> builder = Stream.builder();
-        builder.add(baseAnnotation);
+        baseAnnotations.forEach(builder::add);
 
-        if (enterprisePolicy.canBeDelegated(stateFlags)) {
-            generateDelegateAnnotation(baseAnnotation)
-                    .apply(enterprisePolicy)
+        if (canBeDelegated && enterprisePolicy.canBeDelegated(stateFlags)) {
+            baseAnnotations.stream()
+                    .flatMap(annotation -> generateDelegateAnnotation(annotation, enterprisePolicy))
                     .forEach(builder::add);
         }
 
         return builder.build();
+    }
+
+    private static boolean shouldGenerateDelegateTestsForState(int appliedByFlags) {
+        return (appliedByFlags & DELEGATABLE_APPLIED_BY_STATES) != 0;
+    }
+
+    private static Set<Annotation> getDpcPolicyAppliesStates(
+            EnterprisePolicyWrapper enterprisePolicy) {
+        return STATE_ANNOTATIONS.entrySet().stream()
+                .filter(entry -> enterprisePolicy.willApply(entry.getKey()))
+                .flatMap(
+                        entry ->
+                                maybeAddDelegationTestCases(
+                                        entry.getKey(),
+                                        shouldGenerateDelegateTestsForState(entry.getKey()),
+                                        enterprisePolicy,
+                                        entry.getValue()))
+                .collect(Collectors.toSet());
     }
 
     /** Get annotations that were derived against each passed in {@link EnterprisePolicyWrapper} */
@@ -535,14 +463,7 @@ public final class Policy {
         Map<String, Set<Annotation>> policyClassToAnnotationsMap = new HashMap<>();
 
         for (EnterprisePolicyWrapper enterprisePolicy : enterprisePolicies) {
-            Set<Annotation> annotations = new HashSet<>();
-
-            for (Map.Entry<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>> annotation :
-                    STATE_ANNOTATIONS.entrySet()) {
-                if (enterprisePolicy.willApply(annotation.getKey())) {
-                    annotations.addAll(annotation.getValue().apply(enterprisePolicy));
-                }
-            }
+            Set<Annotation> annotations = getDpcPolicyAppliesStates(enterprisePolicy);
 
             for (var permission : enterprisePolicy.getPermissions()) {
                 annotations.add(generateParameterizedPermissionAnnotation(permission));
@@ -566,14 +487,7 @@ public final class Policy {
      * <p>These are states which should be run where the policy is able to be applied.
      */
     public static List<Annotation> policyAppliesStates(EnterprisePolicyWrapper enterprisePolicy) {
-        Set<Annotation> annotations = new HashSet<>();
-
-        for (Map.Entry<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>> annotation :
-                STATE_ANNOTATIONS.entrySet()) {
-            if (enterprisePolicy.willApply(annotation.getKey())) {
-                annotations.addAll(annotation.getValue().apply(enterprisePolicy));
-            }
-        }
+        Set<Annotation> annotations = getDpcPolicyAppliesStates(enterprisePolicy);
 
         for (AppOp appOp : enterprisePolicy.getAppOps()) {
             // TODO(b/219750042): Currently we only test that app ops apply to the current user
@@ -614,14 +528,11 @@ public final class Policy {
      */
     public static List<Annotation> policyDoesNotApplyStates(
             EnterprisePolicyWrapper enterprisePolicy) {
-        Set<Annotation> annotations = new HashSet<>();
-
-        for (Map.Entry<Integer, Function<EnterprisePolicyWrapper, Set<Annotation>>> annotation :
-                STATE_ANNOTATIONS.entrySet()) {
-            if (enterprisePolicy.willNotApply(annotation.getKey())) {
-                annotations.addAll(annotation.getValue().apply(enterprisePolicy));
-            }
-        }
+        Set<Annotation> annotations =
+                STATE_ANNOTATIONS.entrySet().stream()
+                        .filter(entry -> enterprisePolicy.willNotApply(entry.getKey()))
+                        .flatMap(entry -> entry.getValue().stream())
+                        .collect(Collectors.toSet());
 
         removeShadowedAnnotations(annotations);
 
@@ -734,7 +645,10 @@ public final class Policy {
                         .flatMap(
                                 entry ->
                                         maybeAddDelegationTestCases(
-                                                entry.getKey(), enterprisePolicy, entry.getValue()))
+                                                entry.getKey(),
+                                                /* canBeDelegated= */ true,
+                                                enterprisePolicy,
+                                                ImmutableSet.of(entry.getValue())))
                         .collect(Collectors.toSet());
 
         for (AppOp appOp : enterprisePolicy.getAppOps()) {
