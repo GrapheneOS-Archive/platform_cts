@@ -358,7 +358,6 @@ class BluetoothAdapterTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_LEAUDIO_OVER_HDT_PHY_API)
     fun isLeHighDataThroughputPhySupported() {
         assumeTrue(context.hasBluetooth())
 
