@@ -330,4 +330,41 @@ public class KinematicScrollerSystemTest {
                 INITIAL_TIME_MILLIS,
                 mUnderTest.getCurrentTimeMillis());
     }
+
+    @Test
+    public void setDragMultiplier_higherMultiplier_travelsLessAndDeceleratesFaster() {
+        mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
+        mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
+        float defaultPosition = mUnderTest.getCurrentPosition();
+        float defaultVelocity = mUnderTest.getCurrentVelocity();
+
+        mUnderTest.reset();
+        mUnderTest.setDragMultiplier(2.0f);
+        mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
+        mUnderTest.advanceTo(INITIAL_TIME_MILLIS + 100L);
+        float highDragPosition = mUnderTest.getCurrentPosition();
+        float highDragVelocity = mUnderTest.getCurrentVelocity();
+
+        assertTrue(
+                "A fling without drag modifications must travel further than one with higher"
+                        + " drag",
+                Math.abs(defaultPosition - INITIAL_POSITION)
+                        > Math.abs(highDragPosition - INITIAL_POSITION));
+        assertTrue(
+                "A fling without drag modifications must end with higher velocity than one with"
+                        + " higher drag",
+                Math.abs(defaultVelocity) > Math.abs(highDragVelocity));
+    }
+
+    @Test
+    public void getDragMultiplier_isCorrectValue() {
+        float multiplier = 0.5f;
+        mUnderTest.setDragMultiplier(multiplier);
+
+        assertEquals(
+                "The drag multiplier returned must be the same as the one set",
+                multiplier,
+                mUnderTest.getDragMultiplier(),
+                0.0f);
+    }
 }
