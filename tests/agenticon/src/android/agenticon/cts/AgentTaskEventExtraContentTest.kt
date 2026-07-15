@@ -61,11 +61,11 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder",
-            "android.agenticon.AgentTaskEvent.Extension.Builder#build",
-            "android.agenticon.AgentTaskEvent.Extension#getText",
-            "android.agenticon.AgentTaskEvent.Extension#getLeadingIcons",
-            "android.agenticon.AgentTaskEvent.Extension#getTrailingIcons",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#build",
+            "android.agenticon.AgentTaskEvent.ExtraContent#getText",
+            "android.agenticon.AgentTaskEvent.ExtraContent#getLeadingIcons",
+            "android.agenticon.AgentTaskEvent.ExtraContent#getTrailingIcons",
         ]
     )
     fun testBuilder_text_validArgs_succeeds() {
@@ -81,11 +81,11 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder",
-            "android.agenticon.AgentTaskEvent.Extension.Builder#build",
-            "android.agenticon.AgentTaskEvent.Extension#getText",
-            "android.agenticon.AgentTaskEvent.Extension#getLeadingIcons",
-            "android.agenticon.AgentTaskEvent.Extension#getTrailingIcons",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#build",
+            "android.agenticon.AgentTaskEvent.ExtraContent#getText",
+            "android.agenticon.AgentTaskEvent.ExtraContent#getLeadingIcons",
+            "android.agenticon.AgentTaskEvent.ExtraContent#getTrailingIcons",
         ]
     )
     fun testBuilder_leadingIcons_validArgs_succeeds() {
@@ -105,11 +105,11 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder",
-            "android.agenticon.AgentTaskEvent.Extension.Builder#build",
-            "android.agenticon.AgentTaskEvent.Extension#getText",
-            "android.agenticon.AgentTaskEvent.Extension#getLeadingIcons",
-            "android.agenticon.AgentTaskEvent.Extension#getTrailingIcons",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#build",
+            "android.agenticon.AgentTaskEvent.ExtraContent#getText",
+            "android.agenticon.AgentTaskEvent.ExtraContent#getLeadingIcons",
+            "android.agenticon.AgentTaskEvent.ExtraContent#getTrailingIcons",
         ]
     )
     fun testBuilder_trailingIcons_validArgs_succeeds() {
@@ -129,7 +129,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension#getMaxAllowedLeadingIcons"
+            "android.agenticon.AgentTaskEvent.ExtraContent#getMaxAllowedLeadingIcons"
         ]
     )
     fun testMaxLeadingIcons_atLeastOne() {
@@ -139,7 +139,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension#getMaxAllowedLeadingIcons"
+            "android.agenticon.AgentTaskEvent.ExtraContent#getMaxAllowedLeadingIcons"
         ]
     )
     fun testMaxLeadingIcons_correctValue() {
@@ -149,7 +149,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension#getMaxAllowedTrailingIcons"
+            "android.agenticon.AgentTaskEvent.ExtraContent#getMaxAllowedTrailingIcons"
         ]
     )
     fun testMaxTrailingIcons_atLeastOne() {
@@ -159,7 +159,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension#getMaxAllowedTrailingIcons"
+            "android.agenticon.AgentTaskEvent.ExtraContent#getMaxAllowedTrailingIcons"
         ]
     )
     fun testMaxTrailingIcons_correctValue() {
@@ -169,7 +169,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder"
         ]
     )
     fun testBuilder_nullText_throwsNPE() {
@@ -181,7 +181,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder"
         ]
     )
     fun testBuilder_emptyText_throwsIllegalArgumentException() {
@@ -193,7 +193,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder"
         ]
     )
     fun testBuilder_nullIconLeadingIconsList_throwsNPE() {
@@ -210,7 +210,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder"
         ]
     )
     fun testBuilder_nullIconTrailingIconsList_throwsNPE() {
@@ -227,7 +227,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder"
         ]
     )
     fun testBuilder_emptyIconLists_throwsIllegalArgumentException() {
@@ -239,7 +239,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder"
         ]
     )
     fun testBuilder_leadingIconListWithNull_throwsNPE() {
@@ -251,7 +251,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder"
         ]
     )
     fun testBuilder_trailingIconListWithNull_throwsNPE() {
@@ -263,8 +263,8 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#setLeadingIcons",
-            "android.agenticon.AgentTaskEvent.Extension.Builder#setTrailingIcons",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#setLeadingIcons",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#setTrailingIcons",
         ]
     )
     fun testBuilder_setters_work() {
@@ -283,7 +283,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#setText"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#setText"
         ]
     )
     fun testBuilder_setText_work() {
@@ -297,8 +297,8 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#setLeadingIcons",
-            "android.agenticon.AgentTaskEvent.Extension.Builder#setTrailingIcons",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#setLeadingIcons",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#setTrailingIcons",
         ]
     )
     fun testBuilder_settersEmpty_work() {
@@ -318,7 +318,7 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder"
         ]
     )
     fun testBuilder_copyConstructor_works() {
@@ -339,9 +339,9 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension#writeToParcel",
-            "android.agenticon.AgentTaskEvent.Extension#describeContents",
-            "android.agenticon.AgentTaskEvent.Extension#CREATOR"
+            "android.agenticon.AgentTaskEvent.ExtraContent#writeToParcel",
+            "android.agenticon.AgentTaskEvent.ExtraContent#describeContents",
+            "android.agenticon.AgentTaskEvent.ExtraContent#CREATOR"
         ]
     )
     fun testParcelable_works() {
@@ -377,7 +377,7 @@ class AgentTaskEventExtraContentTest {
     }
 
     @Test
-    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Extension.Builder#build"])
+    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.ExtraContent.Builder#build"])
     fun testBuilder_noTextOrIcon_throwsException() {
         val builder = AgentTaskEvent.ExtraContent.Builder(text).setText(null)
         assertThrows(IllegalStateException::class.java) {
@@ -393,8 +393,8 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder",
-            "android.agenticon.AgentTaskEvent.Extension.Builder#build"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#build"
         ]
     )
     fun testBuilder_tooManyLeadingIcons_truncatesList() {
@@ -414,8 +414,8 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#setLeadingIcons",
-            "android.agenticon.AgentTaskEvent.Extension.Builder#build"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#setLeadingIcons",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#build"
         ]
     )
     fun testSetLeadingIcons_tooManyLeadingIcons_truncatesList() {
@@ -437,8 +437,8 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder",
-            "android.agenticon.AgentTaskEvent.Extension.Builder#build"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#build"
         ]
     )
     fun testBuilder_tooManyTrailingIcons_truncatesList() {
@@ -459,8 +459,8 @@ class AgentTaskEventExtraContentTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Extension.Builder#Builder",
-            "android.agenticon.AgentTaskEvent.Extension.Builder#build"
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#Builder",
+            "android.agenticon.AgentTaskEvent.ExtraContent.Builder#build"
         ]
     )
     fun testSetTrailingIcons_tooManyTrailingIcons_truncatesList() {
