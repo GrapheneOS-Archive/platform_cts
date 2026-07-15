@@ -74,9 +74,6 @@ java_defaults {
 
     team: "trendy_team_ravenwood",
     build_resources: true,
-    ravenizer: {
-        strip_mockito: true,
-    },
 }
 
 android_test {

@@ -107,10 +107,6 @@ android_ravenwood_test {
     ],
 
     sdk_version: "test_current",
-
-    ravenizer: {
-        strip_mockito: true,
-    },
 }
 
 test_module_config {
