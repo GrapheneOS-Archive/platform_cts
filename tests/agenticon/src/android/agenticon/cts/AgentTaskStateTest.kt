@@ -69,6 +69,7 @@ class AgentTaskStateTest {
         "android.agenticon.AgentTaskState#getIcon",
         "android.agenticon.AgentTaskState#getContentDescription",
         "android.agenticon.AgentTaskState#getClickAction",
+        "android.agenticon.AgentTaskState#shouldLoopAnimation",
         "android.agenticon.AgentTaskState#shouldInterruptPreviousAnimation"
     ]
     )
@@ -80,6 +81,7 @@ class AgentTaskStateTest {
         assertThat(state.icon).isEqualTo(icon)
         assertThat(state.contentDescription).isEqualTo(contentDescription)
         assertThat(state.clickAction).isNull()
+        assertThat(state.shouldLoopAnimation()).isFalse()
         assertThat(state.shouldInterruptPreviousAnimation()).isFalse()
     }
 
@@ -103,6 +105,7 @@ class AgentTaskStateTest {
         apis = [
         "android.agenticon.AgentTaskState.Builder#setIconAndContentDescription",
         "android.agenticon.AgentTaskState.Builder#setClickAction",
+        "android.agenticon.AgentTaskState.Builder#setShouldLoopAnimation",
         "android.agenticon.AgentTaskState.Builder#setShouldInterruptPreviousAnimation"
     ]
     )
@@ -114,12 +117,14 @@ class AgentTaskStateTest {
         val state = AgentTaskState.Builder(icon, contentDescription)
             .setClickAction(activityPendingIntent)
             .setIconAndContentDescription(newIcon, newDescription)
+            .setShouldLoopAnimation(true)
             .setShouldInterruptPreviousAnimation(true)
             .build()
 
         assertThat(state.icon).isEqualTo(newIcon)
         assertThat(state.contentDescription).isEqualTo(newDescription)
         assertThat(state.clickAction).isEqualTo(activityPendingIntent)
+        assertThat(state.shouldLoopAnimation()).isTrue()
         assertThat(state.shouldInterruptPreviousAnimation()).isTrue()
     }
 
@@ -133,6 +138,7 @@ class AgentTaskStateTest {
         val originalBuilder = AgentTaskState
             .Builder(icon, contentDescription)
             .setClickAction(activityPendingIntent)
+            .setShouldLoopAnimation(true)
             .setShouldInterruptPreviousAnimation(true)
 
         val copiedBuilder = AgentTaskState.Builder(originalBuilder)
@@ -141,6 +147,7 @@ class AgentTaskStateTest {
         assertThat(state.icon).isEqualTo(icon)
         assertThat(state.contentDescription).isEqualTo(contentDescription)
         assertThat(state.clickAction).isEqualTo(activityPendingIntent)
+        assertThat(state.shouldLoopAnimation()).isTrue()
         assertThat(state.shouldInterruptPreviousAnimation()).isTrue()
     }
 
@@ -155,6 +162,7 @@ class AgentTaskStateTest {
     fun testParcelable_works() {
         val state = AgentTaskState.Builder(icon, contentDescription)
             .setClickAction(activityPendingIntent)
+            .setShouldLoopAnimation(false)
             .setShouldInterruptPreviousAnimation(true)
             .build()
 
@@ -172,6 +180,7 @@ class AgentTaskStateTest {
         assertThat(createdState.contentDescription.toString())
             .isEqualTo(state.contentDescription.toString())
         assertThat(createdState.clickAction).isEqualTo(state.clickAction)
+        assertThat(createdState.shouldLoopAnimation()).isEqualTo(state.shouldLoopAnimation())
         assertThat(createdState.shouldInterruptPreviousAnimation())
             .isEqualTo(state.shouldInterruptPreviousAnimation())
     }
