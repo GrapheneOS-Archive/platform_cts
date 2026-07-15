@@ -824,4 +824,16 @@ class AllowlistManagerTest {
         assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_EXPIRATION_TIME_MILLIS)
             .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_EXPIRATION_TIME_MILLIS")
     }
+
+    @ApiTest(
+        apis = [
+            "android.os.allowlist.AllowlistManager#REQUEST_KEY_USER",
+        ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testRequestKeys_constants() {
+        assertThat(AllowlistManager.REQUEST_KEY_USER)
+            .isEqualTo("android.allowlist.request.key.USER")
+    }
 }
