@@ -219,13 +219,13 @@ class SecurePlaybackTest(secure_playback_base_test.SecurePlaybackBaseTest):
     while True:
       response = input('Align Playback Analysis Tool and enter "y" to continue.'
                        ' If video is too large, enter a number'
-                       ' in (0, 1] to scale the video... ')
+                       ' in (0, 2] to scale the video... ')
       if response.lower() == 'y':
         break
       else:
         try:
           self.video_scaling = float(response)
-          if self.video_scaling <= 0 or self.video_scaling > 1:
+          if self.video_scaling <= 0 or self.video_scaling > 2:
             logging.error(
                 'Invalid video scaling factor: %.2f', self.video_scaling
             )
