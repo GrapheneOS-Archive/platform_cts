@@ -16,6 +16,7 @@
 
 package com.android.bedstead.enterprise.policies;
 
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PARENT_INSTANCE_OF_PROFILE_OWNER_PROFILE;
@@ -30,14 +31,15 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.INHER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 
 /**
- * Policy used for {@code DevicePolicyManager#setKeyguardDisabledFeatures} with
- * {@code DevicePolicyManager#KEYGUARD_DISABLE_IRIS}
+ * Policy used for {@code DevicePolicyManager#setKeyguardDisabledFeatures} with {@code
+ * DevicePolicyManager#KEYGUARD_DISABLE_IRIS}
  */
 @EnterprisePolicy(
         dpc = {
             APPLIED_BY_DEVICE_OWNER
                     | APPLIED_BY_PROFILE_OWNER_ON_USER0
                     | APPLIED_BY_UNAFFILIATED_FULL_USER_PROFILE_OWNER
+                    | APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
                     | APPLIED_BY_FINANCED_DEVICE_OWNER
                     | APPLIED_BY_PARENT_INSTANCE_OF_PROFILE_OWNER_PROFILE
                     | CANNOT_BE_APPLIED_BY_ROLE_HOLDER
@@ -50,8 +52,8 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
                     | INHERITABLE // only if there isn't a separate challenge
         }) // setKeyguardDisabledFeatures needs to be updated to accept a null componentName
 // permissions = {
-//        @EnterprisePolicy.Permission(appliedWith = MANAGE_DEVICE_POLICY_KEYGUARD, appliesTo = APPLIES_TO_OWN_USER)
-//})
+//        @EnterprisePolicy.Permission(appliedWith = MANAGE_DEVICE_POLICY_KEYGUARD, appliesTo =
+// APPLIES_TO_OWN_USER)
+// })
 // TODO: Add USES_POLICY_DISABLE_KEYGUARD_FEATURES device admin
-public final class KeyguardDisableIris {
-}
+public final class KeyguardDisableIris {}
