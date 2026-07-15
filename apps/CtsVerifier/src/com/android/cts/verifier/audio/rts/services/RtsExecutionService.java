@@ -89,7 +89,7 @@ public class RtsExecutionService extends Service {
         }
 
         String testFqcn =
-                (intent != null) ? intent.getStringExtra(RtsTestActivity.EXTRA_TEST_NAME) : null;
+                (intent != null) ? intent.getStringExtra(RtsTestActivity.EXTRA_TEST_FQCN) : null;
 
         if (testFqcn == null) {
             Log.w(TAG, "onStartCommand received null testFqcn or empty action.");
@@ -130,7 +130,7 @@ public class RtsExecutionService extends Service {
                                                                     .ACTION_RTS_TEST_FINISHED);
                                             broadcastIntent.setPackage(getPackageName());
                                             broadcastIntent.putExtra(
-                                                    RtsTestActivity.EXTRA_TEST_NAME, testFqcn);
+                                                    RtsTestActivity.EXTRA_TEST_FQCN, testFqcn);
                                             broadcastIntent.putExtra(
                                                     RtsTestActivity.EXTRA_TEST_STATUS,
                                                     status.getNumber());
@@ -235,11 +235,11 @@ public class RtsExecutionService extends Service {
                 }
 
                 RtsTestEntry.Builder entryBuilder =
-                        RtsTestEntry.newBuilder().setTestName(clazz.getName());
+                        RtsTestEntry.newBuilder().setTestFqcn(clazz.getName());
 
                 if (rtsAnnotation != null) {
-                    for (RigCapability hw : rtsAnnotation.requiredHardware()) {
-                        entryBuilder.addRequiredHardware(hw.name());
+                    for (RigCapability capability : rtsAnnotation.requiredRigCapabilities()) {
+                        entryBuilder.addRequiredRigCapabilities(capability.name());
                     }
                 }
 
@@ -294,7 +294,7 @@ public class RtsExecutionService extends Service {
     private void sendFailureBroadcast(String testFqcn, String message, int startId) {
         Intent broadcastIntent = new Intent(RtsTestActivity.ACTION_RTS_TEST_FINISHED);
         broadcastIntent.setPackage(getPackageName());
-        broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_NAME, testFqcn);
+        broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_FQCN, testFqcn);
         broadcastIntent.putExtra(
                 RtsTestActivity.EXTRA_TEST_STATUS, TestStatus.TEST_STATUS_FAILED.getNumber());
         broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_MESSAGE, message);
