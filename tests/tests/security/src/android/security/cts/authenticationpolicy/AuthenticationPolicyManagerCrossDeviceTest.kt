@@ -119,7 +119,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
     @Before
     fun setUp() {
         assumeTrue("Device must support CompanionDeviceManager",
-            context.getSystemService(CompanionDeviceManager::class.java) != null)
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP))
 
         biometricManager = context.getSystemService(BiometricManager::class.java)
         assertThat(biometricManager).isNotNull()
