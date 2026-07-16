@@ -30,10 +30,13 @@ import static android.telecom.cts.apps.TelecomTestApp.ManagedConnectionServiceAp
 import static android.telecom.cts.apps.TelecomTestApp.TransactionalVoipAppClone;
 import static android.telecom.cts.apps.TelecomTestApp.TransactionalVoipAppMain;
 
+import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
+
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.OutcomeReceiver;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.telecom.CallAttributes;
 import android.telecom.CallControlCallback;
 import android.telecom.CallEndpoint;
@@ -46,6 +49,8 @@ import android.telecom.cts.apps.AppControlWrapper;
 import android.telecom.cts.cuj.BaseAppVerifier;
 
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.android.internal.telecom.flags.Flags;
 
 import org.junit.After;
 import org.junit.Test;
@@ -136,6 +141,47 @@ public class CallAudioRouteTest extends BaseAppVerifier {
             acquireAudioFocusForMusic();
             verifyIncomingCallStateTransitionsWithAudioFocus(managedApp);
             waitForAndVerifyMusicFocus(true, AudioManager.AUDIOFOCUS_GAIN);
+        } finally {
+            releaseAudioFocusForMusic();
+            tearDownApp(managedApp);
+        }
+    }
+
+    /**
+     * Test the scenario where a new MANAGED incoming call is created. While the user is playing
+     * music, the call is received and music playback loses focus. When the telecom manager is
+     * commanded to silence the ringer, the test asserts that the audio focus for the incoming
+     * ringer is abandoned and audio focus is re-gained by the music playback.
+     */
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_DROP_AUDIO_FOCUS_WHEN_RINGER_SILENCED)
+    public void testIncomingCallSilenceRingerWhileMusicPlaying_ManagedConnectionServiceApp()
+            throws Exception {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        assumeNotAutomotive();
+        AppControlWrapper managedApp = null;
+        try {
+            managedApp = bindToApp(ManagedConnectionServiceApp);
+            acquireAudioFocusForMusic();
+
+            String mt = addIncomingCallAndVerify(managedApp);
+            verifyCallIsInState(mt, STATE_RINGING);
+            // wait for ringtone audio focus loss
+            waitForAndVerifyMusicFocus(
+                    false,
+                    AudioManager.AUDIOFOCUS_LOSS,
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK);
+
+            runWithShellPermissionIdentity(
+                    () -> mTelecomManager.silenceRinger(), "android.permission.MODIFY_PHONE_STATE");
+
+            // wait for music to regain focus since ringer is silenced
+            waitForAndVerifyMusicFocus(true, AudioManager.AUDIOFOCUS_GAIN);
+
+            setCallStateAndVerify(managedApp, mt, STATE_DISCONNECTED);
         } finally {
             releaseAudioFocusForMusic();
             tearDownApp(managedApp);

@@ -87,7 +87,7 @@ public class BaseAppVerifier {
     public boolean mSupportsManagedCalls = false;
     public boolean mIsAutomotive = false;
     private BaseAppVerifierImpl mBaseAppVerifierImpl;
-    private TelecomManager mTelecomManager;
+    protected TelecomManager mTelecomManager;
     protected Context mContext = null;
     private static final long UI_TIMEOUT = 5000; // 5 seconds
     private UiDevice mDevice;
