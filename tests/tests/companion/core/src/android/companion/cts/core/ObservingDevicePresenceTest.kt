@@ -19,6 +19,7 @@ package android.companion.cts.core
 import android.Manifest.permission.MANAGE_COMPANION_DEVICES
 import android.Manifest.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE
 import android.companion.DevicePresenceEvent.EVENT_BLE_APPEARED
+import android.os.PowerManager
 import android.companion.DevicePresenceEvent.EVENT_BLE_DISAPPEARED
 import android.companion.ObservingDevicePresenceRequest
 import android.companion.cts.common.MAC_ADDRESS_A
@@ -35,8 +36,12 @@ import android.companion.cts.common.assertValidCompanionDeviceServicesUnbind
 import android.companion.cts.common.toUpperCaseString
 import android.platform.test.annotations.AppModeFull
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.companion.cts.common.waitFor
 import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -297,4 +302,46 @@ class ObservingDevicePresenceTest : CoreTestBase() {
     private fun simulateDeviceDisappeared(associationId: Int) = runShellCommand(
             "cmd companiondevice simulate-device-disappeared $associationId"
     )
+
+    @Test
+    fun test_disassociate_removesBatteryExemptions() {
+        // Create a regular association.
+        targetApp.associate(MAC_ADDRESS_A)
+        val associationId = cdm.myAssociations[0].id
+
+        // Start observing presence.
+        withShellPermissionIdentity(REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE) {
+            cdm.startObservingDevicePresence(MAC_ADDRESS_A.toUpperCaseString())
+        }
+
+        // Simulate device appeared.
+        simulateDeviceEvent(associationId, EVENT_BLE_APPEARED)
+
+        // Make sure valid CompanionDeviceServices bind.
+        assertValidCompanionDeviceServicesBind()
+
+        // Verify the package is exempt from battery optimizations.
+        val powerManager = context.getSystemService(PowerManager::class.java)!!
+        assertTrue(powerManager.isIgnoringBatteryOptimizations(
+            targetApp.packageName))
+
+        // Clear mock service's internal state to prevent unbind crash
+        PrimaryCompanionService.forgetDevicePresence(associationId)
+
+        // Disassociate the association.
+        withShellPermissionIdentity(MANAGE_COMPANION_DEVICES) {
+            cdm.disassociate(associationId)
+        }
+
+        // Verify that targetApp unbinds.
+        assertValidCompanionDeviceServicesUnbind()
+
+        // Verify the package is no longer exempt from battery optimizations.
+        assertTrue("Battery exemption should be cleaned up") {
+            waitFor(timeout = 3.seconds, interval = 100.milliseconds) {
+                !powerManager.isIgnoringBatteryOptimizations(
+                    targetApp.packageName)
+            }
+        }
+    }
 }
