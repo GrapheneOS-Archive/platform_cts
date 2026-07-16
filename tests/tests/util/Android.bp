@@ -56,13 +56,15 @@ android_test {
 
 android_ravenwood_test {
     name: "CtsUtilTestCasesRavenwood",
+    import: {
+        name: "CtsUtilTestCases",
+        include_classes: false,
+    },
     defaults: [
         "cts_defaults",
         "CtsUtilTestCasesDefaults",
     ],
-    build_resources: true,
     exclude_srcs: [
         "src/**/InstallUtilTest.java",
     ],
-    auto_gen_config: true,
 }

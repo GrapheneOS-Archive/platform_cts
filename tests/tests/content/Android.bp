@@ -49,7 +49,10 @@ java_library {
 }
 
 java_defaults {
-    name: "cts_content_resources_defaults",
+    name: "cts_content_defaults",
+    defaults: [
+        "cts_defaults",
+    ],
 
     // Resource unit tests use a private locale and some densities
     aapt_include_all_resources: true,
@@ -65,14 +68,6 @@ java_defaults {
         "-c tgl,tgl-rPH",
         "-c tlh",
         "-c xx,xx-rYY",
-    ],
-}
-
-java_defaults {
-    name: "cts_content_defaults",
-    defaults: [
-        "cts_defaults",
-        "cts_content_resources_defaults",
     ],
 
     // Don't run manifestmerger on dependencies, it is unhappy with the duplicate
@@ -465,12 +460,11 @@ test_module_config {
 
 android_ravenwood_test {
     name: "CtsContentTestCasesRavenwood",
-    defaults: [
-        "cts_defaults",
-        "cts_content_resources_defaults",
-    ],
-    build_resources: true,
-    dont_merge_manifests: true,
+    import: {
+        name: "CtsContentTestCases",
+        include_classes: false,
+    },
+    defaults: ["cts_defaults"],
     libs: [
         "android.test.mock.stubs.system",
         "android.test.base.stubs.system",
@@ -508,17 +502,15 @@ android_ravenwood_test {
         "src/android/content/pm/cts/SignatureTest.java",
         "src/android/content/pm/cts/util/*.java",
     ],
-    auto_gen_config: true,
 }
 
 android_ravenwood_test {
     name: "CtsResourcesTestCasesRavenwood",
-    defaults: [
-        "cts_defaults",
-        "cts_content_resources_defaults",
-    ],
-    build_resources: true,
-    dont_merge_manifests: true,
+    import: {
+        name: "CtsResourcesTestCases",
+        include_classes: false,
+    },
+    defaults: ["cts_defaults"],
     srcs: [
         "src/android/content/res/cts/**/*.java",
     ],
@@ -539,7 +531,6 @@ android_ravenwood_test {
         "flag-junit",
     ],
     platform_apis: true,
-    auto_gen_config: true,
 }
 
 filegroup {

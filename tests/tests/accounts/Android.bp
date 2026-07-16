@@ -46,6 +46,10 @@ android_test {
 
 android_ravenwood_test {
     name: "CtsAccountManagerTestCasesRavenwood",
+    import: {
+        name: "CtsAccountManagerTestCases",
+        include_classes: false,
+    },
     defaults: ["cts_defaults"],
     static_libs: [
         "androidx.annotation_annotation",
@@ -54,5 +58,4 @@ android_ravenwood_test {
     srcs: [
         "src/android/accounts/cts/AccountTest.java",
     ],
-    auto_gen_config: true,
 }
