@@ -26,6 +26,8 @@ java_test_host {
         ":CtsLimitRequestUrisTestsApp",
         ":CtsTrashBehaviorMESTestApp",
         ":CtsTrashBehaviorNoPermTestApp",
+        ":CtsTrashBehaviorMESTestAppSdk36",
+        ":CtsTrashBehaviorNoPermTestAppSdk36",
     ],
     static_libs: [
         "CompatChangeGatingTestBase",
