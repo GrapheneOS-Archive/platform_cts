@@ -22,6 +22,7 @@ import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.with
 import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.withKeyCode;
 
 import static org.hamcrest.CoreMatchers.allOf;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.ComponentName;
@@ -31,11 +32,12 @@ import android.server.wm.KeyguardTestBase;
 import android.server.wm.LockScreenSession;
 import android.view.KeyEvent;
 
-import androidx.test.rule.ActivityTestRule;
+import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
 import com.android.compatibility.common.util.WindowUtil;
 import com.android.cts.input.BlockingQueueEventVerifier;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -47,8 +49,8 @@ import org.junit.Test;
 @Presubmit
 public class KeyguardInputTests extends KeyguardTestBase {
     @Rule
-    public ActivityTestRule<KeyEventActivity> mActivityRule =
-            new ActivityTestRule<>(KeyEventActivity.class);
+    public ActivityScenarioRule<KeyEventActivity> mActivityRule =
+            new ActivityScenarioRule<>(KeyEventActivity.class);
 
     private BlockingQueueEventVerifier mVerifier;
     private KeyEventActivity mActivity;
@@ -57,10 +59,27 @@ public class KeyguardInputTests extends KeyguardTestBase {
     @Override
     public void setUp() {
         assumeTrue(supportsInsecureLock());
-
-        mActivity = mActivityRule.getActivity();
+        mActivityRule.getScenario().onActivity(activity -> mActivity = activity);
         WindowUtil.waitForFocus(mActivity);
         mVerifier = new BlockingQueueEventVerifier(mActivity.getEventQueue());
+    }
+
+    @After
+    public void tearDown() {
+        // If the device does not support an insecure lock screen, setUp() will throw an
+        // AssumptionViolatedException before assigning mActivity. In this case, we can safely
+        // return early as there is no activity state to validate.
+        if (mActivity == null) {
+            return;
+        }
+        mActivityRule
+                .getScenario()
+                .onActivity(
+                        activity ->
+                                assertEquals(
+                                        "The activity was recreated during the test",
+                                        mActivity,
+                                        activity));
     }
 
     /**
