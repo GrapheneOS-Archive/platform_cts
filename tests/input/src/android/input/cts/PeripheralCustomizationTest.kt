@@ -16,10 +16,8 @@
 
 package android.input.cts
 
-import android.Manifest.permission.HARDWARE_TEST
 import android.app.AppOpsManager.MODE_ALLOWED
 import android.app.AppOpsManager.MODE_DEFAULT
-import android.content.pm.PackageManager
 import android.hardware.input.InputManager
 import android.hardware.input.KeyCustomizationTrigger
 import android.hardware.input.SimpleCustomizationAction
@@ -37,12 +35,8 @@ import com.android.compatibility.common.util.UserHelper
 import com.android.compatibility.common.util.WindowUtil
 import com.android.cts.input.BlockingQueueEventVerifier
 import com.android.cts.input.CaptureEventActivity
-import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_COPY
-import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_CUT
 import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F1
 import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F2
-import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_LANGUAGE
-import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_PASTE
 import com.android.cts.input.UinputKeyboard
 import com.android.cts.input.inputeventmatchers.withKeyAction
 import com.android.cts.input.inputeventmatchers.withKeyCode
@@ -50,9 +44,7 @@ import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION
 import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_API_V2
 import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_IMPL_V2
 import com.android.hardware.input.Flags.FLAG_SUPPORT_POEM_INPUT_CUSTOMIZATION
-import java.security.MessageDigest
 import org.hamcrest.Matchers.allOf
-import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,43 +86,21 @@ class PeripheralCustomizationTest {
         private val packageName = context.packageName
         private val inputManager = context.getSystemService(InputManager::class.java)
 
-        private fun getOwnSignatureDigest(): ByteArray {
-            val pm = context.packageManager
-            val packageInfo = pm.getPackageInfo(
-                packageName,
-                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
-            )
-            val signingInfo =
-              packageInfo.signingInfo ?: throw IllegalStateException("No signing info")
-            val apkContentsSigners =
-              signingInfo.apkContentsSigners ?: throw IllegalStateException("No signers")
-            val cert = apkContentsSigners[0].toByteArray()
-            val md = MessageDigest.getInstance("SHA-256")
-            return md.digest(cert)
-        }
-
         @JvmStatic
         @BeforeClass
         fun setUpClass() {
             AppOpsUtils.setOpMode(packageName, OPSTR_MANAGE_PERIPHERAL, MODE_ALLOWED)
-            instrumentation.uiAutomation.adoptShellPermissionIdentity(HARDWARE_TEST)
         }
 
         @JvmStatic
         @AfterClass
         fun tearDownClass() {
-            instrumentation.uiAutomation.dropShellPermissionIdentity()
             AppOpsUtils.setOpMode(packageName, OPSTR_MANAGE_PERIPHERAL, MODE_DEFAULT)
         }
     }
 
     @Before
     fun setUp() {
-        inputManager.addAllowedPeripheralApp(
-            0x18d1,
-            packageName,
-            getOwnSignatureDigest()
-        )
         // TODO(b/454344508): Consider making InputManagerService multi-user aware.
         assumeFalse(
             "InputManagerService only tracks the current user. " +
@@ -143,11 +113,6 @@ class PeripheralCustomizationTest {
             verifier = activity.verifier
         }
         WindowUtil.waitForFocus(activity)
-    }
-
-    @After
-    fun tearDown() {
-        inputManager.removeAllowedPeripheralApp(0x18d1, packageName)
     }
 
     @Test
@@ -683,7 +648,8 @@ class PeripheralCustomizationTest {
             val trigger = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
             )
-            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_SWITCH_INPUT_LANGUAGE)
+            val action =
+                    SimpleCustomizationAction(SimpleCustomizationAction.TYPE_SWITCH_INPUT_LANGUAGE)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
 
