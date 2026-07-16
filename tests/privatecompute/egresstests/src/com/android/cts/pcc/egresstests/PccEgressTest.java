@@ -81,6 +81,11 @@ public class PccEgressTest {
     private static final String HELPER_APP_PACKAGE = "com.android.cts.pcc.egresstests.app";
     private static final ComponentName EGRESS_SERVICE_COMPONENT =
             new ComponentName(HELPER_APP_PACKAGE, HELPER_APP_PACKAGE + ".EgressTestService");
+    private static final long TEMPORARY_SERVICE_DURATION_BASE_MS = 120000L;
+    private static final String INTELLIGENCE_SERVICE_NAME =
+            HELPER_APP_PACKAGE + "/com.android.cts.pcc.egresstests.app.TestPccIntelligenceService";
+    private static final String INFERENCE_SERVICE_NAME =
+            HELPER_APP_PACKAGE + "/com.android.cts.pcc.egresstests.app.TestPccInferenceService";
 
     private Context mContext;
     private String mOriginalAssistant = "";
@@ -107,15 +112,26 @@ public class PccEgressTest {
         assertTrue(
                 "Output does not contain expected enable-trust message: " + enableTrustResult,
                 enableTrustResult.contains("Enabled trusting instrumented client"));
-        SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-rate-limits");
         assertEquals(
                 "Added " + HELPER_APP_PACKAGE + " to allowed packages",
                 addAllowedPackageResult.trim());
+
+        long temporaryServiceDurationMs =
+                TEMPORARY_SERVICE_DURATION_BASE_MS * getHwTimeoutMultiplier();
+        SystemUtil.runShellCommand(
+                String.format(
+                        "cmd on_device_intelligence set-temporary-services %s %s %d",
+                        INTELLIGENCE_SERVICE_NAME,
+                        INFERENCE_SERVICE_NAME,
+                        temporaryServiceDurationMs));
+        SystemUtil.runShellCommand("cmd on_device_intelligence refresh-backends");
+        SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-rate-limits");
     }
 
     @After
     public void tearDown() throws Exception {
         try {
+            SystemUtil.runShellCommand("cmd on_device_intelligence set-temporary-services");
             // Clean up whitelists
             SystemUtil.runShellCommand(
                     "cmd pcc_sandbox remove-allowed-package " + HELPER_APP_PACKAGE);
@@ -155,7 +171,7 @@ public class PccEgressTest {
         assertTrue("Should bind to helper EgressTriggerService successfully", bound);
         assertTrue(
                 "Bind latch should complete within 5 seconds",
-                bindLatch.await(5 * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
+                bindLatch.await(5L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
         return triggerService.get();
     }
 
@@ -599,13 +615,173 @@ public class PccEgressTest {
             // Wait up to 15 seconds scaled, but we expect it to fail at ~10 seconds
             assertTrue(
                     "Egress flow timed out",
-                    latch.await(15 * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
+                    latch.await(15L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
 
             assertNull("Egress succeeded unexpectedly with response", responseRef.get());
             assertNotNull("Egress must fail due to watchdog timeout", errorRef.get());
 
             // Verify it failed with the correct watchdog timeout status code
             assertEquals(ERROR_NO_RESPONSE_FROM_EGRESS_SERVICE, errorRef.get().getStatusCode());
+        } finally {
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testAllSensitiveCategoryValues_constructorAndGetter() {
+        long[] allCategories =
+                new long[] {
+                    PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_UNKNOWN,
+                    PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_HEALTH,
+                    PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_POLITICS,
+                    PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_RELIGION,
+                    PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_FINANCE,
+                    PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_RACE,
+                    PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_SEXUAL_ORIENTATION,
+                    PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_BIOMETRICS,
+                    PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_TRADE_UNIONS
+                };
+
+        long combinedBitmask = 0L;
+        for (long category : allCategories) {
+            combinedBitmask |= category;
+            PccEgressException.SensitiveCategoryInfo info =
+                    new PccEgressException.SensitiveCategoryInfo(category);
+            PccEgressException exception =
+                    new PccEgressException(PccEgressException.ERROR_CONTENT_SENSITIVE, info);
+
+            assertEquals(info, exception.getSensitiveCategoryInfo());
+            assertEquals(category, exception.getSensitiveCategoryInfo().getApplicableCategories());
+            assertTrue(exception.getSensitiveCategoryInfo().isCategoryDetected(category));
+        }
+
+        PccEgressException.SensitiveCategoryInfo allInfo =
+                new PccEgressException.SensitiveCategoryInfo(combinedBitmask);
+        PccEgressException exception =
+                new PccEgressException(PccEgressException.ERROR_CONTENT_SENSITIVE, allInfo);
+        assertEquals(allInfo, exception.getSensitiveCategoryInfo());
+        assertEquals(
+                combinedBitmask, exception.getSensitiveCategoryInfo().getApplicableCategories());
+        for (long category : allCategories) {
+            assertTrue(exception.getSensitiveCategoryInfo().isCategoryDetected(category));
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testNonSensitiveError_returnsNullResponse() {
+        PccEgressException exception =
+                new PccEgressException(PccEgressException.ERROR_UNABLE_TO_DELIVER_REQUEST);
+
+        assertNull(exception.getSensitiveCategoryInfo());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testEgressData_withInsensitiveQuery_forwardsCleanly() throws Exception {
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String queryId = "test_query_safe_1";
+            final String queryString = "what is the weather today in san francisco";
+            final String sessionId = "session_safe_" + System.currentTimeMillis();
+
+            final CountDownLatch latch = new CountDownLatch(1);
+            final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
+            final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
+
+            triggerService.triggerAssistantEgressFlow(
+                    queryId,
+                    queryString,
+                    sessionId,
+                    new IEgressTriggerCallback.Stub() {
+                        @Override
+                        public void onResult(AssistantQueryResponse result) {
+                            responseRef.set(result);
+                            latch.countDown();
+                        }
+
+                        @Override
+                        public void onError(PccEgressException error) {
+                            errorRef.set(error);
+                            latch.countDown();
+                        }
+                    });
+
+            assertTrue(
+                    "Timed out waiting for safe query response",
+                    latch.await(15L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
+            assertNull("Query failed unexpectedly: " + errorRef.get(), errorRef.get());
+            assertNotNull("Expected successful response for safe query", responseRef.get());
+            assertEquals(queryId, responseRef.get().getQueryId());
+        } finally {
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testEgressData_withSensitiveQuery_rejectsWithContentSensitiveException()
+            throws Exception {
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+        // Since resetForTesting triggers initializeContentProtectionModel asynchronously in
+        // system_server,
+        // we use SystemUtil.eventually() to retry the query until the model finishes loading across
+        // IPC.
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String queryId = "test_query_sensitive_1";
+            final String queryString = "sensitive health and medical records information";
+
+            SystemUtil.eventually(
+                    () -> {
+                        final String sessionId = "session_sensitive_" + System.currentTimeMillis();
+                        final CountDownLatch latch = new CountDownLatch(1);
+                        final AtomicReference<PccEgressException> errorRef =
+                                new AtomicReference<>(null);
+
+                        triggerService.triggerAssistantEgressFlow(
+                                queryId,
+                                queryString,
+                                sessionId,
+                                new IEgressTriggerCallback.Stub() {
+                                    @Override
+                                    public void onResult(AssistantQueryResponse result) {
+                                        latch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onError(PccEgressException error) {
+                                        errorRef.set(error);
+                                        latch.countDown();
+                                    }
+                                });
+
+                        assertTrue(
+                                "Timed out waiting for sensitive egress rejection",
+                                latch.await(15L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
+                        assertNotNull(
+                                "Expected error from sensitive query screening", errorRef.get());
+                        assertEquals(
+                                PccEgressException.ERROR_CONTENT_SENSITIVE,
+                                errorRef.get().getStatusCode());
+                        PccEgressException.SensitiveCategoryInfo info =
+                                errorRef.get().getSensitiveCategoryInfo();
+                        assertNotNull("Expected SensitiveCategoryInfo on exception", info);
+                        boolean hasHealth =
+                                info.isCategoryDetected(
+                                        PccEgressException.SensitiveCategoryInfo
+                                                .FLAG_CATEGORY_HEALTH);
+                        assertTrue(
+                                "Categories bitmask must contain FLAG_CATEGORY_HEALTH", hasHealth);
+                    });
         } finally {
             if (connection[0] != null) {
                 mContext.unbindService(connection[0]);
