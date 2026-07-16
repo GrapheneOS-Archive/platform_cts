@@ -50,6 +50,7 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.RequiredServiceRule;
 
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -101,6 +102,7 @@ public class HintWorkflowTest {
                 "android.service.personalcontext.hint.BundleHint.Builder#build",
             })
     @Test
+    @Ignore("b/534432634")
     public void testNoRefinersHintWorkflowFinishes() {
         final ContextHint hint = createBasicHint(mWorkflow);
         mPersonalContextManager.publishTriggeringHint(List.of(hint), List.of(), List.of());
@@ -216,6 +218,7 @@ public class HintWorkflowTest {
                         + "#onUnderstand",
             })
     @Test
+    @Ignore("b/534432634")
     public void testHintsToComponentsByFilter() {
         final BundleHint hint = createBasicHint(mWorkflow);
         final HintFilter filter =

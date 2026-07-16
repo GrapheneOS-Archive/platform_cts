@@ -46,10 +46,15 @@ public abstract class Flusher {
     private static final String TYPE_FLUSH = "android.service.personalcontext.cts.testapp.Flush";
 
     private static final Map<UUID, CountDownLatch> sLatches = new HashMap<>();
+    private static final CountDownLatch sReadyLatch = new CountDownLatch(1);
     private static RenderToken sRenderToken;
 
     /** Sends a new message and blocks until it has been rendered. */
     public static void flush(Context context, int timeoutMs) throws InterruptedException {
+        Log.w(TAG, "Waiting for flusher to be ready");
+        if (!sReadyLatch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+            throw new IllegalStateException("Flusher renderer did not connect");
+        }
         BundleHint hint = new BundleHint.Builder().setHintTypeName(TYPE_FLUSH).build();
 
         Log.w(TAG, "Flushing with hint " + hint.getHintId());
@@ -96,6 +101,7 @@ public abstract class Flusher {
         @Override
         public void onConnected() {
             sRenderToken = mintRenderToken();
+            sReadyLatch.countDown();
         }
 
         @Override
