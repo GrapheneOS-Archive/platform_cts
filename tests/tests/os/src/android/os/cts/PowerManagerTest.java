@@ -26,7 +26,6 @@ import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
-import android.app.Instrumentation;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -34,10 +33,7 @@ import android.content.IntentFilter;
 import android.hardware.display.DisplayManager;
 import android.os.PowerManager;
 import android.os.PowerManager.WakeLock;
-import android.os.RemoteException;
-import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings.Global;
@@ -235,7 +231,6 @@ public class PowerManagerTest {
                 BROADCAST_TIMEOUT_SECONDS);
     }
 
-    @RequiresFlagsEnabled(com.android.server.power.feature.flags.Flags.FLAG_PARTIAL_SLEEP_WAKELOCKS)
     @Test
     public void testSleepLock_deviceDoesntWake() {
         assumeTrue(
@@ -306,7 +301,6 @@ public class PowerManagerTest {
         }
     }
 
-    @RequiresFlagsEnabled(com.android.server.power.feature.flags.Flags.FLAG_PARTIAL_SLEEP_WAKELOCKS)
     @Test
     public void testSleepLock_timeoutWorks() {
         assumeTrue(
