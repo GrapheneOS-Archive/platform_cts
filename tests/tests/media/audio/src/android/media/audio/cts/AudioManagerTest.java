@@ -3988,6 +3988,49 @@ public class AudioManagerTest {
         assertNotNull(resolveInfo);
     }
 
+    @Test
+    @RequiresFlagsEnabled(FLAG_MULTI_DEVICE_SUPPORT_API)
+    public void testSetBluetoothAudioDeviceCategory_requiresPermission() throws Exception {
+        final String testAddress = getUniqueBtAddress();
+        try {
+            mAudioManager.setBluetoothAudioDeviceCategory(
+                    testAddress, AudioManager.AUDIO_DEVICE_CATEGORY_HEADPHONES, true);
+            fail(
+                    "setBluetoothAudioDeviceCategory should throw SecurityException without"
+                            + " MODIFY_AUDIO_SETTINGS_PRIVILEGED");
+        } catch (SecurityException expected) {
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_MULTI_DEVICE_SUPPORT_API)
+    public void testSetBluetoothAudioDeviceCategory_isFixedReturnsTrue() throws Exception {
+        final String testAddress = getUniqueBtAddress();
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED);
+        try {
+            boolean success =
+                    mAudioManager.setBluetoothAudioDeviceCategory(
+                            testAddress, AudioManager.AUDIO_DEVICE_CATEGORY_HEADPHONES, true);
+            assertTrue("setBluetoothAudioDeviceCategory with isFixed=true failed", success);
+            assertTrue(
+                    "isBluetoothAudioDeviceCategoryFixed should return true after setting device"
+                            + " category with isFixed=true",
+                    mAudioManager.isBluetoothAudioDeviceCategoryFixed(testAddress));
+            assertEquals(
+                    AudioManager.AUDIO_DEVICE_CATEGORY_HEADPHONES,
+                    mAudioManager.getBluetoothAudioDeviceCategory(testAddress));
+        } finally {
+            getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
+        }
+    }
+
+    private static String getUniqueBtAddress() {
+        return String.format(
+                "00:11:22:33:%02x:%02x", (int) (Math.random() * 255), (int) (Math.random() * 255));
+    }
+
     private void setModeAndWaitForHandler(int mode) {
         mAudioManager.setMode(mode);
         mAudioManager.waitForAudioHandlerBarrier();
