@@ -24,6 +24,7 @@ import time
 from adl.proto.testmetrics import ctsv_audio_metrics_pb2 as audio_metrics
 import audio_rts_api_pb2
 import audio_rts_api_pb2_grpc
+from google.protobuf import json_format
 import grpc
 from mobly import asserts
 from mobly import base_test
@@ -33,6 +34,7 @@ from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import adb
 from services import test_sync_servicer
 import yaml
+
 
 # Types for audio test metrics
 TestStatus = audio_metrics.CtsVerifierAudioTestCases.TestStatus
@@ -572,6 +574,44 @@ class RtsTestExecutor(base_test.BaseTestClass):
       )
       raise
 
+  def _save_rts_test_result(
+      self, result: audio_rts_api_pb2.RtsTestResult, output_dir: str
+  ) -> None:
+    """Serializes and saves the RtsTestResult to JSON."""
+    result_json_path = os.path.join(output_dir, "rts_test_result.json")
+    try:
+      os.makedirs(output_dir, exist_ok=True)
+      with open(result_json_path, "w", encoding="utf-8") as f:
+        f.write(json_format.MessageToJson(result, indent=2))
+      logging.info("Saved RtsTestResult JSON to: %s", result_json_path)
+    except Exception as e:
+      logging.warning(
+          "Failed to save RtsTestResult JSON to %s: %s", result_json_path, e
+      )
+
+  def _pull_test_artifacts(
+      self, result: audio_rts_api_pb2.RtsTestResult, output_dir: str
+  ) -> None:
+    """Pulls any generated test artifacts from the device."""
+    artifact_dir = result.artifact_dir
+    if not artifact_dir:
+      return
+    try:
+      host_artifact_path = os.path.join(output_dir, "artifacts")
+      os.makedirs(host_artifact_path, exist_ok=True)
+      self.dut.adb.pull([f"{artifact_dir.rstrip('/')}/.", host_artifact_path])
+      logging.info(
+          "Pulled on-device test artifacts from %s to %s",
+          artifact_dir,
+          host_artifact_path,
+      )
+    except adb.AdbError as e:
+      logging.warning(
+          "Failed to pull on-device test artifacts from %s: %s",
+          artifact_dir,
+          e,
+      )
+
   def wait_and_assert_rts_test_result(
       self, test_fqcn: str, timeout: int = 30
   ) -> None:
@@ -651,6 +691,9 @@ class RtsTestExecutor(base_test.BaseTestClass):
         "test_status_change",
         {"test": test_fqcn, "status": shortened_status},
     )
+
+    self._save_rts_test_result(result, self.current_test_info.output_path)
+    self._pull_test_artifacts(result, self.current_test_info.output_path)
 
     # Centrally map outcomes directly to Mobly native verdicts & assertions
     if status in (
