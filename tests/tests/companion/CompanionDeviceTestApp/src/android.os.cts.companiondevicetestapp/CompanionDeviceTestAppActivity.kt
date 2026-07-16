@@ -23,6 +23,10 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothServerSocket
 import android.bluetooth.BluetoothSocket
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.companion.AssociationInfo
 import android.companion.AssociationRequest
@@ -33,16 +37,22 @@ import android.companion.AssociationRequest.DEVICE_PROFILE_WATCH
 import android.companion.AssociationRequest.PERMISSION_GROUP_NEARBY
 import android.companion.BluetoothDeviceFilter
 import android.companion.CompanionDeviceManager
+import android.companion.DeviceId
+import android.companion.OutOfBandPairingRequest
 import android.companion.cts.companiondevicetestapp.R
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.IntentSender
 import android.content.pm.PackageManager
+import android.net.MacAddress
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Parcelable
+import android.os.ParcelUuid
 import android.os.Process
 import android.text.format.DateFormat
 import android.util.Log
@@ -58,6 +68,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.util.Locale
 import java.util.regex.Pattern
 
@@ -95,15 +106,49 @@ class CompanionDeviceTestAppActivity : Activity() {
     private var clientSocket: BluetoothSocket? = null
     private var activeServerSocket: BluetoothSocket? = null
     private var serverThread: BluetoothServerThread? = null
+    @Volatile private var activeL2capPsm: Int = -1
+    private var activeAdvertiseCallback: AdvertiseCallback? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
     // This map will store the timestamp locally when an association happens.
     private val associationTimeMap = mutableMapOf<String, Long>()
 
+    private val bondStateReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == BluetoothDevice.ACTION_BOND_STATE_CHANGED) {
+                    val device =
+                        intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+                    val bondState =
+                        intent.getIntExtra(
+                            BluetoothDevice.EXTRA_BOND_STATE,
+                            BluetoothDevice.ERROR,
+                        )
+                    val prevBondState =
+                        intent.getIntExtra(
+                            BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE,
+                            BluetoothDevice.ERROR,
+                        )
+                    Log.i(
+                        TAG,
+                        "ACTION_BOND_STATE_CHANGED: device=$device, bondState=$bondState, prevBondState=$prevBondState",
+                    )
+                    if (bondState == BluetoothDevice.BOND_BONDED) {
+                        toast("Device bonded! (${device?.name ?: device?.address})")
+                    }
+                    refresh()
+                }
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.main_activity)
+        registerReceiver(
+            bondStateReceiver,
+            IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+        )
 
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refresh() }
 
@@ -224,26 +269,95 @@ class CompanionDeviceTestAppActivity : Activity() {
             }
         }
 
-        findViewById<Button>(R.id.startAdvertisingButton).setOnClickListener {
-            startActivityForResult(
-                Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE),
-                REQUEST_CODE_DISCOVERABLE,
-            )
+        findViewById<Button>(R.id.startBleAdvertisingButton).setOnClickListener {
+            if (
+                checkSelfPermission(android.Manifest.permission.BLUETOOTH_ADVERTISE) !=
+                    PackageManager.PERMISSION_GRANTED
+            ) {
+                toast("Requesting BLUETOOTH_ADVERTISE permission...")
+                requestPermissions(
+                    arrayOf(
+                        android.Manifest.permission.BLUETOOTH_ADVERTISE,
+                        android.Manifest.permission.BLUETOOTH_CONNECT,
+                    ),
+                    REQUEST_CODE_BLUETOOTH_CONNECT_PERMISSION,
+                )
+                return@setOnClickListener
+            }
+            try {
+                serverThread?.shutdown()
+            } catch (e: Exception) {}
+            serverThread = BluetoothServerThread()
+            serverThread?.start()
+
+            mainHandler.postDelayed({
+                try {
+                    val advertiser = bt.bluetoothLeAdvertiser
+                    if (advertiser != null) {
+                        try {
+                            activeAdvertiseCallback?.let { advertiser.stopAdvertising(it) }
+                        } catch (ignored: Exception) {}
+                        activeAdvertiseCallback = null
+                        val settings =
+                            AdvertiseSettings.Builder()
+                                .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+                                .setConnectable(true)
+                                .setTimeout(0)
+                                .build()
+                        val advertiseDataBuilder = AdvertiseData.Builder()
+                        if (activeL2capPsm != -1) {
+                            val psmBytes = ByteBuffer.allocate(4).putInt(activeL2capPsm).array()
+                            advertiseDataBuilder.addManufacturerData(0x00E0, psmBytes)
+                        }
+                        val data = advertiseDataBuilder.build()
+                        val scanResponse = AdvertiseData.Builder().setIncludeDeviceName(true).build()
+                        val callback = object : AdvertiseCallback() {
+                            override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
+                                Log.i(
+                                    TAG,
+                                    "BLE connectable advertising started successfully. L2CAP PSM=$activeL2capPsm",
+                                )
+                                toast("BLE Connectable Advertising started (PSM $activeL2capPsm)!")
+                            }
+
+                            override fun onStartFailure(errorCode: Int) {
+                                Log.e(TAG, "BLE advertising failed: $errorCode")
+                                toast("BLE advertising failed: $errorCode")
+                            }
+                        }
+                        activeAdvertiseCallback = callback
+                        advertiser.startAdvertising(settings, data, scanResponse, callback)
+                    } else {
+                        toast("BluetoothLeAdvertiser not available")
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to start BLE advertising: ${e.message}")
+                }
+            }, 200)
         }
 
-        findViewById<Button>(R.id.connectAndAttachButton).setOnClickListener { connectAndAttach() }
+        findViewById<Button>(R.id.connectLeButton).setOnClickListener {
+            connectLeAndAttachTransport()
+        }
 
         findViewById<Button>(R.id.detachTransportButton).setOnClickListener { detachTransport() }
 
         findViewById<Button>(R.id.beginPermissionsSyncButton).setOnClickListener { startPermSync() }
 
         findViewById<Button>(R.id.requestTrustPairingButton).setOnClickListener {
+            val isBtOobPairingChecked =
+                findViewById<CheckBox>(R.id.btOobPairingCheckbox).isChecked
+            val oobRequest =
+                if (isBtOobPairingChecked) {
+                    OutOfBandPairingRequest.Builder().setBluetooth(true).build()
+                } else {
+                    null
+                }
             cdm.myAssociations.firstNotNullOfOrNull { associationInfo ->
                 val associationId = associationInfo.id
-                toast("requestDeviceTrustPairing $associationId")
                 cdm.requestDeviceTrustPairing(
                     associationId,
-                    null,
+                    oobRequest,
                     intArrayOf(
                         CompanionDeviceManager.TRUST_TYPE_SCREEN_AUTOMATION,
                         CompanionDeviceManager.TRUST_TYPE_PROACTIVE_ASSISTANCE,
@@ -252,7 +366,6 @@ class CompanionDeviceTestAppActivity : Activity() {
                     mainExecutor,
                     object : CompanionDeviceManager.TrustPairingCallback() {
                         override fun onTrustPairingPending(intentSender: IntentSender) {
-                            toast("Launching trust pairing dialog")
                             startIntentSender(intentSender, null, 0, 0, 0)
                         }
 
@@ -277,6 +390,18 @@ class CompanionDeviceTestAppActivity : Activity() {
                         }
                     },
                 )
+            }
+        }
+
+        findViewById<Button>(R.id.unpairButton).setOnClickListener {
+            cdm.myAssociations.firstNotNullOfOrNull { associationInfo ->
+                val associationId = associationInfo.id
+                try {
+                    val result = cdm.removeBond(associationId)
+                    toast("removeBond($associationId) -> $result")
+                } catch (e: Exception) {
+                    toast("removeBond failed: ${e.message}")
+                }
             }
         }
     }
@@ -334,12 +459,23 @@ class CompanionDeviceTestAppActivity : Activity() {
         serverThread = BluetoothServerThread()
         if (
             checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) ==
+                PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(android.Manifest.permission.BLUETOOTH_ADVERTISE) ==
+                PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN) ==
+                PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
                 PackageManager.PERMISSION_GRANTED
         ) {
             serverThread?.start()
         } else {
             requestPermissions(
-                arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT),
+                arrayOf(
+                    android.Manifest.permission.BLUETOOTH_CONNECT,
+                    android.Manifest.permission.BLUETOOTH_ADVERTISE,
+                    android.Manifest.permission.BLUETOOTH_SCAN,
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                ),
                 REQUEST_CODE_BLUETOOTH_CONNECT_PERMISSION,
             )
         }
@@ -355,7 +491,16 @@ class CompanionDeviceTestAppActivity : Activity() {
     }
 
     override fun onDestroy() {
+        try {
+            unregisterReceiver(bondStateReceiver)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to unregister bondStateReceiver: ${e.message}")
+        }
         super.onDestroy()
+        try {
+            activeAdvertiseCallback?.let { bt.bluetoothLeAdvertiser?.stopAdvertising(it) }
+        } catch (ignored: Exception) {}
+        activeAdvertiseCallback = null
         serverThread?.shutdown()
         serverThread = null
         mainHandler.removeCallbacksAndMessages(null)
@@ -374,34 +519,143 @@ class CompanionDeviceTestAppActivity : Activity() {
         }
     }
 
-    private fun connectAndAttach() {
+    private fun connectLeAndAttachTransport() {
         val associationInfo = cdm.myAssociations.maxByOrNull { it.id }
         if (associationInfo == null || associationInfo.deviceMacAddress == null) {
-            toast("No valid association to connect")
+            toast("No valid association to connect L2CAP LE socket")
             return
         }
         val macAddress =
             associationInfo.deviceMacAddress!!.toString().uppercase(Locale.getDefault())
         val clientDevice = bt.getRemoteDevice(macAddress)
-        toast("Connecting to $macAddress...")
-        try {
-            val socket = clientDevice.createRfcommSocketToServiceRecord(SERVICE_UUID)
-            socket.connect()
-            clientSocket = socket
-            Log.v(TAG, "Attaching client socket $socket")
-            cdm.attachSystemDataTransport(
-                associationInfo.id,
-                socket.inputStream,
-                socket.outputStream,
+        val assocId = associationInfo.id
+
+        if (
+            checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN) !=
+                PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            toast("Requesting BLUETOOTH_SCAN and ACCESS_FINE_LOCATION permissions...")
+            requestPermissions(
+                arrayOf(
+                    android.Manifest.permission.BLUETOOTH_SCAN,
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.BLUETOOTH_CONNECT,
+                ),
+                REQUEST_CODE_BLUETOOTH_CONNECT_PERMISSION,
             )
-            Log.i(
-                TAG,
-                "Socket connected and attached on client for association ${associationInfo.id}",
-            )
-        } catch (e: IOException) {
-            Log.e(TAG, "Failed to connect rfcomm socket", e)
-            toast("Failed to connect rfcomm socket: ${e.message}")
+            return
         }
+
+        val scanner = bt.bluetoothLeScanner
+        if (scanner == null) {
+            Log.w(TAG, "BLE scanner unavailable, cannot scan for L2CAP PSM")
+            toast("BLE scanner unavailable")
+            return
+        }
+
+        val targetName = clientDevice.name
+        var foundDevice = false
+        toast("Scanning for BLE target ($macAddress) to discover L2CAP PSM and connect...")
+
+        val scanCallback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                if (foundDevice) return
+                val scannedDevice = result.device
+                val scannedName = result.scanRecord?.deviceName ?: scannedDevice.name
+                val psmBytes = result.scanRecord?.getManufacturerSpecificData(0x00E0)
+                val scannedPsm =
+                    if (psmBytes != null && psmBytes.size >= 4) {
+                        ByteBuffer.wrap(psmBytes).int
+                    } else {
+                        -1
+                    }
+
+                if (
+                    scannedPsm > 0 ||
+                    (targetName != null && targetName.equals(scannedName, ignoreCase = true)) ||
+                    scannedDevice.address.equals(macAddress, ignoreCase = true)
+                ) {
+                    if (scannedPsm > 0) {
+                        foundDevice = true
+                        Log.i(
+                            TAG,
+                            "Found target BLE device on air! airAddress=${scannedDevice.address}, name=$scannedName, PSM=$scannedPsm",
+                        )
+                        try {
+                            scanner.stopScan(this)
+                        } catch (e: Exception) {}
+                        mainHandler.post {
+                            toast(
+                                "Found BLE target (PSM $scannedPsm), opening L2CAP LE socket..."
+                            )
+                        }
+
+                        Thread {
+                            try {
+                                Thread.sleep(300) // Allow LE scanner teardown to finish cleanly before connecting
+                                Log.v(
+                                    TAG,
+                                    "Connecting to ${scannedDevice.address} (or $macAddress) via L2CAP LE (PSM $scannedPsm)...",
+                                )
+                                val socket = scannedDevice.createInsecureL2capChannel(scannedPsm)
+                                socket.connect()
+                                clientSocket = socket
+                                Log.v(TAG, "Attaching client L2CAP LE socket $socket")
+                                cdm.attachSystemDataTransport(
+                                    assocId,
+                                    socket.inputStream,
+                                    socket.outputStream,
+                                )
+                                try {
+                                    val leMacAddress = MacAddress.fromString(scannedDevice.address)
+                                    val deviceId = DeviceId.Builder().setMacAddress(leMacAddress).build()
+                                    cdm.createAndSetDeviceId(assocId, deviceId)
+                                    Log.i(
+                                        TAG,
+                                        "createAndSetDeviceId called on client for association $assocId with LE MAC: $leMacAddress",
+                                    )
+                                } catch (e: Exception) {
+                                    Log.w(TAG, "Failed calling createAndSetDeviceId on client: ${e.message}")
+                                }
+                                Log.i(
+                                    TAG,
+                                    "Socket connected ($socket) and attached on client for association $assocId",
+                                )
+                                mainHandler.post { toast("L2CAP LE connected & attached to CDM!") }
+                            } catch (e: IOException) {
+                                Log.e(TAG, "Failed to connect L2cap LE socket on PSM $scannedPsm", e)
+                                mainHandler.post {
+                                    toast("Failed to connect L2CAP LE socket: ${e.message}")
+                                }
+                            }
+                        }.start()
+                    } else {
+                        Log.v(
+                            TAG,
+                            "Scanned target device but PSM not yet found in advertising data ($scannedName, address=${scannedDevice.address})",
+                        )
+                    }
+                }
+            }
+
+            override fun onScanFailed(errorCode: Int) {
+                Log.e(TAG, "BLE scan failed with error $errorCode")
+                mainHandler.post { toast("BLE scan failed: $errorCode") }
+            }
+        }
+
+        scanner.startScan(scanCallback)
+        mainHandler.postDelayed({
+            if (!foundDevice) {
+                Log.w(TAG, "Target/PSM not found after 10s BLE scan")
+                try {
+                    scanner.stopScan(scanCallback)
+                } catch (e: Exception) {}
+                toast("Could not discover L2CAP PSM from BLE advertisement after 10s")
+            }
+        }, 10000)
     }
 
     private fun detachTransport() {
@@ -464,11 +718,13 @@ class CompanionDeviceTestAppActivity : Activity() {
         override fun run() {
             try {
                 Log.v(TAG, "Listening for remote connections...")
-                serverSocket = bt.listenUsingRfcommWithServiceRecord(SERVICE_NAME, SERVICE_UUID)
+                serverSocket = bt.listenUsingInsecureL2capChannel()
+                activeL2capPsm = serverSocket?.getPsm() ?: -1
+                Log.i(TAG, "Listening for remote L2CAP LE connections on PSM $activeL2capPsm...")
                 while (true) {
                     val socket = serverSocket?.accept() ?: break
                     activeServerSocket = socket
-                    Log.v(TAG, "Attaching server socket $socket")
+                    Log.v(TAG, "Attaching L2CAP LE server socket $socket")
                     val associationInfo = cdm.myAssociations.maxByOrNull { it.id }
                     if (associationInfo != null) {
                         cdm.attachSystemDataTransport(
@@ -476,11 +732,25 @@ class CompanionDeviceTestAppActivity : Activity() {
                             socket.inputStream,
                             socket.outputStream,
                         )
+                        try {
+                            val leMacAddress = MacAddress.fromString(socket.remoteDevice.address)
+                            val deviceId = DeviceId.Builder().setMacAddress(leMacAddress).build()
+                            cdm.createAndSetDeviceId(associationInfo.id, deviceId)
+                            Log.i(
+                                TAG,
+                                "createAndSetDeviceId called on server for association ${associationInfo.id} with LE MAC: $leMacAddress",
+                            )
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Failed calling createAndSetDeviceId on server: ${e.message}")
+                        }
                         Log.i(
                             TAG,
-                            "Socket connected and attached on server for " +
+                            "L2CAP LE Socket connected and attached on server for " +
                                 "association ${associationInfo.id}",
                         )
+                        mainHandler.post {
+                            toast("L2CAP LE socket connected & attached on server!")
+                        }
                     }
                 }
             } catch (e: IOException) {
@@ -574,9 +844,31 @@ class CompanionDeviceTestAppActivity : Activity() {
                     "Unknown Time (Not in this app session)"
                 }
 
+            val bondStateString =
+                if (macAddress != "Unknown Address") {
+                    try {
+                        when (
+                            bt.getRemoteDevice(
+                                    macAddress.uppercase(Locale.getDefault())
+                                )
+                                .bondState
+                        ) {
+                            BluetoothDevice.BOND_BONDED -> "Bonded"
+                            BluetoothDevice.BOND_BONDING -> "Bonding"
+                            BluetoothDevice.BOND_NONE -> "Not Bonded"
+                            else -> "Unknown Bond"
+                        }
+                    } catch (e: Exception) {
+                        "Invalid MAC"
+                    }
+                } else {
+                    "No MAC"
+                }
+
             val radioButton =
                 RadioButton(this).apply {
-                    text = "$displayName ($macAddress) - [$profileString] - [$timeString]"
+                    text =
+                        "$displayName ($macAddress) - [$profileString] - [$bondStateString] - [$timeString]"
                     tag = macAddress
                     id = index
                 }
