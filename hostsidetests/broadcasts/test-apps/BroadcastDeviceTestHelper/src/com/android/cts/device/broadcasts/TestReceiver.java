@@ -17,6 +17,7 @@
 package com.android.cts.device.broadcasts;
 
 import static com.android.cts.host.broadcasts.Constants.BROADCAST_PROCESSING_TIME_MS;
+import static com.android.cts.host.broadcasts.Constants.EXTRA_WAIT_MS;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -33,6 +34,8 @@ public class TestReceiver extends BroadcastReceiver {
 
         // Introduce a delay to ensure broadcast processing takes longer than 10 milliseconds.
         // This is necessary for testing BroadcastProcessed atom logging.
-        SystemClock.sleep(BROADCAST_PROCESSING_TIME_MS);
+        // Can be overridden by EXTRA_WAIT_MS.
+        final int waitMs = intent.getIntExtra(EXTRA_WAIT_MS, BROADCAST_PROCESSING_TIME_MS);
+        SystemClock.sleep(waitMs);
     }
 }

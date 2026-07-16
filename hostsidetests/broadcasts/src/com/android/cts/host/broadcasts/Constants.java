@@ -28,4 +28,35 @@ public class Constants {
     public static final int BROADCAST_PROCESSING_TIME_MS = 10;
 
     public static final int BROADCAST_FINISH_TIMEOUT_MS = 5000;
+
+    public static final String EXTRA_WAIT_MS = "wait_ms";
+
+    // Constants corresponding to the keys in
+    // frameworks/base/services/core/java/com/android/server/am/BroadcastConstants.java
+    public static final String KEY_EXCESSIVE_PENDING_BROADCASTS_PER_SENDER_PROCESS =
+            "excessive_pending_broadcasts_per_sender_process";
+    public static final int DEFAULT_EXCESSIVE_PENDING_BROADCASTS_PER_SENDER_PROCESS = 100;
+
+    @FunctionalInterface
+    public interface CommandExecutor {
+        String execute(String command) throws Exception;
+    }
+
+    public static int getExcessivePendingBroadcastsPerSenderProcessThreshold(
+            CommandExecutor executor) throws Exception {
+        final String output = executor.execute("cmd activity get-broadcast-constant "
+                + KEY_EXCESSIVE_PENDING_BROADCASTS_PER_SENDER_PROCESS);
+        if (output == null) {
+            return DEFAULT_EXCESSIVE_PENDING_BROADCASTS_PER_SENDER_PROCESS;
+        }
+        final String trimmed = output.trim();
+        if ("null".equals(trimmed) || trimmed.isEmpty()) {
+            return DEFAULT_EXCESSIVE_PENDING_BROADCASTS_PER_SENDER_PROCESS;
+        }
+        try {
+            return Integer.parseInt(trimmed);
+        } catch (NumberFormatException e) {
+            return DEFAULT_EXCESSIVE_PENDING_BROADCASTS_PER_SENDER_PROCESS;
+        }
+    }
 }

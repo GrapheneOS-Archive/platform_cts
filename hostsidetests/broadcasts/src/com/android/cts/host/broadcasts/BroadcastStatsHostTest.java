@@ -35,6 +35,8 @@ import com.android.os.StatsLog;
 import com.android.os.broadcasts.BroadcastProcessed;
 import com.android.os.broadcasts.BroadcastSent;
 import com.android.os.broadcasts.BroadcastsExtensionAtoms;
+import com.android.os.framework.FrameworkExtensionAtoms;
+import com.android.os.framework.FrameworkExtensionAtoms.PendingBroadcastUpdated;
 import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
@@ -197,6 +199,50 @@ public class BroadcastStatsHostTest extends BaseHostJUnit4Test implements IBuild
         assertThat(broadcastProcessed.getMaxTimeMillis()).isAtLeast(maxTimeMillis);
         assertThat(broadcastProcessed.getTotalTimeMillis()).isAtLeast(totalTimeMillis);
         assertThat(broadcastProcessed.getReceiverProcessName()).contains(receiverProcessName);
+    }
+
+    @Test
+    public void testPendingBroadcastUpdated() throws Exception {
+        uploadConfigForPendingBroadcastUpdated(TEST_PKG);
+        final ExtensionRegistry registry = ExtensionRegistry.newInstance();
+        FrameworkExtensionAtoms.registerAllExtensions(registry);
+
+        DeviceUtils.runDeviceTests(
+                getDevice(), TEST_PKG, TEST_CLASS, "testPendingBroadcastUpdated");
+
+        final List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(
+                getDevice(), registry);
+        assertThat(data).isNotNull();
+        assertThat(data.size()).isEqualTo(1);
+        final PendingBroadcastUpdated pendingBroadcastUpdated = data.getFirst().getAtom()
+                .getExtension(FrameworkExtensionAtoms.pendingBroadcastUpdated);
+
+        final int uid = DeviceUtils.getAppUid(getDevice(), TEST_PKG);
+        assertThat(pendingBroadcastUpdated.getSenderUid()).isEqualTo(uid);
+        final int expectedPendingBroadcastCount =
+                getExcessivePendingBroadcastsPerSenderProcessThreshold();
+        // The test sends expectedPendingBroadcastCount + 5 broadcasts, but the atom is only logged
+        // when the count reaches the threshold and then every 10 broadcasts after that.
+        assertThat(pendingBroadcastUpdated.getPendingBroadcastCount())
+                .isEqualTo(expectedPendingBroadcastCount);
+        assertThat(pendingBroadcastUpdated.getSenderPid()).isGreaterThan(0);
+        assertThat(pendingBroadcastUpdated.getSenderProcessName()).isEqualTo(TEST_PKG);
+    }
+
+    private int getExcessivePendingBroadcastsPerSenderProcessThreshold() throws Exception {
+        return Constants.getExcessivePendingBroadcastsPerSenderProcessThreshold(this::runCommand);
+    }
+
+    private void uploadConfigForPendingBroadcastUpdated(String senderPkg)
+            throws Exception {
+        final StatsdConfigProto.StatsdConfig.Builder config = ConfigUtils.createConfigBuilder(
+                senderPkg);
+        final StatsdConfigProto.FieldValueMatcher.Builder senderMatcher = ConfigUtils.createFvm(
+                PendingBroadcastUpdated.SENDER_PROCESS_NAME_FIELD_NUMBER).setEqString(senderPkg);
+        ConfigUtils.addEventMetric(config,
+                FrameworkExtensionAtoms.PENDING_BROADCAST_UPDATED_FIELD_NUMBER,
+                Arrays.asList(senderMatcher));
+        ConfigUtils.uploadConfig(getDevice(), config);
     }
 
     protected String runCommand(String command) throws Exception {
