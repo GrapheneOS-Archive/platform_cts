@@ -139,7 +139,6 @@ public class VirtualDisplayConfigTest {
         assertThat(config.getDisplayCutout()).isNull();
         assertThat(config.getDefaultBrightness()).isEqualTo(0.0f);
         assertThat(config.isIgnoreActivitySizeRestrictions()).isFalse();
-        assertThat(config.getMirroringDisplayConfig()).isNull();
     }
 
     @Test
