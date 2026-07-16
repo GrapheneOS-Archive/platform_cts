@@ -16,7 +16,11 @@
 package com.android.cts.device.broadcasts;
 
 import static com.android.cts.host.broadcasts.Constants.BROADCAST_FINISH_TIMEOUT_MS;
+import static com.android.cts.host.broadcasts.Constants.EXTRA_WAIT_MS;
+import static com.android.cts.host.broadcasts.Constants.RECEIVER_PKG;
 import static com.android.cts.host.broadcasts.Constants.TEST_BROADCAST_ACTION;
+
+import com.android.cts.host.broadcasts.Constants;
 
 import static org.junit.Assert.fail;
 
@@ -27,6 +31,8 @@ import android.content.Intent;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -77,5 +83,42 @@ public class BroadcastStatsTest {
         if (!latch.await(BROADCAST_FINISH_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
             fail("Timeout waiting for the TestReceiver to process the broadcast");
         }
+    }
+
+    @Test
+    public void testPendingBroadcastUpdated() throws Exception {
+        final int threshold = getExcessivePendingBroadcastsPerSenderProcessThreshold();
+        final int numBroadcasts = threshold + 5;
+        final Intent intent = new Intent(TEST_BROADCAST_ACTION)
+                .setPackage(RECEIVER_PKG)
+                .addFlags(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND);
+        final Intent firstBroadcastIntent = new Intent(intent);
+        // Make the first receiver wait 10s to accumulate subsequent broadcasts
+        firstBroadcastIntent.putExtra(EXTRA_WAIT_MS, 2_000);
+        CountDownLatch latch = new CountDownLatch(numBroadcasts);
+        for (int i = 0; i < numBroadcasts; i++) {
+            mContext.sendOrderedBroadcast(
+                    i == 0 ? firstBroadcastIntent : intent,
+                    /* receiverPermission= */ null,
+                    new BroadcastReceiver() {
+                        @Override
+                        public void onReceive(Context context, Intent intent) {
+                            latch.countDown();
+                        }
+                    },
+                    /* scheduler= */ null,
+                    Activity.RESULT_OK,
+                    /* initialData= */ null,
+                    /* initialExtras= */ null);
+        }
+        if (!latch.await((long) BROADCAST_FINISH_TIMEOUT_MS * numBroadcasts,
+                TimeUnit.MILLISECONDS)) {
+            fail("Timeout waiting for broadcasts to be processed");
+        }
+    }
+
+    private int getExcessivePendingBroadcastsPerSenderProcessThreshold() throws Exception {
+        return Constants.getExcessivePendingBroadcastsPerSenderProcessThreshold(
+                SystemUtil::runShellCommand);
     }
 }
