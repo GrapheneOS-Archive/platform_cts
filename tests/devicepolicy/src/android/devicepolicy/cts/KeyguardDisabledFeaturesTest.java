@@ -16,6 +16,14 @@
 
 package android.devicepolicy.cts;
 
+import static android.app.admin.DevicePolicyManager.KEYGUARD_DISABLE_FACE;
+import static android.app.admin.DevicePolicyManager.KEYGUARD_DISABLE_FINGERPRINT;
+import static android.app.admin.DevicePolicyManager.KEYGUARD_DISABLE_IRIS;
+import static android.app.admin.DevicePolicyManager.KEYGUARD_DISABLE_REMOTE_INPUT;
+import static android.app.admin.DevicePolicyManager.KEYGUARD_DISABLE_SECURE_CAMERA;
+import static android.app.admin.DevicePolicyManager.KEYGUARD_DISABLE_SECURE_NOTIFICATIONS;
+import static android.app.admin.DevicePolicyManager.KEYGUARD_DISABLE_TRUST_AGENTS;
+import static android.app.admin.DevicePolicyManager.KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS;
 import static android.content.pm.PackageManager.FEATURE_DEVICE_ADMIN;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
@@ -25,16 +33,16 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assume.assumeTrue;
 
 import android.app.admin.DevicePolicyManager;
-import android.app.admin.flags.Flags;
+import android.app.admin.RemoteDevicePolicyManager;
 
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.enterprise.annotations.PolicyArgument;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.policies.KeyguardDisabledFeatures;
 import com.android.bedstead.enterprise.policies.KeyguardDisabledFeaturesForOrgOwnedParentProfileOwner;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.IntTestParameter;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.nene.TestApis;
 
@@ -45,55 +53,90 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 @RequireFeature(FEATURE_DEVICE_ADMIN)
 public final class KeyguardDisabledFeaturesTest {
-    @ClassRule @Rule
+    @ClassRule
+    @Rule
     public static final DeviceState sDeviceState = new DeviceState();
 
-    private static final DevicePolicyManager sLocalDevicePolicyManager =
-            TestApis.context().instrumentedContext().getSystemService(DevicePolicyManager.class);
-
-    @PolicyAppliesTest(policy = {
-            KeyguardDisabledFeatures.class,
-            KeyguardDisabledFeaturesForOrgOwnedParentProfileOwner.class
-    })
+    @PolicyAppliesTest(policy = KeyguardDisabledFeatures.class)
     @Postsubmit(reason = "new test")
-    public void setKeyguardDisabledFeature_isSet(@PolicyArgument int flag) {
-        // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null
-                || Flags.setKeyguardDisabledFeaturesCoexistence());
-
+    public void setKeyguardDisabledFeature_isSet(
+            @IntTestParameter({
+                    KEYGUARD_DISABLE_SECURE_CAMERA,
+                    KEYGUARD_DISABLE_SECURE_NOTIFICATIONS,
+                    KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS,
+                    KEYGUARD_DISABLE_TRUST_AGENTS,
+                    KEYGUARD_DISABLE_FINGERPRINT,
+                    KEYGUARD_DISABLE_REMOTE_INPUT,
+                    KEYGUARD_DISABLE_FACE,
+                    KEYGUARD_DISABLE_IRIS
+            })
+            int flag) {
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), flag);
+            dpm().setKeyguardDisabledFeatures(dpc(sDeviceState).componentName(), flag);
 
             assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isEqualTo(flag);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(),
-                    DevicePolicyManager.KEYGUARD_DISABLE_FEATURES_NONE
-            );
+            cleanUp();
         }
     }
 
-    @PolicyDoesNotApplyTest(policy = {
-            KeyguardDisabledFeatures.class,
-            KeyguardDisabledFeaturesForOrgOwnedParentProfileOwner.class
-    })
+    @PolicyAppliesTest(policy = KeyguardDisabledFeaturesForOrgOwnedParentProfileOwner.class)
     @Postsubmit(reason = "new test")
-    public void setKeyguardDisabledFeature_cannotSet_isNotSet(@PolicyArgument int flag) {
-        // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null
-                || Flags.setKeyguardDisabledFeaturesCoexistence());
-
+    public void setKeyguardDisabledFeature_forOrgOwnedParentProfileOwner_isSet(
+            @IntTestParameter({KEYGUARD_DISABLE_SECURE_CAMERA}) int flag) {
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), flag);
+            dpm().setKeyguardDisabledFeatures(dpc(sDeviceState).componentName(), flag);
+
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isEqualTo(flag);
+        } finally {
+            cleanUp();
+        }
+    }
+
+    @PolicyDoesNotApplyTest(policy = KeyguardDisabledFeatures.class)
+    @Postsubmit(reason = "new test")
+    public void setKeyguardDisabledFeature_cannotSet_isNotSet(
+            @IntTestParameter({
+                    KEYGUARD_DISABLE_SECURE_CAMERA,
+                    KEYGUARD_DISABLE_SECURE_NOTIFICATIONS,
+                    KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS,
+                    KEYGUARD_DISABLE_TRUST_AGENTS,
+                    KEYGUARD_DISABLE_FINGERPRINT,
+                    KEYGUARD_DISABLE_REMOTE_INPUT,
+                    KEYGUARD_DISABLE_FACE,
+                    KEYGUARD_DISABLE_IRIS
+            })
+            int flag) {
+        try {
+            dpm().setKeyguardDisabledFeatures(dpc(sDeviceState).componentName(), flag);
 
             assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isNotEqualTo(flag);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(),
-                    DevicePolicyManager.KEYGUARD_DISABLE_FEATURES_NONE
-            );
+            cleanUp();
         }
+    }
+
+    @PolicyDoesNotApplyTest(policy = KeyguardDisabledFeaturesForOrgOwnedParentProfileOwner.class)
+    @Postsubmit(reason = "new test")
+    public void setKeyguardDisabledFeature_forOrgOwnedParentProfileOwner_cannotSet_isNotSet(
+            @IntTestParameter({KEYGUARD_DISABLE_SECURE_CAMERA}) int flag) {
+        try {
+            dpm().setKeyguardDisabledFeatures(dpc(sDeviceState).componentName(), flag);
+
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isNotEqualTo(flag);
+        } finally {
+            cleanUp();
+        }
+    }
+
+    private static void cleanUp() {
+        dpm().setKeyguardDisabledFeatures(
+                dpc(sDeviceState).componentName(),
+                DevicePolicyManager.KEYGUARD_DISABLE_FEATURES_NONE
+        );
+    }
+
+    private static RemoteDevicePolicyManager dpm() {
+        return dpc(sDeviceState).devicePolicyManager();
     }
 }

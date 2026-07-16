@@ -386,30 +386,6 @@ public final class Policy {
                 .collect(Collectors.toSet());
     }
 
-    /** Get annotations that were derived against each passed in {@link EnterprisePolicyWrapper} */
-    public static Map<String, Set<Annotation>> getAnnotationsForPolicies(
-            List<EnterprisePolicyWrapper> enterprisePolicies) {
-        Map<String, Set<Annotation>> policyClassToAnnotationsMap = new HashMap<>();
-
-        for (EnterprisePolicyWrapper enterprisePolicy : enterprisePolicies) {
-            Set<Annotation> annotations = getDpcPolicyAppliesStates(enterprisePolicy);
-
-            for (var permission : enterprisePolicy.getPermissions()) {
-                annotations.add(generateParameterizedPermissionAnnotation(permission));
-            }
-
-            if (policyClassToAnnotationsMap.get(enterprisePolicy.getPolicyClass()) == null) {
-                policyClassToAnnotationsMap.put(enterprisePolicy.getPolicyClass(), annotations);
-            } else {
-                policyClassToAnnotationsMap
-                        .get(enterprisePolicy.getPolicyClass())
-                        .addAll(annotations);
-            }
-        }
-
-        return policyClassToAnnotationsMap;
-    }
-
     /**
      * Get parameterized test runs for the given policy.
      *
