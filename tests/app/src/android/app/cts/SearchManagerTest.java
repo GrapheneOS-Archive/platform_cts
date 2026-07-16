@@ -33,6 +33,7 @@ import android.app.stubs.SearchManagerStubActivity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.os.Process;
 import android.os.UserHandle;
 import android.permission.flags.Flags;
 import android.platform.test.annotations.AppModeFull;
@@ -160,8 +161,8 @@ public class SearchManagerTest implements CTSResult {
                     try {
                         mSearchManager.setSearchEngineRoleAvailable(false);
 
-                        mSearchManager.addOnSearchEngineRoleAvailabilityChangedListener(
-                                mContext.getMainExecutor(), listener);
+                        mSearchManager.addOnSearchEngineRoleAvailabilityChangedListenerAsUser(
+                                Process.myUserHandle(), mContext.getMainExecutor(), listener);
 
                         // Toggle to true -> should receive callback with true
                         mSearchManager.setSearchEngineRoleAvailable(true);
@@ -176,8 +177,8 @@ public class SearchManagerTest implements CTSResult {
                         assertFalse(val);
 
                         // Unregister
-                        mSearchManager.removeOnSearchEngineRoleAvailabilityChangedListener(
-                                listener);
+                        mSearchManager.removeOnSearchEngineRoleAvailabilityChangedListenerAsUser(
+                                Process.myUserHandle(), listener);
 
                         // Toggle to true -> should NOT receive callback
                         queue.clear();
@@ -185,8 +186,8 @@ public class SearchManagerTest implements CTSResult {
                         val = queue.poll(1, TimeUnit.SECONDS);
                         assertNull("Should not have received callback after unregistering", val);
                     } finally {
-                        mSearchManager.removeOnSearchEngineRoleAvailabilityChangedListener(
-                                listener);
+                        mSearchManager.removeOnSearchEngineRoleAvailabilityChangedListenerAsUser(
+                                Process.myUserHandle(), listener);
                         mSearchManager.setSearchEngineRoleAvailable(originalValue);
                     }
                 });
