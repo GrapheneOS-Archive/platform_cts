@@ -18,9 +18,10 @@ package android.server.wm.input;
 
 import static android.server.wm.UiDeviceUtils.pressEnterButton;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
+import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.withKeyAction;
+import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.withKeyCode;
+
+import static org.hamcrest.CoreMatchers.allOf;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.ComponentName;
@@ -33,6 +34,7 @@ import android.view.KeyEvent;
 import androidx.test.rule.ActivityTestRule;
 
 import com.android.compatibility.common.util.WindowUtil;
+import com.android.cts.input.BlockingQueueEventVerifier;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -47,6 +49,8 @@ public class KeyguardInputTests extends KeyguardTestBase {
     @Rule
     public ActivityTestRule<KeyEventActivity> mActivityRule =
             new ActivityTestRule<>(KeyEventActivity.class);
+
+    private BlockingQueueEventVerifier mVerifier;
     private KeyEventActivity mActivity;
 
     @Before
@@ -56,6 +60,7 @@ public class KeyguardInputTests extends KeyguardTestBase {
 
         mActivity = mActivityRule.getActivity();
         WindowUtil.waitForFocus(mActivity);
+        mVerifier = new BlockingQueueEventVerifier(mActivity.getEventQueue());
     }
 
     /**
@@ -69,24 +74,12 @@ public class KeyguardInputTests extends KeyguardTestBase {
                 "android.server.wm.KeyEventActivity");
         lockScreenSession.gotoKeyguard(KEY_EVENT_ACTIVITY);
         WindowUtil.waitForFocus(mActivity);
+
         pressEnterButton();
-        assertReceivedKey(KeyEvent.KEYCODE_ENTER);
-        assertNoMoreEvents();
-    }
-
-    private void assertReceivedKey(int keycode) {
-        KeyEvent event = mActivity.popKey();
-        assertNotNull(event);
-        assertEquals(keycode, event.getKeyCode());
-        assertEquals(KeyEvent.ACTION_DOWN, event.getAction());
-        event = mActivity.popKey();
-        assertNotNull(event);
-        assertEquals(keycode, event.getKeyCode());
-        assertEquals(KeyEvent.ACTION_UP, event.getAction());
-    }
-
-    private void assertNoMoreEvents() {
-        KeyEvent event = mActivity.popKey();
-        assertNull(event);
+        mVerifier.assertReceivedKey(
+                allOf(withKeyCode(KeyEvent.KEYCODE_ENTER), withKeyAction(KeyEvent.ACTION_DOWN)));
+        mVerifier.assertReceivedKey(
+                allOf(withKeyCode(KeyEvent.KEYCODE_ENTER), withKeyAction(KeyEvent.ACTION_UP)));
+        mVerifier.assertNoEvents();
     }
 }

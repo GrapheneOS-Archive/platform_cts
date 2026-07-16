@@ -17,21 +17,22 @@
 package android.server.wm;
 
 import android.app.Activity;
+import android.view.InputEvent;
 import android.view.KeyEvent;
 
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingDeque;
 
 public class KeyEventActivity extends Activity {
-    private final BlockingQueue<KeyEvent> mKeys = new LinkedBlockingDeque<>();
+    private final BlockingQueue<InputEvent> mEvents = new LinkedBlockingDeque<>();
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        mKeys.add(event);
+        mEvents.add(new KeyEvent(event));
         return true;
     }
 
-    public KeyEvent popKey() {
-        return mKeys.poll();
+    public BlockingQueue<InputEvent> getEventQueue() {
+        return mEvents;
     }
 }
