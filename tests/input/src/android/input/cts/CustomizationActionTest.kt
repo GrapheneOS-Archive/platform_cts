@@ -21,6 +21,7 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION
+import com.android.hardware.input.Flags.FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_API_V2
 import com.android.hardware.input.Flags.FLAG_SUPPORT_POEM_INPUT_CUSTOMIZATION
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -90,6 +91,22 @@ class CustomizationActionTest {
             SimpleCustomizationAction.TYPE_MEDIA_PLAY_PAUSE,
             SimpleCustomizationAction.TYPE_VOLUME_UP,
             SimpleCustomizationAction.TYPE_VOLUME_MUTE
+        )
+
+        for (type in typesToVerify) {
+            val action = SimpleCustomizationAction(type)
+            assertEquals(type, action.type)
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_POEM_INPUT_CUSTOMIZATION_API_V2)
+    fun testSimpleCustomizationAction_apiV2TypesCovered() {
+        val typesToVerify = intArrayOf(
+            SimpleCustomizationAction.TYPE_COPY,
+            SimpleCustomizationAction.TYPE_PASTE,
+            SimpleCustomizationAction.TYPE_CUT,
+            SimpleCustomizationAction.TYPE_SWITCH_INPUT_LANGUAGE
         )
 
         for (type in typesToVerify) {
