@@ -141,12 +141,19 @@ android_test {
         "test/src/com/android/cts/verifier/audio/**/*.java",
         "test/src/org/hyphonate/megaaudio/**/*.java",
     ],
+    exclude_srcs: select(release_flag("RELEASE_AUDIO_RTS_ENABLED"), {
+        true: [],
+        default: ["test/src/com/android/cts/verifier/audio/rts/**/*.java"],
+    }),
     static_libs: [
         "CtsVerifierLibT",
         "androidx.test.core",
         "androidx.test.rules",
         "androidx.test.ext.junit",
-    ],
+    ] + select(release_flag("RELEASE_AUDIO_RTS_ENABLED"), {
+        true: ["CtsVerifierAudioRtsLib"],
+        default: [],
+    }),
     jni_libs: [
         "libmegaaudio_jni",
     ],
