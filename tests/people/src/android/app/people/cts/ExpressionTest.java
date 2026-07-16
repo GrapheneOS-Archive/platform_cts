@@ -19,8 +19,8 @@ package android.app.people.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
-import android.app.people.Constants;
 import android.app.people.Expression;
+import android.app.people.FeatureId;
 import android.app.people.Operand;
 import android.app.people.Operator;
 import android.app.people.flags.Flags;
@@ -50,14 +50,16 @@ public class ExpressionTest {
     public void testExpression_emptyOperators() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new Expression.Builder(Operand.key(Constants.CONTACT_IS_STARRED)).build());
+                () ->
+                        new Expression.Builder(Operand.key(FeatureId.FEATURE_CONTACT_IS_STARRED))
+                                .build());
     }
 
     @Test
     public void testExpression_invalidParcel_emptyOperators() throws Exception {
         Parcel parcel = Parcel.obtain();
         parcel.writeTypedList(Collections.emptyList());
-        parcel.writeTypedList(Arrays.asList(Operand.key(Constants.CONTACT_IS_STARRED)));
+        parcel.writeTypedList(Arrays.asList(Operand.key(FeatureId.FEATURE_CONTACT_IS_STARRED)));
         parcel.setDataPosition(0);
 
         assertThrows(
@@ -96,7 +98,7 @@ public class ExpressionTest {
 
     @Test
     public void testUnaryExpression() {
-        Operand operand = Operand.key(Constants.CONTACT_IS_STARRED);
+        Operand operand = Operand.key(FeatureId.FEATURE_CONTACT_IS_STARRED);
         Operator operator = new Operator.Builder(Operator.PRESENT).build();
 
         Expression expression = new Expression.Builder(operand).addUnaryOperation(operator).build();
@@ -113,8 +115,8 @@ public class ExpressionTest {
 
     @Test
     public void testBinaryExpression() {
-        Operand lhs = Operand.key(Constants.CONTACT_IS_STARRED);
-        Operand rhs = Operand.key(Constants.CONTACT_METHOD_IS_PRIMARY);
+        Operand lhs = Operand.key(FeatureId.FEATURE_CONTACT_IS_STARRED);
+        Operand rhs = Operand.key(FeatureId.FEATURE_CONTACT_METHOD_IS_PRIMARY);
         Operator operator = new Operator.Builder(Operator.EQ).build();
 
         Expression expression =
@@ -132,9 +134,9 @@ public class ExpressionTest {
 
     @Test
     public void testListExpression() {
-        Operand operand1 = Operand.key(Constants.CONTACT_PINNED_POSITION);
-        Operand operand2 = Operand.key(Constants.SHORTCUT_RANK);
-        Operand operand3 = Operand.key(Constants.SHORTCUT_IS_PINNED);
+        Operand operand1 = Operand.key(FeatureId.FEATURE_CONTACT_PINNED_POSITION);
+        Operand operand2 = Operand.key(FeatureId.FEATURE_SHORTCUT_RANK);
+        Operand operand3 = Operand.key(FeatureId.FEATURE_SHORTCUT_IS_PINNED);
         Operator operator = new Operator.Builder(Operator.SUM).setReduce(true).build();
 
         Expression expression =
@@ -156,10 +158,10 @@ public class ExpressionTest {
 
     @Test
     public void testExpression_comprehensive() {
-        Operand operand1 = Operand.key(Constants.CONTACT_IS_STARRED);
-        Operand operand2 = Operand.key(Constants.CONTACT_METHOD_IS_PRIMARY);
-        Operand operand3 = Operand.key(Constants.SHORTCUT_RANK);
-        Operand operand4 = Operand.key(Constants.SHORTCUT_RANK);
+        Operand operand1 = Operand.key(FeatureId.FEATURE_CONTACT_IS_STARRED);
+        Operand operand2 = Operand.key(FeatureId.FEATURE_CONTACT_METHOD_IS_PRIMARY);
+        Operand operand3 = Operand.key(FeatureId.FEATURE_SHORTCUT_RANK);
+        Operand operand4 = Operand.key(FeatureId.FEATURE_SHORTCUT_RANK);
         Operand operand5 = Operand.key(1001);
         Operand operand6 = Operand.key(1002);
         Operator operator1 = new Operator.Builder(Operator.SUB).build();

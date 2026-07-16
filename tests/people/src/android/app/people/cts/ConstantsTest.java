@@ -44,7 +44,7 @@ public class ConstantsTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    private static boolean isIdField(Field field) {
+    private static boolean isConstant(Field field) throws Exception {
         int modifiers = field.getModifiers();
         return Modifier.isPublic(modifiers)
                 && Modifier.isStatic(modifiers)
@@ -52,21 +52,11 @@ public class ConstantsTest {
                 && field.getType().equals(int.class);
     }
 
-    private static boolean isGlobalConstant(Field field) throws Exception {
-        return isIdField(field) && field.getInt(null) < 0;
-    }
-
-    private static boolean isFeatureId(Field field) throws Exception {
-        return isIdField(field)
-                && !field.getName().equals("MAX_BASE_FEATURE_ID")
-                && field.getInt(null) > 0;
-    }
-
     @Test
-    public void testGlobalConstants_areUnique() throws Exception {
+    public void testConstants_areUnique() throws Exception {
         List<Field> constantFields = new ArrayList<>();
         for (Field field : Constants.class.getDeclaredFields()) {
-            if (isGlobalConstant(field)) {
+            if (isConstant(field)) {
                 constantFields.add(field);
             }
         }
@@ -80,45 +70,10 @@ public class ConstantsTest {
     }
 
     @Test
-    public void testGlobalConstants_areNegative() throws Exception {
+    public void testConstants_areNegative() throws Exception {
         for (Field field : Constants.class.getDeclaredFields()) {
-            if (isGlobalConstant(field)) {
+            if (isConstant(field)) {
                 assertThat(field.getInt(null)).isLessThan(0);
-            }
-        }
-    }
-
-    @Test
-    public void testFeatureIds_areUnique() throws Exception {
-        List<Field> featureIdFields = new ArrayList<>();
-        for (Field field : Constants.class.getDeclaredFields()) {
-            if (isFeatureId(field)) {
-                featureIdFields.add(field);
-            }
-        }
-
-        Set<Integer> uniqueFeatureIds = new HashSet<>();
-        for (Field field : featureIdFields) {
-            uniqueFeatureIds.add(field.getInt(null));
-        }
-        assertThat(uniqueFeatureIds).isNotEmpty();
-        assertThat(uniqueFeatureIds).hasSize(featureIdFields.size());
-    }
-
-    @Test
-    public void testFeatureIds_arePositive() throws Exception {
-        for (Field field : Constants.class.getDeclaredFields()) {
-            if (isFeatureId(field)) {
-                assertThat(field.getInt(null)).isGreaterThan(0);
-            }
-        }
-    }
-
-    @Test
-    public void testFeatureIds_areBelowLimit() throws Exception {
-        for (Field field : Constants.class.getDeclaredFields()) {
-            if (isFeatureId(field)) {
-                assertThat(field.getInt(null)).isAtMost(Constants.MAX_BASE_FEATURE_ID);
             }
         }
     }

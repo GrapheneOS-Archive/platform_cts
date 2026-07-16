@@ -19,8 +19,8 @@ package android.app.people.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
-import android.app.people.Constants;
 import android.app.people.Expression;
+import android.app.people.FeatureId;
 import android.app.people.HeuristicInferrer;
 import android.app.people.Operand;
 import android.app.people.Operator;
@@ -64,21 +64,21 @@ public class HeuristicInferrerTest {
     @Test
     public void testHeuristicInferrer_valid() {
         Expression filter1 =
-                new Expression.Builder(Operand.key(Constants.CONTACT_IS_STARRED))
+                new Expression.Builder(Operand.key(FeatureId.FEATURE_CONTACT_IS_STARRED))
                         .addUnaryOperation(new Operator.Builder(Operator.PRESENT).build())
                         .build();
         Expression filter2 =
-                new Expression.Builder(Operand.key(Constants.CONTACT_IS_STARRED))
+                new Expression.Builder(Operand.key(FeatureId.FEATURE_CONTACT_IS_STARRED))
                         .addBinaryOperation(
                                 new Operator.Builder(Operator.EQ).build(),
-                                Operand.key(Constants.CONTACT_METHOD_IS_PRIMARY))
+                                Operand.key(FeatureId.FEATURE_CONTACT_METHOD_IS_PRIMARY))
                         .build();
         Expression scorer1 =
-                new Expression.Builder(Operand.key(Constants.CONTACT_PINNED_POSITION))
+                new Expression.Builder(Operand.key(FeatureId.FEATURE_CONTACT_PINNED_POSITION))
                         .addListOperation(
                                 new Operator.Builder(Operator.SUM).setReduce(true).build(),
-                                Operand.key(Constants.SHORTCUT_RANK),
-                                Operand.key(Constants.SHORTCUT_IS_PINNED))
+                                Operand.key(FeatureId.FEATURE_SHORTCUT_RANK),
+                                Operand.key(FeatureId.FEATURE_SHORTCUT_IS_PINNED))
                         .build();
 
         HeuristicInferrer inferrer =

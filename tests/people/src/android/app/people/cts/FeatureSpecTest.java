@@ -1,4 +1,4 @@
-/**
+/*
  * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,9 +19,9 @@ package android.app.people.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
-import android.app.people.Constants;
 import android.app.people.Expression;
 import android.app.people.Feature;
+import android.app.people.FeatureId;
 import android.app.people.FeatureSpec;
 import android.app.people.Operand;
 import android.app.people.Operator;
@@ -67,10 +67,10 @@ public class FeatureSpecTest {
     @Test
     public void testFeatureSpec_valid() {
         Expression formula =
-                new Expression.Builder(Operand.key(Constants.CONTACT_IS_STARRED))
+                new Expression.Builder(Operand.key(FeatureId.FEATURE_CONTACT_IS_STARRED))
                         .addBinaryOperation(
                                 new Operator.Builder(Operator.EQ).build(),
-                                Operand.key(Constants.CONTACT_METHOD_IS_PRIMARY))
+                                Operand.key(FeatureId.FEATURE_CONTACT_METHOD_IS_PRIMARY))
                         .build();
 
         FeatureSpec spec = new FeatureSpec.Builder(formula).setDefaultFeature(null).build();
