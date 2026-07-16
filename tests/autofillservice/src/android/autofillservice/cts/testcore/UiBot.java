@@ -403,7 +403,11 @@ public class UiBot {
      */
     public List<String> getChildrenAsText(UiObject2 object) {
         final List<String> list = new ArrayList<>();
-        getChildrenAsText(object, list);
+        try {
+            getChildrenAsText(object, list);
+        } catch (Exception e) {
+            list.add("<stale object: " + e.getClass().getSimpleName() + ">");
+        }
         return list;
     }
 
@@ -436,13 +440,13 @@ public class UiBot {
         mDevice.waitForIdle();
     }
 
-    /**
-     * Selects a dataset that should be visible in the floating UI.
-     */
-    public void selectDataset(UiObject2 picker, String name) {
-        final UiObject2 dataset = picker.findObject(By.text(name));
-        if (dataset == null) {
-            throw new AssertionError("no dataset " + name + " in " + getChildrenAsText(picker));
+    /** Selects a dataset that should be visible in the floating UI. */
+    public void selectDataset(UiObject2 picker, String name) throws Exception {
+        final UiObject2 dataset;
+        try {
+            dataset = waitForObject(picker, By.text(name), UI_DATASET_PICKER_TIMEOUT);
+        } catch (RetryableException e) {
+            throw new AssertionError("no dataset " + name + " in " + getChildrenAsText(picker), e);
         }
         dataset.click();
     }
@@ -1176,9 +1180,13 @@ public class UiBot {
                     timeout.run(
                             "waitForObject(" + selector + ")",
                             () -> {
-                                return parent != null
-                                        ? parent.findObject(selector)
-                                        : mDevice.findObject(selector);
+                                try {
+                                    return parent != null
+                                            ? parent.findObject(selector)
+                                            : mDevice.findObject(selector);
+                                } catch (StaleObjectException e) {
+                                    return null;
+                                }
                             });
             Log.v(
                     TAG,
@@ -1289,27 +1297,28 @@ public class UiBot {
     }
 
     private UiObject2 findDatasetPicker(Timeout timeout) throws Exception {
-        // The UI element here is flaky. Sometimes the UI automator returns a StateObject.
-        // Retry is put in place here to make sure that we catch the object.
-        UiObject2 picker = null;
-        int retryCount = 0;
+        // The UI element here is flaky. Sometimes the UI automator returns a StaleObject.
+        // Polling retry is put in place here to make sure that we catch the object.
         final String expectedTitle = getString(RESOURCE_STRING_DATASET_PICKER_ACCESSIBILITY_TITLE);
-        while (retryCount < MAX_UIOBJECT_RETRY_COUNT) {
-            try {
-                picker = waitForObject(mDatasetPickerSelector, timeout);
-                assertAccessibilityTitle(picker, expectedTitle);
-                break;
-            } catch (StaleObjectException e) {
-                Log.d(TAG, "Retry grabbing view class");
-            }
-            retryCount++;
-        }
-        assertWithMessage(expectedTitle + " not found").that(retryCount).isLessThan(
-                MAX_UIOBJECT_RETRY_COUNT);
+        UiObject2 picker =
+                timeout.run(
+                        "findDatasetPicker(" + expectedTitle + ")",
+                        () -> {
+                            try {
+                                UiObject2 object = waitForObject(mDatasetPickerSelector, timeout);
+                                if (object != null) {
+                                    assertAccessibilityTitle(object, expectedTitle);
+                                    return object;
+                                }
+                            } catch (StaleObjectException | RetryableException e) {
+                                Log.d(TAG, "Retry grabbing dataset picker: " + e);
+                            }
+                            return null;
+                        });
 
-        if (picker != null) {
-            mOkToCallAssertNoDatasets = true;
-        }
+        assertWithMessage(expectedTitle + " not found").that(picker).isNotNull();
+
+        mOkToCallAssertNoDatasets = true;
 
         return picker;
     }
