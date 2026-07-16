@@ -1,0 +1,455 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package android.content.pm.cts;
+
+import static android.app.role.RoleManager.ROLE_REGISTERED_APP_STORE;
+
+import static com.android.compatibility.common.util.SystemUtil.runShellCommand;
+import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
+
+import static com.google.common.truth.Truth.assertThat;
+
+import static org.junit.Assert.assertThrows;
+
+import android.app.role.OnRoleHoldersChangedListener;
+import android.app.role.RoleManager;
+import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageInstaller.RegisteredAppStoreInfo;
+import android.content.pm.PackageInstaller.SessionInfo;
+import android.content.pm.SigningInfo;
+import android.net.Uri;
+import android.os.Parcel;
+import android.os.allowlist.AllowlistManager;
+import android.permission.flags.Flags;
+import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.AfterClass;
+import org.junit.Before;
+import org.junit.BeforeClass;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+@RunWith(AndroidJUnit4.class)
+@AppModeFull
+@RequiresFlagsEnabled({Flags.FLAG_REGISTERED_APP_STORE, Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED})
+public class RegisteredAppStoreTest {
+
+    private static final String PACKAGE_NAME_NON_EXISTENT = "com.example.app";
+    private static final String DEVELOPER_NAME = "Dev";
+    private static final Uri DEVELOPER_URI = Uri.parse("https://example.com");
+
+    private static final String REGISTERED_APP_STORE_PACKAGE_NAME =
+            "android.packageinstaller.cts.cuj.registeredappstore";
+
+    private static final String TEST_APK_DIR = "/data/local/tmp/cts/registeredappstore/";
+    private static final String TEST_APK_PATH =
+            TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreApp.apk";
+    private static final String TEST_APK_MISSING_PERMISSION_PATH =
+            TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp.apk";
+    private static final String TEST_APK_LOW_TARGET_SDK_PATH =
+            TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreLowTargetSdkApp.apk";
+    private static final String TEST_APK_MISSING_RECEIVER_PATH =
+            TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreMissingReceiverApp.apk";
+    private static final String TEST_APK_MISSING_LAUNCHER_PATH =
+            TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreMissingLauncherApp.apk";
+    private static final String TEST_APK_MISSING_SHOW_APP_INFO_PATH =
+            TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreMissingShowAppInfoApp.apk";
+    private static final String TEST_APK_MISSING_SESSION_DETAILS_PATH =
+            TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreMissingSessionDetailsApp.apk";
+    private static final String TEST_APK_MISSING_POST_NOTIFICATIONS_PATH =
+            TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreMissingPostNotificationsApp.apk";
+    private static final String TEST_APK_MISSING_INSTALL_PERMISSIONS_PATH =
+            TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreMissingInstallPermissionsApp.apk";
+
+    private static final String ALLOWLIST_DEVELOPER_NAME = "CTS_Developer";
+    private static final String ALLOWLIST_STORE_URL = "https://example.com/store";
+
+    private static final String DUMMY_PACKAGE_NAME = "com.example.dummy.store";
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    private Context mContext;
+    private PackageInstaller mPackageInstaller;
+    private RoleManager mRoleManager;
+
+    @BeforeClass
+    public static void setUpClass() throws Exception {
+        runShellCommand(
+                "cmd allowlist clear-shell-allowlist "
+                        + AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE);
+        ensureDummyAllowlistEntry();
+    }
+
+    @AfterClass
+    public static void tearDownClass() throws Exception {
+        runShellCommand(
+                "cmd allowlist clear-shell-allowlist "
+                        + AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE);
+    }
+
+    @Before
+    public void setUp() throws Exception {
+        mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        mPackageInstaller = mContext.getPackageManager().getPackageInstaller();
+        mRoleManager = mContext.getSystemService(RoleManager.class);
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        removeAllowlistPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+        uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+    }
+
+    /**
+     * Ensures a dummy entry exists in the shell allowlist for the registered store ID. When the
+     * shell allowlist for an ID is completely empty, queryAllowlist returns an error status
+     * (RESPONSE_STATUS_ERROR_PROVIDER) which prevents system server listeners from processing
+     * updates. Keeping a dummy entry ensures the allowlist remains non-empty.
+     */
+    private static void ensureDummyAllowlistEntry() {
+        String devNameKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME;
+        String devUrlKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL;
+        runShellCommand(
+                "cmd allowlist add-packages-with-metadata "
+                        + AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE
+                        + " "
+                        + DUMMY_PACKAGE_NAME
+                        + " "
+                        + devNameKey
+                        + ":string:DummyDev\\;"
+                        + devUrlKey
+                        + ":string:https://dummy.example.com");
+        runShellCommand("pm wait-for-handler --timeout 2000");
+    }
+
+    @Test
+    public void testGetRegisteredAppStoreInfo_withoutPermission() {
+        PackageInfo packageInfo = new PackageInfo();
+        packageInfo.packageName = PACKAGE_NAME_NON_EXISTENT;
+        packageInfo.signingInfo = new SigningInfo();
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    mPackageInstaller.getRegisteredAppStoreInfo(packageInfo);
+                });
+    }
+
+    @Test
+    public void testIsInstallingRegisteredAppStore_sessionId_withoutPermission() {
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    mPackageInstaller.isInstallingRegisteredAppStore(SessionInfo.INVALID_ID);
+                });
+    }
+
+    @Test
+    public void testIsInstallingRegisteredAppStore_installInfo_withoutPermission() {
+        assertThrows(
+                NullPointerException.class,
+                () -> {
+                    mPackageInstaller.isInstallingRegisteredAppStore(
+                            (PackageInstaller.InstallInfo) null);
+                });
+    }
+
+    @Test
+    public void testRegisteredAppStoreInfo_parceling() {
+        Parcel initParcel = Parcel.obtain();
+        initParcel.writeString(DEVELOPER_NAME);
+        initParcel.writeTypedObject(DEVELOPER_URI, 0);
+        initParcel.setDataPosition(0);
+        RegisteredAppStoreInfo original =
+                RegisteredAppStoreInfo.CREATOR.createFromParcel(initParcel);
+        initParcel.recycle();
+
+        Parcel parcel = Parcel.obtain();
+        original.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+
+        RegisteredAppStoreInfo parceled = RegisteredAppStoreInfo.CREATOR.createFromParcel(parcel);
+        parcel.recycle();
+
+        assertThat(parceled.getDeveloperName()).isEqualTo(DEVELOPER_NAME);
+        assertThat(parceled.getDeveloperUri()).isEqualTo(DEVELOPER_URI);
+    }
+
+    @Test
+    public void testIsQualifiedRegisteredAppStore_withoutPermission() {
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    mContext.getPackageManager()
+                            .isQualifiedRegisteredAppStore(PACKAGE_NAME_NON_EXISTENT);
+                });
+    }
+
+    @Test
+    public void testInstallRegisteredAppStore_withoutAllowlist_roleNotGranted() {
+        installPackage(TEST_APK_PATH);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+    }
+
+    @Test
+    public void testInstallRegisteredAppStore_withAllowlist_roleGranted() {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+
+        installPackage(TEST_APK_PATH);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+    }
+
+    @Test
+    public void testInstallRegisteredAppStore_withAllowlist_butMissingPermission_roleNotGranted() {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+
+        installPackage(TEST_APK_MISSING_PERMISSION_PATH);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+    }
+
+    @Test
+    public void testInstallRegisteredAppStore_withAllowlist_butLowTargetSdk_roleNotGranted() {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+
+        installPackage(TEST_APK_LOW_TARGET_SDK_PATH);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+    }
+
+    @Test
+    public void testInstallRegisteredAppStore_withAllowlist_butMissingReceiver_roleNotGranted() {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+
+        installPackage(TEST_APK_MISSING_RECEIVER_PATH);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+    }
+
+    @Test
+    public void testInstallRegisteredAppStore_withAllowlist_butMissingLauncher_roleNotGranted() {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+
+        installPackage(TEST_APK_MISSING_LAUNCHER_PATH);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+    }
+
+    @Test
+    public void testInstallRegisteredAppStore_withAllowlist_butMissingShowAppInfo_roleNotGranted() {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+
+        installPackage(TEST_APK_MISSING_SHOW_APP_INFO_PATH);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+    }
+
+    @Test
+    public void
+            testInstallRegisteredAppStore_withAllowlist_butMissingSessionDetails_roleNotGranted() {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+
+        installPackage(TEST_APK_MISSING_SESSION_DETAILS_PATH);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+    }
+
+    @Test
+    public void
+            testInstallRegisteredAppStore_withAllowlist_missingPostNotifications_roleNotGranted() {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+
+        installPackage(TEST_APK_MISSING_POST_NOTIFICATIONS_PATH);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+    }
+
+    @Test
+    public void
+            testInstallRegisteredAppStore_withAllowlist_missingInstallPermissions_roleNotGranted() {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+
+        installPackage(TEST_APK_MISSING_INSTALL_PERMISSIONS_PATH);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+    }
+
+    @Test
+    public void testRemoveAllowlistRegisteredAppStore_removesFromAllowlist_roleIsRevoked()
+            throws Exception {
+        // 1. Allowlist the package
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+
+        // 2. Install the package
+        installPackage(TEST_APK_PATH);
+
+        // 3. Verify it holds the role
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+
+        // 4. Setup a listener for role changes while holding OBSERVE_ROLE_HOLDERS
+        runWithShellPermissionIdentity(
+                () -> {
+                    final CountDownLatch latch = new CountDownLatch(1);
+                    final OnRoleHoldersChangedListener listener =
+                            (roleName, user) -> {
+                                if (ROLE_REGISTERED_APP_STORE.equals(roleName)) {
+                                    latch.countDown();
+                                }
+                            };
+
+                    mRoleManager.addOnRoleHoldersChangedListenerAsUser(
+                            mContext.getMainExecutor(), listener, mContext.getUser());
+
+                    try {
+                        // 5. Disallowlist the package
+                        removeAllowlistPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+                        // 6. Wait for the role to be revoked
+                        latch.await(10, TimeUnit.SECONDS);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    } finally {
+                        mRoleManager.removeOnRoleHoldersChangedListenerAsUser(
+                                listener, mContext.getUser());
+                    }
+                },
+                android.Manifest.permission.OBSERVE_ROLE_HOLDERS);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+    }
+
+    @Test
+    public void testInstallRegisteredAppStore_withoutAllowlist_roleGrantedAfterManualAllowlisting()
+            throws Exception {
+        // 1. Install the package without allowlisting
+        installPackage(TEST_APK_PATH);
+
+        // 2. Verify it does not hold the role
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isFalse();
+
+        // 3. Setup a listener for role changes while holding OBSERVE_ROLE_HOLDERS
+        runWithShellPermissionIdentity(
+                () -> {
+                    final CountDownLatch latch = new CountDownLatch(1);
+                    final OnRoleHoldersChangedListener listener =
+                            (roleName, user) -> {
+                                if (ROLE_REGISTERED_APP_STORE.equals(roleName)) {
+                                    latch.countDown();
+                                }
+                            };
+
+                    mRoleManager.addOnRoleHoldersChangedListenerAsUser(
+                            mContext.getMainExecutor(), listener, mContext.getUser());
+
+                    try {
+                        // 4. Allowlist the package
+                        allowlistPackageWithMetadata(
+                                REGISTERED_APP_STORE_PACKAGE_NAME,
+                                ALLOWLIST_DEVELOPER_NAME,
+                                ALLOWLIST_STORE_URL);
+
+                        // 5. Wait for the role to be granted
+                        latch.await(10, TimeUnit.SECONDS);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    } finally {
+                        mRoleManager.removeOnRoleHoldersChangedListenerAsUser(
+                                listener, mContext.getUser());
+                    }
+                },
+                android.Manifest.permission.OBSERVE_ROLE_HOLDERS);
+
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+    }
+
+    private void allowlistPackageWithMetadata(String packageName, String devName, String devUrl) {
+        String devNameKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME;
+        String devUrlKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL;
+        String cmd =
+                "cmd allowlist add-packages-with-metadata "
+                        + AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE
+                        + " "
+                        + packageName
+                        + " "
+                        + devNameKey
+                        + ":string:"
+                        + devName
+                        + "\\;"
+                        + devUrlKey
+                        + ":string:"
+                        + devUrl;
+        runShellCommand(cmd);
+        runShellCommand("pm wait-for-handler --timeout 2000");
+    }
+
+    private void removeAllowlistPackage(String packageName) {
+        String cmd =
+                "cmd allowlist remove-package "
+                        + AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE
+                        + " "
+                        + packageName;
+        runShellCommand(cmd);
+        runShellCommand("pm wait-for-handler --timeout 2000");
+    }
+
+    private boolean hasRegisteredAppStoreRole(String packageName) {
+        return runWithShellPermissionIdentity(
+                () -> {
+                    List<String> holders =
+                            mRoleManager.getRoleHoldersAsUser(
+                                    ROLE_REGISTERED_APP_STORE, mContext.getUser());
+                    return holders != null && holders.contains(packageName);
+                },
+                android.Manifest.permission.MANAGE_ROLE_HOLDERS);
+    }
+
+    private void installPackage(String apkPath) {
+        String installResult =
+                runShellCommand("pm install --user " + mContext.getUserId() + " -t " + apkPath);
+        assertThat(installResult).contains("Success");
+    }
+
+    private void uninstallPackage(String packageName) {
+        runShellCommand("pm uninstall --user " + mContext.getUserId() + " " + packageName);
+    }
+}

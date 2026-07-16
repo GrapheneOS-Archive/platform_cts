@@ -15,7 +15,7 @@
   ~ limitations under the License.
   -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-     package="android.packageinstaller.cts.cuj.registeredappstore.missingreceiver">
+     package="android.packageinstaller.cts.cuj.registeredappstore">
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.INSTALL_PACKAGES_AS_REGISTERED_APP_STORE" />
