@@ -60,6 +60,27 @@ compatibility_test_suite_package {
 }
 
 compatibility_test_suite_package {
+    name: "chunked-cts",
+    tradefed: "cts-tradefed",
+    dynamic_config: "DynamicConfig.xml",
+    readme: "README",
+    tools: [
+        "ats_console_deploy",
+        "ats_olc_server_local_mode_deploy",
+    ],
+    source_suite: "cts",
+    chunk_testcases: true,
+    build_test_list: false,
+    phony_deps: [
+        "cts-verifier",
+        "cts_platform_releases_check",
+    ] + select(release_flag("RELEASE_PLATFORM_VERSION_CODENAME"), {
+        "REL": [],
+        default: ["cts_platform_version_check"],
+    }),
+}
+
+compatibility_test_suite_package {
     name: "cts-sdv",
     tradefed: "cts-tradefed",
     dynamic_config: "DynamicConfig.xml",

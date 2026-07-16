@@ -2209,6 +2209,18 @@ public class CameraTestUtils extends Assert {
                 sizes.add(sz);
             }
         }
+        // External/emulated devices in constrained windows may not have any sizes smaller
+        // than the passed bound. Fall back to PREVIEW_SIZE_BOUND in that case.
+        if (sizes.isEmpty() && !PREVIEW_SIZE_BOUND.equals(bound)) {
+            if (VERBOSE) {
+                Log.v(
+                        TAG,
+                        "getSupportedPreviewSizes: Couldn't find sizes that fit within "
+                                + bound.toString()
+                                + ". Falling back to PREVIEW_SIZE_BOUND");
+            }
+            return getSupportedPreviewSizes(cameraId, cameraManager, PREVIEW_SIZE_BOUND);
+        }
         return getAscendingOrderSizes(sizes, /*ascending*/false);
     }
 

@@ -30,14 +30,19 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.platform.test.annotations.DisabledOnRavenwood;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 import android.view.Choreographer;
+import android.view.animation.AnimationUtils;
 
 import androidx.test.annotation.UiThreadTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.runner.AndroidJUnit4;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
@@ -58,6 +63,9 @@ public class ChoreographerTest {
     private static final Object TOKEN = new Object();
 
     private Choreographer mChoreographer;
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @UiThreadTest
     @Before
@@ -388,6 +396,31 @@ public class ChoreographerTest {
 
     @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
     @Test
+    @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_NO_MORE_RESYNC)
+    public void testAnimationTimeMatchesAnimationUtils() {
+        final BasicVsyncCallback callback =
+                new BasicVsyncCallback() {
+                    @Override
+                    public void onVsync(Choreographer.FrameData frameData) {
+                        long animationTime = frameData.getAnimationTimeNanos();
+                        conditionPasses(
+                                "Animation times must match",
+                                animationTime == AnimationUtils.getAnimationTimeNanos());
+                        conditionPasses(
+                                "Animation time must be less than or equal frameTimeNanos",
+                                animationTime <= frameData.getFrameTimeNanos());
+
+                        super.onVsync(frameData);
+                    }
+                };
+        mChoreographer.postVsyncCallback(callback);
+
+        awaitCountDown(callback.mCallbackComplete);
+        assertTrue(callback.mErrorMessages, callback.mAssertionPassed);
+    }
+
+    @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
+    @Test
     public void testPostVsyncCallbackFrameDataPreferredFrameTimelineValid() {
         BasicVsyncCallback callback = new BasicVsyncCallback() {
             @Override
@@ -608,6 +641,9 @@ public class ChoreographerTest {
 
         assertThrows(
                 IllegalStateException.class, () -> addedCallback.mFrameData.getFrameTimeNanos());
+        assertThrows(
+                IllegalStateException.class,
+                () -> addedCallback.mFrameData.getAnimationTimeNanos());
         assertThrows(
                 IllegalStateException.class, () -> addedCallback.mFrameData.getFrameTimelines());
         assertThrows(IllegalStateException.class,

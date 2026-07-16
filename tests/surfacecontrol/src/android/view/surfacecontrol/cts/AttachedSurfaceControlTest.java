@@ -624,7 +624,11 @@ public class AttachedSurfaceControlTest {
     @RequiresFlagsEnabled(Flags.FLAG_MIRROR_SURFACE_API)
     public void testCreateMirror() throws Throwable {
         mWorkerThread.start();
-        VirtualDisplayHelper vdHelper = new VirtualDisplayHelper();
+        VirtualDisplayHelper vdHelper =
+                new VirtualDisplayHelper()
+                        .setUsage(
+                                HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE
+                                        | HardwareBuffer.USAGE_CPU_READ_OFTEN);
         try (ActivityScenario<TestActivity> scenario = launch(TestActivity.class)) {
             TestActivity activity = awaitActivityStart(scenario);
 

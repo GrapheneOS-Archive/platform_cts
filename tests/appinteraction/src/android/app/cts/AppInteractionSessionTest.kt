@@ -17,9 +17,11 @@
 package android.app.cts
 
 import android.app.AppInteractionSession
+import android.os.Bundle
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
+import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,5 +54,17 @@ class AppInteractionSessionTest {
                 .setTargetPackages(emptyList())
 
         val exception = assertFailsWith<IllegalStateException> { builder.build() }
+    }
+
+    @Test
+    fun buildCreateParams_withExtras_setsExtras() {
+        val createParams =
+            AppInteractionSession.CreateParams.Builder()
+                .setOnStartIntentSenderCallback({ it.run() }, {})
+                .setTargetPackages(listOf("com.example.test"))
+                .setExtras(Bundle().apply { putString("test_key", "test_value") })
+                .build()
+
+        assertThat(createParams.extras.getString("test_key")).isEqualTo("test_value")
     }
 }

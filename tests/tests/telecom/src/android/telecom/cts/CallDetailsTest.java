@@ -834,9 +834,9 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
         testBundle.putString(TEST_EXTRA_KEY, TEST_SUBJECT);
         testBundle.putInt(TEST_EXTRA_KEY2, TEST_EXTRA_VALUE);
         testBundle.putBoolean(Connection.EXTRA_DISABLE_ADD_CALL, true);
+        int startCount = mOnExtrasChangedCounter.getInvokeCount();
         mConnection.putExtras(testBundle);
-        // Wait for the 3rd invocation; setExtras is called in the setup method.
-        mOnExtrasChangedCounter.waitForCount(3, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+        mOnExtrasChangedCounter.waitForCount(startCount + 1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
 
         Bundle extras = mCall.getDetails().getExtras();
         assertTrue(extras.containsKey(TEST_EXTRA_KEY));
@@ -891,8 +891,8 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
     }
 
     private void verifyRemoveConnectionExtras() {
-        // testConnectionPutExtra will have waited for the 3rd invocation, so wait for the 4th here.
-        mOnExtrasChangedCounter.waitForCount(4, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+        int startCount = mOnExtrasChangedCounter.getInvokeCount();
+        mOnExtrasChangedCounter.waitForCount(startCount + 1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
 
         Bundle extras = mCall.getDetails().getExtras();
         assertFalse(extras.containsKey(TEST_EXTRA_KEY));

@@ -73,6 +73,10 @@ android_test {
 
 android_ravenwood_test {
     name: "CtsTextTestCasesRavenwood",
+    import: {
+        name: "CtsTextTestCases",
+        include_classes: false,
+    },
     defaults: ["cts_defaults"],
     srcs: [
         "src/android/text/cts/**/*.java",
@@ -108,8 +112,6 @@ android_ravenwood_test {
         "android.test.runner.stubs.test",
         "android.test.base.stubs.test",
     ],
-    auto_gen_config: true,
-    build_resources: true,
 }
 
 test_module_config {

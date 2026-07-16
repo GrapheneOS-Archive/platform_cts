@@ -95,6 +95,10 @@ android_test {
 
 android_ravenwood_test {
     name: "CtsAppTestCasesRavenwood",
+    import: {
+        name: "CtsAppTestCases",
+        include_classes: false,
+    },
     static_libs: [
         "androidx.annotation_annotation",
         "androidx.test.rules",
@@ -105,7 +109,6 @@ android_ravenwood_test {
         "src/android/app/cts/ActivityOptionsTest.java",
         "src/android/app/cts/InstrumentationThreadingTest.java",
     ],
-    auto_gen_config: true,
 }
 
 test_module_config {

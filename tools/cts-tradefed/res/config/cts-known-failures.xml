@@ -407,9 +407,6 @@
     <!-- b/416663089 -->
     <option name="compatibility:exclude-filter" value="CtsAppEnumerationTestCases android.appenumeration.cts.SyncAdapterEnumerationTests#queriesPackage_getRunningServiceControlPanel_canSeeSyncAdapterTarget" />
 
-    <!-- b/417738157 -->
-    <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTest" />
-
     <!-- b/418637902 -->
     <option name="compatibility:exclude-filter" value="CtsAppOpsTestCases android.app.appops.cts.AppOpsLoggingTest#noteAsyncOpsMultipleTimesAndReceiveMultipleAsyncCallbacks" />
 

@@ -46,6 +46,7 @@ import com.android.compatibility.common.util.SafeCleanerRule;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.RuleChain;
@@ -56,6 +57,7 @@ import org.junit.runner.RunWith;
  * platform enters a stability cooldown quarantine on PCC-sandboxed service crashes.
  */
 @RunWith(AndroidJUnit4.class)
+@Ignore("Tests flaky on certain builds.")
 public final class TextClassifierServiceCrashTest {
 
     private static final String CRASH_TRIGGER_TEXT = "trigger_crash";

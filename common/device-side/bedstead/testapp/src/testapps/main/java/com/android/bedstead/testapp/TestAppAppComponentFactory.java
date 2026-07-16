@@ -39,6 +39,7 @@ import android.net.wifi.WifiManager;
 import android.os.HardwarePropertiesManager;
 import android.os.UserManager;
 import android.security.KeyChain;
+import android.security.KeyChainManager;
 import android.telecom.TelecomManager;
 import android.telephony.SmsManager;
 import android.telephony.TelephonyManager;
@@ -99,6 +100,10 @@ import com.android.eventlib.premade.EventLibService;
                                     + ".getSystemService(android.bluetooth.BluetoothManager.class)"
                                     + ".getAdapter()"),
             @FrameworkClass(frameworkClass = KeyChain.class, constructor = "null"),
+            @FrameworkClass(
+                    frameworkClass = KeyChainManager.class,
+                    constructor =
+                            "context.getSystemService(android.security.KeyChainManager.class)"),
             // KeyChain can not be instantiated - all calls are static
             @FrameworkClass(
                     frameworkClass = NotificationManager.class,

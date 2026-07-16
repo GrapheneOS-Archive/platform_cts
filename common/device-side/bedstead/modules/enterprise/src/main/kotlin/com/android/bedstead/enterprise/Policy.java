@@ -17,6 +17,7 @@
 package com.android.bedstead.enterprise;
 
 import static com.android.bedstead.enterprise.annotations.EnsureHasSystemSupervisionRoleHolderKt.ensureHasSystemSupervisionRoleHolder;
+import static com.android.bedstead.enterprise.annotations.EnsureTestAppInstalledAsPrimaryDPCKt.ensureTestAppInstalledAsPrimaryDPC;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_FINANCED_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE;
@@ -33,20 +34,31 @@ import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLI
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_UNAFFILIATED_OTHER_USERS;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.INHERITABLE;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedDeviceOwnerSecondaryUserKt.includeRunOnAffiliatedDeviceOwnerSecondaryUser;
+import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedProfileOwnerAdditionalUserKt.includeRunOnAffiliatedProfileOwnerAdditionalUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnCloneProfileAlongsideManagedProfileKt.includeRunOnCloneProfileAlongsideManagedProfile;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnCloneProfileAlongsideManagedProfileUsingParentInstanceKt.includeRunOnCloneProfileAlongsideManagedProfileUsingParentInstance;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnCloneProfileAlongsideOrganizationOwnedProfileKt.includeRunOnCloneProfileAlongsideOrganizationOwnedProfile;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnCloneProfileAlongsideOrganizationOwnedProfileUsingParentInstanceKt.includeRunOnCloneProfileAlongsideOrganizationOwnedProfileUsingParentInstance;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnFinancedDeviceOwnerUserKt.includeRunOnFinancedDeviceOwnerUser;
+import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnOrganizationOwnedProfileOwnerKt.includeRunOnOrganizationOwnedProfileOwner;
+import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfOrganizationOwnedProfileOwnerKt.includeRunOnParentOfOrganizationOwnedProfileOwner;
+import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstanceKt.includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance;
+import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfProfileOwnerUsingParentInstanceKt.includeRunOnParentOfProfileOwnerUsingParentInstance;
+import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfProfileOwnerWithNoDeviceOwnerKt.includeRunOnParentOfProfileOwnerWithNoDeviceOwner;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrivateProfileAlongsideManagedProfileKt.includeRunOnPrivateProfileAlongsideManagedProfile;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrivateProfileAlongsideManagedProfileUsingParentInstanceKt.includeRunOnPrivateProfileAlongsideManagedProfileUsingParentInstance;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrivateProfileAlongsideOrganizationOwnedProfileKt.includeRunOnPrivateProfileAlongsideOrganizationOwnedProfile;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrivateProfileAlongsideOrganizationOwnedProfileUsingParentInstanceKt.includeRunOnPrivateProfileAlongsideOrganizationOwnedProfileUsingParentInstance;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnProfileOwnerAdditionalUserKt.includeRunOnProfileOwnerAdditionalUser;
+import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnProfileOwnerPrimaryUserKt.includeRunOnProfileOwnerPrimaryUser;
+import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnProfileOwnerProfileWithNoDeviceOwnerKt.includeRunOnProfileOwnerProfileWithNoDeviceOwner;
+import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUserInDifferentProfileGroupToOrganizationOwnedProfileOwnerProfileUsingParentInstanceKt.includeRunOnSecondaryUserInDifferentProfileGroupToOrganizationOwnedProfileOwnerProfileUsingParentInstance;
+import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfileKt.includeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfile;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSingleDeviceOwnerUserKt.includeRunOnSingleDeviceOwnerUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUserKt.includeRunOnSystemDeviceOwnerUser;
 import static com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUnaffiliatedDeviceOwnerSecondaryUserKt.includeRunOnUnaffiliatedDeviceOwnerSecondaryUser;
 import static com.android.bedstead.harrier.UserType.INSTRUMENTED_USER;
+import static com.android.bedstead.harrier.annotations.parameterized.IncludeNoneKt.includeNone;
 import static com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATION_APP_RESTRICTIONS;
 import static com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATION_BLOCK_UNINSTALL;
 import static com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATION_CERT_INSTALL;
@@ -67,33 +79,20 @@ import android.cts.testapisreflection.TestApisReflectionKt;
 
 import com.android.bedstead.enterprise.annotations.EnsureHasDelegate;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDelegate;
-import com.android.bedstead.enterprise.annotations.EnsureTestAppInstalledAsPrimaryDPC;
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.AppOp;
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.Permission;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnAffiliatedProfileOwnerAdditionalUser;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnOrganizationOwnedProfileOwner;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfOrganizationOwnedProfileOwner;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfProfileOwnerUsingParentInstance;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfProfileOwnerWithNoDeviceOwner;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnProfileOwnerPrimaryUser;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnProfileOwnerProfileWithNoDeviceOwner;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUserInDifferentProfileGroupToOrganizationOwnedProfileOwnerProfileUsingParentInstance;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfile;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUser;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DynamicParameterizedAnnotation;
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.FailureMode;
 import com.android.bedstead.harrier.annotations.meta.ParameterizedAnnotation;
-import com.android.bedstead.harrier.annotations.parameterized.IncludeNone;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.ShellCommandUtils;
 import com.android.bedstead.permissions.CommonPermissions;
 import com.android.bedstead.testapps.annotations.EnsureTestAppDoesNotHavePermission;
 import com.android.bedstead.testapps.annotations.EnsureTestAppHasAppOp;
 import com.android.bedstead.testapps.annotations.EnsureTestAppHasPermission;
-import com.android.queryable.annotations.Query;
 
 import com.google.auto.value.AutoAnnotation;
 import com.google.common.collect.ImmutableMap;
@@ -303,12 +302,6 @@ public final class Policy {
     private Policy() {}
 
     @AutoAnnotation
-    private static EnsureTestAppInstalledAsPrimaryDPC ensureTestAppInstalledAsPrimaryDPC(
-            String key, Query query, UserType onUser) {
-        return new AutoAnnotation_Policy_ensureTestAppInstalledAsPrimaryDPC(key, query, onUser);
-    }
-
-    @AutoAnnotation
     private static EnsureTestAppHasPermission ensureTestAppHasPermission(
             String testAppKey, String[] value, FailureMode failureMode) {
         return new AutoAnnotation_Policy_ensureTestAppHasPermission(testAppKey, value, failureMode);
@@ -327,75 +320,11 @@ public final class Policy {
     }
 
     @AutoAnnotation
-    private static IncludeNone includeNone() {
-        return new AutoAnnotation_Policy_includeNone();
-    }
-
-    @AutoAnnotation
-    public static IncludeRunOnAffiliatedProfileOwnerAdditionalUser
-            includeRunOnAffiliatedProfileOwnerAdditionalUser() {
-        return new AutoAnnotation_Policy_includeRunOnAffiliatedProfileOwnerAdditionalUser();
-    }
-
-    @AutoAnnotation
-    public static IncludeRunOnProfileOwnerProfileWithNoDeviceOwner
-            includeRunOnProfileOwnerProfileWithNoDeviceOwner() {
-        return new AutoAnnotation_Policy_includeRunOnProfileOwnerProfileWithNoDeviceOwner();
-    }
-
-    @AutoAnnotation
-    private static IncludeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfile
-            includeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfile() {
-        return new AutoAnnotation_Policy_includeRunOnSecondaryUserInDifferentProfileGroupToProfileOwnerProfile();
-    }
-
-    @AutoAnnotation
-    public static
-    IncludeRunOnSecondaryUserInDifferentProfileGroupToOrganizationOwnedProfileOwnerProfileUsingParentInstance
-            includeRunOnSecondaryUserInDifferentProfileGroupToOrganizationOwnedProfileOwnerProfileUsingParentInstance() {
-        return new AutoAnnotation_Policy_includeRunOnSecondaryUserInDifferentProfileGroupToOrganizationOwnedProfileOwnerProfileUsingParentInstance();
-    }
-
-    @AutoAnnotation
-    private static IncludeRunOnParentOfProfileOwnerWithNoDeviceOwner
-            includeRunOnParentOfProfileOwnerWithNoDeviceOwner() {
-        return new AutoAnnotation_Policy_includeRunOnParentOfProfileOwnerWithNoDeviceOwner();
-    }
-
-    @AutoAnnotation
-    public static IncludeRunOnOrganizationOwnedProfileOwner
-            includeRunOnOrganizationOwnedProfileOwner() {
-        return new AutoAnnotation_Policy_includeRunOnOrganizationOwnedProfileOwner();
-    }
-
-    @AutoAnnotation
-    public static IncludeRunOnParentOfOrganizationOwnedProfileOwner
-            includeRunOnParentOfOrganizationOwnedProfileOwner() {
-        return new AutoAnnotation_Policy_includeRunOnParentOfOrganizationOwnedProfileOwner();
-    }
-
-    @AutoAnnotation
-    public static IncludeRunOnProfileOwnerPrimaryUser includeRunOnProfileOwnerPrimaryUser() {
-        return new AutoAnnotation_Policy_includeRunOnProfileOwnerPrimaryUser();
-    }
-
-    @AutoAnnotation
     private static EnsureHasDelegate ensureHasDelegate(
             EnsureHasDelegate.AdminType admin, String[] scopes, boolean isPrimary) {
         return new AutoAnnotation_Policy_ensureHasDelegate(admin, scopes, isPrimary);
     }
 
-    @AutoAnnotation
-    private static IncludeRunOnParentOfProfileOwnerUsingParentInstance
-            includeRunOnParentOfProfileOwnerUsingParentInstance() {
-        return new AutoAnnotation_Policy_includeRunOnParentOfProfileOwnerUsingParentInstance();
-    }
-
-    @AutoAnnotation
-    public static IncludeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance
-            includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance() {
-        return new AutoAnnotation_Policy_includeRunOnParentOfOrganizationOwnedProfileOwnerUsingParentInstance();
-    }
 
     private static Stream<Annotation> generateDelegateAnnotation(
             Annotation annotation, EnterprisePolicyWrapper policy) {
@@ -455,30 +384,6 @@ public final class Policy {
                                         enterprisePolicy,
                                         entry.getValue()))
                 .collect(Collectors.toSet());
-    }
-
-    /** Get annotations that were derived against each passed in {@link EnterprisePolicyWrapper} */
-    public static Map<String, Set<Annotation>> getAnnotationsForPolicies(
-            List<EnterprisePolicyWrapper> enterprisePolicies) {
-        Map<String, Set<Annotation>> policyClassToAnnotationsMap = new HashMap<>();
-
-        for (EnterprisePolicyWrapper enterprisePolicy : enterprisePolicies) {
-            Set<Annotation> annotations = getDpcPolicyAppliesStates(enterprisePolicy);
-
-            for (var permission : enterprisePolicy.getPermissions()) {
-                annotations.add(generateParameterizedPermissionAnnotation(permission));
-            }
-
-            if (policyClassToAnnotationsMap.get(enterprisePolicy.getPolicyClass()) == null) {
-                policyClassToAnnotationsMap.put(enterprisePolicy.getPolicyClass(), annotations);
-            } else {
-                policyClassToAnnotationsMap
-                        .get(enterprisePolicy.getPolicyClass())
-                        .addAll(annotations);
-            }
-        }
-
-        return policyClassToAnnotationsMap;
     }
 
     /**

@@ -17,12 +17,6 @@
 package com.android.bedstead.enterprise;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
-import static com.android.bedstead.enterprise.TestPolicyForPolicyArguments.POLICY_ARGUMENT_ONE;
-import static com.android.bedstead.enterprise.TestPolicyForPolicyArguments.POLICY_ARGUMENT_TWO;
-import static com.android.bedstead.harrier.annotations.TestOrder.EARLY;
-import static com.android.bedstead.harrier.annotations.TestOrder.LAST;
-import static com.android.bedstead.harrier.annotations.TestOrder.LATE;
-import static com.android.bedstead.harrier.annotations.TestOrder.MIDDLE;
 import static com.android.bedstead.nene.TestApis.users;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -30,7 +24,6 @@ import static com.google.common.truth.Truth.assertThat;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
-import com.android.bedstead.enterprise.annotations.PolicyArgument;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfProfileOwnerUsingParentInstance;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnParentOfProfileOwnerWithNoDeviceOwner;
@@ -41,10 +34,8 @@ import com.android.bedstead.harrier.annotations.AfterClass;
 import com.android.bedstead.harrier.annotations.BeforeClass;
 import com.android.bedstead.harrier.annotations.EnumTestParameter;
 import com.android.bedstead.harrier.annotations.IntTestParameter;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
 import com.android.bedstead.harrier.annotations.StringTestParameter;
-import com.android.bedstead.harrier.annotations.TestOrder;
 import com.android.bedstead.harrier.annotations.parameterized.IncludeDarkMode;
 import com.android.bedstead.harrier.annotations.parameterized.IncludeLandscapeOrientation;
 import com.android.bedstead.harrier.annotations.parameterized.IncludeLightMode;
@@ -62,8 +53,6 @@ import org.junit.runner.RunWith;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.util.HashSet;
-import java.util.Set;
 
 @RunWith(BedsteadJUnit4.class)
 public class BedsteadJUnit4Test {
@@ -96,11 +85,6 @@ public class BedsteadJUnit4Test {
     private static int sBeforeClassCalls = 0;
     private static int sBeforeCalls = 0;
 
-    private static final Set<Integer> sPolicyAppliesTestArguments = new HashSet<>();
-    private static final Set<Integer> sPolicyDoesNotApplyTestArguments = new HashSet<>();
-    private static final Set<Integer> sCanSetPolicyTestArguments = new HashSet<>();
-    private static final Set<Integer> sCannotSetPolicyTestArguments = new HashSet<>();
-
     @AfterClass
     public static void afterClass() {
         if (users().instrumented().isSystem()) {
@@ -116,11 +100,6 @@ public class BedsteadJUnit4Test {
             assertThat(sBedsteadParameterizedTwoScopeThreeAnnotationCalls).isEqualTo(2);
             assertThat(sBedsteadParameterizedTwoScopesFourAnnotationCalls).isEqualTo(4);
         }
-
-        sPolicyAppliesTestArguments.clear();
-        sPolicyDoesNotApplyTestArguments.clear();
-        sCanSetPolicyTestArguments.clear();
-        sCannotSetPolicyTestArguments.clear();
     }
 
     @BeforeClass
@@ -285,85 +264,5 @@ public class BedsteadJUnit4Test {
         assertThat(dpc(sDeviceState).testApp().targetSdkVersion()).isEqualTo(30);
     }
 
-    @PolicyAppliesTest(policy = {
-            TestPolicyForPolicyArguments.class
-    })
-    @Postsubmit(reason = "new test")
-    public void policyAppliesTestAnnotation_withArguments_shouldApply(@PolicyArgument int flag) {
-        sPolicyAppliesTestArguments.add(flag);
-    }
 
-    @PolicyDoesNotApplyTest(policy = {
-            TestPolicyForPolicyArguments.class
-    })
-    @Postsubmit(reason = "new test")
-    public void policyDoesNotApplyTestAnnotation_withArguments_shouldApply(
-            @PolicyArgument int flag) {
-        sPolicyDoesNotApplyTestArguments.add(flag);
-    }
-
-    @TestOrder(order = EARLY)
-    @CanSetPolicyTest(policy = {TestPolicyForPolicyArguments.class})
-    @Postsubmit(reason = "new test")
-    public void canSetPolicyTestAnnotation_withArguments_shouldApply(@PolicyArgument int flag) {
-        sCanSetPolicyTestArguments.add(flag);
-    }
-
-    @TestOrder(order = LATE)
-    @CannotSetPolicyTest(policy = {TestPolicyForPolicyArguments.class})
-    @Postsubmit(reason = "new test")
-    public void cannotSetPolicyTestAnnotation_withArguments_shouldApply(@PolicyArgument int flag) {
-        sCannotSetPolicyTestArguments.add(flag);
-    }
-
-    /**
-     * This test runs after {@code policyAppliesTestAnnotation_withArguments_shouldApply} and
-     * asserts if {@code policyAppliesTestAnnotation_withArguments_shouldApply()} ran for all the
-     * arguments specified in the policy used in that test.
-     */
-    @TestOrder(order = LATE)
-    @Test
-    public void policyAppliesTestAnnotation_withArguments_containsAllPolicyArguments() {
-        assertThat(sPolicyAppliesTestArguments).containsExactly(
-                POLICY_ARGUMENT_ONE,
-                POLICY_ARGUMENT_TWO);
-    }
-
-    /**
-     * This test runs after {@code policyDoesNotApplyTestAnnotation_withArguments_shouldApply} and
-     * asserts if {@code policyDoesNotApplyTestAnnotation_withArguments_shouldApply()} ran for all
-     * the arguments specified in the policy used in that test.
-     */
-    @TestOrder(order = LATE)
-    @Test
-    public void policyDoesNotApplyTestAnnotation_withArguments_containsAllPolicyArguments() {
-        assertThat(sPolicyDoesNotApplyTestArguments)
-                .containsExactly(POLICY_ARGUMENT_ONE, POLICY_ARGUMENT_TWO);
-    }
-
-    /**
-     * This test runs after {@code canSetPolicyTestAnnotation_withArguments_shouldApply} and asserts
-     * if {@code canSetPolicyTestAnnotation_withArguments_shouldApply()} ran for all the arguments
-     * specified in the policy used in that test.
-     */
-    @TestOrder(order = MIDDLE)
-    @Test
-    public void canSetPolicyTestAnnotation_withArguments_containsAllPolicyArguments() {
-        assertThat(sCanSetPolicyTestArguments).containsExactly(
-                POLICY_ARGUMENT_ONE,
-                POLICY_ARGUMENT_TWO);
-    }
-
-    /**
-     * This test runs after {@code cannotSetPolicyTestAnnotation_withArguments_shouldApply} and
-     * asserts if {@code cannotSetPolicyTestAnnotation_withArguments_shouldApply()} ran for all the
-     * arguments specified in the policy used in that test.
-     */
-    @TestOrder(order = LAST)
-    @Test
-    public void cannotSetPolicyTestAnnotation_withArguments_containsAllPolicyArguments() {
-        assertThat(sCannotSetPolicyTestArguments).containsExactly(
-                POLICY_ARGUMENT_ONE,
-                POLICY_ARGUMENT_TWO);
-    }
 }

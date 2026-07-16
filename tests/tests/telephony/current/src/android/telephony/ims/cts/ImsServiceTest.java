@@ -908,15 +908,15 @@ public class ImsServiceTest {
 
         // Ensure we receive correct PDU on the other side.
         // Set TP-Status-Report-Request bit as well for this case.
-        byte messageRef = sServiceConnector.getCarrierService()
-                .getMmTelFeature().getSmsImplementation().sentPdu[1];
+        int messageRef = sServiceConnector.getCarrierService()
+                .getMmTelFeature().getSmsImplementation().sentPdu[1] & 0xFF;
         byte[] pduWithStatusReport = EXPECTED_PDU.clone();
         pduWithStatusReport[0] |= 0x20;
-        pduWithStatusReport[1] = messageRef;
+        pduWithStatusReport[1] = (byte) messageRef;
         Assert.assertArrayEquals(pduWithStatusReport, sServiceConnector.getCarrierService()
                 .getMmTelFeature().getSmsImplementation().sentPdu);
         byte[] pduStatusReport = STATUS_REPORT_PDU.clone();
-        pduStatusReport[2] = messageRef;
+        pduStatusReport[2] = (byte) messageRef;
         // Ensure the API works on Q as well as in R+, where it was deprecated.
         sServiceConnector.getCarrierService().getMmTelFeature().getSmsImplementation()
                 .sendReportWaitForAcknowledgeSmsReportPQ(messageRef, SmsMessage.FORMAT_3GPP,

@@ -132,7 +132,8 @@ class AllowlistShellCommandTest {
         )
         runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${testPackage1.toShellString()},${testPackageCertHistory.toShellStringWithCertHistory()}"
+                "${testPackage1.toShellString()}," +
+                testPackageCertHistory.toShellStringWithCertHistory()
         )
 
         val request = createRequest(arrayListOf(testPackageCertHistory))
@@ -334,7 +335,8 @@ class AllowlistShellCommandTest {
         )
         runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${testPackage1.toShellString()},${testPackageCertHistory.toShellStringWithCertHistory()}"
+                "${testPackage1.toShellString()}," +
+                testPackageCertHistory.toShellStringWithCertHistory()
         )
 
         val request = createRequest(arrayListOf())
@@ -552,7 +554,8 @@ class AllowlistShellCommandTest {
         )
         assertThat(output).contains("SecurityException")
         assertThat(output).contains(
-            "Root privileges are required to use this command for allowlist")
+            "Root privileges are required to use this command for allowlist"
+        )
     }
 
     @Test
@@ -601,9 +604,12 @@ class AllowlistShellCommandTest {
     fun testAddPackages_registeredStoreAllowlist_succeeds() {
         val output = runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE} " +
-                    testPackage1.toShellString()
+                testPackage1.toShellString()
         )
-        assertThat(output).contains("Added [SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}] to the Shell allowlist 6")
+        assertThat(output).contains(
+            "Added [SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}] to " +
+                "the Shell allowlist 6"
+        )
     }
 
     @Test
@@ -614,9 +620,12 @@ class AllowlistShellCommandTest {
     fun testAddPackages_searchEngineAllowlist_succeeds() {
         val output = runShellCommand(
             "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_SEARCH_ENGINE} " +
-                    testPackage1.toShellString()
+                testPackage1.toShellString()
         )
-        assertThat(output).contains("Added [SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}] to the Shell allowlist 7")
+        assertThat(output).contains(
+            "Added [SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}] to " +
+                "the Shell allowlist 7"
+        )
     }
 
     private fun executeAllowlistQuery(request: AllowlistRequest): AllowlistResponse {
@@ -713,7 +722,8 @@ class AllowlistShellCommandTest {
     fun testAddMetadata_registeredStoreRegionSupported_writesMetadataToAllowlist() {
         runShellCommand(
             "cmd allowlist add-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}:boolean:true"
+                    "${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}" +
+                    ":boolean:true"
         )
 
         val request = createRequest()
@@ -729,7 +739,8 @@ class AllowlistShellCommandTest {
     fun testRemoveMetadata_registeredStoreRegionSupported_removesMetadataFromAllowlist() {
         runShellCommand(
             "cmd allowlist add-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}:boolean:true"
+                    "${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}" +
+                    ":boolean:true"
         )
 
         val request = createRequest()
@@ -745,7 +756,11 @@ class AllowlistShellCommandTest {
         )
 
         val response = executeAllowlistQuery(request)
-        assertThat(response.data.containsKey(AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED)).isFalse()
+        assertThat(
+            response.data.containsKey(
+                AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED
+            )
+        ).isFalse()
     }
 
     @Test
@@ -753,7 +768,8 @@ class AllowlistShellCommandTest {
     fun testListShellAllowlist_withMetadata_dumpedShellAllowlist() {
         runShellCommand(
             "cmd allowlist add-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}:boolean:true"
+                    "${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}" +
+                    ":boolean:true"
         )
 
         val output =
@@ -761,8 +777,14 @@ class AllowlistShellCommandTest {
                 "cmd allowlist list-shell-allowlist " +
                         AllowlistManager.ALLOWLIST_ID_TEST
             )
-        assertThat(output).contains("Allowlist-level metadata from Shell allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}:")
-        assertThat(output).contains("${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}: true")
+        assertThat(
+            output
+        ).contains(
+            "Allowlist-level metadata from Shell allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}:"
+        )
+        assertThat(
+            output
+        ).contains("${AllowlistManager.RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED}: true")
     }
 
     @Test
@@ -771,7 +793,8 @@ class AllowlistShellCommandTest {
         runShellCommand(
             "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage1.toShellString()} " +
-                    "${AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED}:boolean:true;" +
+                    "${AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED}" +
+                    ":boolean:true;" +
                     "key_str:string:val1"
         )
 
@@ -792,15 +815,20 @@ class AllowlistShellCommandTest {
     fun testAddPackagesWithMetadata_arrayTypes_returnsPackagesWithMetadata() {
         runShellCommand(
             "cmd allowlist add-packages-with-metadata ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${testPackage1.toShellString()} key_int_arr:int-array:1,2,3;key_str_arr:string-array:foo,bar"
+                    "${testPackage1.toShellString()} " +
+                    "key_int_arr:int-array:1,2,3;key_str_arr:string-array:foo,bar"
         )
 
         val request = createRequest()
         val allowedPackages = queryAllowlistPackagesWithMetadata(request)
         assertThat(allowedPackages).hasSize(1)
         assertThat(allowedPackages[0].signedPackage).isEqualTo(testPackage1)
-        assertThat(allowedPackages[0].metadata.getIntArray("key_int_arr")).isEqualTo(intArrayOf(1, 2, 3))
-        assertThat(allowedPackages[0].metadata.getStringArray("key_str_arr")).isEqualTo(arrayOf("foo", "bar"))
+        assertThat(
+            allowedPackages[0].metadata.getIntArray("key_int_arr")
+        ).isEqualTo(intArrayOf(1, 2, 3))
+        assertThat(
+            allowedPackages[0].metadata.getStringArray("key_str_arr")
+        ).isEqualTo(arrayOf("foo", "bar"))
     }
 
     @Test
@@ -836,7 +864,9 @@ class AllowlistShellCommandTest {
 
         val request = createRequest(arrayListOf())
         val allowedPackages = queryAllowlistPackagesWithMetadata(request)
-        assertThat(allowedPackages.map { it.signedPackage }).containsExactly(testPackage1, testPackage2)
+        assertThat(
+            allowedPackages.map { it.signedPackage }
+        ).containsExactly(testPackage1, testPackage2)
     }
 
     @Test
@@ -896,7 +926,8 @@ class AllowlistShellCommandTest {
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackageWithMetadataMultiMap_returnsMultiMapWithMetadata() {
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage1.toShellStringWithCertHistory()} srckey:string:srcval " +
                     "$testTarget1 pkgkey:boolean:true"
         )
@@ -917,12 +948,14 @@ class AllowlistShellCommandTest {
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackageWithMetadataMultiMap_samePackage_overwritesMetadata() {
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage1.toShellString()} srckey:string:old_src " +
                     "$testTarget1 pkgkey:string:old_tgt"
         )
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage1.toShellString()} srckey:string:new_src " +
                     "$testTarget1 pkgkey:string:new_tgt"
         )
@@ -943,7 +976,8 @@ class AllowlistShellCommandTest {
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackageWithMetadataMultiMap_emptyFilter_returnsAll() {
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage1.toShellString()} srckey:string:srcval " +
                     "$testTarget1,$testTarget2 pkgkey:boolean:true"
         )
@@ -962,12 +996,14 @@ class AllowlistShellCommandTest {
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackageWithMetadataMultiMap_filterPackage_returnsFilteredPackagesAndTargets() {
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage1.toShellString()} srckey:string:srcval1 " +
                     "$testTarget1,$testTarget2 pkgkey:boolean:true"
         )
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage2.toShellString()} srckey:string:srcval2 " +
                     "$testTarget1 pkgkey:boolean:true"
         )
@@ -977,14 +1013,17 @@ class AllowlistShellCommandTest {
         val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
         assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(testPackage1)
         val srcPackage = allowedMap.keys.first()
-        assertThat(allowedMap[srcPackage]?.map { it.signedPackage.packageName }).containsExactly(testTarget2)
+        assertThat(
+            allowedMap[srcPackage]?.map { it.signedPackage.packageName }
+        ).containsExactly(testTarget2)
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackageWithMetadataMultiMap_addWildcardForPackage_returnsWildcardPackage() {
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "* srckey:string:srcval " +
                     "$testTarget1,$testTarget2 pkgkey:boolean:true"
         )
@@ -992,16 +1031,21 @@ class AllowlistShellCommandTest {
         val signedTestTarget2 = SignedPackage(testTarget2, null)
         val request = createRequest(arrayListOf(testPackage1), arrayListOf(signedTestTarget2))
         val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
-        assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(SignedPackage("*", null))
+        assertThat(
+            allowedMap.keys.map { it.signedPackage }
+        ).containsExactly(SignedPackage("*", null))
         val wildCardPackage = allowedMap.keys.first()
-        assertThat(allowedMap[wildCardPackage]?.map { it.signedPackage.packageName }).containsExactly(testTarget2)
+        assertThat(
+            allowedMap[wildCardPackage]?.map { it.signedPackage.packageName }
+        ).containsExactly(testTarget2)
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackageWithMetadataMultiMap_addWildcardForTargets_returnsWildcardTargets() {
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage2.toShellString()} srckey:string:srcval " +
                     "* pkgkey:boolean:true"
         )
@@ -1011,7 +1055,9 @@ class AllowlistShellCommandTest {
         val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
         assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(testPackage2)
         val srcPackage = allowedMap.keys.first()
-        assertThat(allowedMap[srcPackage]?.map { it.signedPackage }).containsExactly(SignedPackage("*", null))
+        assertThat(
+            allowedMap[srcPackage]?.map { it.signedPackage }
+        ).containsExactly(SignedPackage("*", null))
     }
 
     @Test
@@ -1023,8 +1069,10 @@ class AllowlistShellCommandTest {
         )
         val signedTestTarget1 = SignedPackage(testTarget1, null)
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
-                    "${testPackageCertHistory.toShellStringWithCertHistory()} srckey:string:srcval " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                    "${testPackageCertHistory.toShellStringWithCertHistory()} " +
+                    "srckey:string:srcval " +
                     "$testTarget1 pkgkey:boolean:true"
         )
 
@@ -1032,7 +1080,9 @@ class AllowlistShellCommandTest {
         val allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
         assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(testPackageCertHistory)
         val srcPackage = allowedMap.keys.first()
-        assertThat(allowedMap[srcPackage]?.map { it.signedPackage }).containsExactly(signedTestTarget1)
+        assertThat(
+            allowedMap[srcPackage]?.map { it.signedPackage }
+        ).containsExactly(signedTestTarget1)
     }
 
     @Test
@@ -1049,7 +1099,9 @@ class AllowlistShellCommandTest {
 
         val request = createRequest(arrayListOf())
         var allowedPackages = queryAllowlistPackagesWithMetadata(request)
-        assertThat(allowedPackages.map { it.signedPackage }).containsExactly(testPackage1, testPackage2)
+        assertThat(
+            allowedPackages.map { it.signedPackage }
+        ).containsExactly(testPackage1, testPackage2)
 
         runShellCommand(
             "cmd allowlist remove-package ${AllowlistManager.ALLOWLIST_ID_TEST} " +
@@ -1064,19 +1116,23 @@ class AllowlistShellCommandTest {
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testRemovePackage_removedFromShellPackageWithMetadataMultiMapAllowlist() {
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage1.toShellString()} srckey:string:srcval1 " +
                     "$testTarget1,$testTarget2 pkgkey:boolean:true"
         )
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage2.toShellString()} srckey:string:srcval2 " +
                     "$testTarget1 pkgkey:boolean:true"
         )
 
         val request = createRequest(arrayListOf(), arrayListOf())
         var allowedMap = queryAllowlistPackageTargetsWithMetadata(request)
-        assertThat(allowedMap.keys.map { it.signedPackage }).containsExactly(testPackage1, testPackage2)
+        assertThat(
+            allowedMap.keys.map { it.signedPackage }
+        ).containsExactly(testPackage1, testPackage2)
 
         runShellCommand(
             "cmd allowlist remove-package ${AllowlistManager.ALLOWLIST_ID_TEST} " +
@@ -1094,7 +1150,8 @@ class AllowlistShellCommandTest {
                     "${testPackage1.toShellString()} key_bool:boolean:true"
         )
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage2.toShellString()} srckey:string:srcval " +
                     "$testTarget1 pkgkey:boolean:true"
         )
@@ -1104,8 +1161,18 @@ class AllowlistShellCommandTest {
                 "cmd allowlist list-shell-allowlist " +
                         AllowlistManager.ALLOWLIST_ID_TEST
             )
-        assertThat(output).contains("Allowed packages with metadata from Shell allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}:")
-        assertThat(output).contains("SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}, metadata=Bundle[{key_bool=true}]}")
+        assertThat(
+            output
+        ).contains(
+            "Allowed packages with metadata from Shell allowlist " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST}:"
+        )
+        assertThat(
+            output
+        ).contains(
+            "SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.package1, " +
+                "certificateDigestHistory=[01]}, metadata=Bundle[{key_bool=true}]}"
+        )
 
         runShellCommand(
             "cmd allowlist clear-shell-allowlist " +
@@ -1135,15 +1202,26 @@ class AllowlistShellCommandTest {
                 "cmd allowlist list-shell-allowlist " +
                         AllowlistManager.ALLOWLIST_ID_TEST
             )
-        assertThat(output).contains("Allowed packages with metadata from Shell allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}:")
-        assertThat(output).contains("SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.package1, certificateDigestHistory=[01]}, metadata=Bundle[{key_bool=true}]}")
+        assertThat(
+            output
+        ).contains(
+            "Allowed packages with metadata from Shell allowlist " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST}:"
+        )
+        assertThat(
+            output
+        ).contains(
+            "SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.package1, " +
+                "certificateDigestHistory=[01]}, metadata=Bundle[{key_bool=true}]}"
+        )
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testListShellAllowlist_withPackageWithMetadataMultiMap_dumpedShellAllowlist() {
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage2.toShellString()} srckey:string:srcval " +
                     "$testTarget1,$testTarget2 pkgkey:boolean:true"
         )
@@ -1153,10 +1231,30 @@ class AllowlistShellCommandTest {
                 "cmd allowlist list-shell-allowlist " +
                         AllowlistManager.ALLOWLIST_ID_TEST
             )
-        assertThat(output).contains("Allowed package and target apps with metadata from Shell allowlist ${AllowlistManager.ALLOWLIST_ID_TEST}:")
-        assertThat(output).contains("SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.package2, certificateDigestHistory=[02]}, metadata=Bundle[{srckey=srcval}]}")
-        assertThat(output).contains("SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.target1, certificateDigestHistory=null}, metadata=Bundle[{pkgkey=true}]}")
-        assertThat(output).contains("SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.target2, certificateDigestHistory=null}, metadata=Bundle[{pkgkey=true}]}")
+        assertThat(
+            output
+        ).contains(
+            "Allowed package and target apps with metadata from Shell allowlist " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST}:"
+        )
+        assertThat(
+            output
+        ).contains(
+            "SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.package2, " +
+                "certificateDigestHistory=[02]}, metadata=Bundle[{srckey=srcval}]}"
+        )
+        assertThat(
+            output
+        ).contains(
+            "SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.target1, " +
+                "certificateDigestHistory=null}, metadata=Bundle[{pkgkey=true}]}"
+        )
+        assertThat(
+            output
+        ).contains(
+            "SignedPackageWithMetadata{signedPackage=SignedPackage{packageName=test.target2, " +
+                "certificateDigestHistory=null}, metadata=Bundle[{pkgkey=true}]}"
+        )
     }
 
     @Test
@@ -1197,7 +1295,8 @@ class AllowlistShellCommandTest {
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testQueryAllowlist_withTestProvider_mergedPackageWithMetadataMultiMapWithProvider() {
         runShellCommand(
-            "cmd allowlist add-package-with-metadata-multimap ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+            "cmd allowlist add-package-with-metadata-multimap " +
+                "${AllowlistManager.ALLOWLIST_ID_TEST} " +
                     "${testPackage1.toShellString()} srckey:string:srcval " +
                     "$testTarget1 pkgkey:boolean:true"
         )
@@ -1205,14 +1304,21 @@ class AllowlistShellCommandTest {
         val signedTestTarget1 = SignedPackage(testTarget1, null)
         val signedTestTarget2 = SignedPackage(testTarget2, null)
         val targetMetadata = Bundle().apply { putBoolean("pkgkey", true) }
-        val source2 = SignedPackageWithMetadata(testPackage2, Bundle().apply { putString("srckey", "srcval2") })
+        val source2 =
+            SignedPackageWithMetadata(
+                testPackage2,
+                Bundle().apply { putString("srckey", "srcval2") }
+            )
         val target2 = SignedPackageWithMetadata(signedTestTarget2, targetMetadata)
         val target1 = SignedPackageWithMetadata(signedTestTarget1, targetMetadata)
         val responseData = Bundle().apply {
             putParcelable(
                 AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP,
                 SignedPackageWithMetadataMultiMap(mapOf(
-                    SignedPackageWithMetadata(testPackage1, Bundle().apply { putString("srckey", "srcval") }) to listOf(target2),
+                    SignedPackageWithMetadata(
+                        testPackage1,
+                        Bundle().apply { putString("srckey", "srcval") },
+                    ) to listOf(target2),
                     source2 to listOf(target1)
                 ))
             )
@@ -1230,7 +1336,9 @@ class AllowlistShellCommandTest {
             testPackage1
         )
         val srcPackage1Key = allowedMap.keys.first { it.signedPackage == testPackage1 }
-        assertThat(allowedMap[srcPackage1Key]?.map { it.signedPackage.packageName }).containsExactly(
+        assertThat(
+            allowedMap[srcPackage1Key]?.map { it.signedPackage.packageName }
+        ).containsExactly(
             testTarget1,
             testTarget2
         )
@@ -1239,7 +1347,9 @@ class AllowlistShellCommandTest {
             testPackage2
         )
         val srcPackage2Key = allowedMap.keys.first { it.signedPackage == testPackage2 }
-        assertThat(allowedMap[srcPackage2Key]?.map { it.signedPackage.packageName }).containsExactly(
+        assertThat(
+            allowedMap[srcPackage2Key]?.map { it.signedPackage.packageName }
+        ).containsExactly(
             testTarget1
         )
     }

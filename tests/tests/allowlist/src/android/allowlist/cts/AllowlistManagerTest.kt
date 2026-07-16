@@ -790,6 +790,21 @@ class AllowlistManagerTest {
 
     @ApiTest(
         apis = [
+            "android.os.allowlist.AllowlistManager#ALLOWLIST_ID_COMPUTER_CONTROL_INTERACTOR",
+            "android.os.allowlist.AllowlistManager#ALLOWLIST_ID_COMPUTER_CONTROL_DENIED_TARGETS"
+        ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testAllowlistId_V2Changes_constants() {
+        assertThat(AllowlistManager.ALLOWLIST_ID_COMPUTER_CONTROL_INTERACTOR)
+            .isEqualTo(4)
+        assertThat(AllowlistManager.ALLOWLIST_ID_COMPUTER_CONTROL_DENIED_TARGETS)
+            .isEqualTo(5)
+    }
+
+    @ApiTest(
+        apis = [
             "android.os.allowlist.AllowlistManager#RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA",
             "android.os.allowlist."
             + "AllowlistManager#RESPONSE_KEY_ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP",
@@ -823,5 +838,17 @@ class AllowlistManagerTest {
             .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_DOWNLOADED")
         assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_EXPIRATION_TIME_MILLIS)
             .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_EXPIRATION_TIME_MILLIS")
+    }
+
+    @ApiTest(
+        apis = [
+            "android.os.allowlist.AllowlistManager#REQUEST_KEY_USER",
+        ]
+    )
+    @Test
+    @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testRequestKeys_constants() {
+        assertThat(AllowlistManager.REQUEST_KEY_USER)
+            .isEqualTo("android.allowlist.request.key.USER")
     }
 }

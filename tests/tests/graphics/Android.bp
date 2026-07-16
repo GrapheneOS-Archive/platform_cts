@@ -79,6 +79,10 @@ android_test {
 
 android_ravenwood_test {
     name: "CtsGraphicsTestCasesRavenwood",
+    import: {
+        name: "CtsGraphicsTestCases",
+        include_classes: false,
+    },
     defaults: ["cts_defaults"],
     static_libs: [
         "androidx.test.rules",
@@ -143,8 +147,6 @@ android_ravenwood_test {
         "src/android/graphics/cts/BitmapPerfettoTest.java",
         "src/android/graphics/cts/BitmapService.java",
     ],
-    auto_gen_config: true,
-    build_resources: true,
     sdk_version: "test_current",
 }
 

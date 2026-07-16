@@ -18,8 +18,8 @@ package android.telephony.cts;
 import static android.telephony.SubscriptionManager.DEFAULT_SUBSCRIPTION_ID;
 import static android.telephony.TelephonyManager.SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION;
 import static android.telephony.TelephonyManager.SET_OPPORTUNISTIC_SUB_SUCCESS;
+import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_FET;
-import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_US_FI;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -71,7 +71,7 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
         sShouldTearDownSims = true;
         removeSimCard(PRIMARY_SIM_SLOT_INDEX);
         removeSimCard(OPPT_SIM_SLOT_INDEX);
-        sPrimarySubId = insertSimCard(PRIMARY_SIM_SLOT_INDEX, MOCK_SIM_PROFILE_ID_US_FI);
+        sPrimarySubId = insertSimCard(PRIMARY_SIM_SLOT_INDEX, MOCK_SIM_PROFILE_ID_TWN_CHT);
         sOpptSubId = insertSimCard(OPPT_SIM_SLOT_INDEX, MOCK_SIM_PROFILE_ID_TWN_FET);
         sSubGroupUuid = createSubGroupOf(List.of(sPrimarySubId, sOpptSubId));
         setSubAsOpportunistic(sOpptSubId, true);

@@ -64,6 +64,7 @@ import android.telecom.cts.apps.Condition;
 import android.telecom.cts.apps.TelecomTestApp;
 import android.telecom.cts.apps.WaitUntil;
 import android.telecom.cts.cuj.BaseAppVerifier;
+import android.telecom.cts.cuj.CujInCallService;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -122,6 +123,35 @@ public class SingleCallingTest extends BaseAppVerifier {
         try {
             managedApp = bindToApp(ManagedConnectionServiceApp);
             verifyOutgoingCallStateTransitions(managedApp, null /* audioFocusRequest */);
+        } finally {
+            tearDownApp(managedApp);
+        }
+    }
+
+    /**
+     * Verifies that the telemetry ID is correctly generated and propagated to Call.Details.
+     */
+    @Test
+    @ApiTest(apis = {"android.telecom.Call.Details#getTelemetryId"})
+    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_CALL_METRICS_API)
+    public void testTelemetryIdPropagation() throws Exception {
+        if (!mShouldTestTelecom) {
+            return;
+        }
+        AppControlWrapper managedApp = null;
+        try {
+            managedApp = bindToApp(ManagedConnectionServiceApp);
+            String mo = addOutgoingCallAndVerify(managedApp);
+            verifyCallIsInState(mo, STATE_DIALING);
+
+            android.telecom.Call call = CujInCallService.getLastAddedCall();
+            assertNotNull("Call should be active in InCallService", call);
+
+            int telemetryId = call.getDetails().getTelemetryId();
+            assertTrue("Telemetry ID should be in range 0-2047: " + telemetryId,
+                    telemetryId >= 0 && telemetryId < 2048);
+
+            setCallStateAndVerify(managedApp, mo, STATE_DISCONNECTED);
         } finally {
             tearDownApp(managedApp);
         }

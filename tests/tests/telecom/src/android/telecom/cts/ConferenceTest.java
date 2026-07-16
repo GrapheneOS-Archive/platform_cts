@@ -36,6 +36,8 @@ import android.telecom.StatusHints;
 import android.telecom.TelecomManager;
 import android.telecom.VideoProfile;
 
+import android.platform.test.annotations.RequiresFlagsEnabled;
+
 import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiTest;
@@ -131,6 +133,27 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
         } catch (InterruptedException e) {
             fail("Couldn't get TTY mode.");
         }
+    }
+
+    @ApiTest(apis = {"android.telecom.Conference#getTelemetryId"})
+    public void testConferenceTelemetryId() {
+        if (!mShouldTestTelecom || !android.telecom.flags.Flags.callMetricsApi()) {
+            return;
+        }
+        waitUntilConditionIsTrueOrTimeout(new Condition() {
+            @Override
+            public Object expected() {
+                return true;
+            }
+
+            @Override
+            public Object actual() {
+                return mConferenceObject.getTelemetryId() != -1;
+            }
+        }, TestUtils.WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, "Telemetry ID should not be -1");
+        int telemetryId = mConferenceObject.getTelemetryId();
+        assertTrue("Telemetry ID should be in range 0-2047: " + telemetryId,
+                telemetryId >= 0 && telemetryId < 2048);
     }
 
     public void testConferenceSplit() {
@@ -643,8 +666,9 @@ public class ConferenceTest extends BaseTelecomTestWithMockServices {
         Bundle extras = new Bundle();
         extras.putString(TEST_EXTRA_KEY_1, TEST_EXTRA_VALUE_1);
         extras.putInt(TEST_EXTRA_KEY_2, TEST_EXTRA_VALUE_2);
+        int startCount = mConferenceVerificationObject.mOnExtrasChanged.getInvokeCount();
         conf.putExtras(extras);
-        mConferenceVerificationObject.mOnExtrasChanged.waitForCount(1);
+        mConferenceVerificationObject.mOnExtrasChanged.waitForCount(startCount + 1);
 
         Bundle changedExtras = mConferenceObject.getExtras();
         assertTrue(changedExtras.containsKey(TEST_EXTRA_KEY_1));

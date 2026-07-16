@@ -65,6 +65,7 @@ import static android.app.admin.SecurityLog.TAG_PASSWORD_HISTORY_LENGTH_SET;
 import static android.app.admin.SecurityLog.TAG_REMOTE_LOCK;
 import static android.app.admin.SecurityLog.TAG_SYNC_RECV_FILE;
 import static android.app.admin.SecurityLog.TAG_SYNC_SEND_FILE;
+import static android.app.admin.SecurityLog.TAG_USER_LOGOUT;
 import static android.app.admin.SecurityLog.TAG_USER_RESTRICTION_ADDED;
 import static android.app.admin.SecurityLog.TAG_USER_RESTRICTION_REMOVED;
 import static android.app.admin.SecurityLog.TAG_WIPE_FAILURE;
@@ -84,9 +85,9 @@ import android.app.admin.SecurityLog.SecurityEvent;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Parcel;
-import android.os.Process;
 import android.os.PowerManager;
 import android.os.PowerManager.WakeLock;
+import android.os.Process;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.security.keystore.KeyGenParameterSpec;
@@ -133,6 +134,7 @@ public class SecurityLoggingTest extends BaseDeviceAdminTest {
     private static final Class<String> S = String.class;
     private static final Class<Long> L = Long.class;
     private static final Class<Integer> I = Integer.class;
+    private static final Class<UserHandle> U = UserHandle.class;
 
     private static final Map<Integer, List<Class>> PAYLOAD_TYPES_MAP =
             new ImmutableMap.Builder<Integer, List<Class>>()
@@ -179,6 +181,7 @@ public class SecurityLoggingTest extends BaseDeviceAdminTest {
                     .put(TAG_PACKAGE_INSTALLED, of(S, L, I))
                     .put(TAG_PACKAGE_UPDATED, of(S, L, I))
                     .put(TAG_PACKAGE_UNINSTALLED, of(S, L, I))
+                    .put(TAG_USER_LOGOUT, of(U))
                     .build();
 
     private static final String GENERATED_KEY_ALIAS = "generated_key_alias";
@@ -263,6 +266,20 @@ public class SecurityLoggingTest extends BaseDeviceAdminTest {
         if (mDevicePolicyManager.isOrganizationOwnedDeviceWithManagedProfile()) {
             verifyEventsRedacted(events);
         }
+    }
+
+    public void testVerifyUserLogoutEvent() throws Exception {
+        forceSecurityLogs();
+        final List<SecurityEvent> events = getEvents();
+        final String logoutUserIdArg =
+                InstrumentationRegistry.getArguments().getString("logoutUserId");
+        assertNotNull("Argument logoutUserId must not be null", logoutUserIdArg);
+        final int targetUserId = Integer.parseInt(logoutUserIdArg);
+
+        findEvent(
+                "user logout event for user " + targetUserId,
+                events,
+                e -> e.getTag() == TAG_USER_LOGOUT && getInt(e) == targetUserId);
     }
 
     private void forceSecurityLogs() throws Exception {
@@ -614,7 +631,11 @@ public class SecurityLoggingTest extends BaseDeviceAdminTest {
     }
 
     private static int getInt(SecurityEvent event) {
-        return (Integer) event.getData();
+        final Object data = event.getData();
+        if (data instanceof UserHandle) {
+            return ((UserHandle) data).getIdentifier();
+        }
+        return (Integer) data;
     }
 
     private static int getInt(SecurityEvent event, int index) {

@@ -58,6 +58,9 @@ public class CallDiagnosticServiceTest extends BaseTelecomTestWithMockServices {
         TestUtils.enablePhoneAccount(
                 getInstrumentation(), TestUtils.TEST_SIM_PHONE_ACCOUNT_HANDLE);
         TestUtils.setCallDiagnosticService(getInstrumentation(), TestUtils.PACKAGE);
+        if (CtsCallDiagnosticService.getInstance() != null) {
+            CtsCallDiagnosticService.getInstance().getCalls().clear();
+        }
     }
 
     @Override
@@ -376,6 +379,10 @@ public class CallDiagnosticServiceTest extends BaseTelecomTestWithMockServices {
         extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
                 TestUtils.TEST_SIM_PHONE_ACCOUNT_HANDLE);
 
+        if (CtsCallDiagnosticService.getInstance() != null) {
+            CtsCallDiagnosticService.getInstance().getCalls().clear();
+        }
+
         // Add a call.
         placeAndVerifyCall(extras);
         mConnection = verifyConnectionForOutgoingCall();
@@ -389,6 +396,12 @@ public class CallDiagnosticServiceTest extends BaseTelecomTestWithMockServices {
                 TimeUnit.MILLISECONDS);
         mService = CtsCallDiagnosticService.getInstance();
         assertNotNull(mService);
+        if (mService.getCalls().size() > 1) {
+            CtsCallDiagnosticService.CtsCallDiagnostics lastCall =
+                    mService.getCalls().get(mService.getCalls().size() - 1);
+            mService.getCalls().clear();
+            mService.getCalls().add(lastCall);
+        }
         waitUntilConditionIsTrueOrTimeout(new Condition() {
             @Override
             public Object expected() {

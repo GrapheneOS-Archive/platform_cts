@@ -248,7 +248,6 @@ public final class WorkflowTestRule implements TestRule {
         }
 
         mComponents.clear();
-        mExpectingDisconnect = false;
     }
 
     @Override

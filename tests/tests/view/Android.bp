@@ -68,17 +68,6 @@ java_defaults {
     // on Ravenwood yet.
 }
 
-java_defaults {
-    name: "CtsViewTestCasesRavenwood-default",
-    defaults: ["CtsViewTestCases-default"],
-
-    team: "trendy_team_ravenwood",
-    build_resources: true,
-    ravenizer: {
-        strip_mockito: true,
-    },
-}
-
 android_test {
     name: "CtsViewTestCases",
     defaults: ["CtsViewTestCases-default"],
@@ -110,13 +99,18 @@ android_test {
 
 android_ravenwood_test {
     name: "CtsViewTestCasesRavenwood",
-    defaults: ["CtsViewTestCasesRavenwood-default"],
+    import: {
+        name: "CtsViewTestCases",
+        include_classes: false,
+    },
+    defaults: ["CtsViewTestCases-default"],
     srcs: [
         "src/android/view/cts/util/*.java",
         "src/android/view/cts/util/*.kt",
         "src/android/view/cts/KeyEventTest.java",
         "src/android/view/cts/MotionEvent*.java",
     ],
+    team: "trendy_team_ravenwood",
 }
 
 // This is an experimental version of CtsViewTestCasesRavenwood, but
@@ -125,11 +119,10 @@ android_ravenwood_test {
 // DO NOT add it to any pre/post submit test.
 android_ravenwood_test {
     name: "CtsViewTestCasesRavenwood_exp",
-    defaults: ["CtsViewTestCasesRavenwood-default"],
-    srcs: [
-        "src/**/*.java",
-        "src/**/*.kt",
-    ],
+    import: {
+        name: "CtsViewTestCases",
+    },
+    team: "trendy_team_ravenwood",
 }
 
 test_module_config {

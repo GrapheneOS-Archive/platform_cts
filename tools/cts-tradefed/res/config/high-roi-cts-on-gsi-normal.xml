@@ -2029,10 +2029,6 @@
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ImageDescriptionModelTest#testPrewarm"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ImageDescriptionRequestResponseTest#testImageDescriptionRequestBuilder"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ImageDescriptionRequestResponseTest#testImageDescriptionRequestBuilderParceling"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestBuilder"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestMethods"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestParceling"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionRequestTest#testProtectionRequestParcelingWithOptions"/>
     <!-- CtsOnDevicePersonalizationE2ETests -->
     <option name="compatibility:include-filter" value="CtsOnDevicePersonalizationE2ETests com.android.ondevicepersonalization.cts.e2e.CtsOdpManagerTests#testExecuteInIsolatedServiceReturnsErrorIfServiceReturnsError"/>
     <!-- CtsOpenGLTestCases -->

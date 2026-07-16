@@ -463,7 +463,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             final List<String> allowedPlmnList = generator.getAllowedPlmns();
 
             // Trigger refresh via framework API
+            sMockModemManager.clearEventOnSetSatellitePlmn();
             triggerEntitlementStatusChanged(subId);
+            adoptShellIdentity();
 
             // 1. Verify standard internal updates
             waitForCarrierPlmnListConfigured(SLOT_ID_0, allowedPlmnList);
@@ -487,7 +489,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             logd(TAG, "testOnSatelliteEntitlementStatusUpdated: test entitlement disabled");
             callback.clear();
             prepareValidDisabledEntitlementStatus();
+            sMockModemManager.clearEventOnSetSatellitePlmn();
             triggerEntitlementStatusChanged(subId);
+            adoptShellIdentity();
 
             // 1. Verify standard internal updates
             waitForCarrierPlmnListConfigured(SLOT_ID_0, new ArrayList<>());

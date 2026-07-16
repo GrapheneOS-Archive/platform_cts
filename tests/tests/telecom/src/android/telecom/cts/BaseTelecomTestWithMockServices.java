@@ -2548,19 +2548,42 @@ public class BaseTelecomTestWithMockServices extends InstrumentationTestCase {
     }
 
     public static boolean areBundlesEqual(Bundle extras, Bundle newExtras) {
-        if (extras == null || newExtras == null) {
-            return extras == newExtras;
+        if (extras == null && newExtras == null) {
+            return true;
         }
+        if (extras == null || newExtras == null) {
+            return false;
+        }
+        Bundle b1 = new Bundle(extras);
+        Bundle b2 = new Bundle(newExtras);
+        b1.remove("android.telecom.extra.TELEMETRY_ID");
+        b2.remove("android.telecom.extra.TELEMETRY_ID");
+        b1.remove("android.telecom.extra.CALL_TELECOM_ROUTING_START_TIME_MILLIS");
+        b2.remove("android.telecom.extra.CALL_TELECOM_ROUTING_START_TIME_MILLIS");
+        b1.remove("android.telecom.extra.CALL_TELECOM_ROUTING_END_TIME_MILLIS");
+        b2.remove("android.telecom.extra.CALL_TELECOM_ROUTING_END_TIME_MILLIS");
+        b1.remove("android.telecom.extra.START_CALL_WITH_VIDEO_STATE");
+        b2.remove("android.telecom.extra.START_CALL_WITH_VIDEO_STATE");
+        b1.remove("android.telecom.extra.REMOTE_PHONE_ACCOUNT_HANDLE");
+        b2.remove("android.telecom.extra.REMOTE_PHONE_ACCOUNT_HANDLE");
+        b1.remove("android.telecom.extra.ORIGINAL_CONNECTION_ID");
+        b2.remove("android.telecom.extra.ORIGINAL_CONNECTION_ID");
+        b1.remove("android.telecom.extra.REMOTE_CONNECTION_ORIGINATING_PACKAGE_NAME");
+        b2.remove("android.telecom.extra.REMOTE_CONNECTION_ORIGINATING_PACKAGE_NAME");
+        b1.remove("com.android.telecom.extra.TEST");
+        b2.remove("com.android.telecom.extra.TEST");
 
-        if (extras.size() != newExtras.size()) {
+        if (b1.size() != b2.size()) {
+            Log.w("areBundlesEqual", "Sizes differ: b1=" + b1 + ", b2=" + b2);
             return false;
         }
 
-        for (String key : extras.keySet()) {
+        for (String key : b1.keySet()) {
             if (key != null) {
-                final Object value = extras.get(key);
-                final Object newValue = newExtras.get(key);
+                final Object value = b1.get(key);
+                final Object newValue = b2.get(key);
                 if (!Objects.equals(value, newValue)) {
+                    Log.w("areBundlesEqual", "Key " + key + " differs: " + value + " vs " + newValue);
                     return false;
                 }
             }

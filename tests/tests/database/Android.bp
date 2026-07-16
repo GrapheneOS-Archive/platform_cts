@@ -54,7 +54,4 @@ android_ravenwood_test {
     import: {
         name: "CtsDatabaseTestCases",
     },
-    ravenizer: {
-        strip_mockito: true,
-    },
 }

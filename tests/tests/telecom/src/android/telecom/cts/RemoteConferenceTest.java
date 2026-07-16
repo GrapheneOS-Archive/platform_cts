@@ -34,6 +34,8 @@ import android.telecom.RemoteConference;
 import android.telecom.RemoteConnection;
 import android.telecom.TelecomManager;
 
+import android.platform.test.annotations.RequiresFlagsEnabled;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -99,6 +101,18 @@ public class RemoteConferenceTest extends BaseRemoteTelecomTest {
         assertConferenceState(mConference, Connection.STATE_ACTIVE);
         assertConferenceState(mRemoteConference, Connection.STATE_ACTIVE);
         assertRemoteConferenceState(mRemoteConferenceObject, Connection.STATE_ACTIVE);
+    }
+
+    public void testRemoteConferenceTelemetryId() {
+        if (!mShouldTestTelecom || !TestUtils.hasTelephonyFeature(mContext)
+                || !android.telecom.flags.Flags.callMetricsApi()) {
+            return;
+        }
+        addRemoteConferenceCall();
+        verifyRemoteConferenceObject(mRemoteConferenceObject, mRemoteConference, mConference);
+        int telemetryId = mRemoteConferenceObject.getTelemetryId();
+        assertTrue("Telemetry ID should be in range 0-2047: " + telemetryId,
+                telemetryId >= 0 && telemetryId < 2048);
     }
 
     public void testRemoteConferenceSplit() {
@@ -578,10 +592,12 @@ public class RemoteConferenceTest extends BaseRemoteTelecomTest {
                         ConnectionRequest request) {
                     MockConnection connection = (MockConnection)super.onCreateOutgoingConnection(
                             connectionManagerPhoneAccount, request);
+                    Bundle extras = request.getExtras() != null ? new Bundle(request.getExtras()) : new Bundle();
+                    extras.putInt("android.telecom.extra.TELEMETRY_ID", request.getTelemetryId());
                     ConnectionRequest remoteRequest = new ConnectionRequest(
                             TEST_REMOTE_PHONE_ACCOUNT_HANDLE,
                             request.getAddress(),
-                            request.getExtras());
+                            extras);
                     RemoteConnection remoteConnection =
                             CtsConnectionService.createRemoteOutgoingConnectionToTelecom(
                                     TEST_REMOTE_PHONE_ACCOUNT_HANDLE, remoteRequest);

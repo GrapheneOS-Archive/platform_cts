@@ -44,6 +44,7 @@ import static android.media.AudioManager.VIBRATE_TYPE_NOTIFICATION;
 import static android.media.AudioManager.VIBRATE_TYPE_RINGER;
 import static android.media.AudioTrack.WRITE_BLOCKING;
 import static android.media.audio.Flags.FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION_SPECIAL;
+import static android.media.audio.Flags.FLAG_MULTI_DEVICE_SUPPORT_API;
 import static android.media.audio.Flags.FLAG_SCO_MANAGED_BY_AUDIO;
 import static android.media.audio.cts.AudioTestUtil.resetVolumeIndex;
 import static android.media.audio.cts.AudioVolumeTestRule.INIT_VOL;
@@ -1044,6 +1045,31 @@ public class AudioManagerTest {
             mAudioManager.setRingerMode(RINGER_MODE_VIBRATE);
             assertEquals(RINGER_MODE_VIBRATE, mAudioManager.getRingerMode());
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION_SPECIAL)
+    public void testGetInternalRingerMode() throws Exception {
+        assumeFalse(mSkipRingerTests);
+
+        // Without permission, it should fail
+        try {
+            mAudioManager.getInternalRingerMode();
+            fail("getInternalRingerMode should fail without MODIFY_AUDIO_SETTINGS_PRIVILEGED");
+        } catch (SecurityException e) {
+            // expected
+        }
+
+        // With permission, it should succeed
+        SystemUtil.runWithShellPermissionIdentity(
+                () -> {
+                    int ringerMode = mAudioManager.getInternalRingerMode();
+                    assertTrue(
+                            ringerMode == RINGER_MODE_NORMAL
+                                    || ringerMode == RINGER_MODE_SILENT
+                                    || ringerMode == RINGER_MODE_VIBRATE);
+                },
+                Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED);
     }
 
     @Test
@@ -3962,6 +3988,49 @@ public class AudioManagerTest {
         assertNotNull(resolveInfo);
     }
 
+    @Test
+    @RequiresFlagsEnabled(FLAG_MULTI_DEVICE_SUPPORT_API)
+    public void testSetBluetoothAudioDeviceCategory_requiresPermission() throws Exception {
+        final String testAddress = getUniqueBtAddress();
+        try {
+            mAudioManager.setBluetoothAudioDeviceCategory(
+                    testAddress, AudioManager.AUDIO_DEVICE_CATEGORY_HEADPHONES, true);
+            fail(
+                    "setBluetoothAudioDeviceCategory should throw SecurityException without"
+                            + " MODIFY_AUDIO_SETTINGS_PRIVILEGED");
+        } catch (SecurityException expected) {
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_MULTI_DEVICE_SUPPORT_API)
+    public void testSetBluetoothAudioDeviceCategory_isFixedReturnsTrue() throws Exception {
+        final String testAddress = getUniqueBtAddress();
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED);
+        try {
+            boolean success =
+                    mAudioManager.setBluetoothAudioDeviceCategory(
+                            testAddress, AudioManager.AUDIO_DEVICE_CATEGORY_HEADPHONES, true);
+            assertTrue("setBluetoothAudioDeviceCategory with isFixed=true failed", success);
+            assertTrue(
+                    "isBluetoothAudioDeviceCategoryFixed should return true after setting device"
+                            + " category with isFixed=true",
+                    mAudioManager.isBluetoothAudioDeviceCategoryFixed(testAddress));
+            assertEquals(
+                    AudioManager.AUDIO_DEVICE_CATEGORY_HEADPHONES,
+                    mAudioManager.getBluetoothAudioDeviceCategory(testAddress));
+        } finally {
+            getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
+        }
+    }
+
+    private static String getUniqueBtAddress() {
+        return String.format(
+                "00:11:22:33:%02x:%02x", (int) (Math.random() * 255), (int) (Math.random() * 255));
+    }
+
     private void setModeAndWaitForHandler(int mode) {
         mAudioManager.setMode(mode);
         mAudioManager.waitForAudioHandlerBarrier();
@@ -3982,6 +4051,43 @@ public class AudioManagerTest {
             SystemUtil.runShellCommand("cmd hdmi_control cec_setting set hdmi_cec_enabled 1");
         } else {
             SystemUtil.runShellCommand("cmd hdmi_control cec_setting set hdmi_cec_enabled 0");
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_MULTI_DEVICE_SUPPORT_API)
+    public void testShouldSonificationPlayMuteRing() throws Exception {
+        // Adopt permissions to call the API
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        Manifest.permission.QUERY_AUDIO_STATE,
+                        Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED);
+
+        int initialRingerMode = mAudioManager.getRingerMode();
+        try {
+            Utils.toggleNotificationPolicyAccess(
+                    mContext.getPackageName(), getInstrumentation(), true);
+
+            // Mute STREAM_RING by setting ringer mode to SILENT
+            mAudioManager.setRingerMode(RINGER_MODE_SILENT);
+            assumeTrue("Ringer mode not SILENT",
+                    mAudioManager.getRingerMode() == RINGER_MODE_SILENT);
+
+            AudioAttributes ringtoneAttributes = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .build();
+
+            // When STREAM_RING is muted, sonification / notification play should return false
+            assertFalse("shouldSonificationPlay should be false when ringer is silent",
+                    mAudioManager.shouldSonificationPlay(ringtoneAttributes));
+            assertFalse("shouldNotificationSoundPlay should be false when ringer is silent",
+                    mAudioManager.shouldNotificationSoundPlay(ringtoneAttributes));
+        } finally {
+            mAudioManager.setRingerMode(initialRingerMode);
+            Utils.toggleNotificationPolicyAccess(
+                    mContext.getPackageName(), getInstrumentation(), false);
+            getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
         }
     }
 

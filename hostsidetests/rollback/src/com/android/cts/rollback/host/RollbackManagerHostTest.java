@@ -53,9 +53,13 @@ public class RollbackManagerHostTest extends BaseHostJUnit4Test {
      * For example, <code>run("testApkOnlyEnableRollback");</code>
      */
     private void run(String method) throws Exception {
-        assertThat(runDeviceTests("com.android.cts.rollback.host.app",
-                "com.android.cts.rollback.host.app.HostTestHelper",
-                method)).isTrue();
+        assertThat(
+                        runDeviceTests(
+                                "androidx.test.runner.AndroidJUnitRunner",
+                                "com.android.cts.rollback.host.app",
+                                "com.android.cts.rollback.host.app.HostTestHelper",
+                                method))
+                .isTrue();
     }
 
     /**
@@ -63,9 +67,13 @@ public class RollbackManagerHostTest extends BaseHostJUnit4Test {
      * com.android.cts.rollback.host.app2.HostTestHelper.
      */
     private void run2(String method) throws Exception {
-        assertThat(runDeviceTests("com.android.cts.rollback.host.app2",
-                "com.android.cts.rollback.host.app2.HostTestHelper",
-                method)).isTrue();
+        assertThat(
+                        runDeviceTests(
+                                "androidx.test.runner.AndroidJUnitRunner",
+                                "com.android.cts.rollback.host.app2",
+                                "com.android.cts.rollback.host.app2.HostTestHelper",
+                                method))
+                .isTrue();
     }
 
     @Rule

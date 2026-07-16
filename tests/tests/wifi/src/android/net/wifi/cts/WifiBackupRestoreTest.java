@@ -45,9 +45,11 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerExecutor;
 import android.os.HandlerThread;
+import android.os.Looper;
 import android.os.Process;
 import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.AsbSecurityTest;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.support.test.uiautomator.UiDevice;
@@ -61,7 +63,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.ThrowingRunnable;
-
 
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -120,6 +121,12 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
             "assets/BackupWifiWithUnexpectedSectionTagOnly.xml";
     // Wifi Setting values in testing file.
     private static final boolean EXPECTED_WEP_ALLOWED_SETTING = false;
+
+    private interface Sleeper {
+        void sleep(long delay) throws InterruptedException;
+    }
+
+    private static final Sleeper sSleeper = Thread::sleep;
 
     public static final String EXPECTED_LEGACY_STATIC_IP_LINK_ADDRESS = "192.168.48.2";
     public static final int EXPECTED_LEGACY_STATIC_IP_LINK_PREFIX_LENGTH = 8;
@@ -222,7 +229,7 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
         sUiDevice.executeShellCommand("input keyevent KEYCODE_WAKEUP");
         sUiDevice.executeShellCommand("wm dismiss-keyguard");
         // Since the screen on/off intent is ordered, they will not be sent right now.
-        Thread.sleep(DURATION_SCREEN_TOGGLE);
+        sSleeper.sleep(DURATION_SCREEN_TOGGLE);
     }
 
     private void flipMeteredOverride(WifiConfiguration network) {
@@ -513,7 +520,7 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
 
     private void testRestoreFromBackupData(
             List<WifiConfiguration> expectedConfigurations, ThrowingRunnable restoreMethod)
-        throws Exception {
+            throws Exception {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         List<WifiConfiguration> restoredSavedNetworks = null;
         try {
@@ -523,7 +530,7 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
                     .collect(Collectors.toSet());
 
             restoreMethod.run();
-            Thread.sleep(500);
+            sSleeper.sleep(500);
             restoredSavedNetworks = sWifiManager.getPrivilegedConfiguredNetworks().stream()
                     .filter(n -> !origSavedSsids.contains(n.SSID))
                     .collect(Collectors.toList());
@@ -742,5 +749,24 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
         restoreWifiSettingsAndRecoverIfNeeded(WIFI_BACKUP_UNEXPECTED_SECTION, false);
     }
 
-
+    @AsbSecurityTest(cveBugId = 515051710)
+    @SdkSuppress(
+            minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            codeName = "VanillaIceCream")
+    @Test
+    public void testRestoreWifiSettingsWithMistypedWepAllowed() throws Exception {
+        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        try {
+            uiAutomation.adoptShellPermissionIdentity();
+            sWifiManager.restoreWifiBackupData(
+                    loadResourceFile("assets/BackupWifiSettingsMistypedWepAllowed.xml"));
+            // Trigger reading of WIFI_WEP_ALLOWED which will crash if mistyped as String
+            sWifiManager.queryWepAllowed(
+                    new HandlerExecutor(new Handler(Looper.getMainLooper())), (allowed) -> {});
+            // Wait for a little bit to ensure the async query executes and crashes if vulnerable
+            sSleeper.sleep(1000);
+        } finally {
+            uiAutomation.dropShellPermissionIdentity();
+        }
+    }
 }
