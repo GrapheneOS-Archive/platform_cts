@@ -47,6 +47,9 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Message;
 import android.os.SystemClock;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -69,6 +72,7 @@ import com.android.compatibility.common.util.WindowUtil;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -76,6 +80,9 @@ import java.lang.ref.WeakReference;
 
 @RunWith(AndroidJUnit4.class)
 public class DialogTest {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     /**
      *  please refer to Dialog
@@ -109,6 +116,7 @@ public class DialogTest {
             mScenario.close();
             mScenario = null;
         }
+        mActivity = null;
     }
 
     private void startDialogActivity(int dialogNumber) {
@@ -162,6 +170,102 @@ public class DialogTest {
         sendKeys(KeyEvent.KEYCODE_ESCAPE);
         PollingCheck.waitFor(() -> {
             return mActivity.onCancelListenerCalled; });
+    }
+
+    @Test
+    @RequiresFlagsEnabled("com.android.hardware.input.enable_ctrl_w_fallback")
+    public void testConstructor_protectedCancellableCtrlW() {
+        verifyCloseShortcutCancelsDialog(KeyEvent.KEYCODE_W, /* withCtrl= */ true);
+    }
+
+    @Test
+    @RequiresFlagsEnabled("com.android.hardware.input.enable_ctrl_w_fallback")
+    public void testConstructor_cancellableKeycodeClose() {
+        verifyCloseShortcutCancelsDialog(KeyEvent.KEYCODE_CLOSE, /* withCtrl= */ false);
+    }
+
+    private void verifyCloseShortcutCancelsDialog(int keyCode, boolean withCtrl) {
+        startDialogActivity(DialogStubActivity.TEST_PROTECTED_CANCELABLE);
+        mActivity.onCancelListenerCalled = false;
+        sendKeySequence(keyCode, withCtrl);
+        PollingCheck.waitFor(
+                () -> {
+                    return mActivity.onCancelListenerCalled;
+                });
+    }
+
+    private void sendKeySequence(int keyCode, boolean withCtrl) {
+        long ctrlDownTime = SystemClock.uptimeMillis();
+        long eventTime = ctrlDownTime;
+        int metaState = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON;
+
+        if (withCtrl) {
+            mInstrumentation.sendKeySync(
+                    new KeyEvent(
+                            /* downTime= */ ctrlDownTime,
+                            /* eventTime= */ eventTime,
+                            /* action= */ KeyEvent.ACTION_DOWN,
+                            /* code= */ KeyEvent.KEYCODE_CTRL_LEFT,
+                            /* repeat= */ 0,
+                            /* metaState= */ metaState));
+            eventTime += 10;
+            long keyDownTime = eventTime;
+            mInstrumentation.sendKeySync(
+                    new KeyEvent(
+                            /* downTime= */ keyDownTime,
+                            /* eventTime= */ eventTime,
+                            /* action= */ KeyEvent.ACTION_DOWN,
+                            /* code= */ keyCode,
+                            /* repeat= */ 0,
+                            /* metaState= */ metaState));
+            eventTime += 10;
+            mInstrumentation.sendKeySync(
+                    new KeyEvent(
+                            /* downTime= */ keyDownTime,
+                            /* eventTime= */ eventTime,
+                            /* action= */ KeyEvent.ACTION_UP,
+                            /* code= */ keyCode,
+                            /* repeat= */ 0,
+                            /* metaState= */ metaState));
+            eventTime += 10;
+            mInstrumentation.sendKeySync(
+                    new KeyEvent(
+                            /* downTime= */ ctrlDownTime,
+                            /* eventTime= */ eventTime,
+                            /* action= */ KeyEvent.ACTION_UP,
+                            /* code= */ KeyEvent.KEYCODE_CTRL_LEFT,
+                            /* repeat= */ 0,
+                            /* metaState= */ 0));
+        } else {
+            long keyDownTime = eventTime;
+            mInstrumentation.sendKeySync(
+                    new KeyEvent(
+                            /* downTime= */ keyDownTime,
+                            /* eventTime= */ eventTime,
+                            /* action= */ KeyEvent.ACTION_DOWN,
+                            /* code= */ keyCode,
+                            /* repeat= */ 0,
+                            /* metaState= */ 0));
+            eventTime += 10;
+            mInstrumentation.sendKeySync(
+                    new KeyEvent(
+                            /* downTime= */ keyDownTime,
+                            /* eventTime= */ eventTime,
+                            /* action= */ KeyEvent.ACTION_UP,
+                            /* code= */ keyCode,
+                            /* repeat= */ 0,
+                            /* metaState= */ 0));
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled("com.android.hardware.input.enable_ctrl_w_fallback")
+    public void testConstructor_cancellableWWithoutCtrl() {
+        startDialogActivity(DialogStubActivity.TEST_PROTECTED_CANCELABLE);
+        mActivity.onCancelListenerCalled = false;
+        sendKeySequence(KeyEvent.KEYCODE_W, /* withCtrl= */ false);
+        mInstrumentation.waitForIdleSync();
+        assertFalse(mActivity.onCancelListenerCalled);
     }
 
     @Test
