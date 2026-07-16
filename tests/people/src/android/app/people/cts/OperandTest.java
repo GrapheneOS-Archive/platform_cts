@@ -1,4 +1,4 @@
-/**
+/*
  * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,9 +19,9 @@ package android.app.people.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
-import android.app.people.Constants;
 import android.app.people.Expression;
 import android.app.people.Feature;
+import android.app.people.FeatureId;
 import android.app.people.Operand;
 import android.app.people.Operator;
 import android.app.people.flags.Flags;
@@ -96,14 +96,14 @@ public class OperandTest {
 
     @Test
     public void testOperand_key() {
-        Operand operand = Operand.key(Constants.CONTACT_IS_STARRED);
+        Operand operand = Operand.key(FeatureId.FEATURE_CONTACT_IS_STARRED);
         Parcel parcel = Parcel.obtain();
         operand.writeToParcel(parcel, 0);
         parcel.setDataPosition(0);
         Operand parcelled = Operand.CREATOR.createFromParcel(parcel);
 
         assertThat(operand.getType()).isEqualTo(Operand.TYPE_KEY);
-        assertThat(operand.getKey()).isEqualTo(Constants.CONTACT_IS_STARRED);
+        assertThat(operand.getKey()).isEqualTo(FeatureId.FEATURE_CONTACT_IS_STARRED);
         assertThat(operand.getConstant()).isNull();
         assertThat(operand.getExpression()).isNull();
         assertThat(parcelled).isNotSameInstanceAs(operand);
@@ -131,10 +131,10 @@ public class OperandTest {
     @Test
     public void testOperand_expression() {
         Expression expression =
-                new Expression.Builder(Operand.key(Constants.CONTACT_DISPLAY_NAME))
+                new Expression.Builder(Operand.key(FeatureId.FEATURE_CONTACT_DISPLAY_NAME))
                         .addBinaryOperation(
                                 new Operator.Builder(Operator.EQ).build(),
-                                Operand.key(Constants.CONTACT_FIRST_NAME))
+                                Operand.key(FeatureId.FEATURE_CONTACT_FIRST_NAME))
                         .build();
 
         Operand operand = Operand.expression(expression);
