@@ -54,7 +54,10 @@ public class AudioSystemFlags {
     }
 
     public static boolean claimsUSBPeripheralMode(Context context) {
-        return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_USB_ACCESSORY);
+        return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_USB_ACCESSORY)
+                || (android.hardware.usb.flags.Flags.enableFeatureUsbDevice()
+                        && context.getPackageManager()
+                                .hasSystemFeature(PackageManager.FEATURE_USB_DEVICE));
     }
 
     /**
