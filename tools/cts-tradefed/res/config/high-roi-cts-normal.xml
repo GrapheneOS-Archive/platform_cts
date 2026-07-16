@@ -7312,8 +7312,6 @@
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ImageDescriptionRequestResponseTest#testImageDescriptionRequestBuilderParceling"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ImageDescriptionRequestResponseTest#testImageDescriptionRequestClose"/>
     <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.OnDeviceIntelligenceServiceCoverageTest#testOnFetchEmbeddingModel_Default"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionResponseTest#testProtectionResponseMethods"/>
-    <option name="compatibility:include-filter" value="CtsOnDeviceIntelligenceServiceTestCases android.ondeviceintelligence.cts.coveragetests.ProtectionResponseTest#testProtectionResponseParceling"/>
     <!-- CtsOnDevicePersonalizationE2ETests -->
     <option name="compatibility:include-filter" value="CtsOnDevicePersonalizationE2ETests com.android.ondevicepersonalization.cts.e2e.CtsOdpManagerTests#testExecuteInIsolatedServiceThrowsNPEIfExecutorMissing"/>
     <!-- CtsOpenGLTestCases -->
@@ -10058,13 +10056,7 @@
     <option name="compatibility:include-filter" value="CtsTextClassifierCrashTestCases[foldable:1:HALF_OPENED] android.view.textclassifier.cts.TextClassifierServiceCrashTest#testTextClassifierServiceCrash_bypassesStabilityBackoff_nonPcc"/>
     <option name="compatibility:include-filter" value="CtsTextClassifierCrashTestCases[foldable:1:HALF_OPENED] android.view.textclassifier.cts.TextClassifierServiceCrashTest#testTextClassifierServiceCrash_bypassesStabilityBackoff_pcc_flagDisabled"/>
     <!-- CtsTextClassifierTestCases -->
-    <option name="compatibility:include-filter" value="CtsTextClassifierTestCases android.view.textclassifier.cts.TextClassifierServiceCrashTest#testTextClassifierServiceCrash_triggersStabilityBackoff_pcc"/>
     <option name="compatibility:include-filter" value="CtsTextClassifierTestCases android.view.textclassifier.cts.TextViewIntegrationTest#smartSelection_toolbarContainerNoContentDescription"/>
-    <!-- CtsTextClassifierTestCases[foldable:1:HALF_OPENED] -->
-    <option name="compatibility:include-filter" value="CtsTextClassifierTestCases[foldable:1:HALF_OPENED] android.view.textclassifier.cts.TextClassifierServiceCrashTest#testTextClassifierServiceCrash_bypassesStabilityBackoff_nonPcc"/>
-    <option name="compatibility:include-filter" value="CtsTextClassifierTestCases[foldable:1:HALF_OPENED] android.view.textclassifier.cts.TextClassifierServiceCrashTest#testTextClassifierServiceCrash_bypassesStabilityBackoff_pcc_flagDisabled"/>
-    <!-- CtsTextClassifierTestCases[foldable:2:OPENED] -->
-    <option name="compatibility:include-filter" value="CtsTextClassifierTestCases[foldable:2:OPENED] android.view.textclassifier.cts.TextClassifierServiceCrashTest#testTextClassifierServiceCrash_bypassesStabilityBackoff_nonPcc"/>
     <!-- CtsTextClassifierTestCases[foldable:3:REAR_DISPLAY_STATE] -->
     <option name="compatibility:include-filter" value="CtsTextClassifierTestCases[foldable:3:REAR_DISPLAY_STATE] android.view.textclassifier.cts.TextViewIntegrationTest#smartSelection_toolbarContainerNoContentDescription"/>
     <!-- CtsTextTestCases -->
