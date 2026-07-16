@@ -50,4 +50,5 @@ message RegisterRtsTestsResponse {
 
 message RtsTestResult {
   android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord audio_metrics_record = 1;
+  string artifact_dir = 2;
 }

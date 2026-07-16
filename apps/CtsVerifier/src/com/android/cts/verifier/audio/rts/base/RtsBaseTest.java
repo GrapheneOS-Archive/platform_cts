@@ -142,14 +142,22 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
                             onTestCleanup();
 
                             // Wrap the record inside the gRPC message wrapper
-                            RtsTestResult testResult =
-                                    RtsTestResult.newBuilder()
-                                            .setAudioMetricsRecord(finalRecord)
-                                            .build();
+                            RtsTestResult.Builder resultBuilder =
+                                    RtsTestResult.newBuilder().setAudioMetricsRecord(finalRecord);
+                            File artifactDir = getArtifactDir(getTestInfo());
+                            if (artifactDir != null
+                                    && artifactDir.exists()
+                                    && artifactDir.isDirectory()) {
+                                File[] list = artifactDir.listFiles();
+                                if (list != null && list.length > 0) {
+                                    // Only set the artifact dir if there are files in it.
+                                    resultBuilder.setArtifactDir(artifactDir.getAbsolutePath());
+                                }
+                            }
 
                             try {
                                 if (mHostConnection != null && mHostConnection.isBound()) {
-                                    mHostConnection.reportTestResult(testResult);
+                                    mHostConnection.reportTestResult(resultBuilder.build());
                                 }
                             } catch (Exception e) {
                                 Log.e(
