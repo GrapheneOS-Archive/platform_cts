@@ -16,8 +16,10 @@
 
 package com.android.cts.devicepolicy;
 
+import android.app.admin.flags.Flags;
 import android.platform.test.annotations.FlakyTest;
 import android.platform.test.annotations.LargeTest;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
@@ -216,6 +218,47 @@ public final class MixedDeviceOwnerTest extends DeviceAndProfileOwnerTest {
                     "testRetrievingPreviousSecurityLogsThrowsSecurityException");
         } finally {
             removeUser(userId);
+            executeDeviceTestMethod(".SecurityLoggingTest", "testDisablingSecurityLogging");
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_USER_LOGOUT_SECURITY_LOGGING_ENABLED)
+    public void testSecurityLoggingUserLogout() throws Exception {
+        // UserController.logoutUser(userId) behavior across different device form factors:
+        // 1. Standard Phone/Tablet (non-HSUM): User 0 (USER_SYSTEM) is a full human user. Logging
+        //    out a secondary user switches back to User 0 and successfully logs TAG_USER_LOGOUT.
+        // 2. HSUM Interactive Desktop / Login Screen: User 0 is headless, but supports being
+        //    switched to (config_canSwitchToHeadlessSystemUser = true). Logging out switches to
+        //    the login screen and successfully logs TAG_USER_LOGOUT.
+        // 3. Non-interactive HSUM (e.g., standard automotive/background-only HSUM without login
+        //    screen): User 0 cannot be switched to (config_canSwitchToHeadlessSystemUser = false).
+        //    UserController.logoutUser() throws UnsupportedOperationException.
+        // Thus we verify that the target device supports UserController.logoutUser().
+        assumeLogoutUserSupported();
+        assumeCanCreateAdditionalSecondaryUsers(1);
+
+        final int userId = createUser();
+        // Turn logging on.
+        executeDeviceTestMethod(".SecurityLoggingTest", "testEnablingSecurityLogging");
+        try {
+            // Start the user in background.
+            startUser(userId);
+
+            // Log out the user.
+            getDevice().executeShellCommand("am logout-user " + userId);
+
+            // Remove the user before retrieving security logs so unaffiliated user check passes.
+            removeUser(userId);
+
+            // Verify on device side that the TAG_USER_LOGOUT event was logged with the target user
+            // ID.
+            executeDeviceTestMethod(
+                    ".SecurityLoggingTest",
+                    "testVerifyUserLogoutEvent",
+                    Collections.singletonMap("logoutUserId", Integer.toString(userId)));
+        } finally {
+            // Turn logging off.
             executeDeviceTestMethod(".SecurityLoggingTest", "testDisablingSecurityLogging");
         }
     }

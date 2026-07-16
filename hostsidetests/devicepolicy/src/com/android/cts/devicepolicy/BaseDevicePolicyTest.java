@@ -492,7 +492,9 @@ public abstract class BaseDevicePolicyTest extends BaseHostJUnit4Test {
     }
 
     private String getRemoveUserDiagnostics(int userId) {
-        CLog.e("Failed to remove user %d via ITestDevice.removeUser. Gathering diagnostics...", userId);
+        CLog.e(
+                "Failed to remove user %d via ITestDevice.removeUser. Gathering diagnostics...",
+                userId);
         String diagnostics = "";
         try {
             String dumpsysUser = getDevice().executeShellCommand("dumpsys user");
@@ -501,7 +503,8 @@ public abstract class BaseDevicePolicyTest extends BaseHostJUnit4Test {
             diagnostics += "\nFailed to run dumpsys user: " + e.getMessage();
         }
         try {
-            String logcat = getDevice().executeShellCommand("logcat -d -t 200 -s UserManagerService:V");
+            String logcat =
+                    getDevice().executeShellCommand("logcat -d -t 200 -s UserManagerService:V");
             diagnostics += "\nUserManagerService latest logs:\n" + logcat;
         } catch (Exception e) {
             diagnostics += "\nFailed to run logcat: " + e.getMessage();
@@ -1146,6 +1149,18 @@ public abstract class BaseDevicePolicyTest extends BaseHostJUnit4Test {
             throws DeviceNotAvailableException {
         assumeTrue("Skipping test on non-headless system user mode. Reason: " + reason,
                 isHeadlessSystemUserMode());
+    }
+
+    protected void assumeLogoutUserSupported() throws DeviceNotAvailableException {
+        // UserController.logoutUser(userId) requires that UserHandle.USER_SYSTEM supports being
+        // switched to (supportsSwitchTo()). On non-HSUM devices (standard phones/tablets),
+        // User 0 is a full human user and supports switching. On HSUM devices (e.g. desktop
+        // or login screen), User 0 is headless and only supports switching if
+        // config_canSwitchToHeadlessSystemUser is true.
+        assumeTrue(
+                "Device does not support UserController.logoutUser() (e.g. non-interactive"
+                        + " HSUM)",
+                !isHeadlessSystemUserMode() || getDevice().canSwitchToHeadlessSystemUser());
     }
 
     protected void grantDpmWrapperPermissions(String deviceAdminPkg, int userId) throws Exception {
