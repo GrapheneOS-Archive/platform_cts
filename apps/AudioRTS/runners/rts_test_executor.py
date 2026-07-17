@@ -33,6 +33,7 @@ from mobly import test_runner
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import adb
 from services import test_sync_servicer
+from utils.event_logger import EventLogger, ResolvedTargetsEvent, RtsTestStatus, TestStatusChangeEvent
 import yaml
 
 
@@ -70,21 +71,13 @@ class RtsTestExecutor(base_test.BaseTestClass):
 
   sync_servicer: test_sync_servicer.TestSyncServicer | None = None
   _pre_run_executed: bool = False
+  event_logger: EventLogger
 
   _PACKAGE: str = "com.android.cts.verifier"
 
-  def _emit_event(self, event_type: str, data: dict) -> None:
-    """Emits structured JSON events to the event log file."""
-    event_log = os.environ.get("ARTS_EVENT_LOG")
-    if not event_log:
-      return
-    try:
-      with open(event_log, "a") as f:
-        event = {"event": event_type, "timestamp": time.time()}
-        event.update(data)
-        f.write(json.dumps(event) + "\n")
-    except Exception as e:
-      logging.warning("Failed to write to event log: %s", e)
+  def __init__(self, configs):
+    super().__init__(configs)
+    self.event_logger = EventLogger(self.user_params.get("event_log_path"))
 
   def setup_class(self) -> None:
     """Class-level setup."""
@@ -483,8 +476,10 @@ class RtsTestExecutor(base_test.BaseTestClass):
             list(missing),
         )
         if req_set and test_shortname in req_set:
-          self._emit_event(
-              "test_status_change", {"test": entry.test_fqcn, "status": "skip"}
+          self.event_logger.emit(
+              TestStatusChangeEvent(
+                  test=entry.test_fqcn, status=RtsTestStatus.SKIP
+              )
           )
         continue
 
@@ -501,7 +496,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
           len(target_list),
           display_targets,
       )
-      self._emit_event("resolved_targets", {"targets": target_list})
+      self.event_logger.emit(ResolvedTargetsEvent(targets=target_list))
 
     return target_list
 
@@ -551,8 +546,8 @@ class RtsTestExecutor(base_test.BaseTestClass):
     for key, val in extras.items():
       cmd.extend(["--es" if isinstance(val, str) else "--ei", key, str(val)])
 
-    self._emit_event(
-        "test_status_change", {"test": test_fqcn, "status": "running"}
+    self.event_logger.emit(
+        TestStatusChangeEvent(test=test_fqcn, status=RtsTestStatus.IN_PROGRESS)
     )
     self.dut.adb.shell(cmd)
 
@@ -569,8 +564,8 @@ class RtsTestExecutor(base_test.BaseTestClass):
           "Test execution failed: %s. Forcing stop to reset state.", e
       )
       self.dut.adb.shell(["am", "force-stop", self._PACKAGE])
-      self._emit_event(
-          "test_status_change", {"test": test_fqcn, "status": "fail"}
+      self.event_logger.emit(
+          TestStatusChangeEvent(test=test_fqcn, status=RtsTestStatus.FAIL)
       )
       raise
 
@@ -680,16 +675,15 @@ class RtsTestExecutor(base_test.BaseTestClass):
     logging.info("---------------------------------------")
 
     status_map = {
-        TestStatus.TEST_STATUS_PASSED: "pass",
-        TestStatus.TEST_STATUS_MARGINAL_PASSED: "pass*",
-        TestStatus.TEST_STATUS_SKIPPED: "skip",
-        TestStatus.TEST_STATUS_FAILED_NOT_YET_MANDATED: "fail*",
-        TestStatus.TEST_STATUS_FAILED: "fail",
+        TestStatus.TEST_STATUS_PASSED: RtsTestStatus.PASS,
+        TestStatus.TEST_STATUS_MARGINAL_PASSED: RtsTestStatus.PASS_WARN,
+        TestStatus.TEST_STATUS_SKIPPED: RtsTestStatus.SKIP,
+        TestStatus.TEST_STATUS_FAILED_NOT_YET_MANDATED: RtsTestStatus.FAIL_WARN,
+        TestStatus.TEST_STATUS_FAILED: RtsTestStatus.FAIL,
     }
-    shortened_status = status_map.get(status, "fail")
-    self._emit_event(
-        "test_status_change",
-        {"test": test_fqcn, "status": shortened_status},
+    shortened_status = status_map.get(status, RtsTestStatus.FAIL)
+    self.event_logger.emit(
+        TestStatusChangeEvent(test=test_fqcn, status=shortened_status)
     )
 
     self._save_rts_test_result(result, self.current_test_info.output_path)
