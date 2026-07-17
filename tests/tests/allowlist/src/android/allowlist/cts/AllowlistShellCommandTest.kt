@@ -546,6 +546,47 @@ class AllowlistShellCommandTest {
     }
 
     @Test
+    fun testQueryAllowlist_providerError_withoutShellAllowlist_returnsErrorProvider() {
+        val errorResponse =
+            AllowlistResponse(AllowlistManager.RESPONSE_STATUS_ERROR_PROVIDER, Bundle())
+        runWithShellPermissionIdentity {
+            setTestProviderResponse(context, errorResponse)
+        }
+
+        val latch = CountDownLatch(1)
+        var response: AllowlistResponse? = null
+
+        runWithShellPermissionIdentity {
+            val request = createRequest(arrayListOf(testPackage1))
+            allowlistManager.queryAllowlist(request, context.mainExecutor) { resp ->
+                response = resp
+                latch.countDown()
+            }
+        }
+        assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+        assertThat(response).isNotNull()
+        assertThat(response!!.status).isEqualTo(AllowlistManager.RESPONSE_STATUS_ERROR_PROVIDER)
+    }
+
+    @Test
+    fun testQueryAllowlist_providerError_withShellAllowlist_returnsShellAllowlist() {
+        runShellCommand(
+            "cmd allowlist add-packages ${AllowlistManager.ALLOWLIST_ID_TEST} " +
+                testPackage1.toShellString()
+        )
+
+        val errorResponse =
+            AllowlistResponse(AllowlistManager.RESPONSE_STATUS_ERROR_PROVIDER, Bundle())
+        runWithShellPermissionIdentity {
+            setTestProviderResponse(context, errorResponse)
+        }
+
+        val request = createRequest(arrayListOf(testPackage1))
+        val allowedPackages = queryAllowlistPackages(request)
+        assertThat(allowedPackages).containsExactly(testPackage1)
+    }
+
+    @Test
     @RequiresFlagsEnabled(Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testAddPackages_rootEnabledAllowlist_throwsSecurityException() {
         val output = runNonRootShellCommandWithStderr(
