@@ -69,6 +69,7 @@ compatibility_test_suite_package {
         "ats_olc_server_local_mode_deploy",
     ],
     source_suite: "cts",
+    test_suite_subdir: "android-cts",
     chunk_testcases: true,
     build_test_list: false,
     phony_deps: [
