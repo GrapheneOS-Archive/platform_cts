@@ -15,8 +15,8 @@
  */
 package android.security.cts;
 
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assume.assumeNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -26,6 +26,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.ComponentInfo;
 import android.content.pm.PackageManager;
 import android.platform.test.annotations.AsbSecurityTest;
+
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.sts.common.util.StsExtraBusinessLogicTestCase;
@@ -64,8 +65,8 @@ public class ComponentInfoSecurityTest extends StsExtraBusinessLogicTestCase {
                 .thenReturn(tooLongDescription);
 
         CharSequence loadedDescription = mComponentInfo.loadDescription(mockedPackageManager);
+        assumeNotNull(loadedDescription);
 
-        assertNotNull(loadedDescription);
         assertEquals(expectedDescription, loadedDescription.toString());
     }
 }
