@@ -16,23 +16,13 @@
 
 package android.security.net.config.cts;
 
-import static android.security.net.config.cts.CertificateTransparencyTestUtils.INSTALL_COMPLETE_ACTION;
-import static android.security.net.config.cts.CertificateTransparencyTestUtils.NO_SCT_PROVIDED_DOMAIN;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.SCT_PROVIDED_DOMAIN;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.SCT_PROVIDED_DOMAIN_2;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.deleteLogList;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.downloadLogList;
 
-import static com.google.common.truth.Truth.assertThat;
-
-import static org.junit.Assert.fail;
-import static org.junit.Assume.assumeTrue;
-
 import android.app.Instrumentation;
-import android.content.BroadcastReceiver;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.os.Build;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -40,20 +30,9 @@ import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.AfterClass;
-import org.junit.AssumptionViolatedException;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-
-import java.net.URL;
-import java.net.UnknownHostException;
-import java.security.cert.CertificateException;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-
-import javax.net.ssl.HttpsURLConnection;
-import javax.net.ssl.SSLHandshakeException;
 
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
@@ -63,64 +42,26 @@ public class SctValidationLogListDownloadTest extends BaseTestCase {
             InstrumentationRegistry.getInstrumentation();
 
     private static final Context sContext = sInstrumentation.getContext();
-    private static final CountDownLatch sLatch = new CountDownLatch(1);
-    private static final BroadcastReceiver sInstallCompleteReceiver =
-            new BroadcastReceiver() {
-                @Override
-                public void onReceive(Context context, Intent intent) {
-                    if (intent.getAction().equals(INSTALL_COMPLETE_ACTION)) {
-                        sLatch.countDown();
-                    }
-                }
-            };
+    private static InstallCompleteReceiver sInstallCompleteReceiver = new InstallCompleteReceiver();
 
     @BeforeClass
     public static void setUpClass() {
-        sContext.registerReceiver(
-                sInstallCompleteReceiver,
-                new IntentFilter(INSTALL_COMPLETE_ACTION),
-                Context.RECEIVER_NOT_EXPORTED);
-
+        sInstallCompleteReceiver.register(sContext);
         downloadLogList();
     }
 
     @AfterClass
     public static void tearDownClass() throws Exception {
         deleteLogList();
-        sContext.unregisterReceiver(sInstallCompleteReceiver);
+        sInstallCompleteReceiver.unregister(sContext);
     }
 
     @Test
     public void testCTVerification_whenLogListDownloaded_sctDomain_connectionSucceeds()
             throws Exception {
-        assumeLogListPresent();
+        sInstallCompleteReceiver.assumeLogListPresent();
         // Check multiple domains as part of the retrospective for b/408109183
         TestUtils.assertTlsConnectionSucceeds(SCT_PROVIDED_DOMAIN);
         TestUtils.assertTlsConnectionSucceeds(SCT_PROVIDED_DOMAIN_2);
-    }
-
-    @Test
-    @Ignore("b/471062252")
-    public void testCTVerification_whenLogListDownloaded_noSctDomain_exceptionsThrown()
-            throws Exception {
-        assumeLogListPresent();
-        URL url = new URL("https://" + NO_SCT_PROVIDED_DOMAIN);
-        HttpsURLConnection urlConnection = (HttpsURLConnection) url.openConnection();
-
-        try {
-            urlConnection.connect();
-            fail("The connection should have failed");
-        } catch (UnknownHostException e) {
-            throw new AssumptionViolatedException("Unable to resolve " + url, e);
-        } catch (SSLHandshakeException expected) {
-            assertThat(expected.getCause()).isInstanceOf(CertificateException.class);
-            assertThat(expected.getMessage()).contains("NOT_ENOUGH_SCTS");
-        }
-    }
-
-    private void assumeLogListPresent() throws InterruptedException {
-        assumeTrue(
-                "The test timed out while waiting for the log list download.",
-                sLatch.await(30, TimeUnit.SECONDS));
     }
 }
