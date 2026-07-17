@@ -430,7 +430,7 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     }
 
     @Test
-    @Ignore("b/295873734 flaky")
+    @FlakyTest(bugId = 295873734)
     public void testOverrideIgnoreRequestedOrientation_propertyIsFalse_overrideNotApplied() {
         assumeTrue("Skipping test: "
                     + "config_letterboxIsPolicyForIgnoringRequestedOrientationEnabled not enabled",
@@ -1258,7 +1258,6 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     /** Test that an SCM app does not relaunch with display move. */
     @Test
     @DisableCompatChanges({ActivityInfo.UNIVERSAL_RESIZABLE_BY_DEFAULT})
-    @FlakyTest(bugId = 415631133)
     public void testSizeCompatDoesNotRestartWithDisplayMove() {
         runDisplayCompatTest(NON_RESIZEABLE_PORTRAIT_ACTIVITY);
     }
