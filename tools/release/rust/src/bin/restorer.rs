@@ -97,5 +97,9 @@ fn main() -> Result<()> {
         })?;
     }
 
+    // 3. Clean up the chunked directory after successful restoration
+    fs::remove_dir_all(&chunked_dir_path)
+        .with_context(|| format!("Failed to clean up chunked directory: {:?}", chunked_dir_path))?;
+
     Ok(())
 }
