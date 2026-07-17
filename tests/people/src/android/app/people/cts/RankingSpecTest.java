@@ -99,6 +99,32 @@ public class RankingSpecTest {
     }
 
     @Test
+    public void testRankingSpec_parcelTooManyEntityLabelers() {
+        String predefinedSpecName = null;
+        int featureSize = 0;
+        List<HeuristicInferrer> heuristicInferrers = Collections.emptyList();
+        int labelersSize = MAX_COLLECTION_SIZE + 1;
+        Expression expression =
+                new Expression.Builder(Operand.key(1001))
+                        .addUnaryOperation(new Operator.Builder(Operator.IDENTITY).build())
+                        .build();
+
+        Parcel parcel = Parcel.obtain();
+        parcel.writeString(predefinedSpecName);
+        parcel.writeInt(featureSize);
+        parcel.writeTypedList(heuristicInferrers);
+        parcel.writeInt(labelersSize);
+        for (int i = 0; i < labelersSize; i++) {
+            parcel.writeString("labeler_" + i);
+            parcel.writeTypedObject(expression, 0);
+        }
+        parcel.setDataPosition(0);
+
+        assertThrows(
+                IllegalStateException.class, () -> RankingSpec.CREATOR.createFromParcel(parcel));
+    }
+
+    @Test
     public void testRankingSpec_valid() {
         int previousScoreKey = -1;
         int featureKey1 = 1001;
@@ -151,11 +177,25 @@ public class RankingSpecTest {
                         .addScorers(scorer1)
                         .addScorers(scorer2)
                         .build();
+        String labelerName1 = "labeler1";
+        String labelerName2 = "labeler2";
+        Expression labeler1 =
+                new Expression.Builder(feature1)
+                        .addUnaryOperation(new Operator.Builder(Operator.PRESENT).build())
+                        .build();
+        Expression labeler2 =
+                new Expression.Builder(feature2)
+                        .addBinaryOperation(
+                                new Operator.Builder(Operator.GT).build(),
+                                Operand.constant(Feature.doubleFeature(0.5)))
+                        .build();
 
         RankingSpec rankingSpec =
                 new RankingSpec.Builder()
                         .setFeatures(features)
                         .addHeuristicInferrers(inferrer)
+                        .addEntityLabeler(labelerName1, labeler1)
+                        .addEntityLabeler(labelerName2, labeler2)
                         .build();
         Parcel parcel = Parcel.obtain();
         rankingSpec.writeToParcel(parcel, 0);
@@ -165,6 +205,8 @@ public class RankingSpecTest {
         assertThat(rankingSpec.getFeatures())
                 .containsExactly(featureKey1, featureSpec1, featureKey2, featureSpec2);
         assertThat(rankingSpec.getHeuristicInferrers()).containsExactly(inferrer);
+        assertThat(rankingSpec.getEntityLabelers())
+                .containsExactly(labelerName1, labeler1, labelerName2, labeler2);
         assertThat(parcelled).isNotSameInstanceAs(rankingSpec);
         assertThat(parcelled).isEqualTo(rankingSpec);
     }
@@ -187,6 +229,11 @@ public class RankingSpecTest {
                                 Operand.constant(Feature.doubleFeature(1.5)))
                         .build();
         HeuristicInferrer inferrer = new HeuristicInferrer.Builder().addScorers(scorer).build();
+        String labelerName = "test_labeler";
+        Expression labeler =
+                new Expression.Builder(Operand.key(featureKey))
+                        .addUnaryOperation(new Operator.Builder(Operator.PRESENT).build())
+                        .build();
         String predefinedSpecName = "test_predefined_spec";
 
         RankingSpec rankingSpec =
@@ -194,6 +241,7 @@ public class RankingSpecTest {
                         .setPredefinedSpecName(predefinedSpecName)
                         .setFeatures(features)
                         .addHeuristicInferrers(inferrer)
+                        .addEntityLabeler(labelerName, labeler)
                         .build();
         Parcel parcel = Parcel.obtain();
         rankingSpec.writeToParcel(parcel, 0);
@@ -203,6 +251,7 @@ public class RankingSpecTest {
         assertThat(rankingSpec.getPredefinedSpecName()).isEqualTo(predefinedSpecName);
         assertThat(rankingSpec.getFeatures()).isEmpty();
         assertThat(rankingSpec.getHeuristicInferrers()).isEmpty();
+        assertThat(rankingSpec.getEntityLabelers()).isEmpty();
         assertThat(parcelled).isNotSameInstanceAs(rankingSpec);
         assertThat(parcelled).isEqualTo(rankingSpec);
     }
@@ -214,5 +263,41 @@ public class RankingSpecTest {
         assertThrows(
                 NullPointerException.class,
                 () -> new RankingSpec.Builder().addHeuristicInferrers(inferrer).build());
+    }
+
+    @Test
+    public void testRankingSpec_invalid_addNullEntityLabelerName() {
+        String labelerName = null;
+        Expression expression =
+                new Expression.Builder(Operand.key(1001))
+                        .addUnaryOperation(new Operator.Builder(Operator.PRESENT).build())
+                        .build();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new RankingSpec.Builder().addEntityLabeler(labelerName, expression).build());
+    }
+
+    @Test
+    public void testRankingSpec_invalid_addEmptyEntityLabelerName() {
+        String labelerName = "";
+        Expression expression =
+                new Expression.Builder(Operand.key(1001))
+                        .addUnaryOperation(new Operator.Builder(Operator.PRESENT).build())
+                        .build();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new RankingSpec.Builder().addEntityLabeler(labelerName, expression).build());
+    }
+
+    @Test
+    public void testRankingSpec_invalid_addNullEntityLabelerExpression() {
+        String labelerName = "test_labeler";
+        Expression expression = null;
+
+        assertThrows(
+                NullPointerException.class,
+                () -> new RankingSpec.Builder().addEntityLabeler(labelerName, expression).build());
     }
 }
