@@ -53,7 +53,7 @@ public final class UserManagerHostTest extends BaseMultiUserTest {
         // Wait to allow user xml to be written.
         RunUtil.getDefault().sleep(5000);
 
-        getDevice().reboot();
+        reboot();
         if (getDevice().getCurrentUser() == userId2) {
             assertPreviousUserIs(userId1);
         } else {
@@ -79,7 +79,7 @@ public final class UserManagerHostTest extends BaseMultiUserTest {
         // Wait to allow user xml to be written.
         RunUtil.getDefault().sleep(5000);
 
-        getDevice().reboot();
+        reboot();
 
         // The foreground user right after reboot differs depending on HSUM boot strategy.
         // TODO(b/411696141): Directly check HSUM boot strategy instead of the current hard-coded

@@ -71,7 +71,7 @@ public class EphemeralTest extends BaseMultiUserTest {
         final int ephemeralUserId = createEphemeralUser();
 
         assertSwitchToUser(ephemeralUserId);
-        getDevice().reboot();
+        reboot();
         assertUserNotPresent(ephemeralUserId);
     }
 
@@ -101,7 +101,7 @@ public class EphemeralTest extends BaseMultiUserTest {
                 5 * 60 * 1000L /* ms */);
         assertWithMessage("Device-side test passing").that(appResult).isTrue();
 
-        getDevice().reboot();
+        reboot();
         assertUserNotPresent(ephemeralUserId);
     }
 
@@ -167,7 +167,7 @@ public class EphemeralTest extends BaseMultiUserTest {
         executeRemoveUserWhenPossible(userId, /* expectedResult= */ REMOVE_RESULT_DEFERRED);
         assertUserEphemeral(userId);
 
-        getDevice().reboot();
+        reboot();
         assertUserNotPresent(userId);
     }
 
