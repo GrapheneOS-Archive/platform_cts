@@ -16,19 +16,39 @@
 
 package android.app.cts
 
+import android.app.AppInteractionManager
 import android.app.AppInteractionSession
+import android.content.Context
 import android.os.Bundle
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
+import androidx.core.os.asOutcomeReceiver
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.compatibility.common.util.ApiTest
+import com.android.compatibility.common.util.SystemUtil
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertFailsWith
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
 @RequireFlagsEnabled(FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED)
 class AppInteractionSessionTest {
+    private lateinit var context: Context
+    private lateinit var manager: AppInteractionManager
+
+    @Before
+    fun setUp() {
+        context = InstrumentationRegistry.getInstrumentation().context
+        manager = context.getSystemService(AppInteractionManager::class.java)!!
+    }
 
     @Test
     fun buildCreateParams_missingOnStartIntentSenderCallback_throwsException() {
@@ -66,5 +86,246 @@ class AppInteractionSessionTest {
                 .build()
 
         assertThat(createParams.extras.getString("test_key")).isEqualTo("test_value")
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.AppInteractionSession#addLifecycleListener"])
+    fun createSession_manualClose_shouldCallSessionClosed() = doBlocking {
+        manager
+            .createSession(
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback({ it.run() }, {})
+                    .setTargetPackages(listOf("com.example.app"))
+                    .build()
+            )
+            .use { session ->
+                val closeLatch = CountDownLatch(1)
+                var capturedReason = -1
+                session.addLifecycleListener(
+                    context.mainExecutor,
+                    object : AppInteractionSession.LifecycleListener {
+                        override fun onAppInteractionSessionClosed(
+                            session: AppInteractionSession,
+                            reason: Int,
+                        ) {
+                            capturedReason = reason
+                            closeLatch.countDown()
+                        }
+                    },
+                )
+                session.close()
+
+                val closed = closeLatch.await(SHORT_TIMEOUT_SECOND, TimeUnit.SECONDS)
+                assertThat(closed).isTrue()
+                assertThat(capturedReason)
+                    .isEqualTo(AppInteractionSession.CLOSE_REASON_CALLER_INITIATED)
+            }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.AppInteractionSession#addLifecycleListener",
+                "android.app.AppInteractionSession#removeLifecycleListener",
+            ]
+    )
+    fun removeLifecycleListener_sessionClosed_listenerNotInvoked() = doBlocking {
+        manager
+            .createSession(
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback({ it.run() }, {})
+                    .setTargetPackages(listOf("com.example.app"))
+                    .build()
+            )
+            .use { session ->
+                val closeLatch = CountDownLatch(1)
+                val listener =
+                    object : AppInteractionSession.LifecycleListener {
+                        override fun onAppInteractionSessionClosed(
+                            session: AppInteractionSession,
+                            reason: Int,
+                        ) {
+                            closeLatch.countDown()
+                        }
+                    }
+
+                session.addLifecycleListener(context.mainExecutor, listener)
+                session.removeLifecycleListener(listener)
+                session.close()
+
+                val closed = closeLatch.await(SHORT_TIMEOUT_SECOND, TimeUnit.SECONDS)
+                assertThat(closed).isFalse()
+            }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.AppInteractionSession#addLifecycleListener"])
+    fun addLifecycleListener_multipleListeners_allInvoked() = doBlocking {
+        manager
+            .createSession(
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback({ it.run() }, {})
+                    .setTargetPackages(listOf("com.example.app"))
+                    .build()
+            )
+            .use { session ->
+                val closeLatch1 = CountDownLatch(1)
+                val closeLatch2 = CountDownLatch(1)
+
+                var capturedReason1 = -1
+                session.addLifecycleListener(
+                    context.mainExecutor,
+                    object : AppInteractionSession.LifecycleListener {
+                        override fun onAppInteractionSessionClosed(
+                            session: AppInteractionSession,
+                            reason: Int,
+                        ) {
+                            capturedReason1 = reason
+                            closeLatch1.countDown()
+                        }
+                    },
+                )
+                var capturedReason2 = -1
+                session.addLifecycleListener(
+                    context.mainExecutor,
+                    object : AppInteractionSession.LifecycleListener {
+                        override fun onAppInteractionSessionClosed(
+                            session: AppInteractionSession,
+                            reason: Int,
+                        ) {
+                            capturedReason2 = reason
+                            closeLatch2.countDown()
+                        }
+                    },
+                )
+                session.close()
+
+                assertThat(closeLatch1.await(SHORT_TIMEOUT_SECOND, TimeUnit.SECONDS)).isTrue()
+                assertThat(closeLatch2.await(SHORT_TIMEOUT_SECOND, TimeUnit.SECONDS)).isTrue()
+                assertThat(capturedReason1)
+                    .isEqualTo(AppInteractionSession.CLOSE_REASON_CALLER_INITIATED)
+                assertThat(capturedReason2)
+                    .isEqualTo(AppInteractionSession.CLOSE_REASON_CALLER_INITIATED)
+            }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.AppInteractionSession#addLifecycleListener"])
+    fun addLifecycleListener_alreadyClosed_invokedImmediately() = doBlocking {
+        val session =
+            manager.createSession(
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback({ it.run() }, {})
+                    .setTargetPackages(listOf("com.example.app"))
+                    .build()
+            )
+        session.close()
+
+        val closeLatch = CountDownLatch(1)
+        var capturedReason = -1
+        session.addLifecycleListener(
+            context.mainExecutor,
+            object : AppInteractionSession.LifecycleListener {
+                override fun onAppInteractionSessionClosed(
+                    session: AppInteractionSession,
+                    reason: Int,
+                ) {
+                    capturedReason = reason
+                    closeLatch.countDown()
+                }
+            },
+        )
+
+        val closed = closeLatch.await(SHORT_TIMEOUT_SECOND, TimeUnit.SECONDS)
+        assertThat(closed).isTrue()
+        assertThat(capturedReason).isEqualTo(AppInteractionSession.CLOSE_REASON_CALLER_INITIATED)
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.AppInteractionSession#addLifecycleListener",
+                "android.app.AppInteractionSession#removeLifecycleListener",
+            ]
+    )
+    fun removeLifecycleListener_removeListener_doesNotThrow() = doBlocking {
+        val session =
+            manager.createSession(
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback({ it.run() }, {})
+                    .setTargetPackages(listOf("com.example.app"))
+                    .build()
+            )
+        val listener =
+            object : AppInteractionSession.LifecycleListener {
+                override fun onAppInteractionSessionClosed(
+                    session: AppInteractionSession,
+                    reason: Int,
+                ) {}
+            }
+        // Attempt to remove a listener that was never registered
+        session.removeLifecycleListener(listener)
+
+        // Add and remove twice
+        session.addLifecycleListener(context.mainExecutor, listener)
+        session.removeLifecycleListener(listener)
+        session.removeLifecycleListener(listener)
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    fun createSession_timeout_sessionClosed() = doBlocking {
+        try {
+            val output =
+                SystemUtil.runShellCommand(
+                    "cmd app_interaction set-test-session-timeout --timeout 1000"
+                )
+            assertThat(output).contains("Set test session timeout to 1000")
+
+            val closeLatch = CountDownLatch(1)
+            val session =
+                manager.createSession(
+                    AppInteractionSession.CreateParams.Builder()
+                        .setOnStartIntentSenderCallback({ it.run() }, {})
+                        .setTargetPackages(listOf("com.example.app"))
+                        .build()
+                )
+            var capturedReason = -1
+            session.addLifecycleListener(
+                context.mainExecutor,
+                object : AppInteractionSession.LifecycleListener {
+                    override fun onAppInteractionSessionClosed(
+                        session: AppInteractionSession,
+                        reason: Int,
+                    ) {
+                        capturedReason = reason
+                        closeLatch.countDown()
+                    }
+                },
+            )
+
+            val closed = closeLatch.await(LONG_TIMEOUT_SECOND, TimeUnit.SECONDS)
+            assertThat(closed).isTrue()
+            assertThat(capturedReason).isEqualTo(AppInteractionSession.CLOSE_REASON_TIMEOUT)
+        } finally {
+            SystemUtil.runShellCommand("cmd app_interaction reset-test-session-timeout")
+        }
+    }
+
+    private suspend fun AppInteractionManager.createSession(
+        params: AppInteractionSession.CreateParams
+    ): AppInteractionSession {
+        return suspendCancellableCoroutine { continuation ->
+            createSession(params, context.mainExecutor, continuation.asOutcomeReceiver())
+        }
+    }
+
+    private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
+
+    private companion object {
+        const val SHORT_TIMEOUT_SECOND = 2L
+        const val LONG_TIMEOUT_SECOND = 5L
     }
 }
