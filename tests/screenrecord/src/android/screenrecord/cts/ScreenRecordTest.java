@@ -18,8 +18,16 @@ package android.screenrecord.cts;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
+import android.hardware.display.DisplayManager;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecInfo.VideoCapabilities;
+import android.media.MediaFormat;
 import android.server.wm.CtsWindowInfoUtils;
+import android.util.Log;
+import android.view.Display;
 import android.view.View;
 
 import androidx.test.core.app.ActivityScenario;
@@ -58,8 +66,54 @@ public class ScreenRecordTest {
         mDevice.executeShellCommand("rm -f " + VIDEO_PATH);
     }
 
+    private VideoCapabilities getAvcVideoCapabilities() {
+        MediaCodec codec = null;
+        try {
+            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+            MediaCodecInfo info = codec.getCodecInfo();
+            MediaCodecInfo.CodecCapabilities caps =
+                    info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC);
+            return caps != null ? caps.getVideoCapabilities() : null;
+        } catch (IOException | IllegalArgumentException e) {
+            Log.w(TAG, "Unable to create default AVC encoder", e);
+            return null;
+        } finally {
+            if (codec != null) {
+                codec.release();
+            }
+        }
+    }
+
     @Test
     public void testRecordsVideoAndChecksFileExists() throws Exception {
+        // Check if default AVC (H.264) encoder supports native resolution/rate or 720p fallback
+        DisplayManager dm =
+                InstrumentationRegistry.getInstrumentation()
+                        .getContext()
+                        .getSystemService(DisplayManager.class);
+        Display display = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
+        Display.Mode mode = display != null ? display.getMode() : null;
+        assumeTrue("Default display or mode not available", display != null && mode != null);
+
+        int width = (mode.getPhysicalWidth() / 2) * 2;
+        int height = (mode.getPhysicalHeight() / 2) * 2;
+        double fps = mode.getRefreshRate();
+
+        VideoCapabilities videoCaps = getAvcVideoCapabilities();
+        assumeTrue("No regular AVC video encoder found on device", videoCaps != null);
+
+        boolean sizeAndRateSupported = videoCaps.areSizeAndRateSupported(width, height, fps);
+        boolean needSwap = width < height;
+        int fallbackWidth = needSwap ? 720 : 1280;
+        int fallbackHeight = needSwap ? 1280 : 720;
+        boolean fallbackSupported =
+                videoCaps.areSizeAndRateSupported(fallbackWidth, fallbackHeight, fps);
+        assumeTrue(
+                "AVC encoder does not support native resolution/rate or 720p fallback at "
+                        + fps
+                        + "fps",
+                sizeAndRateSupported || fallbackSupported);
+
         // Launch the animating activity
         try (ActivityScenario<AnimatingActivity> scenario =
                 ActivityScenario.launch(AnimatingActivity.class)) {
