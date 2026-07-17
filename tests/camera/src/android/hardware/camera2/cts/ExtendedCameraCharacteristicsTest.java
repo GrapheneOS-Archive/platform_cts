@@ -776,17 +776,7 @@ public class ExtendedCameraCharacteristicsTest extends Camera2AndroidTestCase {
             }
         }
 
-        final int[] profileList = {
-            CamcorderProfile.QUALITY_2160P,
-            CamcorderProfile.QUALITY_1080P,
-            CamcorderProfile.QUALITY_480P,
-            CamcorderProfile.QUALITY_720P,
-            CamcorderProfile.QUALITY_CIF,
-            CamcorderProfile.QUALITY_HIGH,
-            CamcorderProfile.QUALITY_LOW,
-            CamcorderProfile.QUALITY_QCIF,
-            CamcorderProfile.QUALITY_QVGA,
-        };
+        final int[] profileList = CameraTestUtils.CAMCORDER_PROFILE_LIST;
         Set<Size> privateSizeSet = videoConfig.getOutputSizes(ImageFormat.PRIVATE);
         for (int profile : profileList) {
             int idx = Integer.valueOf(cameraId);

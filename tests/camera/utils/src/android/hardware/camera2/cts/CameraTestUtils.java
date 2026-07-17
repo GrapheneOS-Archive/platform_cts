@@ -57,6 +57,7 @@ import android.hardware.display.DisplayManager;
 import android.location.Location;
 import android.location.LocationManager;
 import android.media.CamcorderProfile;
+import android.media.EncoderProfiles;
 import android.media.ExifInterface;
 import android.media.Image;
 import android.media.Image.Plane;
@@ -126,6 +127,19 @@ public class CameraTestUtils extends Assert {
     public static final Size SIZE_BOUND_2160P = new Size(3840, 2160);
     // Only test the preview size that is no larger than 1080p.
     public static final Size PREVIEW_SIZE_BOUND = SIZE_BOUND_1080P;
+
+    public static final int[] CAMCORDER_PROFILE_LIST = {
+        CamcorderProfile.QUALITY_2160P,
+        CamcorderProfile.QUALITY_QHD,
+        CamcorderProfile.QUALITY_1080P,
+        CamcorderProfile.QUALITY_480P,
+        CamcorderProfile.QUALITY_720P,
+        CamcorderProfile.QUALITY_CIF,
+        CamcorderProfile.QUALITY_HIGH,
+        CamcorderProfile.QUALITY_LOW,
+        CamcorderProfile.QUALITY_QCIF,
+        CamcorderProfile.QUALITY_QVGA,
+    };
     // Default timeouts for reaching various states
     public static final int CAMERA_OPEN_TIMEOUT_MS = 3000;
     public static final int CAMERA_CLOSE_TIMEOUT_MS = 3000;
@@ -4877,6 +4891,7 @@ public class CameraTestUtils extends Assert {
         // - YUV stream is analysis.
         private static final int V = Build.VERSION_CODES.VANILLA_ICE_CREAM;
         private static final int B = V + 1;
+        private static final int VIDEO_ENCODE_STREAM_INDEX = 3;
         private static final int[][] QUERY_COMBINATIONS = {
             {V, PRIV, S1080P},
             {V, PRIV, S720P},
@@ -5181,6 +5196,14 @@ public class CameraTestUtils extends Assert {
                             break;
                         }
 
+                        if (j == VIDEO_ENCODE_STREAM_INDEX && format == ImageFormat.PRIVATE) {
+                            Size videoSize = sizeArray[sizeIndex];
+                            if (!isEncoderProfilesSupported(cameraId, videoSize)) {
+                                hasUnsupportedStream = true;
+                                break;
+                            }
+                        }
+
                         combinationWithSize.add(format);
                         Size imageSize = getOutputSizeForFormat(format, sizeIndex);
                         combinationWithSize.add(imageSize.getWidth());
@@ -5241,6 +5264,35 @@ public class CameraTestUtils extends Assert {
             mMaxInputY8Size = y8InputSizes != null
                     ? CameraTestUtils.getMaxSize(y8InputSizes)
                     : null;
+        }
+
+        private boolean isEncoderProfilesSupported(String cameraId, Size size) {
+            if (size == null) {
+                return false;
+            }
+            int id;
+            try {
+                id = Integer.parseInt(cameraId);
+            } catch (NumberFormatException e) {
+                return false;
+            }
+            for (int quality : CAMCORDER_PROFILE_LIST) {
+                if (!CamcorderProfile.hasProfile(id, quality)) {
+                    continue;
+                }
+
+                EncoderProfiles profiles = CamcorderProfile.getAll(cameraId, quality);
+                if (profiles != null) {
+                    for (EncoderProfiles.VideoProfile videoProfile : profiles.getVideoProfiles()) {
+                        if (videoProfile != null
+                                && videoProfile.getWidth() == size.getWidth()
+                                && videoProfile.getHeight() == size.getHeight()) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
         }
 
         public final Size getOutputSizeForFormat(int format, int resolutionIndex) {
@@ -5490,6 +5542,8 @@ public class CameraTestUtils extends Assert {
         int quality =
                 CamcorderProfile.hasProfile(id, CamcorderProfile.QUALITY_2160P)
                     ?  CamcorderProfile.QUALITY_2160P :
+                CamcorderProfile.hasProfile(id, CamcorderProfile.QUALITY_QHD)
+                    ?  CamcorderProfile.QUALITY_QHD :
                 CamcorderProfile.hasProfile(id, CamcorderProfile.QUALITY_1080P)
                     ?  CamcorderProfile.QUALITY_1080P :
                 CamcorderProfile.hasProfile(id, CamcorderProfile.QUALITY_720P)

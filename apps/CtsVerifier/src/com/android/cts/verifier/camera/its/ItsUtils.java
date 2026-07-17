@@ -702,27 +702,6 @@ public class ItsUtils {
             }
         }
 
-        // TODO(b/223439995): There is a bug where some devices might populate result of
-        //                    CamcorderProfile.getAll with nulls even when a given quality is
-        //                    supported. Until this bug is fixed, fall back to the "deprecated"
-        //                    CamcorderProfile.get call to get the video bitrate. This logic can be
-        //                    removed once the bug is fixed.
-        Logt.i(TAG, "No matching EncoderProfile found. Falling back to CamcorderProfiles");
-        // Mimic logic from above, but use CamcorderProfiles instead
-        for (Pair<Integer, Integer> entry : resToProfile) {
-            if (previewResolution > entry.first) continue;
-            if (!CamcorderProfile.hasProfile(cameraId, entry.second)) continue;
-
-            CamcorderProfile profile = CamcorderProfile.get(cameraId, entry.second);
-            if (profile == null) continue;
-
-            int profileFrameRate = profile.videoFrameRate;
-            float bitRateScale = (profileFrameRate < maxFps)
-                    ? 1.0f * maxFps / profileFrameRate : 1.0f;
-            Logt.i(TAG, "Recording bitrate: " + profile.videoBitRate + " * " + bitRateScale);
-            return (int) (profile.videoBitRate * bitRateScale);
-        }
-
         // Ideally, we should always find a Camcorder/Encoder Profile corresponding
         // to the preview size.
         Logt.w(TAG, "Could not find bitrate for any resolution >= " + previewSize
