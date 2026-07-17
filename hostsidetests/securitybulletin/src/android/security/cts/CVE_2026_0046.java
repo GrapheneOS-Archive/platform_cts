@@ -34,6 +34,11 @@ public class CVE_2026_0046 extends NonRootSecurityTestCase {
     @Test
     public void testPocCVE_2026_0046() {
         try {
+            // Skip running the test on '25Q4' and above branches.
+            assume().withMessage("b/443272513 is not applicable to 25Q4 and above branches.")
+                    .that(isAtMost25Q2())
+                    .isTrue();
+
             // Install the 'test-app' and run the device test.
             installPackage("CVE-2026-0046.apk");
             runDeviceTests(
@@ -41,6 +46,17 @@ public class CVE_2026_0046 extends NonRootSecurityTestCase {
                             .setDisableHiddenApiCheck(true));
         } catch (Exception e) {
             assume().that(e).isNull();
+        }
+    }
+
+    // Helper method to check if build version is at most '25Q2'.
+    private boolean isAtMost25Q2() throws Exception {
+        try {
+            // 'sdk_full' of '25Q2' branch is '36.0', and for '25Q4', it is '36.1'.
+            return Float.parseFloat(getDevice().getProperty("ro.build.version.sdk_full")) <= 36.0f;
+        } catch (NullPointerException | NumberFormatException e) {
+            // Safe fallback to true if parsing fails on an older branch.
+            return true;
         }
     }
 }
