@@ -55,6 +55,14 @@ class HappyPathTest {
             newValue = newValue,
         )
 
+        checkFailOrSkip(
+            "Preconditions failed",
+            deviceStateItemResponse.failureReason?.startsWith(
+                "Error with code 7 due to Failing preconditions:"
+            ) != true,
+            FailureMode.SKIP
+        )
+
         if (deviceStateItemResponse.failureReason == "Preference not enabled") {
             failOrSkip(
                 "Preference ${deviceStateItem.key} is not enabled",
@@ -62,11 +70,18 @@ class HappyPathTest {
             )
         }
 
-        val isShortcutToggleOn = deviceStateItem.key.contains("shortcut", ignoreCase = true) && newValue == "true"
+        val isShortcutToggleOn = deviceStateItem.key.contains(
+            "shortcut",
+            ignoreCase = true
+        ) && newValue == "true"
 
         if (isShortcutToggleOn && !deviceStateItemResponse.isSuccessful) {
             assertThat(deviceStateItemResponse.failureReason).contains("code 7")
-            Log.i(TAG, "Skipping value assertion for shortcut ${deviceStateItem.key} because enabling is disallowed.")
+            Log.i(
+                TAG,
+                "Skipping value assertion for shortcut ${deviceStateItem.key} " +
+                        "because enabling is disallowed."
+            )
         } else {
             Truth.assertWithMessage(
                 "failureReason=${deviceStateItemResponse.failureReason}, " +
