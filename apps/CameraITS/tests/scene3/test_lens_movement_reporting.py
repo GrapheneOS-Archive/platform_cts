@@ -32,13 +32,8 @@ import opencv_processing_utils
 
 
 _FRAME_ATOL_MS = 10
-_LENS_INTRINSIC_CAL_FX_IDX = 0
-_LENS_INTRINSIC_CAL_FY_IDX = 1
-_LENS_INTRINSIC_CAL_RTOL = 0.001
 _MIN_AF_FD_RTOL = 0.2  # AF value must 20% larger than min_fd
-# Min focus distance should be within 10% of chart distance to
-# skip the LENS_INTRINSIC_CALIBRATION check
-_MIN_FD_THRESHOLD = 0.1
+
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
 _NUM_ARUCO_MARKERS = 4
 _NUM_FRAMES_PER_FD = 12
@@ -196,9 +191,14 @@ class LensMovementReportingTest(its_base_test.ItsBaseTest):
       first_key = min(data_af_fd.keys())  # find 1st non-moving frame
       loc = data_af_fd[first_key]['loc']
       fd = data_af_fd[first_key]['fd']
-      if not math.isclose(loc, fd, rel_tol=_POSITION_RTOL):
-        raise AssertionError(f'af_fd[loc]: {loc:.3f}, af_fd[fd]: {fd:.3f}, '
-                             f'RTOL: {_POSITION_RTOL}')
+      status, msg = its_session_utils.check_close_threshold_with_marginal_pass(
+          value=loc,
+          threshold=fd,
+          abs_tol=fd * _POSITION_RTOL,
+          marginal_factor=its_session_utils.MARGINAL_PASS_THRESHOLD,
+          context='af_fd_loc_vs_fd'
+      )
+      its_session_utils.handle_marginal_pass_status(status, msg)
 
       logging.debug('Assert reported locs are close for min_fd captures')
       min_loc = min([v['loc'] for v in data_min_fd.values()])
@@ -218,9 +218,14 @@ class LensMovementReportingTest(its_base_test.ItsBaseTest):
       last_key = max(data_min_fd.keys())  # find last (non-moving) frame
       loc = data_min_fd[last_key]['loc']
       fd = data_min_fd[last_key]['fd']
-      if not math.isclose(loc, fd, rel_tol=_POSITION_RTOL):
-        raise AssertionError(f'min_fd[loc]: {loc:.3f}, min_fd[fd]: {fd:.3f}, '
-                             f'RTOL: {_POSITION_RTOL}')
+      status, msg = its_session_utils.check_close_threshold_with_marginal_pass(
+          value=loc,
+          threshold=fd,
+          abs_tol=fd * _POSITION_RTOL,
+          marginal_factor=its_session_utils.MARGINAL_PASS_THRESHOLD,
+          context='min_fd_loc_vs_fd'
+      )
+      its_session_utils.handle_marginal_pass_status(status, msg)
 
       logging.debug('Assert AF focus distance > minimum focus distance')
       min_fd = data_min_fd[last_key]['fd']

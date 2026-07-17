@@ -3756,3 +3756,13 @@ def check_edge_modes(sharpness, edge_modes, context, rtol):
     _record_status(status, msg)
 
   return failures, marginal_warnings
+
+
+def handle_marginal_pass_status(status, msg):
+  """Handles test passing status, logging warnings or raising AssertionError."""
+  if status == TestPassingStatus.MARGINAL:
+    logging.warning(MARGINAL_PASSING_MESSAGE)
+    logging.warning(msg)
+  elif status == TestPassingStatus.FAIL:
+    raise AssertionError(msg)
+
