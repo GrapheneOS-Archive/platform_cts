@@ -449,4 +449,30 @@ public class KeyGenParameterSpecTest {
             fail();
         } catch (IllegalArgumentException expected) {}
     }
+
+    @Test
+    public void testSetKeySize() {
+        int[] validSizes = new int[] {0, 1, 123, 256, 2048};
+        for (int size : validSizes) {
+            try {
+                new KeyGenParameterSpec.Builder(
+                                "KeySizeValid_" + size, KeyProperties.PURPOSE_ENCRYPT)
+                        .setKeySize(size);
+            } catch (Throwable e) {
+                fail("setKeySize(" + size + ") unexpectedly threw: " + e);
+            }
+        }
+
+        int[] invalidSizes = new int[] {-1, -2, -128, -1024};
+        for (int size : invalidSizes) {
+            assertThrows(
+                    "setKeySize(" + size + ") should have thrown IllegalArgumentException",
+                    IllegalArgumentException.class,
+                    () ->
+                            new KeyGenParameterSpec.Builder(
+                                            "KeySizeNegative_" + size,
+                                            KeyProperties.PURPOSE_ENCRYPT)
+                                    .setKeySize(size));
+        }
+    }
 }
