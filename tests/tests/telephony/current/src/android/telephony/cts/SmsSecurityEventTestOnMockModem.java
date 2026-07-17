@@ -56,6 +56,7 @@ import android.util.Log;
 import com.android.internal.telephony.flags.Flags;
 
 import org.junit.AfterClass;
+import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
@@ -77,6 +78,9 @@ public class SmsSecurityEventTestOnMockModem {
 
     @BeforeClass
     public static void beforeAllTests() throws Exception {
+        if (!DefaultSmsAppHelper.hasSms()) {
+            return; // Return early to avoid expensive setup hanging on unsupported devices
+        }
         final PackageManager packageManager = getInstrumentation().getContext().getPackageManager();
         assumeTrue(
                 "Skipping test that requires FEATURE_TELEPHONY",
@@ -140,6 +144,11 @@ public class SmsSecurityEventTestOnMockModem {
             assertTrue(sMockModemManager.disconnectMockModemService());
             sMockModemManager = null;
         }
+    }
+
+    @Before
+    public void setUp() throws Exception {
+        DefaultSmsAppHelper.assumeMessaging();
     }
 
     @Test
