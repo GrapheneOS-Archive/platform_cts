@@ -72,6 +72,7 @@ import org.junit.runner.RunWith;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -160,7 +161,8 @@ public class MediaSessionManagerTest {
         Manifest.permission.MANAGE_EXTERNAL_STORAGE
     })
     public void testOnMediaKeyEventSessionChangedListener() throws Exception {
-        MediaKeyEventSessionListener keyEventSessionListener = new MediaKeyEventSessionListener();
+        MediaKeyEventSessionListener keyEventSessionListener =
+                new MediaKeyEventSessionListener(/* expectedCallCount= */ 2);
         mSessionManager.addOnMediaKeyEventSessionChangedListener(
                 createExecutorWithScheduledShutdown(), keyEventSessionListener);
 
@@ -169,20 +171,24 @@ public class MediaSessionManagerTest {
         assertThat(keyEventSessionListener.mCountDownLatch
                 .await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
 
-        assertThat(keyEventSessionListener.mSessionToken).isEqualTo(session.getSessionToken());
+        // TODO(b/389531777): Assert the first event is always empty/null.
+
+        assertThat(keyEventSessionListener.mEvents.get(1).mPackageName)
+                .isEqualTo(getInstrumentation().getTargetContext().getPackageName());
+        assertThat(keyEventSessionListener.mEvents.get(1).mSessionToken)
+                .isEqualTo(session.getSessionToken());
         assertThat(mSessionManager.getMediaKeyEventSession()).isEqualTo(session.getSessionToken());
         assertThat(mSessionManager.getMediaKeyEventSessionPackageName())
                 .isEqualTo(getInstrumentation().getTargetContext().getPackageName());
 
         mSessionManager.removeOnMediaKeyEventSessionChangedListener(keyEventSessionListener);
-        keyEventSessionListener.resetCountDownLatch();
+        keyEventSessionListener.reset(/* expectedCallCount= */ 1);
 
         // This shouldn't be called because the callback is removed
         assertThat(keyEventSessionListener.mCountDownLatch.await(WAIT_MS, TimeUnit.MILLISECONDS))
                 .isFalse();
     }
 
-    @Ignore // TODO(b/291800179): Diagnose flakiness and re-enable.
     @Test
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
@@ -191,7 +197,8 @@ public class MediaSessionManagerTest {
         Manifest.permission.MANAGE_EXTERNAL_STORAGE
     })
     public void testOnMediaKeyEventSessionChangedListener_whenSessionIsReleased() throws Exception {
-        MediaKeyEventSessionListener keyEventSessionListener = new MediaKeyEventSessionListener();
+        MediaKeyEventSessionListener keyEventSessionListener =
+                new MediaKeyEventSessionListener(/* expectedCallCount= */ 2);
         mSessionManager.addOnMediaKeyEventSessionChangedListener(
                 createExecutorWithScheduledShutdown(), keyEventSessionListener);
 
@@ -199,36 +206,23 @@ public class MediaSessionManagerTest {
         assertThat(keyEventSessionListener.mCountDownLatch
                 .await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
 
+        // TODO(b/389531777): Assert the first event is always empty/null.
+
+        assertThat(keyEventSessionListener.mEvents.get(1).mPackageName)
+                .isEqualTo(getInstrumentation().getTargetContext().getPackageName());
+        assertThat(keyEventSessionListener.mEvents.get(1).mSessionToken)
+                .isEqualTo(session.getSessionToken());
+
         // Check that this is called when the session is released.
-        keyEventSessionListener.resetCountDownLatch();
+        keyEventSessionListener.reset(/* expectedCallCount= */ 1);
         session.release();
         assertThat(keyEventSessionListener.mCountDownLatch
                 .await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-        assertThat(keyEventSessionListener.mSessionToken).isNull();
-        assertThat(keyEventSessionListener.mPackageName).isEmpty();
+        assertThat(keyEventSessionListener.mEvents.get(0).mSessionToken).isNull();
+        assertThat(keyEventSessionListener.mEvents.get(0).mPackageName).isEmpty();
 
         assertThat(mSessionManager.getMediaKeyEventSession()).isNull();
         assertThat(mSessionManager.getMediaKeyEventSessionPackageName()).isEqualTo("");
-    }
-
-    @Ignore // Ignore for b/389531777
-    @Test
-    @FrameworkSpecificTest
-    @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
-    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
-    public void testOnMediaKeyEventSessionChangedListener_noSession_passesEmptyPackageAndNullToken()
-            throws InterruptedException {
-        MediaKeyEventSessionListener keyEventSessionListener = new MediaKeyEventSessionListener();
-        mSessionManager.addOnMediaKeyEventSessionChangedListener(
-                createExecutorWithScheduledShutdown(), keyEventSessionListener);
-
-        assertThat(keyEventSessionListener.mCountDownLatch
-                .await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
-        assertThat(keyEventSessionListener.mSessionToken).isNull();
-        assertThat(keyEventSessionListener.mPackageName).isEmpty();
-
-        // Clean up listener.
-        mSessionManager.removeOnMediaKeyEventSessionChangedListener(keyEventSessionListener);
     }
 
     private MediaSession createMediaKeySession() {
@@ -252,7 +246,8 @@ public class MediaSessionManagerTest {
     @EnsureDoesNotHavePermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
     @EnsureHasPermission(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
     public void testOnMediaKeyEventSessionChangedListener_noPermission_throwsSecurityException() {
-        MediaKeyEventSessionListener keyEventSessionListener = new MediaKeyEventSessionListener();
+        MediaKeyEventSessionListener keyEventSessionListener =
+                new MediaKeyEventSessionListener(/* expectedCallCount= */ 1);
         assertThrows(
                 "Expected security exception for call to"
                         + " addOnMediaKeyEventSessionChangedListener",
@@ -992,32 +987,40 @@ public class MediaSessionManagerTest {
         }
     }
 
+    private static class MediaKeyEventSessionEvent {
+        final String mPackageName;
+        final MediaSession.Token mSessionToken;
+
+        MediaKeyEventSessionEvent(String packageName, MediaSession.Token sessionToken) {
+            mPackageName = packageName;
+            mSessionToken = sessionToken;
+        }
+    }
+
     private class MediaKeyEventSessionListener
             implements MediaSessionManager.OnMediaKeyEventSessionChangedListener {
+        final List<MediaKeyEventSessionEvent> mEvents =
+                Collections.synchronizedList(new ArrayList<>());
         CountDownLatch mCountDownLatch;
-        MediaSession.Token mSessionToken;
-        String mPackageName;
 
-        MediaKeyEventSessionListener() {
-            mCountDownLatch = new CountDownLatch(1);
+        MediaKeyEventSessionListener(int expectedCallCount) {
+            mCountDownLatch = new CountDownLatch(expectedCallCount);
         }
 
-        void resetCountDownLatch() {
-            mCountDownLatch = new CountDownLatch(1);
-            mSessionToken = null;
-            mPackageName = null;
+        void reset(int expectedCallCount) {
+            mEvents.clear();
+            mCountDownLatch = new CountDownLatch(expectedCallCount);
         }
 
         @Override
-        public void onMediaKeyEventSessionChanged(String packageName,
-                MediaSession.Token sessionToken) {
+        public void onMediaKeyEventSessionChanged(
+                String packageName, MediaSession.Token sessionToken) {
             if (sIsAtLeastU) {
                 assertWithMessage("The package name cannot be null.")
                         .that(packageName)
                         .isNotNull();
             }
-            mSessionToken = sessionToken;
-            mPackageName = packageName;
+            mEvents.add(new MediaKeyEventSessionEvent(packageName, sessionToken));
             mCountDownLatch.countDown();
         }
     }
