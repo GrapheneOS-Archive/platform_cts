@@ -4,5 +4,3 @@ include platform/frameworks/base:/services/core/java/com/android/server/biometri
 
 zhangyutong@google.com
 rensiyuan@google.com
-jbolinger@google.com
-spdonghao@google.com
