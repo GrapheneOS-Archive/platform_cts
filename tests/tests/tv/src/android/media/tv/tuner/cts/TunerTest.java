@@ -32,7 +32,6 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.media.AudioPresentation;
-import android.media.tv.flags.Flags;
 import android.media.tv.tuner.DemuxCapabilities;
 import android.media.tv.tuner.DemuxInfo;
 import android.media.tv.tuner.Descrambler;
@@ -635,7 +634,6 @@ public class TunerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_TUNER_W_APIS)
     public void testApplyFrontendByTypeThenTune() throws Exception {
         List<FrontendInfo> frontendInfos = mTuner.getAvailableFrontendInfos();
         if (frontendInfos == null) return;
