@@ -32,6 +32,7 @@ import android.app.AppInteractionManager.ACCESS_REQUEST_STATE_GRANTED
 import android.app.AppInteractionManager.ACCESS_REQUEST_STATE_UNREQUESTABLE
 import android.app.AppInteractionManager.ACTION_REQUEST_APP_INTERACTION_ACCESS
 import android.app.AppInteractionSession
+import android.app.OnAppInteractionAccessChangedListener
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -375,7 +376,7 @@ class AppInteractionManagerTest {
         val latch = CountDownLatch(1)
         val latch2 = CountDownLatch(1)
         val agentUid = context.packageManager.getPackageUid(AGENT_PKG_NAME, 0)
-        val listener = AppInteractionManager.OnAppInteractionAccessChangedListener { aUid ->
+        val listener = OnAppInteractionAccessChangedListener { aUid ->
             if (aUid == agentUid) {
                 if (latch.count != 0L) {
                     latch.countDown()
