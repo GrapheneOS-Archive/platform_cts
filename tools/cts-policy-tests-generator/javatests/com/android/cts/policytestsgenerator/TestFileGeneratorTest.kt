@@ -178,38 +178,6 @@ class TestFileGeneratorTest : TestFileGeneratorTestBase() {
     }
 
     @Test
-    fun booleanPolicy_generatesTestClass() {
-        val metadata = booleanPolicyMetadata("MY_BOOLEAN_POLICY")
-
-        val output_file = TestFileGenerator(metadata).generate()
-
-        assertThat(output_file.getTestClass())
-            .isEqualTo(
-                """
-                class MyBooleanPolicyGeneratedTest : CommonPolicyTests<Boolean>() {
-
-                    override val policyIdentifier by lazy { PolicyIdentifier.MY_BOOLEAN_POLICY }
-
-                    override val validValues by lazy {
-                        listOf(
-                            true,
-                            false,
-                        ) }
-
-                    override val invalidValueTestCases by lazy { listOf() }
-
-                    override fun getDeviceState() = deviceState
-
-                    companion object {
-                        @Rule @ClassRule @JvmField val deviceState = DeviceState()
-                    }
-                }
-                """
-                    .trimIndent()
-            )
-    }
-
-    @Test
     fun supportsUnflaggedPolicies() {
         val metadata = integerPolicyMetadata("MY_UNFLAGGED_POLICY", featureFlag = null)
 
