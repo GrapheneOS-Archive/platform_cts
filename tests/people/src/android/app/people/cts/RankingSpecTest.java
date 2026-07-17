@@ -19,8 +19,9 @@ package android.app.people.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
-import android.app.people.Constants;
 import android.app.people.Expression;
+import android.app.people.Feature;
+import android.app.people.FeatureId;
 import android.app.people.FeatureSpec;
 import android.app.people.HeuristicInferrer;
 import android.app.people.Operand;
@@ -104,7 +105,7 @@ public class RankingSpecTest {
         int featureKey2 = 1002;
         FeatureSpec featureSpec1 =
                 new FeatureSpec.Builder(
-                                new Expression.Builder(Operand.key(Constants.SHORTCUT_RANK))
+                                new Expression.Builder(Operand.key(FeatureId.FEATURE_SHORTCUT_RANK))
                                         .addUnaryOperation(
                                                 new Operator.Builder(Operator.SGN).build())
                                         .build())
@@ -112,7 +113,8 @@ public class RankingSpecTest {
         FeatureSpec featureSpec2 =
                 new FeatureSpec.Builder(
                                 new Expression.Builder(
-                                                Operand.key(Constants.CONTACT_PINNED_POSITION))
+                                                Operand.key(
+                                                        FeatureId.FEATURE_CONTACT_PINNED_POSITION))
                                         .addUnaryOperation(
                                                 new Operator.Builder(Operator.SIGMOID).build())
                                         .build())
@@ -142,8 +144,8 @@ public class RankingSpecTest {
                                 feature2)
                         .build();
 
-        android.app.people.HeuristicInferrer inferrer =
-                new android.app.people.HeuristicInferrer.Builder()
+        HeuristicInferrer inferrer =
+                new HeuristicInferrer.Builder()
                         .addFilters(filter1)
                         .addFilters(filter2)
                         .addScorers(scorer1)
@@ -163,6 +165,44 @@ public class RankingSpecTest {
         assertThat(rankingSpec.getFeatures())
                 .containsExactly(featureKey1, featureSpec1, featureKey2, featureSpec2);
         assertThat(rankingSpec.getHeuristicInferrers()).containsExactly(inferrer);
+        assertThat(parcelled).isNotSameInstanceAs(rankingSpec);
+        assertThat(parcelled).isEqualTo(rankingSpec);
+    }
+
+    @Test
+    public void testRankingSpec_predefined() {
+        int featureKey = 1001;
+        FeatureSpec featureSpec =
+                new FeatureSpec.Builder(
+                                new Expression.Builder(Operand.key(FeatureId.FEATURE_SHORTCUT_RANK))
+                                        .addUnaryOperation(
+                                                new Operator.Builder(Operator.SGN).build())
+                                        .build())
+                        .build();
+        Map<Integer, FeatureSpec> features = Map.of(featureKey, featureSpec);
+        Expression scorer =
+                new Expression.Builder(Operand.key(featureKey))
+                        .addBinaryOperation(
+                                new Operator.Builder(Operator.POW).build(),
+                                Operand.constant(Feature.doubleFeature(1.5)))
+                        .build();
+        HeuristicInferrer inferrer = new HeuristicInferrer.Builder().addScorers(scorer).build();
+        String predefinedSpecName = "test_predefined_spec";
+
+        RankingSpec rankingSpec =
+                new RankingSpec.Builder()
+                        .setPredefinedSpecName(predefinedSpecName)
+                        .setFeatures(features)
+                        .addHeuristicInferrers(inferrer)
+                        .build();
+        Parcel parcel = Parcel.obtain();
+        rankingSpec.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        RankingSpec parcelled = RankingSpec.CREATOR.createFromParcel(parcel);
+
+        assertThat(rankingSpec.getPredefinedSpecName()).isEqualTo(predefinedSpecName);
+        assertThat(rankingSpec.getFeatures()).isEmpty();
+        assertThat(rankingSpec.getHeuristicInferrers()).isEmpty();
         assertThat(parcelled).isNotSameInstanceAs(rankingSpec);
         assertThat(parcelled).isEqualTo(rankingSpec);
     }

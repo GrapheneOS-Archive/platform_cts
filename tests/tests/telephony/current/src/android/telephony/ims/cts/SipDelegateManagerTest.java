@@ -20,8 +20,9 @@ import static junit.framework.Assert.assertNotNull;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
@@ -33,6 +34,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.InetAddresses;
 import android.net.Uri;
+import android.os.BadParcelableException;
 import android.os.Parcel;
 import android.os.PersistableBundle;
 import android.telephony.CarrierConfigManager;
@@ -1233,6 +1235,50 @@ public class SipDelegateManagerTest {
         SipDelegateConfiguration unparcelConfig =
                 SipDelegateConfiguration.CREATOR.createFromParcel(p);
         assertEquals(c, unparcelConfig);
+    }
+
+    @Test
+    public void testParcelUnparcelConfiguration_nullAddressBytes_throwsBadParcelableException() {
+        Parcel p = Parcel.obtain();
+        p.writeLong(1L);
+        p.writeInt(SipDelegateConfiguration.SIP_TRANSPORT_TCP);
+        p.writeByteArray(null);
+        p.writeInt(80);
+        p.setDataPosition(0);
+
+        assertThrows(
+                BadParcelableException.class,
+                () -> SipDelegateConfiguration.CREATOR.createFromParcel(p));
+    }
+
+    @Test
+    public void testParcelUnparcelConfiguration_mismatchedLength_throwsBadParcelableException() {
+        byte[] ipv4MappedIpv6Bytes =
+                new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte) 0xff, (byte) 0xff, 1, 2, 3, 4};
+        Parcel p = Parcel.obtain();
+        p.writeLong(1L);
+        p.writeInt(SipDelegateConfiguration.SIP_TRANSPORT_TCP);
+        p.writeByteArray(ipv4MappedIpv6Bytes);
+        p.writeInt(80);
+        p.setDataPosition(0);
+
+        assertThrows(
+                BadParcelableException.class,
+                () -> SipDelegateConfiguration.CREATOR.createFromParcel(p));
+    }
+
+    @Test
+    public void testParcelUnparcelConfiguration_invalidPort_throwsBadParcelableException() {
+        Parcel p = Parcel.obtain();
+        p.writeLong(1L);
+        p.writeInt(SipDelegateConfiguration.SIP_TRANSPORT_TCP);
+        p.writeByteArray(new byte[] {1, 2, 3, 4});
+        p.writeInt(-1);
+        p.setDataPosition(0);
+
+        assertThrows(
+                BadParcelableException.class,
+                () -> SipDelegateConfiguration.CREATOR.createFromParcel(p));
     }
 
     // this test is required to avoid pre-submit check (API coverage check FAIL)

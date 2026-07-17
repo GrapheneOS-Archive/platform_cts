@@ -31,7 +31,6 @@ import androidx.test.filters.FlakyTest
 import com.google.common.truth.Truth.assertThat
 import junitparams.JUnitParamsRunner
 import junitparams.Parameters
-import kotlin.math.hypot
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -109,7 +108,7 @@ class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
     fun sendFlingUp_motionEventNotConsumed_getsConvertedToDpadUp() {
         setConsumeGenericMotionEvents(false)
 
-        sendFlingEvents(startX = 30f, startY = 30f, diffX = -10f, diffY = -30f)
+        sendFlingEvents(diffXRatio = -1f, diffYRatio = -3f)
 
         verifyEvents(
             listOf<InputEvent>(
@@ -128,7 +127,7 @@ class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
     fun sendFlingDown_motionEventNotConsumed_getsConvertedToDpadDown() {
         setConsumeGenericMotionEvents(false)
 
-        sendFlingEvents(startX = 30f, startY = 10f, diffX = 10f, diffY = 30f)
+        sendFlingEvents(diffXRatio = 1f, diffYRatio = 3f)
 
         verifyEvents(
             listOf<InputEvent>(
@@ -147,7 +146,7 @@ class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
     fun sendFlingRight_motionEventNotConsumed_getsConvertedToDpadRight() {
         setConsumeGenericMotionEvents(false)
 
-        sendFlingEvents(startX = 10f, startY = 30f, diffX = 30f, diffY = 10f)
+        sendFlingEvents(diffXRatio = 3f, diffYRatio = 1f)
 
         verifyEvents(
             listOf<InputEvent>(
@@ -166,7 +165,7 @@ class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
     fun sendFlingLeft_motionEventNotConsumed_getsConvertedToDpadLeft() {
         setConsumeGenericMotionEvents(false)
 
-        sendFlingEvents(startX = 30f, startY = 30f, diffX = -30f, diffY = 10f)
+        sendFlingEvents(diffXRatio = -3f, diffYRatio = 1f)
 
         verifyEvents(
             listOf<InputEvent>(
@@ -243,23 +242,22 @@ class VirtualNavigationTouchpadTest : VirtualDeviceTestCase() {
         assertThat(inputDevice.associatedDisplayId).isEqualTo(mVirtualDisplay.display.displayId)
     }
 
-    private fun sendFlingEvents(startX: Float, startY: Float, diffX: Float, diffY: Float) {
-        var finalDiffX = diffX
-        var finalDiffY = diffY
-        if (mTestActivity != null) {
-            val minDistance = ViewConfiguration.get(mTestActivity).scaledTouchSlop + 1
-            val distance = hypot(diffX.toDouble(), diffY.toDouble()).toFloat()
-            if (distance.isFinite() && distance > 0f && distance < minDistance) {
-                val ratio = minDistance / distance
-                finalDiffX *= ratio
-                finalDiffY *= ratio
-            }
-        }
+    private fun sendFlingEvents(diffXRatio: Float, diffYRatio: Float) {
+        // The fallbacks for converting unhandled touch navigation MotionEvents into KeyEvents are
+        // subject to the device's touch slop. To make sure these tests work on devices with
+        // different touch slop values we take the X and Y movement in units of the slop (+ 1, in
+        // case it's on the borderline).
+        val slop = ViewConfiguration.get(mTestActivity).scaledTouchSlop + 1
+        var finalDiffX = diffXRatio * slop
+        var finalDiffY = diffYRatio * slop
 
+        val startX = TOUCHPAD_WIDTH / 2f
+        val startY = TOUCHPAD_HEIGHT / 2f
         val endX = startX + finalDiffX
         val endY = startY + finalDiffY
         require(endX in 0f..TOUCHPAD_WIDTH.toFloat() && endY in 0f..TOUCHPAD_HEIGHT.toFloat()) {
-            "Scaled fling events exceed the virtual touchpad bounds."
+            "Fling event end point ($endX, $endY) is outside the virtual touchpad bounds " +
+            "($TOUCHPAD_WIDTH x $TOUCHPAD_HEIGHT)."
         }
 
         sendContinuousEvents(startX, startY, finalDiffX, finalDiffY, eventTimeGapMs = 7)

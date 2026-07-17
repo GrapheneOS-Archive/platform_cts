@@ -232,4 +232,19 @@ public class PrivilegedMediaRoutingHostTest extends BaseMediaRouter2HostSideTest
 
         assertThat(result).isTrue();
     }
+
+    @Test
+    @AppModeFull
+    @RequiresDevice
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
+    public void createRoutingSession_withDisplayExtensionRoute_createsSeparateSession()
+            throws Exception {
+        var result =
+                runDeviceTests(
+                        PRIVILEGED_ROUTING_PROVIDER_PACKAGE,
+                        PRIVILEGED_ROUTING_DEVICE_SIDE_TEST_CLASS,
+                        "createRoutingSession_withDisplayExtensionRoute_createsSeparateSession");
+
+        assertThat(result).isTrue();
+    }
 }

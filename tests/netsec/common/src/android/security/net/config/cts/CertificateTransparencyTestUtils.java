@@ -41,6 +41,10 @@ final class CertificateTransparencyTestUtils {
         ShellUtils.runShellCommand("cmd connectivity log-list-update delete");
     }
 
+    static void mockLogList() {
+        ShellUtils.runShellCommand("cmd connectivity log-list-update mock");
+    }
+
     /** Private constructor to prevent instantiation as this is effectively a static utils class. */
     private CertificateTransparencyTestUtils() {}
 }

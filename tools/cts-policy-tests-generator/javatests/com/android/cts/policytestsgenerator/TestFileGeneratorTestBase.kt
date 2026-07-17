@@ -22,7 +22,6 @@ import android.processor.devicepolicy.protos.PolicyMetadata
 import android.processor.devicepolicy.protos.PolicyMetadata.DpcType
 import android.processor.devicepolicy.protos.PolicyMetadata.PolicyScope
 import android.processor.devicepolicy.protos.TypeSpecificPolicyMetadata
-import android.processor.devicepolicy.protos.TypeSpecificPolicyMetadata.BooleanPolicyMetadata
 import android.processor.devicepolicy.protos.TypeSpecificPolicyMetadata.EnumPolicyMetadata
 import android.processor.devicepolicy.protos.TypeSpecificPolicyMetadata.ListPolicyMetadata
 import android.processor.devicepolicy.protos.TypeSpecificPolicyMetadata.LongPolicyMetadata
@@ -189,16 +188,6 @@ abstract class TestFileGeneratorTestBase {
             .setType(integerType)
             .setTypeSpecificMetadata(
                 TypeSpecificPolicyMetadata.newBuilder().setEnumMetadata(typeSpecificMetadata)
-            )
-            .build()
-
-    protected fun booleanPolicyMetadata(identifier: String) =
-        PolicyMetadata.newBuilder()
-            .setIdentifier(fullyQualifiedFieldName(identifier))
-            .setType(booleanType)
-            .setTypeSpecificMetadata(
-                TypeSpecificPolicyMetadata.newBuilder()
-                    .setBooleanMetadata(BooleanPolicyMetadata.newBuilder())
             )
             .build()
 

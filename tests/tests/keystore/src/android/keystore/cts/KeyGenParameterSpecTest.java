@@ -68,10 +68,7 @@ public class KeyGenParameterSpecTest {
         assertEquals(DEFAULT_CERT_SERIAL_NUMBER, spec.getCertificateSerialNumber());
         assertEquals(DEFAULT_CERT_SUBJECT, spec.getCertificateSubject());
         assertFalse(spec.isDigestsSpecified());
-        try {
-            spec.getDigests();
-            fail();
-        } catch (IllegalStateException expected) {}
+        assertThrows(IllegalStateException.class, () -> spec.getDigests());
         if (Flags.mgf1DigestSetterV2()) {
             assertFalse(spec.isMgf1DigestsSpecified());
             assertThrows(IllegalStateException.class, () -> spec.getMgf1Digests());
@@ -187,18 +184,16 @@ public class KeyGenParameterSpecTest {
 
     @Test
     public void testNullAliasNotPermitted() {
-        try {
-            new KeyGenParameterSpec.Builder(null, KeyProperties.PURPOSE_ENCRYPT);
-            fail();
-        } catch (NullPointerException expected) {}
+        assertThrows(
+                NullPointerException.class,
+                () -> new KeyGenParameterSpec.Builder(null, KeyProperties.PURPOSE_ENCRYPT));
     }
 
     @Test
     public void testEmptyAliasNotPermitted() {
-        try {
-            new KeyGenParameterSpec.Builder("", KeyProperties.PURPOSE_ENCRYPT);
-            fail();
-        } catch (IllegalArgumentException expected) {}
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new KeyGenParameterSpec.Builder("", KeyProperties.PURPOSE_ENCRYPT));
     }
 
     @Test
@@ -443,10 +438,37 @@ public class KeyGenParameterSpecTest {
 
     @Test
     public void testIllegalMaxUsageCountNotPermitted() {
-        try {
-            new KeyGenParameterSpec.Builder("LimitedUseKey", KeyProperties.PURPOSE_ENCRYPT)
-            .setMaxUsageCount(0);
-            fail();
-        } catch (IllegalArgumentException expected) {}
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new KeyGenParameterSpec.Builder(
+                                        "LimitedUseKey", KeyProperties.PURPOSE_ENCRYPT)
+                                .setMaxUsageCount(0));
+    }
+
+    @Test
+    public void testSetKeySize() {
+        int[] validSizes = new int[] {0, 1, 123, 256, 2048};
+        for (int size : validSizes) {
+            try {
+                new KeyGenParameterSpec.Builder(
+                                "KeySizeValid_" + size, KeyProperties.PURPOSE_ENCRYPT)
+                        .setKeySize(size);
+            } catch (Throwable e) {
+                fail("setKeySize(" + size + ") unexpectedly threw: " + e);
+            }
+        }
+
+        int[] invalidSizes = new int[] {-1, -2, -128, -1024};
+        for (int size : invalidSizes) {
+            assertThrows(
+                    "setKeySize(" + size + ") should have thrown IllegalArgumentException",
+                    IllegalArgumentException.class,
+                    () ->
+                            new KeyGenParameterSpec.Builder(
+                                            "KeySizeNegative_" + size,
+                                            KeyProperties.PURPOSE_ENCRYPT)
+                                    .setKeySize(size));
+        }
     }
 }

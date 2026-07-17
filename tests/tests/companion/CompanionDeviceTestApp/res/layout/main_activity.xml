@@ -207,16 +207,16 @@
         </LinearLayout>
 
         <Button
-            android:id="@+id/startAdvertisingButton"
+            android:id="@+id/startBleAdvertisingButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Start Advertising" />
+            android:text="Start BLE Advertising" />
 
         <Button
-            android:id="@+id/connectAndAttachButton"
+            android:id="@+id/connectLeButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Connect and Attach Transport" />
+            android:text="Connect LE and Attach Transport" />
 
         <Button
             android:id="@+id/detachTransportButton"
@@ -230,11 +230,23 @@
             android:layout_height="wrap_content"
             android:text="Start Perm Sync" />
 
+        <CheckBox
+            android:id="@+id/btOobPairingCheckbox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="BT OOB Pairing" />
+
         <Button
             android:id="@+id/requestTrustPairingButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Request trust pairing" />
+
+        <Button
+            android:id="@+id/unpairButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Unpair" />
 
     </LinearLayout>
 </ScrollView>

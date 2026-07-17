@@ -17,16 +17,19 @@ package android.telephony.cts;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assert.assertThrows;
+
 import android.net.InetAddresses;
+import android.os.BadParcelableException;
 import android.os.Parcel;
 import android.telephony.data.NrQosSessionAttributes;
+
+import org.junit.Test;
 
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
-
-import org.junit.Test;
 
 public final class NrQosSessionAttributesTest {
 
@@ -92,5 +95,103 @@ public final class NrQosSessionAttributesTest {
                 NrQosSessionAttributes.CREATOR.createFromParcel(parcel);
 
         assertThat(nrAttr1).isEqualTo(nrAttr2);
+    }
+
+    @Test
+    public void testParcel_nullAddressBytes_throwsBadParcelableException() {
+        Parcel parcel = Parcel.obtain();
+        parcel.writeInt(FIVE_QI1);
+        parcel.writeInt(QFI);
+        parcel.writeLong(MBR_DOWNLINK);
+        parcel.writeLong(MBR_UPLINK);
+        parcel.writeLong(GBR_DOWNLINK);
+        parcel.writeLong(GBR_UPLINK);
+        parcel.writeLong(AVG_WINDOW);
+        parcel.writeInt(1);
+        parcel.writeByteArray(null);
+        parcel.writeInt(2222);
+        parcel.setDataPosition(0);
+
+        assertThrows(
+                BadParcelableException.class,
+                () -> NrQosSessionAttributes.CREATOR.createFromParcel(parcel));
+    }
+
+    @Test
+    public void testParcel_mismatchedAddressLength_throwsBadParcelableException() {
+        byte[] ipv4MappedIpv6Bytes =
+                new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte) 0xff, (byte) 0xff, 1, 2, 3, 4};
+        Parcel parcel = Parcel.obtain();
+        parcel.writeInt(FIVE_QI1);
+        parcel.writeInt(QFI);
+        parcel.writeLong(MBR_DOWNLINK);
+        parcel.writeLong(MBR_UPLINK);
+        parcel.writeLong(GBR_DOWNLINK);
+        parcel.writeLong(GBR_UPLINK);
+        parcel.writeLong(AVG_WINDOW);
+        parcel.writeInt(1);
+        parcel.writeByteArray(ipv4MappedIpv6Bytes);
+        parcel.writeInt(2222);
+        parcel.setDataPosition(0);
+
+        assertThrows(
+                BadParcelableException.class,
+                () -> NrQosSessionAttributes.CREATOR.createFromParcel(parcel));
+    }
+
+    @Test
+    public void testParcel_invalidSize_throwsBadParcelableException() {
+        Parcel parcel = Parcel.obtain();
+        parcel.writeInt(FIVE_QI1);
+        parcel.writeInt(QFI);
+        parcel.writeLong(MBR_DOWNLINK);
+        parcel.writeLong(MBR_UPLINK);
+        parcel.writeLong(GBR_DOWNLINK);
+        parcel.writeLong(GBR_UPLINK);
+        parcel.writeLong(AVG_WINDOW);
+        parcel.writeInt(-1);
+        parcel.setDataPosition(0);
+
+        assertThrows(
+                BadParcelableException.class,
+                () -> NrQosSessionAttributes.CREATOR.createFromParcel(parcel));
+    }
+
+    @Test
+    public void testParcel_exceedsMaxSize_throwsBadParcelableException() {
+        Parcel parcel = Parcel.obtain();
+        parcel.writeInt(FIVE_QI1);
+        parcel.writeInt(QFI);
+        parcel.writeLong(MBR_DOWNLINK);
+        parcel.writeLong(MBR_UPLINK);
+        parcel.writeLong(GBR_DOWNLINK);
+        parcel.writeLong(GBR_UPLINK);
+        parcel.writeLong(AVG_WINDOW);
+        parcel.writeInt(17);
+        parcel.setDataPosition(0);
+
+        assertThrows(
+                BadParcelableException.class,
+                () -> NrQosSessionAttributes.CREATOR.createFromParcel(parcel));
+    }
+
+    @Test
+    public void testParcel_invalidPort_throwsBadParcelableException() {
+        Parcel parcel = Parcel.obtain();
+        parcel.writeInt(FIVE_QI1);
+        parcel.writeInt(QFI);
+        parcel.writeLong(MBR_DOWNLINK);
+        parcel.writeLong(MBR_UPLINK);
+        parcel.writeLong(GBR_DOWNLINK);
+        parcel.writeLong(GBR_UPLINK);
+        parcel.writeLong(AVG_WINDOW);
+        parcel.writeInt(1);
+        parcel.writeByteArray(new byte[] {1, 2, 3, 4});
+        parcel.writeInt(-1);
+        parcel.setDataPosition(0);
+
+        assertThrows(
+                BadParcelableException.class,
+                () -> NrQosSessionAttributes.CREATOR.createFromParcel(parcel));
     }
 }

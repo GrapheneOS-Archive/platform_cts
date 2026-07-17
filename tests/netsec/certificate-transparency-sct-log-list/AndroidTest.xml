@@ -33,7 +33,14 @@
         <option name="run-command" value="rm -rf /data/misc/keychain/ct" />
         <option name="teardown-command" value="chmod 771 /data/misc/keychain" />
     </target_preparer>
+
     <test class="com.android.tradefed.testtype.AndroidJUnitTest">
         <option name="package" value="android.security.net.config.cts.NetSecConfigCertificateTransparencySctLogListTestCases" />
+        <option name="class" value="android.security.net.config.cts.SctValidationLogListDownloadTest" />
+    </test>
+
+    <test class="com.android.tradefed.testtype.AndroidJUnitTest">
+        <option name="package" value="android.security.net.config.cts.NetSecConfigCertificateTransparencySctLogListTestCases" />
+        <option name="class" value="android.security.net.config.cts.LogListNotCompliantVerificationTest" />
     </test>
 </configuration>

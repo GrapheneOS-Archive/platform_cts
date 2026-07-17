@@ -513,7 +513,8 @@ def read_frame_from_file(file, file_path):
 
 def derive_rotation(
     masking, pre_mask, frame0, gframe0, gframe1, idx,
-    start_frame, ymin, ymax, facing, file_name_stem):
+    start_frame, ymin, ymax, facing, file_name_stem,
+    stabilized_video=False):
   """Derive scene rotation based on 2 frames.
 
   Derive angular displacement corresponding to the rotation
@@ -534,6 +535,7 @@ def derive_rotation(
     ymax: Max y coordinate of the area to find features from
     facing: Camera facing
     file_name_stem: File name stem including location for data
+    stabilized_video: Boolean; if called with stabilized video
   Returns:
     Rotation of the scene from frame0 to frame1 in rad
   """
@@ -567,7 +569,7 @@ def derive_rotation(
                                        **_CV2_LK_PARAMS)
   p0_tracked = p0_filtered[st == 1]
   p1_tracked = p1[st == 1]
-  if len(p0_tracked) >= _FEATURE_PTS_MIN:
+  if len(p0_tracked) >= _FEATURE_PTS_MIN and not stabilized_video:
     # Use RANSAC to filter out outlier tracked points
     _, inliers = cv2.estimateAffinePartial2D(
         p0_tracked, p1_tracked, method=cv2.RANSAC,
@@ -677,7 +679,7 @@ def get_cam_rotations_from_files(
 
       rotation = derive_rotation(
           masking, pre_mask, frame0, gframe0, gframe1, i,
-          start_frame, ymin, ymax, facing, file_name_stem)
+          start_frame, ymin, ymax, facing, file_name_stem, stabilized_video)
       if rotation is None:
         break
       rotations.append(rotation)
@@ -729,7 +731,7 @@ def get_cam_rotations_from_frames(
     for i in range(1, num_frames):
       rotation = derive_rotation(
           masking, pre_mask, frames[i-1], gframes[i-1], gframes[i],
-          i, start_frame, ymin, ymax, facing, file_name_stem)
+          i, start_frame, ymin, ymax, facing, file_name_stem, stabilized_video)
       if rotation is None:
         break
       rotations.append(rotation)

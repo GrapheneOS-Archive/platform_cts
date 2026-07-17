@@ -18,7 +18,6 @@ package com.android.cts.policytestsgenerator
 
 import android.processor.devicepolicy.protos.FullyQualifiedFieldName
 import android.processor.devicepolicy.protos.PolicyMetadata
-import android.processor.devicepolicy.protos.TypeSpecificPolicyMetadata.BooleanPolicyMetadata
 import android.processor.devicepolicy.protos.TypeSpecificPolicyMetadata.EnumPolicyMetadata
 import android.processor.devicepolicy.protos.TypeSpecificPolicyMetadata.IntegerPolicyMetadata
 import android.processor.devicepolicy.protos.TypeSpecificPolicyMetadata.ListPolicyMetadata
@@ -36,7 +35,6 @@ object ValuesGenerator {
             TypeMetadataCase.STRING_METADATA -> return generateValidStrings(type.stringMetadata)
             TypeMetadataCase.INTEGER_METADATA -> return generateValidIntegers(type.integerMetadata)
             TypeMetadataCase.LONG_METADATA -> return generateValidLongs(type.longMetadata)
-            TypeMetadataCase.BOOLEAN_METADATA -> return generateValidBooleans(type.booleanMetadata)
             TypeMetadataCase.ENUM_METADATA ->
                 return generateValidEnums(type.enumMetadata).map { it ->
                     removeParentClassPrefix(it, metadata.identifier)
@@ -65,8 +63,6 @@ object ValuesGenerator {
             TypeMetadataCase.INTEGER_METADATA ->
                 return generateInvalidIntegers(type.integerMetadata)
             TypeMetadataCase.LONG_METADATA -> return generateInvalidLongs(type.longMetadata)
-            TypeMetadataCase.BOOLEAN_METADATA ->
-                return generateInvalidBooleans(type.booleanMetadata)
             TypeMetadataCase.ENUM_METADATA -> return generateInvalidEnums(type.enumMetadata)
             TypeMetadataCase.PACKAGE_METADATA ->
                 return generateInvalidPackages(type.packageMetadata)
@@ -153,16 +149,6 @@ object ValuesGenerator {
                 )
             }
         }
-
-    private fun generateValidBooleans(metadata: BooleanPolicyMetadata): List<String> {
-        return listOf("true", "false")
-    }
-
-    private fun generateInvalidBooleans(
-        metadata: BooleanPolicyMetadata
-    ): List<InvalidValueTestCase> {
-        return listOf()
-    }
 
     private fun generateValidIntegers(metadata: IntegerPolicyMetadata): List<String> {
         val min = if (metadata.hasMinValue()) metadata.minValue else Int.MIN_VALUE

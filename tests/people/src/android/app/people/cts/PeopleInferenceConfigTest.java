@@ -1,4 +1,4 @@
-/**
+/*
  * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -48,7 +48,8 @@ public class PeopleInferenceConfigTest {
     @Test
     public void testPeopleInferenceConfig_invalidParcel() {
         String sessionId = null;
-        RankingSpec rankingSpec = new RankingSpec("predefined_spec");
+        RankingSpec rankingSpec =
+                new RankingSpec.Builder().setPredefinedSpecName("predefined_spec").build();
 
         Parcel parcel = Parcel.obtain();
         parcel.writeString(sessionId);

@@ -25,6 +25,7 @@ import tempfile
 import time
 from typing import NamedTuple
 
+from utils.event_logger import EventLogger, ResolvedTargetsEvent, RtsEventType, RtsTestStatus, SequenceCompletedEvent
 import yaml
 
 sys.dont_write_bytecode = True
@@ -36,6 +37,15 @@ class TestbedSequenceResult(NamedTuple):
   tb_name: str
   exit_code: int
   executed_tests: list[str]
+
+
+class EventLogState(NamedTuple):
+  """State of the event log for a testbed sequence."""
+
+  test_statuses: list[tuple[str, RtsTestStatus | str]]
+  has_resolved_targets: bool
+  is_completed: bool
+  exit_code: int | None
 
 
 logging.basicConfig(
@@ -285,20 +295,28 @@ def consolidate_reports(
     logging.error("Failed to write consolidated summary: %s", e)
 
 
-def parse_json_event_progress(event_log_path: str) -> list[tuple[str, str]]:
+def parse_json_event_progress(event_log_path: str) -> EventLogState:
   """Parses individual test statuses from a testbed's JSON Lines event log.
 
   Args:
     event_log_path: Path to the testbed's .jsonl event file.
 
   Returns:
-    A list of tuples containing (test_short_name, status).
+    An EventLogState containing parsed test statuses and process metadata.
   """
   if not os.path.exists(event_log_path):
-    return []
+    return EventLogState(
+        test_statuses=[],
+        has_resolved_targets=False,
+        is_completed=False,
+        exit_code=None,
+    )
 
   test_states = {}
   ordered_tests = []
+  is_completed = False
+  exit_code = None
+  has_resolved_targets = False
 
   try:
     with open(event_log_path, "r") as f:
@@ -309,25 +327,42 @@ def parse_json_event_progress(event_log_path: str) -> list[tuple[str, str]]:
         try:
           data = json.loads(line_str)
           event = data.get("event")
-          if event == "resolved_targets":
+          if event == RtsEventType.RESOLVED_TARGETS.value:
+            has_resolved_targets = True
             for t in data.get("targets", []):
               short_name = _get_test_shortname(t)
               if short_name not in ordered_tests:
                 ordered_tests.append(short_name)
-                test_states[short_name] = "waiting"
-          elif event == "test_status_change":
+                test_states[short_name] = RtsTestStatus.PENDING
+          elif event == RtsEventType.TEST_STATUS_CHANGE.value:
             test_shortname = _get_test_shortname(data.get("test"))
-            status = data.get("status")
+            status_str = data.get("status")
+            try:
+              status = RtsTestStatus(status_str)
+            except ValueError:
+              status = status_str
             test_states[test_shortname] = status
-        except Exception:
-          continue
+          elif event == RtsEventType.SEQUENCE_COMPLETED.value:
+            is_completed = True
+            exit_code = data.get("exit_code", 0)
+        except json.JSONDecodeError:
+          logging.warning("Failed to parse JSON line: %s", line_str)
+        except Exception as e:
+          logging.warning("Failed to process event line %s: %s", line_str, e)
   except Exception:
-    pass
+    logging.exception("Failed to read event log file: %s", event_log_path)
 
   results = []
   for test_shortname in ordered_tests:
-    results.append((test_shortname, test_states.get(test_shortname, "waiting")))
-  return results
+    results.append(
+        (test_shortname, test_states.get(test_shortname, RtsTestStatus.PENDING))
+    )
+  return EventLogState(
+      test_statuses=results,
+      has_resolved_targets=has_resolved_targets,
+      is_completed=is_completed,
+      exit_code=exit_code,
+  )
 
 
 def get_connected_devices() -> list[str]:
@@ -433,6 +468,7 @@ def _prepare_test_config(
     first_run: bool,
     output_config_path: str,
     discovery_output_path: str | None = None,
+    event_log_path: str | None = None,
 ) -> None:
   """Reads a source config, modifies the tests and first_run params, and writes to output_config_path."""
   with open(source_config_path, "r") as f:
@@ -445,6 +481,10 @@ def _prepare_test_config(
     test_params["discovery_output_path"] = discovery_output_path
   else:
     test_params.pop("discovery_output_path", None)
+  if event_log_path:
+    test_params["event_log_path"] = event_log_path
+  else:
+    test_params.pop("event_log_path", None)
   testbed["TestParams"] = test_params
   with open(output_config_path, "w") as f_out:
     yaml.dump(config_content, stream=f_out, default_flow_style=False)
@@ -455,7 +495,6 @@ def _run_single_config(
     tb_name: str,
     run_name: str,
     log_dir: str,
-    event_log_path: str,
     remaining_args: list[str],
 ) -> int:
   """Executes a single test run using the specified config and logs stdout/stderr."""
@@ -464,7 +503,6 @@ def _run_single_config(
   cmd = build_mobly_command(config_path, remaining_args)
   sub_env = _get_subprocess_env()
   sub_env["MOBLY_LOGPATH"] = tb_log_dir
-  sub_env["ARTS_EVENT_LOG"] = event_log_path
 
   try:
     with open(stdout_log_path, "w") as f:
@@ -500,13 +538,13 @@ def _discover_tests_for_testbed(
           first_run=True,
           output_config_path=single_config_path,
           discovery_output_path=discovery_output_path,
+          event_log_path=None,
       )
       code = _run_single_config(
           config_path=single_config_path,
           tb_name=tb_name,
           run_name="discovery",
           log_dir=log_dir,
-          event_log_path=os.devnull,
           remaining_args=remaining_args,
       )
       if code != 0:
@@ -586,6 +624,7 @@ def run_testbed_sequence(
 ) -> TestbedSequenceResult:
   """Executes a list of tests sequentially in separate subprocesses for a single testbed."""
   event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+  event_logger = EventLogger(event_log_path)
 
   final_test_targets = _resolve_testbed_test_targets(
       tb_name=tb_name,
@@ -595,24 +634,18 @@ def run_testbed_sequence(
       log_dir=log_dir,
   )
 
-  if final_test_targets is None:
-    return TestbedSequenceResult(tb_name, -1, [])
+  if final_test_targets is None or not final_test_targets:
+    exit_code = -1 if final_test_targets is None else 0
 
-  # Write initial master resolved targets list to event log
-  # so dashboard renders properly.
-  try:
-    with open(event_log_path, "w") as f:
-      master_event = {
-          "event": "resolved_targets",
-          "timestamp": time.time(),
-          "targets": final_test_targets,
-      }
-      f.write(json.dumps(master_event) + "\n")
-  except Exception as e:
-    logging.warning("Failed to initialize event log for %s: %s", tb_name, e)
+    if final_test_targets is not None:
+      event_logger.emit(ResolvedTargetsEvent(targets=[]))
 
-  if not final_test_targets:
-    return TestbedSequenceResult(tb_name, 0, [])
+    event_logger.emit(
+        SequenceCompletedEvent(exit_code=exit_code, executed_tests=[])
+    )
+    return TestbedSequenceResult(tb_name, exit_code, [])
+
+  event_logger.emit(ResolvedTargetsEvent(targets=final_test_targets))
 
   # Run configured tests 1-by-1 sequentially (process isolation)
   overall_code = 0
@@ -628,13 +661,13 @@ def run_testbed_sequence(
             target_tests=[test],
             first_run=(index == 0),
             output_config_path=single_config_path,
+            event_log_path=event_log_path,
         )
         code = _run_single_config(
             config_path=single_config_path,
             tb_name=tb_name,
             run_name=short_name,
             log_dir=log_dir,
-            event_log_path=event_log_path,
             remaining_args=remaining_args,
         )
         if code != 0:
@@ -643,6 +676,11 @@ def run_testbed_sequence(
       logging.error("Failed executing test %s on %s: %s", test, tb_name, e)
       overall_code = -1
 
+  event_logger.emit(
+      SequenceCompletedEvent(
+          exit_code=overall_code, executed_tests=final_test_targets
+      )
+  )
   return TestbedSequenceResult(tb_name, overall_code, final_test_targets)
 
 
@@ -758,11 +796,19 @@ def execute_parallel_pool(
       for _, tb_name in futures_mapping.items():
         status_lines.append(f"{tb_name}:")
         event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
-        test_statuses = parse_json_event_progress(event_log_path)
-        if not test_statuses:
+        log_state = parse_json_event_progress(event_log_path)
+        if (
+            log_state.is_completed
+            and log_state.exit_code != 0
+            and not log_state.test_statuses
+        ):
+          status_lines.append(" - Failed during initialization")
+        elif log_state.is_completed and not log_state.test_statuses:
+          status_lines.append(" - No tests matched capabilities")
+        elif not log_state.has_resolved_targets:
           status_lines.append(" - Initializing...")
         else:
-          for tname, tstatus in test_statuses:
+          for tname, tstatus in log_state.test_statuses:
             status_lines.append(f" - {tname}: {tstatus}")
 
       # Decide whether to print block
@@ -855,29 +901,21 @@ def _print_execution_summary(
   logging.info("Artifacts and Log Locations for each Testbed:")
   for tb_name, _ in temp_configs:
     logging.info("Testbed: %s", tb_name)
+    event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+    logging.info("  - Event Log File: %s", event_log_path)
     tests = resolved_mapping.get(tb_name, [])
     statuses = {}
-    event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+
     if os.path.exists(event_log_path):
-      try:
-        with open(event_log_path, "r") as f:
-          for line in f:
-            try:
-              data = json.loads(line.strip())
-              if data.get("event") == "test_status_change":
-                tname = _get_test_shortname(data.get("test"))
-                statuses[tname] = data.get("status")
-            except json.JSONDecodeError:
-              continue
-      except OSError:
-        pass
+      log_state = parse_json_event_progress(event_log_path)
+      statuses = dict(log_state.test_statuses)
 
     if not tests:
       continue
 
     for test in tests:
       short_name = _get_test_shortname(test)
-      if statuses.get(short_name) == "skip":
+      if statuses.get(short_name) == RtsTestStatus.SKIP:
         logging.info("  - [%s] (skipped)", short_name)
       else:
         test_log_dir = os.path.join(log_dir, tb_name, short_name)

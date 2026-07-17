@@ -66,6 +66,7 @@ public class PrivilegedMediaRoutingDeviceTest {
     private MediaRouter2 mSystemProxyRouter;
     private PrivilegedMediaRoutingTestsUtils.ScanState mAppProxyScanState;
     private PrivilegedMediaRoutingTestsUtils.ScanState mSystemProxyScanState;
+    private MediaRouter2.TransferCallback mSystemProxyRouterTransferCallback;
 
     @Before
     public void setUp() {
@@ -78,11 +79,20 @@ public class PrivilegedMediaRoutingDeviceTest {
 
     @After
     public void tearDown() {
+        if (mSystemProxyRouter != null) {
+            for (RoutingController controller : mSystemProxyRouter.getControllers()) {
+                controller.release();
+            }
+            if (mSystemProxyRouterTransferCallback != null) {
+                mSystemProxyRouter.unregisterTransferCallback(mSystemProxyRouterTransferCallback);
+            }
+        }
         PrivilegedMediaRoutingTestsUtils.cleanup(mAppProxyScanState, mAppProxyRouter);
         PrivilegedMediaRoutingTestsUtils.cleanup(mSystemProxyScanState, mSystemProxyRouter);
         mSystemProxyRouter = null;
         mAppProxyScanState = null;
         mSystemProxyScanState = null;
+        mSystemProxyRouterTransferCallback = null;
         PollingCheck.waitFor(
                 PrivilegedMediaRoutingTestsUtils.TIMEOUT_MS,
                 () -> PrivilegedRouteProviderService.getInstance() == null);
@@ -488,6 +498,80 @@ public class PrivilegedMediaRoutingDeviceTest {
 
         assertThat(discoveredRoutes).hasSize(2);
         assertThat(appProjectionRoutes).isEmpty();
+    }
+
+    @Test
+    public void createRoutingSession_withDisplayExtensionRoute_createsSeparateSession()
+            throws Exception {
+        mSystemProxyRouter = MediaRouter2.getInstance(mContext, MediaRouter2.PACKAGE_NAME_SYSTEM);
+        mSystemProxyScanState =
+                PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
+                        mContext,
+                        mSystemProxyRouter,
+                        /* registerDiscoveryPreference= */ false,
+                        Set.of(ROUTING_TYPE_DISPLAY_EXTENSION));
+        mSystemProxyScanState.service.notifyRoutes(List.of(DISPLAY_EXTENSION_ROUTE));
+        var discoveredRoutes =
+                PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
+                        mSystemProxyRouter,
+                        Set.of(ROUTE_NAME_DISPLAY_EXTENSION),
+                        /* throwIfNotFound= */ true);
+        MediaRoute2Info route = discoveredRoutes.iterator().next();
+        CountDownLatch latch = new CountDownLatch(1);
+        CountDownLatch releaseLatch = new CountDownLatch(1);
+        mSystemProxyRouterTransferCallback =
+                new MediaRouter2.TransferCallback() {
+                    @Override
+                    public void onTransfer(
+                            @NonNull RoutingController oldController,
+                            @NonNull RoutingController newController) {
+                        if (newController.getSelectedRoutes().stream()
+                                .anyMatch(r -> r.getId().equals(route.getId()))) {
+                            latch.countDown();
+                        }
+                    }
+
+                    @Override
+                    public void onStop(@NonNull RoutingController controller) {
+                        releaseLatch.countDown();
+                    }
+                };
+        mSystemProxyRouter.registerTransferCallback(
+                Runnable::run, mSystemProxyRouterTransferCallback);
+
+        mSystemProxyRouter.transferTo(route);
+
+        boolean success =
+                latch.await(PrivilegedMediaRoutingTestsUtils.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertThat(success).isTrue();
+        RoutingController systemController = mSystemProxyRouter.getSystemController();
+        List<RoutingController> controllers = mSystemProxyRouter.getControllers();
+        assertThat(
+                        systemController.getSelectedRoutes().stream()
+                                .anyMatch(r -> r.getId().equals(route.getId())))
+                .isFalse();
+        RoutingController displayExtensionController = getControllerWithRoute(controllers, route);
+        assertThat(displayExtensionController).isNotNull();
+        assertThat(displayExtensionController.isReleased()).isFalse();
+        assertThat(displayExtensionController.getSelectableRoutes()).isEmpty();
+        assertThat(displayExtensionController.getTransferableRoutes()).isEmpty();
+        assertThat(controllers.size()).isAtLeast(2);
+        displayExtensionController.release();
+        boolean releaseSuccess =
+                releaseLatch.await(
+                        PrivilegedMediaRoutingTestsUtils.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertThat(releaseSuccess).isTrue();
+    }
+
+    private RoutingController getControllerWithRoute(
+            List<RoutingController> controllers, MediaRoute2Info route) {
+        return controllers.stream()
+                .filter(
+                        c ->
+                                c.getSelectedRoutes().stream()
+                                        .anyMatch(r -> r.getId().equals(route.getId())))
+                .findFirst()
+                .orElse(null);
     }
 
     private boolean isPrivilegedRoute(MediaRoute2Info route) {
