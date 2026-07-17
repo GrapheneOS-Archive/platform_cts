@@ -119,7 +119,6 @@ public class Roles {
      */
     @Experimental
     public boolean hasBrowserRoleHolderAsUser(UserReference user) {
-        return getRoleHoldersAsUser(user, ROLE_BROWSER).isEmpty();
-
+        return !getRoleHoldersAsUser(user, ROLE_BROWSER).isEmpty();
     }
 }
