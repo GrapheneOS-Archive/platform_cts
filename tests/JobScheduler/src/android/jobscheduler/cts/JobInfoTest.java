@@ -28,19 +28,27 @@ import static org.junit.Assert.assertThrows;
 
 import android.app.compat.CompatChanges;
 import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
 import android.content.ClipData;
 import android.content.Intent;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Parcel;
 import android.os.PersistableBundle;
+import android.permission.flags.Flags;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.ContactsContract;
 import android.provider.MediaStore;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.junit.After;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -50,6 +58,9 @@ import java.util.Set;
 /** Tests related to creating and reading JobInfo objects. */
 @RunWith(AndroidJUnit4.class)
 public class JobInfoTest extends BaseJobSchedulerTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private static final String TAG = JobInfoTest.class.getSimpleName();
     private static final int JOB_ID = JobInfoTest.class.hashCode();
 
@@ -169,7 +180,7 @@ public class JobInfoTest extends BaseJobSchedulerTest {
     @Test
     public void testDebugTags() {
         // Confirm defaults
-        JobInfo ji = new JobInfo.Builder(JOB_ID, kJobServiceComponent).build();
+        JobInfo ji = defaultJobInfo();
 
         assertThat(ji.getDebugTags()).hasSize(0);
         // Confirm JobScheduler accepts the JobInfo object.
@@ -570,8 +581,7 @@ public class JobInfoTest extends BaseJobSchedulerTest {
     @Test
     public void testPersisted() {
         // Assert the default value is false
-        JobInfo ji = new JobInfo.Builder(JOB_ID, kJobServiceComponent)
-                .build();
+        JobInfo ji = defaultJobInfo();
 
         assertThat(ji.isPersisted()).isFalse();
         // Confirm JobScheduler accepts the JobInfo object.
@@ -595,8 +605,7 @@ public class JobInfoTest extends BaseJobSchedulerTest {
     @Test
     public void testPrefetch() {
         // Assert the default value is false
-        JobInfo ji = new JobInfo.Builder(JOB_ID, kJobServiceComponent)
-                .build();
+        JobInfo ji = defaultJobInfo();
 
         assertThat(ji.isPrefetch()).isFalse();
         // Confirm JobScheduler accepts the JobInfo object.
@@ -635,8 +644,7 @@ public class JobInfoTest extends BaseJobSchedulerTest {
     @Test
     public void testPriority() {
         // Assert the default value is DEFAULT
-        JobInfo ji = new JobInfo.Builder(JOB_ID, kJobServiceComponent)
-                .build();
+        JobInfo ji = defaultJobInfo();
         assertThat(ji.getPriority()).isEqualTo(JobInfo.PRIORITY_DEFAULT);
         // Confirm JobScheduler accepts the JobInfo object.
         mJobScheduler.schedule(ji);
@@ -717,8 +725,7 @@ public class JobInfoTest extends BaseJobSchedulerTest {
     @Test
     public void testRequiredNetworkType() {
         // Assert the default value is NONE
-        JobInfo ji = new JobInfo.Builder(JOB_ID, kJobServiceComponent)
-                .build();
+        JobInfo ji = defaultJobInfo();
 
         assertThat(ji.getNetworkType()).isEqualTo(JobInfo.NETWORK_TYPE_NONE);
         assertThat(ji.getRequiredNetwork()).isNull();
@@ -847,7 +854,7 @@ public class JobInfoTest extends BaseJobSchedulerTest {
     @Test
     public void testTraceTag() {
         // Confirm defaults
-        JobInfo ji = new JobInfo.Builder(JOB_ID, kJobServiceComponent).build();
+        JobInfo ji = defaultJobInfo();
 
         assertThat(ji.getTraceTag()).isNull();
         // Confirm JobScheduler accepts the JobInfo object.
@@ -1069,8 +1076,263 @@ public class JobInfoTest extends BaseJobSchedulerTest {
                         .addTriggerContentUri(tcu));
     }
 
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategory_default() {
+        final JobInfo defaultJi = defaultJobInfo();
+        assertThat(defaultJi.getCategory()).isEqualTo(JobInfo.CATEGORY_NONE);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategory_setAndGet() {
+        final JobInfo ji =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .build();
+        assertThat(ji.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
+        assertThat(mJobScheduler.schedule(ji)).isEqualTo(JobScheduler.RESULT_SUCCESS);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategory_multipleCalls() {
+        // Verify setting APP_UPDATES then NONE
+        final JobInfo ji1 =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .setCategory(JobInfo.CATEGORY_NONE)
+                        .build();
+        assertThat(ji1.getCategory()).isEqualTo(JobInfo.CATEGORY_NONE);
+        assertThat(mJobScheduler.schedule(ji1)).isEqualTo(JobScheduler.RESULT_SUCCESS);
+
+        // Verify setting NONE then APP_UPDATES
+        final JobInfo ji2 =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_NONE)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .build();
+        assertThat(ji2.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
+        assertThat(mJobScheduler.schedule(ji2)).isEqualTo(JobScheduler.RESULT_SUCCESS);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategory_invalid() {
+        final JobInfo.Builder builder = new JobInfo.Builder(JOB_ID, kJobServiceComponent);
+        assertThrows(IllegalArgumentException.class, () -> builder.setCategory(-1));
+        assertThrows(IllegalArgumentException.class, () -> builder.setCategory(Integer.MAX_VALUE));
+    }
+
+    @RequiresFlagsDisabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategoryAppUpdates_flagDisabled() {
+        // Verify default category is NONE
+        final JobInfo defaultJi = defaultJobInfo();
+        assertThat(defaultJi.getCategory()).isEqualTo(JobInfo.CATEGORY_NONE);
+
+        // Verify setting category doesn't throw, and returns the set value.
+        final JobInfo ji =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .build();
+        assertThat(ji.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
+
+        // Verify that disallowed constraints are NOT enforced when flag is disabled.
+        final JobInfo jiPersisted =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .setPersisted(true)
+                        .build();
+        assertThat(jiPersisted.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
+        assertThat(jiPersisted.isPersisted()).isTrue();
+
+        final JobInfo jiPrefetch =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .setPrefetch(true)
+                        .build();
+        assertThat(jiPrefetch.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
+        assertThat(jiPrefetch.isPrefetch()).isTrue();
+
+        final JobInfo jiUserInitiated =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .setUserInitiated(true)
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .build();
+        assertThat(jiUserInitiated.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
+        assertThat(jiUserInitiated.isUserInitiated()).isTrue();
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategory_withTriggerContentUri() {
+        final JobInfo.TriggerContentUri tcu =
+                new JobInfo.TriggerContentUri(
+                        Uri.parse("content://" + MediaStore.AUTHORITY + "/"),
+                        JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS);
+        final JobInfo ji =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .addTriggerContentUri(tcu)
+                        .build();
+        assertThat(ji.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
+        assertThat(ji.getTriggerContentUris()).hasLength(1);
+        assertThat(ji.getTriggerContentUris()[0]).isEqualTo(tcu);
+        assertThat(mJobScheduler.schedule(ji)).isEqualTo(JobScheduler.RESULT_SUCCESS);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategory_periodic() {
+        // Verify periodic app update job can be built and scheduled.
+        final JobInfo ji =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .setPeriodic(JobInfo.getMinPeriodMillis())
+                        .build();
+        assertThat(ji.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
+        assertThat(ji.isPeriodic()).isTrue();
+        assertThat(mJobScheduler.schedule(ji)).isEqualTo(JobScheduler.RESULT_SUCCESS);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategory_expedited() {
+        // Verify expedited app update job can be built and scheduled.
+        final JobInfo ji =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .setExpedited(true)
+                        .build();
+        assertThat(ji.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
+        assertThat(ji.isExpedited()).isTrue();
+        assertThat(mJobScheduler.schedule(ji)).isEqualTo(JobScheduler.RESULT_SUCCESS);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategory_equals() {
+        final JobInfo ji =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .build();
+        final JobInfo sameJi =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .build();
+        final JobInfo defaultJi = defaultJobInfo();
+
+        assertThat(ji).isEqualTo(sameJi);
+        assertThat(ji).isNotEqualTo(defaultJi);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategory_copyConstructor() {
+        final JobInfo ji =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .build();
+
+        final JobInfo copiedJi = new JobInfo.Builder(ji).build();
+        assertThat(copiedJi.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategoryNone_parceling() {
+        final JobInfo defaultJi = defaultJobInfo();
+
+        final Parcel parcel = Parcel.obtain();
+        try {
+            defaultJi.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            final JobInfo unparceled = JobInfo.CREATOR.createFromParcel(parcel);
+            assertThat(unparceled.getCategory()).isEqualTo(JobInfo.CATEGORY_NONE);
+            assertThat(unparceled).isEqualTo(defaultJi);
+        } finally {
+            parcel.recycle();
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategoryAppUpdates_parceling() {
+        final JobInfo ji =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .build();
+
+        final Parcel parcel = Parcel.obtain();
+        try {
+            ji.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            final JobInfo unparceled = JobInfo.CREATOR.createFromParcel(parcel);
+            assertThat(unparceled.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
+            assertThat(unparceled).isEqualTo(ji);
+        } finally {
+            parcel.recycle();
+        }
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategoryAppUpdates_disallowedConstraints_userInitiated() {
+        final String failureMessage =
+                "Successfully built a CATEGORY_APP_UPDATES JobInfo object with disallowed"
+                        + " constraints";
+        assertBuildFailsWithMessage(
+                failureMessage,
+                "An app update job cannot be user-initiated",
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .setUserInitiated(true)
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY));
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategoryAppUpdates_disallowedConstraints_persisted() {
+        final String failureMessage =
+                "Successfully built a CATEGORY_APP_UPDATES JobInfo object with disallowed"
+                        + " constraints";
+        assertBuildFailsWithMessage(
+                failureMessage,
+                "An app update job cannot be persisted",
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .setPersisted(true));
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategoryAppUpdates_disallowedConstraints_prefetch() {
+        final String failureMessage =
+                "Successfully built a CATEGORY_APP_UPDATES JobInfo object with disallowed"
+                        + " constraints";
+        assertBuildFailsWithMessage(
+                failureMessage,
+                "An app update job cannot also be a prefetch job",
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .setPrefetch(true));
+    }
+
+    private JobInfo defaultJobInfo() {
+        return new JobInfo.Builder(JOB_ID, kJobServiceComponent).build();
+    }
+
     private void assertBuildFails(String message, JobInfo.Builder builder) {
         assertThrows(message, IllegalArgumentException.class, builder::build);
+    }
+
+    private void assertBuildFailsWithMessage(String message, String expectedMessageSubstring,
+            JobInfo.Builder builder) {
+        final IllegalArgumentException e =
+                assertThrows(message, IllegalArgumentException.class, builder::build);
+        assertThat(e.getMessage()).contains(expectedMessageSubstring);
     }
 
     private int getBias(JobInfo job) throws Exception {
