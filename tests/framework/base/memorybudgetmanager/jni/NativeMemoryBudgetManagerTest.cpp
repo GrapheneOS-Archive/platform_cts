@@ -367,6 +367,29 @@ public:
         }
     }
 
+    void ignoreUid(void) {
+        snprintf(cmd, sizeof(cmd), "am memory-limiter ignore %d", uid);
+        runShellCommand(cmd);
+    }
+
+    void unignoreUid(void) {
+        snprintf(cmd, sizeof(cmd), "am memory-limiter ignore none");
+        runShellCommand(cmd);
+    }
+
+    void forcePackageCeilingToMax(void) {
+        snprintf(cmd, sizeof(cmd), "am memory-limiter write-cgroup-file MemHigh %d 0 max", uid);
+        runShellCommand(cmd);
+        waitUntilBudgetReached(-1, true);
+    }
+
+    void forceProcessCeilingToMax(void) {
+        snprintf(cmd, sizeof(cmd), "am memory-limiter write-cgroup-file MemHigh %d %d max", uid,
+                 pid);
+        runShellCommand(cmd);
+        waitUntilBudgetReached(-1, false);
+    }
+
     void clearMemoryBudget(void) {
         if (resetPackage) {
             snprintf(cmd, sizeof(cmd), "am memory-limiter manual -u %d none", uid);
@@ -394,7 +417,11 @@ public:
         waitUntilBudgetReached(limitBytes, true);
     }
 
-    ~SetMemoryBudgetWrapper() { clearMemoryBudget(); }
+    ~SetMemoryBudgetWrapper() {
+        clearMemoryBudget();
+        // This is safe to always run so we don't flag it.
+        unignoreUid();
+    }
 };
 
 /**
@@ -745,7 +772,8 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledPackageBudget) {
     uint64_t bytes;
 
     SetMemoryBudgetWrapper memoryBudgetWrapper(RESET_PACKAGE);
-    memoryBudgetWrapper.clearMemoryBudget();
+    memoryBudgetWrapper.ignoreUid();
+    memoryBudgetWrapper.forcePackageCeilingToMax();
 
     AMemoryBudgetResult result = AMemoryBudgetManager_getPackageBudgetBytes(&bytes);
     EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED);
@@ -763,7 +791,8 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledProcessBudget) {
     uint64_t bytes;
 
     SetMemoryBudgetWrapper memoryBudgetWrapper(RESET_PROCESS);
-    memoryBudgetWrapper.clearMemoryBudget();
+    memoryBudgetWrapper.ignoreUid();
+    memoryBudgetWrapper.forceProcessCeilingToMax();
 
     AMemoryBudgetResult result = AMemoryBudgetManager_getProcessBudgetBytes(&bytes);
     EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED);
