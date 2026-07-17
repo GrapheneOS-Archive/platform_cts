@@ -201,7 +201,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
             val message = parseOutcomeReceiver.awaitOutcome()
             assertThat(message).isNotNull()
-            assertThat(message.deviceId).isEqualTo(deviceId)
+            assertThat(message.sourceDeviceId).isEqualTo(deviceId)
             assertThat(message.callingPackage.packageName).isEqualTo(requestingPackageName)
             assertThat(message.wasCallingPackageInForeground).isTrue()
             assertThat(message.timestamp.toEpochMilli()).isEqualTo(now.toEpochMilli())
@@ -540,7 +540,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
             val parsedMessage = parseOutcomeReceiver.awaitOutcome()
             assertThat(parsedMessage).isNotNull()
-            assertThat(parsedMessage.deviceId).isEqualTo(deviceId)
+            assertThat(parsedMessage.sourceDeviceId).isEqualTo(deviceId)
             assertThat(parsedMessage.timestamp.toEpochMilli())
                 .isEqualTo(now.toEpochMilli())
             assertThat(parsedMessage.callingPackage.packageName)
@@ -801,7 +801,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
             val parsedMessage = parseOutcomeReceiver.awaitOutcome()
             assertThat(parsedMessage).isNotNull()
-            assertThat(parsedMessage.deviceId).isEqualTo(deviceId)
+            assertThat(parsedMessage.sourceDeviceId).isEqualTo(deviceId)
             assertThat(parsedMessage.timestamp.toEpochMilli())
                 .isEqualTo(now.toEpochMilli())
             assertThat(parsedMessage.callingPackage.packageName)
@@ -936,7 +936,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
                 val parsedMessage = parseOutcomeReceiver.awaitOutcome()
                 assertThat(parsedMessage).isNotNull()
-                assertThat(parsedMessage.deviceId).isEqualTo(deviceId)
+                assertThat(parsedMessage.sourceDeviceId).isEqualTo(deviceId)
                 assertThat(parsedMessage.timestamp.toEpochMilli())
                     .isEqualTo(now.toEpochMilli())
                 assertThat(parsedMessage.callingPackage.packageName)
@@ -1016,7 +1016,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
                 val parsedMessage = parseOutcomeReceiver.awaitOutcome()
                 assertThat(parsedMessage).isNotNull()
-                assertThat(parsedMessage.deviceId).isEqualTo(deviceId)
+                assertThat(parsedMessage.sourceDeviceId).isEqualTo(deviceId)
                 assertThat(parsedMessage.timestamp.toEpochMilli())
                     .isEqualTo(now.toEpochMilli())
                 assertThat(parsedMessage.callingPackage.packageName)
