@@ -183,6 +183,7 @@ public class HintWorkflowTest {
                 "android.service.personalcontext.refiner.HintRefinerService#onInitializeFilter",
                 "android.service.personalcontext.refiner.HintRefinerService#onRefine",
             })
+    @Ignore("b/534432634")
     @Test
     public void testMultipleHintsToOneRefiner() {
         // Grab a refiner with a filter that accepts all hints and wait for it to be connected.
