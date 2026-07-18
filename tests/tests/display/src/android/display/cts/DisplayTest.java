@@ -1073,16 +1073,23 @@ public class DisplayTest extends TestBase {
             public void onDisplayRemoved(int displayId) {}
         }, handler);
 
-        // Show the presentation.
-        final CountDownLatch presentationSignal = new CountDownLatch(1);
-        handler.post(() -> {
-            mPresentation = new TestPresentation(
-                    InstrumentationRegistry.getInstrumentation().getContext(),
-                    display, newMode.getModeId());
-            mPresentation.show();
-            presentationSignal.countDown();
-        });
-        assertTrue(presentationSignal.await(5, TimeUnit.SECONDS));
+        // Launch an activity to front so we have the global focus to add presentation to the
+        // secondary display. It's OK to dismiss the activity after the presentation is added.
+        try (ActivityScenario scenario = ActivityScenario.launch(SimpleActivity.class)) {
+            // Show the presentation.
+            final CountDownLatch presentationSignal = new CountDownLatch(1);
+            handler.post(
+                    () -> {
+                        mPresentation =
+                                new TestPresentation(
+                                        InstrumentationRegistry.getInstrumentation().getContext(),
+                                        display,
+                                        newMode.getModeId());
+                        mPresentation.show();
+                        presentationSignal.countDown();
+                    });
+            assertTrue(presentationSignal.await(5, TimeUnit.SECONDS));
+        }
 
         // Wait until the display change is effective.
         assertTrue(changeSignal.await(5, TimeUnit.SECONDS));
