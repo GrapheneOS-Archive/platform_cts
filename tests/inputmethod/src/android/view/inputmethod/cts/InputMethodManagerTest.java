@@ -90,7 +90,6 @@ import com.android.compatibility.common.util.PollingCheck;
 import com.android.cts.mockime.ImeSettings;
 import com.android.cts.mockime.MockImeSession;
 
-import java.time.temporal.ChronoUnit;
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -107,6 +106,7 @@ import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -481,7 +481,7 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
                 "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverride",
             })
     @RequiresFlagsEnabled(Flags.FLAG_CONFIGURABLE_IME_ANIMATION_DURATION)
-    public void testValidImeAnimationDurationOverrides() throws InterruptedException {
+    public void testValidImeAnimationDurationOverrides() {
         assumeFalse(
                 "Automotive multi-window runs activities in multi-window mode, while this test"
                     + " tests a fullscreen behavior.",
@@ -495,10 +495,10 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
                     long defaultShowDuration = defaultDurations.first;
                     long defaultHideDuration = defaultDurations.second;
 
-                    mImManager.setImeShowAnimationDurationOverride(
-                            editor, ChronoUnit.FOREVER.getDuration());
-                    mImManager.setImeHideAnimationDurationOverride(
-                            editor, ChronoUnit.FOREVER.getDuration());
+                    // Get the maximum animation durations, clamped to 1 second for the benefit of
+                    // test execution time.
+                    mImManager.setImeShowAnimationDurationOverride(editor, Duration.ofSeconds(1));
+                    mImManager.setImeHideAnimationDurationOverride(editor, Duration.ofSeconds(1));
                     var maxDurations = getAnimationDurationsMillis(editor, ime());
                     mImManager.setImeShowAnimationDurationOverride(editor, null);
                     mImManager.setImeHideAnimationDurationOverride(editor, null);
@@ -510,13 +510,13 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
                     // default durations. If a maximum duration is no longer than a few
                     // milliseconds, the last two conditions may not be upheld, but it is not
                     // generally possible to uphold them in such a case.
-                    long customShowDuration = maxShowDuration * 1 / 5;
+                    long customShowDuration = maxShowDuration * 1 / 10;
                     if (customShowDuration == defaultShowDuration) {
-                        customShowDuration = maxShowDuration * 2 / 5;
+                        customShowDuration = maxShowDuration * 3 / 10;
                     }
-                    long customHideDuration = maxHideDuration * 3 / 5;
+                    long customHideDuration = maxHideDuration * 2 / 10;
                     if (customHideDuration == defaultHideDuration) {
-                        customHideDuration = maxHideDuration * 4 / 5;
+                        customHideDuration = maxHideDuration * 4 / 10;
                     }
 
                     mImManager.setImeShowAnimationDurationOverride(
@@ -657,7 +657,7 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
 
     private void assertAnimationDurations(
             @NonNull View view, int types, long showDurationMillis, long hideDurationMillis)
-            throws InterruptedException {
+            throws InterruptedException, TimeoutException {
         var durations = getAnimationDurationsMillis(view, types);
         assertEquals(
                 "Show animation duration should match",
@@ -670,13 +670,13 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
     }
 
     private Pair<Long, Long> getAnimationDurationsMillis(@NonNull View view, int types)
-            throws InterruptedException {
+            throws InterruptedException, TimeoutException {
         var durationQueue = new ArrayBlockingQueue<Long>(1);
         var callback =
                 new WindowInsetsAnimation.Callback(
                         WindowInsetsAnimation.Callback.DISPATCH_MODE_STOP) {
                     @Override
-                    public void onPrepare(@NonNull WindowInsetsAnimation animation) {
+                    public void onEnd(@NonNull WindowInsetsAnimation animation) {
                         if (animation.getTypeMask() == types) {
                             durationQueue.add(animation.getDurationMillis());
                         }
@@ -696,23 +696,21 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
         boolean initiallyShown =
                 TestUtils.getOnMainSync(() -> view.getRootWindowInsets().isVisible(types));
         if (initiallyShown) {
-            TestUtils.runOnMainSync(
-                    () -> {
-                        // Hide if initially shown
-                        if (view.getRootWindowInsets().isVisible(types)) {
-                            view.getWindowInsetsController().hide(types);
-                        }
-                    });
-            var ignoredDuration = durationQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+            TestUtils.runOnMainSync(() -> view.getWindowInsetsController().hide(types));
+
+            // Intentionally ignore value
+            durationQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         }
 
+        TestUtils.waitOnMainUntil(() -> !view.getRootWindowInsets().isVisible(types), TIMEOUT);
         TestUtils.runOnMainSync(() -> view.getWindowInsetsController().show(types));
         var showDuration = durationQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-        assertNotNull(showDuration);
+        assertNotNull("Failed to get duration of show animation", showDuration);
 
+        TestUtils.waitOnMainUntil(() -> view.getRootWindowInsets().isVisible(types), TIMEOUT);
         TestUtils.runOnMainSync(() -> view.getWindowInsetsController().hide(types));
         var hideDuration = durationQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-        assertNotNull(hideDuration);
+        assertNotNull("Failed to get duration of hide animation", hideDuration);
 
         TestUtils.runOnMainSync(() -> view.setWindowInsetsAnimationCallback(null));
 
