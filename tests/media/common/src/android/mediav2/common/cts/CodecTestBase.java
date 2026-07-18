@@ -31,6 +31,7 @@ import static org.junit.Assert.fail;
 import android.app.ActivityManager;
 import android.app.WallpaperManager;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -1073,8 +1074,25 @@ public abstract class CodecTestBase {
         }
     }
 
+    // Device form factors where changing or clearing the wallpaper unbinds the active wallpaper
+    // service and triggers UI transitions that bring the Home activity to the foreground,
+    // destroying the test activity's rendering surface.
+    private static final String[] EXCLUDED_DEVICE_FAMILIES = {
+        PackageManager.FEATURE_WATCH,
+    };
+
+    private static boolean isExcludedDeviceFamily() {
+        PackageManager pm = getContext().getPackageManager();
+        for (String feature : EXCLUDED_DEVICE_FAMILIES) {
+            if (pm.hasSystemFeature(feature)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void setWallpaperToSolidColor() {
-        if (WM != null && WM.isWallpaperSupported()) {
+        if (WM != null && WM.isWallpaperSupported() && !isExcludedDeviceFamily()) {
             int width = WM.getDesiredMinimumWidth();
             assertTrue("wallpaper support must be non-zero width", width > 0);
             int height = WM.getDesiredMinimumHeight();
@@ -1092,7 +1110,7 @@ public abstract class CodecTestBase {
     }
 
     public static void setWallpaperToSystemDefault() {
-        if (WM != null && WM.isWallpaperSupported()) {
+        if (WM != null && WM.isWallpaperSupported() && !isExcludedDeviceFamily()) {
             try {
                 WM.clear(WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK);
                 SystemClock.sleep(WALLPAPER_SETTLE_TIME_MS);
