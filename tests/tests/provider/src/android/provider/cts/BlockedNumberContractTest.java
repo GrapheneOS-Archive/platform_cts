@@ -33,6 +33,7 @@ import android.provider.BlockedNumberContract;
 import android.provider.BlockedNumberContract.BlockedNumbers;
 import android.provider.BlockedNumberContract.SystemContract;
 import android.provider.BlockedNumbersManager;
+import android.provider.Flags;
 import android.telecom.TelecomManager;
 import android.telephony.CarrierConfigManager;
 import android.telephony.TelephonyManager;
@@ -878,5 +879,86 @@ public class BlockedNumberContractTest extends TestCaseThatRunsIfTelephonyIsEnab
     public void testEnhancedBlockSetting_ShowEmergencyCallNotification() throws Exception {
         verifyEnhancedBlockSetting(
                 SystemContract.ENHANCED_SETTING_KEY_SHOW_EMERGENCY_CALL_NOTIFICATION);
+    }
+
+    public void testPrefixBlocking() throws Exception {
+        if (!mIsSystemUser) {
+            Log.i(TAG, "skipping BlockedNumberContractTest");
+            return;
+        }
+        if (!Flags.prefixPhoneNumberBlocking()) {
+            Log.i(TAG, "skipping testPrefixBlocking: flag disabled");
+            return;
+        }
+        setDefaultSmsApp(true);
+        assertTrue(BlockedNumberContract.canCurrentUserBlockNumbers(mContext));
+
+        // Insert prefix block: original "0303", matchType PREFIX
+        ContentValues cv = new ContentValues();
+        cv.put(BlockedNumbers.COLUMN_ORIGINAL_NUMBER, "0303");
+        cv.put(BlockedNumbers.COLUMN_MATCH_TYPE, BlockedNumbers.MATCH_TYPE_PREFIX);
+        Uri insertedUri = mContentResolver.insert(BlockedNumbers.CONTENT_URI, cv);
+        mAddedUris.add(insertedUri);
+
+        // Verify insertion
+        try (Cursor cursor =
+                mContentResolver.query(
+                        BlockedNumbers.CONTENT_URI,
+                        new String[] {
+                            BlockedNumbers.COLUMN_ORIGINAL_NUMBER, BlockedNumbers.COLUMN_MATCH_TYPE
+                        },
+                        BlockedNumbers.COLUMN_ORIGINAL_NUMBER + "= ?",
+                        new String[] {"0303"},
+                        null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("0303", cursor.getString(0));
+            assertEquals(BlockedNumbers.MATCH_TYPE_PREFIX, cursor.getInt(1));
+        }
+
+        // Verify blocking
+        assertTrue(BlockedNumberContract.isBlocked(mContext, "0303"));
+        assertTrue(BlockedNumberContract.isBlocked(mContext, "0303123456"));
+        assertFalse(BlockedNumberContract.isBlocked(mContext, "0304"));
+        assertFalse(BlockedNumberContract.isBlocked(mContext, "03"));
+    }
+
+    public void testPrefixBlocking_disabled() throws Exception {
+        if (!mIsSystemUser) {
+            Log.i(TAG, "skipping BlockedNumberContractTest");
+            return;
+        }
+        if (Flags.prefixPhoneNumberBlocking()) {
+            Log.i(TAG, "skipping testPrefixBlocking_disabled: flag enabled");
+            return;
+        }
+        setDefaultSmsApp(true);
+        assertTrue(BlockedNumberContract.canCurrentUserBlockNumbers(mContext));
+
+        // Insert prefix block: original "0303", matchType PREFIX
+        // If flag is disabled, provider should force MATCH_TYPE_EXACT
+        ContentValues cv = new ContentValues();
+        cv.put(BlockedNumbers.COLUMN_ORIGINAL_NUMBER, "0303");
+        cv.put(BlockedNumbers.COLUMN_MATCH_TYPE, BlockedNumbers.MATCH_TYPE_PREFIX);
+        Uri insertedUri = mContentResolver.insert(BlockedNumbers.CONTENT_URI, cv);
+        mAddedUris.add(insertedUri);
+
+        // Verify insertion (should be EXACT)
+        try (Cursor cursor =
+                mContentResolver.query(
+                        BlockedNumbers.CONTENT_URI,
+                        new String[] {
+                            BlockedNumbers.COLUMN_ORIGINAL_NUMBER, BlockedNumbers.COLUMN_MATCH_TYPE
+                        },
+                        BlockedNumbers.COLUMN_ORIGINAL_NUMBER + "= ?",
+                        new String[] {"0303"},
+                        null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("0303", cursor.getString(0));
+            assertEquals(BlockedNumbers.MATCH_TYPE_EXACT, cursor.getInt(1));
+        }
+
+        // Verify blocking (only exact matches)
+        assertTrue(BlockedNumberContract.isBlocked(mContext, "0303"));
+        assertFalse(BlockedNumberContract.isBlocked(mContext, "0303123456"));
     }
 }
