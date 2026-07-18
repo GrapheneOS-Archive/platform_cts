@@ -445,6 +445,9 @@ protected:
  * Test basic usage of AMemoryBudgetManager_getPackageCurrentUsageBytes
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetPackageCurrentUsageBytes) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to get package usage";
+    }
     long bytes = AMemoryBudgetManager_getPackageCurrentUsageBytes();
     EXPECT_GT(bytes, 0);
 }
@@ -453,6 +456,9 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetPackageCurrentUsageBytes) {
  * Test basic usage of AMemoryBudgetManager_getProcessCurrentUsageBytes
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetProcessCurrentUsageBytes) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to get process usage";
+    }
     int64_t bytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
     EXPECT_GT(bytes, 0);
 }
@@ -461,6 +467,9 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetProcessCurrentUsageBytes) {
  * Test that we can get the package memory.events fd and read it into a string.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetPackageMemoryPressureFdContent) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to get package memory events fd";
+    }
     int fd = AMemoryBudgetManager_getPackageMemoryEventsFd();
     ASSERT_GE(fd, 0);
     std::string content = readMemEventsAndCloseFd(fd);
@@ -471,6 +480,9 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetPackageMemoryPressureFdContent) {
  * Test that we can get the process memory.events and fd read it into a string.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetProcessMemoryPressureFdContent) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to get process memory events fd";
+    }
     int fd = AMemoryBudgetManager_getProcessMemoryEventsFd();
     ASSERT_GE(fd, 0);
     std::string content = readMemEventsAndCloseFd(fd);
@@ -508,6 +520,9 @@ static int nativeTestParseEvents(int fd) {
  * struct has values which make sense.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testParsePackageEvents) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to parse package events";
+    }
     int fd = AMemoryBudgetManager_getPackageMemoryEventsFd();
     EXPECT_EQ(nativeTestParseEvents(fd), 0);
 }
@@ -518,6 +533,9 @@ TEST_F(NativeMemoryBudgetManagerTest, testParsePackageEvents) {
  * struct has values which make sense.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testParseProcessEvents) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to parse process events";
+    }
     int fd = AMemoryBudgetManager_getProcessMemoryEventsFd();
     EXPECT_EQ(nativeTestParseEvents(fd), 0);
 }
@@ -749,6 +767,13 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledProcessBudget) {
  * Test that we can set a package budget, and retrieve it.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testSetAndGetPackageBudget) {
+    if (isIsolatedProcess()) {
+         // In isolated process, we don't have access to cgroup to get usage.
+         // Just test that setting budget fails with PERMISSION_DENIED.
+         AMemoryBudgetResult res = AMemoryBudgetManager_setPackageBudgetBytes(100 * 1024 * 1024);
+         EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_ERROR_PERMISSION_DENIED);
+         return;
+    }
 
     int64_t currentUsageBytes = AMemoryBudgetManager_getPackageCurrentUsageBytes();
     EXPECT_GT(currentUsageBytes, 0);
@@ -758,13 +783,6 @@ TEST_F(NativeMemoryBudgetManagerTest, testSetAndGetPackageBudget) {
 
     uint64_t newBudgetBytes = 100 * 1024 * 1024 + currentUsageBytes;
     AMemoryBudgetResult res = AMemoryBudgetManager_setPackageBudgetBytes(newBudgetBytes);
-    if (isIsolatedProcess()) {
-        /**
-         * Check that we get the correct return code if we're an isolated process.
-         */
-         EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_ERROR_PERMISSION_DENIED);
-         return;
-    }
     EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
     EXPECT_EQ(true, waitUntilBudgetReached(newBudgetBytes, true));
 
@@ -778,6 +796,13 @@ TEST_F(NativeMemoryBudgetManagerTest, testSetAndGetPackageBudget) {
  * Test that we can set a process budget, and retrieve it.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testSetAndGetProcessBudget) {
+    if (isIsolatedProcess()) {
+         // In isolated process, we don't have access to cgroup to get usage.
+         // Just test that setting budget fails with PERMISSION_DENIED.
+         AMemoryBudgetResult res = AMemoryBudgetManager_setProcessBudgetBytes(100 * 1024 * 1024);
+         EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_ERROR_PERMISSION_DENIED);
+         return;
+    }
 
     int64_t currentUsageBytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
     EXPECT_GT(currentUsageBytes, 0);
@@ -787,14 +812,6 @@ TEST_F(NativeMemoryBudgetManagerTest, testSetAndGetProcessBudget) {
 
     uint64_t newBudgetBytes = 100 * 1024 * 1024 + currentUsageBytes;
     AMemoryBudgetResult res = AMemoryBudgetManager_setProcessBudgetBytes(newBudgetBytes);
-    if (isIsolatedProcess()) {
-        /**
-         * Check that we get the correct return code if we're an isolated process.
-         */
-        EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_ERROR_PERMISSION_DENIED);
-        return;
-    }
-
     EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
 
     EXPECT_EQ(true, waitUntilBudgetReached(newBudgetBytes, false));
