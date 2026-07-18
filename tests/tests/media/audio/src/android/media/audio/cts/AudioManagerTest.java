@@ -4057,6 +4057,8 @@ public class AudioManagerTest {
     @Test
     @RequiresFlagsEnabled(FLAG_MULTI_DEVICE_SUPPORT_API)
     public void testShouldSonificationPlayMuteRing() throws Exception {
+        assumeFalse(mSkipRingerTests);
+
         // Adopt permissions to call the API
         getInstrumentation()
                 .getUiAutomation()
