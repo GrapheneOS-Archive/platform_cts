@@ -120,7 +120,7 @@ class CompanionDeviceManagerSnippet : Snippet {
         CompanionActivity.launchAndWait(context)
         CompanionActivity.startIntentSender(pendingIntent)
         confirmationUi.waitUntilSystemDataTransferConfirmationVisible()
-        confirmationUi.clickPositiveButton()
+        confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
         confirmationUi.waitUntilGone()
 
         CompanionActivity.waitForActivityResult()

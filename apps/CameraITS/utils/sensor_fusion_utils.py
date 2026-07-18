@@ -251,9 +251,29 @@ def arduino_loopback_cmd(port, cmd):
 def establish_serial_comm(port):
   """Establish connection with serial port."""
   logging.debug('Establishing communication with %s', port.name)
-  logging.debug('Waiting 2 seconds for Arduino boot sequence...')
+  # Speculative quick check (Optimization for Rev 3.0 bypass switch)
+  original_timeout = port.timeout
+  try:
+    logging.debug('Attempting quick handshake (checking if already booted)...')
+    port.timeout = 0.1  # Short timeout for quick check
+    port.reset_input_buffer()
+    port.reset_output_buffer()
+    cmd_read = arduino_loopback_cmd(port, ARDUINO_TEST_CMD)
+    if cmd_read == list(ARDUINO_TEST_CMD):
+      logging.debug('Arduino comm established instantly (auto-reset bypassed)!')
+      return
+  except Exception as e:
+    logging.debug('Quick handshake failed: %s. Proceeding with boot sequence.', e)
+  finally:
+    port.timeout = original_timeout
+
+  logging.info(
+      'Notice: Auto-reset bypass not detected. Upgrade to Rev 3.0 controller'
+      ' or disable auto-reset to speed up testing.'
+  )
   time.sleep(ARDUINO_BOOT_DELAY_SEC)
   port.reset_input_buffer()
+  port.reset_output_buffer()
   trys = 1
   hex_test = convert_to_hex(ARDUINO_TEST_CMD)
   logging.debug(' test tx: %s %s %s', hex_test[0], hex_test[1], hex_test[2])

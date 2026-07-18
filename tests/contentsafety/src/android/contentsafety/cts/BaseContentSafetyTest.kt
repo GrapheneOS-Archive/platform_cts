@@ -200,18 +200,20 @@ open class BaseContentSafetyTest {
         val apps = installContentRestrictionApps(testAppProvider, count)
         val packageNames = apps.map { it.packageName() }
 
-        // Ensure we are in a clean state before starting.
-        modifyPolicyAndWaitForRole(packageNames, isAddition = false)
-        assertThat(contentSafetyManager.isContentSafetyEnabled).isFalse()
-
-        try {
-            withDevicePolicyContentSafetyApps(packageNames) {
-                assertThat(contentSafetyManager.isContentSafetyEnabled).isTrue()
-                action(apps)
-            }
-        } finally {
+        callWithShellPermissionIdentity {
+            // Ensure we are in a clean state before starting.
+            modifyPolicyAndWaitForRole(packageNames, isAddition = false)
             assertThat(contentSafetyManager.isContentSafetyEnabled).isFalse()
-            runBlocking { apps.forEachParallel { it.uninstall() } }
+
+            try {
+                withDevicePolicyContentSafetyApps(packageNames) {
+                    assertThat(contentSafetyManager.isContentSafetyEnabled).isTrue()
+                    action(apps)
+                }
+            } finally {
+                assertThat(contentSafetyManager.isContentSafetyEnabled).isFalse()
+                runBlocking { apps.forEachParallel { it.uninstall() } }
+            }
         }
     }
 

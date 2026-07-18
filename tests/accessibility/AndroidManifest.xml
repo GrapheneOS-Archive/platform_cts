@@ -121,7 +121,7 @@
 
     </application>
 
-    <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
+    <instrumentation android:name="android.view.accessibility.cts.runner.CtsAccessibilityRunner"
          android:targetPackage="android.view.accessibility.cts"
          android:label="Tests for the accessibility APIs.">
     </instrumentation>

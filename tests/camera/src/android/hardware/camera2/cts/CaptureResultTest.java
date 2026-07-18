@@ -713,6 +713,20 @@ public class CaptureResultTest extends Camera2AndroidTestCase {
             waiverKeys.add(CaptureResult.CONTROL_AE_PRIORITY_MODE);
         }
 
+        // Skip CONTROL_ZOOM_METHOD if the zoomMethod flag is disabled, or if the device
+        // doesn't support any form of zoom (crop or ratio).
+        boolean isRatioZoomSupported =
+                staticInfo.areKeysAvailable(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
+                        && (staticInfo.getZoomRatioRangeChecked().getUpper() > 1.0f
+                                || staticInfo.getZoomRatioRangeChecked().getLower() < 1.0f);
+        boolean isCropZoomSupported =
+                staticInfo.areKeysAvailable(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM)
+                        && staticInfo.getAvailableMaxDigitalZoomChecked() > 1.0f;
+        boolean isZoomSupported = isRatioZoomSupported || isCropZoomSupported;
+        if (!Flags.zoomMethod() || !isZoomSupported) {
+            waiverKeys.add(CaptureResult.CONTROL_ZOOM_METHOD);
+        }
+
         /*
          * Extension keys. Tested in extension related tests.
          */

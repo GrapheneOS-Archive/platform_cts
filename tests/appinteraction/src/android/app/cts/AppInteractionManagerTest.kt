@@ -409,7 +409,7 @@ class AppInteractionManagerTest {
         }
     }
 
-    @ApiTest(apis = ["android.app.AppInteractionManager#getValidAgents"])
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAgentPackageNames"])
     @Test
     fun getAgentPackageNames_agentMustRequestPermission() {
         val agents = callWithShellPermissionIdentity { appInteractionManager.agentPackageNames }
@@ -421,11 +421,11 @@ class AppInteractionManagerTest {
             .doesNotContain(TARGET_PKG_NAME)
     }
 
-    @ApiTest(apis = ["android.app.AppInteractionManager#getValidAgents"])
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAgentPackageNames"])
     @Test
     fun getAgentPackageNames_requiresPermission() {
         assertFailsWith<SecurityException>(
-            "Expected getValidAgents to throw a security exception without permission"
+            "Expected getAgentPackageNames to throw a security exception without permission"
         ) {
             appInteractionManager.agentPackageNames
         }
@@ -476,6 +476,65 @@ class AppInteractionManagerTest {
             "Expected getTargetAccessFlags to throw a security exception without permission"
         ) {
             appInteractionManager.getTargetAccessFlags(TARGET_PKG_NAME)
+        }
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
+    @Test
+    fun getAccessInfo() {
+        setAppInteractionFlags(ACCESS_FLAG_USER_GRANTED)
+        val accessInfo = callWithShellPermissionIdentity {
+            appInteractionManager.getAccessInfo(AGENT_PKG_NAME, TARGET_PKG_NAME)
+        }
+        assertWithMessage("Expected non-null access info")
+            .that(accessInfo)
+            .isNotNull()
+        assertWithMessage("Expected interactorPackageName to be $AGENT_PKG_NAME")
+            .that(accessInfo?.interactorPackageName)
+            .isEqualTo(AGENT_PKG_NAME)
+        assertWithMessage("Expected targetPackageName to be $TARGET_PKG_NAME")
+            .that(accessInfo?.targetPackageName)
+            .isEqualTo(TARGET_PKG_NAME)
+        assertWithMessage("Expected flags to be $ACCESS_FLAG_USER_GRANTED")
+            .that(accessInfo?.accessFlags)
+            .isEqualTo(ACCESS_FLAG_USER_GRANTED)
+        assertWithMessage("Expected isAppFunctionSupported to be true")
+            .that(accessInfo?.isAppFunctionSupported)
+            .isTrue()
+        assertWithMessage("Expected isComputerControlSupported to be true")
+            .that(accessInfo?.isComputerControlSupported)
+            .isTrue()
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
+    @Test
+    fun getAccessInfo_invalidAgent() {
+        val accessInfo = callWithShellPermissionIdentity {
+            appInteractionManager.getAccessInfo(INVALID_PKG_NAME, TARGET_PKG_NAME)
+        }
+        assertWithMessage("expected null access info for invalid agent")
+            .that(accessInfo)
+            .isNull()
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
+    @Test
+    fun getAccessInfo_invalidTarget() {
+        val accessInfo = callWithShellPermissionIdentity {
+            appInteractionManager.getAccessInfo(AGENT_PKG_NAME, INVALID_PKG_NAME)
+        }
+        assertWithMessage("expected null access info  for invalid target")
+            .that(accessInfo)
+            .isNull()
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
+    @Test
+    fun getAccessInfo_requiresPermission() {
+        assertFailsWith<SecurityException>(
+            "Expected getAccessInfo to throw a security exception without permission"
+        ) {
+            appInteractionManager.getAccessInfo(AGENT_PKG_NAME, TARGET_PKG_NAME)
         }
     }
 

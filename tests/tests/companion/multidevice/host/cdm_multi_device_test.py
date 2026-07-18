@@ -68,6 +68,7 @@ class CompanionDeviceManagerTestClass(cdm_base_test.BaseTestClass):
         self.bt_pair_devices()
         self.secondary.cdm.attachServerSocket(primary_id)
         self.primary.cdm.attachClientSocket(secondary_id)
+        sleep(cdm_base_test.OPERATION_DELAY_TIME)
         self.primary.cdm.requestPermissionTransferUserConsent(secondary_id)
         self.primary.cdm.startPermissionsSync(secondary_id)
 

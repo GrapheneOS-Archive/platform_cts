@@ -163,15 +163,14 @@ static int getCallbackCount() {
     return gContext.callback_count;
 }
 
-static void allocateMemory(int mb) {
+static void allocateMemory(int64_t bytes) {
     std::unique_lock<std::mutex> lock(gContext.mutex);
     if (gContext.allocated_ptr) {
         free(gContext.allocated_ptr);
         gContext.allocated_ptr = nullptr;
     }
-    size_t bytes = static_cast<size_t>(mb) * 1024 * 1024;
     void* ptr = malloc(bytes);
-    ASSERT_NE(ptr, nullptr) << "allocateMemory malloc of " << mb << " MB failed";
+    ASSERT_NE(ptr, nullptr) << "allocateMemory malloc of " << bytes << " failed";
     memset(ptr, 1, bytes);
     gContext.allocated_ptr = ptr;
     gContext.allocated_size = bytes;
@@ -190,11 +189,11 @@ class AllocatedMemoryWrapper {
 public:
     AllocatedMemoryWrapper() = default;
 
-    explicit AllocatedMemoryWrapper(int mb) { allocate(mb); }
+    explicit AllocatedMemoryWrapper(int64_t bytes) { allocate(bytes); }
 
     ~AllocatedMemoryWrapper() { freeMemory(); }
 
-    void allocate(int mb) { allocateMemory(mb); }
+    void allocate(int64_t bytes) { allocateMemory(bytes); }
 };
 
 static JNIEnv* getJniEnv() {
@@ -303,24 +302,121 @@ static std::string runShellCommand(const std::string& cmd) {
     return result;
 }
 
+static int64_t getMonotonicTimeMillis(void) {
+    auto now = std::chrono::steady_clock::now();
+    auto duration = now.time_since_epoch();
+
+    return std::chrono::duration_cast<std::chrono::milliseconds>(duration).count();
+}
+
+#define STD_DELAY_MS 5000
+#define SPIN_DELAY_MS 10
+/*
+ * Setting a budget is a fast but asynchronous operation. We use this
+ * function to wait until the requested budget is set, or STD_DELAY_MS has elapsed.
+ * Return true if we reach the budget, false on timeout.
+ *
+ * This is modeled after TestUtils.waitUntil() which is used in MemoryLimiter testing.
+ */
+static bool waitUntilBudgetReached(int64_t budgetBytes, bool packageBudget) {
+    uint64_t bytes = 0;
+    int64_t now = getMonotonicTimeMillis();
+
+    while (1) {
+        AMemoryBudgetResult result;
+        if (packageBudget) {
+            result = AMemoryBudgetManager_getPackageBudgetBytes(&bytes);
+        } else {
+            result = AMemoryBudgetManager_getProcessBudgetBytes(&bytes);
+        }
+        if ((result == AMEMORY_BUDGET_RESULT_SUCCESS && budgetBytes >= 0 &&
+             bytes == static_cast<uint64_t>(budgetBytes)) ||
+            (result == AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED && budgetBytes == -1)) {
+            return true;
+        }
+        if (getMonotonicTimeMillis() - now >= STD_DELAY_MS) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(SPIN_DELAY_MS));
+    }
+    ALOGE("waitUntilBudgetReached: timeout budgetBytes = %" PRId64 " bytes = %" PRId64, budgetBytes,
+          bytes);
+    return false;
+}
+
+#define RESET_PACKAGE 0x1
+#define RESET_PROCESS 0x2
+
 class SetMemoryBudgetWrapper {
 private:
     pid_t pid;
+    uid_t uid;
+    bool resetPackage = false;
+    bool resetProcess = false;
     char cmd[128];
 
 public:
-    SetMemoryBudgetWrapper(void) { pid = getpid(); }
-
-    void setMemoryBudget(int32_t limitMb) {
-        snprintf(cmd, sizeof(cmd), "am memory-limiter manual %d %d", pid, limitMb);
-        runShellCommand(cmd);
+    explicit SetMemoryBudgetWrapper(int reset_mask) {
+        pid = getpid();
+        uid = getuid();
+        if (reset_mask & RESET_PACKAGE) {
+            resetPackage = true;
+        }
+        if (reset_mask & RESET_PROCESS) {
+            resetProcess = true;
+        }
     }
 
-    ~SetMemoryBudgetWrapper() {
-        snprintf(cmd, sizeof(cmd), "am memory-limiter manual %d none", pid);
-        runShellCommand(cmd);
+    void clearMemoryBudget(void) {
+        if (resetPackage) {
+            snprintf(cmd, sizeof(cmd), "am memory-limiter manual -u %d none", uid);
+            runShellCommand(cmd);
+
+            waitUntilBudgetReached(-1, true);
+        }
+        if (resetProcess) {
+            snprintf(cmd, sizeof(cmd), "am memory-limiter manual -p %d none", pid);
+            runShellCommand(cmd);
+
+            waitUntilBudgetReached(-1, false);
+        }
     }
+
+    void setProcessCeiling(int64_t limitBytes) {
+        snprintf(cmd, sizeof(cmd), "am memory-limiter manual -p %d %" PRId64, pid, limitBytes);
+        runShellCommand(cmd);
+        waitUntilBudgetReached(limitBytes, false);
+    }
+
+    void setPackageCeiling(int64_t limitBytes) {
+        snprintf(cmd, sizeof(cmd), "am memory-limiter manual -u %d %" PRId64, uid, limitBytes);
+        runShellCommand(cmd);
+        waitUntilBudgetReached(limitBytes, true);
+    }
+
+    ~SetMemoryBudgetWrapper() { clearMemoryBudget(); }
 };
+
+/**
+ * There is no helper available to tell if we are an isolated process so just
+ * copy in what we need here.
+ */
+#define AID_ISOLATED_START 90000 /* start of uids for fully isolated sandboxed processes */
+#define AID_ISOLATED_END 99999   /* end of uids for fully isolated sandboxed processes */
+#define AID_USER_OFFSET 100000   /* offset for uid ranges for each user */
+static bool isIsolatedProcess(void) {
+    uid_t uid = getuid();
+
+    // Extract the base App ID by stripping away the user ID offset
+    uid_t app_id = uid % AID_USER_OFFSET;
+
+    // Check if it falls in the regular isolated sandbox range
+    if (app_id >= AID_ISOLATED_START && app_id <= AID_ISOLATED_END) {
+        return true;
+    }
+
+    return false;
+}
 
 static std::string readMemEventsAndCloseFd(int fd) {
     char buf[4096];
@@ -333,10 +429,12 @@ static std::string readMemEventsAndCloseFd(int fd) {
     return std::string(buf);
 }
 
+
+
 class NativeMemoryBudgetManagerTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        long bytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
+        int64_t bytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
         if (bytes == -ENOTSUP) {
             GTEST_SKIP() << "Memory budget manager not supported on this device";
         }
@@ -347,6 +445,9 @@ protected:
  * Test basic usage of AMemoryBudgetManager_getPackageCurrentUsageBytes
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetPackageCurrentUsageBytes) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to get package usage";
+    }
     long bytes = AMemoryBudgetManager_getPackageCurrentUsageBytes();
     EXPECT_GT(bytes, 0);
 }
@@ -355,7 +456,10 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetPackageCurrentUsageBytes) {
  * Test basic usage of AMemoryBudgetManager_getProcessCurrentUsageBytes
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetProcessCurrentUsageBytes) {
-    long bytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to get process usage";
+    }
+    int64_t bytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
     EXPECT_GT(bytes, 0);
 }
 
@@ -363,6 +467,9 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetProcessCurrentUsageBytes) {
  * Test that we can get the package memory.events fd and read it into a string.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetPackageMemoryPressureFdContent) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to get package memory events fd";
+    }
     int fd = AMemoryBudgetManager_getPackageMemoryEventsFd();
     ASSERT_GE(fd, 0);
     std::string content = readMemEventsAndCloseFd(fd);
@@ -373,6 +480,9 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetPackageMemoryPressureFdContent) {
  * Test that we can get the process memory.events and fd read it into a string.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetProcessMemoryPressureFdContent) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to get process memory events fd";
+    }
     int fd = AMemoryBudgetManager_getProcessMemoryEventsFd();
     ASSERT_GE(fd, 0);
     std::string content = readMemEventsAndCloseFd(fd);
@@ -410,6 +520,9 @@ static int nativeTestParseEvents(int fd) {
  * struct has values which make sense.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testParsePackageEvents) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to parse package events";
+    }
     int fd = AMemoryBudgetManager_getPackageMemoryEventsFd();
     EXPECT_EQ(nativeTestParseEvents(fd), 0);
 }
@@ -420,6 +533,9 @@ TEST_F(NativeMemoryBudgetManagerTest, testParsePackageEvents) {
  * struct has values which make sense.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testParseProcessEvents) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to parse process events";
+    }
     int fd = AMemoryBudgetManager_getProcessMemoryEventsFd();
     EXPECT_EQ(nativeTestParseEvents(fd), 0);
 }
@@ -436,18 +552,29 @@ constexpr int kWatcherNoDebounceMs = 0;
  * the looper thread. Afterwards the budget is intentionally breached and we wait to see our
  * callback fired. Once the callback is fired we end the test and re-set our budget.
  */
-static void testWatcherCallbackOnBudgetBreach(long baselineBytes, int32_t input_mask) {
+static void testWatcherCallbackOnBudgetBreach(int64_t baselineBytes, int32_t input_mask) {
     ASSERT_GT(baselineBytes, 0);
-    int baselineMb = static_cast<int>(baselineBytes / (1024 * 1024));
 
-    int limitMb = std::max(40, baselineMb + 10);
-    SetMemoryBudgetWrapper memoryBudgetWrapper;
-    memoryBudgetWrapper.setMemoryBudget(limitMb);
+    int64_t limitBytes = std::max<int64_t>(40 * 1024 * 1024, baselineBytes + 10 * 1024 * 1024);
+    int reset_mask = 0;
+    if (input_mask & AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE) {
+        reset_mask |= RESET_PACKAGE;
+    }
+    if (input_mask & AMEMORY_BUDGET_MANAGER_EVENT_PROCESS) {
+        reset_mask |= RESET_PROCESS;
+    }
+    SetMemoryBudgetWrapper memoryBudgetWrapper(reset_mask);
+    if (input_mask & AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE) {
+        memoryBudgetWrapper.setPackageCeiling(limitBytes);
+    }
+    if (input_mask & AMEMORY_BUDGET_MANAGER_EVENT_PROCESS) {
+        memoryBudgetWrapper.setProcessCeiling(limitBytes);
+    }
 
     StartWatcherTestWrapper watcherTestWrapper(kWatcherNoDebounceMs, input_mask);
 
-    int allocMb = limitMb + 30;
-    AllocatedMemoryWrapper memoryWrapper(allocMb);
+    int64_t allocBytes = limitBytes + 30 * 1024 * 1024;
+    AllocatedMemoryWrapper memoryWrapper(allocBytes);
 
     bool triggered = waitCallback(kWatcherWaitCallbackTimeoutMs);
     EXPECT_TRUE(triggered) << "Watcher callback was not triggered on budget breach";
@@ -458,8 +585,10 @@ static void testWatcherCallbackOnBudgetBreach(long baselineBytes, int32_t input_
  * our package budget. See testWatcherCallbackOnBudgetBreach() for more details.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackOnProcessBudgetBreach) {
-    testWatcherCallbackOnBudgetBreach(AMemoryBudgetManager_getProcessCurrentUsageBytes(),
-                                      AMEMORY_BUDGET_MANAGER_EVENT_PROCESS);
+    if (!isIsolatedProcess()) {
+        testWatcherCallbackOnBudgetBreach(AMemoryBudgetManager_getProcessCurrentUsageBytes(),
+                                          AMEMORY_BUDGET_MANAGER_EVENT_PROCESS);
+    }
 }
 
 /**
@@ -467,8 +596,10 @@ TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackOnProcessBudgetBreach) 
  * our process budget. See testWatcherCallbackOnBudgetBreach() for more details.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackOnPackageBudgetBreach) {
-    testWatcherCallbackOnBudgetBreach(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
-                                      AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE);
+    if (!isIsolatedProcess()) {
+        testWatcherCallbackOnBudgetBreach(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
+                                          AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE);
+    }
 }
 
 /**
@@ -477,9 +608,11 @@ TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackOnPackageBudgetBreach) 
  * details.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackOnPackageAndProcessBudgetBreach) {
-    testWatcherCallbackOnBudgetBreach(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
-                                      AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE |
-                                              AMEMORY_BUDGET_MANAGER_EVENT_PROCESS);
+    if (!isIsolatedProcess()) {
+        testWatcherCallbackOnBudgetBreach(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
+                                          AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE |
+                                                  AMEMORY_BUDGET_MANAGER_EVENT_PROCESS);
+    }
 }
 
 constexpr int kWatcherDebounceMs = 3000;
@@ -502,19 +635,31 @@ constexpr int kDebounceMaxPollIterations = 10;
  * We then sleep until the debounce window is closed and breach the budget a third time, ensuring
  * that the callback was correctly called a 2nd time.
  */
-static void testWatcherCallbackDebouncing(long baselineBytes, int32_t input_mask,
+static void testWatcherCallbackDebouncing(int64_t baselineBytes, int32_t input_mask,
                                           int expectedInitialCount, int expectedFinalCount) {
     ASSERT_GT(baselineBytes, 0);
-    int baselineMb = static_cast<int>(baselineBytes / (1024 * 1024));
 
-    int limitMb = std::max(40, baselineMb + 10);
-    SetMemoryBudgetWrapper memoryBudgetWrapper;
-    memoryBudgetWrapper.setMemoryBudget(limitMb);
+    int64_t limitBytes = std::max<int64_t>(40 * 1024 * 1024, baselineBytes + 10 * 1024 * 1024);
+    int reset_mask = 0;
+    if (input_mask & AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE) {
+        reset_mask |= RESET_PACKAGE;
+    }
+    if (input_mask & AMEMORY_BUDGET_MANAGER_EVENT_PROCESS) {
+        reset_mask |= RESET_PROCESS;
+    }
+
+    SetMemoryBudgetWrapper memoryBudgetWrapper(reset_mask);
+    if (input_mask & AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE) {
+        memoryBudgetWrapper.setPackageCeiling(limitBytes);
+    }
+    if (input_mask & AMEMORY_BUDGET_MANAGER_EVENT_PROCESS) {
+        memoryBudgetWrapper.setProcessCeiling(limitBytes);
+    }
 
     StartWatcherTestWrapper watcherTestWrapper(kWatcherDebounceMs, input_mask);
 
-    int allocMb = limitMb + 30;
-    AllocatedMemoryWrapper memoryWrapper(allocMb);
+    int64_t allocBytes = limitBytes + 30 * 1024 * 1024;
+    AllocatedMemoryWrapper memoryWrapper(allocBytes);
 
     bool triggered = waitCallbackCount(expectedInitialCount, kWatcherWaitCallbackTimeoutMs);
     ASSERT_TRUE(triggered) << "First watcher callback was not triggered. Expected: "
@@ -527,8 +672,8 @@ static void testWatcherCallbackDebouncing(long baselineBytes, int32_t input_mask
         gContext.callback_called = false;
     }
 
-    int secondAllocMb = allocMb + 10;
-    memoryWrapper.allocate(secondAllocMb);
+    int64_t secondAllocBytes = allocBytes + 10 * 1024 * 1024;
+    memoryWrapper.allocate(secondAllocBytes);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(kDebounceInitialSleepMs));
     EXPECT_EQ(getCallbackCount(), expectedInitialCount)
@@ -537,8 +682,8 @@ static void testWatcherCallbackDebouncing(long baselineBytes, int32_t input_mask
 
     std::this_thread::sleep_for(std::chrono::milliseconds(kDebounceBetweenChecksSleepMs));
 
-    int thirdAllocMb = secondAllocMb + 10;
-    memoryWrapper.allocate(thirdAllocMb);
+    int64_t thirdAllocBytes = secondAllocBytes + 10 * 1024 * 1024;
+    memoryWrapper.allocate(thirdAllocBytes);
 
     bool triggeredAgain =
             waitCallbackCount(expectedFinalCount,
@@ -556,8 +701,10 @@ static void testWatcherCallbackDebouncing(long baselineBytes, int32_t input_mask
  * See testWatcherCallbackDebouncing() for more details.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingProcess) {
-    testWatcherCallbackDebouncing(AMemoryBudgetManager_getProcessCurrentUsageBytes(),
-                                  AMEMORY_BUDGET_MANAGER_EVENT_PROCESS, 1, 2);
+    if (!isIsolatedProcess()) {
+        testWatcherCallbackDebouncing(AMemoryBudgetManager_getProcessCurrentUsageBytes(),
+                                      AMEMORY_BUDGET_MANAGER_EVENT_PROCESS, 1, 2);
+    }
 }
 
 /**
@@ -566,8 +713,10 @@ TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingProcess) {
  * See testWatcherCallbackDebouncing() for more details.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingPackage) {
-    testWatcherCallbackDebouncing(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
-                                  AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE, 1, 2);
+    if (!isIsolatedProcess()) {
+        testWatcherCallbackDebouncing(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
+                                      AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE, 1, 2);
+    }
 }
 
 /**
@@ -576,10 +725,229 @@ TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingPackage) {
  * See testWatcherCallbackDebouncing() for more details.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingPackageAndProcess) {
-    testWatcherCallbackDebouncing(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
-                                  AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE |
-                                          AMEMORY_BUDGET_MANAGER_EVENT_PROCESS,
-                                  2, 4);
+    if (!isIsolatedProcess()) {
+        testWatcherCallbackDebouncing(AMemoryBudgetManager_getPackageCurrentUsageBytes(),
+                                      AMEMORY_BUDGET_MANAGER_EVENT_PACKAGE |
+                                              AMEMORY_BUDGET_MANAGER_EVENT_PROCESS,
+                                      2, 4);
+    }
+}
+
+/**
+ * Test that we correctly return AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED
+ * from AMemoryBudgetManager_getPackageBudgetBytes() when budgets are not yet
+ * set.
+ */
+TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledPackageBudget) {
+    uint64_t bytes;
+
+    SetMemoryBudgetWrapper memoryBudgetWrapper(RESET_PACKAGE);
+    memoryBudgetWrapper.clearMemoryBudget();
+
+    AMemoryBudgetResult result = AMemoryBudgetManager_getPackageBudgetBytes(&bytes);
+    EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED);
+}
+
+/**
+ * Test that we correctly return AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED
+ * from AMemoryBudgetManager_getProcessBudgetBytes() when budgets are not yet
+ * set.
+ */
+TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledProcessBudget) {
+    uint64_t bytes;
+
+    SetMemoryBudgetWrapper memoryBudgetWrapper(RESET_PROCESS);
+    memoryBudgetWrapper.clearMemoryBudget();
+
+    AMemoryBudgetResult result = AMemoryBudgetManager_getProcessBudgetBytes(&bytes);
+    EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED);
+}
+
+/**
+ * Test that we can set a package budget, and retrieve it.
+ */
+TEST_F(NativeMemoryBudgetManagerTest, testSetAndGetPackageBudget) {
+    if (isIsolatedProcess()) {
+         // In isolated process, we don't have access to cgroup to get usage.
+         // Just test that setting budget fails with PERMISSION_DENIED.
+         AMemoryBudgetResult res = AMemoryBudgetManager_setPackageBudgetBytes(100 * 1024 * 1024);
+         EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_ERROR_PERMISSION_DENIED);
+         return;
+    }
+
+    int64_t currentUsageBytes = AMemoryBudgetManager_getPackageCurrentUsageBytes();
+    EXPECT_GT(currentUsageBytes, 0);
+
+    /* This wrapper will reset the budget to defaults if the test fails before ending */
+    SetMemoryBudgetWrapper memoryBudgetWrapper(RESET_PACKAGE);
+
+    uint64_t newBudgetBytes = 100 * 1024 * 1024 + currentUsageBytes;
+    AMemoryBudgetResult res = AMemoryBudgetManager_setPackageBudgetBytes(newBudgetBytes);
+    EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
+    EXPECT_EQ(true, waitUntilBudgetReached(newBudgetBytes, true));
+
+    uint64_t retrievedBudget;
+    AMemoryBudgetResult result = AMemoryBudgetManager_getPackageBudgetBytes(&retrievedBudget);
+    EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_SUCCESS);
+    EXPECT_EQ(newBudgetBytes, retrievedBudget);
+}
+
+/**
+ * Test that we can set a process budget, and retrieve it.
+ */
+TEST_F(NativeMemoryBudgetManagerTest, testSetAndGetProcessBudget) {
+    if (isIsolatedProcess()) {
+         // In isolated process, we don't have access to cgroup to get usage.
+         // Just test that setting budget fails with PERMISSION_DENIED.
+         AMemoryBudgetResult res = AMemoryBudgetManager_setProcessBudgetBytes(100 * 1024 * 1024);
+         EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_ERROR_PERMISSION_DENIED);
+         return;
+    }
+
+    int64_t currentUsageBytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
+    EXPECT_GT(currentUsageBytes, 0);
+
+    /* This wrapper will reset the budget to defaults if the test fails before ending */
+    SetMemoryBudgetWrapper memoryBudgetWrapper(RESET_PROCESS);
+
+    uint64_t newBudgetBytes = 100 * 1024 * 1024 + currentUsageBytes;
+    AMemoryBudgetResult res = AMemoryBudgetManager_setProcessBudgetBytes(newBudgetBytes);
+    EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
+
+    EXPECT_EQ(true, waitUntilBudgetReached(newBudgetBytes, false));
+
+    uint64_t retrievedBudget;
+    AMemoryBudgetResult result = AMemoryBudgetManager_getProcessBudgetBytes(&retrievedBudget);
+    EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_SUCCESS);
+    EXPECT_EQ(newBudgetBytes, retrievedBudget);
+}
+
+/**
+ * Test that we can set a package budget, and clear it.
+ */
+TEST_F(NativeMemoryBudgetManagerTest, testSetAndClearPackageBudget) {
+
+    if (isIsolatedProcess()) {
+        return;
+    }
+
+    int64_t currentUsageBytes = AMemoryBudgetManager_getPackageCurrentUsageBytes();
+    EXPECT_GT(currentUsageBytes, 0);
+
+    uint64_t budgetBytesU64;
+    int64_t budgetBytes = -1;
+    AMemoryBudgetResult res;
+    res = AMemoryBudgetManager_getPackageBudgetBytes(&budgetBytesU64);
+    EXPECT_TRUE(res == AMEMORY_BUDGET_RESULT_SUCCESS ||
+                res == AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED);
+    if (res == AMEMORY_BUDGET_RESULT_SUCCESS) {
+        budgetBytes = budgetBytesU64;
+    }
+
+    /* This wrapper will reset the budget to defaults if the test fails before ending */
+    SetMemoryBudgetWrapper memoryBudgetWrapper(RESET_PACKAGE);
+
+    uint64_t newBudgetBytes = 100 * 1024 * 1024 + currentUsageBytes;
+    res = AMemoryBudgetManager_setPackageBudgetBytes(newBudgetBytes);
+    EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
+
+    res = AMemoryBudgetManager_clearPackageBudget();
+    EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
+
+    EXPECT_EQ(true, waitUntilBudgetReached(budgetBytes, true));
+
+    uint64_t retrievedBudgetU64 = 0;
+    int64_t retrievedBudget = -1;
+    AMemoryBudgetResult result = AMemoryBudgetManager_getPackageBudgetBytes(&retrievedBudgetU64);
+    if (result == AMEMORY_BUDGET_RESULT_SUCCESS) {
+        retrievedBudget = retrievedBudgetU64;
+    }
+    if ((budgetBytes == -1 && result != AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED) ||
+        (budgetBytes != -1 && result != AMEMORY_BUDGET_RESULT_SUCCESS)) {
+        ALOGE("UID=%d current usage=%" PRId64 " current budget=%" PRId64 " new budget=%" PRIu64
+              " retrieved budget=%" PRId64 " result=%d",
+              getuid(), currentUsageBytes, budgetBytes, newBudgetBytes, retrievedBudget, result);
+    }
+    if (budgetBytes == -1) {
+        EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED);
+    } else {
+        EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_SUCCESS);
+        EXPECT_EQ(retrievedBudget, budgetBytes);
+    }
+}
+
+/**
+ * Test that we can set a process budget, and clear it.
+ */
+TEST_F(NativeMemoryBudgetManagerTest, testSetAndClearProcessBudget) {
+
+    if (isIsolatedProcess()) {
+        return;
+    }
+
+    int64_t currentUsageBytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
+    EXPECT_GT(currentUsageBytes, 0);
+
+    uint64_t budgetBytesU64;
+    int64_t budgetBytes = -1;
+    AMemoryBudgetResult res;
+    res = AMemoryBudgetManager_getProcessBudgetBytes(&budgetBytesU64);
+    EXPECT_TRUE(res == AMEMORY_BUDGET_RESULT_SUCCESS ||
+                res == AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED);
+    if (res == AMEMORY_BUDGET_RESULT_SUCCESS) {
+        budgetBytes = budgetBytesU64;
+    }
+
+    /* This wrapper will reset the budget to defaults if the test fails before ending */
+    SetMemoryBudgetWrapper memoryBudgetWrapper(RESET_PROCESS);
+
+    uint64_t newBudgetBytes = 100 * 1024 * 1024 + currentUsageBytes;
+    res = AMemoryBudgetManager_setProcessBudgetBytes(newBudgetBytes);
+    EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
+
+    res = AMemoryBudgetManager_clearProcessBudget();
+    EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
+
+    EXPECT_EQ(true, waitUntilBudgetReached(budgetBytes, false));
+
+    uint64_t retrievedBudgetU64 = 0;
+    int64_t retrievedBudget = -1;
+    AMemoryBudgetResult result = AMemoryBudgetManager_getProcessBudgetBytes(&retrievedBudgetU64);
+    if (result == AMEMORY_BUDGET_RESULT_SUCCESS) {
+        retrievedBudget = retrievedBudgetU64;
+    }
+    if ((budgetBytes == -1 && result != AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED) ||
+        (budgetBytes != -1 && result != AMEMORY_BUDGET_RESULT_SUCCESS)) {
+        ALOGE("UID=%d PID=%d current usage=%" PRId64 " current budget=%" PRId64
+              " new budget=%" PRIu64 " retrieved budget=%" PRId64 " result=%d",
+              getuid(), getpid(), currentUsageBytes, budgetBytes, newBudgetBytes, retrievedBudget,
+              result);
+    }
+    if (budgetBytes == -1) {
+        EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED);
+    } else {
+        EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_SUCCESS);
+        EXPECT_EQ(retrievedBudget, budgetBytes);
+    }
+}
+
+TEST_F(NativeMemoryBudgetManagerTest, testResultToString) {
+    EXPECT_STREQ("Success", AMemoryBudgetManager_resultToString(AMEMORY_BUDGET_RESULT_SUCCESS));
+    EXPECT_STREQ("Limit is disabled",
+                 AMemoryBudgetManager_resultToString(AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED));
+    EXPECT_STREQ("Invalid argument",
+                 AMemoryBudgetManager_resultToString(AMEMORY_BUDGET_RESULT_ERROR_INVALID_ARGUMENT));
+    EXPECT_STREQ("Permission denied",
+                 AMemoryBudgetManager_resultToString(
+                         AMEMORY_BUDGET_RESULT_ERROR_PERMISSION_DENIED));
+    EXPECT_STREQ("Exceeds manifest or system limit",
+                 AMemoryBudgetManager_resultToString(AMEMORY_BUDGET_RESULT_ERROR_EXCEEDS_LIMIT));
+    EXPECT_STREQ("Error reading the package or process budget",
+                 AMemoryBudgetManager_resultToString(AMEMORY_BUDGET_RESULT_ERROR_READING_BUDGET));
+    EXPECT_STREQ("Unknown AMemoryBudgetResult",
+                 AMemoryBudgetManager_resultToString(static_cast<AMemoryBudgetResult>(100)));
+    EXPECT_STREQ("Unknown AMemoryBudgetResult",
+                 AMemoryBudgetManager_resultToString(static_cast<AMemoryBudgetResult>(-7)));
 }
 
 class LogcatPrinter : public ::testing::EmptyTestEventListener {
