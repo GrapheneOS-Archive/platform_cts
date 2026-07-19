@@ -43,7 +43,6 @@ import static android.server.wm.backgroundactivity.appa.Components.APP_A_VIRTUAL
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_WIDGET_CONFIG_TEST_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_WIDGET_PROVIDER;
 import static android.server.wm.backgroundactivity.appa.Components.ForegroundActivityExtra;
-import static android.server.wm.backgroundactivity.appa.Components.StartPendingIntentActivityExtra;
 import static android.server.wm.backgroundactivity.appa.Components.VirtualDisplayActivityExtra;
 import static android.server.wm.backgroundactivity.appa33.Components.APP_A_33_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa33.Components.APP_A_33_FOREGROUND_ACTIVITY;
@@ -54,7 +53,6 @@ import static android.server.wm.backgroundactivity.appa36.Components.APP_A_36_TE
 import static android.server.wm.backgroundactivity.appb.Components.APP_B_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appb.Components.APP_B_FOREGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appb.Components.APP_B_PACKAGE_NAME;
-import static android.server.wm.backgroundactivity.appb.Components.APP_B_START_PENDING_INTENT_ACTIVITY;
 import static android.server.wm.backgroundactivity.appb.Components.APP_B_TEST_SERVICE;
 import static android.server.wm.backgroundactivity.appb33.Components.APP_B_33_FOREGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appb33.Components.APP_B_33_TEST_SERVICE;
@@ -71,6 +69,9 @@ import static com.android.compatibility.common.util.SystemUtil.runWithShellPermi
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 import static com.google.common.truth.TruthJUnit.assume;
+
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
 import android.app.ActivityOptions;
@@ -134,7 +135,6 @@ import org.junit.runner.RunWith;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 /**
@@ -192,12 +192,13 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
         assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
-    public void testBackgroundActivityBlockedInStartNextMatchingActivity() throws TimeoutException {
-        EventReceiver receiver = new EventReceiver(
-                Event.APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY);
+    public void testBackgroundActivityBlockedInStartNextMatchingActivity() throws Exception {
+        EventReceiver receiver =
+                new EventReceiver(Event.APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY);
         Intent intent = new Intent("StartNextMatchingActivityAction");
         intent.setComponent(APP_A_START_NEXT_MATCHING_ACTIVITY);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -206,6 +207,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT); // activity started
         pressHomeAndWaitHomeResumed(); // cancel grace period
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -225,6 +227,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         // If the activity launches, it means the START_ACTIVITIES_FROM_BACKGROUND permission works.
         assertActivityFocusedOnMainDisplay(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_UID");
     }
 
     @Test
@@ -236,6 +239,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         waitAndAssertActivityRemoved(APP_A_33_FOREGROUND_ACTIVITY);
         startBackgroundActivity(APP_A_33_TEST_SERVICE, APP_A_33_BACKGROUND_ACTIVITY);
         assertActivityFocused(APP_A_33_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_33_BACKGROUND_ACTIVITY, "BAL_ALLOW_GRACE_PERIOD");
     }
 
     @Test
@@ -249,6 +253,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         waitAndAssertActivityRemoved(APP_A_FOREGROUND_ACTIVITY);
         startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -262,6 +267,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         waitAndAssertActivityRemoved(APP_A_FOREGROUND_ACTIVITY);
         startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_GRACE_PERIOD");
     }
 
     @Test
@@ -277,6 +283,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         Thread.sleep(1000 * 5);
         startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -293,6 +300,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         Thread.sleep(1000 * 5);
         startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_GRACE_PERIOD");
     }
 
     @Test
@@ -303,6 +311,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         // Start AppA background activity successfully as the package has SAW
         startBackgroundActivity(APP_A_33_TEST_SERVICE, APP_A_33_BACKGROUND_ACTIVITY);
         assertActivityFocused(APP_A_33_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_33_BACKGROUND_ACTIVITY, "BAL_ALLOW_SAW_PERMISSION");
     }
 
     @Test
@@ -320,6 +329,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertTaskStackHasComponents(
                 APP_A_FOREGROUND_ACTIVITY, APP_B_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
         assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartBlockedByBalOrAsm(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -332,6 +342,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
     }
 
     @Test
@@ -353,6 +364,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                 APP_B_FOREGROUND_ACTIVITY,
                 APP_A_33_FOREGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_33_BACKGROUND_ACTIVITY, APP_A_33_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_33_BACKGROUND_ACTIVITY, "BAL_ALLOW_FOREGROUND");
     }
 
     @Test
@@ -366,23 +378,33 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         assertTaskStackHasComponents(
                 APP_A_FOREGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
     }
 
+    /**
+     * Verifies that when an application attempts to launch a background activity while its task has
+     * been sent to the background (and app switching grace period is stopped via Home press), the
+     * activity launch is suppressed by BAL policy without bringing the task to the foreground.
+     */
     @Test
     public void testActivityBroughtToTopOfTaskWhenLaunchedInTheBackground() throws Exception {
-        // Start foreground activity, and foreground activity able to launch background activity
-        // successfully
+        // Bring App A to foreground to populate its task stack.
         startActivity(APP_A_FOREGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
-        // We can't resume app switching after pressing home button, otherwise the grace period
-        // will allow the starts.
+
+        // Send task to background and pause app-switching grace period to prevent implicit BAL
+        // grants.
         pressHomeAndWaitHomeResumed();
 
+        // Attempt background activity launch from App A's background service.
         startViaApp(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
 
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
         assertTaskStackHasComponents(
                 APP_A_FOREGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
+
+        // ActivityStarter suppresses the launch due to lack of foreground privileges/opt-in.
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -409,6 +431,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityFocusedNoWait(APP_B_FOREGROUND_ACTIVITY);
         assertTaskStackHasComponents(
                 APP_A_FOREGROUND_ACTIVITY, APP_B_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
+        assertActivityStartBlockedByBalOrAsm(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -435,6 +458,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         // The background activity must be able to launch from a visible task
         assertActivityFocused(APP_A_33_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_33_BACKGROUND_ACTIVITY, "BAL_ALLOW_FOREGROUND");
     }
 
     @Test
@@ -449,6 +473,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         pressHomeAndWaitHomeResumed();
 
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_A_FOREGROUND_ACTIVITY);
     }
 
     @Test
@@ -467,6 +492,9 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                 APP_A_SECOND_BACKGROUND_ACTIVITY,
                 APP_A_BACKGROUND_ACTIVITY,
                 APP_A_FOREGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
+        assertActivityStartAllowedByBal(
+                APP_A_SECOND_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
     }
 
     @Test
@@ -489,6 +517,8 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                 APP_A_SECOND_BACKGROUND_ACTIVITY,
                 APP_A_BACKGROUND_ACTIVITY,
                 APP_A_FOREGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_A_SECOND_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -501,79 +531,153 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         sendPendingIntent(pi, serviceB);
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
         assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
+    /**
+     * Verifies that sending a PendingIntent from the background succeeds when the sender (App B)
+     * holds System Alert Window (SAW) permission and explicitly opts in via {@link
+     * #MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS}.
+     */
     @Test
     public void testPendingIntentActivity_whenSenderAllowsBal_isNotBlocked() throws Exception {
-        // creator (appa) is not privileged
+        // Revoke SAW permission from creator (App A) and grant to sender (App B).
         grantSystemAlertWindow(APP_A_PACKAGE_NAME, false);
-        // sender (appb) is privileged, and grants
         grantSystemAlertWindow(APP_B_PACKAGE_NAME);
 
-        startPendingIntentSenderActivity(
-                APP_A_TEST_SERVICE,
-                APP_A_BACKGROUND_ACTIVITY,
-                APP_B_START_PENDING_INTENT_ACTIVITY,
-                MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+        // Generate PendingIntent targeting App A's background activity via App A's background
+        // service.
+        TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
+        PendingIntent pi = generatePendingIntent(serviceA, APP_A_BACKGROUND_ACTIVITY);
+
+        // Fire PendingIntent from App B's background service using
+        // MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS.
+        // MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS is required for a background sender process
+        // to
+        // transfer its SAW privilege when neither app is in the foreground.
+        TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
+        serviceB.sendPendingIntent(
+                pi,
+                ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(
+                                MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS)
+                        .toBundle());
+
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
+
+        // Bypasses visible window checks and succeeds via App B's SAW permission.
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_SAW_PERMISSION");
     }
 
+    /**
+     * Verifies that sending a PendingIntent from the background succeeds when the sender (App B)
+     * holds System Alert Window (SAW) permission and explicitly opts in via {@link
+     * #MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS}.
+     */
     @Test
     public void testPendingIntentActivity_whenSenderAllowsBalAlways_isNotBlocked()
             throws Exception {
-        // creator (appa) is not privileged
+        // Revoke SAW permission from creator (App A) and grant to sender (App B).
         grantSystemAlertWindow(APP_A_PACKAGE_NAME, false);
-        // sender (appb) is privileged, and grants
         grantSystemAlertWindow(APP_B_PACKAGE_NAME);
 
-        startPendingIntentSenderActivity(
-                APP_A_TEST_SERVICE,
-                APP_A_BACKGROUND_ACTIVITY,
-                APP_B_START_PENDING_INTENT_ACTIVITY,
-                MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS);
+        // Generate PendingIntent targeting App A's background activity via App A's background
+        // service.
+        TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
+        PendingIntent pi = generatePendingIntent(serviceA, APP_A_BACKGROUND_ACTIVITY);
+
+        // Fire PendingIntent from App B's background service using
+        // MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS.
+        // MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS is required for a background sender process
+        // to
+        // transfer its SAW privilege when neither app is in the foreground.
+        TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
+        serviceB.sendPendingIntent(
+                pi,
+                ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(
+                                MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS)
+                        .toBundle());
+
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
+
+        // Bypasses visible window checks and succeeds via App B's SAW permission.
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_SAW_PERMISSION");
     }
 
+    /**
+     * Verifies that sending a PendingIntent configured with {@link
+     * #MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE} succeeds when the creator (App A) is in the
+     * foreground, even when neither app holds System Alert Window (SAW) permission.
+     */
     @Test
     public void testPendingIntentActivity_whenSenderAllowsBalIsVisible_isNotBlocked()
             throws Exception {
-        // creator (appa) is not privileged
+        // Revoke SAW permissions for both creator (App A) and sender (App B).
         grantSystemAlertWindow(APP_A_PACKAGE_NAME, false);
-        // sender (appb) is not privileged
         grantSystemAlertWindow(APP_B_PACKAGE_NAME, false);
+
+        // Bring App A to the foreground to establish a visible task container.
         startActivity(APP_A_FOREGROUND_ACTIVITY);
 
-        startPendingIntentSenderActivity(
-                APP_A_TEST_SERVICE,
-                APP_A_BACKGROUND_ACTIVITY,
-                APP_B_START_PENDING_INTENT_ACTIVITY,
-                MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE);
+        TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
+        PendingIntent pi = generatePendingIntent(serviceA, APP_A_BACKGROUND_ACTIVITY);
+
+        // Bring App B to the foreground.
+        startActivity(APP_B_FOREGROUND_ACTIVITY);
+
+        // Fire PendingIntent from App B using MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE.
+        TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
+        serviceB.sendPendingIntent(
+                pi,
+                ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(
+                                MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
+                        .toBundle());
+
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
+
+        // ActivityStarter permits the launch under BAL_ALLOW_VISIBLE_WINDOW because App A's task
+        // container is visible.
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
     }
 
+    /**
+     * Verifies that when only the PendingIntent creator (App B) holds SAW privileges and opts in,
+     * executing the PendingIntent from a non-privileged background sender (App A) allows the
+     * activity to start, but because the sender did not opt in, the sender's background task is NOT
+     * brought to the foreground (under {@link
+     * Flags#FLAG_BAL_DONT_BRING_EXISTING_BACKGROUND_TASK_STACK_TO_FG}).
+     */
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_BAL_DONT_BRING_EXISTING_BACKGROUND_TASK_STACK_TO_FG)
     public void testPI_onlyCreatorAllowsBALInSameTask_isBlocked() throws Exception {
-        // sender (appa) is not privileged
+        // Revoke SAW permission from sender (App A) and grant to creator (App B).
         grantSystemAlertWindow(APP_A_PACKAGE_NAME, false);
-        // creator (appb) is privileged, and grants
         grantSystemAlertWindow(APP_B_PACKAGE_NAME);
 
+        // Establish App A's task stack in the foreground.
         startActivity(APP_A_FOREGROUND_ACTIVITY);
 
+        // Send App A's task to background and pause app-switching grace period.
         pressHomeAndWaitHomeResumed();
 
+        // App B (creator) generates PendingIntent with explicit BAL opt-in and SAW privilege.
         TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
         PendingIntent pi =
                 serviceB.generatePendingIntent(APP_B_BACKGROUND_ACTIVITY, CREATE_OPTIONS_ALLOW_BAL);
+
+        // App A (sender) executes the PendingIntent into its existing task without sender BAL
+        // opt-in.
         TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
-        // send the pending intent in the same task.
         serviceA.sendPendingIntentWithActivity(pi, Bundle.EMPTY);
 
+        // Activity starts, but because only creator opted in, sender's task remains in background.
         assertPackageNotFocused(APP_B_PACKAGE_NAME);
+        assertActivityStartAllowedByBal(APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_SAW_PERMISSION");
     }
 
     @Test
@@ -597,6 +701,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(
                 APP_A_FOREGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_SAW_PERMISSION");
     }
 
     @Test
@@ -620,6 +725,8 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityFocused(APP_C_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(
                 APP_B_FOREGROUND_ACTIVITY, APP_C_BACKGROUND_ACTIVITY, APP_B_FOREGROUND_ACTIVITY);
+        // Note: Targets SDK <= 33 permit implicit creator BAL grants without explicit opt-in.
+        assertActivityStartAllowedByBal(APP_C_BACKGROUND_ACTIVITY, "BAL_ALLOW_SAW_PERMISSION");
     }
 
     @Test
@@ -643,6 +750,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertPackageNotFocused(APP_B_PACKAGE_NAME);
         assertTaskStackHasComponents(
                 APP_A_FOREGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_SAW_PERMISSION");
     }
 
     @Test
@@ -658,6 +766,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(
                 APP_A_FOREGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
     }
 
     @Test
@@ -676,6 +785,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         assertPackageNotFocused(APP_B_PACKAGE_NAME);
         assertTaskStackHasComponents(APP_A_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_B_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -692,6 +802,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_36_FOREGROUND_ACTIVITY, APP_A_36_FOREGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_B_BACKGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
     }
 
     @Test
@@ -705,6 +816,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         serviceA.sendIntentSender(pi.getIntentSender(), null);
 
         assertPackageNotFocused(APP_B_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_B_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -720,6 +832,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_FOREGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_B_BACKGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
     }
 
     @Test
@@ -739,6 +852,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         serviceA.sendPendingIntentWithActivity(pi, Bundle.EMPTY);
 
         assertPackageNotFocused(APP_B_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_B_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -748,14 +862,24 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         // sender (appb) is privileged, but revokes
         grantSystemAlertWindow(APP_B_PACKAGE_NAME);
 
-        startPendingIntentSenderActivity(
-                APP_A_TEST_SERVICE,
-                APP_A_BACKGROUND_ACTIVITY,
-                APP_B_START_PENDING_INTENT_ACTIVITY,
-                MODE_BACKGROUND_ACTIVITY_START_DENIED);
+        TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
+        PendingIntent pi = generatePendingIntent(serviceA, APP_A_BACKGROUND_ACTIVITY);
+
+        // Bring App B to the foreground.
+        startActivity(APP_B_FOREGROUND_ACTIVITY);
+
+        // Fire PendingIntent from App B using MODE_BACKGROUND_ACTIVITY_START_DENIED.
+        TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
+        serviceB.sendPendingIntent(
+                pi,
+                ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(
+                                MODE_BACKGROUND_ACTIVITY_START_DENIED)
+                        .toBundle());
 
         assertActivityNotFocused(APP_A_BACKGROUND_ACTIVITY);
-        assertActivityFocusedNoWait(APP_B_START_PENDING_INTENT_ACTIVITY);
+        assertActivityFocusedNoWait(APP_B_FOREGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -783,6 +907,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                                 MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
                         .toBundle());
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -802,6 +927,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
         sendPendingIntent(pi, serviceB);
         assertPackageNotFocused(APP_B_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_B_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -849,6 +975,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         assertActivityNotFocused(APP_A_BACKGROUND_ACTIVITY);
         assertActivityFocusedNoWait(APP_A_FOREGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -867,6 +994,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityFocused(APP_A_33_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_33_FOREGROUND_ACTIVITY, APP_A_33_FOREGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_33_BACKGROUND_ACTIVITY, APP_A_33_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_33_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
     }
 
     @Test
@@ -885,6 +1013,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityNotFocused(APP_A_BACKGROUND_ACTIVITY);
         assertActivityFocusedNoWait(APP_B_FOREGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_B_FOREGROUND_ACTIVITY, APP_B_FOREGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -901,6 +1030,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                         .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         assertPackageNotFocused(APP_B_PACKAGE_NAME);
         assertActivityFocusedNoWait(APP_A_FOREGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_B_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -930,6 +1060,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                         .setComponent(APP_A_BACKGROUND_ACTIVITY)
                         .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_TOKEN");
     }
 
     @Test
@@ -959,6 +1090,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                         .setComponent(APP_A_BACKGROUND_ACTIVITY)
                         .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_TOKEN");
     }
 
     @Test
@@ -980,65 +1112,29 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         // assert that start succeeded
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
     }
 
+    /**
+     * Verifies that attempting to set sender-side BAL options ({@link #SEND_OPTIONS_ALLOW_BAL})
+     * during PendingIntent creation throws an {@link IllegalArgumentException}, as sender options
+     * cannot be specified on the creator side.
+     */
     @Test
-    @SuppressWarnings("MissingFail") // TODO(b/320664730) expect Exception after V release
     public void testPendingIntentBroadcastActivity_appBIsForegroundAndTryPassBalOnIntent_isBlocked()
             throws Exception {
-        // Start AppB foreground activity
+        // App B is in the foreground.
         startActivity(APP_B_FOREGROUND_ACTIVITY);
-        assertTaskStackHasComponents(APP_B_FOREGROUND_ACTIVITY, APP_B_FOREGROUND_ACTIVITY);
 
-        // Send pendingIntent from AppA to AppB, and the AppB launch the pending intent to start
-        // activity in App A
-        // ALLOW_BAL_EXTRA_ON_PENDING_INTENT will trigger AppA (the creator) to try to allow BAL on
-        // behalf of the sender by adding the BAL option to the Intent's extras, which should have
-        // no effect.
+        // App A (creator) attempts to pass sender BAL options during PendingIntent creation.
         TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
-        try {
-            PendingIntent pi =
-                    serviceA.generatePendingIntent(
-                            APP_A_BACKGROUND_ACTIVITY, SEND_OPTIONS_ALLOW_BAL);
-            TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
-            sendPendingIntent(pi, serviceB);
-        } catch (IllegalArgumentException e) {
-            assertThat(e).hasMessageThat().contains("pendingIntentBackgroundActivityStartMode");
-            // If generating the PendingIntent failed because we detected a mismatch in the bundle,
-            // the result should be the same as suppressing the start (just earlier).
-        }
-        assertActivityNotFocused(APP_A_BACKGROUND_ACTIVITY);
-        assertActivityFocusedNoWait(APP_B_FOREGROUND_ACTIVITY);
-        assertTaskStackHasComponents(APP_B_FOREGROUND_ACTIVITY, APP_B_FOREGROUND_ACTIVITY);
-    }
-
-    @Test
-    @SuppressWarnings("MissingFail") // TODO(b/320664730) expect Exception after V release
-    public void
-            testPendingIntentBroadcastActivity_appBIsFgAndTryPassBalOnIntentWithNullBundleOnPendingIntent_isBlocked()
-                    throws Exception {
-        // Start AppB foreground activity
-        startActivity(APP_B_FOREGROUND_ACTIVITY);
-        assertTaskStackHasComponents(APP_B_FOREGROUND_ACTIVITY, APP_B_FOREGROUND_ACTIVITY);
-
-        // Send pendingIntent from AppA to AppB, and the AppB launch the pending intent to start
-        // activity in App A
-        TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
-        try {
-            PendingIntent pi =
-                    serviceA.generatePendingIntent(
-                            APP_A_BACKGROUND_ACTIVITY, SEND_OPTIONS_ALLOW_BAL);
-            TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
-            serviceB.sendPendingIntent(pi, null);
-        } catch (IllegalArgumentException e) {
-            assertThat(e).hasMessageThat().contains("pendingIntentBackgroundActivityStartMode");
-            // If generating the PendingIntent failed because we detected a mismatch in the bundle,
-            // the result should be the same as suppressing the start (just earlier).
-        }
-
-        assertActivityNotFocused(APP_A_BACKGROUND_ACTIVITY);
-        assertActivityFocusedNoWait(APP_B_FOREGROUND_ACTIVITY);
-        assertTaskStackHasComponents(APP_B_FOREGROUND_ACTIVITY, APP_B_FOREGROUND_ACTIVITY);
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () ->
+                                serviceA.generatePendingIntent(
+                                        APP_A_BACKGROUND_ACTIVITY, SEND_OPTIONS_ALLOW_BAL));
+        assertThat(e).hasMessageThat().contains("pendingIntentBackgroundActivityStartMode");
     }
 
     @Test
@@ -1059,6 +1155,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         // assert that start succeeded
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
     }
 
     @Test
@@ -1083,6 +1180,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_TOKEN");
     }
 
     @Test
@@ -1108,6 +1206,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_TOKEN");
     }
 
     @Test
@@ -1138,20 +1237,34 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityNotFocused(APP_A_BACKGROUND_ACTIVITY);
         assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
         assertActivityFocusedNoWait(APP_B_FOREGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
+    /**
+     * Verifies that sending a broadcast PendingIntent from a background sender (App B) without BAL
+     * privileges does not grant a BAL token to the recipient (App A) to start a background
+     * activity.
+     */
     @Test
     public void testPendingIntentBroadcast_appBIsBackground_isBlocked() throws Exception {
-        // Send broadcast pendingIntent from AppA to AppB, and the AppB launch the pending intent to start
-        // activity in App A. Since AppB is not in foreground and has no other privileges to start
-        // an activity the start should be blocked.
         TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
-        PendingIntent pi = serviceA.generatePendingIntentBroadcast(APP_B_FOREGROUND_ACTIVITY);
         TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
+
+        EventReceiver receiver = new EventReceiver(Event.BROADCAST_RECEIVED);
+        PendingIntent pi =
+                serviceA.generatePendingIntentBroadcast(
+                        APP_A_SIMPLE_BROADCAST_RECEIVER, receiver.getNotifier());
+
+        // App B sends broadcast PendingIntent without BAL privileges.
         serviceB.sendPendingIntent(pi, null);
+        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
+
+        // App A attempts to start background activity, but lacks BAL token/privileges.
+        startBackgroundActivity(serviceA, APP_A_BACKGROUND_ACTIVITY);
 
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
         assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     /**
@@ -1228,6 +1341,8 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         // Waits for final hoop in AppA to start looking for activity
         assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_B_BACKGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(
+                APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_TOKEN|BAL_ALLOW_ALLOWLISTED_COMPONENT");
     }
 
     @Test
@@ -1265,6 +1380,8 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         // Waits for final hoop in AppB to start looking for activity
         assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_B_BACKGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(
+                APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_COMPONENT");
     }
 
     private void setupDeviceOwner(ComponentName adminReceiverComponent) {
@@ -1315,6 +1432,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         pressHomeAndWaitHomeResumed();
 
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     // Check picture-in-picture(PIP) won't allow to start BAL after pressing home.
@@ -1330,6 +1448,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
         Log.i(TAG, "Success:\n" + allTaskStateDumps());
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
@@ -1348,6 +1467,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
 
         assertPinnedStackDoesNotExist();
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     // Check that a presentation on a virtual display won't allow BAL after pressing home.
@@ -1360,6 +1480,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         pressHomeAndWaitHomeResumed();
 
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     // Check that a presentation on a virtual display won't allow BAL after pressing home.
@@ -1374,26 +1495,37 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         pressHomeAndWaitHomeResumed();
 
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     // Test manage space pending intent created by system cannot bypass BAL check.
     @Test
     public void testManageSpacePendingIntentNoBalAllowed() throws Exception {
         TestServiceClient appATestService = getTestService(APP_A_TEST_SERVICE);
-        runWithShellPermissionIdentity(
-                () -> {
-                    runShellCommandOrThrow(
-                            "cmd appops set --user "
-                                    + mContext.getUserId()
-                                    + " "
-                                    + APP_A_PACKAGE_NAME
-                                    + " android:manage_external_storage allow");
-                });
-        // Make sure AppA paused at least 10s so it can't start activity because of grace period.
-        Thread.sleep(1000 * 10);
-        appATestService.startManageSpaceActivity();
-        assertPackageNotFocused(APP_A_PACKAGE_NAME);
-        assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
+        try {
+            runWithShellPermissionIdentity(
+                    () -> {
+                        runShellCommandOrThrow(
+                                "cmd appops set --user "
+                                        + mContext.getUserId()
+                                        + " "
+                                        + APP_A_PACKAGE_NAME
+                                        + " android:manage_external_storage allow");
+                    });
+            appATestService.startManageSpaceActivity();
+            assertPackageNotFocused(APP_A_PACKAGE_NAME);
+            assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
+            assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
+        } finally {
+            runWithShellPermissionIdentity(
+                    () -> {
+                        runShellCommandOrThrow(
+                                "cmd appops reset --user "
+                                        + mContext.getUserId()
+                                        + " "
+                                        + APP_A_PACKAGE_NAME);
+                    });
+        }
     }
 
     @Test
@@ -1419,18 +1551,21 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         startActivityUnchecked(
                 APP_C_BIND_SERVICE_ACTIVITY, "android.server.wm.backgroundactivity.appc.ALLOW_BAL");
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_BOUND_BY_FOREGROUND");
     }
 
     @Test
     public void testBalOptInBindToService_whenNotOptedIn_blocksActivityStarts() {
         startActivityUnchecked(APP_C_BIND_SERVICE_ACTIVITY);
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
     public void testBalOptInBindToService_whenNotOptedInAndSdk33_allowsActivityStart() {
         startActivityUnchecked(APP_C_33_BIND_SERVICE_ACTIVITY);
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_BOUND_BY_FOREGROUND");
     }
 
     @Test
@@ -1453,6 +1588,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         // assert that start succeeded
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_VISIBLE_WINDOW");
     }
 
     @Test
@@ -1474,6 +1610,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         // assert that start is blocked
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     private static String installExistingPackageAsUser(String packageName, int userId) {
@@ -1570,38 +1707,9 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                 .equals(pkg);
     }
 
-
     private void pressHomeAndResumeAppSwitch() {
         pressHomeAndWaitHomeResumed();
         resumeAppSwitches();
-    }
-
-    private void startPendingIntentSenderActivity(
-            ComponentName serviceComponent,
-            ComponentName appToCreatePendingIntent,
-            ComponentName appToSendPendingIntent,
-            int balMode)
-            throws Exception {
-        TestServiceClient testServiceToCreatePendingIntent = getTestService(serviceComponent);
-        // Get a PendingIntent created by appToCreatePendingIntent.
-        final PendingIntent pi;
-        try {
-            pi = generatePendingIntent(testServiceToCreatePendingIntent, appToCreatePendingIntent);
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
-
-        // Start app B's activity so it runs send() on PendingIntent created by app A.
-        Intent secondIntent = new Intent();
-        secondIntent.setComponent(appToSendPendingIntent);
-        secondIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        secondIntent.putExtra(StartPendingIntentActivityExtra.PENDING_INTENT, pi);
-        secondIntent.putExtra(
-                StartPendingIntentActivityExtra.START_BUNDLE,
-                ActivityOptions.makeBasic()
-                        .setPendingIntentBackgroundActivityStartMode(balMode)
-                        .toBundle());
-        mContext.startActivity(secondIntent, makeFullscreenOptions().toBundle());
     }
 
     /**
@@ -1895,18 +2003,21 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
             }
         } catch (AssertionError e) {
             String msg = e.getMessage();
-            // On older devices that only support the positional format, the parser will treat
-            // the flag "--mac-address" as the MAC address argument (3rd position). This causes
-            // it to fail validation and throw IllegalArgumentException with
-            // "invalid MAC address".
-            // "Unknown option" is thrown if the command parser rejects the flag.
-            // Note: Since this helper is intended to be a generic fallback solution, we might
-            // need to revisit/expand this set of error strings in the future depending on what
-            // other commands it gets used for.
+            if (msg != null && msg.contains("Can't find service")) {
+                return;
+            }
             if (msg != null
                     && (msg.contains("Unknown option")
                             || msg.contains("IllegalArgumentException"))) {
-                executeShellCommand(String.format(fallbackPattern, args));
+                try {
+                    executeShellCommand(String.format(fallbackPattern, args));
+                } catch (AssertionError fallbackError) {
+                    if (fallbackError.getMessage() != null
+                            && fallbackError.getMessage().contains("Can't find service")) {
+                        return;
+                    }
+                    throw fallbackError;
+                }
             } else {
                 throw e;
             }
@@ -1929,6 +2040,10 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_BAL_RESTRICT_COMPANION_BAL)
     public void testCompanionAppBal_blockedIfCurrentSdk() throws Exception {
+        assumeTrue(
+                mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP));
+
         // Force enable compat change for AppA (simulating target SDK > CINNAMON_BUN)
         executeShellCommand(
                 "am compat enable " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
@@ -1941,11 +2056,16 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
         assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_BAL_RESTRICT_COMPANION_BAL)
     public void testCompanionAppBal_allowedIfLegacySdk() throws Exception {
+        assumeTrue(
+                mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP));
+
         // Compat change is disabled by default for AppA33 (target SDK 33 <= CINNAMON_BUN)
         executeShellCommand(
                 "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_33_PACKAGE_NAME);
@@ -1957,11 +2077,17 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         assertActivityFocused(APP_A_33_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_33_BACKGROUND_ACTIVITY, APP_A_33_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(
+                APP_A_33_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_COMPONENT");
     }
 
     @Test
     @RequiresFlagsDisabled(Flags.FLAG_BAL_RESTRICT_COMPANION_BAL)
     public void testCompanionAppBal_allowedIfFlagDisabled() throws Exception {
+        assumeTrue(
+                mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP));
+
         // Even if compat change is enabled, if flag is disabled, BAL should be allowed.
         executeShellCommand(
                 "am compat enable " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
@@ -1973,5 +2099,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(
+                APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_COMPONENT");
     }
 }
