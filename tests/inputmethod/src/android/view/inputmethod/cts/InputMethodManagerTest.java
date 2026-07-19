@@ -558,6 +558,9 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
         assumeFalse(
                 "Automotive devices may not invoke callbacks for non-IME animations",
                 mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
+        assumeFalse(
+                "Leanback devices may not invoke callbacks for non-IME animations",
+                mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK));
 
         withFullscreenEditorActivityAndMockImeSession(
                 editor -> {
