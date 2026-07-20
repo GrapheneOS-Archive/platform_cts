@@ -1904,7 +1904,7 @@ public class KeyAttestationTest {
     @SuppressWarnings("unchecked")
     private void checkAttestationSecurityLevelDependentParams(Attestation attestation) {
         assertThat(
-                "Attestation version must be one of: {1, 2, 3, 4, 100, 200, 300, 400, 500, 600}",
+                "Attestation version must be one of: {1, 2, 3, 4, 100, 200, 300, 400, 500}",
                 attestation.getAttestationVersion(),
                 either(is(1))
                         .or(is(2))
@@ -1914,8 +1914,7 @@ public class KeyAttestationTest {
                         .or(is(200))
                         .or(is(300))
                         .or(is(400))
-                        .or(is(500))
-                        .or(is(600)));
+                        .or(is(500)));
 
         AuthorizationList hardwareEnforced = attestation.getHardwareEnforced();
         AuthorizationList softwareEnforced = attestation.getSoftwareEnforced();
@@ -1939,8 +1938,7 @@ public class KeyAttestationTest {
                                 .or(is(200))
                                 .or(is(300))
                                 .or(is(400))
-                                .or(is(500))
-                                .or(is(600)));
+                                .or(is(500)));
 
                 checkRootOfTrust(attestation, false /* requireLocked */);
                 checkModuleHash(attestation);
@@ -1966,8 +1964,7 @@ public class KeyAttestationTest {
                                 .or(is(200))
                                 .or(is(300))
                                 .or(is(400))
-                                .or(is(500))
-                                .or(is(600)));
+                                .or(is(500)));
 
                 checkRootOfTrust(attestation, false /* requireLocked */);
                 checkModuleHash(attestation);
