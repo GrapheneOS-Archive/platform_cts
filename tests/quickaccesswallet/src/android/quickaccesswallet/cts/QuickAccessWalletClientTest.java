@@ -60,6 +60,7 @@ import android.service.quickaccesswallet.QuickAccessWalletService;
 import android.service.quickaccesswallet.SelectWalletCardRequest;
 import android.service.quickaccesswallet.WalletCard;
 import android.service.quickaccesswallet.WalletServiceEvent;
+import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -90,6 +91,7 @@ import java.util.concurrent.atomic.AtomicReference;
 @AppModeFull
 public class QuickAccessWalletClientTest {
 
+    private static final String TAG = "QuickAccessWalletClientTest";
     private static final String SETTING_KEY = "lockscreen_show_wallet";
     private static String NFC_PAYMENT_DEFAULT_COMPONENT = "nfc_payment_default_component";
 
@@ -116,6 +118,7 @@ public class QuickAccessWalletClientTest {
     private final UserSettings mUserSettings = new UserSettings(mContext);
 
     private String mDefaultPaymentApp;
+    @Nullable private String mDefaultWalletRoleHolder;
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
@@ -123,38 +126,66 @@ public class QuickAccessWalletClientTest {
 
     @Before
     public void setUp() throws Exception {
-        // Save current default payment app
+        // Backup current default payment app and wallet role holder.
         mDefaultPaymentApp = mUserSettings.get(NFC_PAYMENT_DEFAULT_COMPONENT);
+        mDefaultWalletRoleHolder = getDefaultWalletRoleHolder();
+
+        // Set up test state with default wallet role holder or fallback to default payment app.
         ComponentName component =
                 ComponentName.createRelative(mContext, TestHostApduService.class.getName());
-        // setDefaultWalletRoleHolder only succeeds if the Flag is enabled. If it fails, indicating
-        // that the flag is not enabled, we set the default payment component and test the flow
-        // without the wallet role.
-        if (!setDefaultWalletRoleHolder(mContext, component.getPackageName())) {
+        if (!setDefaultWalletRoleHolder(component.getPackageName())) {
             mUserSettings.syncSet(NFC_PAYMENT_DEFAULT_COMPONENT, component.flattenToString());
         }
-        TestQuickAccessWalletService.resetStaticFields();
 
+        // Reset service fields and adopt shell permissions for test execution.
+        TestQuickAccessWalletService.resetStaticFields();
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation().adoptShellPermissionIdentity(MANAGE_ROLE_HOLDERS);
     }
 
     @After
-    public void tearDown() throws InterruptedException {
-        // Restore saved default payment app
-        mUserSettings.syncSet(NFC_PAYMENT_DEFAULT_COMPONENT, mDefaultPaymentApp);
+    public void tearDown() throws Exception {
+        // Restore default wallet role holder.
+        List<Exception> suppressedExceptions = new ArrayList<>();
+        try {
+            setDefaultWalletRoleHolder(mDefaultWalletRoleHolder);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to restore default wallet role holder", e);
+            suppressedExceptions.add(e);
+        }
 
-        // Return all services to default state
-        setServiceState(TestQuickAccessWalletService.class,
-                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
+        // Restore default payment app.
+        try {
+            mUserSettings.syncSet(NFC_PAYMENT_DEFAULT_COMPONENT, mDefaultPaymentApp);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to restore default payment app", e);
+            suppressedExceptions.add(e);
+        }
+
+        // Restore all services to default state.
+        setServiceState(
+                TestQuickAccessWalletService.class, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
         setServiceState(NoPermissionQuickAccessWalletService.class,
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
         setServiceState(QuickAccessWalletDelegateTargetActivityService.class,
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
         TestQuickAccessWalletService.resetStaticFields();
 
+        // Clean up permissions.
         InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation().dropShellPermissionIdentity();
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
+
+        if (!suppressedExceptions.isEmpty()) {
+            Exception teardownException = new Exception("Test teardown failed or was interrupted");
+            for (Exception exception : suppressedExceptions) {
+                if (exception instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                teardownException.addSuppressed(exception);
+            }
+            throw teardownException;
+        }
     }
 
     @Test
@@ -169,7 +200,7 @@ public class QuickAccessWalletClientTest {
     @Test
     public void testIsWalletServiceAvailable_returnsFalseIfNoRoleHolder()
             throws InterruptedException {
-        assumeTrue(setDefaultWalletRoleHolder(mContext, null));
+        assumeTrue(setDefaultWalletRoleHolder(null));
 
         // setDefaultWalletHolder screws this up from when it gets done in setUp()
         InstrumentationRegistry.getInstrumentation()
@@ -797,18 +828,42 @@ public class QuickAccessWalletClientTest {
         }
     }
 
-
-    private static boolean setDefaultWalletRoleHolder(Context context, String packageName)
-            throws InterruptedException {
-        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+    @Nullable
+    private String getDefaultWalletRoleHolder() {
+        InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .adoptShellPermissionIdentity(
                         MANAGE_DEFAULT_APPLICATIONS,
                         INTERACT_ACROSS_USERS_FULL,
                         MANAGE_ROLE_HOLDERS);
         try {
-            RoleManager roleManager = context.getSystemService(RoleManager.class);
-            if (!roleManager.isRoleAvailable(RoleManager.ROLE_WALLET)) {
+            RoleManager roleManager = mContext.getSystemService(RoleManager.class);
+            if (roleManager == null || !roleManager.isRoleAvailable(RoleManager.ROLE_WALLET)) {
+                return null;
+            }
+            List<String> holders = roleManager.getRoleHolders(RoleManager.ROLE_WALLET);
+            return holders.isEmpty() ? null : holders.get(0);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Failed to get default wallet role holder", e);
+            return null;
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+        }
+    }
+
+    private boolean setDefaultWalletRoleHolder(@Nullable String packageName)
+            throws InterruptedException {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        MANAGE_DEFAULT_APPLICATIONS,
+                        INTERACT_ACROSS_USERS_FULL,
+                        MANAGE_ROLE_HOLDERS);
+        try {
+            RoleManager roleManager = mContext.getSystemService(RoleManager.class);
+            if (roleManager == null || !roleManager.isRoleAvailable(RoleManager.ROLE_WALLET)) {
                 return false;
             }
             CountDownLatch countDownLatch = new CountDownLatch(1);
@@ -822,9 +877,13 @@ public class QuickAccessWalletClientTest {
                     });
             countDownLatch.await(2000, TimeUnit.MILLISECONDS);
             return result.get();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Failed to set default wallet role holder", e);
+            return false;
         } finally {
-            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-                    .getUiAutomation().dropShellPermissionIdentity();
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
         }
     }
 }
