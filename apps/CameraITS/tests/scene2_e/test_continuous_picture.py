@@ -68,12 +68,12 @@ def _capture_frames(cam):
     fd_str = 'infinity'
     if fd != 0.0:
       fd_str = f'{_M_TO_CM/fd:.2f}cm'
-    img = image_processing_utils.convert_capture_to_rgb_image(cap)
+    img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
     patch = image_processing_utils.get_image_patch(
         img, _PATCH_X, _PATCH_Y, _PATCH_W, _PATCH_H)
     green_mean = image_processing_utils.compute_image_means(patch)[_RGB_G_CH]
     logging.debug(
-        '%d, iso: %d, exp: %.2fms, fd: %s, avg: %.3f, [ae,af,awb]'
+        '%d, iso: %d, exp: %.2fms, fd: %s, avg: %.1f, [ae,af,awb]'
         ': [%d,%d,%d]', i, iso, exp * _NS_TO_MS, fd_str, green_mean, ae_state,
         af_state, awb_state)
     cap_3a_state_list.append([ae_state, af_state, awb_state])
@@ -122,7 +122,7 @@ class ContinuousPictureTest(its_base_test.ItsBaseTest):
       final_3a = cap_3a_state_list[_NUM_FRAMES-1]
       if final_3a != list(_CONVERGED_3A):
         for i, img in enumerate(imgs):
-          image_processing_utils.write_image(
+          image_processing_utils.write_uint8_image(
               img, f'{os.path.join(self.log_path, _NAME)}_{i}.jpg')
         raise AssertionError(
             f'Last frame [AE,AF,AWB]: {final_3a}. CONVERGED: {_CONVERGED_3A}.')
