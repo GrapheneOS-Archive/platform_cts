@@ -185,6 +185,11 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
         // Move satellite to off state to clean up all pending resources
         // and reset telephony states.
         moveSatelliteToOffState();
+
+        assertTrue("Failed to restore gateway service package name",
+                sMockSatelliteServiceManager.restoreSatelliteGatewayServicePackageName());
+        assertTrue("Failed to restore satellite service package name",
+                sMockSatelliteServiceManager.restoreSatelliteServicePackageName());
     }
 
     /**
