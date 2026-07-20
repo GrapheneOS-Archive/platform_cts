@@ -81,10 +81,6 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
     private static final int SAMPLING_RATE = 48000;
     private static final int RECORD_SOURCE = MediaRecorder.AudioSource.VOICE_RECOGNITION;
 
-    private static final int BANDS_MIC = 3;
-    private static final int BANDS_TONE = 3;
-    private static final int BANDS_BACKGROUND = 3;
-
     private int mCurrentTest = TEST_NONE;
     // We can pass the test even if all of them don't PASS, but all test must be RUN
     private boolean mTestsDone[] = new boolean[TEST_COUNT];
@@ -134,6 +130,9 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
     private double mRMSTone;
     private double mRMSMaxTone;
 
+    private static final int BANDS_MIC = 3;
+    private static final int BANDS_TONE = 3;
+    private static final int BANDS_BACKGROUND = 3;
     private AudioBandSpecs[] mBandSpecsMic = new AudioBandSpecs[BANDS_MIC];
     private AudioBandSpecs[] mBandSpecsTone = new AudioBandSpecs[BANDS_TONE];
     private AudioBandSpecs[] mBandSpecsBack = new AudioBandSpecs[BANDS_BACKGROUND];
@@ -216,11 +215,6 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
                             break;
                     }
                 }
-            }
-
-            @Override
-            public void markerReached(AudioRecord track) {
-
             }
         };
 
@@ -627,7 +621,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
         processSpectrum(mResultsBack, mBandSpecsBack, -1); //no reference for offset
 
         //Tone test
-        boolean toneTestSuccess = true;
+        boolean toneTestSuccess = isToneTestSuccessful();
         {
             //rms level should be -36 dbfs +/- 3 db?
             double rmsMaxDb = 20 * Math.log10(mRMSMaxTone);
@@ -635,9 +629,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
             sb.append(String.format("Target RMS level: %.2f dBFS +/- %.2f dB\n",
                     TONE_RMS_EXPECTED,
                     TONE_RMS_MAX_ERROR));
-            //check that the spectrum is really a tone around 1 khz
-            if (Math.abs(rmsMaxDb - TONE_RMS_EXPECTED) > TONE_RMS_MAX_ERROR) {
-                toneTestSuccess = false;
+            if (!toneTestSuccess) {
                 sb.append("RMS level test FAILED\n");
             } else {
                 sb.append(" RMS level test SUCCESSFUL\n");
@@ -854,9 +846,9 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
         private int mBandCount;
         private String mLabel;
         public double[] mValuesLog;
-        int[] mPointsPerBand; // = new int[mBands];
-        double[] mAverageEnergyPerBand;// = new double[mBands];
-        int[] mInBoundPointsPerBand;// = new int[mBands];
+        int[] mPointsPerBand; // = new int[BANDS_MIC];
+        double[] mAverageEnergyPerBand;// = new double[BANDS_MIC];
+        int[] mInBoundPointsPerBand;// = new int[BANDS_MIC];
         Results(String label, int testId, int bandCount) {
             mLabel = label;
             mTestId = testId;
@@ -950,6 +942,11 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
         } else {
             resetTestStatus();
         }
+    }
+
+    private boolean isToneTestSuccessful() {
+        double rmsMaxDb = 20 * Math.log10(mRMSMaxTone);
+        return Math.abs(rmsMaxDb - TONE_RMS_EXPECTED) <= TONE_RMS_MAX_ERROR;
     }
 
     //append results
