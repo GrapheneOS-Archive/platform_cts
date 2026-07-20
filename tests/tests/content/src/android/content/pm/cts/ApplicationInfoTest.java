@@ -30,6 +30,8 @@ import static android.content.pm.cts.util.PackageTestUtils.hasLockAppsPermission
 import static android.content.pm.cts.util.PackageTestUtils.installPackageScoped;
 import static android.content.pm.cts.util.PackageTestUtils.setHomeRoleHolderScoped;
 import static android.content.pm.cts.util.PackageTestUtils.setPackageAppLockEnabledScoped;
+import static android.security.Flags.FLAG_APP_LOCK_APIS;
+import static android.security.Flags.FLAG_APP_LOCK_CORE;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -273,7 +275,7 @@ public class ApplicationInfoTest {
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled(FLAG_APP_LOCK_APIS)
     public void testWriteToParcelWithAppLockFlags() throws NameNotFoundException {
         ApplicationInfo applicationInfo = getContext().getPackageManager().getApplicationInfo(
                 getPackageName(), PackageManager.ApplicationInfoFlags.of(0));
@@ -447,7 +449,7 @@ public class ApplicationInfoTest {
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @RequiresAppLockSupported
     @ApiTest(
             apis = {
@@ -481,7 +483,7 @@ public class ApplicationInfoTest {
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @RequiresAppLockSupported
     @ApiTest(
             apis = {
@@ -512,7 +514,7 @@ public class ApplicationInfoTest {
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @RequiresAppLockSupported
     @ApiTest(
             apis = {
@@ -542,7 +544,7 @@ public class ApplicationInfoTest {
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @RequiresAppLockSupported
     @ApiTest(
             apis = {
@@ -576,7 +578,7 @@ public class ApplicationInfoTest {
     // the GET_APP_LOCK_INFO flag (among others).
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @RequiresAppLockSupported
     @ApiTest(
             apis = {
@@ -617,7 +619,7 @@ public class ApplicationInfoTest {
     // the GET_APP_LOCK_INFO flag (among others).
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @RequiresAppLockSupported
     @ApiTest(
             apis = {
@@ -656,7 +658,7 @@ public class ApplicationInfoTest {
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @RequiresAppLockSupported
     @ApiTest(
             apis = {
@@ -690,7 +692,7 @@ public class ApplicationInfoTest {
     // GET_ATTRIBUTIONS_LONG flag is present (in contrast to the deprecated GET_ATTRIBUTIONS flag).
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @RequiresAppLockSupported
     @ApiTest(
             apis = {
@@ -723,12 +725,13 @@ public class ApplicationInfoTest {
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @RequiresAppLockSupported
-    @ApiTest(apis = {
-            "android.content.pm.PackageManager#getApplicationInfo",
-            "android.content.pm.PackageManager#GET_APP_LOCK_INFO",
-    })
+    @ApiTest(
+            apis = {
+                "android.content.pm.PackageManager#getApplicationInfo",
+                "android.content.pm.PackageManager#GET_APP_LOCK_INFO",
+            })
     public void testGetApplicationInfo_exemptPackage_returnsIsAppLockSupportedFalse()
             throws Exception {
         final Context context = getContext();
@@ -755,12 +758,13 @@ public class ApplicationInfoTest {
 
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @RequiresAppLockSupported
-    @ApiTest(apis = {
-            "android.content.pm.PackageManager#getApplicationInfo",
-            "android.content.pm.PackageManager#GET_APP_LOCK_INFO",
-    })
+    @ApiTest(
+            apis = {
+                "android.content.pm.PackageManager#getApplicationInfo",
+                "android.content.pm.PackageManager#GET_APP_LOCK_INFO",
+            })
     public void testGetApplicationInfo_supervisedUser_returnsIsAppLockSupportedFalse()
             throws Exception {
         final Context context = getContext();
