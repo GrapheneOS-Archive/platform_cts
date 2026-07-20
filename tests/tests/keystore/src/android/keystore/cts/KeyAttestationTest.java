@@ -587,6 +587,12 @@ public class KeyAttestationTest {
                 assertNotEquals(0, keyStoreFeatureVersion);
             }
             if (keyStoreFeatureVersion != 0) {
+                // TODO(b/480098443): Remove before API is frozen. During unfrozen HAL development
+                // (KeyMint V6), hardware TA prebuilts may still report 500. This allows 500/600
+                // version mismatch during HAL version bump period.
+                if (keyStoreFeatureVersion == 600 && kmVersionFromAttestation == 500) {
+                    kmVersionFromAttestation = 600;
+                }
                 assertEquals(
                         "KeyMint version in attestation ("
                                 + kmVersionFromAttestation
@@ -1904,7 +1910,7 @@ public class KeyAttestationTest {
     @SuppressWarnings("unchecked")
     private void checkAttestationSecurityLevelDependentParams(Attestation attestation) {
         assertThat(
-                "Attestation version must be one of: {1, 2, 3, 4, 100, 200, 300, 400, 500}",
+                "Attestation version must be one of: {1, 2, 3, 4, 100, 200, 300, 400, 500, 600}",
                 attestation.getAttestationVersion(),
                 either(is(1))
                         .or(is(2))
@@ -1914,7 +1920,8 @@ public class KeyAttestationTest {
                         .or(is(200))
                         .or(is(300))
                         .or(is(400))
-                        .or(is(500)));
+                        .or(is(500))
+                        .or(is(600)));
 
         AuthorizationList hardwareEnforced = attestation.getHardwareEnforced();
         AuthorizationList softwareEnforced = attestation.getSoftwareEnforced();
@@ -1938,7 +1945,8 @@ public class KeyAttestationTest {
                                 .or(is(200))
                                 .or(is(300))
                                 .or(is(400))
-                                .or(is(500)));
+                                .or(is(500))
+                                .or(is(600)));
 
                 checkRootOfTrust(attestation, false /* requireLocked */);
                 checkModuleHash(attestation);
@@ -1964,7 +1972,8 @@ public class KeyAttestationTest {
                                 .or(is(200))
                                 .or(is(300))
                                 .or(is(400))
-                                .or(is(500)));
+                                .or(is(500))
+                                .or(is(600)));
 
                 checkRootOfTrust(attestation, false /* requireLocked */);
                 checkModuleHash(attestation);
