@@ -128,25 +128,25 @@ class RuntimeMetadataTest {
     @Test
     fun installPackageWithAppFunction_runtimeMetadataExist_noFunctionIdProperty() =
         doBlockingWithPermissions(Manifest.permission.EXECUTE_APP_FUNCTIONS) {
-            installPackage(AppFunctionMetadataTestHelper.HelperApp.APK_PATH)
+            installPackage(AppFunctionMetadataTestHelper.LegacySchemaHelperApp.APK_PATH)
 
             retryAssert {
                 assertThat(
                         queryStaticAppFunctionNames(
-                            AppFunctionMetadataTestHelper.HelperApp.PACKAGE_NAME
+                            AppFunctionMetadataTestHelper.LegacySchemaHelperApp.PACKAGE_NAME
                         )
                     )
                     .containsExactlyElementsIn(
-                        AppFunctionMetadataTestHelper.HelperApp.FunctionNames
+                        AppFunctionMetadataTestHelper.LegacySchemaHelperApp.FunctionNames
                             .ALL_FUNCTIONS
                     )
                 assertThat(
                         queryRuntimeAppFunctionNames(
-                            AppFunctionMetadataTestHelper.HelperApp.PACKAGE_NAME
+                            AppFunctionMetadataTestHelper.LegacySchemaHelperApp.PACKAGE_NAME
                         )
                     )
                     .containsExactlyElementsIn(
-                        AppFunctionMetadataTestHelper.HelperApp.FunctionNames
+                        AppFunctionMetadataTestHelper.LegacySchemaHelperApp.FunctionNames
                             .ALL_FUNCTIONS
                     )
             }
