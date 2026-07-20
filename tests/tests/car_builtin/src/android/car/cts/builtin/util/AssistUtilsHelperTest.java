@@ -137,28 +137,24 @@ public final class AssistUtilsHelperTest {
         callbackHelperImpl.waitForCallback();
         listener.waitForSessionChange();
         waitForUI();
-        listener.reset();
+        hideSessionAndWait(listener);
 
-        AssistUtilsHelper.hideCurrentSession(mContext);
-
-        // If the session is already hidden skip wait
-        if (listener.mIsSessionShown) {
-            listener.waitForSessionChange();
-        }
         assertWithMessage("Voice interaction session when hidden")
                 .that(listener.mIsSessionShown).isFalse();
-        waitForUI();
     }
 
     private void hideSessionAndWait(TestVoiceInteractionSessionListener listener) throws Exception {
-        // Do nothing if no Assistant session is running.
-        if (!AssistUtilsHelper.isSessionRunning(mContext) || !listener.mIsSessionShown) {
+        // Do nothing if no Assistant session is shown.
+        if (!listener.mIsSessionShown) {
             return;
         }
 
+        listener.reset();
         AssistUtilsHelper.hideCurrentSession(mContext);
 
-        listener.waitForSessionChange();
+        if (listener.mIsSessionShown) {
+            listener.waitForSessionChange();
+        }
         waitForUI();
     }
 
@@ -173,8 +169,8 @@ public final class AssistUtilsHelperTest {
     private static final class TestVoiceInteractionSessionListener implements
             AssistUtilsHelper.VoiceInteractionSessionListenerHelper {
 
-        private CountDownLatch mChangeWait = new CountDownLatch(1);
-        private boolean mIsSessionShown;
+        private volatile CountDownLatch mChangeWait = new CountDownLatch(1);
+        private volatile boolean mIsSessionShown;
 
         @Override
         public void onVoiceSessionShown() {
