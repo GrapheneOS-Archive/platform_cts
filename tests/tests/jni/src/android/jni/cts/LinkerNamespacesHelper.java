@@ -19,7 +19,6 @@ package android.jni.cts;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManager.NameNotFoundException;
-import android.os.Build;
 
 import androidx.test.InstrumentationRegistry;
 
@@ -67,6 +66,7 @@ class LinkerNamespacesHelper {
         "libnativewindow.so",
         "libOpenMAXAL.so",
         "libOpenSLES.so",
+        "libopenxr.so",
         "libRS.so",
         "libstdc++.so",
         "libsync.so",
