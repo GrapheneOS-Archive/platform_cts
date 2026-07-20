@@ -39,7 +39,6 @@ import android.view.autofill.AutofillId;
 import android.view.autofill.AutofillValue;
 
 import androidx.test.filters.FlakyTest;
-import androidx.test.uiautomator.UiObject2;
 
 import org.junit.Test;
 import org.junit.rules.TestRule;
@@ -110,7 +109,13 @@ public class InlineAugmentedWebViewActivityTest extends
         // Set service.
         enableAutofillServices();
 
-        testBasicAugmentedAutofill();
+        MyWebView myWebView = prepareBasicAugmentedAutofill();
+
+        // Now Autofill it.
+        myWebView.expectAutofill("dude", "sweet");
+        mUiBot.selectDataset("dude");
+        myWebView.assertAutofilled();
+        mUiBot.assertNoDatasets();
     }
 
     @Test
@@ -118,10 +123,9 @@ public class InlineAugmentedWebViewActivityTest extends
         // Set service.
         enableAutofillServices();
 
-        testBasicAugmentedAutofill();
+        prepareBasicAugmentedAutofill();
 
         // Now pretend user typing something by updating the value in the input field.
-        mActivity.getUsernameInput().click();
         mActivity.dispatchKeyPress(KeyEvent.KEYCODE_U);
 
         // Expect the inline suggestion to disappear.
@@ -133,7 +137,7 @@ public class InlineAugmentedWebViewActivityTest extends
         enableAugmentedService();
     }
 
-    private void testBasicAugmentedAutofill() throws Exception {
+    private MyWebView prepareBasicAugmentedAutofill() throws Exception {
         // Load WebView
         MyWebView myWebView = mActivity.loadWebView(mUiBot);
         mUiBot.waitForIdleSync();
@@ -168,14 +172,11 @@ public class InlineAugmentedWebViewActivityTest extends
         AugmentedHelper.assertBasicRequestInfo(request, mActivity, usernameId,
                 (AutofillValue) null);
 
-        final UiObject2 datasetPicker = mUiBot.assertDatasets("dude");
+        mUiBot.assertDatasets("dude");
 
-        // Now Autofill it.
-        myWebView.expectAutofill("dude", "sweet");
-        mUiBot.selectDataset(datasetPicker, "dude");
-        myWebView.assertAutofilled();
-        mUiBot.assertNoDatasets();
+        return myWebView;
     }
+
 
     private AutofillId getAutofillIdByWebViewTag(FillRequest autofillRequest, String tag) {
         ViewNode viewNode = Helper.findNodeByHtmlName(autofillRequest.structure, tag);
