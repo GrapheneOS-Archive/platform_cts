@@ -71,7 +71,7 @@ public final class VerifyAppsPolicyScopeDevice
     apis =
         [
             "android.app.admin.policy.AdvancedSecurityOverrides#VERIFY_APPS",
-            "android.app.admin.policy.AdvancedSecurityOverrides#VERIFY_APPS_ENFORCED",
+            "android.app.admin.policy.AdvancedSecurityOverrides#VERIFY_APPS_ENABLED",
             "android.app.admin.policy.AdvancedSecurityOverrides#VERIFY_APPS_USER_CHOICE",
         ]
 )
@@ -81,7 +81,7 @@ class VerifyAppsGeneratedTest : CommonPolicyTests<Int>() {
 
     override val validValues by lazy {
         listOf(
-            AdvancedSecurityOverrides.VERIFY_APPS_ENFORCED,
+            AdvancedSecurityOverrides.VERIFY_APPS_ENABLED,
             AdvancedSecurityOverrides.VERIFY_APPS_USER_CHOICE,
         )
     }
