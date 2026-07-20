@@ -24,12 +24,14 @@ import java.util.Optional
  * Automatically enables the secure setting for Agent Task feature
  */
 class EnableSettingStep : Step<Unit>() {
+    private var done = false
     override fun getValue(): Optional<Unit> {
-        return Optional.of(Unit)
+        return if (done) Optional.of(Unit) else Optional.empty()
     }
 
     override fun interact() {
         show("Setting value to true")
-        UserSettings().set("status_bar_agent_icon_enabled", "1")
+        UserSettings().syncSet("status_bar_agent_icon_enabled", "1")
+        done = true
     }
 }
