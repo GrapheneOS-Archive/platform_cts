@@ -7872,7 +7872,6 @@ public class TelephonyManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SUPPORT_SLOT_SWITCHING_2PSIM_1ESIM_CONFIG)
     public void testSimTypeInfo() {
         assumeTrue(
                 "Device does not have FEATURE_TELEPHONY_SUBSCRIPTION",
