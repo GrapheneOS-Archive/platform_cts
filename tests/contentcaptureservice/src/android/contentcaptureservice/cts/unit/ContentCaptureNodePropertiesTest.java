@@ -78,6 +78,15 @@ public class ContentCaptureNodePropertiesTest {
     }
 
     @Test
+    public void testGetBounds_whenHasBoundsIsFalse_isNoOp() {
+        ContentCaptureNodeProperties properties = new ContentCaptureNodeProperties();
+        assertThat(properties.hasBounds()).isFalse();
+        Rect outBounds = new Rect(5, 10, 15, 20);
+        properties.getBounds(outBounds);
+        assertThat(outBounds).isEqualTo(new Rect(5, 10, 15, 20));
+    }
+
+    @Test
     public void testSetAndGetText() {
         ContentCaptureNodeProperties properties = new ContentCaptureNodeProperties();
         properties.setText("test text");
