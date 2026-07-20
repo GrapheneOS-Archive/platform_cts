@@ -38,11 +38,12 @@ public class CVE_2026_0087 extends NonRootSecurityTestCase {
     @Test
     public void testPocCVE_2026_0087() {
         try {
-            // Install the package.
-            installPackage("CVE-2026-0087.apk");
+            // Install the packages.
+            installPackage("CVE-2026-0087-test.apk");
+            installPackage("CVE-2026-0087-helper.apk");
 
-            // Run the test by setting required 'Wildcard Domain' as verified.
-            final String packageName = "android.security.cts.CVE_2026_0087";
+            // Run the test by setting required wildcard domain as verified.
+            final String packageName = "android.security.cts.CVE_2026_0087_test";
             try (AutoCloseable setAppLink = withVerifiedAppLink(packageName)) {
                 runDeviceTests(new DeviceTestRunOptions(packageName));
             }
@@ -51,7 +52,7 @@ public class CVE_2026_0087 extends NonRootSecurityTestCase {
         }
     }
 
-    // Manually verify the required domain and reset once done.
+    // Helper method to manually verify the required domain and reset once done.
     private AutoCloseable withVerifiedAppLink(String packageName)
             throws DeviceNotAvailableException {
         // Force verify the given domain.
@@ -65,7 +66,8 @@ public class CVE_2026_0087 extends NonRootSecurityTestCase {
         };
     }
 
-    // Return the 'set-app-links' command by formatting with required arguments.
+    // Helper method which returns the 'set-app-links' command by formatting with required
+    // arguments.
     private String setAppLinksCmd(String packageName, String state, String domain) {
         return String.format("pm set-app-links --package %s %s %s", packageName, state, domain);
     }

@@ -739,6 +739,9 @@ TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingPackageAndPro
  * set.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledPackageBudget) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to get budget";
+    }
     uint64_t bytes;
 
     SetMemoryBudgetWrapper memoryBudgetWrapper(RESET_PACKAGE);
@@ -754,6 +757,9 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledPackageBudget) {
  * set.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledProcessBudget) {
+    if (isIsolatedProcess()) {
+        GTEST_SKIP() << "Isolated process cannot access cgroups to get budget";
+    }
     uint64_t bytes;
 
     SetMemoryBudgetWrapper memoryBudgetWrapper(RESET_PROCESS);

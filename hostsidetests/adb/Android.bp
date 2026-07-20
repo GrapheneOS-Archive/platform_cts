@@ -15,7 +15,6 @@ java_test_host {
     libs: [
         "cts-tradefed",
         "tradefed",
-        "compatibility-host-util",
     ],
     static_libs: [
         "CtsAdbHostTestCases_res",
