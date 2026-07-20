@@ -40,7 +40,7 @@ _PLOT_LEGEND_CIRCLE_SIZE = 10
 _PLOT_LEGEND_TRIANGLE_SIZE = 6
 _STATIONARY_LENS_NUM_FRAMES = 4  # num of frames to wait for lens to stabilize
 _STATIONARY_LENS_NUM_TRIES = 1  # num of tries to wait for lens to stabilize
-_THRESHOLD_MAX_RMS_DIFF = 0.03
+_THRESHOLD_MAX_RMS_DIFF = 7.65
 _YUV_STR = 'yuv'
 
 
@@ -69,11 +69,12 @@ def do_capture_and_extract_rgb_means(
   if debug and camera_properties_utils.raw(props):
     out_surfaces = [{'format': 'raw'}, out_surface]
     cap_raw, cap = cam.do_capture(req, out_surfaces)
-    img_raw = image_processing_utils.convert_capture_to_rgb_image(
+    img_raw = image_processing_utils.convert_capture_to_rgb_uint8_image(
         cap_raw, props=props)
-    image_processing_utils.write_image(
+    image_processing_utils.write_uint8_image(
         img_raw,
-        f'{name_with_log_path}_raw_{img_type}_w{size[0]}_h{size[1]}.png', True)
+        f'{name_with_log_path}_raw_{img_type}_w{size[0]}_h{size[1]}.png',
+        apply_gamma=True)
   else:
     cap = capture_request_utils.stationary_lens_capture(
         cam, req, out_surface,
@@ -87,23 +88,24 @@ def do_capture_and_extract_rgb_means(
   if img_type == _JPG_STR:
     if cap['format'] != 'jpeg':
       raise AssertionError(f"{cap['format']} != jpeg")
-    img = image_processing_utils.decompress_jpeg_to_rgb_image(cap['data'])
+    img = image_processing_utils.decompress_jpeg_to_rgb_uint8_image(
+        cap['data']
+    )
   else:
     if cap['format'] != img_type:
       raise AssertionError(f"{cap['format']} != {img_type}")
-    img = image_processing_utils.convert_capture_to_rgb_image(cap)
+    img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
   if cap['width'] != size[0]:
     raise AssertionError(f"{cap['width']} != {size[0]}")
   if cap['height'] != size[1]:
     raise AssertionError(f"{cap['height']} != {size[1]}")
 
   if img_type == _JPG_STR:
-    if img.shape[0] != size[1]:
-      raise AssertionError(f'{img.shape[0]} != {size[1]}')
-    if img.shape[1] != size[0]:
-      raise AssertionError(f'{img.shape[1]} != {size[0]}')
-    if img.shape[2] != 3:
-      raise AssertionError(f'{img.shape[2]} != 3')
+    expected_shape = (size[1], size[0], 3)
+    if img.shape != expected_shape:
+      raise AssertionError(
+          f'JPEG image shape {img.shape} != expected {expected_shape}'
+      )
   patch = image_processing_utils.get_image_patch(
       img, _PATCH_X, _PATCH_Y, _PATCH_W, _PATCH_H)
   rgb = image_processing_utils.compute_image_means(patch)
@@ -194,7 +196,7 @@ class YuvJpegAllTest(its_base_test.ItsBaseTest):
                '-g^', alpha=_PLOT_ALPHA, markersize=_PLOT_MARKER_SIZE)
       plt.plot(jpg_index, [rgb[2] for rgb in jpg_rgbs],
                '-b^', alpha=_PLOT_ALPHA, markersize=_PLOT_MARKER_SIZE)
-      plt.ylim([0, 1])
+      plt.ylim([0, 255])
       ax = plt.gca()
       ax.xaxis.set_major_locator(MaxNLocator(integer=True))  # x-axis integers
       yuv_marker = mlines.Line2D([], [], linestyle='None',
@@ -207,7 +209,7 @@ class YuvJpegAllTest(its_base_test.ItsBaseTest):
                                  label='JPEG')
       ax.legend(handles=[yuv_marker, jpg_marker])
       plt.xlabel('format number')
-      plt.ylabel('RGB avg [0, 1]')
+      plt.ylabel('RGB avg [0, 255]')
       plt.savefig(f'{name_with_log_path}_plot_means.png')
 
       # Assert all captures are similar in RGB space using rgbs[0] as ref.
@@ -222,12 +224,12 @@ class YuvJpegAllTest(its_base_test.ItsBaseTest):
       marginal_pass_msgs = []
       if max_diff >= _THRESHOLD_MAX_RMS_DIFF:
         for img in yuv_imgs:
-          image_processing_utils.write_image(
+          image_processing_utils.write_uint8_image(
               img,
               f'{name_with_log_path}_yuv_{img.shape[1]}x{img.shape[0]}.png'
           )
         for img in jpg_imgs:
-          image_processing_utils.write_image(
+          image_processing_utils.write_uint8_image(
               img,
               f'{name_with_log_path}_jpg_{img.shape[1]}x{img.shape[0]}.png'
           )
