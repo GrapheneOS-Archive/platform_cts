@@ -1974,6 +1974,10 @@ public class CommonPermissions {
     public static final String MANAGE_DEVICE_POLICY_WIFI =
             "android.permission.MANAGE_DEVICE_POLICY_WIFI";
 
+    /** See {@link Manifest#MANAGE_DEVICE_POLICY_DEVICE_IDENTIFIERS} */
+    public static final String MANAGE_DEVICE_POLICY_DEVICE_IDENTIFIERS =
+            "android.permission.MANAGE_DEVICE_POLICY_DEVICE_IDENTIFIERS";
+
     /** See {@link Manifest#MANAGE_DEVICE_POLICY_SCREEN_CAPTURE} */
     public static final String MANAGE_DEVICE_POLICY_SCREEN_CAPTURE =
             "android.permission.MANAGE_DEVICE_POLICY_SCREEN_CAPTURE";
