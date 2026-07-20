@@ -389,3 +389,19 @@ filegroup {
     srcs: [":android-cts-verifier-app-list"],
     export_to_make_var: "SOONG_ANDROID_CTS_VERIFIER_APP_LIST",
 }
+
+android_ravenwood_test {
+    name: "CtsVerifierAudioRtsRavenwoodTest",
+    srcs: [
+        "src/com/android/cts/verifier/audio/rts/utils/RtsTestUtils.java",
+        "src/com/android/cts/verifier/audio/rts/base/AudioRTS.java",
+        "src/com/android/cts/verifier/audio/rts/base/RigCapability.java",
+        "test/src/com/android/cts/verifier/audio/rts/utils/RtsTestUtilsTest.java",
+    ],
+    static_libs: [
+        "androidx.test.rules",
+        "androidx.test.ext.junit",
+        "mockito-target-minus-junit4",
+    ],
+    auto_gen_config: true,
+}
