@@ -26,6 +26,9 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import android.os.OutcomeReceiver;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.SignalStrength;
 import android.telephony.TelephonyManager;
 
@@ -34,6 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.android.compatibility.common.util.CarrierPrivilegeUtils;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -42,7 +46,11 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
+@RequiresFlagsEnabled(com.android.internal.telephony.flags.Flags.FLAG_REQUEST_SIGNAL_STRENGTH)
 public class RequestSignalStrengthApiTest extends OpportunisticMockModemTestBase {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private static final String TAG = "RequestSignalStrengthApiTest";
     private TelephonyManager mTelephonyManager;
 
@@ -105,8 +113,11 @@ public class RequestSignalStrengthApiTest extends OpportunisticMockModemTestBase
                                             resultQueue.offer(error);
                                         }
                                     });
-                    SignalStrength result = (SignalStrength) resultQueue.poll(5, TimeUnit.SECONDS);
+                    Object result = resultQueue.poll(5, TimeUnit.SECONDS);
                     assertNotNull("Timed out waiting for signal strength update", result);
+                    if (result instanceof Exception) {
+                        throw (Exception) result;
+                    }
                 });
     }
 
