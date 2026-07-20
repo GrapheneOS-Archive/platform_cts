@@ -2,8 +2,8 @@
   "id": 1,
   "command": "register",
   "name": "Hori Fighting Stick Mini (PS5 Mode)",
-  "vid": 3853,
-  "pid": 435,
+  "vid": 0xf0d,
+  "pid": 0x1b3,
   "bus": "usb",
   "source": "KEYBOARD | GAMEPAD | JOYSTICK",
   "descriptor": [
