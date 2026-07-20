@@ -48,7 +48,20 @@ public class DeveloperVerificationTestBase extends InstallationTestBase {
         super.setup();
         // Developer verification CUJs are only available on Pia V2
         assumeTrue(sUsePiaV2);
+        // Only run these tests on devices that have configured a developer verification provider.
+        assumeTrue(hasDeveloperVerificationProvider());
+
         uninstallPackage(EMPTY_TEST_APP_PACKAGE_NAME);
+    }
+
+    private boolean hasDeveloperVerificationProvider() {
+        String verifierComponentNameStr =
+                SystemUtil.runShellCommand("pm get-developer-verification-service-provider").trim();
+        // No verifier installed
+        if ("No verification service provider specified.".equals(verifierComponentNameStr)) {
+            return false;
+        }
+        return true;
     }
 
     @After
