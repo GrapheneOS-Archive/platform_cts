@@ -7886,21 +7886,54 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
                             >= 0);
             assertTrue(twtStats.get().getInt(TwtSession.TWT_STATS_KEY_INT_EOSP_COUNT) >= 0);
 
-            // Verify TWT session teardown
-            testTwtSessionCallback.mTwtSession.get().teardown();
-            synchronized (mLock) {
-                now = System.currentTimeMillis();
-                deadline = now + TEST_WAIT_DURATION_MS;
-                while (testTwtSessionCallback.mTwtTeardownReasonCode.get() == -1
-                        && now < deadline) {
-                    mLock.wait(deadline - now);
+            // Verify TWT session teardown with retries if driver is busy
+            int retryCount = 0;
+            boolean teardownSucceeded = false;
+            while (retryCount < 3 && !teardownSucceeded) {
+                testTwtSessionCallback.mTwtErrorCode.set(-1);
+                testTwtSessionCallback.mTwtTeardownReasonCode.set(-1);
+                testTwtSessionCallback.mTwtSession.get().teardown();
+                synchronized (mLock) {
                     now = System.currentTimeMillis();
+                    deadline = now + TEST_WAIT_DURATION_MS;
+                    while (testTwtSessionCallback.mTwtTeardownReasonCode.get() == -1
+                            && testTwtSessionCallback.mTwtErrorCode.get() == -1
+                            && now < deadline) {
+                        mLock.wait(deadline - now);
+                        now = System.currentTimeMillis();
+                    }
+                }
+                if (testTwtSessionCallback.mTwtTeardownReasonCode.get() != -1) {
+                    teardownSucceeded = true;
+                } else if (testTwtSessionCallback.mTwtErrorCode.get()
+                        == TwtSessionCallback.TWT_ERROR_CODE_NOT_AVAILABLE) {
+                    retryCount++;
+                    if (retryCount < 3) {
+                        Log.i(
+                                TAG,
+                                "TWT teardown failed with NOT_AVAILABLE, retrying in 500ms..."
+                                        + " (retry "
+                                        + retryCount
+                                        + ")");
+                        SystemClock.sleep(500);
+                    }
+                } else {
+                    // Fail fast on other errors or timeout
+                    break;
                 }
             }
-            assertNotEquals("TwtSession#teardown() timed out !", -1,
-                    testTwtSessionCallback.mTwtTeardownReasonCode.get());
-            assertTrue(testTwtSessionCallback.mTwtTeardownReasonCode.get()
-                    == TwtSessionCallback.TWT_REASON_CODE_LOCALLY_REQUESTED);
+            if (!teardownSucceeded) {
+                if (testTwtSessionCallback.mTwtErrorCode.get() != -1) {
+                    fail(
+                            "TwtSession#teardown() failed with error: "
+                                    + testTwtSessionCallback.mTwtErrorCode.get());
+                } else {
+                    fail("TwtSession#teardown() timed out !");
+                }
+            }
+            assertTrue(
+                    testTwtSessionCallback.mTwtTeardownReasonCode.get()
+                            == TwtSessionCallback.TWT_REASON_CODE_LOCALLY_REQUESTED);
         } finally {
             uiAutomation.dropShellPermissionIdentity();
         }
