@@ -423,6 +423,16 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
                 assertNotNull("Could not find PIN pad key: " + keyId, key);
                 key.click();
             }
+
+            // TODO: b/536837064 - Replace with an assert that "enter" key exists.
+            UiObject2 enterKey = findView(KEY_ENTER);
+            if (enterKey == null) {
+                enterKey = findView(WEAR_KEYPAD_LEGACY_ID_PREFIX + "enter");
+            }
+            if (enterKey != null) {
+                Log.d(TAG, "Clicking watch PIN enter key");
+                enterKey.click();
+            }
         } else if (credentialPinPad != null) {
             Log.d(TAG, "Injecting credential keys");
             injectCredentialKeys();
