@@ -309,12 +309,10 @@ public class VirtualCameraCaptureTest {
                         ApplicationProvider.getApplicationContext().getMainExecutor(),
                         new CameraCaptureSession.StateCallback() {
                             @Override
-                            public void onConfigured(@NonNull CameraCaptureSession session) {
-                            }
+                            public void onConfigured(@NonNull CameraCaptureSession session) {}
 
                             @Override
-                            public void onConfigureFailed(@NonNull CameraCaptureSession session) {
-                            }
+                            public void onConfigureFailed(@NonNull CameraCaptureSession session) {}
                         }));
 
         assertThat(mCaptureHelper.getVirtualCameraCallback().getConfiguredStreamCount())
@@ -339,8 +337,6 @@ public class VirtualCameraCaptureTest {
         mCaptureHelper.verifyCaptureFailed();
         assertThat(mCaptureHelper.getCaptureFailures()).hasSize(1);
     }
-
-
 
     @Parameters(method = "getOutputPixelFormats")
     @TestCaseName("{method}_{params}")
@@ -399,8 +395,8 @@ public class VirtualCameraCaptureTest {
         int width = 460;
         int height = 260;
         double maxImageDiff = 20;
-        mCaptureHelper.createVirtualCamera(width, height, YUV_420_888,
-                VirtualCameraCaptureHelper.CAMERA_MAX_FPS, lensFacing);
+        mCaptureHelper.createVirtualCamera(
+                width, height, YUV_420_888, VirtualCameraCaptureHelper.CAMERA_MAX_FPS, lensFacing);
         testSimilarOutputToGolden(width, height, maxImageDiff);
     }
 
@@ -416,13 +412,8 @@ public class VirtualCameraCaptureTest {
         Bitmap bitmapFromCamera = jpegImageToBitmap(imageFromCamera);
         Bitmap golden = loadBitmapFromRaw(R.raw.golden_test_video);
         VirtualCameraUtils.assertImagesSimilar(
-                bitmapFromCamera,
-                golden,
-                "renderFromMediaCodec_golden_from_pixel",
-                maxImageDiff);
+                bitmapFromCamera, golden, "renderFromMediaCodec_golden_from_pixel", maxImageDiff);
     }
-
-
 
     @Test
     public void captureImage_withCustomTimestamp_withImageWriter() {
@@ -444,13 +435,11 @@ public class VirtualCameraCaptureTest {
                                     imageWriter.close();
                                 });
         Image imageFromCamera = mCaptureHelper.captureImage(captureConfiguration);
-        Long captureTimestamp = mCaptureHelper.getLastResult().get(
-                TotalCaptureResult.SENSOR_TIMESTAMP);
+        Long captureTimestamp =
+                mCaptureHelper.getLastResult().get(TotalCaptureResult.SENSOR_TIMESTAMP);
         assertThat(imageFromCamera.getTimestamp()).isEqualTo(renderedTimestamp);
         assertThat(captureTimestamp).isEqualTo(renderedTimestamp);
     }
-
-
 
     @Test
     public void inputRate_LowerThanMaxFps_allFulfilled() {
@@ -520,9 +509,9 @@ public class VirtualCameraCaptureTest {
     }
 
     /**
-     * Checks that the virtual camera hal will correctly throttle the requests if they come too
-     * fast compared to the FPS declared by the virtual camera owner and that it will duplicate
-     * frames if the camera owner does not fulfill the request min fps.
+     * Checks that the virtual camera hal will correctly throttle the requests if they come too fast
+     * compared to the FPS declared by the virtual camera owner and that it will duplicate frames if
+     * the camera owner does not fulfill the request min fps.
      */
     private void testRenderingRate(android.util.Range<Integer> requestFPSRange, int inputFps) {
         long initialRenderedTimestampNanos = 1000 * MILLISECOND_TO_NANOS; // start at t = 1s
@@ -530,11 +519,10 @@ public class VirtualCameraCaptureTest {
         int height = 260;
         int imageCount = 25;
 
-
         mCaptureHelper.createVirtualCamera(width, height, YUV_420_888, inputFps);
 
-        FixedRateImageWriter fixedRateImageWriter = new FixedRateImageWriter(
-                initialRenderedTimestampNanos, inputFps);
+        FixedRateImageWriter fixedRateImageWriter =
+                new FixedRateImageWriter(initialRenderedTimestampNanos, inputFps);
 
         CaptureConfiguration config =
                 new CaptureConfiguration()
@@ -564,8 +552,9 @@ public class VirtualCameraCaptureTest {
         // The Virtual Camera HAL should write at a FPS within the requestFPSRange.
         // If inputFps is below the range, the lower fps should be used.
         // If inputFps is above the range, the upper fps should be used.
-        int actualFps = Math.max(requestFPSRange.getLower(),
-                Math.min(inputFps, requestFPSRange.getUpper()));
+        int actualFps =
+                Math.max(
+                        requestFPSRange.getLower(), Math.min(inputFps, requestFPSRange.getUpper()));
         long outputPeriodNanos = Math.round((float) SECOND_TO_NANOS / actualFps);
         long outputTotalTimeNanos = outputPeriodNanos * imageCount;
 
@@ -580,8 +569,8 @@ public class VirtualCameraCaptureTest {
 
         double averageFrameDuration = 0;
         for (int i = 1; i < captureDeviceTimestampsNanos.size(); i++) {
-            double frameDeviceTimeNanos = captureDeviceTimestampsNanos.get(i)
-                    - captureDeviceTimestampsNanos.get(i - 1);
+            double frameDeviceTimeNanos =
+                    captureDeviceTimestampsNanos.get(i) - captureDeviceTimestampsNanos.get(i - 1);
             averageFrameDuration += frameDeviceTimeNanos;
         }
         averageFrameDuration /= captureDeviceTimestampsNanos.size() - 1;
@@ -613,7 +602,7 @@ public class VirtualCameraCaptureTest {
                         .addOutputFormat(width, height, YUV_420_888);
 
         try (SteadyTimestampCodec steadyTimestampCodec =
-                     new SteadyTimestampCodec(width, height, fps)) {
+                new SteadyTimestampCodec(width, height, fps)) {
             VirtualCameraCallback callback =
                     new DefaultVirtualCameraCallback() {
                         private long mLastTimestamp = -1L;
@@ -635,10 +624,10 @@ public class VirtualCameraCaptureTest {
             captureConfiguration.setCodecName(steadyTimestampCodec.getCodecName());
             captureConfiguration.setInputSurfaceConsumer(steadyTimestampCodec::setSurfaceAndStart);
             Image image = mCaptureHelper.captureImage(captureConfiguration);
-            Range<Long> timestampRange = Range.closed(renderTimestamp,
-                    steadyTimestampCodec.getLastRenderTimestampNs());
-            assertThat(mCaptureHelper.getLastResult()
-                    .get(CaptureResult.SENSOR_TIMESTAMP)).isIn(timestampRange);
+            Range<Long> timestampRange =
+                    Range.closed(renderTimestamp, steadyTimestampCodec.getLastRenderTimestampNs());
+            assertThat(mCaptureHelper.getLastResult().get(CaptureResult.SENSOR_TIMESTAMP))
+                    .isIn(timestampRange);
             assertThat(image.getTimestamp()).isIn(timestampRange);
         }
     }
@@ -652,8 +641,8 @@ public class VirtualCameraCaptureTest {
         int virtualCameraDeclaredFPS = 5;
         int imageWriterFPS = 5;
 
-        mCaptureHelper.createVirtualCamera(width, height, YUV_420_888,
-                virtualCameraDeclaredFPS /* fps */);
+        mCaptureHelper.createVirtualCamera(
+                width, height, YUV_420_888, virtualCameraDeclaredFPS /* fps */);
         FixedRateImageWriter fixedRateImageWriter =
                 new FixedRateImageWriter(renderedTimestampNanos, imageWriterFPS);
         CaptureConfiguration config =
@@ -676,9 +665,10 @@ public class VirtualCameraCaptureTest {
         List<TotalCaptureResult> captureResults = mCaptureHelper.getCaptureResults();
 
         List<Long> expectedTimestamps = fixedRateImageWriter.getWrittenTimestamps();
-        List<Long> receivedTimestamps = captureResults.stream()
-                .map(result -> result.get(CaptureResult.SENSOR_TIMESTAMP))
-                .toList();
+        List<Long> receivedTimestamps =
+                captureResults.stream()
+                        .map(result -> result.get(CaptureResult.SENSOR_TIMESTAMP))
+                        .toList();
 
         // We check that the virtual camera HAL did not create a duplicate frame by checking that
         // all the timestamps we received are the ones the image writer wrote
@@ -720,9 +710,10 @@ public class VirtualCameraCaptureTest {
 
         List<Long> writtenTimestamps =
                 fixedRateImageWriter.getWrittenTimestamps().stream().limit(imageCount).toList();
-        List<Long> receivedTimestamps = captureResults.stream()
-                .map(result -> result.get(CaptureResult.SENSOR_TIMESTAMP))
-                .toList();
+        List<Long> receivedTimestamps =
+                captureResults.stream()
+                        .map(result -> result.get(CaptureResult.SENSOR_TIMESTAMP))
+                        .toList();
 
         // Since frame duplication is disabled, we expect exact match of timestamps.
         assertThat(receivedTimestamps).containsExactlyElementsIn(writtenTimestamps);
@@ -974,10 +965,10 @@ public class VirtualCameraCaptureTest {
 
         // First frame should be successful.
         // Verify that onError was called on the camera device due to fatal timeout.
-        Mockito.verify(mCaptureHelper.getCameraStateCallback(),
+        Mockito.verify(
+                        mCaptureHelper.getCameraStateCallback(),
                         Mockito.timeout(TIMEOUT_MS).atLeastOnce())
-                .onError(Mockito.any(),
-                        Mockito.eq(CameraDevice.StateCallback.ERROR_CAMERA_DEVICE));
+                .onError(Mockito.any(), Mockito.eq(CameraDevice.StateCallback.ERROR_CAMERA_DEVICE));
 
         // We expect:
         // 1. One successful capture (the one we painted).
@@ -1139,8 +1130,7 @@ public class VirtualCameraCaptureTest {
 
         // Verify that the capture result metadata is received correctly for all results.
         for (TotalCaptureResult result : captureResults) {
-            Integer aePriorityModeResult =
-                    result.get(TotalCaptureResult.CONTROL_AE_PRIORITY_MODE);
+            Integer aePriorityModeResult = result.get(TotalCaptureResult.CONTROL_AE_PRIORITY_MODE);
             assertThat(aePriorityModeResult).isEqualTo(resultAePriorityMode);
             Integer afStateResult = result.get(TotalCaptureResult.CONTROL_AF_STATE);
             assertThat(afStateResult).isEqualTo(resultAfState);
@@ -1394,7 +1384,7 @@ public class VirtualCameraCaptureTest {
 
     @SuppressWarnings("unused") // Parameter for parametrized tests
     private static String[] getOutputPixelFormats() {
-        return new String[]{"YUV_420_888", "JPEG"};
+        return new String[] {"YUV_420_888", "JPEG"};
     }
 
     @SuppressWarnings("unused") // Parameter for parametrized tests
