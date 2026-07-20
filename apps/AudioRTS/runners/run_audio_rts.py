@@ -15,18 +15,22 @@
 import argparse
 import concurrent.futures
 import copy
+import datetime
 import functools
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from typing import NamedTuple
+import uuid
 
 from utils.event_logger import EventLogger, ResolvedTargetsEvent, RtsEventType, RtsTestStatus, SequenceCompletedEvent
 import yaml
+
 
 sys.dont_write_bytecode = True
 
@@ -82,6 +86,42 @@ def _get_test_shortname(name: str) -> str:
   return name.split(".")[-1]
 
 
+def _create_log_dir(base_log_dir: str) -> str:
+  """Creates the master root directory for the test suite run, and updates the latest symlink.
+
+  Args:
+    base_log_dir: The base directory for saving test results and artifacts.
+
+  Returns:
+    The master log directory for the test suite run.
+  """
+  base_log_dir = os.path.abspath(base_log_dir)
+  if os.path.exists(base_log_dir) and not os.path.isdir(base_log_dir):
+    raise NotADirectoryError(
+        f"Base logs directory {base_log_dir} exists but is not a directory."
+    )
+
+  timestamp_str = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+  log_dir = os.path.join(base_log_dir, f"run_{timestamp_str}")
+  os.makedirs(log_dir, exist_ok=True)
+
+  latest_symlink = os.path.join(base_log_dir, "latest")
+  temp_symlink = os.path.join(base_log_dir, f"latest.tmp.{uuid.uuid4()}")
+  try:
+    os.symlink(log_dir, temp_symlink)
+    os.rename(temp_symlink, latest_symlink)
+  except Exception as e:
+    logging.warning("Could not update latest symlink %s: %s", latest_symlink, e)
+    try:
+      os.remove(temp_symlink)
+    except OSError as e:
+      logging.warning("Could not remove temporary symlink: %s", e)
+
+  logging.info(f"Test results and artifacts are stored in: {log_dir}")
+  logging.info(f"Tip: You can check the most recent run at: {latest_symlink}")
+  return log_dir
+
+
 def parse_args() -> tuple[argparse.Namespace, list[str]]:
   """Parses known CLI launch parameters and forwards remaining arguments."""
   parser = argparse.ArgumentParser(
@@ -117,6 +157,12 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
       "--parallel",
       action="store_true",
       help="Force parallel execution across all matching/detected testbeds.",
+  )
+  parser.add_argument(
+      "-bl",
+      "--log_dir",
+      default=os.path.join(tempfile.gettempdir(), "AudioRTS"),
+      help="Base directory for saving test results and artifacts.",
   )
   return parser.parse_known_args()
 
@@ -253,8 +299,6 @@ def consolidate_reports(
           log_dir,
           tb_name,
           test_shortname,
-          tb_name,
-          "latest",
           "test_summary.yaml",
       )
       if not os.path.exists(summary_path):
@@ -490,6 +534,69 @@ def _prepare_test_config(
     yaml.dump(config_content, stream=f_out, default_flow_style=False)
 
 
+def _merge_and_remove_dir(src_dir: str, dst_dir: str) -> None:
+  """Moves files from src_dir into dst_dir, merging subdirectories, then removes src_dir."""
+  if not os.path.isdir(src_dir):
+    logging.error(f"Can't merge from {src_dir}: src_dir is not a valid dir.")
+    return
+  if not os.path.isdir(dst_dir):
+    logging.error(f"Can't merge into {dst_dir}: dst_dir is not a valid dir.")
+    return
+  for item in os.listdir(src_dir):
+    src_item = os.path.join(src_dir, item)
+    dst_item = os.path.join(dst_dir, item)
+    if (
+        os.path.isdir(src_item)
+        and os.path.isdir(dst_item)
+        and not os.path.islink(src_item)
+        and not os.path.islink(dst_item)
+    ):
+      # Merge subdirectories recursively instead of overwriting
+      _merge_and_remove_dir(src_item, dst_item)
+    else:
+      if os.path.exists(dst_item) or os.path.islink(dst_item):
+        if os.path.isdir(dst_item) and not os.path.islink(dst_item):
+          shutil.rmtree(dst_item)
+        else:
+          os.remove(dst_item)
+      shutil.move(src_item, dst_item)
+  shutil.rmtree(src_dir, ignore_errors=True)
+
+
+def _flatten_and_move_mobly_output(mobly_tb_dir: str, target_dir: str) -> None:
+  """Flattens Mobly testbed output into target_dir, then removes mobly_tb_dir."""
+  if not os.path.isdir(mobly_tb_dir):
+    logging.warning(f"Mobly output: {mobly_tb_dir} missing. Skip flattening.")
+    return
+
+  sym = os.path.join(mobly_tb_dir, "latest")
+  if not os.path.islink(sym):
+    logging.warning(f"latest link missing in {mobly_tb_dir}. Skip flattening.")
+    return
+
+  timestamp_dir = os.path.join(mobly_tb_dir, os.readlink(sym))
+  os.remove(sym)
+
+  if not os.path.isdir(timestamp_dir):
+    logging.warning(f"Mobly run dir {timestamp_dir} missing. Skip flattening.")
+    return
+
+  # Flatten the inner RtsTestExecutor/ and subfolders into timestamp_dir
+  for sub in os.listdir(timestamp_dir):
+    if sub.endswith("RtsTestExecutor"):
+      rts = os.path.join(timestamp_dir, sub)
+      if os.path.isdir(rts):
+        for t in os.listdir(rts):
+          if t.startswith("test_") and os.path.isdir(os.path.join(rts, t)):
+            _merge_and_remove_dir(os.path.join(rts, t), rts)
+      _merge_and_remove_dir(rts, timestamp_dir)
+
+  # Move the clean, flattened timestamp folder into target_dir and clean up.
+  _merge_and_remove_dir(timestamp_dir, target_dir)
+  if os.path.abspath(mobly_tb_dir) != os.path.abspath(target_dir):
+    shutil.rmtree(mobly_tb_dir, ignore_errors=True)
+
+
 def _run_single_config(
     config_path: str,
     tb_name: str,
@@ -498,18 +605,29 @@ def _run_single_config(
     remaining_args: list[str],
 ) -> int:
   """Executes a single test run using the specified config and logs stdout/stderr."""
-  tb_log_dir = os.path.join(log_dir, tb_name, run_name)
-  stdout_log_path = os.path.join(log_dir, f"{tb_name}_{run_name}_stdout.log")
+  test_log_dir = os.path.join(log_dir, tb_name, run_name)
+  os.makedirs(test_log_dir, exist_ok=True)
+  stdout_log_path = os.path.join(test_log_dir, "stdout.log")
   cmd = build_mobly_command(config_path, remaining_args)
   sub_env = _get_subprocess_env()
-  sub_env["MOBLY_LOGPATH"] = tb_log_dir
+  sub_env["MOBLY_LOGPATH"] = test_log_dir
 
   try:
     with open(stdout_log_path, "w") as f:
       result = subprocess.run(
           cmd, env=sub_env, stdout=f, stderr=subprocess.STDOUT, check=False
       )
-      return result.returncode
+      code = result.returncode
+
+    mobly_tb_dir = os.path.join(test_log_dir, tb_name)
+    _flatten_and_move_mobly_output(mobly_tb_dir, test_log_dir)
+
+    latest_info_log = os.path.join(test_log_dir, "test_log.INFO")
+    if os.path.exists(latest_info_log) and os.path.exists(stdout_log_path):
+      # Remove console capture if Mobly successfully generated
+      # test_log.INFO, since they are almost identical.
+      os.remove(stdout_log_path)
+    return code
   except Exception as e:
     logging.error("Failed executing %s on %s: %s", run_name, tb_name, e)
     return -1
@@ -527,44 +645,46 @@ def _discover_tests_for_testbed(
       tb_name,
   )
   try:
-    with tempfile.TemporaryDirectory(
-        prefix=f"arts_{tb_name}_discovery_"
-    ) as temp_dir:
-      discovery_output_path = os.path.join(temp_dir, "discovered_tests.json")
-      single_config_path = os.path.join(temp_dir, "config.yml")
-      _prepare_test_config(
-          temp_config_path,
-          target_tests=[],
-          first_run=True,
-          output_config_path=single_config_path,
-          discovery_output_path=discovery_output_path,
+    tb_log_dir = os.path.join(log_dir, tb_name)
+    discovery_dir = os.path.join(tb_log_dir, "discovery")
+    os.makedirs(discovery_dir, exist_ok=True)
+    discovery_output_path = os.path.join(tb_log_dir, "discovered_tests.json")
+    single_config_path = os.path.join(discovery_dir, "config.yml")
+    _prepare_test_config(
+        temp_config_path,
+        target_tests=[],
+        first_run=True,
+        output_config_path=single_config_path,
+        discovery_output_path=discovery_output_path,
           event_log_path=None,
+    )
+    code = _run_single_config(
+        config_path=single_config_path,
+        tb_name=tb_name,
+        run_name="discovery",
+        log_dir=log_dir,
+        remaining_args=remaining_args,
+    )
+    if code != 0:
+      logging.error(
+          "[%s] Discovery phase failed with exit code %d.", tb_name, code
       )
-      code = _run_single_config(
-          config_path=single_config_path,
-          tb_name=tb_name,
-          run_name="discovery",
-          log_dir=log_dir,
-          remaining_args=remaining_args,
+      return None
+
+    if os.path.exists(discovery_output_path):
+      with open(discovery_output_path, "r") as f:
+        discovered_test_fqcns = json.load(f)
+      # Remove discovery log if successful. Otherwise, keep it for debugging.
+      shutil.rmtree(discovery_dir, ignore_errors=True)
+    else:
+      logging.error(
+          "[%s] Discovery output file %s not found.",
+          tb_name,
+          discovery_output_path,
       )
-      if code != 0:
-        logging.error(
-            "[%s] Discovery phase failed with exit code %d.", tb_name, code
-        )
-        return None
+      return None
 
-      if os.path.exists(discovery_output_path):
-        with open(discovery_output_path, "r") as f:
-          discovered_test_fqcns = json.load(f)
-      else:
-        logging.error(
-            "[%s] Discovery output file %s not found.",
-            tb_name,
-            discovery_output_path,
-        )
-        return None
-
-      return discovered_test_fqcns
+    return discovered_test_fqcns
 
   except Exception as e:
     logging.error("[%s] Discovery phase crashed: %s", tb_name, e)
@@ -742,8 +862,6 @@ def execute_parallel_pool(
   Returns:
     A dictionary mapping testbed names to their process exit codes.
   """
-  logging.info("Console logs stored in directory: %s", log_dir)
-
   futures_mapping = {}
   exit_codes = {}
 
@@ -973,10 +1091,7 @@ def main() -> int:
       config_content, target_testbeds, args, is_parallel
   )
 
-  # Setup the master output log directory in /tmp. This directory is left intact
-  # after execution to allow developers to inspect debug logs and collect run
-  # artifacts, depending on the system's /tmp auto-cleanup policies.
-  log_dir = tempfile.mkdtemp(prefix="audio_rts_logs_")
+  log_dir = _create_log_dir(args.log_dir)
 
   start_run_time = time.time()
   try:
