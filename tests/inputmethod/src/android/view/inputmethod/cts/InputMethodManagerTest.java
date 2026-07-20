@@ -481,13 +481,13 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
                 "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverride",
             })
     @RequiresFlagsEnabled(Flags.FLAG_CONFIGURABLE_IME_ANIMATION_DURATION)
-    public void testValidImeAnimationDurationOverrides() {
+    public void testValidImeAnimationDurationOverrides() throws Exception {
         assumeFalse(
                 "Automotive multi-window runs activities in multi-window mode, while this test"
                     + " tests a fullscreen behavior.",
                 isAutomotiveMultiWindow());
 
-        withFullscreenEditorActivity(
+        withFullscreenEditorActivityAndMockImeSession(
                 editor -> {
                     assertAnimationDurationOverrides(editor, null, null);
 
@@ -554,13 +554,12 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
                 "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverride",
             })
     @RequiresFlagsEnabled(Flags.FLAG_CONFIGURABLE_IME_ANIMATION_DURATION)
-    public void testImeAnimationDurationOverridesDoNotAffectNonImeAnimations()
-            throws InterruptedException {
+    public void testImeAnimationDurationOverridesDoNotAffectNonImeAnimations() throws Exception {
         assumeFalse(
                 "Automotive devices may not invoke callbacks for non-IME animations",
                 mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
 
-        withFullscreenEditorActivity(
+        withFullscreenEditorActivityAndMockImeSession(
                 editor -> {
                     assertAnimationDurationOverrides(editor, null, null);
 
@@ -584,13 +583,13 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
                 "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverride",
             })
     @RequiresFlagsEnabled(Flags.FLAG_CONFIGURABLE_IME_ANIMATION_DURATION)
-    public void testInvalidImeAnimationDurationOverrides() {
+    public void testInvalidImeAnimationDurationOverrides() throws Exception {
         assumeFalse(
                 "Automotive multi-window runs activities in multi-window mode, while this test"
                         + " tests a fullscreen behavior.",
                 isAutomotiveMultiWindow());
 
-        withFullscreenEditorActivity(
+        withFullscreenEditorActivityAndMockImeSession(
                 editor -> {
                     assertThrows(
                             IllegalArgumentException.class,
@@ -612,35 +611,38 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
                 });
     }
 
-    private void withFullscreenEditorActivity(ThrowingConsumer<EditText> function) {
-        var editorRef = new AtomicReference<EditText>();
-        var testActivity =
-                new TestActivity.Starter()
-                        .asNewTask()
-                        .withWindowingMode(WindowConfiguration.WINDOWING_MODE_FULLSCREEN)
-                        .startSync(
-                                activity -> {
-                                    var editor = new EditText(activity);
-                                    editor.requestFocus();
-                                    editorRef.set(editor);
-                                    return editor;
-                                },
-                                TestActivity.class);
-        var editor = editorRef.get();
+    private void withFullscreenEditorActivityAndMockImeSession(ThrowingConsumer<EditText> function)
+            throws Exception {
+        try (var imeSession =
+                MockImeSession.create(
+                        mInstrumentation.getContext(),
+                        mInstrumentation.getUiAutomation(),
+                        new ImeSettings.Builder())) {
+            var editorRef = new AtomicReference<EditText>();
+            var testActivity =
+                    new TestActivity.Starter()
+                            .asNewTask()
+                            .withWindowingMode(WindowConfiguration.WINDOWING_MODE_FULLSCREEN)
+                            .startSync(
+                                    activity -> {
+                                        var editor = new EditText(activity);
+                                        editor.requestFocus();
+                                        editorRef.set(editor);
+                                        return editor;
+                                    },
+                                    TestActivity.class);
+            var editor = editorRef.get();
 
-        // TestActivity.Starter#startSync finishes after onCreate, which in turn is called after the
-        // initial windowing mode has been set.
-        assertFalse(
-                "The activity must not be in multi-window mode",
-                testActivity.isInMultiWindowMode());
+            // TestActivity.Starter#startSync finishes after onCreate, which in turn is called after
+            // the initial windowing mode has been set.
+            assertFalse(
+                    "The activity must not be in multi-window mode",
+                    testActivity.isInMultiWindowMode());
 
-        try {
             function.accept(editor);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
 
-        testActivity.finish();
+            testActivity.finish();
+        }
     }
 
     private void assertAnimationDurationOverrides(
