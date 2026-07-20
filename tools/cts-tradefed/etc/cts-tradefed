@@ -91,6 +91,18 @@ else
     echo "Mac is not a fully supported OS, so Java version support will be best effort"
 fi
 
+# Restore chunked-testcases if needed before JAR_PATH is updated
+if [ -f "${CTS_ROOT}/android-cts/tools/cts_restorer" ] && [ -d "${CTS_ROOT}/android-cts/chunked-testcases" ]; then
+    "${CTS_ROOT}/android-cts/tools/cts_restorer" --chunked-dir-path "${CTS_ROOT}/android-cts/chunked-testcases" --output-dir-path "${CTS_ROOT}/android-cts/testcases"
+    RESTORE_STATUS=$?
+    if [ ${RESTORE_STATUS} -ne 0 ]; then
+        echo "Error: cts_restorer failed to restore testcases (exit code: ${RESTORE_STATUS})." >&2
+        echo "Aborting execution to prevent running with incomplete testcases." >&2
+        echo "Please download and use a android-cts.zip for the testing." >&2
+        exit ${RESTORE_STATUS}
+    fi
+fi
+
 JAR_DIR=${CTS_ROOT}/android-cts/tools
 
 for JAR in ${JAR_DIR}/*.jar; do
