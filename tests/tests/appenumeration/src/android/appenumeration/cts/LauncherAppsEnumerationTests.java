@@ -36,8 +36,8 @@ import static android.appenumeration.cts.Constants.QUERIES_NOTHING;
 import static android.appenumeration.cts.Constants.QUERIES_NOTHING_PERM;
 import static android.appenumeration.cts.Constants.QUERIES_NOTHING_Q;
 import static android.appenumeration.cts.Constants.QUERIES_PACKAGE;
-import static android.appenumeration.cts.Constants.TARGET_APP_LOCK_SUPPORTED_APP;
 import static android.appenumeration.cts.Constants.TARGET_APP_LOCK_SUPPORTED_APK;
+import static android.appenumeration.cts.Constants.TARGET_APP_LOCK_SUPPORTED_APP;
 import static android.appenumeration.cts.Constants.TARGET_FILTERS;
 import static android.appenumeration.cts.Constants.TARGET_FILTERS_APK;
 import static android.appenumeration.cts.Constants.TARGET_NO_API;
@@ -58,8 +58,11 @@ import static android.content.Intent.EXTRA_PACKAGES;
 import static android.content.pm.cts.util.PackageTestUtils.hasLockAppsPermission;
 import static android.content.pm.cts.util.PackageTestUtils.installPackageScoped;
 import static android.content.pm.cts.util.PackageTestUtils.setHomeRoleHolderScoped;
+import static android.content.pm.cts.util.PackageTestUtils.setLskfScoped;
 import static android.content.pm.cts.util.PackageTestUtils.setPackageAppLockEnabledScoped;
 import static android.os.Process.INVALID_UID;
+import static android.security.Flags.FLAG_APP_LOCK_APIS;
+import static android.security.Flags.FLAG_APP_LOCK_CORE;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.arrayContainingInAnyOrder;
@@ -94,7 +97,6 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.cts.install.lib.Install;
 import com.android.cts.install.lib.TestApp;
-import com.android.sts.common.LockSettingsUtil;
 
 import org.junit.Assert;
 import org.junit.Rule;
@@ -198,13 +200,13 @@ public class LauncherAppsEnumerationTests extends AppEnumerationTestsBase {
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
-    @ApiTest(apis = { "android.content.pm.LauncherApps#onPackageChanged" })
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
+    @ApiTest(apis = {"android.content.pm.LauncherApps#onPackageChanged"})
     public void callback_appLockStateChanged_visibleReceives() throws Exception {
         try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
                     TARGET_APP_LOCK_SUPPORTED_APK, TARGET_APP_LOCK_SUPPORTED_APP);
                 AutoCloseable withLockAppsPermission = setHomeRoleHolderScoped(sContext);
-                AutoCloseable withLockScreen = new LockSettingsUtil(sContext).withLockScreen()) {
+                AutoCloseable withLskf = setLskfScoped()) {
             assertThat(hasLockAppsPermission(sContext), is(true));
             assertAppLockLifecycle(QUERIES_NOTHING_PERM, /* expectVisible= */ true);
         }
@@ -213,13 +215,13 @@ public class LauncherAppsEnumerationTests extends AppEnumerationTestsBase {
     @Test
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
-    @ApiTest(apis = { "android.content.pm.LauncherApps#onPackageChanged" })
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
+    @ApiTest(apis = {"android.content.pm.LauncherApps#onPackageChanged"})
     public void callback_appLockStateChanged_notVisibleNotReceives() throws Exception {
         try (AutoCloseable withAppLockSupportedApp = installPackageScoped(
                     TARGET_APP_LOCK_SUPPORTED_APK, TARGET_APP_LOCK_SUPPORTED_APP);
                 AutoCloseable withLockAppsPermission = setHomeRoleHolderScoped(sContext);
-                AutoCloseable withLockScreen = new LockSettingsUtil(sContext).withLockScreen()) {
+                AutoCloseable withLskf = setLskfScoped()) {
             assertThat(hasLockAppsPermission(sContext), is(true));
             assertAppLockLifecycle(QUERIES_NOTHING, /* expectVisible= */ false);
         }
