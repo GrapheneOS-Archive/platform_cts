@@ -23,7 +23,6 @@ import android.media.MediaRecorder;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
-import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.view.View.OnClickListener;
@@ -49,8 +48,7 @@ import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.Freque
 /**
  * Tests Audio built in Microphone response using external speakers and USB reference microphone.
  */
-public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements Runnable,
-    AudioRecord.OnRecordPositionUpdateListener {
+public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
     private static final String TAG = "AudioFrequencyMicActivity";
 
     private static final int TEST_STARTED = 900;
@@ -95,23 +93,13 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
 
     TextView mGlobalResultText;
     TextView mUsbStatusText;
-
-    private boolean mIsRecording = false;
-    private final Object mRecordingLock = new Object();
-    private AudioRecord mRecorder;
-    private int mMinRecordBufferSizeInSamples = 0;
-    private short[] mAudioShortArray;
     private short[] mAudioShortArray2;
 
     private final int mBlockSizeSamples = 4096;
     private final int mSamplingRate = 48000;
     private final int mSelectedRecordSource = MediaRecorder.AudioSource.VOICE_RECOGNITION;
-    private final int mChannelConfig = AudioFormat.CHANNEL_IN_MONO;
-    private final int mAudioFormat = AudioFormat.ENCODING_PCM_16BIT;
-    private Thread mRecordThread;
-
-    PipeShort mPipe = new PipeShort(65536);
     SoundPlayerObject mSPlayer;
+    private SoundRecorderObject mSRecorder;
 
     private DspBufferComplex mC;
     private DspBufferDouble mData;
@@ -164,6 +152,61 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
         mSPlayer.setSoundWithResId(mContext, R.raw.stereo_mono_white_noise_48);
         mSPlayer.setBalance(0.5f);
 
+        mSRecorder =
+                new SoundRecorderObject(mSamplingRate, mBlockSizeSamples, mSelectedRecordSource) {
+                    @Override
+                    public void periodicNotification(AudioRecord recorder) {
+                        int samplesAvailable = mPipe.availableToRead();
+                        int samplesNeeded = mBlockSizeSamples;
+                        if (samplesAvailable >= samplesNeeded) {
+                            mPipe.read(mAudioShortArray2, 0, samplesNeeded);
+
+                            //compute stuff.
+                            int clipcount = 0;
+                            double sum = 0;
+                            double maxabs = 0;
+                            int i;
+
+                            for (i = 0; i < samplesNeeded; i++) {
+                                double value = mAudioShortArray2[i] / MAX_VAL;
+                                double valueabs = Math.abs(value);
+
+                                if (valueabs > maxabs) {
+                                    maxabs = valueabs;
+                                }
+
+                                if (valueabs > CLIP_LEVEL) {
+                                    clipcount++;
+                                }
+
+                                sum += value * value;
+                                //fft stuff
+                                mData.mData[i] = value;
+                            }
+
+                            //for the current frame, compute FFT and send to the viewer.
+
+                            //apply window and pack as complex for now.
+                            DspBufferMath.mult(mData, mData, mWindow.mBuffer);
+                            DspBufferMath.set(mC, mData);
+                            mFftServer.fft(mC, 1);
+
+                            double[] halfMagnitude = estimateWhiteNoisePeak(mC, mWindow, mSamplingRate);
+
+                            switch(mCurrentTest) {
+                                case TEST_NOISE:
+                                    mFreqAverageNoise.setData(halfMagnitude, false);
+                                    break;
+                                case TEST_USB_BACKGROUND:
+                                    mFreqAverageUsbBackground.setData(halfMagnitude, false);
+                                    break;
+                                case TEST_USB_NOISE:
+                                    mFreqAverageUsbNoise.setData(halfMagnitude, false);
+                                    break;
+                            }
+                        }
+                    }
+                };
         //Init FFT stuff
         mAudioShortArray2 = new short[mBlockSizeSamples*2];
         mData = new DspBufferDouble(mBlockSizeSamples);
@@ -471,7 +514,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
                                 + " with address "
                                 + mic.getAddress());
             }
-            startRecording(mic);
+            mSRecorder.startRecording(mic);
             try {
                 Thread.sleep(durationMs);
             } catch (InterruptedException e) {
@@ -479,7 +522,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
                 //restore interrupted status
                 Thread.currentThread().interrupt();
             }
-            stopRecording();
+            mSRecorder.stopRecording();
         }
         public void sendMessage(int testId, int msgType, String str) {
             Message msg = Message.obtain();
@@ -797,193 +840,5 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity implements
         builder.addAllBaseBandSpecs(bandSpecsToProto(baseBandSpecsArray));
 
         recordBuilder.setAudioFrequencyMic(builder.build());
-    }
-
-
-    private void startRecording(AudioDeviceInfo mic) {
-        synchronized (mRecordingLock) {
-            mIsRecording = true;
-        }
-
-        boolean successful = initRecord();
-        if (successful) {
-            // Set the preferred device for the recorder.
-            mRecorder.setPreferredDevice(mic);
-
-            // Start recording.
-            startRecordingForReal();
-
-            // Check that the recorder routed to the expected device.
-            AudioDeviceInfo selectedDevice = mRecorder.getRoutedDevice();
-            if (mic != null && selectedDevice.getId() != mic.getId()) {
-                Log.e(
-                        TAG,
-                        "Recorder routed to unexpected device: "
-                                + selectedDevice
-                                + " expected: "
-                                + mic);
-                stopRecording();
-            }
-        } else {
-            Log.v(TAG, "Recorder initialization error.");
-            synchronized (mRecordingLock) {
-                mIsRecording = false;
-            }
-        }
-    }
-
-    private void startRecordingForReal() {
-        // start streaming
-        if (mRecordThread == null) {
-            mRecordThread = new Thread(AudioFrequencyMicActivity.this);
-            mRecordThread.setName("FrequencyAnalyzerThread");
-        }
-        if (!mRecordThread.isAlive()) {
-            mRecordThread.start();
-        }
-
-        mPipe.flush();
-
-        long startTime = SystemClock.uptimeMillis();
-        mRecorder.startRecording();
-        if (mRecorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
-            stopRecording();
-            return;
-        }
-        Log.v(TAG, "Start time: " + (long) (SystemClock.uptimeMillis() - startTime) + " ms");
-    }
-
-    private void stopRecording() {
-        synchronized (mRecordingLock) {
-            stopRecordingForReal();
-            mIsRecording = false;
-        }
-    }
-
-    private void stopRecordingForReal() {
-
-        // stop streaming
-        Thread zeThread = mRecordThread;
-        mRecordThread = null;
-        if (zeThread != null) {
-            zeThread.interrupt();
-            try {
-                zeThread.join();
-            } catch(InterruptedException e) {
-                //restore interrupted status of recording thread
-                zeThread.interrupt();
-            }
-        }
-         // release recording resources
-        if (mRecorder != null) {
-            mRecorder.stop();
-            mRecorder.release();
-            mRecorder = null;
-        }
-    }
-
-    private boolean initRecord() {
-        int minRecordBuffSizeInBytes = AudioRecord.getMinBufferSize(mSamplingRate,
-                mChannelConfig, mAudioFormat);
-        Log.v(TAG,"FrequencyAnalyzer: min buff size = " + minRecordBuffSizeInBytes + " bytes");
-        if (minRecordBuffSizeInBytes <= 0) {
-            return false;
-        }
-
-        mMinRecordBufferSizeInSamples = minRecordBuffSizeInBytes / 2;
-        // allocate the byte array to read the audio data
-
-        mAudioShortArray = new short[mMinRecordBufferSizeInSamples];
-
-        Log.v(TAG, "Initiating record:");
-        Log.v(TAG, "      using source " + mSelectedRecordSource);
-        Log.v(TAG, "      at " + mSamplingRate + "Hz");
-
-        try {
-            mRecorder = new AudioRecord(mSelectedRecordSource, mSamplingRate,
-                    mChannelConfig, mAudioFormat, 2 * minRecordBuffSizeInBytes);
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
-        if (mRecorder.getState() != AudioRecord.STATE_INITIALIZED) {
-            mRecorder.release();
-            mRecorder = null;
-            return false;
-        }
-        mRecorder.setRecordPositionUpdateListener(this);
-        mRecorder.setPositionNotificationPeriod(mBlockSizeSamples / 2);
-        return true;
-    }
-
-    // ---------------------------------------------------------
-    // Implementation of AudioRecord.OnPeriodicNotificationListener
-    // --------------------
-    public void onPeriodicNotification(AudioRecord recorder) {
-        int samplesAvailable = mPipe.availableToRead();
-        int samplesNeeded = mBlockSizeSamples;
-        if (samplesAvailable >= samplesNeeded) {
-            mPipe.read(mAudioShortArray2, 0, samplesNeeded);
-
-            //compute stuff.
-            int clipcount = 0;
-            double sum = 0;
-            double maxabs = 0;
-            int i;
-
-            for (i = 0; i < samplesNeeded; i++) {
-                double value = mAudioShortArray2[i] / MAX_VAL;
-                double valueabs = Math.abs(value);
-
-                if (valueabs > maxabs) {
-                    maxabs = valueabs;
-                }
-
-                if (valueabs > CLIP_LEVEL) {
-                    clipcount++;
-                }
-
-                sum += value * value;
-                //fft stuff
-                mData.mData[i] = value;
-            }
-
-            //for the current frame, compute FFT and send to the viewer.
-
-            //apply window and pack as complex for now.
-            DspBufferMath.mult(mData, mData, mWindow.mBuffer);
-            DspBufferMath.set(mC, mData);
-            mFftServer.fft(mC, 1);
-
-            double[] halfMagnitude = estimateWhiteNoisePeak(mC, mWindow, mSamplingRate);
-
-            switch(mCurrentTest) {
-                case TEST_NOISE:
-                    mFreqAverageNoise.setData(halfMagnitude, false);
-                    break;
-                case TEST_USB_BACKGROUND:
-                    mFreqAverageUsbBackground.setData(halfMagnitude, false);
-                    break;
-                case TEST_USB_NOISE:
-                    mFreqAverageUsbNoise.setData(halfMagnitude, false);
-                    break;
-            }
-        }
-    }
-
-    public void onMarkerReached(AudioRecord track) {
-    }
-
-    // ---------------------------------------------------------
-    // Implementation of Runnable for the audio recording + playback
-    // --------------------
-    public void run() {
-        Thread thisThread = Thread.currentThread();
-        while (!thisThread.isInterrupted()) {
-            // read from native recorder
-            int nSamplesRead = mRecorder.read(mAudioShortArray, 0, mMinRecordBufferSizeInSamples);
-            if (nSamplesRead > 0) {
-                mPipe.write(mAudioShortArray, 0, nSamplesRead);
-            }
-        }
     }
 }
