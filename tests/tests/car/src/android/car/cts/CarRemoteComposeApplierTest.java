@@ -16,13 +16,19 @@
 
 package android.car.cts;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 
 import android.car.widget.remotecompose.CarRemoteComposeApplier;
+import android.content.Context;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.widget.RemoteViews;
+import android.view.LayoutInflater;
+
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ApiTest;
 
@@ -35,27 +41,38 @@ public final class CarRemoteComposeApplierTest {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
-    @ApiTest(
-            apis = {
-                "android.car.widget.remotecompose.CarRemoteComposeApplier"
-                        + "#applyCarRemoteComposePlayer"
-            })
+    @ApiTest(apis = {"android.car.widget.remotecompose.CarRemoteComposeApplier#createContext"})
     @RequiresFlagsEnabled("android.appwidget.flags.replaceable_remote_compose_player")
-    public void testApplyCarRemoteComposePlayer_withNullRemoteViews_throwsNpe() {
+    public void testCreateContext_withNullContext_throwsNpe() {
         assertThrows(
                 NullPointerException.class,
-                () -> CarRemoteComposeApplier.applyCarRemoteComposePlayer(null, "android.car.cts"));
+                () -> CarRemoteComposeApplier.createContext(null, "android.car.cts"));
     }
 
     @Test
-    @ApiTest(
-            apis = {
-                "android.car.widget.remotecompose.CarRemoteComposeApplier"
-                        + "#applyCarRemoteComposePlayer"
-            })
+    @ApiTest(apis = {"android.car.widget.remotecompose.CarRemoteComposeApplier#createContext"})
     @RequiresFlagsEnabled("android.appwidget.flags.replaceable_remote_compose_player")
-    public void testApplyCarRemoteComposePlayer_withValidRemoteViews_success() {
-        RemoteViews remoteViews = new RemoteViews("android.car.cts", 0);
-        CarRemoteComposeApplier.applyCarRemoteComposePlayer(remoteViews, "android.car.cts");
+    public void testCreateContext_withNullProviderPackage_throwsNpe() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertThrows(
+                NullPointerException.class,
+                () -> CarRemoteComposeApplier.createContext(context, null));
+    }
+
+    @Test
+    @ApiTest(apis = {"android.car.widget.remotecompose.CarRemoteComposeApplier#createContext"})
+    @RequiresFlagsEnabled("android.appwidget.flags.replaceable_remote_compose_player")
+    public void testCreateContext_success() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Context wrappedContext = CarRemoteComposeApplier.createContext(context, "android.car.cts");
+        assertNotNull(wrappedContext);
+        assertNotEquals(context, wrappedContext);
+
+        LayoutInflater baseInflater = context.getSystemService(LayoutInflater.class);
+        LayoutInflater wrappedInflater = wrappedContext.getSystemService(LayoutInflater.class);
+        assertNotNull(baseInflater);
+        assertNotNull(wrappedInflater);
+        assertNotEquals(baseInflater, wrappedInflater);
+        assertEquals(wrappedContext, wrappedInflater.getContext());
     }
 }
