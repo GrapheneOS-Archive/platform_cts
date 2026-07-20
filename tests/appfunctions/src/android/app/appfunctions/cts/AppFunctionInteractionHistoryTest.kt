@@ -23,7 +23,7 @@ import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.ExecuteAppFunctionRequest
 import android.app.appfunctions.flags.Flags
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
-import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.HelperApp
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.LegacySchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils
 import android.app.appfunctions.testutils.AppFunctionUtils.clearInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.executeAppFunction
@@ -90,7 +90,7 @@ class AppFunctionInteractionHistoryTest {
         if (Flags.enableAppFunctionPermissionV2()) {
             setInteractionAllowlist(
                 CtsApp.TEST_ALLOWLIST_PACKAGE,
-                listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+                listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
             )
         }
     }
@@ -121,7 +121,7 @@ class AppFunctionInteractionHistoryTest {
                                 .build()
                         )
                         .build(),
-                    ExecuteAppFunctionRequest.Builder(HelperApp.PACKAGE_NAME, "noOp")
+                    ExecuteAppFunctionRequest.Builder(LegacySchemaHelperApp.PACKAGE_NAME, "noOp")
                         .setAttribution(
                             AppInteractionAttribution.Builder(
                                     AppInteractionAttribution.INTERACTION_TYPE_USER_SCHEDULED
@@ -129,7 +129,7 @@ class AppFunctionInteractionHistoryTest {
                                 .build()
                         )
                         .build(),
-                    ExecuteAppFunctionRequest.Builder(HelperApp.PACKAGE_NAME, "noOp")
+                    ExecuteAppFunctionRequest.Builder(LegacySchemaHelperApp.PACKAGE_NAME, "noOp")
                         .setAttribution(
                             AppInteractionAttribution.Builder(
                                     AppInteractionAttribution.INTERACTION_TYPE_OTHER
@@ -158,7 +158,7 @@ class AppFunctionInteractionHistoryTest {
                         ),
                         InteractionHistory(
                             agentPackageName = CtsApp.PACKAGE_NAME,
-                            targetPackageName = HelperApp.PACKAGE_NAME,
+                            targetPackageName = LegacySchemaHelperApp.PACKAGE_NAME,
                             interactionType =
                                 AppInteractionAttribution.INTERACTION_TYPE_USER_SCHEDULED,
                             customInteractionType = null,
@@ -167,7 +167,7 @@ class AppFunctionInteractionHistoryTest {
                         ),
                         InteractionHistory(
                             agentPackageName = CtsApp.PACKAGE_NAME,
-                            targetPackageName = HelperApp.PACKAGE_NAME,
+                            targetPackageName = LegacySchemaHelperApp.PACKAGE_NAME,
                             interactionType = AppInteractionAttribution.INTERACTION_TYPE_OTHER,
                             customInteractionType = "CUSTOM_TYPE",
                             interactionUri = "content://test.uri",
@@ -194,14 +194,14 @@ class AppFunctionInteractionHistoryTest {
                     secondaryUser != TestApis.users().instrumented(),
                 )
                 installExistingPackageAsUser(CtsApp.PACKAGE_NAME, secondaryUser)
-                installExistingPackageAsUser(HelperApp.PACKAGE_NAME, secondaryUser)
+                installExistingPackageAsUser(LegacySchemaHelperApp.PACKAGE_NAME, secondaryUser)
                 val secondaryContext = context.createContextAsUser(secondaryUser.userHandle(), 0)
                 assertMetadataIndexed(secondaryContext)
                 executeAll(
                     secondaryContext,
                     listOf(
                         ExecuteAppFunctionRequest.Builder(
-                                HelperApp.PACKAGE_NAME,
+                                LegacySchemaHelperApp.PACKAGE_NAME,
                                 "noOp",
                             )
                             .setAttribution(
@@ -231,7 +231,7 @@ class AppFunctionInteractionHistoryTest {
                         arrayOf(
                             InteractionHistory(
                                 agentPackageName = CtsApp.PACKAGE_NAME,
-                                targetPackageName = HelperApp.PACKAGE_NAME,
+                                targetPackageName = LegacySchemaHelperApp.PACKAGE_NAME,
                                 interactionType = AppInteractionAttribution.INTERACTION_TYPE_OTHER,
                                 customInteractionType = "CUSTOM_TYPE",
                                 interactionUri = "content://test.uri",
@@ -245,13 +245,13 @@ class AppFunctionInteractionHistoryTest {
     @Test
     fun uninstallTargetPackage_shouldDeleteInteractionHistory() = doBlocking {
         runWithShellPermission(READ_APP_INTERACTION_PERMISSION) {
-            installApkAsUser(TestApis.users().instrumented(), HelperApp.APK_PATH)
+            installApkAsUser(TestApis.users().instrumented(), LegacySchemaHelperApp.APK_PATH)
             val testStartTime = System.currentTimeMillis()
             assertMetadataIndexed(context)
             executeAll(
                 context,
                 listOf(
-                    ExecuteAppFunctionRequest.Builder(HelperApp.PACKAGE_NAME, "noOp")
+                    ExecuteAppFunctionRequest.Builder(LegacySchemaHelperApp.PACKAGE_NAME, "noOp")
                         .setAttribution(
                             AppInteractionAttribution.Builder(
                                     AppInteractionAttribution.INTERACTION_TYPE_USER_QUERY
@@ -269,7 +269,7 @@ class AppFunctionInteractionHistoryTest {
                     arrayOf(
                         InteractionHistory(
                             agentPackageName = CtsApp.PACKAGE_NAME,
-                            targetPackageName = HelperApp.PACKAGE_NAME,
+                            targetPackageName = LegacySchemaHelperApp.PACKAGE_NAME,
                             interactionType = AppInteractionAttribution.INTERACTION_TYPE_USER_QUERY,
                             customInteractionType = null,
                             interactionUri = null,
@@ -279,7 +279,7 @@ class AppFunctionInteractionHistoryTest {
             )
 
             TestApis.packages()
-                .find(HelperApp.PACKAGE_NAME)
+                .find(LegacySchemaHelperApp.PACKAGE_NAME)
                 .uninstall(TestApis.users().instrumented())
 
             try {
@@ -297,7 +297,7 @@ class AppFunctionInteractionHistoryTest {
             }
             // Reinstall the package to avoid breaking the next test.
             finally {
-                installApkAsUser(TestApis.users().instrumented(), HelperApp.APK_PATH)
+                installApkAsUser(TestApis.users().instrumented(), LegacySchemaHelperApp.APK_PATH)
             }
         }
     }
@@ -429,9 +429,9 @@ class AppFunctionInteractionHistoryTest {
         retryAssert {
             runWithShellPermission(EXECUTE_APP_FUNCTION_PERMISSION) {
                 assertThat(getAllStaticMetadataPackages(targetContext))
-                    .containsAtLeast(CtsApp.PACKAGE_NAME, HelperApp.PACKAGE_NAME)
+                    .containsAtLeast(CtsApp.PACKAGE_NAME, LegacySchemaHelperApp.PACKAGE_NAME)
                 assertThat(getAllRuntimeMetadataPackages(targetContext))
-                    .containsAtLeast(CtsApp.PACKAGE_NAME, HelperApp.PACKAGE_NAME)
+                    .containsAtLeast(CtsApp.PACKAGE_NAME, LegacySchemaHelperApp.PACKAGE_NAME)
             }
         }
     }

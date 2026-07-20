@@ -26,7 +26,7 @@ import android.app.appfunctions.ExecuteAppFunctionResponse
 import android.app.appfunctions.flags.Flags
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
-import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.HelperApp
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.LegacySchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils.TestAllowlistPackage
 import android.app.appfunctions.testutils.AppFunctionUtils.executeAppFunction
 import android.app.appfunctions.testutils.AppFunctionUtils.getAllRuntimeMetadataPackages
@@ -132,11 +132,11 @@ class AppFunctionManagerV2Test {
             // Doing containsAtLeast instead of containsExactly here in case there app preloaded
             // apps having app functions.
             assertThat(getAllStaticMetadataPackages())
-                .containsAtLeast(CtsApp.PACKAGE_NAME, HelperApp.PACKAGE_NAME)
+                .containsAtLeast(CtsApp.PACKAGE_NAME, LegacySchemaHelperApp.PACKAGE_NAME)
             // required permission because runtime metadata is only visible to owner package
             runWithShellPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS) {
                 assertThat(getAllRuntimeMetadataPackages())
-                    .containsAtLeast(CtsApp.PACKAGE_NAME, HelperApp.PACKAGE_NAME)
+                    .containsAtLeast(CtsApp.PACKAGE_NAME, LegacySchemaHelperApp.PACKAGE_NAME)
             }
         }
     }
@@ -166,12 +166,12 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_failed_uncaughtClientException() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.UNCAUGHT_CLIENT_EXCEPTION
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.UNCAUGHT_CLIENT_EXCEPTION
                             .functionIdentifier,
                     )
                     .build()
@@ -194,7 +194,7 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_onlyInvokeCallbackOnce() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val parameters: GenericDocument =
                 GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -203,8 +203,8 @@ class AppFunctionManagerV2Test {
                     .build()
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_INVOKE_CALLBACK_TWICE
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_INVOKE_CALLBACK_TWICE
                             .functionIdentifier,
                     )
                     .setParameters(parameters)
@@ -240,7 +240,7 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_crossUser_fail_nonParam() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val secondaryUser = sDeviceState.additionalUser()
             assumeTrue(
@@ -248,20 +248,20 @@ class AppFunctionManagerV2Test {
                 secondaryUser != TestApis.users().instrumented(),
             )
             installExistingPackageAsUser(CtsApp.PACKAGE_NAME, secondaryUser)
-            installExistingPackageAsUser(HelperApp.PACKAGE_NAME, secondaryUser)
+            installExistingPackageAsUser(LegacySchemaHelperApp.PACKAGE_NAME, secondaryUser)
             retryAssert {
                 assertThat(
                         getAllStaticMetadataPackages(
                             context.createContextAsUser(secondaryUser.userHandle(), 0)
                         )
                     )
-                    .contains(HelperApp.PACKAGE_NAME)
+                    .contains(LegacySchemaHelperApp.PACKAGE_NAME)
                 assertThat(
                         getAllRuntimeMetadataPackages(
                             context.createContextAsUser(secondaryUser.userHandle(), 0)
                         )
                     )
-                    .contains(HelperApp.PACKAGE_NAME)
+                    .contains(LegacySchemaHelperApp.PACKAGE_NAME)
             }
             val parameters: GenericDocument =
                 GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -274,8 +274,8 @@ class AppFunctionManagerV2Test {
                     .getSystemService(AppFunctionManager::class.java)
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
                             .functionIdentifier,
                     )
                     .setParameters(parameters)
@@ -334,8 +334,8 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_otherExistingTargetPackage_withoutPermissionAndAllowlist() = doBlocking {
         val request =
             ExecuteAppFunctionRequest.Builder(
-                    HelperApp.PACKAGE_NAME,
-                    HelperApp.FunctionNames.NO_OP.functionIdentifier,
+                    LegacySchemaHelperApp.PACKAGE_NAME,
+                    LegacySchemaHelperApp.FunctionNames.NO_OP.functionIdentifier,
                 )
                 .build()
 
@@ -364,8 +364,8 @@ class AppFunctionManagerV2Test {
             ) {
                 val request =
                     ExecuteAppFunctionRequest.Builder(
-                            HelperApp.PACKAGE_NAME,
-                            HelperApp.FunctionNames.NO_OP.functionIdentifier,
+                            LegacySchemaHelperApp.PACKAGE_NAME,
+                            LegacySchemaHelperApp.FunctionNames.NO_OP.functionIdentifier,
                         )
                         .build()
 
@@ -393,12 +393,12 @@ class AppFunctionManagerV2Test {
         doBlocking {
             runWithInteractionAllowlisted(
                 agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-                appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+                appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
             ) {
                 val request =
                     ExecuteAppFunctionRequest.Builder(
-                            HelperApp.PACKAGE_NAME,
-                            HelperApp.FunctionNames.NO_OP.functionIdentifier,
+                            LegacySchemaHelperApp.PACKAGE_NAME,
+                            LegacySchemaHelperApp.FunctionNames.NO_OP.functionIdentifier,
                         )
                         .build()
 
@@ -424,12 +424,12 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_otherExistingTargetPackage_withPermissionAndAllowlist() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.NO_OP.functionIdentifier,
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.NO_OP.functionIdentifier,
                     )
                     .build()
 
@@ -447,8 +447,8 @@ class AppFunctionManagerV2Test {
         doBlocking {
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.NO_OP.functionIdentifier,
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.NO_OP.functionIdentifier,
                     )
                     .build()
 
@@ -467,12 +467,12 @@ class AppFunctionManagerV2Test {
         doBlocking {
             runWithInteractionAllowlisted(
                 agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-                appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+                appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
             ) {
                 val request =
                     ExecuteAppFunctionRequest.Builder(
-                            HelperApp.PACKAGE_NAME,
-                            HelperApp.FunctionNames.NO_OP.functionIdentifier,
+                            LegacySchemaHelperApp.PACKAGE_NAME,
+                            LegacySchemaHelperApp.FunctionNames.NO_OP.functionIdentifier,
                         )
                         .build()
 
@@ -495,8 +495,8 @@ class AppFunctionManagerV2Test {
         ) {
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.NO_OP.functionIdentifier,
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.NO_OP.functionIdentifier,
                     )
                     .build()
 
@@ -515,12 +515,12 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_throwsException() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.THROW_EXCEPTION.functionIdentifier,
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.THROW_EXCEPTION.functionIdentifier,
                     )
                     .build()
 
@@ -540,12 +540,12 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_onRemoteProcessKilled() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.KILL.functionIdentifier,
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.KILL.functionIdentifier,
                     )
                     .build()
 
@@ -568,7 +568,7 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_success_async() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val parameters =
                 GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -577,8 +577,8 @@ class AppFunctionManagerV2Test {
                     .build()
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
                     )
                     .setParameters(parameters)
                     .build()
@@ -620,7 +620,7 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_runInWorkProfile_fail() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val parameters: GenericDocument =
                 GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -629,8 +629,8 @@ class AppFunctionManagerV2Test {
                     .build()
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
                             .functionIdentifier,
                     )
                     .setParameters(parameters)
@@ -651,7 +651,7 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_runInPrivateProfile_fail() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val parameters: GenericDocument =
                 GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -660,8 +660,8 @@ class AppFunctionManagerV2Test {
                     .build()
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
                             .functionIdentifier,
                     )
                     .setParameters(parameters)
@@ -686,7 +686,7 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_crossUser_targetWorkProfile_fail() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val parameters: GenericDocument =
                 GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -699,20 +699,20 @@ class AppFunctionManagerV2Test {
                 workProfileUser != TestApis.users().instrumented(),
             )
             installExistingPackageAsUser(CtsApp.PACKAGE_NAME, workProfileUser)
-            installExistingPackageAsUser(HelperApp.PACKAGE_NAME, workProfileUser)
+            installExistingPackageAsUser(LegacySchemaHelperApp.PACKAGE_NAME, workProfileUser)
             retryAssert {
                 assertThat(
                         getAllStaticMetadataPackages(
                             context.createContextAsUser(workProfileUser.userHandle(), 0)
                         )
                     )
-                    .contains(HelperApp.PACKAGE_NAME)
+                    .contains(LegacySchemaHelperApp.PACKAGE_NAME)
                 assertThat(
                         getAllRuntimeMetadataPackages(
                             context.createContextAsUser(workProfileUser.userHandle(), 0)
                         )
                     )
-                    .contains(HelperApp.PACKAGE_NAME)
+                    .contains(LegacySchemaHelperApp.PACKAGE_NAME)
             }
             mManager =
                 context
@@ -720,8 +720,8 @@ class AppFunctionManagerV2Test {
                     .getSystemService(AppFunctionManager::class.java)
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
                             .functionIdentifier,
                     )
                     .setParameters(parameters)
@@ -742,12 +742,12 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_disabledByDefault_fail() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_DISABLED_BY_DEFAULT
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_DISABLED_BY_DEFAULT
                             .functionIdentifier,
                     )
                     .build()
@@ -768,19 +768,19 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_disabledInRuntime_fail() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             try {
                 val request =
                     ExecuteAppFunctionRequest.Builder(
-                            HelperApp.PACKAGE_NAME,
-                            HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
+                            LegacySchemaHelperApp.PACKAGE_NAME,
+                            LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
                                 .functionIdentifier,
                         )
                         .build()
                 setAppFunctionEnabledRemote(
-                    HelperApp.PACKAGE_NAME,
-                    HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
+                    LegacySchemaHelperApp.PACKAGE_NAME,
+                    LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
                     AppFunctionManager.APP_FUNCTION_STATE_DISABLED,
                 )
 
@@ -792,8 +792,8 @@ class AppFunctionManagerV2Test {
                 assertServiceWasNotCreated()
             } finally {
                 setAppFunctionEnabledRemote(
-                    HelperApp.PACKAGE_NAME,
-                    HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
+                    LegacySchemaHelperApp.PACKAGE_NAME,
+                    LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
                     AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
                 )
             }
@@ -816,7 +816,7 @@ class AppFunctionManagerV2Test {
             assertThat(remoteDpm.getAppFunctionsPolicy()).isEqualTo(APP_FUNCTIONS_DISABLED)
             runWithInteractionAllowlisted(
                 agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-                appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+                appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
             ) {
                 val parameters: GenericDocument =
                     GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -825,8 +825,8 @@ class AppFunctionManagerV2Test {
                         .build()
                 val request =
                     ExecuteAppFunctionRequest.Builder(
-                            HelperApp.PACKAGE_NAME,
-                            HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
+                            LegacySchemaHelperApp.PACKAGE_NAME,
+                            LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
                                 .functionIdentifier,
                         )
                         .setParameters(parameters)
@@ -851,7 +851,7 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_deviceOwnerUnrestricted_success() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val parameters: GenericDocument =
                 GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -860,8 +860,8 @@ class AppFunctionManagerV2Test {
                     .build()
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
                             .functionIdentifier,
                     )
                     .setParameters(parameters)
@@ -888,7 +888,7 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_largeTransactionSuccess() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val largeByteArray = ByteArray(1024 * 1024 + 100)
             val parameters: GenericDocument =
@@ -900,8 +900,8 @@ class AppFunctionManagerV2Test {
 
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT
                             .functionIdentifier,
                     )
                     .setParameters(parameters)
@@ -930,11 +930,11 @@ class AppFunctionManagerV2Test {
         doBlocking {
             runWithInteractionAllowlisted(
                 agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-                appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+                appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
             ) {
                 val request =
                     ExecuteAppFunctionRequest.Builder(
-                            HelperApp.PACKAGE_NAME,
+                            LegacySchemaHelperApp.PACKAGE_NAME,
                             "random_function",
                         )
                         .build()
@@ -1012,7 +1012,7 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_largeBytes_success() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val fiveMb = 1024 * 1024 * 5
             val largeByteArray = ByteArray(fiveMb)
@@ -1022,8 +1022,8 @@ class AppFunctionManagerV2Test {
                     .build()
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ECHO_BYTES.functionIdentifier,
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ECHO_BYTES.functionIdentifier,
                     )
                     .setParameters(parameters)
                     .build()
@@ -1094,23 +1094,23 @@ class AppFunctionManagerV2Test {
     fun onPackageDataCleared_enabledByDefault_disabledInRuntime_restoredToDefault() = doBlocking {
         val functionIdUnderTest = "add"
         ShellCommand.builder("cmd app_function set-enabled")
-            .addOption("--package", HelperApp.PACKAGE_NAME)
+            .addOption("--package", LegacySchemaHelperApp.PACKAGE_NAME)
             .addOption("--function", functionIdUnderTest)
             .addOption("--state", "disable")
             .addOption("--user", TestApis.users().current().id())
             .execute()
-        assertThat(isAppFunctionEnabled(HelperApp.PACKAGE_NAME, functionIdUnderTest))
+        assertThat(isAppFunctionEnabled(LegacySchemaHelperApp.PACKAGE_NAME, functionIdUnderTest))
             .isFalse()
 
         ShellCommand.builder(
                 "pm clear --user ${TestApis.users().current().id()}" +
-                    " ${HelperApp.PACKAGE_NAME}"
+                    " ${LegacySchemaHelperApp.PACKAGE_NAME}"
             )
             .execute()
 
         retryAssert {
             assertThat(
-                    isAppFunctionEnabled(HelperApp.PACKAGE_NAME, functionIdUnderTest)
+                    isAppFunctionEnabled(LegacySchemaHelperApp.PACKAGE_NAME, functionIdUnderTest)
                 )
                 .isTrue()
         }
@@ -1122,23 +1122,23 @@ class AppFunctionManagerV2Test {
     fun onPackageDataCleared_disabledByDefault_enabledInRuntime_restoredToDefault() = doBlocking {
         val functionIdUnderTest = "add_disabledByDefault"
         ShellCommand.builder("cmd app_function set-enabled")
-            .addOption("--package", HelperApp.PACKAGE_NAME)
+            .addOption("--package", LegacySchemaHelperApp.PACKAGE_NAME)
             .addOption("--function", functionIdUnderTest)
             .addOption("--state", "enable")
             .addOption("--user", TestApis.users().current().id())
             .execute()
-        assertThat(isAppFunctionEnabled(HelperApp.PACKAGE_NAME, functionIdUnderTest))
+        assertThat(isAppFunctionEnabled(LegacySchemaHelperApp.PACKAGE_NAME, functionIdUnderTest))
             .isTrue()
 
         ShellCommand.builder(
                 "pm clear --user ${TestApis.users().current().id()}" +
-                    " ${HelperApp.PACKAGE_NAME}"
+                    " ${LegacySchemaHelperApp.PACKAGE_NAME}"
             )
             .execute()
 
         retryAssert {
             assertThat(
-                    isAppFunctionEnabled(HelperApp.PACKAGE_NAME, functionIdUnderTest)
+                    isAppFunctionEnabled(LegacySchemaHelperApp.PACKAGE_NAME, functionIdUnderTest)
                 )
                 .isFalse()
         }
@@ -1150,7 +1150,7 @@ class AppFunctionManagerV2Test {
     fun executeAppFunction_withPermissionAndAccess_getUris() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
             val readOnlyUri =
                 Uri.parse(
@@ -1166,8 +1166,8 @@ class AppFunctionManagerV2Test {
                 )
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.GET_URIS.functionIdentifier,
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.GET_URIS.functionIdentifier,
                     )
                     .build()
 
@@ -1203,8 +1203,8 @@ class AppFunctionManagerV2Test {
         assertFailsWith<IllegalArgumentException>("function not found") {
             doBlocking {
                 isAppFunctionEnabled(
-                    HelperApp.PACKAGE_NAME,
-                    HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
+                    LegacySchemaHelperApp.PACKAGE_NAME,
+                    LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
                 )
             }
         }
@@ -1216,8 +1216,8 @@ class AppFunctionManagerV2Test {
     fun isAppFunctionEnabled_functionDefaultEnabled() = doBlocking {
         assertThat(
                 isAppFunctionEnabled(
-                    HelperApp.PACKAGE_NAME,
-                    HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
+                    LegacySchemaHelperApp.PACKAGE_NAME,
+                    LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
                 )
             )
             .isTrue()
@@ -1230,8 +1230,8 @@ class AppFunctionManagerV2Test {
     fun isAppFunctionEnabled_functionDefaultDisabled() = doBlocking {
         assertThat(
                 isAppFunctionEnabled(
-                    HelperApp.PACKAGE_NAME,
-                    HelperApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionIdentifier,
+                    LegacySchemaHelperApp.PACKAGE_NAME,
+                    LegacySchemaHelperApp.FunctionNames.ADD_DISABLED_BY_DEFAULT.functionIdentifier,
                 )
             )
             .isFalse()
@@ -1249,8 +1249,8 @@ class AppFunctionManagerV2Test {
         ) {
             assertThat(
                     isAppFunctionEnabled(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
                     )
                 )
                 .isTrue()
@@ -1269,8 +1269,8 @@ class AppFunctionManagerV2Test {
         ) {
             assertThat(
                     isAppFunctionEnabled(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
+                        LegacySchemaHelperApp.PACKAGE_NAME,
+                        LegacySchemaHelperApp.FunctionNames.ADD_ENABLED_BY_DEFAULT.functionIdentifier,
                     )
                 )
                 .isTrue()

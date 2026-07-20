@@ -22,7 +22,7 @@ import android.app.appfunctions.AppFunctionObservation
 import android.app.appfunctions.AppFunctionObserver
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsNoQueryAllApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
-import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.HelperApp
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.LegacySchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.UpdatableHelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils.assertFunctionEnabledState
 import android.app.appfunctions.testutils.AppFunctionUtils.installPackage
@@ -70,7 +70,7 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
         try {
             observation = observeAppFunctions(observer)
             awaitApkUninstall(context, UpdatableHelperApp.PACKAGE_NAME, observer)
-            awaitApkUninstall(context, HelperApp.PACKAGE_NAME, observer)
+            awaitApkUninstall(context, LegacySchemaHelperApp.PACKAGE_NAME, observer)
             awaitApkUninstall(context, DynamicSchemaHelperApp.PACKAGE_NAME, observer)
         } finally {
             observation?.cancel()
@@ -153,8 +153,8 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
         try {
             observation = observeAppFunctions(observer)
             installPackage(
-                HelperApp.APK_PATH,
-                HelperApp.PACKAGE_NAME,
+                LegacySchemaHelperApp.APK_PATH,
+                LegacySchemaHelperApp.PACKAGE_NAME,
                 context,
                 checkIndexation = true,
             )
@@ -178,11 +178,11 @@ class ObserveAppFunctionsNoQueryAllPackagesTest {
             // Visible by <queries> tag
             assertChangedEnabledStateNotified(
                 observer,
-                HelperApp.FunctionNames.ADD_DISABLED_BY_DEFAULT,
+                LegacySchemaHelperApp.FunctionNames.ADD_DISABLED_BY_DEFAULT,
                 AppFunctionManager.APP_FUNCTION_STATE_ENABLED,
             )
         } finally {
-            awaitApkUninstall(context, HelperApp.PACKAGE_NAME, observer)
+            awaitApkUninstall(context, LegacySchemaHelperApp.PACKAGE_NAME, observer)
             awaitApkUninstall(context, DynamicSchemaHelperApp.PACKAGE_NAME, observer)
             observation?.cancel()
             manager.setAppFunctionEnabled(

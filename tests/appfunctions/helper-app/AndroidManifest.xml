@@ -19,9 +19,6 @@
     package="android.app.appfunctions.cts.helper" >
 
     <application android:debuggable="true">
-        <!-- Note: This app intentionally does not define the 'android.app.appfunctions.schema'
-             property. This is used to verify that native AppFunction platform APIs work without
-             this extension support. -->
         <property
             android:name="android.app.appfunctions"
             android:value="dynamic_appfunctions.xml" />
