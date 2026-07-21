@@ -33,6 +33,7 @@ _ACTION_SECURE_PLAYBACK_START = (
 _ACTION_SECURE_PLAYBACK_RESULT = (
     'com.android.cts.verifier.media.ACTION_SECURE_PLAYBACK_RESULT'
 )
+_ALIGNMENT_CHECK_TIME = 6  # seconds, to account for PAT warmup time
 _APP_SIDE_SERVER_PORT = 8000
 _APP_START_WAIT_TIME_SEC = 3
 _CTS_VERIFIER_ACTIVITY = 'com.android.cts.verifier/.CtsVerifierActivity'
@@ -222,8 +223,41 @@ class SecurePlaybackTest(secure_playback_base_test.SecurePlaybackBaseTest):
                        ' If video is too large, enter a number'
                        f' in (0, {_MAX_VIDEO_SCALING_FOR_TEST}] to '
                        'scale the video... ')
+      patctl_result = None
       if response.lower() == 'y':
-        break
+        logging.info('Checking alignment...')
+        check_json_path = os.path.join(self.log_path, 'alignment_check.json')
+        try:
+          patctl_result = subprocess.run(
+              ['patctl', '--usb', '-r', str(_ALIGNMENT_CHECK_TIME),
+               '-d', check_json_path],
+              capture_output=True,  # Avoid printing so user can see prompt
+              check=True,
+          )
+          with open(check_json_path, 'r') as f:
+            json_data = json.load(f)
+          code_set = _get_code_set(json_data['video_edges'])
+          if len(code_set) == _EXPECTED_NUMBER_OF_CODES:
+            logging.info('Alignment is correct! All 256 codes found.')
+            break
+          else:
+            logging.warning(
+                'Alignment incorrect. Found %d codes, '
+                'expected %d. Please fix alignment and ensure scaling '
+                'is correct.',
+                len(code_set), _EXPECTED_NUMBER_OF_CODES
+            )
+        except (
+            subprocess.CalledProcessError,
+            FileNotFoundError,
+            KeyError,
+            ValueError,
+        ) as e:
+          logging.error(
+              'Alignment check failed running patctl: %s. patctl output: %s',
+              e,
+              patctl_result.stderr.decode('utf-8') if patctl_result else 'N/A',
+          )
       else:
         try:
           self.video_scaling = float(response)
