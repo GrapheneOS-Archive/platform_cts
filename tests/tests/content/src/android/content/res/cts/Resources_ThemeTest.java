@@ -37,6 +37,8 @@ import android.util.TypedValue;
 import android.util.Xml;
 import android.view.View;
 
+import java.util.function.Function;
+
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -213,5 +215,60 @@ public class Resources_ThemeTest {
         theme.applyStyle(R.style.Whatever, true /*force*/);
         assertTrue(theme.resolveAttribute(R.attr.type1, tv, false));
         assertNotSame(TypedValue.TYPE_NULL, tv.type);
+    }
+
+    /**
+     * Regression test for b/537440674.
+     * Verifies that ThemeKey.clone() performs a deep copy of arrays, preventing
+     * cache corruption and memory leaks when themes are mutated after caching resources.
+     */
+    @SmallTest
+    @Test
+    public void testThemeKeyLeak() throws Exception {
+        Resources res = getContext().getResources();
+
+        Function<Resources, Integer> getCacheSize = (r) -> {
+            try {
+                java.lang.reflect.Field implField = Resources.class.getDeclaredField("mResourcesImpl");
+                implField.setAccessible(true);
+                Object impl = implField.get(r);
+
+                java.lang.reflect.Field cacheField = impl.getClass().getDeclaredField("mComplexColorCache");
+                cacheField.setAccessible(true);
+                Object cache = cacheField.get(impl);
+
+                java.lang.reflect.Field entriesField = cache.getClass().getSuperclass().getDeclaredField("mThemedEntries");
+                entriesField.setAccessible(true);
+                android.util.ArrayMap<?, ?> entries = (android.util.ArrayMap<?, ?>) entriesField.get(cache);
+
+                return entries != null ? entries.size() : 0;
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        };
+
+        int initialCacheSize = getCacheSize.apply(res);
+
+        // 1. Theme 1: Apply A, then B. Cache it.
+        Resources.Theme theme1 = res.newTheme();
+        theme1.applyStyle(R.style.Theme_ThemedDrawableTest, true); // A
+        theme1.applyStyle(R.style.Theme_LayoutDirectionDependent, true); // B
+        res.getColorStateList(R.color.testcolor_themed, theme1); // Caches [A, B]
+
+        // 2. Theme 1: Apply A again. This reorders Key 1 to [B, A] in-place.
+        theme1.applyStyle(R.style.Theme_ThemedDrawableTest, true); // A again (reorders)
+
+        // 3. Theme 2: Apply A, then B. Look up/Cache.
+        // If fixed, this should hit the cache and reuse the entry.
+        // If leaked, it will miss and insert a new entry.
+        Resources.Theme theme2 = res.newTheme();
+        theme2.applyStyle(R.style.Theme_ThemedDrawableTest, true); // A
+        theme2.applyStyle(R.style.Theme_LayoutDirectionDependent, true); // B
+        res.getColorStateList(R.color.testcolor_themed, theme2);
+
+        int finalCacheSize = getCacheSize.apply(res);
+        int growth = finalCacheSize - initialCacheSize;
+
+        assertTrue("Cache leak detected, growth: " + growth, growth <= 1);
     }
 }
