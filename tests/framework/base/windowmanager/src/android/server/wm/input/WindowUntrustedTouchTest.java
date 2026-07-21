@@ -54,8 +54,6 @@ import android.server.wm.settings.TransitionAnimationScaleSession;
 import android.server.wm.shared.BlockingResultReceiver;
 import android.view.WindowManager.LayoutParams;
 
-import androidx.test.filters.FlakyTest;
-
 import com.android.compatibility.common.util.FeatureUtil;
 
 import org.junit.Test;
@@ -742,7 +740,6 @@ public class WindowUntrustedTouchTest extends WindowUntrustedTouchTestBase {
     }
 
     /** Toast windows */
-    @FlakyTest(bugId = 293267005)
     @Test
     public void testWhenSelfTextToastWindow_allowsTouch() throws Throwable {
         // TODO(b/398861504): Ensure this test case is covered by the CTS Verifier.
