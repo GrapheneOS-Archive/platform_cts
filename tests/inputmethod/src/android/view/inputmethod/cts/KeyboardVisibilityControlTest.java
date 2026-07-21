@@ -115,6 +115,7 @@ import android.view.inputmethod.cts.util.TestActivity;
 import android.view.inputmethod.cts.util.TestActivity2;
 import android.view.inputmethod.cts.util.TestUtils;
 import android.view.inputmethod.cts.util.TestWebView;
+import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -893,12 +894,13 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
                 new ImeSettings.Builder())) {
             final ImeEventStream stream = imeSession.openEventStream();
             final String marker = getTestMarker();
-            final UiObject2 inputTextField =
-                    TestWebView.launchTestWebViewActivity(DEFAULT_TIMEOUT.toMillis(), marker);
-            assertNotNull("Editor must exists on WebView", inputTextField);
+            final WebView webView = TestWebView.launchTestWebViewActivity(DEFAULT_TIMEOUT, marker);
+            assertNotNull("WebView must exist", webView);
             expectImeInvisible(DEFAULT_TIMEOUT);
 
-            inputTextField.click();
+            try (var touch = new UinputTouchScreen(mInstrumentation, webView.getDisplay())) {
+                touch.tapOnViewCenter(webView);
+            }
             expectEvent(
                     stream.copy(),
                     showSoftInputMatcher(InputMethod.SHOW_EXPLICIT),

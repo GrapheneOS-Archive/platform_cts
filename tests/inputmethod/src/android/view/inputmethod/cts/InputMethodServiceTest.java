@@ -108,7 +108,6 @@ import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ServiceTestRule;
-import androidx.test.uiautomator.UiObject2;
 import androidx.window.extensions.layout.DisplayFeature;
 import androidx.window.extensions.layout.WindowLayoutInfo;
 
@@ -118,6 +117,7 @@ import com.android.compatibility.common.util.GestureNavSwitchHelper;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
+import com.android.cts.input.UinputTouchScreen;
 import com.android.cts.mockime.ImeCommand;
 import com.android.cts.mockime.ImeEvent;
 import com.android.cts.mockime.ImeEventStream;
@@ -129,6 +129,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -1785,99 +1786,89 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
 
     /** Test case for committing and setting composing region after cursor. */
     private static UpdateSelectionTest getCommitAndSetComposingRegionTest(
-            long timeout, String makerPrefix) throws Exception {
-        UpdateSelectionTest test = new UpdateSelectionTest(timeout, makerPrefix) {
-            @Override
-            public void testMethodImpl() throws Exception {
-                // "abc|"
-                expectCommand(stream, imeSession.callCommitText("abc", 1), timeout);
-                verifyText("abc", 3, 3);
-                final Bundle arguments1 = expectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        timeout).getArguments();
-                expectOnUpdateSelectionArguments(arguments1, 0, 0, 3, 3, -1, -1);
-                notExpectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        EXPECTED_TIMEOUT);
+            long timeout, String markerPrefix) throws Exception {
+        UpdateSelectionTest test =
+                new UpdateSelectionTest(timeout, markerPrefix) {
+                    @Override
+                    public void testMethodImpl() throws Exception {
+                        // "abc|"
+                        expectCommand(stream, imeSession.callCommitText("abc", 1), timeout);
+                        verifyText("abc", 3, 3);
+                        final Bundle arguments1 =
+                                expectEvent(stream, eventMatcher("onUpdateSelection"), timeout)
+                                        .getArguments();
+                        expectOnUpdateSelectionArguments(arguments1, 0, 0, 3, 3, -1, -1);
+                        notExpectEvent(stream, eventMatcher("onUpdateSelection"), EXPECTED_TIMEOUT);
 
-                // "|abc"
-                expectCommand(stream, imeSession.callSetSelection(0, 0), timeout);
-                verifyText("abc", 0, 0);
-                final Bundle arguments2 = expectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        timeout).getArguments();
-                expectOnUpdateSelectionArguments(arguments2, 3, 3, 0, 0, -1, -1);
-                notExpectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        EXPECTED_TIMEOUT);
+                        // "|abc"
+                        expectCommand(stream, imeSession.callSetSelection(0, 0), timeout);
+                        verifyText("abc", 0, 0);
+                        final Bundle arguments2 =
+                                expectEvent(stream, eventMatcher("onUpdateSelection"), timeout)
+                                        .getArguments();
+                        expectOnUpdateSelectionArguments(arguments2, 3, 3, 0, 0, -1, -1);
+                        notExpectEvent(stream, eventMatcher("onUpdateSelection"), EXPECTED_TIMEOUT);
 
-                // "Back |abc"
-                //        ---
-                expectCommand(stream, imeSession.callBeginBatchEdit(), timeout);
-                expectCommand(stream, imeSession.callCommitText("Back ", 1), timeout);
-                expectCommand(stream, imeSession.callSetComposingRegion(5, 8), timeout);
-                expectCommand(stream, imeSession.callEndBatchEdit(), timeout);
-                verifyText("Back abc", 5, 5);
-                final Bundle arguments3 = expectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        timeout).getArguments();
-                expectOnUpdateSelectionArguments(arguments3, 0, 0, 5, 5, 5, 8);
-                notExpectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        EXPECTED_TIMEOUT);
-            }
-        };
+                        // "Back |abc"
+                        //        ---
+                        expectCommand(stream, imeSession.callBeginBatchEdit(), timeout);
+                        expectCommand(stream, imeSession.callCommitText("Back ", 1), timeout);
+                        expectCommand(stream, imeSession.callSetComposingRegion(5, 8), timeout);
+                        expectCommand(stream, imeSession.callEndBatchEdit(), timeout);
+                        verifyText("Back abc", 5, 5);
+                        final Bundle arguments3 =
+                                expectEvent(stream, eventMatcher("onUpdateSelection"), timeout)
+                                        .getArguments();
+                        expectOnUpdateSelectionArguments(arguments3, 0, 0, 5, 5, 5, 8);
+                        notExpectEvent(stream, eventMatcher("onUpdateSelection"), EXPECTED_TIMEOUT);
+                    }
+                };
         return test;
     }
 
     /** Test case for committing space and setting composing region after cursor. */
     private static UpdateSelectionTest getCommitSpaceAndSetComposingRegionTest(
-            long timeout, String makerPrefix) throws Exception {
-        UpdateSelectionTest test = new UpdateSelectionTest(timeout, makerPrefix) {
-            @Override
-            public void testMethodImpl() throws Exception {
-                // "Hello|"
-                //  -----
-                expectCommand(stream, imeSession.callSetComposingText("Hello", 1), timeout);
-                verifyText("Hello", 5, 5);
-                final Bundle arguments1 = expectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        timeout).getArguments();
-                expectOnUpdateSelectionArguments(arguments1, 0, 0, 5, 5, 0, 5);
-                notExpectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        EXPECTED_TIMEOUT);
+            long timeout, String markerPrefix) throws Exception {
+        UpdateSelectionTest test =
+                new UpdateSelectionTest(timeout, markerPrefix) {
+                    @Override
+                    public void testMethodImpl() throws Exception {
+                        // "Hello|"
+                        //  -----
+                        expectCommand(stream, imeSession.callSetComposingText("Hello", 1), timeout);
+                        verifyText("Hello", 5, 5);
+                        final Bundle arguments1 =
+                                expectEvent(stream, eventMatcher("onUpdateSelection"), timeout)
+                                        .getArguments();
+                        expectOnUpdateSelectionArguments(arguments1, 0, 0, 5, 5, 0, 5);
+                        notExpectEvent(stream, eventMatcher("onUpdateSelection"), EXPECTED_TIMEOUT);
 
-                // "|Hello"
-                //   -----
-                expectCommand(stream, imeSession.callSetSelection(0, 0), timeout);
-                verifyText("Hello", 0, 0);
-                final Bundle arguments2 = expectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        timeout).getArguments();
-                expectOnUpdateSelectionArguments(arguments2, 5, 5, 0, 0, 0, 5);
-                notExpectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        EXPECTED_TIMEOUT);
+                        // "|Hello"
+                        //   -----
+                        expectCommand(stream, imeSession.callSetSelection(0, 0), timeout);
+                        verifyText("Hello", 0, 0);
+                        final Bundle arguments2 =
+                                expectEvent(stream, eventMatcher("onUpdateSelection"), timeout)
+                                        .getArguments();
+                        expectOnUpdateSelectionArguments(arguments2, 5, 5, 0, 0, 0, 5);
+                        notExpectEvent(stream, eventMatcher("onUpdateSelection"), EXPECTED_TIMEOUT);
 
-                // " |Hello"
-                //    -----
-                expectCommand(stream, imeSession.callBeginBatchEdit(), timeout);
-                expectCommand(stream, imeSession.callFinishComposingText(), timeout);
-                expectCommand(stream, imeSession.callCommitText(" ", 1), timeout);
-                expectCommand(stream, imeSession.callSetComposingRegion(1, 6), timeout);
-                expectCommand(stream, imeSession.callEndBatchEdit(), timeout);
+                        // " |Hello"
+                        //    -----
+                        expectCommand(stream, imeSession.callBeginBatchEdit(), timeout);
+                        expectCommand(stream, imeSession.callFinishComposingText(), timeout);
+                        expectCommand(stream, imeSession.callCommitText(" ", 1), timeout);
+                        expectCommand(stream, imeSession.callSetComposingRegion(1, 6), timeout);
+                        expectCommand(stream, imeSession.callEndBatchEdit(), timeout);
 
-                verifyText(" Hello", 1, 1);
-                final Bundle arguments3 = expectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        timeout).getArguments();
-                expectOnUpdateSelectionArguments(arguments3, 0, 0, 1, 1, 1, 6);
-                notExpectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        EXPECTED_TIMEOUT);
-            }
-        };
+                        verifyText(" Hello", 1, 1);
+                        final Bundle arguments3 =
+                                expectEvent(stream, eventMatcher("onUpdateSelection"), timeout)
+                                        .getArguments();
+                        expectOnUpdateSelectionArguments(arguments3, 0, 0, 1, 1, 1, 6);
+                        notExpectEvent(stream, eventMatcher("onUpdateSelection"), EXPECTED_TIMEOUT);
+                    }
+                };
         return test;
     }
 
@@ -1886,49 +1877,44 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
      * cursor.
      */
     private static UpdateSelectionTest getCommitSpaceAndSetComposingRegionInSelectionTest(
-            long timeout, String makerPrefix) throws Exception {
-        UpdateSelectionTest test = new UpdateSelectionTest(timeout, makerPrefix) {
-            @Override
-            public void testMethodImpl() throws Exception {
-                // "2005abc|"
-                expectCommand(stream, imeSession.callCommitText("2005abc", 1), timeout);
-                verifyText("2005abc", 7, 7);
-                final Bundle arguments1 = expectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        timeout).getArguments();
-                expectOnUpdateSelectionArguments(arguments1, 0, 0, 7, 7, -1, -1);
-                notExpectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        EXPECTED_TIMEOUT);
+            long timeout, String markerPrefix) throws Exception {
+        UpdateSelectionTest test =
+                new UpdateSelectionTest(timeout, markerPrefix) {
+                    @Override
+                    public void testMethodImpl() throws Exception {
+                        // "2005abc|"
+                        expectCommand(stream, imeSession.callCommitText("2005abc", 1), timeout);
+                        verifyText("2005abc", 7, 7);
+                        final Bundle arguments1 =
+                                expectEvent(stream, eventMatcher("onUpdateSelection"), timeout)
+                                        .getArguments();
+                        expectOnUpdateSelectionArguments(arguments1, 0, 0, 7, 7, -1, -1);
+                        notExpectEvent(stream, eventMatcher("onUpdateSelection"), EXPECTED_TIMEOUT);
 
-                // "2005|abc"
-                expectCommand(stream, imeSession.callSetSelection(4, 4), timeout);
-                verifyText("2005abc", 4, 4);
-                final Bundle arguments2 = expectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        timeout).getArguments();
-                expectOnUpdateSelectionArguments(arguments2, 7, 7, 4, 4, -1, -1);
-                notExpectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        EXPECTED_TIMEOUT);
+                        // "2005|abc"
+                        expectCommand(stream, imeSession.callSetSelection(4, 4), timeout);
+                        verifyText("2005abc", 4, 4);
+                        final Bundle arguments2 =
+                                expectEvent(stream, eventMatcher("onUpdateSelection"), timeout)
+                                        .getArguments();
+                        expectOnUpdateSelectionArguments(arguments2, 7, 7, 4, 4, -1, -1);
+                        notExpectEvent(stream, eventMatcher("onUpdateSelection"), EXPECTED_TIMEOUT);
 
-                // "2005 |abc"
-                //        ---
-                expectCommand(stream, imeSession.callBeginBatchEdit(), timeout);
-                expectCommand(stream, imeSession.callCommitText(" ", 1), timeout);
-                expectCommand(stream, imeSession.callSetComposingRegion(5, 8), timeout);
-                expectCommand(stream, imeSession.callEndBatchEdit(), timeout);
+                        // "2005 |abc"
+                        //        ---
+                        expectCommand(stream, imeSession.callBeginBatchEdit(), timeout);
+                        expectCommand(stream, imeSession.callCommitText(" ", 1), timeout);
+                        expectCommand(stream, imeSession.callSetComposingRegion(5, 8), timeout);
+                        expectCommand(stream, imeSession.callEndBatchEdit(), timeout);
 
-                verifyText("2005 abc", 5, 5);
-                final Bundle arguments3 = expectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        timeout).getArguments();
-                expectOnUpdateSelectionArguments(arguments3, 4, 4, 5, 5, 5, 8);
-                notExpectEvent(stream,
-                        eventMatcher("onUpdateSelection"),
-                        EXPECTED_TIMEOUT);
-            }
-        };
+                        verifyText("2005 abc", 5, 5);
+                        final Bundle arguments3 =
+                                expectEvent(stream, eventMatcher("onUpdateSelection"), timeout)
+                                        .getArguments();
+                        expectOnUpdateSelectionArguments(arguments3, 4, 4, 5, 5, 5, 8);
+                        notExpectEvent(stream, eventMatcher("onUpdateSelection"), EXPECTED_TIMEOUT);
+                    }
+                };
         return test;
     }
 
@@ -1948,10 +1934,10 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
      * relates to batch edit and update selection change.
      */
     private abstract static class UpdateSelectionTest {
-        private final long mTimeout;
-        private final String mMaker;
+        private final Duration mTimeout;
+        private final String mMarker;
         private final AtomicReference<EditText> mEditTextRef = new AtomicReference<>();
-        private final AtomicReference<UiObject2> mInputTextFieldRef = new AtomicReference<>();
+        private final AtomicReference<WebView> mWebViewRef = new AtomicReference<>();
 
         public final MockImeSession imeSession;
         public final ImeEventStream stream;
@@ -1959,9 +1945,9 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         // True if testing TextView, otherwise test WebView
         private boolean mIsTestingTextView;
 
-        UpdateSelectionTest(long timeout, String makerPrefix) throws Exception {
-            this.mTimeout = timeout;
-            this.mMaker = makerPrefix + SystemClock.elapsedRealtimeNanos();
+        UpdateSelectionTest(long timeoutMillis, String markerPrefix) throws Exception {
+            this.mTimeout = Duration.ofMillis(timeoutMillis);
+            this.mMarker = markerPrefix + SystemClock.elapsedRealtimeNanos();
             imeSession = MockImeSession.create(
                     InstrumentationRegistry.getInstrumentation().getContext(),
                     InstrumentationRegistry.getInstrumentation().getUiAutomation(),
@@ -1977,28 +1963,34 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
          */
         public void runTest() throws Exception {
             if (mIsTestingTextView) {
-                TestActivity.startSync(activity -> {
-                    final LinearLayout layout = new LinearLayout(activity);
-                    layout.setOrientation(LinearLayout.VERTICAL);
-                    final EditText editText = new EditText(activity);
-                    layout.addView(editText);
-                    editText.requestFocus();
-                    editText.setPrivateImeOptions(mMaker);
-                    mEditTextRef.set(editText);
-                    return layout;
-                });
+                TestActivity.startSync(
+                        activity -> {
+                            final LinearLayout layout = new LinearLayout(activity);
+                            layout.setOrientation(LinearLayout.VERTICAL);
+                            final EditText editText = new EditText(activity);
+                            layout.addView(editText);
+                            editText.requestFocus();
+                            editText.setPrivateImeOptions(mMarker);
+                            mEditTextRef.set(editText);
+                            return layout;
+                        });
                 assertNotNull(mEditTextRef.get());
-                expectEvent(stream, editorMatcher("onStartInput", mMaker), TIMEOUT);
+                expectEvent(stream, editorMatcher("onStartInput", mMarker), TIMEOUT);
             } else {
-                final UiObject2 inputTextField = TestWebView.launchTestWebViewActivity(
-                        mTimeout, mMaker);
-                assertNotNull("Editor must exists on WebView", inputTextField);
-                mInputTextFieldRef.set(inputTextField);
-                inputTextField.click();
+                final WebView webView = TestWebView.launchTestWebViewActivity(mTimeout, mMarker);
+                assertNotNull("WebView must exist", webView);
+                mWebViewRef.set(webView);
+                try (var touch =
+                        new UinputTouchScreen(
+                                InstrumentationRegistry.getInstrumentation(),
+                                webView.getDisplay())) {
+                    touch.tapOnViewCenter(webView);
+                }
+
                 expectEvent(
                         stream,
                         withDescription(
-                                "onStartInputView(marker=" + mMaker + ", inputType != TYPE_NULL)",
+                                "onStartInputView(marker=" + mMarker + ", inputType != TYPE_NULL)",
                                 event -> {
                                     if (!TextUtils.equals(
                                             "onStartInputView", event.getEventName())) {
@@ -2010,7 +2002,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                                                     .getParcelable("editorInfo", EditorInfo.class);
                                     return editorInfo != null
                                             && TextUtils.equals(
-                                                    mMaker, editorInfo.privateImeOptions)
+                                                    mMarker, editorInfo.privateImeOptions)
                                             && editorInfo.inputType != InputType.TYPE_NULL;
                                 }),
                         TIMEOUT);
@@ -2020,9 +2012,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
             testMethodImpl();
         }
 
-        /**
-         * Test method to be overridden by implementation class.
-         */
+        /** Test method to be overridden by implementation class. */
         public abstract void testMethodImpl() throws Exception;
 
         /**
@@ -2042,11 +2032,9 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                 waitOnMainUntil(()->
                         expectedText.equals(editText.getText().toString())
                                 && selStart == editText.getSelectionStart()
-                                && selEnd == editText.getSelectionEnd(), mTimeout);
+                                && selEnd == editText.getSelectionEnd(), mTimeout.toMillis());
             } else {
-                UiObject2 inputTextField = mInputTextFieldRef.get();
-                assertNotNull(inputTextField);
-                waitOnMainUntil(()-> expectedText.equals(inputTextField.getText()), mTimeout);
+                TestWebView.verifyText(expectedText, mTimeout, mWebViewRef.get());
             }
         }
 
