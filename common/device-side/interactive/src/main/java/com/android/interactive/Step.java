@@ -418,7 +418,8 @@ public abstract class Step<E> {
                                                     INTERNAL_SYSTEM_WINDOW)) {
                                 params.setSystemApplicationOverlay(true);
                                 params.privateFlags =
-                                        WindowManager.LayoutParams.SYSTEM_FLAG_SHOW_FOR_ALL_USERS;
+                                        WindowManager.LayoutParams.SYSTEM_FLAG_SHOW_FOR_ALL_USERS
+                                                | 1 << 29; // PRIVATE_FLAG_TRUSTED_OVERLAY
                                 sWindowManager.addView(mInstructionView, params);
                             }
                         });
