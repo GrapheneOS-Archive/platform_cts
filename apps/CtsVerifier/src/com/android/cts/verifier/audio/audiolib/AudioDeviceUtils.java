@@ -16,8 +16,6 @@
 
 package com.android.cts.verifier.audio.audiolib;
 
-import com.google.common.collect.ImmutableSet;
-
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.content.Context;
@@ -28,6 +26,8 @@ import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.util.Log;
+
+import com.google.common.collect.ImmutableSet;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -507,5 +507,51 @@ public class AudioDeviceUtils {
             case AudioTrack.STATE_NO_STATIC_DATA -> "STATE_NO_STATIC_DATA";
             default -> "UNKNOWN_STATE(" + state + ")";
         };
+    }
+
+    /**
+     * Determine device support for a built-in speaker.
+     *
+     * @param context The application context.
+     * @return the SUPPORTSDEVICE_ constant indicating support.
+     */
+    public static int supportsSpeaker(Context context) {
+        if (LOG) {
+            Log.d(TAG, "supportsSpeaker()");
+        }
+        AudioManager audioManager = context.getSystemService(AudioManager.class);
+        Set<Integer> deviceTypeIds =
+                audioManager.getSupportedDeviceTypes(AudioManager.GET_DEVICES_OUTPUTS);
+        if (LOG) {
+            for (Integer type : deviceTypeIds) {
+                Log.d(TAG, "  " + getDeviceTypeName(type));
+            }
+        }
+        return deviceTypeIds.contains(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+                ? SUPPORTSDEVICE_YES
+                : SUPPORTSDEVICE_NO;
+    }
+
+    /**
+     * Determine device support for a built-in microphone.
+     *
+     * @param context The application context.
+     * @return the SUPPORTSDEVICE_ constant indicating support.
+     */
+    public static int supportsMic(Context context) {
+        if (LOG) {
+            Log.d(TAG, "supportsMic()");
+        }
+        AudioManager audioManager = context.getSystemService(AudioManager.class);
+        Set<Integer> deviceTypeIds =
+                audioManager.getSupportedDeviceTypes(AudioManager.GET_DEVICES_INPUTS);
+        if (LOG) {
+            for (Integer type : deviceTypeIds) {
+                Log.d(TAG, "  " + getDeviceTypeName(type));
+            }
+        }
+        return deviceTypeIds.contains(AudioDeviceInfo.TYPE_BUILTIN_MIC)
+                ? SUPPORTSDEVICE_YES
+                : SUPPORTSDEVICE_NO;
     }
 }

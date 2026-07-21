@@ -703,7 +703,12 @@ public class AudioMultichannelMixdownActivity
                 Build.VERSION.MEDIA_PERFORMANCE_CLASS
                         >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
 
-        mSpeakerMicRequired = mIsHandheld;
+        mSpeakerMicRequired =
+                mIsHandheld
+                        && AudioDeviceUtils.supportsSpeaker(this)
+                                == AudioDeviceUtils.SUPPORTSDEVICE_YES
+                        && AudioDeviceUtils.supportsMic(this)
+                                == AudioDeviceUtils.SUPPORTSDEVICE_YES;
 
         mUsbInterfaceRequired = AudioDeviceUtils.supportsUsbAudioInterface(this)
                         == AudioDeviceUtils.SUPPORTSDEVICE_YES;
