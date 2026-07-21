@@ -1,0 +1,310 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package android.memorybudgetmanager.cts;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Flags;
+import android.app.MemoryBudgetManager;
+import android.content.Context;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import android.os.Process;
+import android.os.SystemClock;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+
+/** Tests for Java {@link MemoryBudgetManager} budget watcher APIs. */
+@RequiresFlagsEnabled(Flags.FLAG_MEMORY_BUDGETS_ENABLED)
+@RunWith(AndroidJUnit4.class)
+public class MemoryBudgetManagerTest {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    private static final int TIMEOUT_SECONDS = 7;
+
+    @After
+    public void tearDown() throws Exception {
+        // Tell MemoryLimiter to resume monitoring our test. This is always safe to run.
+        runShellCommand("am memory-limiter ignore none");
+    }
+
+    private static String runShellCommand(String cmd) throws IOException {
+        ParcelFileDescriptor pfd =
+                InstrumentationRegistry.getInstrumentation()
+                        .getUiAutomation()
+                        .executeShellCommand(cmd);
+        try (InputStream is = new ParcelFileDescriptor.AutoCloseInputStream(pfd)) {
+            return new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    /*
+     * Spin until the predicate returns true or <timeout> milliseconds have elapsed.  Return true
+     * if the predicate returned true and false on timeout.  This polls every 10ms.  The function
+     * throws if the sleep() throws.
+     *
+     * Copied from:
+     * frameworks/base/services/tests/MemoryLimiterTests/src/com/android/server/am/TestUtils.java
+     */
+    static boolean waitUntil(BooleanSupplier f, long timeoutMs) {
+        final long start = SystemClock.uptimeMillis();
+        while (true) {
+            if (f.getAsBoolean()) {
+                return true;
+            }
+            final long now = SystemClock.uptimeMillis();
+            if (now - start > timeoutMs) {
+                return false;
+            }
+            SystemClock.sleep(10);
+        }
+    }
+
+    private static final long BUDGET_REACHED_TIMEOUT_MS = 5_000;
+
+    private static void waitUntilPackageBudgetReached(
+            MemoryBudgetManager manager, long budgetBytes) {
+        waitUntil(
+                () -> manager.getPackageCurrentUsageBytes() >= budgetBytes,
+                BUDGET_REACHED_TIMEOUT_MS);
+    }
+
+    private static void waitUntilProcessBudgetReached(
+            MemoryBudgetManager manager, long budgetBytes) {
+        waitUntil(
+                () -> manager.getProcessCurrentUsageBytes() >= budgetBytes,
+                BUDGET_REACHED_TIMEOUT_MS);
+    }
+
+    private static MemoryBudgetManager getMemoryBudgetManager() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        MemoryBudgetManager manager = context.getSystemService(MemoryBudgetManager.class);
+        assertNotNull("MemoryBudget service should not be null", manager);
+        return manager;
+    }
+
+    @Test
+    public void testGetPackageCurrentUsageBytes() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        long bytes = manager.getPackageCurrentUsageBytes();
+        assertTrue("Expected positive package usage bytes, got: " + bytes, bytes > 0);
+    }
+
+    @Test
+    public void testGetProcessCurrentUsageBytes() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        long bytes = manager.getProcessCurrentUsageBytes();
+        assertTrue("Expected positive process usage bytes, got: " + bytes, bytes > 0);
+    }
+
+    private static final long MB = 1024 * 1024;
+
+    private static void syncLooper(HandlerThread thread) throws InterruptedException {
+        CountDownLatch latch = new CountDownLatch(1);
+        new Handler(thread.getLooper()).post(latch::countDown);
+        assertTrue(
+                "Timed out syncing custom looper thread",
+                latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+    }
+
+    private void runWatcherTest(boolean isPackage, HandlerThread customThread) throws Exception {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        int targetId = isPackage ? Process.myUid() : Process.myPid();
+        String flag = isPackage ? "-u " : "-p ";
+
+        long usage =
+                isPackage
+                        ? manager.getPackageCurrentUsageBytes()
+                        : manager.getProcessCurrentUsageBytes();
+        long baselineBytes = usage > 0 ? usage : 30 * MB;
+        long limitBytes = Math.max(40 * MB, baselineBytes + 10 * MB);
+
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Looper> callbackLooper = new AtomicReference<>();
+        MemoryBudgetManager.OnOverBudgetListener watcher =
+                budget -> {
+                    callbackLooper.set(Looper.myLooper());
+                    latch.countDown();
+                };
+
+        Looper looper = customThread != null ? customThread.getLooper() : null;
+
+        try {
+            // Set budget ceiling
+            runShellCommand("am memory-limiter manual " + flag + targetId + " " + limitBytes);
+            if (isPackage) {
+                waitUntilPackageBudgetReached(manager, limitBytes);
+            } else {
+                waitUntilProcessBudgetReached(manager, limitBytes);
+            }
+
+            // Register watcher
+            if (looper == null) {
+                InstrumentationRegistry.getInstrumentation()
+                        .runOnMainSync(
+                                () -> {
+                                    if (isPackage) {
+                                        manager.registerPackageOverBudgetListener(null, watcher);
+                                    } else {
+                                        manager.registerProcessOverBudgetListener(null, watcher);
+                                    }
+                                });
+            } else {
+                if (isPackage) {
+                    manager.registerPackageOverBudgetListener(looper, watcher);
+                } else {
+                    manager.registerProcessOverBudgetListener(looper, watcher);
+                }
+                syncLooper(customThread);
+            }
+
+            // Allocate off-heap native memory to breach budget without exceeding Java heap
+            // limit
+            long allocBytes = limitBytes + 30 * MB;
+            ByteBuffer alloc = ByteBuffer.allocateDirect((int) allocBytes);
+            byte[] chunk = new byte[64 * 1024];
+            Arrays.fill(chunk, (byte) 1);
+            while (alloc.hasRemaining()) {
+                int toWrite = Math.min(alloc.remaining(), chunk.length);
+                alloc.put(chunk, 0, toWrite);
+            }
+
+            boolean triggered = latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertTrue(
+                    "OnOverBudgetListener callback was not triggered on "
+                            + (isPackage ? "package" : "process")
+                            + " budget breach",
+                    triggered);
+
+            if (looper != null) {
+                assertEquals(
+                        "OnOverBudgetListener callback was not invoked on the custom looper thread",
+                        looper,
+                        callbackLooper.get());
+            }
+            alloc = null;
+        } finally {
+            if (looper == null) {
+                InstrumentationRegistry.getInstrumentation()
+                        .runOnMainSync(
+                                () -> {
+                                    try {
+                                        if (isPackage) {
+                                            manager.unregisterPackageOverBudgetListener(watcher);
+                                        } else {
+                                            manager.unregisterProcessOverBudgetListener(watcher);
+                                        }
+                                    } catch (Exception ignored) {
+                                    }
+                                });
+            } else {
+                try {
+                    if (isPackage) {
+                        manager.unregisterPackageOverBudgetListener(watcher);
+                    } else {
+                        manager.unregisterProcessOverBudgetListener(watcher);
+                    }
+                    syncLooper(customThread);
+                } catch (Exception ignored) {
+                }
+            }
+            // Reset the budget
+            runShellCommand("am memory-limiter manual " + flag + targetId + " none");
+        }
+        // To prevent an OOM on repeated calls of this method, we hint to the system that
+        // gc might free some memory.
+        System.gc();
+    }
+
+    /**
+     * Test that the registered process OnOverBudgetListener watcher callback is invoked when the
+     * process memory usage breaches the process budget.
+     */
+    @Test
+    public void testWatcherCallbackOnProcessBudgetBreach() throws Exception {
+        runWatcherTest(/* isPackage= */ false, /* customThread= */ null);
+    }
+
+    /**
+     * Test that the registered package OnOverBudgetListener watcher callback is invoked when the
+     * package memory usage breaches the package budget.
+     */
+    @Test
+    public void testWatcherCallbackOnPackageBudgetBreach() throws Exception {
+        runWatcherTest(/* isPackage= */ true, /* customThread= */ null);
+    }
+
+    /**
+     * Test that the registered process OnOverBudgetListener watcher callback is invoked on a custom
+     * looper thread when the process memory usage breaches the process budget.
+     */
+    @Test
+    public void testWatcherCallbackOnProcessBudgetBreachWithCustomLooper() throws Exception {
+        HandlerThread thread = new HandlerThread("ProcessBudgetWatcherThread");
+        thread.start();
+        try {
+            runWatcherTest(/* isPackage= */ false, thread);
+        } finally {
+            thread.quitSafely();
+        }
+    }
+
+    /**
+     * Test that the registered package OnOverBudgetListener watcher callback is invoked on a custom
+     * looper thread when the package memory usage breaches the package budget.
+     */
+    @Test
+    public void testWatcherCallbackOnPackageBudgetBreachWithCustomLooper() throws Exception {
+        HandlerThread thread = new HandlerThread("PackageBudgetWatcherThread");
+        thread.start();
+        try {
+            runWatcherTest(/* isPackage= */ true, thread);
+        } finally {
+            thread.quitSafely();
+        }
+    }
+}
