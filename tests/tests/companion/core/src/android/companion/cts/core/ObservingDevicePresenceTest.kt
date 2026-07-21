@@ -317,13 +317,19 @@ class ObservingDevicePresenceTest : CoreTestBase() {
         // Simulate device appeared.
         simulateDeviceEvent(associationId, EVENT_BLE_APPEARED)
 
+        // Ensure the onDeviceAppeared callback has been processed.
+        PrimaryCompanionService.waitAssociationToAppear(associationId)
+
         // Make sure valid CompanionDeviceServices bind.
         assertValidCompanionDeviceServicesBind()
 
         // Verify the package is exempt from battery optimizations.
         val powerManager = context.getSystemService(PowerManager::class.java)!!
-        assertTrue(powerManager.isIgnoringBatteryOptimizations(
-            targetApp.packageName))
+        assertTrue("Battery exemption should be granted") {
+            waitFor(timeout = 3.seconds, interval = 100.milliseconds) {
+                powerManager.isIgnoringBatteryOptimizations(targetApp.packageName)
+            }
+        }
 
         // Clear mock service's internal state to prevent unbind crash
         PrimaryCompanionService.forgetDevicePresence(associationId)
