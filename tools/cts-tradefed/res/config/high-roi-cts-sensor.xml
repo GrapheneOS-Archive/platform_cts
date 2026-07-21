@@ -15,6 +15,17 @@
 -->
 <configuration description="Run high ROI CTS sensor tests.">
     <include name="cts-automated"/>
+    <!-- CtsSensorRatePermissionSdk30TestCases -->
+    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SensorBatchingTests#testMagneticField_50hz_batching"/>
+    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_batching"/>
+    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SensorSupportTest#testSupportsPressure"/>
+    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SensorTest#testSensorOperations_accelerometer"/>
+    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SingleSensorTests#testHeading_automotive"/>
+    <!-- CtsSensorRatePermissionSdk30TestCases[instant] -->
+    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_50hz_batching"/>
+    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_batching"/>
+    <!-- CtsSensorRatePermissionSdk31TestCases -->
+    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_batching"/>
     <!-- CtsSensorTestCases -->
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorAdditionalInfoTest#testSensorAdditionalInfo"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingFifoTest#testAccelerometerFifoLength"/>
@@ -60,7 +71,7 @@
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_50hz_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_flush"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorSupportTest#testSupportsStepDetector"/>
+    <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorSupportTest#testSupportsStepCounter"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorTest#testBatchAndFlush"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorTest#testBatchAndFlushUidIdle"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorTest#testBatchAndFlushWithHandler"/>
