@@ -41,6 +41,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.Display;
 
 import androidx.annotation.NonNull;
@@ -54,6 +57,7 @@ import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -65,7 +69,6 @@ import java.util.stream.Collectors;
 
 @RunWith(JUnit4.class)
 public class CarActivityManagerTest {
-
     // Comes from android.window.DisplayAreaOrganizer.FEATURE_DEFAULT_TASK_CONTAINER
     private static final int FEATURE_DEFAULT_TASK_CONTAINER = 1;
 
@@ -73,6 +76,9 @@ public class CarActivityManagerTest {
     private static final int FEATURE_UNDEFINED = -1;
 
     private static final long TIMEOUT_FOR_ACTIVITY_DESTROYED = 1_000;  // ms
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private final Instrumentation mInstrumentation =
             InstrumentationRegistry.getInstrumentation();
@@ -211,8 +217,6 @@ public class CarActivityManagerTest {
     @ApiTest(apis = {"android.car.app.CarActivityManager#moveRootTaskToDisplay(int,int)",
             "android.car.builtin.app.ActivityManagerHelper#moveRootTaskToDisplay(int,int)"})
     public void testMoveRootTaskToDisplay() throws Exception {
-        // TODO(b/300466988): Create a new API that can move a leaf task to display even when there
-        // are extra nested root tasks in the hierarchy.
         assumeFalse(hasSplitscreenMultitaskingFeature());
 
         try (VirtualDisplaySession session = new VirtualDisplaySession()) {
@@ -244,6 +248,56 @@ public class CarActivityManagerTest {
             assertThat(TestActivity.sInstance.getDisplay().getDisplayId())
                     .isEqualTo(secondaryDisplayId);
         }
+    }
+
+    @Test
+    @ApiTest(apis = {"android.car.app.CarActivityManager#moveTaskToDisplay(int,int)"})
+    @RequiresFlagsEnabled(android.car.feature.Flags.FLAG_MOVE_TASK_TO_DISPLAY)
+    public void testMoveTaskToDisplay() throws Exception {
+        assumeFalse(hasSplitscreenMultitaskingFeature());
+
+        try (VirtualDisplaySession session = new VirtualDisplaySession()) {
+            Display secondaryDisplay =
+                    session.createDisplay(
+                            mContext,
+                            /* width= */ 400,
+                            /* height= */ 300,
+                            /* density= */ 120,
+                            /* isPrivate= */ true);
+
+            Intent startIntent =
+                    Intent.makeMainActivity(mTestActivity).addFlags(FLAG_ACTIVITY_NEW_TASK);
+            TestActivity activity =
+                    (TestActivity)
+                            mInstrumentation.startActivitySync(startIntent, /* option= */ null);
+            int originalDisplayId = activity.getDisplay().getDisplayId();
+
+            int secondaryDisplayId = secondaryDisplay.getDisplayId();
+            mCarActivityManager.moveTaskToDisplay(activity.getTaskId(), secondaryDisplayId);
+
+            // The activity will be recreated since the moved display has the different geometry.
+            boolean originalActivityDestroyed = activity.waitForDestroyed();
+
+            // Wait for the new activity to be created.
+            PollingCheck.waitFor(
+                    () -> TestActivity.sInstance != null && activity != TestActivity.sInstance);
+
+            assertThat(secondaryDisplay).isNotNull();
+            assertThat(originalDisplayId).isEqualTo(mTestAppDisplayId);
+            assertThat(originalActivityDestroyed).isTrue();
+            assertThat(TestActivity.sInstance.getDisplay().getDisplayId())
+                    .isEqualTo(secondaryDisplayId);
+        }
+    }
+
+    @Test
+    @ApiTest(apis = {"android.car.app.CarActivityManager#moveTaskToDisplay(int,int)"})
+    @RequiresFlagsEnabled(android.car.feature.Flags.FLAG_MOVE_TASK_TO_DISPLAY)
+    public void testMoveTaskToDisplay_throwsExceptionForInvalidTaskId() {
+        int invalidTaskId = -99999;
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> mCarActivityManager.moveTaskToDisplay(invalidTaskId, mTestAppDisplayId));
     }
 
     @ApiTest(apis = {"android.car.app.CarActivityManager#getVisibleTasks"})
