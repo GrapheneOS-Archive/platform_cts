@@ -2075,30 +2075,27 @@
     <option name="compatibility:include-filter" value="CtsPdfModuleTestCases android.graphics.pdf.cts.module.PdfRendererTest#testPageObjectIdsShift_afterDocumentClosure"/>
     <option name="compatibility:include-filter" value="CtsPdfModuleTestCases android.graphics.pdf.cts.module.PdfRendererTransformTest#test[3885]"/>
     <!-- CtsPeopleProviderTestCases -->
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testContractEnforcement_deleteIsUnsupported"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testContractEnforcement_insertIsUnsupported"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testContractEnforcement_updateIsUnsupported"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_emptyQueryArgs_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_invalidTargetPackage_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_multipleQueries_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_routesToDirectoryActivity_email"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_routesToDirectoryActivity_groupLookupKey"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_routesToDirectoryActivity_lookupKey"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_routesToDirectoryActivity_phone"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testDiscovery_systemRegistersCtsDirectory"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testNotifyChange_cacheEvictedAndRefreshedWithNotify"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testNotifyChange_groupsCacheEvictedAndRefreshed"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testNotifyChange_invalidQueryArgs_returnsFalse"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testObserver_crossProcessNotifyChange_triggersClientObserver"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_cacheHitReturnsOldDataWithoutInvalidation"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_nullQueryArgs_returnsEmptyCursor"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_routesAndPreservesComprehensiveColumns_email"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_routesAndPreservesComprehensiveColumns_groupLookupKey"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_routesAndPreservesComprehensiveColumns_lookupKey"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_routesAndPreservesComprehensiveColumns_phone"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_unknownUri_throwsIllegalArgumentException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_withoutManageContacts_throwsSecurityException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testRequestRefresh_prefetchWarmsCache"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_EnforcementTest#testContractEnforcement_deleteIsUnsupported"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_EnforcementTest#testContractEnforcement_insertIsUnsupported"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_EnforcementTest#testContractEnforcement_updateIsUnsupported"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_InteractionRequestValidationTest#testCreatePeopleInteractionRequest_emptyQueryArgs_throwsException"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_InteractionRequestValidationTest#testCreatePeopleInteractionRequest_invalidTargetPackage_throwsException"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_InteractionRequestValidationTest#testCreatePeopleInteractionRequest_multipleQueries_throwsException"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_InteractionRequestTest"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_DiscoveryTest#testDiscovery_systemRegistersCtsDirectory"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_cacheEvictedAndRefreshedWithNotify"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_groupsCacheEvictedAndRefreshed"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_invalidQueryArgs_returnsFalse"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testObserver_crossProcessNotifyChange_triggersClientObserver"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testQuery_cacheHitReturnsOldDataWithoutInvalidation"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_nullQueryArgs_returnsEmptyCursor"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_routesAndPreservesComprehensiveColumns_email"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_routesAndPreservesComprehensiveColumns_groupLookupKey"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_routesAndPreservesComprehensiveColumns_lookupKey"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_routesAndPreservesComprehensiveColumns_phone"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_unknownUri_throwsIllegalArgumentException"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_withoutManageContacts_throwsSecurityException"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testRequestRefresh_prefetchWarmsCache"/>
     <!-- CtsPeopleTestCases -->
     <option name="compatibility:include-filter" value="CtsPeopleTestCases android.app.people.cts.ConstantsTest#testConstants_areNegative"/>
     <option name="compatibility:include-filter" value="CtsPeopleTestCases android.app.people.cts.ConstantsTest#testConstants_areUnique"/>
