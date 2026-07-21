@@ -42,6 +42,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Process;
+import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -833,11 +834,17 @@ public class MediaSessionManagerTest {
     // This uses public APIs to dispatch key events, so sessions would consider this as
     // 'media key event from this application'.
     private void simulateMediaKeyInput(int keyCode) {
-        long downTime = System.currentTimeMillis();
+        long downTime = SystemClock.uptimeMillis();
         mAudioManager.dispatchMediaKeyEvent(
-                new KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, 0));
+                new KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, /* repeat= */ 0));
+        SystemClock.sleep(100);
         mAudioManager.dispatchMediaKeyEvent(
-                new KeyEvent(downTime, System.currentTimeMillis(), KeyEvent.ACTION_UP, keyCode, 0));
+                new KeyEvent(
+                        downTime,
+                        SystemClock.uptimeMillis(),
+                        KeyEvent.ACTION_UP,
+                        keyCode,
+                        /* repeat= */ 0));
     }
 
     private List<String> getEnabledNotificationListenerPackages() {
