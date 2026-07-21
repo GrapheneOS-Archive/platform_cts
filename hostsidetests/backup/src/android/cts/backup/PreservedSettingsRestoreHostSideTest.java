@@ -17,11 +17,16 @@
 package android.cts.backup;
 
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -33,10 +38,17 @@ import org.junit.runner.RunWith;
 @RunWith(DeviceJUnit4ClassRunner.class)
 @AppModeFull
 public class PreservedSettingsRestoreHostSideTest extends BaseBackupHostSideTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            HostFlagsValueProvider.createCheckFlagsRule(this::getDevice);
+
     private static final String SETTINGS_PACKAGE = "com.android.providers.settings";
     private static final String TEST_APP_PACKAGE = "android.cts.backup.preservedsettingsapp";
     private static final String TEST_APP_CLASS = TEST_APP_PACKAGE + ".PreservedSettingsRestoreTest";
     private static final String TEST_APP_APK = "CtsPreservedSettingsApp.apk";
+
+    private static final String FLAG_ENABLE_RESTORING_PRESERVED_SETTINGS_IN_RESTORE_ANYTIME =
+            "com.android.providers.settings.enable_restoring_preserved_settings_in_restore_anytime";
 
     @Before
     public void setUp() throws Exception {
@@ -61,6 +73,7 @@ public class PreservedSettingsRestoreHostSideTest extends BaseBackupHostSideTest
      * </ol>
      */
     @Test
+    @RequiresFlagsDisabled(FLAG_ENABLE_RESTORING_PRESERVED_SETTINGS_IN_RESTORE_ANYTIME)
     public void testModifiedSettingsArePreserved() throws Exception {
         getBackupUtils().backupNowAndAssertSuccess(SETTINGS_PACKAGE);
 
@@ -70,7 +83,45 @@ public class PreservedSettingsRestoreHostSideTest extends BaseBackupHostSideTest
         runDeviceSideProcedure("testOnlyOverrideableSettingsAreOverridden");
     }
 
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_RESTORING_PRESERVED_SETTINGS_IN_RESTORE_ANYTIME)
+    public void testModifiedSettingsAreRestoredDuringRestoreAnytime() throws Exception {
+        getBackupUtils().backupNowAndAssertSuccess(SETTINGS_PACKAGE);
+
+        runDeviceSideProcedure("modifySettings");
+        getBackupUtils().restoreAndAssertSuccess("1", SETTINGS_PACKAGE);
+
+        runDeviceSideProcedure("testAllSettingsAreOverridden");
+    }
+
+    @Test
+    public void testModifiedSettingsArePreservedDuringSuw() throws Exception {
+        getBackupUtils().backupNowAndAssertSuccess(SETTINGS_PACKAGE);
+
+        runDeviceSideProcedure("modifySettings");
+
+        String originalDeviceProvisioned = getSettingValue("global", "device_provisioned");
+        try {
+            setSettingValue("global", "device_provisioned", "0");
+            getBackupUtils().restoreAndAssertSuccess("1", SETTINGS_PACKAGE);
+        } finally {
+            setSettingValue("global", "device_provisioned", originalDeviceProvisioned);
+        }
+
+        runDeviceSideProcedure("testOnlyOverrideableSettingsAreOverridden");
+    }
+
     private void runDeviceSideProcedure(String procedure) throws Exception {
         runDeviceTests(TEST_APP_PACKAGE, TEST_APP_CLASS, procedure);
+    }
+
+    private String getSettingValue(String namespace, String name) throws Exception {
+        return getDevice()
+                .executeShellCommand("settings get " + namespace + " " + name)
+                .trim();
+    }
+
+    private void setSettingValue(String namespace, String name, String value) throws Exception {
+        getDevice().executeShellCommand("settings put " + namespace + " " + name + " " + value);
     }
 }

@@ -93,6 +93,16 @@ public class PreservedSettingsRestoreTest {
     }
 
     @Test
+    public void testAllSettingsAreOverridden() {
+        // The overrideable setting should have its original value that was backed up.
+        assertThat(Settings.Secure.getString(mContentResolver, OVERRIDEABLE_SETTING)).isEqualTo(
+                OVERRIDEABLE_SETTING_OLD_VALUE);
+        // The non-overrideable setting should also be restored from the backup data.
+        assertThat(Settings.Secure.getString(mContentResolver, NON_OVERRIDEABLE_SETTING)).isEqualTo(
+                NON_OVERRIDEABLE_SETTING_OLD_VALUE);
+    }
+
+    @Test
     public void modifySettings() {
         Settings.Secure.putString(mContentResolver, OVERRIDEABLE_SETTING,
                 OVERRIDEABLE_SETTING_NEW_VALUE, /* overrideableByRestore */ true);
