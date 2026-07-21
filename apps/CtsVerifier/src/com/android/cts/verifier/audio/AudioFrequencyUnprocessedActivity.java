@@ -24,7 +24,6 @@ import android.media.MediaRecorder;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
-import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.view.View.OnClickListener;
@@ -39,7 +38,6 @@ import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
 import com.android.cts.verifier.audio.wavelib.DspBufferMath;
 import com.android.cts.verifier.audio.wavelib.DspFftServer;
 import com.android.cts.verifier.audio.wavelib.DspWindow;
-import com.android.cts.verifier.audio.wavelib.PipeShort;
 import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
@@ -52,8 +50,7 @@ import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.Freque
  * Tests Audio built in Microphone response for Unprocessed audio source feature.
  */
 @CddTest(requirement = "5.11/C-1-1,C-1-2,C-1-3,C-1-4,C-1-5")
-public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity implements Runnable,
-    AudioRecord.OnRecordPositionUpdateListener {
+public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity {
     private static final String TAG = "AudioFrequencyUnprocessedActivity";
 
     private static final String KEY_SUPPORTS_UNPROCESSED = "supports_unprocessed";
@@ -66,9 +63,9 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
 
     private static final double TONE_RMS_EXPECTED = -36.0;
     private static final double TONE_RMS_MAX_ERROR = 3.0;
+    private static final double RMS_SMOOTHING_PARAM = 0.9;
 
     private static final double MAX_VAL = Math.pow(2, 15);
-    private static final double CLIP_LEVEL = (MAX_VAL-10) / MAX_VAL;
 
     private static final int SOURCE_TONE = 0;
     private static final int SOURCE_NOISE = 1;
@@ -79,57 +76,48 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
     private static final int TEST_USB_BACKGROUND = 2;
     private static final int TEST_USB_NOISE = 3;
     private static final int TEST_COUNT = 4;
+
+    private static final int TEST_DURATION_DEFAULT_MS = 2000;
+    private static final int TEST_DURATION_TONE_MS = TEST_DURATION_DEFAULT_MS;
+    private static final int TEST_DURATION_NOISE_MS = TEST_DURATION_DEFAULT_MS;
+    private static final int TEST_DURATION_USB_BACKGROUND_MS = TEST_DURATION_DEFAULT_MS;
+    private static final int TEST_DURATION_USB_NOISE_MS = TEST_DURATION_DEFAULT_MS;
+
+    private static final int BLOCK_SIZE_SAMPLES = 4096;
+    private static final int SAMPLING_RATE = 48000;
+    private static final int RECORD_SOURCE = MediaRecorder.AudioSource.UNPROCESSED;
+
     private int mCurrentTest = TEST_NONE;
     private boolean mTestsDone[] = new boolean[TEST_COUNT];
-
-    private static final int TEST_DURATION_DEFAULT = 2000;
-    private static final int TEST_DURATION_TONE = TEST_DURATION_DEFAULT;
-    private static final int TEST_DURATION_NOISE = TEST_DURATION_DEFAULT;
-    private static final int TEST_DURATION_USB_BACKGROUND = TEST_DURATION_DEFAULT;
-    private static final int TEST_DURATION_USB_NOISE = TEST_DURATION_DEFAULT;
-
     final OnBtnClickListener mBtnClickListener = new OnBtnClickListener();
 
-    Button mButtonTestTone;
-    ProgressBar mProgressTone;
-    TextView mResultTestTone;
-    Button mButtonPlayTone;
+    private Button mButtonTestTone;
+    private ProgressBar mProgressTone;
+    private TextView mResultTestTone;
+    private Button mButtonPlayTone;
 
-    Button mButtonTestNoise;
-    ProgressBar mProgressNoise;
-    TextView mResultTestNoise;
-    Button mButtonPlayNoise;
+    private Button mButtonTestNoise;
+    private ProgressBar mProgressNoise;
+    private TextView mResultTestNoise;
+    private Button mButtonPlayNoise;
 
-    Button mButtonTestUsbBackground;
-    ProgressBar mProgressUsbBackground;
-    TextView mResultTestUsbBackground;
+    private Button mButtonTestUsbBackground;
+    private ProgressBar mProgressUsbBackground;
+    private TextView mResultTestUsbBackground;
 
-    Button mButtonTestUsbNoise;
-    ProgressBar mProgressUsbNoise;
-    TextView mResultTestUsbNoise;
-    Button mButtonPlayUsbNoise;
+    private Button mButtonTestUsbNoise;
+    private ProgressBar mProgressUsbNoise;
+    private TextView mResultTestUsbNoise;
+    private Button mButtonPlayUsbNoise;
 
-    TextView mGlobalResultText;
-    TextView mUsbStatusText;
-    TextView mTextViewUnprocessedStatus;
+    private TextView mGlobalResultText;
+    private TextView mUsbStatusText;
+    private TextView mTextViewUnprocessedStatus;
 
-    private boolean mIsRecording = false;
-    private final Object mRecordingLock = new Object();
-    private AudioRecord mRecorder;
-    private int mMinRecordBufferSizeInSamples = 0;
-    private short[] mAudioShortArray;
     private short[] mAudioShortArray2;
 
-    private final int mBlockSizeSamples = 4096;
-    private final int mSamplingRate = 48000;
-    private final int mSelectedRecordSource = MediaRecorder.AudioSource.UNPROCESSED;
-    private final int mChannelConfig = AudioFormat.CHANNEL_IN_MONO;
-    private final int mAudioFormat = AudioFormat.ENCODING_PCM_16BIT;
-    private Thread mRecordThread;
-
-    PipeShort mPipe = new PipeShort(65536);
-
-    SoundPlayerObject mSPlayer;
+    private SoundPlayerObject mSPlayer;
+    private SoundRecorderObject mSRecorder;
 
     private boolean mSupportsUnprocessed = false;
 
@@ -150,12 +138,12 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
     private double mRMSTone;
     private double mRMSMaxTone;
 
-    int mBands = 3;
-    int mBandsTone = 3;
-    int mBandsBack = 3;
-    AudioBandSpecs[] mBandSpecsMic = new AudioBandSpecs[mBands];
-    AudioBandSpecs[] mBandSpecsTone = new AudioBandSpecs[mBandsTone];
-    AudioBandSpecs[] mBandSpecsBack = new AudioBandSpecs[mBandsBack];
+    private static final int BANDS_MIC = 3;
+    private static final int BANDS_TONE = 3;
+    private static final int BANDS_BACKGROUND = 3;
+    private AudioBandSpecs[] mBandSpecsMic = new AudioBandSpecs[BANDS_MIC];
+    private AudioBandSpecs[] mBandSpecsTone = new AudioBandSpecs[BANDS_TONE];
+    private AudioBandSpecs[] mBandSpecsBack = new AudioBandSpecs[BANDS_BACKGROUND];
     private Results mResultsMic;
     private Results mResultsTone;
     private Results mResultsBack;
@@ -178,6 +166,76 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
 
         mSPlayer = new SoundPlayerObject();
         playerSetSource(SOURCE_TONE);
+
+        mSRecorder =
+                new SoundRecorderObject(SAMPLING_RATE, BLOCK_SIZE_SAMPLES, RECORD_SOURCE) {
+                    @Override
+                    public void periodicNotification(AudioRecord recorder) {
+
+                        int samplesAvailable = mPipe.availableToRead();
+                        int samplesNeeded = BLOCK_SIZE_SAMPLES;
+                        if (samplesAvailable >= samplesNeeded) {
+                            mPipe.read(mAudioShortArray2, 0, samplesNeeded);
+
+                            // compute
+                            double maxabs = 0;
+                            int i;
+                            double rmsTempSum = 0;
+
+                            for (i = 0; i < samplesNeeded; i++) {
+                                double value = mAudioShortArray2[i] / MAX_VAL;
+                                double valueabs = Math.abs(value);
+
+                                if (valueabs > maxabs) {
+                                    maxabs = valueabs;
+                                }
+
+                                rmsTempSum += value * value;
+                                mData.mData[i] = value;
+                            }
+                            double rms = Math.sqrt(rmsTempSum / samplesNeeded);
+
+                            double total_rms =
+                                    rms * RMS_SMOOTHING_PARAM + mRMS * (1 - RMS_SMOOTHING_PARAM);
+                            mRMS = total_rms;
+                            if (mRMS > mRMSMax) {
+                                mRMSMax = mRMS;
+                            }
+
+                            // for the current frame, compute FFT and send to the viewer.
+                            // apply window and pack as complex for now.
+                            DspBufferMath.mult(mData, mData, mWindow.mBuffer);
+                            DspBufferMath.set(mC, mData);
+                            mFftServer.fft(mC, 1);
+
+                            double[] magnitude;
+                            if (mCurrentTest == TEST_TONE) {
+                                magnitude = computeSineAmplitudePeak(mC, mWindow);
+                            } else {
+                                magnitude = estimateWhiteNoisePeak(mC, mWindow, SAMPLING_RATE);
+                            }
+
+                            switch (mCurrentTest) {
+                                case TEST_TONE -> {
+                                    mFreqAverageTone.setData(magnitude, false);
+                                    // Update realtime info on screen
+                                    mRMSTone = mRMS;
+                                    mRMSMaxTone = mRMSMax;
+                                    showToneRMS();
+                                }
+                                case TEST_NOISE -> {
+                                    mFreqAverageNoise.setData(magnitude, false);
+                                }
+                                case TEST_USB_BACKGROUND -> {
+                                    mFreqAverageUsbBackground.setData(magnitude, false);
+                                }
+                                case TEST_USB_NOISE -> {
+                                    mFreqAverageUsbNoise.setData(magnitude, false);
+                                }
+                            }
+                        }
+                    }
+                };
 
         // Test tone
         mButtonTestTone = (Button) findViewById(R.id.unprocessed_test_tone_btn);
@@ -219,14 +277,14 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
         mUsbStatusText = (TextView) findViewById(R.id.audio_frequency_unprocessed_usb_status);
 
         //Init FFT stuff
-        mAudioShortArray2 = new short[mBlockSizeSamples*2];
-        mData = new DspBufferDouble(mBlockSizeSamples);
-        mC = new DspBufferComplex(mBlockSizeSamples);
-        mFftServer = new DspFftServer(mBlockSizeSamples);
+        mAudioShortArray2 = new short[BLOCK_SIZE_SAMPLES*2];
+        mData = new DspBufferDouble(BLOCK_SIZE_SAMPLES);
+        mC = new DspBufferComplex(BLOCK_SIZE_SAMPLES);
+        mFftServer = new DspFftServer(BLOCK_SIZE_SAMPLES);
 
-        int overlap = mBlockSizeSamples / 2;
+        int overlap = BLOCK_SIZE_SAMPLES / 2;
 
-        mWindow = new DspWindow(DspWindow.WINDOW_HANNING, mBlockSizeSamples, overlap);
+        mWindow = new DspWindow(DspWindow.WINDOW_HANNING, BLOCK_SIZE_SAMPLES, overlap);
 
         setPassFailButtonClickListeners();
         setInfoResources(R.string.audio_frequency_unprocessed_test,
@@ -283,9 +341,9 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
         mSupportsUnprocessed = supportsUnprocessed();
         Log.v(TAG, "Supports unprocessed: " + mSupportsUnprocessed);
 
-        mResultsMic =  new Results("mic_response", TEST_NOISE, mBands);
-        mResultsTone = new Results("tone_response", TEST_TONE, mBandsTone);
-        mResultsBack = new Results("background_response", TEST_USB_BACKGROUND, mBandsBack);
+        mResultsMic = new Results("mic_response", TEST_NOISE, BANDS_MIC);
+        mResultsTone = new Results("tone_response", TEST_TONE, BANDS_TONE);
+        mResultsBack = new Results("background_response", TEST_USB_BACKGROUND, BANDS_BACKGROUND);
         updateTestState();
         if (!mSupportsUsbMic) {
             Log.i(TAG, "Device lacks support for USB reference microphone.");
@@ -405,11 +463,7 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
     }
 
     private void showWait(ProgressBar pb, boolean show) {
-        if (show) {
-            pb.setVisibility(View.VISIBLE);
-        } else {
-            pb.setVisibility(View.INVISIBLE);
-        }
+        pb.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
     }
 
     private String getTestString(int testId) {
@@ -487,7 +541,7 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
 
         boolean allDone = true;
 
-        for (int i=0; i<TEST_COUNT; i++) {
+        for (int i = 0; i < TEST_COUNT; i++) {
             allDone = allDone & mTestsDone[i];
             sb.append(String.format("%s : %s\n", getTestString(i),
                     mTestsDone[i] ? "DONE" :" NOT DONE"));
@@ -507,7 +561,7 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
         int bandCount = bandsSpecs.length;
         int currentBand = 0;
         for (int i = 0; i < points; i++) {
-            double freq = (double)mSamplingRate * i / (double)mBlockSizeSamples;
+            double freq = (double) SAMPLING_RATE * i / (double) BLOCK_SIZE_SAMPLES;
             if (freq > bandsSpecs[currentBand].mFreqStop) {
                 currentBand++;
                 if (currentBand >= bandCount)
@@ -528,19 +582,17 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
         }
 
         //set offset relative to band anchor band level
+        double offset = anchorBand > -1 && anchorBand < bandCount ?
+                results.mAverageEnergyPerBand[anchorBand] : 0;
         for (int b = 0; b < bandCount; b++) {
-            if (anchorBand > -1 && anchorBand < bandCount) {
-                bandsSpecs[b].setOffset(results.mAverageEnergyPerBand[anchorBand]);
-            } else {
-                bandsSpecs[b].setOffset(0);
-            }
+            bandsSpecs[b].setOffset(offset);
         }
 
         //test points in band.
         currentBand = 0;
         for (int i = 0; i < points; i++) {
-            double freq = (double) mSamplingRate * i / (double) mBlockSizeSamples;
-            if (freq >  bandsSpecs[currentBand].mFreqStop) {
+            double freq = (double) SAMPLING_RATE * i / (double) BLOCK_SIZE_SAMPLES;
+            if (freq > bandsSpecs[currentBand].mFreqStop) {
                 currentBand++;
                 if (currentBand >= bandCount)
                     break;
@@ -559,8 +611,8 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
         StringBuilder sb = new StringBuilder();
 
         int points = mFreqAverageNoise.getSize();
-        //mFreqAverageNoise size is determined by the latest data writen to it.
-        //Currently, this data is always mBlockSizeSamples/2.
+        //mFreqAverageNoise size is determined by the latest data written to it.
+        //Currently, this data is always BLOCK_SIZE_SAMPLES/2.
         if (points < 1) {
             return "error: not enough points";
         }
@@ -589,6 +641,7 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
             referenceDb[i] = 20 * Math.log10(reference[i]);
             backgroundDb[i] = 20 * Math.log10(background[i]);
 
+            //Use reference measurement to compensate for speaker response.
             compensatedNoiseDb[i] = noiseDb[i] - referenceDb[i];
         }
 
@@ -608,7 +661,7 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
         boolean toneTestSuccess = isToneTestSuccessful();
         {
             //rms level should be -36 dbfs +/- 3 db?
-            double rmsMaxDb =  20 * Math.log10(mRMSMaxTone);
+            double rmsMaxDb = 20 * Math.log10(mRMSMaxTone);
             sb.append(String.format("RMS level of tone: %.2f dBFS\n", rmsMaxDb));
             sb.append(String.format("Target RMS level: %.2f dBFS +/- %.2f dB\n",
                     TONE_RMS_EXPECTED,
@@ -618,7 +671,6 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
             } else {
                 sb.append(" RMS level test SUCCESSFUL\n");
             }
-            //check the spectrum is really a tone around 1 khz
         }
 
         sb.append("\n");
@@ -657,7 +709,6 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
             String strFailed = getResources().getString(R.string.audio_general_test_failed);
             sb.append(strFailed);
         }
-
         sb.append("\n");
         if (mSupportsUnprocessed) { //test is mandatory
             sb.append(getResources().getText(
@@ -672,92 +723,89 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
 
     Thread mTestThread;
     private void startTest(int testId) {
-        if (mTestThread != null && !mTestThread.isAlive()) {
-            mTestThread = null; //kill it.
+        if (mTestThread != null && mTestThread.isAlive()) {
+            Log.v(TAG, "test Thread already running.");
+            return;
         }
-
-        if (mTestThread == null) {
-            mRMS = 0;
-            mRMSMax = 0;
-            Log.v(TAG,"Executing test Thread");
-            switch(testId) {
-                case TEST_TONE:
-                    mTestThread = new Thread(new TestRunnable(TEST_TONE) {
-                        public void run() {
-                            super.run();
+        mRMS = 0;
+        mRMSMax = 0;
+        Log.v(TAG,"Executing test Thread");
+        switch(testId) {
+            case TEST_TONE:
+                mTestThread = new Thread(new TestRunnable(TEST_TONE) {
+                    public void run() {
+                        super.run();
+                        sendMessage(mTestId, TEST_MESSAGE,
+                                "Testing Built in Microphone: Tone");
+                        mRMSTone = 0;
+                        mRMSMaxTone = 0;
+                        mFreqAverageTone.reset();
+                        mFreqAverageTone.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
+                        record(TEST_DURATION_TONE_MS, getBuiltInMic());
+                        sendMessage(mTestId, TEST_ENDED, "Testing Completed");
+                        mTestsDone[mTestId] = true;
+                    }
+                });
+                break;
+            case TEST_NOISE:
+                mTestThread = new Thread(new TestRunnable(TEST_NOISE) {
+                    public void run() {
+                        super.run();
+                        sendMessage(mTestId, TEST_MESSAGE,
+                                "Testing Built in Microphone: Noise");
+                        mFreqAverageNoise.reset();
+                        mFreqAverageNoise.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
+                        record(TEST_DURATION_NOISE_MS, getBuiltInMic());
+                        sendMessage(mTestId, TEST_ENDED, "Testing Completed");
+                        mTestsDone[mTestId] = true;
+                    }
+                });
+                break;
+            case TEST_USB_BACKGROUND:
+                playerStopAll();
+                mTestThread = new Thread(new TestRunnable(TEST_USB_BACKGROUND) {
+                    public void run() {
+                        super.run();
+                        if (mUsbMicConnected) {
                             sendMessage(mTestId, TEST_MESSAGE,
-                                    "Testing Built in Microphone: Tone");
-                            mRMSTone = 0;
-                            mRMSMaxTone = 0;
-                            mFreqAverageTone.reset();
-                            mFreqAverageTone.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
-                            record(TEST_DURATION_TONE, getBuiltInMic());
+                                    "Testing USB Microphone: background");
+                            mFreqAverageUsbBackground.reset();
+                            mFreqAverageUsbBackground.setCaptureType(
+                                    VectorAverage.CAPTURE_TYPE_AVERAGE);
+                            record(TEST_DURATION_USB_BACKGROUND_MS, getUsbMic());
                             sendMessage(mTestId, TEST_ENDED, "Testing Completed");
                             mTestsDone[mTestId] = true;
+                        } else {
+                            sendMessage(mTestId, TEST_ENDED_ERROR,
+                                    "USB Microphone not detected.");
+                            mTestsDone[mTestId] = false;
                         }
-                    });
+                    }
+                });
                 break;
-                case TEST_NOISE:
-                    mTestThread = new Thread(new TestRunnable(TEST_NOISE) {
-                        public void run() {
-                            super.run();
-                            sendMessage(mTestId, TEST_MESSAGE,
-                                    "Testing Built in Microphone: Noise");
-                            mFreqAverageNoise.reset();
-                            mFreqAverageNoise.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
-                            record(TEST_DURATION_NOISE, getBuiltInMic());
+            case TEST_USB_NOISE:
+                mTestThread = new Thread(new TestRunnable(TEST_USB_NOISE) {
+                    public void run() {
+                        super.run();
+                        if (mUsbMicConnected) {
+                            sendMessage(mTestId, TEST_MESSAGE, "Testing USB Microphone: Noise");
+                            mFreqAverageUsbNoise.reset();
+                            mFreqAverageUsbNoise.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
+                            record(TEST_DURATION_USB_NOISE_MS, getUsbMic());
                             sendMessage(mTestId, TEST_ENDED, "Testing Completed");
                             mTestsDone[mTestId] = true;
+                        } else {
+                            sendMessage(mTestId, TEST_ENDED_ERROR,
+                                    "USB Microphone not detected.");
+                            mTestsDone[mTestId] = false;
                         }
-                    });
+                    }
+                });
                 break;
-                case TEST_USB_BACKGROUND:
-                    playerStopAll();
-                    mTestThread = new Thread(new TestRunnable(TEST_USB_BACKGROUND) {
-                        public void run() {
-                            super.run();
-                            if (mUsbMicConnected) {
-                                sendMessage(mTestId, TEST_MESSAGE,
-                                        "Testing USB Microphone: background");
-                                mFreqAverageUsbBackground.reset();
-                                mFreqAverageUsbBackground.setCaptureType(
-                                        VectorAverage.CAPTURE_TYPE_AVERAGE);
-                                record(TEST_DURATION_USB_BACKGROUND, getUsbMic());
-                                sendMessage(mTestId, TEST_ENDED, "Testing Completed");
-                                mTestsDone[mTestId] = true;
-                            } else {
-                                sendMessage(mTestId, TEST_ENDED_ERROR,
-                                        "USB Microphone not detected.");
-                                mTestsDone[mTestId] = false;
-                            }
-                        }
-                    });
-                break;
-                case TEST_USB_NOISE:
-                    mTestThread = new Thread(new TestRunnable(TEST_USB_NOISE) {
-                        public void run() {
-                            super.run();
-                            if (mUsbMicConnected) {
-                                sendMessage(mTestId, TEST_MESSAGE, "Testing USB Microphone: Noise");
-                                mFreqAverageUsbNoise.reset();
-                                mFreqAverageUsbNoise.setCaptureType(VectorAverage.CAPTURE_TYPE_MAX);
-                                record(TEST_DURATION_USB_NOISE, getUsbMic());
-                                sendMessage(mTestId, TEST_ENDED, "Testing Completed");
-                                mTestsDone[mTestId] = true;
-                            } else {
-                                sendMessage(mTestId, TEST_ENDED_ERROR,
-                                        "USB Microphone not detected.");
-                                mTestsDone[mTestId] = false;
-                            }
-                        }
-                    });
-                break;
-            }
-            mTestThread.start();
-        } else {
-            Log.v(TAG,"test Thread already running.");
         }
+        mTestThread.start();
     }
+
     public class TestRunnable implements Runnable {
         public int mTestId;
         public boolean mUsbMicConnected;
@@ -784,7 +832,11 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
                                 + " with address "
                                 + mic.getAddress());
             }
-            startRecording(mic);
+            // Start recording.
+            if (!mSRecorder.startRecording(mic)) {
+                Log.e(TAG, "Failed to start recording.");
+                Thread.currentThread().interrupt();
+            }
             try {
                 Thread.sleep(durationMs);
             } catch (InterruptedException e) {
@@ -792,7 +844,7 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
                 //restore interrupted status
                 Thread.currentThread().interrupt();
             }
-            stopRecording();
+            mSRecorder.stopRecording();
         }
         public void sendMessage(int testId, int msgType, String str) {
             Message msg = Message.obtain();
@@ -839,12 +891,12 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
         private int mBandCount;
         private String mLabel;
         public double[] mValuesLog;
-        int[] mPointsPerBand; // = new int[mBands];
-        double[] mAverageEnergyPerBand;// = new double[mBands];
-        int[] mInBoundPointsPerBand;// = new int[mBands];
+        int[] mPointsPerBand; // = new int[BANDS_MIC];
+        double[] mAverageEnergyPerBand;// = new double[BANDS_MIC];
+        int[] mInBoundPointsPerBand;// = new int[BANDS_MIC];
         Results(String label, int testId, int bandCount) {
-            mTestId = testId;
             mLabel = label;
+            mTestId = testId;
             mBandCount = bandCount;
             mPointsPerBand = new int[mBandCount];
             mAverageEnergyPerBand = new double[mBandCount];
@@ -1009,120 +1061,6 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
         recordBuilder.setAudioFrequencyUnprocessed(builder.build());
     }
 
-    private void startRecording(AudioDeviceInfo mic) {
-        synchronized (mRecordingLock) {
-            mIsRecording = true;
-        }
-
-        boolean successful = initRecord();
-        if (successful) {
-            // Set the preferred device for the recorder.
-            mRecorder.setPreferredDevice(mic);
-
-            // Start recording.
-            startRecordingForReal();
-
-            // Check that the recorder routed to the expected device.
-            AudioDeviceInfo selectedDevice = mRecorder.getRoutedDevice();
-            if (mic != null && selectedDevice.getId() != mic.getId()) {
-                Log.e(
-                        TAG,
-                        "Recorder routed to unexpected device: "
-                                + selectedDevice
-                                + " expected: "
-                                + mic);
-                stopRecording();
-            }
-        } else {
-            Log.v(TAG, "Recorder initialization error.");
-            synchronized (mRecordingLock) {
-                mIsRecording = false;
-            }
-        }
-    }
-
-    private void startRecordingForReal() {
-        // start streaming
-        if (mRecordThread == null) {
-            mRecordThread = new Thread(AudioFrequencyUnprocessedActivity.this);
-            mRecordThread.setName("FrequencyAnalyzerThread");
-        }
-        if (!mRecordThread.isAlive()) {
-            mRecordThread.start();
-        }
-
-        mPipe.flush();
-
-        long startTime = SystemClock.uptimeMillis();
-        mRecorder.startRecording();
-        if (mRecorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
-            stopRecording();
-            return;
-        }
-        Log.v(TAG, "Start time: " + (long) (SystemClock.uptimeMillis() - startTime) + " ms");
-    }
-
-    private void stopRecording() {
-        synchronized (mRecordingLock) {
-            stopRecordingForReal();
-            mIsRecording = false;
-        }
-    }
-
-    private void stopRecordingForReal() {
-
-        // stop streaming
-        Thread zeThread = mRecordThread;
-        mRecordThread = null;
-        if (zeThread != null) {
-            zeThread.interrupt();
-            try {
-                zeThread.join();
-            } catch(InterruptedException e) {
-                //restore interrupted status of recording thread
-                zeThread.interrupt();
-            }
-        }
-         // release recording resources
-        if (mRecorder != null) {
-            mRecorder.stop();
-            mRecorder.release();
-            mRecorder = null;
-        }
-    }
-
-    private boolean initRecord() {
-        int minRecordBuffSizeInBytes = AudioRecord.getMinBufferSize(mSamplingRate,
-                mChannelConfig, mAudioFormat);
-        Log.v(TAG,"FrequencyAnalyzer: min buff size = " + minRecordBuffSizeInBytes + " bytes");
-        if (minRecordBuffSizeInBytes <= 0) {
-            return false;
-        }
-
-        mMinRecordBufferSizeInSamples = minRecordBuffSizeInBytes / 2;
-        // allocate the byte array to read the audio data
-
-        mAudioShortArray = new short[mMinRecordBufferSizeInSamples];
-
-        Log.v(TAG, "Initiating record:");
-        Log.v(TAG, "      using source " + mSelectedRecordSource);
-        Log.v(TAG, "      at " + mSamplingRate + "Hz");
-
-        try {
-            mRecorder = new AudioRecord(mSelectedRecordSource, mSamplingRate,
-                    mChannelConfig, mAudioFormat, 2 * minRecordBuffSizeInBytes);
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
-        if (mRecorder.getState() != AudioRecord.STATE_INITIALIZED) {
-            mRecorder.release();
-            mRecorder = null;
-            return false;
-        }
-        mRecorder.setRecordPositionUpdateListener(this);
-        mRecorder.setPositionNotificationPeriod(mBlockSizeSamples / 2);
-        return true;
-    }
     private void showToneRMS() {
         String str = String.format("RMS: %.3f dBFS. Max RMS: %.3f dBFS",
                 20 * Math.log10(mRMSTone),
@@ -1130,98 +1068,4 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity im
         showMessage(TEST_TONE, str);
     }
 
-    // ---------------------------------------------------------
-    // Implementation of AudioRecord.OnPeriodicNotificationListener
-    // --------------------
-    public void onPeriodicNotification(AudioRecord recorder) {
-        int samplesAvailable = mPipe.availableToRead();
-        int samplesNeeded = mBlockSizeSamples;
-        if (samplesAvailable >= samplesNeeded) {
-            mPipe.read(mAudioShortArray2, 0, samplesNeeded);
-
-            //compute stuff.
-            int clipcount = 0;
-//            double sum = 0;
-            double maxabs = 0;
-            int i;
-            double rmsTempSum = 0;
-
-            for (i = 0; i < samplesNeeded; i++) {
-                double value = mAudioShortArray2[i] / MAX_VAL;
-                double valueabs = Math.abs(value);
-
-                if (valueabs > maxabs) {
-                    maxabs = valueabs;
-                }
-
-                if (valueabs > CLIP_LEVEL) {
-                    clipcount++;
-                }
-
-                rmsTempSum += value * value;
-                //fft stuff
-                mData.mData[i] = value;
-            }
-            double rms = Math.sqrt(rmsTempSum / samplesNeeded);
-
-            double alpha = 0.9;
-            double total_rms = rms * alpha + mRMS *(1-alpha);
-            mRMS = total_rms;
-            if (mRMS > mRMSMax) {
-                mRMSMax = mRMS;
-            }
-
-            //for the current frame, compute FFT and send to the viewer.
-
-            //apply window and pack as complex for now.
-            DspBufferMath.mult(mData, mData, mWindow.mBuffer);
-            DspBufferMath.set(mC, mData);
-            mFftServer.fft(mC, 1);
-
-            double[] halfMagnitude;
-
-            if (mCurrentTest == TEST_TONE) {
-                halfMagnitude = computeSineAmplitudePeak(mC, mWindow);
-            } else {
-                halfMagnitude = estimateWhiteNoisePeak(mC, mWindow, mSamplingRate);
-            }
-
-            switch(mCurrentTest) {
-                case TEST_TONE: {
-                    mFreqAverageTone.setData(halfMagnitude, false);
-                    //Update realtime info on screen
-                    mRMSTone = mRMS;
-                    mRMSMaxTone = mRMSMax;
-                   showToneRMS();
-                }
-                    break;
-                case TEST_NOISE:
-                    mFreqAverageNoise.setData(halfMagnitude, false);
-                    break;
-                case TEST_USB_BACKGROUND:
-                    mFreqAverageUsbBackground.setData(halfMagnitude, false);
-                    break;
-                case TEST_USB_NOISE:
-                    mFreqAverageUsbNoise.setData(halfMagnitude, false);
-                    break;
-            }
-        }
-    }
-
-    public void onMarkerReached(AudioRecord track) {
-    }
-
-    // ---------------------------------------------------------
-    // Implementation of Runnable for the audio recording + playback
-    // --------------------
-    public void run() {
-        Thread thisThread = Thread.currentThread();
-        while (!thisThread.isInterrupted()) {
-            // read from native recorder
-            int nSamplesRead = mRecorder.read(mAudioShortArray, 0, mMinRecordBufferSizeInSamples);
-            if (nSamplesRead > 0) {
-                mPipe.write(mAudioShortArray, 0, nSamplesRead);
-            }
-        }
-    }
 }
