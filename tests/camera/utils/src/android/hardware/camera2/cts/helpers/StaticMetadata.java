@@ -1013,7 +1013,8 @@ public class StaticMetadata {
         }
 
         Size pixelArraySize = getPixelArraySizeChecked(maxResolution);
-        checkTrueForKey(key, "values left/top are invalid", activeArray.left >= 0 && activeArray.top >= 0);
+        checkTrueForKey(
+                key, "values left/top are invalid", activeArray.left >= 0 && activeArray.top >= 0);
         checkTrueForKey(key, "values width/height are invalid",
                 activeArray.width() <= pixelArraySize.getWidth() &&
                 activeArray.height() <= pixelArraySize.getHeight());
@@ -1049,7 +1050,8 @@ public class StaticMetadata {
         }
 
         Size pixelArraySize = getPixelArraySizeChecked(maxResolution);
-        checkTrueForKey(key, "values left/top are invalid", activeArray.left >= 0 && activeArray.top >= 0);
+        checkTrueForKey(
+                key, "values left/top are invalid", activeArray.left >= 0 && activeArray.top >= 0);
         checkTrueForKey(key, "values width/height are invalid",
                 activeArray.width() <= pixelArraySize.getWidth() &&
                 activeArray.height() <= pixelArraySize.getHeight());
@@ -1444,11 +1446,7 @@ public class StaticMetadata {
         Key<int[]> modesKey = CameraCharacteristics.CONTROL_AE_AVAILABLE_PRIORITY_MODES;
 
         int[] modes;
-        if (Flags.aePriority()) {
-            modes = getValueFromKeyNonNull(modesKey);
-        } else {
-            modes = mCharacteristics.get(modesKey);
-        }
+        modes = getValueFromKeyNonNull(modesKey);
 
         if (modes == null) {
             return new int[0];

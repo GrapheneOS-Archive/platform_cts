@@ -707,11 +707,8 @@ public class CaptureResultTest extends Camera2AndroidTestCase {
         waiverKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TEMPERATURE);
         waiverKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TINT);
 
-        // TODO: b/380150519 Remove once AE_PRIORITY_MODE default is
-        // correctly populated in the framework
-        if (Flags.aePriority()) {
-            waiverKeys.add(CaptureResult.CONTROL_AE_PRIORITY_MODE);
-        }
+        // Only present in devices supporting ae priority mode
+        waiverKeys.add(CaptureResult.CONTROL_AE_PRIORITY_MODE);
 
         // Skip CONTROL_ZOOM_METHOD if the zoomMethod flag is disabled, or if the device
         // doesn't support any form of zoom (crop or ratio).
@@ -1155,9 +1152,7 @@ public class CaptureResultTest extends Camera2AndroidTestCase {
         resultKeys.add(CaptureResult.CONTROL_AUTOFRAMING_STATE);
         resultKeys.add(CaptureResult.CONTROL_LOW_LIGHT_BOOST_STATE);
         resultKeys.add(CaptureResult.CONTROL_ZOOM_METHOD);
-        if (Flags.aePriority()) {
-            resultKeys.add(CaptureResult.CONTROL_AE_PRIORITY_MODE);
-        }
+        resultKeys.add(CaptureResult.CONTROL_AE_PRIORITY_MODE);
         resultKeys.add(CaptureResult.EDGE_MODE);
         resultKeys.add(CaptureResult.FLASH_MODE);
         resultKeys.add(CaptureResult.FLASH_STATE);

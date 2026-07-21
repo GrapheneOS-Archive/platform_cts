@@ -83,7 +83,6 @@ import android.hardware.camera2.params.StreamConfigurationMap;
 import android.media.Image;
 import android.media.ImageReader;
 import android.media.ImageWriter;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
@@ -92,7 +91,6 @@ import android.util.Size;
 import android.view.Surface;
 
 import com.android.ex.camera2.blocking.BlockingSessionCallback;
-import com.android.internal.camera.flags.Flags;
 
 import com.google.common.collect.ImmutableList;
 
@@ -1265,7 +1263,6 @@ public class RobustnessTest extends Camera2AndroidTestCase {
 
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_AE_PRIORITY)
     public void testBasicTriggerSequenceAePriorityMode() throws Exception {
         for (String id : getCameraIdsUnderTest()) {
             Log.i(TAG, String.format("Testing Camera %s", id));
@@ -2189,10 +2186,7 @@ public class RobustnessTest extends Camera2AndroidTestCase {
         CaptureRequest.Builder previewRequest = preparePreviewTestSession(preview);
         previewRequest.set(CaptureRequest.CONTROL_AE_MODE, aeMode);
         previewRequest.set(CaptureRequest.CONTROL_AF_MODE, afMode);
-
-        if (Flags.aePriority()) {
-            previewRequest.set(CaptureRequest.CONTROL_AE_PRIORITY_MODE, aePriorityMode);
-        }
+        previewRequest.set(CaptureRequest.CONTROL_AE_PRIORITY_MODE, aePriorityMode);
 
         return previewRequest;
     }
