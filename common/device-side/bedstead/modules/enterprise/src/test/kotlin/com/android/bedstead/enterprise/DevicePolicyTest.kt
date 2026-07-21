@@ -24,6 +24,7 @@ import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasNoWorkProfile
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
+import com.android.bedstead.enterprise.annotations.RequireSingleUserManagementModesEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.AfterClass
@@ -54,19 +55,19 @@ import org.junit.runner.RunWith
 @RunWith(BedsteadJUnit4::class)
 class DevicePolicyTest {
 
-
     @Test
     @EnsureHasNoDeviceOwner
     @EnsureHasNoWorkProfile
     fun setProfileOwner_profileOwnerIsSet() {
-        val profile = users().createUser()
-            .parent(sUser)
-            .type(users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-            .createAndStart()
+        val profile =
+            users()
+                .createUser()
+                .parent(sUser)
+                .type(users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                .createAndStart()
         sTestApp.install(profile)
 
-        val profileOwner =
-            devicePolicy().setProfileOwner(profile, DPC_COMPONENT_NAME)
+        val profileOwner = devicePolicy().setProfileOwner(profile, DPC_COMPONENT_NAME)
 
         try {
             assertThat(devicePolicy().getProfileOwner(profile)).isEqualTo(profileOwner)
@@ -80,10 +81,12 @@ class DevicePolicyTest {
     @EnsureHasNoWorkProfile
     @Ignore("Now we retry on this error so this test takes too long")
     fun setProfileOwner_profileOwnerIsAlreadySet_throwsException() {
-        val profile = users().createUser()
-            .parent(sUser)
-            .type(users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-            .createAndStart()
+        val profile =
+            users()
+                .createUser()
+                .parent(sUser)
+                .type(users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                .createAndStart()
         try {
             sTestApp.install(profile)
 
@@ -101,10 +104,12 @@ class DevicePolicyTest {
     @EnsureHasNoDeviceOwner
     @EnsureHasNoWorkProfile
     fun setProfileOwner_componentNameNotInstalled_throwsException() {
-        val profile = users().createUser()
-            .parent(sUser)
-            .type(users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-            .createAndStart()
+        val profile =
+            users()
+                .createUser()
+                .parent(sUser)
+                .type(users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                .createAndStart()
         try {
             assertThrows(NeneException::class.java) {
                 devicePolicy().setProfileOwner(profile, NON_EXISTING_DPC_COMPONENT_NAME)
@@ -119,10 +124,7 @@ class DevicePolicyTest {
     @EnsureHasNoProfileOwner
     fun setProfileOwner_componentNameIsNotDPC_throwsException() {
         assertThrows(NeneException::class.java) {
-            devicePolicy().setProfileOwner(
-                sUser,
-                NOT_DPC_COMPONENT_NAME
-            )
+            devicePolicy().setProfileOwner(sUser, NOT_DPC_COMPONENT_NAME)
         }
     }
 
@@ -131,10 +133,7 @@ class DevicePolicyTest {
     @EnsureHasNoProfileOwner
     fun setProfileOwner_userDoesNotExist_throwsException() {
         assertThrows(NeneException::class.java) {
-            devicePolicy().setProfileOwner(
-                NON_EXISTENT_USER,
-                DPC_COMPONENT_NAME
-            )
+            devicePolicy().setProfileOwner(NON_EXISTENT_USER, DPC_COMPONENT_NAME)
         }
     }
 
@@ -142,22 +141,18 @@ class DevicePolicyTest {
     @EnsureHasNoDeviceOwner
     @Test
     fun profileOwner_returnsProfileOwner() {
-        val profile = users().createUser()
-            .parent(sUser)
-            .type(
-                users()
-                    .supportedType(UserType.MANAGED_PROFILE_TYPE_NAME)
-            )
-            .createAndStart()
+        val profile =
+            users()
+                .createUser()
+                .parent(sUser)
+                .type(users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                .createAndStart()
         try {
             sTestApp.install(profile)
 
-            val profileOwner =
-                devicePolicy()
-                    .setProfileOwner(profile, DPC_COMPONENT_NAME)
+            val profileOwner = devicePolicy().setProfileOwner(profile, DPC_COMPONENT_NAME)
 
-            assertThat(devicePolicy().getProfileOwner(profile))
-                .isEqualTo(profileOwner)
+            assertThat(devicePolicy().getProfileOwner(profile)).isEqualTo(profileOwner)
         } finally {
             profile.remove()
         }
@@ -167,13 +162,12 @@ class DevicePolicyTest {
     @EnsureHasNoDeviceOwner
     @Test
     fun profileOwner_noProfileOwner_returnsNull() {
-        val profile = users().createUser()
-            .parent(sUser)
-            .type(
-                users()
-                    .supportedType(UserType.MANAGED_PROFILE_TYPE_NAME)
-            )
-            .createAndStart()
+        val profile =
+            users()
+                .createUser()
+                .parent(sUser)
+                .type(users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                .createAndStart()
 
         try {
             assertThat(devicePolicy().getProfileOwner(profile)).isNull()
@@ -186,6 +180,7 @@ class DevicePolicyTest {
     @RequireRunOnSystemUser
     @EnsureHasNoDeviceOwner
     @EnsureHasNoProfileOwner
+    @RequireSingleUserManagementModesEnabled
     fun setDeviceOwner_deviceOwnerIsSet() {
         val deviceOwner = devicePolicy().setDeviceOwner(DPC_COMPONENT_NAME)
 
@@ -199,6 +194,7 @@ class DevicePolicyTest {
     @Test
     @RequireRunOnSystemUser
     @EnsureHasDeviceOwner
+    @RequireSingleUserManagementModesEnabled
     fun setDeviceOwner_deviceOwnerIsAlreadySet_throwsException() {
         assertThrows(NeneException::class.java) {
             devicePolicy().setDeviceOwner(DPC_COMPONENT_NAME)
@@ -208,6 +204,7 @@ class DevicePolicyTest {
     @Test
     @EnsureHasNoDeviceOwner
     @EnsureHasNoProfileOwner
+    @RequireSingleUserManagementModesEnabled
     fun setDeviceOwner_componentNameNotInstalled_throwsException() {
         try {
             assertThrows(NeneException::class.java) {
@@ -221,6 +218,7 @@ class DevicePolicyTest {
     @Test
     @EnsureHasNoDeviceOwner
     @EnsureHasNoProfileOwner
+    @RequireSingleUserManagementModesEnabled
     fun setDeviceOwner_componentNameIsNotDPC_throwsException() {
         assertThrows(NeneException::class.java) {
             devicePolicy().setDeviceOwner(NOT_DPC_COMPONENT_NAME)
@@ -232,6 +230,7 @@ class DevicePolicyTest {
     @EnsureHasNoProfileOwner
     @EnsureHasSecondaryUser
     @RequireSdkVersion(max = Build.VERSION_CODES.R)
+    @RequireSingleUserManagementModesEnabled
     fun setDeviceOwner_preS_userAlreadyOnDevice_throwsException() {
         assertThrows(NeneException::class.java) {
             devicePolicy().setDeviceOwner(DPC_COMPONENT_NAME)
@@ -243,6 +242,7 @@ class DevicePolicyTest {
     @EnsureHasNoProfileOwner
     @EnsureHasSecondaryUser
     @RequireSdkVersion(min = Build.VERSION_CODES.S)
+    @RequireSingleUserManagementModesEnabled
     fun setDeviceOwner_sPlus_userAlreadyOnDevice_deviceOwnerIsSet() {
         val deviceOwner = devicePolicy().setDeviceOwner(DPC_COMPONENT_NAME)
 
@@ -269,7 +269,7 @@ class DevicePolicyTest {
     @EnsureHasNoDeviceOwner
     @EnsureHasNoProfileOwner
     fun profileOwner_autoclose_removesProfileOwner() {
-        devicePolicy().setProfileOwner(sUser, DPC_COMPONENT_NAME).use { }
+        devicePolicy().setProfileOwner(sUser, DPC_COMPONENT_NAME).use {}
         assertThat(devicePolicy().getProfileOwner(sUser)).isNull()
     }
 
@@ -277,14 +277,11 @@ class DevicePolicyTest {
     @RequireRunOnSystemUser
     @EnsureHasNoDeviceOwner
     @EnsureHasNoProfileOwner
+    @RequireSingleUserManagementModesEnabled
     fun deviceOwner_autoclose_removesDeviceOwner() {
-        assertThat(
-            packages()
-                .find("com.android.bedstead.testapp.DeviceAdminTestApp")
-                .isInstalled
-        )
+        assertThat(packages().find("com.android.bedstead.testapp.DeviceAdminTestApp").isInstalled)
             .isTrue()
-        devicePolicy().setDeviceOwner(DPC_COMPONENT_NAME).use { }
+        devicePolicy().setDeviceOwner(DPC_COMPONENT_NAME).use {}
         assertThat(devicePolicy().getDeviceOwner()).isNull()
     }
 
@@ -292,6 +289,7 @@ class DevicePolicyTest {
     @RequireRunOnSystemUser
     @EnsureHasNoDeviceOwner
     @EnsureHasNoProfileOwner
+    @RequireSingleUserManagementModesEnabled
     fun setDeviceOwner_recentlyUnsetProfileOwner_sets() {
         devicePolicy().setProfileOwner(sUser, DPC_COMPONENT_NAME).remove()
 
@@ -304,10 +302,9 @@ class DevicePolicyTest {
     @RequireRunOnSystemUser
     @EnsureHasNoDeviceOwner
     @EnsureHasNoProfileOwner
+    @RequireSingleUserManagementModesEnabled
     fun setDeviceOwner_recentlyUnsetDeviceOwner_sets() {
-        devicePolicy()
-            .setDeviceOwner(DPC_COMPONENT_NAME)
-            .remove()
+        devicePolicy().setDeviceOwner(DPC_COMPONENT_NAME).remove()
 
         devicePolicy().setDeviceOwner(DPC_COMPONENT_NAME)
 
@@ -329,9 +326,9 @@ class DevicePolicyTest {
     @RequireRunOnSystemUser
     @EnsureHasNoDeviceOwner
     @EnsureHasNoProfileOwner
+    @RequireSingleUserManagementModesEnabled
     fun setProfileOwner_recentlyUnsetDeviceOwner_sets() {
-        devicePolicy().setDeviceOwner(DPC_COMPONENT_NAME)
-            .remove()
+        devicePolicy().setDeviceOwner(DPC_COMPONENT_NAME).remove()
 
         devicePolicy().setProfileOwner(sUser, DPC_COMPONENT_NAME)
 
@@ -340,108 +337,81 @@ class DevicePolicyTest {
 
     @Test
     fun userRestrictions_withUserHandle_returnsObject() {
-        assertThat(
-            devicePolicy().userRestrictions(
-                users().instrumented().userHandle()
-            )
-        ).isNotNull()
+        assertThat(devicePolicy().userRestrictions(users().instrumented().userHandle())).isNotNull()
     }
 
     @Test
     fun userRestrictions_withUserReference_returnsObject() {
-        assertThat(
-            devicePolicy().userRestrictions(
-                users().instrumented()
-            )
-        ).isNotNull()
+        assertThat(devicePolicy().userRestrictions(users().instrumented())).isNotNull()
     }
 
-//    @Test
-//    fun setUserRestriction_userRestrictionIsSet() {
-//        devicePolicy().userRestrictions().set(USER_RESTRICTION).use { r ->
-//            assertThat(
-//                TestApis.devicePolicy().userRestrictions().isSet(USER_RESTRICTION)
-//            ).isTrue()
-//        }
-//    }
-//
-//    @Test
-//    fun unsetUserRestriction_userRestrictionIsNotSet() {
-//        devicePolicy().userRestrictions().set(USER_RESTRICTION).use { r ->
-//            TestApis.devicePolicy().userRestrictions().unset(USER_RESTRICTION).use { r2 ->
-//                assertThat(TestApis.devicePolicy().userRestrictions().isSet(USER_RESTRICTION))
-//                    .isFalse()
-//            }
-//        }
-//    }
+    //    @Test
+    //    fun setUserRestriction_userRestrictionIsSet() {
+    //        devicePolicy().userRestrictions().set(USER_RESTRICTION).use { r ->
+    //            assertThat(
+    //                TestApis.devicePolicy().userRestrictions().isSet(USER_RESTRICTION)
+    //            ).isTrue()
+    //        }
+    //    }
+    //
+    //    @Test
+    //    fun unsetUserRestriction_userRestrictionIsNotSet() {
+    //        devicePolicy().userRestrictions().set(USER_RESTRICTION).use { r ->
+    //            TestApis.devicePolicy().userRestrictions().unset(USER_RESTRICTION).use { r2 ->
+    //                assertThat(TestApis.devicePolicy().userRestrictions().isSet(USER_RESTRICTION))
+    //                    .isFalse()
+    //            }
+    //        }
+    //    }
 
     @Test
     @EnsureHasProfileOwner(isPrimary = true)
     fun isSet_userRestrictionIsSet_returnsTrue() {
         val originalIsSet: Boolean =
-            sDeviceState.dpc()
+            sDeviceState
+                .dpc()
                 .devicePolicyManager()
-                .getUserRestrictions(
-                    sDeviceState.dpc().componentName()
-                )
-                .getBoolean(USER_RESTRICTION,  /*default= */false)
+                .getUserRestrictions(sDeviceState.dpc().componentName())
+                .getBoolean(USER_RESTRICTION, /* default= */ false)
         try {
-            sDeviceState.dpc()
+            sDeviceState
+                .dpc()
                 .devicePolicyManager()
-                .addUserRestriction(
-                    sDeviceState.dpc().componentName(),
-                    USER_RESTRICTION
-                )
+                .addUserRestriction(sDeviceState.dpc().componentName(), USER_RESTRICTION)
 
-            assertThat(
-                devicePolicy()
-                    .userRestrictions()
-                    .isSet(USER_RESTRICTION)
-            ).isTrue()
+            assertThat(devicePolicy().userRestrictions().isSet(USER_RESTRICTION)).isTrue()
         } finally {
             if (!originalIsSet) {
-                sDeviceState.dpc()
+                sDeviceState
+                    .dpc()
                     .devicePolicyManager()
-                    .clearUserRestriction(
-                        sDeviceState.dpc().componentName(),
-                        USER_RESTRICTION
-                    )
+                    .clearUserRestriction(sDeviceState.dpc().componentName(), USER_RESTRICTION)
             }
         }
     }
-
 
     @Test
     @EnsureHasProfileOwner(isPrimary = true)
     fun isSet_userRestrictionIsNotSet_returnsFalse() {
         val originalIsSet: Boolean =
-            sDeviceState.dpc()
+            sDeviceState
+                .dpc()
                 .devicePolicyManager()
-                .getUserRestrictions(
-                    sDeviceState.dpc().componentName()
-                )
-                .getBoolean(USER_RESTRICTION,  /*default= */false)
+                .getUserRestrictions(sDeviceState.dpc().componentName())
+                .getBoolean(USER_RESTRICTION, /* default= */ false)
         try {
-            sDeviceState.dpc()
+            sDeviceState
+                .dpc()
                 .devicePolicyManager()
-                .clearUserRestriction(
-                    sDeviceState.dpc().componentName(),
-                    USER_RESTRICTION
-                )
+                .clearUserRestriction(sDeviceState.dpc().componentName(), USER_RESTRICTION)
 
-            assertThat(
-                devicePolicy()
-                    .userRestrictions()
-                    .isSet(USER_RESTRICTION)
-            ).isFalse()
+            assertThat(devicePolicy().userRestrictions().isSet(USER_RESTRICTION)).isFalse()
         } finally {
             if (!originalIsSet) {
-                sDeviceState.dpc()
+                sDeviceState
+                    .dpc()
                     .devicePolicyManager()
-                    .addUserRestriction(
-                        sDeviceState.dpc().componentName(),
-                        USER_RESTRICTION
-                    )
+                    .addUserRestriction(sDeviceState.dpc().componentName(), USER_RESTRICTION)
             }
         }
     }
@@ -449,41 +419,34 @@ class DevicePolicyTest {
     @Test
     @EnsureHasProfileOwner(
         isPrimary = true,
-        onUser = com.android.bedstead.harrier.UserType.ADDITIONAL_USER
+        onUser = com.android.bedstead.harrier.UserType.ADDITIONAL_USER,
     )
     @EnsureHasAdditionalUser
     fun isSet_userRestrictionIsSet_differentUser_returnsTrue() {
         val originalIsSet: Boolean =
-            sDeviceState.dpc()
+            sDeviceState
+                .dpc()
                 .devicePolicyManager()
-                .getUserRestrictions(
-                    sDeviceState.dpc().componentName()
-                )
-                .getBoolean(
-                    USER_RESTRICTION,
-                    /*default= */ false
-                )
+                .getUserRestrictions(sDeviceState.dpc().componentName())
+                .getBoolean(USER_RESTRICTION, /* default= */ false)
         try {
-            sDeviceState.dpc()
+            sDeviceState
+                .dpc()
                 .devicePolicyManager()
-                .addUserRestriction(
-                    sDeviceState.dpc().componentName(),
-                    USER_RESTRICTION
-                )
+                .addUserRestriction(sDeviceState.dpc().componentName(), USER_RESTRICTION)
 
             assertThat(
-                devicePolicy()
-                    .userRestrictions(sDeviceState.additionalUser())
-                    .isSet(USER_RESTRICTION)
-            ).isTrue()
+                    devicePolicy()
+                        .userRestrictions(sDeviceState.additionalUser())
+                        .isSet(USER_RESTRICTION)
+                )
+                .isTrue()
         } finally {
             if (!originalIsSet) {
-                sDeviceState.dpc()
+                sDeviceState
+                    .dpc()
                     .devicePolicyManager()
-                    .clearUserRestriction(
-                        sDeviceState.dpc().componentName(),
-                        USER_RESTRICTION
-                    )
+                    .clearUserRestriction(sDeviceState.dpc().componentName(), USER_RESTRICTION)
             }
         }
     }
@@ -492,40 +455,33 @@ class DevicePolicyTest {
     @EnsureHasAdditionalUser
     @EnsureHasProfileOwner(
         isPrimary = true,
-        onUser = com.android.bedstead.harrier.UserType.ADDITIONAL_USER
+        onUser = com.android.bedstead.harrier.UserType.ADDITIONAL_USER,
     )
     fun isSet_userRestrictionIsNotSet_differentUser_returnsFalse() {
         val originalIsSet: Boolean =
-            sDeviceState.dpc()
+            sDeviceState
+                .dpc()
                 .devicePolicyManager()
-                .getUserRestrictions(
-                    sDeviceState.dpc().componentName()
-                )
-                .getBoolean(
-                    USER_RESTRICTION,
-                    /*default= */ false
-                )
+                .getUserRestrictions(sDeviceState.dpc().componentName())
+                .getBoolean(USER_RESTRICTION, /* default= */ false)
         try {
-            sDeviceState.dpc()
+            sDeviceState
+                .dpc()
                 .devicePolicyManager()
-                .clearUserRestriction(
-                    sDeviceState.dpc().componentName(),
-                    USER_RESTRICTION
-                )
+                .clearUserRestriction(sDeviceState.dpc().componentName(), USER_RESTRICTION)
 
             assertThat(
-                devicePolicy()
-                    .userRestrictions(sDeviceState.additionalUser())
-                    .isSet(USER_RESTRICTION)
-            ).isFalse()
+                    devicePolicy()
+                        .userRestrictions(sDeviceState.additionalUser())
+                        .isSet(USER_RESTRICTION)
+                )
+                .isFalse()
         } finally {
             if (!originalIsSet) {
-                sDeviceState.dpc()
+                sDeviceState
+                    .dpc()
                     .devicePolicyManager()
-                    .addUserRestriction(
-                        sDeviceState.dpc().componentName(),
-                        USER_RESTRICTION
-                    )
+                    .addUserRestriction(sDeviceState.dpc().componentName(), USER_RESTRICTION)
             }
         }
     }
@@ -541,8 +497,10 @@ class DevicePolicyTest {
         val deviceAdmins = devicePolicy().getActiveAdmins()
 
         assertThat(
-            deviceAdmins
-                .any { admin: DeviceAdmin -> isRemoteDeviceAdmin(admin.componentName()) })
+                deviceAdmins.any { admin: DeviceAdmin ->
+                    isRemoteDeviceAdmin(admin.componentName())
+                }
+            )
             .isTrue()
     }
 
@@ -555,38 +513,36 @@ class DevicePolicyTest {
 
         val activeAdmins = devicePolicy().getActiveAdmins()
         assertThat(
-            activeAdmins
-                .none { admin: DeviceAdmin -> admin.componentName() == remoteDeviceAdmin.componentName() })
+                activeAdmins.none { admin: DeviceAdmin ->
+                    admin.componentName() == remoteDeviceAdmin.componentName()
+                }
+            )
             .isTrue()
     }
 
     private fun isRemoteDeviceAdmin(componentName: ComponentName?): Boolean {
-        return componentName != null && componentName.packageName.startsWith(
-            REMOTE_DEVICE_ADMIN_APP_PACKAGE_PREFIX
-        ) && componentName.className == componentName.packageName + ".DeviceAdminReceiver"
+        return componentName != null &&
+            componentName.packageName.startsWith(REMOTE_DEVICE_ADMIN_APP_PACKAGE_PREFIX) &&
+            componentName.className == componentName.packageName + ".DeviceAdminReceiver"
     }
 
     companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val sDeviceState: DeviceState = DeviceState()
+        @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
 
         //  TODO(180478924): We shouldn't need to hardcode this
         private const val DEVICE_ADMIN_TESTAPP_PACKAGE_NAME =
             "com.android.bedstead.testapp.DeviceAdminTestApp"
         private val NON_EXISTING_DPC_COMPONENT_NAME =
             ComponentName("com.a.package", "com.a.package.Receiver")
-        private val DPC_COMPONENT_NAME = ComponentName(
-            DEVICE_ADMIN_TESTAPP_PACKAGE_NAME,
-            "com.android.bedstead.testapp.DeviceAdminTestApp.DeviceAdminReceiver"
-        )
+        private val DPC_COMPONENT_NAME =
+            ComponentName(
+                DEVICE_ADMIN_TESTAPP_PACKAGE_NAME,
+                "com.android.bedstead.testapp.DeviceAdminTestApp.DeviceAdminReceiver",
+            )
         private const val REMOTE_DEVICE_ADMIN_APP_PACKAGE_PREFIX =
             "com.android.cts.RemoteDeviceAdmin"
-        private val NOT_DPC_COMPONENT_NAME = ComponentName(
-            DEVICE_ADMIN_TESTAPP_PACKAGE_NAME,
-            "incorrect.class.name"
-        )
+        private val NOT_DPC_COMPONENT_NAME =
+            ComponentName(DEVICE_ADMIN_TESTAPP_PACKAGE_NAME, "incorrect.class.name")
         private val sUser: UserReference = users().instrumented()
         private val NON_EXISTENT_USER: UserReference = users().find(99999)
 
@@ -597,9 +553,13 @@ class DevicePolicyTest {
         @BeforeClass
         @JvmStatic
         fun setupClass() {
-            sTestApp = sDeviceState.testApps().query()
-                .wherePackageName().isEqualTo(DEVICE_ADMIN_TESTAPP_PACKAGE_NAME)
-                .get()
+            sTestApp =
+                sDeviceState
+                    .testApps()
+                    .query()
+                    .wherePackageName()
+                    .isEqualTo(DEVICE_ADMIN_TESTAPP_PACKAGE_NAME)
+                    .get()
 
             sTestApp.install()
             if (sUser != users().system()) {

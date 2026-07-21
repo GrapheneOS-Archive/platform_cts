@@ -53,6 +53,7 @@ import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile
+import com.android.bedstead.enterprise.annotations.RequireSingleUserManagementModesEnabled
 import com.android.bedstead.enterprise.deviceController
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.dpmRoleHolder
@@ -383,6 +384,7 @@ class ProvisioningTest {
             .isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
     }
 
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
@@ -401,6 +403,7 @@ class ProvisioningTest {
         }
     }
 
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
@@ -421,6 +424,7 @@ class ProvisioningTest {
         }
     }
 
+    @RequireSingleUserManagementModesEnabled
     @Postsubmit(reason = "New test")
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
@@ -448,6 +452,7 @@ class ProvisioningTest {
         }
     }
 
+    @RequireSingleUserManagementModesEnabled
     @Postsubmit(reason = "New test")
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
@@ -478,6 +483,7 @@ class ProvisioningTest {
         }
     }
 
+    @RequireSingleUserManagementModesEnabled
     @Postsubmit(reason = "New test")
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
@@ -508,6 +514,7 @@ class ProvisioningTest {
         }
     }
 
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
@@ -540,6 +547,7 @@ class ProvisioningTest {
         }
     }
 
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
@@ -564,6 +572,7 @@ class ProvisioningTest {
         }
     }
 
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
@@ -581,6 +590,7 @@ class ProvisioningTest {
         }
     }
 
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
@@ -602,6 +612,7 @@ class ProvisioningTest {
         }
     }
 
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
@@ -624,6 +635,7 @@ class ProvisioningTest {
         }
     }
 
+    @RequireSingleUserManagementModesEnabled
     @Postsubmit(reason = "New test")
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
@@ -682,6 +694,7 @@ class ProvisioningTest {
     }
 
     @Postsubmit(reason = "New test")
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
@@ -712,6 +725,7 @@ class ProvisioningTest {
     }
 
     @Postsubmit(reason = "New test")
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission(Manifest.permission.PROVISION_DEMO_DEVICE)
@@ -726,6 +740,7 @@ class ProvisioningTest {
     }
 
     @Postsubmit(reason = "New test")
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasPermission(Manifest.permission.PROVISION_DEMO_DEVICE)
@@ -751,6 +766,7 @@ class ProvisioningTest {
     }
 
     @Postsubmit(reason = "New test")
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasNoDpc
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureDoesNotHavePermission(
@@ -1607,6 +1623,7 @@ class ProvisioningTest {
 
     @Postsubmit(reason = "New test")
     @Test
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasNoDpc
@@ -1625,6 +1642,7 @@ class ProvisioningTest {
 
     @Postsubmit(reason = "New test")
     @Test
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasNoDpc
@@ -1643,6 +1661,7 @@ class ProvisioningTest {
 
     @Postsubmit(reason = "New test")
     @Test
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @RequireFeature(CommonPackages.FEATURE_DEVICE_ADMIN)
     @EnsureHasNoDpc
@@ -1661,6 +1680,7 @@ class ProvisioningTest {
 
     @Postsubmit(reason = "New test")
     @Test
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @EnsureHasDeviceOwner
     @RequireNotWatch(reason = "Watches will fail because they're already paired")
@@ -1679,6 +1699,7 @@ class ProvisioningTest {
 
     @Postsubmit(reason = "New test")
     @Test
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @RequireRunOnSecondaryUser
     @EnsureHasNoProfileOwner

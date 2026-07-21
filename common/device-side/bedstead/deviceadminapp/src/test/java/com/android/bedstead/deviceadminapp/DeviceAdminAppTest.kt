@@ -18,6 +18,7 @@ package com.android.bedstead.deviceadminapp
 import android.content.Context
 import com.android.bedstead.deviceadminapp.DeviceAdminApp.deviceAdminComponentName
 import com.android.bedstead.enterprise.annotations.EnsureHasNoWorkProfile
+import com.android.bedstead.enterprise.annotations.RequireSingleUserManagementModesEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser
@@ -54,6 +55,7 @@ class DeviceAdminAppTest {
     // TODO(scottjonathan): Add annotations to ensure no accounts and no users.
     @Test
     @RequireRunOnSystemUser
+    @RequireSingleUserManagementModesEnabled
     @Throws(Exception::class)
     fun setAsDeviceOwner_isEnabled() {
         devicePolicy()

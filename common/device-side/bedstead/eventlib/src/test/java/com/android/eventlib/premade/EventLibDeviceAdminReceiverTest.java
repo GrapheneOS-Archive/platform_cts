@@ -24,11 +24,12 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.PersistableBundle;
 
+import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner;
+import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner;
+import com.android.bedstead.enterprise.annotations.RequireSingleUserManagementModesEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser;
-import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner;
-import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.devicepolicy.DeviceOwner;
 import com.android.bedstead.nene.devicepolicy.ProfileOwner;
@@ -70,8 +71,7 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public class EventLibDeviceAdminReceiverTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
     private static final ComponentName DEVICE_ADMIN_COMPONENT =
@@ -99,9 +99,9 @@ public class EventLibDeviceAdminReceiverTest {
     @Test
     @RequireRunOnSystemUser // Device owner can only be set on system user
     @EnsureHasNoDeviceOwner
+    @RequireSingleUserManagementModesEnabled
     public void enableDeviceOwner_logsEnabledEvent() {
-        DeviceOwner deviceOwner =
-                TestApis.devicePolicy().setDeviceOwner(DEVICE_ADMIN_COMPONENT);
+        DeviceOwner deviceOwner = TestApis.devicePolicy().setDeviceOwner(DEVICE_ADMIN_COMPONENT);
 
         try {
             EventLogs<DeviceAdminEnabledEvent> eventLogs =
@@ -436,7 +436,8 @@ public class EventLibDeviceAdminReceiverTest {
     }
 
     @Test
-    public void transferAffiliatedProfileOwnershipComplete_logsTransferAffiliatedProfileOwnershipCompleteEvent() {
+    public void
+            transferAffiliatedProfileOwnershipComplete_logsTransferAffiliatedProfileOwnershipCompleteEvent() {
         EventLibDeviceAdminReceiver receiver = new EventLibDeviceAdminReceiver();
 
         receiver.onTransferAffiliatedProfileOwnershipComplete(sContext, sUser.userHandle());
@@ -457,5 +458,4 @@ public class EventLibDeviceAdminReceiverTest {
                 DeviceAdminOperationSafetyStateChangedEvent.queryPackage(sContext.getPackageName());
         assertThat(eventLogs.poll().reason()).isEqualTo(REASON);
     }
-
 }
