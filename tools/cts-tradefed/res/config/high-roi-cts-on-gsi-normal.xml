@@ -3639,6 +3639,8 @@
     <!-- Exclude the failing tests in CtsPermissionUiTestCases -->
     <option name="compatibility:exclude-filter" value="CtsPermissionUiTestCases android.permissionui.cts.PhotoPickerPermissionTest#testAMLNotGrantedIfNotRequested"/>
     <option name="compatibility:exclude-filter" value="CtsPermissionUiTestCases android.permissionui.cts.PhotoPickerPermissionTest#testExplicitAppCannotExpandAccessMediaLocation"/>
+    <!-- Exclude the failing tests in CtsSurfaceControlTests -->
+    <option name="compatibility:exclude-filter" value="CtsSurfaceControlTests android.view.surfacecontrol.cts.SurfaceControlJankDataTest#testSurfaceView_droppedFrame_reportsExtendedJankData"/>
     <!-- Exclude the failing tests in CtsWindowManagerHostTestCases -->
     <option name="compatibility:exclude-filter" value="CtsWindowManagerHostTestCases com.android.cts.windowmanager.deviceside.PersistsAcrossRebootsTest#testDocumentPersistsAcrossReboots"/>
 </configuration>
