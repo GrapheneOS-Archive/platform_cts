@@ -40,6 +40,9 @@ android_test {
     ],
     manifest: "src/com/android/cts/pcc/service/pccclient/AndroidManifest.xml",
     test_config: "AndroidTest-pccclient.xml",
+    data: [
+        ":RestrictedPccHelper",
+    ],
 }
 
 android_test {
@@ -73,6 +76,50 @@ android_test {
     ],
 }
 
+android_test_helper_app {
+    name: "RestrictedPccHelper",
+    team: "trendy_team_private_compute_core",
+    defaults: [
+        "cts_defaults",
+    ],
+    sdk_version: "test_current",
+    static_libs: [
+        "pccservice-cts-test-common",
+    ],
+    manifest: "src/com/android/cts/pcc/service/restrictedpcc/HelperAndroidManifest.xml",
+}
+
+android_test {
+    name: "RestrictedPccTest",
+    team: "trendy_team_private_compute_core",
+    defaults: [
+        "cts_defaults",
+    ],
+    srcs: [
+        "src/com/android/cts/pcc/service/restrictedpcc/**/*.java",
+    ],
+    sdk_version: "test_current",
+    static_libs: [
+        "pccservice-cts-test-common",
+        "androidx.test.ext.junit",
+        "androidx.test.runner",
+        "frameworks-base-testutils",
+        "flag-junit",
+        "services.core",
+        "android.app.privatecompute.flags-aconfig-java",
+        "libcore-aconfig-flags-lib",
+    ],
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+    manifest: "src/com/android/cts/pcc/service/restrictedpcc/AndroidManifest.xml",
+    test_config: "AndroidTest-restrictedPcc.xml",
+    data: [
+        ":PccServicePccClientTest",
+    ],
+}
+
 java_library {
     name: "pccservice-cts-test-common",
     team: "trendy_team_private_compute_core",
@@ -81,4 +128,7 @@ java_library {
         "aidl/**/*.aidl",
     ],
     sdk_version: "test_current",
+    static_libs: [
+        "compatibility-device-util-axt",
+    ],
 }

@@ -15,12 +15,15 @@
  */
 package com.android.cts.pcc.service.pccclient;
 
+import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_PCC_ASSISTANT_EGRESS;
+
 import static com.android.cts.pcc.service.common.TestUtils.addTriggerPfd;
 import static com.android.cts.pcc.service.common.TestUtils.getNestedBundleWithDepth100;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.app.privatecompute.PccClient;
@@ -34,10 +37,17 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.SharedMemory;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.system.OsConstants;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.android.cts.pcc.service.common.AssistantRoleSetter;
+import com.android.cts.pcc.service.common.ITestBinder;
+import com.android.cts.pcc.service.common.TestBroadcastReceiver;
 
 import org.junit.After;
 import org.junit.Before;
@@ -47,11 +57,15 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 public class PccServiceTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private static final int TIMEOUT_MS = 5000;
     public static final String IPCC_SERVICE_BINDER_DESCRIPTOR =
             "android.app.privatecompute.IPccService";
@@ -62,6 +76,10 @@ public class PccServiceTest {
     public static final ComponentName NON_PCC_SERVICE_COMPONENT =
             new ComponentName(
                     "com.android.cts.pcc.service.pccclient",
+                    "com.android.cts.pcc.service.common.TestPccRegularService");
+    public static final ComponentName RESTRICTED_PCC_SERVICE_COMPONENT =
+            new ComponentName(
+                    "com.android.cts.pcc.service.restrictedpcc.helper",
                     "com.android.cts.pcc.service.common.TestPccRegularService");
 
     private Context mContext;
@@ -268,6 +286,81 @@ public class PccServiceTest {
                                 null,
                                 null)) {
             assertNotNull("PCC to Trusted provider access should succeed", cursor);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PCC_ASSISTANT_EGRESS)
+    public void testPccToRestrictedPccService_disallowed() throws Exception {
+        try {
+            AssistantRoleSetter.setAssistantRole(
+                    "com.android.cts.pcc.service.restrictedpcc.helper");
+            Intent intent = new Intent();
+            intent.setComponent(RESTRICTED_PCC_SERVICE_COMPONENT);
+            assertThrows(
+                    SecurityException.class,
+                    () -> {
+                        mContext.bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
+                    });
+        } finally {
+            AssistantRoleSetter.restoreAssistantRole();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PCC_ASSISTANT_EGRESS)
+    public void testPccToRestrictedPccProvider_disallowed() throws Exception {
+        try {
+            AssistantRoleSetter.setAssistantRole(
+                    "com.android.cts.pcc.service.restrictedpcc.helper");
+            assertThrows(
+                    SecurityException.class,
+                    () -> {
+                        mContext.getContentResolver()
+                                .query(
+                                        Uri.parse(
+                                                "content://com.android.cts.pcc.service"
+                                                        + ".restrictedpcc.helper.provider.pcc"),
+                                        null,
+                                        null,
+                                        null,
+                                        null);
+                    });
+        } finally {
+            AssistantRoleSetter.restoreAssistantRole();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_PCC_ASSISTANT_EGRESS)
+    public void testPccToRestrictedPccReceiver_allowed() throws Exception {
+        try {
+            AssistantRoleSetter.setAssistantRole(
+                    "com.android.cts.pcc.service.restrictedpcc.helper");
+            final CountDownLatch latch = new CountDownLatch(1);
+            ITestBinder testBinder =
+                    new ITestBinder.Stub() {
+                        @Override
+                        public void onCallback() {
+                            latch.countDown();
+                        }
+                    };
+
+            Intent intent = new Intent();
+            intent.setComponent(
+                    new ComponentName(
+                            "com.android.cts.pcc.service.restrictedpcc.helper",
+                            "com.android.cts.pcc.service.common.TestBroadcastReceiver"));
+            Bundle extras = new Bundle();
+            extras.putBinder(TestBroadcastReceiver.EXTRA_REPLY_BINDER, testBinder.asBinder());
+            intent.putExtras(extras);
+
+            mContext.sendBroadcast(intent);
+            assertTrue(
+                    "Broadcast to restricted PCC receiver should succeed",
+                    latch.await(5000, TimeUnit.MILLISECONDS));
+        } finally {
+            AssistantRoleSetter.restoreAssistantRole();
         }
     }
 
