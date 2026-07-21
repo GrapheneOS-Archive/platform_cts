@@ -58,6 +58,7 @@ import android.os.ParcelUuid;
 import android.os.PersistableBundle;
 import android.os.Process;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -2322,13 +2323,32 @@ public class SubscriptionManagerTest {
                         mSm, (sm) -> sm.isSubscriptionAssociatedWithUser(mSubId)));
 
         // Testing with any random user which is not the current context user.
-        UserHandle nonCurrentUserHandle = UserHandle.of(currentUserHandle.getIdentifier() + 1);
+        // We find a real non-current user to avoid triggering registration crashes for fake users.
+        UserManager userManager =
+                InstrumentationRegistry.getContext().getSystemService(UserManager.class);
+        List<UserHandle> otherUsers =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        userManager, (um) -> um.getUserHandles(true /* excludeDying */));
 
-        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
-                (sm) -> sm.setSubscriptionUserHandle(mSubId, nonCurrentUserHandle));
+        UserHandle nonCurrentUserHandle = null;
+        for (UserHandle user : otherUsers) {
+            if (!user.equals(currentUserHandle)) {
+                nonCurrentUserHandle = user;
+                break;
+            }
+        }
 
-        assertFalse(ShellIdentityUtils.invokeMethodWithShellPermissions(mSm,
-                (sm) -> sm.isSubscriptionAssociatedWithUser(mSubId)));
+        if (nonCurrentUserHandle != null) {
+            UserHandle finalNonCurrentUserHandle = nonCurrentUserHandle;
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mSm, (sm) -> sm.setSubscriptionUserHandle(mSubId, finalNonCurrentUserHandle));
+
+            assertFalse(
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mSm, (sm) -> sm.isSubscriptionAssociatedWithUser(mSubId)));
+        } else {
+            Log.i(TAG, "Skipping non-current user test as there are no other users on the device.");
+        }
 
         // Resetting it to the state before test.
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(mSm,
