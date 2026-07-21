@@ -24,6 +24,7 @@ import android.app.UiAutomation
 import android.content.Intent
 import android.content.pm.ApplicationInfo.CATEGORY_MAPS
 import android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED
+import android.content.pm.Flags
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageInstaller.STATUS_SUCCESS
 import android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL
@@ -32,6 +33,7 @@ import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 import android.os.Build
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsDisabled
+import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.platform.test.rule.ScreenRecordRule.ScreenRecord
@@ -287,6 +289,28 @@ class SessionTest : PackageInstallerTestBase() {
             assertEquals(RESULT_CANCELED, installation!!.get(GLOBAL_TIMEOUT, TimeUnit.MILLISECONDS))
         } finally {
             TestApis.devicePolicy().userRestrictions().set(DISALLOW_INSTALL_UNKNOWN_SOURCES, false)
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GET_INSTALL_SOURCE_INFO_FOR_SESSION)
+    fun getInstallSourceInfo_returnsInstallSourceInfo() {
+        val sessionParam = PackageInstaller.SessionParams(MODE_FULL_INSTALL)
+        val sessionId = pi.createSession(sessionParam)
+        try {
+            var sessionInfo: PackageInstaller.SessionInfo? = null
+            SystemUtil.runWithShellPermissionIdentity({
+                sessionInfo = pi.getSessionInfo(sessionId)
+            }, Manifest.permission.INSTALL_PACKAGES)
+
+            assertNotNull(sessionInfo)
+            val sourceInfo = sessionInfo!!.installSourceInfo
+            assertNotNull(sourceInfo)
+            assertEquals(context.packageName, sourceInfo!!.installingPackageName)
+            assertEquals(context.packageName, sourceInfo!!.initiatingPackageName)
+            assertEquals(context.packageName, sourceInfo!!.originalInstallerPackageName)
+        } finally {
+            pi.abandonSession(sessionId)
         }
     }
 
