@@ -2548,6 +2548,7 @@ You may also be able to edit the tile to make it large and show the name.
     <string name="nas_note_enqueued_received">Check that notification was enqueued.</string>
     <string name="nls_note_received">Check that notification was received.</string>
     <string name="nls_payload_intact">Check that notification payload was intact.</string>
+    <string name="nls_enable_notification_sound">Please enable \"Enable notification sounds\" under Sound settings and return here.</string>
     <string name="nls_audibly_alerted">Check that notification audibly alerting was reported correctly.</string>
     <string name="nas_adjustment_payload_intact">Check that the Assistant can adjust notifications.</string>
     <string name="nas_adjustment_enqueue_payload_intact">Check that the Assistant can adjust notifications on enqueue.</string>
