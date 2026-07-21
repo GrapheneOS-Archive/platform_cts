@@ -53,12 +53,14 @@ public final class SlogfTest {
     @Before
     public void setup() {
         setLogLevel(VERBOSE);
+        setCarTestTagLogLevel(VERBOSE);
         clearLog();
     }
 
     @After
     public void reset() {
         setLogLevel(VERBOSE);
+        setCarTestTagLogLevel(VERBOSE);
         clearLog();
     }
 
