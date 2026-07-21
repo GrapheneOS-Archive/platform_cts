@@ -30,12 +30,9 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.audio.analyzers.FrequencyAnalyzer;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
-import com.android.cts.verifier.audio.wavelib.DspBufferComplex;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
-import com.android.cts.verifier.audio.wavelib.DspBufferMath;
-import com.android.cts.verifier.audio.wavelib.DspFftServer;
-import com.android.cts.verifier.audio.wavelib.DspWindow;
 import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
@@ -72,11 +69,8 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
     SoundPlayerObject mSPlayer;
     private SoundRecorderObject mSRecorder;
 
-    private DspBufferComplex mC;
     private DspBufferDouble mData;
-
-    private DspWindow mWindow;
-    private DspFftServer mFftServer;
+    private FrequencyAnalyzer mFrequencyAnalyzer;
     private VectorAverage mFreqAverageMain = new VectorAverage();
 
     private VectorAverage mFreqAverage0 = new VectorAverage();
@@ -165,16 +159,8 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
                                 }
                                 index++;
                             }
-
-                            //for the current frame, compute FFT and send to the viewer.
-
-                            //apply window and pack as complex for now.
-                            DspBufferMath.mult(mData, mData, mWindow.mBuffer);
-                            DspBufferMath.set(mC, mData);
-                            mFftServer.fft(mC, 1);
-
-                            double[] halfMagnitude = estimateWhiteNoisePeak(mC, mWindow, mSamplingRate);
-
+                            double[] halfMagnitude =
+                                    mFrequencyAnalyzer.computeWhiteNoisePeakSpectrum(mData);
                             mFreqAverageMain.setData(halfMagnitude, false); //average all of them!
 
                             switch(mCurrentTest) {
@@ -192,12 +178,7 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
         //Init FFT stuff
         mAudioShortArray2 = new short[mBlockSizeSamples*2];
         mData = new DspBufferDouble(mBlockSizeSamples);
-        mC = new DspBufferComplex(mBlockSizeSamples);
-        mFftServer = new DspFftServer(mBlockSizeSamples);
-
-        int overlap = mBlockSizeSamples / 2;
-
-        mWindow = new DspWindow(DspWindow.WINDOW_HANNING, mBlockSizeSamples, overlap);
+        mFrequencyAnalyzer = new FrequencyAnalyzer.Builder().setWindowSize(mBlockSizeSamples).build();
 
         setPassFailButtonClickListeners();
         setInfoResources(R.string.audio_frequency_line_test,
