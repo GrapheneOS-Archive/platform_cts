@@ -3513,6 +3513,14 @@ public class AudioManagerTest {
                             .isEqualTo(zoneId);
                     assertWithMessage("Audio attributes for strategy %s", attributes)
                             .that(productStrategy.supportsAudioAttributes(attributes)).isTrue();
+                    assertWithMessage("Product strategy audio attributes")
+                            .that(productStrategy.getAudioAttributes())
+                            .isNotNull();
+                    assertWithMessage("Product strategy supports its own audio attributes")
+                            .that(
+                                    productStrategy.supportsAudioAttributes(
+                                            productStrategy.getAudioAttributes()))
+                            .isTrue();
                     assertWithMessage(
                                     "Product strategy zone id for volume group %s",
                                     volumeGroup.getId())
