@@ -25,12 +25,10 @@ import android.util.Log;
 import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.PassFailButtons;
-import com.android.cts.verifier.TestListActivity;
 import com.android.cts.verifier.audio.reportlog.AudioArtifactReporter;
 import com.android.cts.verifier.audio.reportlog.AudioMetricsRepository;
 import com.android.cts.verifier.audio.reportlog.AudioTestInfoManager;
 import com.android.cts.verifier.audio.reportlog.AudioTestInfoReporter;
-import com.android.cts.verifier.audio.rts.RtsTestActivity;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo;
@@ -279,15 +277,17 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
             }
         }
 
-        throw new IllegalArgumentException("Unknown rigName: " + rigName
-                + ". Must match one of AudioTestHarness enum values.");
+        throw new IllegalArgumentException(
+                "Unknown rigName: "
+                        + rigName
+                        + ". Must match one of AudioTestHarness enum values.");
     }
 
     /** Triggers host connection binding. */
     public void runTest() {
         mIsFinished.set(false);
 
-        String rigName = getConfigString(RtsTestActivity.EXTRA_RIG_NAME, "");
+        String rigName = getConfigString(RtsConstants.EXTRA_RIG_NAME, "");
         AudioTestHarness harness = AudioTestHarness.UNSPECIFIED;
         String setupError = null;
 
@@ -297,11 +297,10 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
             setupError = "Invalid rig configuration: " + e.getMessage();
         }
 
-        mTestInfoManager =
-                new AudioTestInfoManager(
-                        getTestName(),
-                        TestListActivity.getDisplayMode(),
-                        harness);
+        String displayMode =
+                getConfigString(
+                        RtsConstants.EXTRA_DISPLAY_MODE, RtsConstants.DISPLAY_MODE_UNFOLDED);
+        mTestInfoManager = new AudioTestInfoManager(getTestName(), displayMode, harness);
 
         mTestInfoManager.addListener(
                 new AudioTestInfoManager.TestInfoListener() {
@@ -339,8 +338,12 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
         if (!mIsFinished.compareAndSet(false, true)) {
             return;
         }
-        Log.i(TAG, "finishTest caught - status: " + getTestInfo().getTestStatus()
-                + " | description: " + getTestInfo().getTestDetail());
+        Log.i(
+                TAG,
+                "finishTest caught - status: "
+                        + getTestInfo().getTestStatus()
+                        + " | description: "
+                        + getTestInfo().getTestDetail());
 
         // Trigger latch reduction to immediately awaken the background executor thread
         mLifecycleLatch.countDown();
