@@ -16,7 +16,7 @@
 <configuration description="Run high ROI CTS-ON-GSI sim_orange tests.">
     <include name="cts-on-gsi"/>
     <!-- signed-CtsOmapiTestCases -->
-    <option name="compatibility:include-filter" value="signed-CtsOmapiTestCases android.omapi.cts.OmapiTest#testSelectNext"/>
+    <option name="compatibility:include-filter" value="signed-CtsOmapiTestCases android.omapi.cts.OmapiTest#testP2Value"/>
     <!-- Exclude the failing tests in signed-CtsOmapiTestCases -->
-    <option name="compatibility:exclude-filter" value="signed-CtsOmapiTestCases android.omapi.cts.OmapiTest#testSelectNext"/>
+    <option name="compatibility:exclude-filter" value="signed-CtsOmapiTestCases android.omapi.cts.OmapiTest#testP2Value"/>
 </configuration>

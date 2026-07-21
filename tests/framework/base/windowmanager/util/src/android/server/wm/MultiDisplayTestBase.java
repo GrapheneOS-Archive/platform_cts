@@ -22,6 +22,7 @@ import static android.content.pm.PackageManager.FEATURE_AUTOMOTIVE;
 import static android.content.pm.PackageManager.FEATURE_INPUT_METHODS;
 import static android.server.wm.ShellCommandHelper.executeShellCommand;
 import static android.server.wm.UiDeviceUtils.pressSleepButton;
+import static android.view.Display.DEFAULT_DISPLAY;
 import static android.view.Display.INVALID_DISPLAY;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
@@ -326,8 +327,18 @@ public class MultiDisplayTestBase extends ActivityManagerTestBase {
 
         /** Turns the primary display on/off by pressing the power key */
         private void setPrimaryDisplayState(boolean wantOn) {
+            // If the test is running as a secondary user, the test context may not be for the
+            // correct display, causing the incorrect state to be retrieved for the device. In this
+            // case, create a default display context and use that for the device state here.
+            Context defaultDisplayContext;
+            if (mContext.getDisplayId() != DEFAULT_DISPLAY) {
+                defaultDisplayContext =
+                        mContext.createDisplayContext(mDm.getDisplay(DEFAULT_DISPLAY));
+            } else {
+                defaultDisplayContext = mContext;
+            }
             if (wantOn) {
-                UiDeviceUtils.wakeUpAndUnlock(mContext);
+                UiDeviceUtils.wakeUpAndUnlock(defaultDisplayContext);
             } else {
                 pressSleepButton();
             }

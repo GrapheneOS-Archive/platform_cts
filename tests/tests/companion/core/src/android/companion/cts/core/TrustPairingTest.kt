@@ -19,7 +19,9 @@ package android.companion.cts.core
 import android.Manifest.permission.MANAGE_COMPANION_DEVICES
 import android.Manifest.permission.USE_COMPANION_TRANSPORTS
 import android.annotation.CallSuper
+import android.bluetooth.BluetoothManager
 import android.companion.CompanionDeviceManager
+import android.companion.CompanionDeviceManager.ERROR_TRUST_OUT_OF_BAND_PAIRING_FAILED
 import android.companion.CompanionDeviceManager.ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED
 import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_TRUST_PAIRING
 import android.companion.CompanionDeviceManager.TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION
@@ -229,7 +231,14 @@ class TrustPairingTest : CoreTestBase() {
         assertEquals(2, cdm.myAssociations[0].trustTypes!!.size)
         assertTrue(cdm.myAssociations[0].trustTypes!!.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
 
-        // 7. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with OOB_REQ flag (0x04) after trust is established
+        // 7. Check if BT is ON first; if not ON, assert ERROR_TRUST_OUT_OF_BAND_PAIRING_FAILED
+        val btAdapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+        if (btAdapter == null || !btAdapter.isEnabled) {
+            assertTrue(waitFor { callback.errorCode == ERROR_TRUST_OUT_OF_BAND_PAIRING_FAILED })
+            return
+        }
+
+        // 8. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with OOB_REQ flag (0x04) after trust is established
         val oobReqMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
         assertNotNull(oobReqMessage)
         assertEquals(0x04.toByte(), oobReqMessage!!.payload[0])

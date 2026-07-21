@@ -29,6 +29,7 @@ import androidx.annotation.Nullable;
 
 import com.android.cts.audiorts.proto.RtsTestEntry;
 import com.android.cts.verifier.R;
+import com.android.cts.verifier.TestListActivity;
 import com.android.cts.verifier.audio.rts.RtsTestActivity;
 import com.android.cts.verifier.audio.rts.RtsTestRegistry;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
@@ -229,7 +230,8 @@ public class RtsExecutionService extends Service {
                 Class<?> clazz = loadTestClass(testFqcn);
                 AudioRTS rtsAnnotation = clazz.getAnnotation(AudioRTS.class);
 
-                if (!RtsTestUtils.isTestSupported(this, rtsAnnotation)) {
+                if (!RtsTestUtils.isTestSupported(
+                        this, rtsAnnotation, TestListActivity.getDisplayMode(this))) {
                     Log.i(TAG, "Skipping unsupported test: " + clazz.getName());
                     continue;
                 }

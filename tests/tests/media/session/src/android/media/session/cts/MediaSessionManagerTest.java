@@ -42,7 +42,9 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Process;
+import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -160,7 +162,26 @@ public class MediaSessionManagerTest {
         Manifest.permission.MEDIA_CONTENT_CONTROL,
         Manifest.permission.MANAGE_EXTERNAL_STORAGE
     })
+    @RequiresFlagsEnabled(Flags.FLAG_PUSH_MEDIA_KEY_EVENT_SESSION_FROM_SERVICE_ON_ADD)
     public void testOnMediaKeyEventSessionChangedListener() throws Exception {
+        testOnMediaKeyEventSessionChangedListener(/* enforceFirstEvent= */ true);
+    }
+
+    @Test
+    @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
+    @EnsureHasPermission({
+        Manifest.permission.MEDIA_CONTENT_CONTROL,
+        Manifest.permission.MANAGE_EXTERNAL_STORAGE
+    })
+    // TODO(b/389531777): Remove this test when the flag is permanently enabled
+    @RequiresFlagsDisabled(Flags.FLAG_PUSH_MEDIA_KEY_EVENT_SESSION_FROM_SERVICE_ON_ADD)
+    public void testOnMediaKeyEventSessionChangedListener_flagDisabled() throws Exception {
+        testOnMediaKeyEventSessionChangedListener(/* enforceFirstEvent= */ false);
+    }
+
+    private void testOnMediaKeyEventSessionChangedListener(boolean enforceFirstEvent)
+            throws Exception {
         MediaKeyEventSessionListener keyEventSessionListener =
                 new MediaKeyEventSessionListener(/* expectedCallCount= */ 2);
         mSessionManager.addOnMediaKeyEventSessionChangedListener(
@@ -171,7 +192,10 @@ public class MediaSessionManagerTest {
         assertThat(keyEventSessionListener.mCountDownLatch
                 .await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
 
-        // TODO(b/389531777): Assert the first event is always empty/null.
+        if (enforceFirstEvent) {
+            assertThat(keyEventSessionListener.mEvents.get(0).mPackageName).isEmpty();
+            assertThat(keyEventSessionListener.mEvents.get(0).mSessionToken).isNull();
+        }
 
         assertThat(keyEventSessionListener.mEvents.get(1).mPackageName)
                 .isEqualTo(getInstrumentation().getTargetContext().getPackageName());
@@ -196,7 +220,29 @@ public class MediaSessionManagerTest {
         Manifest.permission.MEDIA_CONTENT_CONTROL,
         Manifest.permission.MANAGE_EXTERNAL_STORAGE
     })
+    @RequiresFlagsEnabled(Flags.FLAG_PUSH_MEDIA_KEY_EVENT_SESSION_FROM_SERVICE_ON_ADD)
     public void testOnMediaKeyEventSessionChangedListener_whenSessionIsReleased() throws Exception {
+        testOnMediaKeyEventSessionChangedListener_whenSessionIsReleased(
+                /* enforceFirstEvent= */ true);
+    }
+
+    @Test
+    @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
+    @EnsureHasPermission({
+        Manifest.permission.MEDIA_CONTENT_CONTROL,
+        Manifest.permission.MANAGE_EXTERNAL_STORAGE
+    })
+    // TODO(b/389531777): Remove this test when the flag is permanently enabled
+    @RequiresFlagsDisabled(Flags.FLAG_PUSH_MEDIA_KEY_EVENT_SESSION_FROM_SERVICE_ON_ADD)
+    public void testOnMediaKeyEventSessionChangedListener_whenSessionIsReleased_flagDisabled()
+            throws Exception {
+        testOnMediaKeyEventSessionChangedListener_whenSessionIsReleased(
+                /* enforceFirstEvent= */ false);
+    }
+
+    private void testOnMediaKeyEventSessionChangedListener_whenSessionIsReleased(
+            boolean enforceFirstEvent) throws Exception {
         MediaKeyEventSessionListener keyEventSessionListener =
                 new MediaKeyEventSessionListener(/* expectedCallCount= */ 2);
         mSessionManager.addOnMediaKeyEventSessionChangedListener(
@@ -206,7 +252,10 @@ public class MediaSessionManagerTest {
         assertThat(keyEventSessionListener.mCountDownLatch
                 .await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
 
-        // TODO(b/389531777): Assert the first event is always empty/null.
+        if (enforceFirstEvent) {
+            assertThat(keyEventSessionListener.mEvents.get(0).mPackageName).isEmpty();
+            assertThat(keyEventSessionListener.mEvents.get(0).mSessionToken).isNull();
+        }
 
         assertThat(keyEventSessionListener.mEvents.get(1).mPackageName)
                 .isEqualTo(getInstrumentation().getTargetContext().getPackageName());
@@ -223,6 +272,7 @@ public class MediaSessionManagerTest {
 
         assertThat(mSessionManager.getMediaKeyEventSession()).isNull();
         assertThat(mSessionManager.getMediaKeyEventSessionPackageName()).isEqualTo("");
+        mSessionManager.removeOnMediaKeyEventSessionChangedListener(keyEventSessionListener);
     }
 
     private MediaSession createMediaKeySession() {
@@ -833,11 +883,17 @@ public class MediaSessionManagerTest {
     // This uses public APIs to dispatch key events, so sessions would consider this as
     // 'media key event from this application'.
     private void simulateMediaKeyInput(int keyCode) {
-        long downTime = System.currentTimeMillis();
+        long downTime = SystemClock.uptimeMillis();
         mAudioManager.dispatchMediaKeyEvent(
-                new KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, 0));
+                new KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, /* repeat= */ 0));
+        SystemClock.sleep(100);
         mAudioManager.dispatchMediaKeyEvent(
-                new KeyEvent(downTime, System.currentTimeMillis(), KeyEvent.ACTION_UP, keyCode, 0));
+                new KeyEvent(
+                        downTime,
+                        SystemClock.uptimeMillis(),
+                        KeyEvent.ACTION_UP,
+                        keyCode,
+                        /* repeat= */ 0));
     }
 
     private List<String> getEnabledNotificationListenerPackages() {

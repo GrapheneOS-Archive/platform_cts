@@ -34,6 +34,7 @@ import static org.testng.Assert.assertThrows;
 
 import android.app.blob.BlobHandle;
 import android.app.blob.BlobStoreManager;
+import android.app.blob.Flags;
 import android.app.usage.StorageStats;
 import android.app.usage.StorageStatsManager;
 import android.content.ComponentName;
@@ -47,6 +48,9 @@ import android.os.LimitExceededException;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.SystemClock;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
 import android.util.ArrayMap;
 import android.util.Log;
@@ -66,6 +70,7 @@ import com.google.common.io.BaseEncoding;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -130,6 +135,10 @@ public class BlobStoreManagerTest {
     private static final byte[] EMPTY_BYTE_ARRAY = new byte[0];
 
     private static final long DELTA_BYTES = 100 * 1024L;
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() {
@@ -987,6 +996,27 @@ public class BlobStoreManagerTest {
             assertLeasedBlobs(mBlobStoreManager, blobData.getBlobHandle());
 
             waitForLeaseExpiration(waitDurationMs, blobData.getBlobHandle());
+            assertNoLeasedBlobs(mBlobStoreManager);
+        } finally {
+            blobData.delete();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_THROW_ON_PAST_LEASE_EXPIRY)
+    public void testAcquireLease_pastExpiryTime() throws Exception {
+        final FakeBlobData blobData = new FakeBlobData.Builder(mContext).build();
+        blobData.prepare();
+        try {
+            commitBlob(blobData);
+
+            final long pastExpiryTimeMs = System.currentTimeMillis() - 10000;
+            assertThrows(IllegalArgumentException.class, () ->
+                    mBlobStoreManager.acquireLease(blobData.getBlobHandle(), R.string.test_desc,
+                            pastExpiryTimeMs));
+            assertThrows(IllegalArgumentException.class, () ->
+                    mBlobStoreManager.acquireLease(blobData.getBlobHandle(), "test_desc",
+                            pastExpiryTimeMs));
             assertNoLeasedBlobs(mBlobStoreManager);
         } finally {
             blobData.delete();

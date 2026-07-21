@@ -26,6 +26,7 @@ import static android.content.pm.cts.util.PackageTestUtils.hasLockAppsPermission
 import static android.content.pm.cts.util.PackageTestUtils.installPackageScoped;
 import static android.content.pm.cts.util.PackageTestUtils.setLskfScoped;
 import static android.security.Flags.FLAG_APP_LOCK_APIS;
+import static android.security.Flags.FLAG_APP_LOCK_CORE;
 
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.getDefaultLauncher;
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.setDefaultLauncher;
@@ -772,7 +773,7 @@ public class LauncherAppsTest {
     @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @ApiTest(apis = {"android.content.pm.LauncherApps#getApplicationInfo"})
     public void testGetApplicationInfo_withLockAppsPermission_returnsCorrectApplicationInfo()
             throws Exception {
@@ -792,7 +793,7 @@ public class LauncherAppsTest {
     @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @ApiTest(apis = {"android.content.pm.LauncherApps#getApplicationInfo"})
     public void testGetApplicationInfo_withoutLockAppsPermission_doesNotSupportAppLock()
             throws Exception {
@@ -811,7 +812,7 @@ public class LauncherAppsTest {
     @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @ApiTest(apis = {"android.content.pm.LauncherApps#getActivityList"})
     public void testGetActivityList_withLockAppsPermission_returnsCorrectLauncherActivityInfo()
             throws Exception {
@@ -832,7 +833,7 @@ public class LauncherAppsTest {
     @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @ApiTest(apis = {"android.content.pm.LauncherApps#getActivityList"})
     public void testGetActivityList_withoutLockAppsPermission_doesNotSupportAppLock()
             throws Exception {
@@ -853,7 +854,7 @@ public class LauncherAppsTest {
     @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @ApiTest(apis = {"android.content.pm.LauncherApps#resolveActivity"})
     public void testResolveActivity_withLockAppsPermission_returnsCorrectLauncherActivityInfo()
             throws Exception {
@@ -873,7 +874,7 @@ public class LauncherAppsTest {
     @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @ApiTest(apis = {"android.content.pm.LauncherApps#resolveActivity"})
     public void testResolveActivity_withoutLockAppsPermission_doesNotSupportAppLock()
             throws Exception {
@@ -893,7 +894,7 @@ public class LauncherAppsTest {
     @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
-    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
     @ApiTest(apis = {"android.content.pm.LauncherApps#getShortcutConfigActivityList"})
     public void testGetShortcutConfigActivityList_forAppLockEnabledPackage_returnsEmpty()
             throws Exception {
@@ -913,7 +914,7 @@ public class LauncherAppsTest {
     @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
-    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
     @ApiTest(apis = {"android.content.pm.LauncherApps#getShortcutConfigActivityList"})
     public void testGetShortcutConfigActivityList_forAppLockDisabledPackage_returnsNonEmpty()
             throws Exception {
@@ -930,7 +931,7 @@ public class LauncherAppsTest {
     @AppModeFull(reason = "Need special permission")
     @DisabledOnRavenwood(blockedBy = PackageManager.class)
     @RequiresAppLockSupported
-    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE, FLAG_APP_LOCK_SHORTCUT_REMOVAL})
     @ApiTest(apis = {"android.content.pm.LauncherApps#getShortcutConfigActivityList"})
     public void testGetShortcutConfigActivityList_behaviorChangesWithAppLockState()
             throws Exception {

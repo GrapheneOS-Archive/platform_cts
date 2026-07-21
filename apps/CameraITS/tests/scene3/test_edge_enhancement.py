@@ -15,6 +15,7 @@
 
 
 import logging
+import operator
 import os
 
 import cv2
@@ -109,6 +110,8 @@ def do_capture_and_determine_sharpness(
   return {'edge_mode': edge_mode_res, 'sharpness': np.mean(sharpness_list)}
 
 
+
+
 class EdgeEnhancementTest(its_base_test.ItsBaseTest):
   """Test that the android.edge.mode param is applied correctly.
 
@@ -166,28 +169,17 @@ class EdgeEnhancementTest(its_base_test.ItsBaseTest):
       plot_results(
           edge_mode_reported_regular, sharpness_regular, name_with_log_path)
 
-      logging.debug('Verify HQ is sharper than OFF')
-      if (sharpness_regular[_EDGE_MODES['HQ']] <=
-          sharpness_regular[_EDGE_MODES['OFF']]):
-        raise AssertionError(
-            f"HQ: {sharpness_regular[_EDGE_MODES['HQ']]:.3f}, "
-            f"OFF: {sharpness_regular[_EDGE_MODES['OFF']]:.3f}")
+      logging.debug('Check edge enhancement sharpness across regular modes')
+      failures, marginal_warnings = its_session_utils.check_edge_modes(
+          sharpness_regular, _EDGE_MODES, 'Regular', _SHARPNESS_RTOL
+      )
 
-      logging.debug('Verify OFF is not sharper than FAST')
-      if (sharpness_regular[_EDGE_MODES['FAST']] <=
-          sharpness_regular[_EDGE_MODES['OFF']]*(1.0-_SHARPNESS_RTOL)):
-        raise AssertionError(
-            f"FAST: {sharpness_regular[_EDGE_MODES['FAST']]:.3f}, "
-            f"OFF: {sharpness_regular[_EDGE_MODES['OFF']]:.3f}, "
-            f'RTOL: {_SHARPNESS_RTOL}')
-
-      logging.debug('Verify FAST is not sharper than HQ')
-      if (sharpness_regular[_EDGE_MODES['HQ']] <=
-          sharpness_regular[_EDGE_MODES['FAST']]*(1.0-_SHARPNESS_RTOL)):
-        raise AssertionError(
-            f"HQ: {sharpness_regular[_EDGE_MODES['HQ']]:.3f}, "
-            f"FAST: {sharpness_regular[_EDGE_MODES['FAST']]:.3f}, "
-            f'RTOL: {_SHARPNESS_RTOL}')
+      if marginal_warnings:
+        logging.warning(its_session_utils.MARGINAL_PASSING_MESSAGE)
+        for msg in marginal_warnings:
+          logging.warning(msg)
+      if failures:
+        raise AssertionError('\n'.join(failures))
 
 if __name__ == '__main__':
   test_runner.main()

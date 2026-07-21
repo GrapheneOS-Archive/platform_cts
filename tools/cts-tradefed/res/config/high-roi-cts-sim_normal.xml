@@ -16,13 +16,13 @@
 <configuration description="Run high ROI CTS sim_normal tests.">
     <include name="cts-automated"/>
     <!-- CtsAlarmAtomHostTestCases[instant] -->
-    <option name="compatibility:include-filter" value="CtsAlarmAtomHostTestCases[instant] android.cts.statsdatom.alarm.AlarmStatsTests#testListenerAlarmScheduled"/>
+    <option name="compatibility:include-filter" value="CtsAlarmAtomHostTestCases[instant] android.cts.statsdatom.alarm.AlarmStatsTests#testAlarmScheduled"/>
     <!-- CtsAppExitAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsAppExitAtomHostTestCases android.cts.statsdatom.appexit.AppExitHostTest#testLogStatsdOther_legacyProcName"/>
+    <!-- CtsAppExitAtomHostTestCases[foldable:1:HALF_OPENED] -->
+    <option name="compatibility:include-filter" value="CtsAppExitAtomHostTestCases[foldable:1:HALF_OPENED] android.cts.statsdatom.appexit.AppExitHostTest#testLogStatsdOther_legacyProcName"/>
     <!-- CtsAppExitAtomHostTestCases[foldable:3:REAR_DISPLAY_STATE] -->
     <option name="compatibility:include-filter" value="CtsAppExitAtomHostTestCases[foldable:3:REAR_DISPLAY_STATE] android.cts.statsdatom.appexit.AppExitHostTest#testLogStatsdOther_legacyProcName"/>
-    <!-- CtsAppExitAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] -->
-    <option name="compatibility:include-filter" value="CtsAppExitAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.cts.statsdatom.appexit.AppExitHostTest#testLogStatsdOther_legacyProcName"/>
     <!-- CtsAppExitAtomHostTestCases[instant] -->
     <option name="compatibility:include-filter" value="CtsAppExitAtomHostTestCases[instant] android.cts.statsdatom.appexit.AppExitHostTest#testLogStatsdOther"/>
     <option name="compatibility:include-filter" value="CtsAppExitAtomHostTestCases[instant] android.cts.statsdatom.appexit.AppExitHostTest#testLogStatsdOther_legacyProcName"/>
@@ -93,8 +93,10 @@
     <option name="compatibility:include-filter" value="CtsHostsideNetworkPolicyTests[instant] com.android.cts.netpolicy.HostsideNetworkCallbackTests#testOnBlockedStatusChanged_default"/>
     <option name="compatibility:include-filter" value="CtsHostsideNetworkPolicyTests[instant] com.android.cts.netpolicy.HostsideNetworkCallbackTests#testOnBlockedStatusChanged_powerSaver"/>
     <option name="compatibility:include-filter" value="CtsHostsideNetworkPolicyTests[instant] com.android.cts.netpolicy.HostsideNetworkPolicyManagerTests#testIsUidNetworkingBlocked_withDataSaverMode"/>
+    <option name="compatibility:include-filter" value="CtsHostsideNetworkPolicyTests[instant] com.android.cts.netpolicy.HostsideRestrictBackgroundNetworkTests#testAppIdleNonMetered_enabled"/>
     <option name="compatibility:include-filter" value="CtsHostsideNetworkPolicyTests[instant] com.android.cts.netpolicy.HostsideRestrictBackgroundNetworkTests#testNonMeteredNetworkAccess_expeditedJob"/>
     <!-- CtsHostsideNetworkTests -->
+    <option name="compatibility:include-filter" value="CtsHostsideNetworkTests com.android.cts.net.HostsideTetheringTests#testSoftApConfigurationRedactedForOtherApps"/>
     <option name="compatibility:include-filter" value="CtsHostsideNetworkTests com.android.cts.net.HostsideVpnTests#testAlwaysMeteredVpnWithNonNullUnderlyingNetwork"/>
     <option name="compatibility:include-filter" value="CtsHostsideNetworkTests com.android.cts.net.HostsideVpnTests#testAlwaysMeteredVpnWithNullUnderlyingNetwork"/>
     <option name="compatibility:include-filter" value="CtsHostsideNetworkTests com.android.cts.net.HostsideVpnTests#testAppAllowed"/>
@@ -131,17 +133,35 @@
     <option name="compatibility:include-filter" value="CtsJobSchedulerAtomHostTestCases[instant] android.cts.statsdatom.jobscheduler.JobSchedulerStatsTests#testScheduledJobState_CancelledJob"/>
     <!-- CtsJobSchedulerTestCases -->
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.BatteryConstraintTest#testBatteryNotLowConstraintExecutes_withPower"/>
-    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.ComponentConstraintTest#testComponentDisabledAndReenabledAfterSchedule"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.ConnectivityConstraintTest#testBgNonUiJobDoesNotBypassDataSaverWhenUiJobRunning"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.ConnectivityConstraintTest#testConnectivityConstraintExecutes_transitionNetworks"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.ConnectivityConstraintTest#testJobExecutes_afterAppIsKilled"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.ConnectivityConstraintTest#testJobParametersNetwork"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.ConnectivityConstraintTest#testJobUidState"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.DataTransferTest#testUpdateEstimatedNetworkBytes"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.DataTransferTest#testUpdateTransferredNetworkBytes"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.ExpeditedJobTest#testJobUidState_noRequiredNetwork"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.ExpeditedJobTest#testJobUidState_withRequiredNetwork"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.ExpeditedJobTest#testTopEJUnlimited"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategoryAppUpdates_disallowedConstraints_persisted"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategoryAppUpdates_disallowedConstraints_prefetch"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategoryAppUpdates_disallowedConstraints_userInitiated"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategoryAppUpdates_flagDisabled"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategoryAppUpdates_parceling"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategoryNone_parceling"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_copyConstructor"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_default"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_equals"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_expedited"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_invalid"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_multipleCalls"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_periodic"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_setAndGet"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_withTriggerContentUri"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testClipData"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobParametersTest#testExtras"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobParametersTest#testStopReason"/>
-    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobSchedulingTest#testPendingJobReason_thermal"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobSchedulingTest#testPendingJobReasonsHistory_updatesCorrectly"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobSchedulingTest#testPendingJobReasons_connectivity"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testAllowWhileIdleJobInTempallowlist"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testBackgroundEJsThermal"/>
@@ -170,6 +190,7 @@
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testJobsInRestrictedBucket_DeferredUntilFreeResources"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testJobsInRestrictedBucket_NoRequiredNetwork"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testJobsInRestrictedBucket_ParoleSession"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testLongExpeditedJobStoppedByBatterySaver"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testLongExpeditedJobStoppedByDoze"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testRestrictedEJAllowedWhenAutoRestrictedBucketFeatureOn"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testRestrictedEJAllowedWhenUidActive"/>
@@ -185,6 +206,7 @@
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testRestrictingStopReason_RestrictedBucket_charging"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testRestrictingStopReason_RestrictedBucket_connectivity"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testRestrictingStopReason_RestrictedBucket_idle"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testStopReason_Thermal"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testUidActiveBypassesBatterySaverOn"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testUidActiveBypassesStandby"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testUserInitiatedJobBypassesBatterySaverOn"/>
@@ -193,9 +215,11 @@
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobThrottlingTest#testUserInitiatedJobBypassesDeviceIdle_toggling"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobWorkItemTest#testAllInfoGivenToJob"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobWorkItemTest#testDeliveryCountBumped"/>
-    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.NotificationTest#testNotificationJobEndRemove"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.NotificationTest#testNotificationJobEndDetach"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.NotificationTest#testNotificationRemovedOnTaskManagerStop"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.TimingConstraintsTest#testJobParameters_expiredDeadline"/>
-    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.TriggerContentTest#testNonDescendantsObserver"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.TriggerContentTest#testDescendantsObserver"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.UserInitiatedJobTest#testRestrictedBalToTop"/>
     <!-- CtsMediaAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsMediaAtomHostTestCases android.cts.statsdatom.media.projection.MediaProjectionAtomsTests#testMediaProjectionStateChanged_appSelectorShown"/>
     <option name="compatibility:include-filter" value="CtsMediaAtomHostTestCases android.cts.statsdatom.media.projection.MediaProjectionAtomsTests#testMediaProjectionStateChanged_setupCancelled"/>
@@ -207,17 +231,17 @@
     <option name="compatibility:include-filter" value="CtsNativeNetDnsTestCases NativeDnsAsyncTest#Async_Query"/>
     <option name="compatibility:include-filter" value="CtsNativeNetDnsTestCases NativeDnsAsyncTest#Async_Send"/>
     <!-- CtsNetAtomHostTestCases -->
+    <option name="compatibility:include-filter" value="CtsNetAtomHostTestCases android.cts.statsdatom.net.BytesTransferredTest#testBytesTransferByTagAndMetered"/>
     <option name="compatibility:include-filter" value="CtsNetAtomHostTestCases android.cts.statsdatom.net.BytesTransferredTest#testDataUsageBytesTransfer"/>
     <option name="compatibility:include-filter" value="CtsNetAtomHostTestCases android.cts.statsdatom.net.BytesTransferredTest#testMobileBytesTransfer"/>
     <option name="compatibility:include-filter" value="CtsNetAtomHostTestCases android.cts.statsdatom.net.BytesTransferredTest#testMobileBytesTransferByFgBg"/>
-    <!-- CtsNetAtomHostTestCases[foldable:3:REAR_DISPLAY_STATE] -->
-    <option name="compatibility:include-filter" value="CtsNetAtomHostTestCases[foldable:3:REAR_DISPLAY_STATE] android.cts.statsdatom.net.BytesTransferredTest#testMobileBytesTransferByFgBg"/>
     <!-- CtsNetTestCases -->
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.ConnectivitySettingsManagerTest#testGetNetworkAvoidBadWifiWithCarrierConfig"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.ConnectivitySettingsManagerTest#testGetNetworkAvoidBadWifiWithSettings"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.LinkAddressTest#testIsValid"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.LinkPropertiesTest#testHasAnyGlobalIpv6Address"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.LinkPropertiesTest#testIsReachable"/>
+    <option name="compatibility:include-filter" value="CtsNetTestCases android.net.NetworkCapabilitiesTest#testAllowRestrictedAccessCapability"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.NetworkCapabilitiesTest#testGetApplicableRedactions"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.NetworkCapabilitiesTest#testMatchNonThreadLocalNetworks_disabled"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.NetworkCapabilitiesTest#testMatchNonThreadLocalNetworks_enabled"/>
@@ -266,14 +290,11 @@
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testQueryCancelForInetAddress"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testQueryForHttpsRecordWithCustomLooper"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testQueryForHttpsRecordWithMainLooper"/>
-    <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testQueryForInetAddress"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testQueryForInetAddressInline"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testQueryForInetAddressIpv4"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testQueryForInetAddressIpv4Inline"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testQueryForInetAddressIpv6"/>
-    <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testQueryForInetAddressIpv6Inline"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testRawQuery"/>
-    <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testRawQueryBlob"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testRawQueryBlobCancel"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testRawQueryBlobInline"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testRawQueryCancel"/>
@@ -282,7 +303,6 @@
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testRawQueryNXDomainInline"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testRawQueryNXDomainInlineWithPrivateDns"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testRawQueryNXDomainWithPrivateDns"/>
-    <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testRawQueryRoot"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DnsResolverTest#testRawQueryRootInline"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DscpPolicyTest#testAddDuplicateDscpPolicy"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.DscpPolicyTest#testDscpPolicyAddPolicies"/>
@@ -522,7 +542,6 @@
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.NsdManagerTest#testSubtypeAdvertising_emptySubtypeLabel_returnsFailureBadParameters"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.NsdManagerTest#testSubtypeAdvertising_tooManySubtypes_returnsFailureBadParameters"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.NsdManagerTest#testSubtypeDiscovery_typeMatchButSubtypeNotMatch_notDiscovered"/>
-    <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.NsdManagerTest#testUnicastReplyUsedWhenQueryUnicastFlagSet"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.PacProxyManagerTest#testSetCurrentProxyScriptUrl"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.TrafficStatsTest#testTrafficStatsForLocalhost"/>
     <!-- CtsNetTestCasesLegacyPermission22 -->
@@ -565,8 +584,8 @@
     <option name="compatibility:include-filter" value="CtsPerfAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.cts.statsdatom.perf.PressureStallInformationTests#testPressureStallInformation"/>
     <option name="compatibility:include-filter" value="CtsPerfAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.cts.statsdatom.perf.ProcStatsTests#testProcessState"/>
     <option name="compatibility:include-filter" value="CtsPerfAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.cts.statsdatom.perf.UprobeStatsTest#testUpdateDeviceIdleTempAllowlist"/>
-    <!-- CtsPerformanceHintManagerAtomHostTestCases[instant] -->
-    <option name="compatibility:include-filter" value="CtsPerformanceHintManagerAtomHostTestCases[instant] android.cts.statsdatom.performancehintmanager.PerformanceHintManagerStatsTests#testAdpfSessionSnapshotTwoAppsOnThenRestore"/>
+    <!-- CtsPerformanceHintManagerAtomHostTestCases[foldable:1:HALF_OPENED] -->
+    <option name="compatibility:include-filter" value="CtsPerformanceHintManagerAtomHostTestCases[foldable:1:HALF_OPENED] android.cts.statsdatom.performancehintmanager.PerformanceHintManagerStatsTests#testAdpfSessionSnapshotTwoAppsOnThenRestore"/>
     <!-- CtsPermissionPolicyTestCases -->
     <option name="compatibility:include-filter" value="CtsPermissionPolicyTestCases android.permissionpolicy.cts.OnDeviceIntelligencePolicyTest#testNoInternetPermissionRequested"/>
     <option name="compatibility:include-filter" value="CtsPermissionPolicyTestCases android.permissionpolicy.cts.PermissionPolicyTest#platformPermissionPolicyIsUnaltered"/>
@@ -624,9 +643,10 @@
     <option name="compatibility:include-filter" value="CtsPowerManagerAtomHostTestCases android.cts.statsdatom.powermanager.ThermalPowerManagerStatsTests#testThermalHeadroomThresholdsCalledIsPushed"/>
     <option name="compatibility:include-filter" value="CtsPowerManagerAtomHostTestCases android.cts.statsdatom.powermanager.ThermalPowerManagerStatsTests#testThermalHeadroomThresholdsIsPulled"/>
     <option name="compatibility:include-filter" value="CtsPowerManagerAtomHostTestCases android.cts.statsdatom.powermanager.ThermalPowerManagerStatsTests#testThermalStatusCalledIsPushed"/>
+    <!-- CtsPowerManagerAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] -->
+    <option name="compatibility:include-filter" value="CtsPowerManagerAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.cts.statsdatom.powermanager.ThermalPowerManagerStatsTests#testThermalStatusCalledIsPushed"/>
     <!-- CtsPowerManagerAtomHostTestCases[instant] -->
     <option name="compatibility:include-filter" value="CtsPowerManagerAtomHostTestCases[instant] android.cts.statsdatom.powermanager.PowerManagerStatsTests#test_updateWakelockUids_releasesOldAndAcquiresNewUids"/>
-    <option name="compatibility:include-filter" value="CtsPowerManagerAtomHostTestCases[instant] android.cts.statsdatom.powermanager.ThermalPowerManagerStatsTests#testThermalHeadroomThresholdsCalledIsPushed"/>
     <!-- CtsRangingTestCases -->
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testAllCapabilities"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testBleCsRangingSession"/>
@@ -634,9 +654,9 @@
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testBleRssiRangingSession_whenDisabled"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testBluetoothDeviceSetAndUsedInOobFlow"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testDlTdoaRangingParams_defaultValues"/>
-    <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testDlTdoaRangingParams_getters"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testDlTdoaRanging_WithoutBackgroundLocationPermission_FailsOnBackground"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testDlTdoaRanging_WithoutFineLocationPermission_Fails"/>
+    <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testDlTdoaUpdateRangingRounds"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testLocationRawRangingSession"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testLocationRawRangingSession_OneToMany"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testMultiRangingSession"/>
@@ -645,9 +665,7 @@
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testRawAddRemoverPeer"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testRawInitiatorUwb4abRangingSession"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testRawReconfigureRangingInterval"/>
-    <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testRttRangingInitiator"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testRttRangingResponder"/>
-    <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testRttRangingResponder_WithMeasurementLimit"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testStartOobInitiatorRangingSession_withFilterSet"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testStartOobInitiatorRangingSession_withUwb4abNbMmsFilter"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testUwbProvisionedStsRangingSession"/>
@@ -782,6 +800,7 @@
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.CallDetailsTest#testHandle"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.CallDetailsTest#testHandlePresentation"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.CallDetailsTest#testHandoverComplete"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.CallDetailsTest#testHdCallFeatures"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.CallDetailsTest#testLogFeatures"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.CallDetailsTest#testMergeFail"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.CallDetailsTest#testRegisterCallbackWithHandler"/>
@@ -824,6 +843,7 @@
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.CarModeInCallServiceTest#testSwitchToCarModeAndBack"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.CarModeInCallServiceTest#testSwitchToCarModeWhenEnableCarModeApp"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testAddConferenceFromConnection"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testAddExistingConnectionToConference"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testConferenceAddAndRemoveConnection"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testConferenceCreate"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testConferenceDTMFTone"/>
@@ -838,7 +858,10 @@
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testConferenceRemoveExtras2"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testConferenceSetters"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testConferenceSplit"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testConferenceTelemetryId"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testCreateFailedConference"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testGetCurrentCallEndpoint"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testMergeConnectionToConference"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testOnMuteStateChanged"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConferenceTest#testSetConferenceables"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConnectionServiceTest#testAddExistingConnection"/>
@@ -852,6 +875,7 @@
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConnectionServiceTest#testCallLogForBlockedNumberIncomingCall"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConnectionServiceTest#testConnectionServiceFocusGainedWithDifferentConnectionService"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConnectionServiceTest#testConnectionServiceFocusGainedWithNoConnectionService"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConnectionServiceTest#testExistingConnectionTelemetryId"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConnectionServiceTest#testGetAllConnections"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConnectionServiceTest#testOnConferenceAddedAndRemoved"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.ConnectionServiceTest#testVoipAudioModePropagation"/>
@@ -945,13 +969,19 @@
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceCallbacks_CallAudioState"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceCallbacks_ConferenceableConnections"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceCallbacks_ConnectionAdd"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceCallbacks_ConnectionCapabilities"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceCallbacks_ConnectionProperties"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceCallbacks_ConnectionRemove"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceCallbacks_Destroy"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceCallbacks_Disconnect"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceCallbacks_Extras"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceCallbacks_StateChange"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceCreate"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceDTMFTone"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceHoldAndUnhold"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceMergeAndSwap"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceSplit"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConferenceTest#testRemoteConferenceTelemetryId"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConnectionTest#testRemoteConnectionCallbacks_ConferenceableConnections"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConnectionTest#testRemoteConnectionCallbacks_ConnectionProperties"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConnectionTest#testRemoteConnectionCallbacks_Extras"/>
@@ -960,6 +990,7 @@
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConnectionTest#testRemoteConnectionIncomingCallAccept"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConnectionTest#testRemoteConnectionOutgoingCall"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConnectionTest#testRemoteConnectionOutgoingEmergencyCall"/>
+    <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConnectionTest#testRemoteConnectionTelemetryId"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConnectionTest#testRemoteConnectionVideoCallbacks_SessionEvent"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConnectionTest#testRemoteConnectionVideoCallbacks_SessionModify"/>
     <option name="compatibility:include-filter" value="CtsTelecomTestCases android.telecom.cts.RemoteConnectionTest#testRemoteConnectionVideoCallbacks_VideoQuality"/>
@@ -1088,6 +1119,8 @@
     <option name="compatibility:include-filter" value="CtsTelephony3TestCases android.telephony3.cts.PhoneStateListenerTest#testOnUnRegisterFollowedByRegister"/>
     <!-- CtsTelephonyAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsTelephonyAtomHostTestCases android.cts.statsdatom.telephony.TelephonyStatsTests#testCarrierServiceConfigOverridesReported"/>
+    <!-- CtsTelephonyAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] -->
+    <option name="compatibility:include-filter" value="CtsTelephonyAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.cts.statsdatom.telephony.TelephonyStatsTests#testCarrierServiceConfigOverridesReported"/>
     <!-- CtsTelephonyAtomHostTestCases[instant] -->
     <option name="compatibility:include-filter" value="CtsTelephonyAtomHostTestCases[instant] android.cts.statsdatom.telephony.TelephonyStatsTests#testCarrierServiceConfigOverridesReported"/>
     <!-- CtsTelephonyCujTestCases -->
@@ -1132,6 +1165,98 @@
     <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteDatagramReceivedAck"/>
     <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModemStateChanged"/>
     <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteRequestEnabled"/>
+    <!-- CtsTelephonySatelliteTestCases-2 -->
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaDirectionTest#testConstructorsAndGetters"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaDirectionTest#testEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaDirectionTest#testGetX"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaDirectionTest#testGetY"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaDirectionTest#testGetZ"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaDirectionTest#testNotEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaDirectionTest#testParcel"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaPositionTest#testConstructorsAndGetters"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaPositionTest#testEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaPositionTest#testGetAntennaDirection"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaPositionTest#testGetSuggestedHoldPosition"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaPositionTest#testNotEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.AntennaPositionTest#testParcel"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.PlmnSatelliteConfigTest#testEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.PlmnSatelliteConfigTest#testForConstructorsAndGetters"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.PlmnSatelliteConfigTest#testNotEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.PlmnSatelliteConfigTest#testParcel"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.PointingUiAppLaunchIntentAttributesTest#testBuilder"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteCapabilitiesTest#testConstructorsAndGetters"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteCapabilitiesTest#testEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteCapabilitiesTest#testGetAntennaPositionMap"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteCapabilitiesTest#testGetMaxBytesPerOutgoingDatagram"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteCapabilitiesTest#testGetSupportedRadioTechnologies"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteCapabilitiesTest#testIsPointingRequired"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteCapabilitiesTest#testNotEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteCapabilitiesTest#testParcel"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteInfoTest#testConstructorsAndGetters"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteInfoTest#testParcel"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testAddSatelliteAttachRestrictionForCarrier"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testAutomaticSatelliteToggleAndStatus"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testAutomaticSatelliteToggle_NotUser_ReturnsNotSupported"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testDeprovisionSatelliteService"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testEnableRequestAttributes"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testEnableResponseWithRestrictions"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testGetAggregateSatellitePlmnListForCarrier"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testGetAllSatellitePlmns"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testGetSatelliteCommunicationRestrictionReasons"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testGetSatelliteDataOptimizedApps"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testKeyEnableResponse"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testPollPendingSatelliteDatagrams"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testProvisionSatellite"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testProvisionSatelliteService"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRegisterForCommunicationAccessStateChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRegisterForNtnSignalStrengthChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRegisterForSatelliteCapabilitiesChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRegisterForSatelliteDisallowedReasonsChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRegisterForSatelliteDisallowedReasonsChangedWithNull"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRegisterForSatelliteProvisionStateChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRegisterForSatelliteSupportedStateChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRegisterForSelectedNbIotSatelliteSubscriptionChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRegisterForSelectedNbIotSatelliteSubscriptionChangedWithNull"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRemoveSatelliteAttachRestrictionForCarrier"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestIsSatelliteAttachEnabledForCarrier"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestIsSatelliteCommunicationAllowedForCurrentLocation"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestIsSatelliteEnabled"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestIsSatelliteEnabledWithEnableRequestAttributes"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestIsSatelliteProvisioned"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestIsSatelliteSupported"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestNtnSignalStrength"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestSatelliteAttachEnabledForCarrier"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestSatelliteCapabilities"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestSatelliteDisplayName"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestSatelliteEnabled"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestSatelliteEnabledWithEnableRequestAttributes"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestSatelliteSubscriberProvisionStatus"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestSelectedNbIotSatelliteSubscriptionId"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testRequestTimeForNextSatelliteVisibility"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testSatelliteCommunicationRestrictionReason"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testSatelliteDatagramCallback"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testSatelliteEnablementRequestReason"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testSatelliteModemStateChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testSatelliteTransmissionUpdates"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testSendIntent_ActionSatelliteSubscribersChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testSendSatelliteDatagram"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testUnregisterForCommunicationAccessStateChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testUnregisterForNtnSignalStrengthChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testUnregisterForSatelliteCapabilitiesChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testUnregisterForSatelliteDisallowedReasonsChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteManagerTest#testUnregisterForSelectedNbIotSatelliteSubscriptionChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatellitePositionTest#testConstructorsAndGetters"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatellitePositionTest#testEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatellitePositionTest#testNotEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatellitePositionTest#testParcel"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteSubscriberInfoTest#testConstructorAndGetters"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteSubscriberInfoTest#testEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteSubscriberInfoTest#testNotEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteSubscriberInfoTest#testParcel"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteSubscriberProvisionStatusTest#testBuilderAndGetters"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteSubscriberProvisionStatusTest#testEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteSubscriberProvisionStatusTest#testNotEquals"/>
+    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.SatelliteSubscriberProvisionStatusTest#testParcel"/>
     <!-- CtsTelephonyTestCases -->
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.ApnCarrierIdTest#validateDataConnectionWithCarrierIdApn"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.CallComposerTest#testExcessivelyLargePictureAsStream"/>
@@ -1174,6 +1299,10 @@
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.DataServiceTestOnMockModem#testNotifyUserDataEnabled"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.DataServiceTestOnMockModem#testNotifyUserDataRoamingEnabled"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.DomainSelectionServiceTestOnMockModem#testDomainSelectionServiceEmergencyCallTerminateSelection"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.EpsBearerQosSessionAttributesTest#testParcel_exceedsMaxSize_throwsBadParcelableException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.EpsBearerQosSessionAttributesTest#testParcel_invalidPort_throwsBadParcelableException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.EpsBearerQosSessionAttributesTest#testParcel_invalidSize_throwsBadParcelableException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.EpsBearerQosSessionAttributesTest#testParcel_nullAddressBytes_throwsBadParcelableException"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.MmsTest#testDownloadMultimediaMessage"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.MmsTest#testDownloadMultimediaMessageWithMessageId"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.MmsTest#testSendMmsMessageWithInactiveSubscriptionId"/>
@@ -1181,6 +1310,11 @@
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.MmsTest#testSendMmsMessageWithMmsDisabled"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.MmsTest#testSendMms_unauthorizedVoicemailUri_failsWithIoError"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.MmsTest#testWapPush_malformedHugeLength_doesNotCrash"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.NrQosSessionAttributesTest#testParcel_exceedsMaxSize_throwsBadParcelableException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.NrQosSessionAttributesTest#testParcel_invalidPort_throwsBadParcelableException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.NrQosSessionAttributesTest#testParcel_invalidSize_throwsBadParcelableException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.NrQosSessionAttributesTest#testParcel_mismatchedAddressLength_throwsBadParcelableException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.NrQosSessionAttributesTest#testParcel_nullAddressBytes_throwsBadParcelableException"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.NumberVerificationTest#testNumberVerificationUk"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.OpportunisticNetworkServiceTestOnMockModem#testGetPreferredOpptSub_asCarrierApp_isPrimarySubByDefault"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.OpportunisticNetworkServiceTestOnMockModem#testSetPreferredOpptSub_asCarrierApp_toInServiceOpptSub_withValidation"/>
@@ -1218,8 +1352,6 @@
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SimultaneousCallingRestrictionsTest#testCellularDSDASupported_IMSNotRegistered"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SimultaneousCallingRestrictionsTest#testCellularDSDASupported_ImsRegisteredWWAN"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsManagerTest#testContentProviderAccessRestriction"/>
-    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsManagerTest#testCreateAppSpecificSmsTokenWithPackageInfo_nullIntent"/>
-    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsManagerTest#testCreateAppSpecificSmsToken_nullIntent"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsManagerTest#testCreateForSubscriptionId"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsManagerTest#testDisableCellBroadcastRange"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsManagerTest#testDivideMessage"/>
@@ -1264,21 +1396,21 @@
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsManagerTest#testSmsNotPersisted_failsWithoutCarrierPermissions"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsManagerTest#testSmsRetriever"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsMessageTest#testCreateFromPdu"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsSecurityEventTestOnMockModem#testSecureSmsWithFlagDisabled"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SmsSecurityEventTestOnMockModem#testSmsIntentsWithSecurityEventNoPermission"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SubscriptionManagerTest#testEnrollableSubscriptionPlansExpiration"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SubscriptionManagerTest#testGetPreferredDataSubscriptionId"/>
-    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SubscriptionManagerTest#testSetTs43PhoneNumber"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SubscriptionManagerTest#testSubscriptionPlanResetNetworkTypes"/>
-    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.SubscriptionPlanTest#testParcelable"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyCallbackTest#testOnBarringInfoChangedByRegisterTelephonyCallback"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyCallbackTest#testOnCallStateChangedByRegisterTelephonyCallback"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyCallbackTest#testOnCallStatesChangedByRegisterTelephonyCallback"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyCallbackTest#testOnCellInfoChangedByRegisterTelephonyCallback"/>
-    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyCallbackTest#testOnDataActivityByRegisterTelephonyCallback"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyCallbackTest#testOnImsCallDisconnectCauseChangedByRegisterTelephonyCallback"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyCallbackTest#testOnMessageWaitingIndicatorChangedByRegisterTelephonyCallback"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyCallbackTest#testOnOutgoingSmsEmergencyNumberChangedByRegisterTelephonyCallback"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyCallbackTest#testOnPreciseCallStateChangedByRegisterTelephonyCallback"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyCallbackTest#testOnPreciseDataConnectionStateChangedByRegisterTelephonyCallback"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyCallbackTest#testOnServiceStateChangedByRegisterTelephonyCallbackWithLocationRenounce"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyLocationTests#testServiceStateListeningWithRenouncedPermission"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyManagerTest#getCarrierRestrictionStatus_spoofedPackageName_throwsSecurityException"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyManagerTest#testCarrierDataEnable"/>
@@ -1296,11 +1428,11 @@
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyManagerTest#testRegisterTelephonyCallback"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyManagerTest#testSimSlotMapping"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyManagerTest#testThermalDataEnable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyManagerTest#testUnenrollSimInAutoPinManagementWithNewPin_noPermission"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyManagerTest#testUpdateAvailableNetworksSimPortNotAvailableConstant"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyManagerTestOnMockModem#getCarrierRestrictionRules"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyManagerTestOnMockModem#testRegistrationFailed"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyManagerTestOnMockModem#testVoiceCallState"/>
-    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyRegistryManagerTest#testCarrierRoamingNtnEligible"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyRegistryManagerTest#testNotifyCallForwardingChanged"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyRegistryManagerTest#testNotifyCallStateChanged"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyRegistryManagerTest#testNotifyDataActivityChangedWithSlot"/>
@@ -1311,6 +1443,7 @@
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyRegistryManagerTest#testNotifyPreciseCallStatePhoneStateListener"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyRegistryManagerTest#testNotifyPreciseCallStateWithCsCall"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyRegistryManagerTest#testNotifyPreciseCallStateWithImsCall"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyRegistryManagerTest#testNotifySatellitePurchaseModeChanged"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyRegistryManagerTest#testNotifyServiceStateChanged"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyRegistryManagerTest#testNotifySignalStrengthChanged"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.cts.TelephonyRegistryManagerTest#testSimultaneousCellularCallingNotifications"/>
@@ -1347,12 +1480,12 @@
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.EmergencyCallDomainSelectionTestOnMockModem#testDefaultEpsImsRegisteredVopsOffEmsOffBarredScanPsPreferred"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.EmergencyCallDomainSelectionTestOnMockModem#testOutGoingEmergencyCall_radioOff_with2gNetworkDisable"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.EmergencyCallDomainSelectionTestOnMockModem#testVoLteOnEpsImsNotRegisteredSelectPs"/>
-    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testAutoUnholdBgCallOnRemoteDisconnect_ConfigNotSupported"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testCallJoinExistingConferenceCall"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testCallSessionTransferFailed"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testCallSessionTransferred"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testNotifyAnbr"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testOutGoingCallSwapFail"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testSendAnbrQuery"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsCallingTest#testSrvccHoldingCall"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsMmTelManagerTest#testVoWiFiRoamingModeSetting"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.ImsRcsManagerTest#testMethodPermissions"/>
@@ -1376,141 +1509,145 @@
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.RcsUceAdapterTest#testRequestResultInconclusive"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.RcsUceAdapterTest#testRequestTimeoutWithPresenceMechanism"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.RcsUceAdapterTest#testTimeoutToRequestCapabilitiesWithOptionsMechanism"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.SipDelegateManagerTest#testCloseSessionPendingBye"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.SipDelegateManagerTest#testCreateDelegateBasicUseCases"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.SipDelegateManagerTest#testCreateDelegateMessagingAppChangesToApp"/>
     <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.SipDelegateManagerTest#testIncomingInviteDeregistering"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testAutoUserRestrictionFlow"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testCarrierRoamingNtnModeEmergencyOnly"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testConfigureEmergencyAndDisasterPlmns"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testEnableSatelliteForAutoAndByUser"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testEntitlementStatusDisabled"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testGetCarrierRoamingNtnAvailableServices"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testGetPlmnSatelliteConfig"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNoSatelliteConstrainedNetworkConnection_WithBandwidthNotConstrainedCapability"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNotifyEntitlementStatusChanged"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNotifyEntitlementStatusChanged_NoPermission_ThrowsSecurityException"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNtn5gNrSsrsrpThresholdsValidCheck"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNtn5gNrSsrsrqThresholdsValidCheck"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNtn5gNrSssinrThresholdsValidCheck"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNtnRecognition_WithUnlistedPlmn_BasedOnModemReport"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNtnTechnologyResolution_FallbackToCarrierConfigWhenModemTechIsNone"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testOnSatelliteEntitlementStatusUpdated"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testRequestEntitlementRefresh_InvalidSubId"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testRequestEntitlementRefresh_NoPermission_ThrowsSecurityException"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testRequestEntitlementRefresh_NullArguments_ThrowsNPE"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testRequestEntitlementRefresh_Success_And_BypassThrottling"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testSetSatelliteNetworkInfo"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testSmsAtomCheckPlmn_AutoConnect"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testVoWiFiRoamingModeSettingUsingNonTerrestrialNetwork"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToEsosHandover_Coex_DS"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToEsosHandover_NtnOnly"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToEsosHandover_NtnOnly_DS"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_AutoConnect_ConciergeWithRedirectionNumber"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_AutoConnect_ConciergeWithoutRedirectionNumber"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_AutoConnect_DS"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_AutoConnect_LocalPSAP"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_AutoConnect_Unsupported"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_Coex_DS"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_Hybrid_AutoConnectToOutOfService_DS"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_Hybrid_AutoConnect_DS"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToeSOSHandover_Hybrid_ManualConnect_DS"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testCarrierRoamingNtnModeListener_ManualConnect"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testHybridUserRestrictionFlow"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testHybridUserRestrictionFlowWithOos"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testNotificationContent_AutoConnect"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testNotificationDismissed_AutoConnect"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testCarrierRoamingNtnEligible"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testQuerySatelliteEntitlementService_success"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testReceiveIntentActionSatelliteSubscriberIdListChangedAfterDefaultSmsSubIdChanged"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testReceiveSms_success"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testRequestSatelliteDisplayName"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testSendSms_failure"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testSendSms_success"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testSmsAtomCheckPlmn_ManualConnect"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testUpdateSelectionChannel"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testVerifySatelliteModemEnableRequestAttributes"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testVerifySatelliteSubscriberProvisionStatus"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.MultiProviderCoexistSatelliteTest#testSelectBindingSatelliteSubscription_ntnOnly_manualConnect"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.MultiProviderCoexistSatelliteTest#testSelectBindingSatelliteSubscription_useCarrierIdInGeofence"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases-2 android.telephony.satellite.cts.PointingUiAppLaunchIntentAttributesTest#testBuilder"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testDemoSimulator"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRegisterForSelectedNbIotSatelliteSubscriptionChanged"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_DemoToP2p_SuccessfulResponse"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_ModemCrashDuringDisable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_ModemCrashDuringEnable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_OffToP2pToEmergency_FailureResponse"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_P2pToEmergency_SuccessfulResponse"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSelectedNbIotSatelliteSubscriptionId"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testSatelliteModemStateChangedForNbIot"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testSendKeepAliveDatagramInNotConnectedState"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testCarrierRoamingConfigUpdate"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testDeprovisionSatellite"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testNtnSignalStrength"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testPointingUICrashHandling"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testProvisionSatelliteService"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRebindToSatelliteGatewayService"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRebindToSatelliteService"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testReceiveMultipleSatelliteDatagrams"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testReceiveMultipleSatellitePositionUpdates"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testReceiveSatelliteDatagram"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testReceiveSatelliteDatagram_DemoMode_not_Aligned"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testReceiveSatellitePositionUpdate"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRegisterForCapabilitiesChanged"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRegisterForSupportedStateChanged"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRegisterStateChangeListener_unregisterNotRegistered_noOp"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRegisterStateChangeListener_withReadPhoneStatePermission_noThrows"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestPointingUiAppLaunchIntent"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteCapabilities"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_DisableDisable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_DisableEnable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_EnableDisable_NoResponseForEnable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_OffToDemoToP2p_FailureResponse"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_timeout"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteSubscriberProvisionStatus"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSessionStats"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControl"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControlWithSatelliteConfigOta"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControl_UpdateSelectionChannel"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControl_UpdateSelectionChannel_BackwardCompatibility"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControllerCheckDeviceGeofenceData"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControllerLoadSatelliteAccessData"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAttachRestrictionForCarrier"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteDatagramReceivedAck"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteEnableErrorHandling"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteLocationSettingsEnabledDisabled"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModeRadios"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModeRadiosWithAirplaneMode"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModeRadios_noRadiosSensitiveToSatelliteMode"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModemBusy_modemPollingDatagram_sendingDelayed"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModemBusy_modemPollingDatagrams_pollingFailure"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModemBusy_modemSendingDatagram_pollingFailure"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModemStateChanged"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteRequestEnabled"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteSubscriptionProvisionStateChanged"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendAndReceiveMultipleSatelliteDatagrams_DemoMode_success"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendAndReceiveSatelliteDatagram_DemoMode_success"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendMultipleSatelliteDatagrams_failure"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendMultipleSatelliteDatagrams_success"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagram_DemoMode_WithDeviceConfig"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagram_DemoMode_failure"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagram_DemoMode_not_Aligned"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagram_failure"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagram_success"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagrams_timeout"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testServiceIsPublicAccessible"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testStateChangeListener_afterRegistration_notNotified"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testStateChangeListener_duringRegistration_getNotified"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testStateChangeListener_onRegistration_getNotified"/>
-    <option name="compatibility:include-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSystemSelectionSpecifier"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.SipDelegateManagerTest#testParcelUnparcelConfiguration_invalidPort_throwsBadParcelableException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.SipDelegateManagerTest#testParcelUnparcelConfiguration_mismatchedLength_throwsBadParcelableException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.SipDelegateManagerTest#testParcelUnparcelConfiguration_nullAddressBytes_throwsBadParcelableException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.ims.cts.SipDelegateManagerTest#testSipDialogStateChangesOnMultipleDelegates"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testAutoUserRestrictionFlow"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testCarrierRoamingNtnModeEmergencyOnly"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testConfigureEmergencyAndDisasterPlmns"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testEnableSatelliteForAutoAndByUser"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testEntitlementStatusDisabled"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testGetCarrierRoamingNtnAvailableServices"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testGetPlmnSatelliteConfig"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNotifyEntitlementStatusChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNotifyEntitlementStatusChanged_NoPermission_ThrowsSecurityException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNtn5gNrSsrsrpThresholdsValidCheck"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNtn5gNrSsrsrqThresholdsValidCheck"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNtn5gNrSssinrThresholdsValidCheck"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNtnRecognition_WithUnlistedPlmn_BasedOnModemReport"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testNtnTechnologyResolution_FallbackToCarrierConfigWhenModemTechIsNone"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testOnSatelliteEntitlementStatusUpdated"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testRequestEntitlementRefresh_InvalidSubId"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testRequestEntitlementRefresh_NoPermission_ThrowsSecurityException"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testRequestEntitlementRefresh_NullArguments_ThrowsNPE"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testRequestEntitlementRefresh_Success_And_BypassThrottling"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testSetSatelliteNetworkInfo"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testSmsAtomCheckPlmn_AutoConnect"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testVoWiFiRoamingModeSettingUsingNonTerrestrialNetwork"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToEsosHandover_Coex_DS"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToEsosHandover_NtnOnly"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToEsosHandover_NtnOnly_DS"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_AutoConnect_ConciergeWithRedirectionNumber"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_AutoConnect_ConciergeWithoutRedirectionNumber"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_AutoConnect_DS"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_AutoConnect_LocalPSAP"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_AutoConnect_Unsupported"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_Coex_DS"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_Hybrid_AutoConnectToOutOfService_DS"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToT911Handover_Hybrid_AutoConnect_DS"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.EmergencyCallHandoverToSatelliteMessagingTest#testE911ToeSOSHandover_Hybrid_ManualConnect_DS"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testCarrierRoamingNtnModeListener_ManualConnect"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testHybridUserRestrictionFlow"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testHybridUserRestrictionFlowWithOos"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testNotificationContent_AutoConnect"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testNotificationDismissed_AutoConnect"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testCarrierRoamingNtnEligible"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testReceiveIntentActionSatelliteSubscriberIdListChangedAfterDefaultSmsSubIdChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testReceiveSms_success"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testRequestSatelliteDisplayName"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testSendSms_failure"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testSendSms_success"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testSmsAtomCheckPlmn_ManualConnect"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testUpdateSelectionChannel"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testVerifySatelliteModemEnableRequestAttributes"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.ManualConnectCarrierRoamingSatelliteTest#testVerifySatelliteSubscriberProvisionStatus"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.MultiProviderCoexistSatelliteTest#testSelectBindingSatelliteSubscription_ntnOnly_manualConnect"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.MultiProviderCoexistSatelliteTest#testSelectBindingSatelliteSubscription_useCarrierIdInGeofence"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.PointingUiAppLaunchIntentAttributesTest#testBuilder"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testDemoSimulator"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRegisterForSelectedNbIotSatelliteSubscriptionChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_DemoToP2p_SuccessfulResponse"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_ModemCrashDuringDisable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_ModemCrashDuringEnable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_ModemCrashDuringEnableEnableDisable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_OffToDemoToP2pToOff_FailureResponseForDisable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_OffToDemoToP2p_SuccessfulResponse"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_OffToP2pToEmergency_FailureResponse"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_OffToP2pToEmergency_SuccessfulResponse"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSatelliteEnabled_P2pToEmergency_SuccessfulResponse"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testRequestSelectedNbIotSatelliteSubscriptionId"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testSatelliteModemStateChangedForNbIot"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerForNbIotNtnTest#testSendKeepAliveDatagramInNotConnectedState"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testCarrierRoamingConfigUpdate"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testDeprovisionSatellite"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testNtnSignalStrength"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testPointingUICrashHandling"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testProvisionSatelliteService"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRebindToSatelliteGatewayService"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRebindToSatelliteService"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testReceiveMultipleSatelliteDatagrams"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testReceiveMultipleSatellitePositionUpdates"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testReceiveSatelliteDatagram"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testReceiveSatelliteDatagram_DemoMode_not_Aligned"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testReceiveSatellitePositionUpdate"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRegisterForCapabilitiesChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRegisterForSupportedStateChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRegisterStateChangeListener_unregisterNotRegistered_noOp"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRegisterStateChangeListener_withReadPhoneStatePermission_noThrows"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestPointingUiAppLaunchIntent"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteCapabilities"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_DisableDisable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_DisableEnable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_EnableDisable_FailureResponseForEnable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_EnableDisable_LateResponseForEnable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_EnableDisable_NoResponseForEnable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_EnableDisable_SuccessfulResponseForEnable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_OffToDemoToP2pToOff_ModemOff_FailureResponseForDisable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_OffToDemoToP2pToOff_NoResponseForEnable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_OffToDemoToP2pToOff_SuccessfulResponseForEnable"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_OffToDemoToP2p_FailureResponse"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteEnabled_timeout"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSatelliteSubscriberProvisionStatus"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testRequestSessionStats"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControl"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControlWithSatelliteConfigOta"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControl_UpdateSelectionChannel"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControl_UpdateSelectionChannel_BackwardCompatibility"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControllerCheckDeviceGeofenceData"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAccessControllerLoadSatelliteAccessData"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteAttachRestrictionForCarrier"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteDatagramReceivedAck"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteEnableErrorHandling"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteLocationSettingsEnabledDisabled"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModeRadios"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModeRadiosWithAirplaneMode"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModeRadios_noRadiosSensitiveToSatelliteMode"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModemBusy_modemPollingDatagram_sendingDelayed"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModemBusy_modemPollingDatagrams_pollingFailure"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModemBusy_modemSendingDatagram_pollingFailure"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteModemStateChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteRequestEnabled"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSatelliteSubscriptionProvisionStateChanged"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendAndReceiveMultipleSatelliteDatagrams_DemoMode_success"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendAndReceiveSatelliteDatagram_DemoMode_success"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendMultipleSatelliteDatagrams_failure"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendMultipleSatelliteDatagrams_success"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagram_DemoMode_WithDeviceConfig"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagram_DemoMode_failure"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagram_DemoMode_not_Aligned"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagram_failure"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagram_success"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSendSatelliteDatagrams_timeout"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testServiceIsPublicAccessible"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testStateChangeListener_afterRegistration_notNotified"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testStateChangeListener_duringRegistration_getNotified"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testStateChangeListener_onRegistration_getNotified"/>
+    <option name="compatibility:include-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.SatelliteManagerTestOnMockService#testSystemSelectionSpecifier"/>
     <!-- CtsTetheringTest -->
     <option name="compatibility:include-filter" value="CtsTetheringTest android.net.EthernetTetheringTest#testIcmpv4Echo"/>
     <option name="compatibility:include-filter" value="CtsTetheringTest android.net.EthernetTetheringTest#testIcmpv6Echo"/>
@@ -1537,7 +1674,6 @@
     <option name="compatibility:include-filter" value="CtsTetheringTest android.tethering.test.TetheringManagerTest#testCarrierPrivilegedStopTetheringWifiWithConfigButNoActiveRequestFails"/>
     <option name="compatibility:include-filter" value="CtsTetheringTest android.tethering.test.TetheringManagerTest#testCarrierPrivilegedStopTetheringWifiWithConfigSucceeds"/>
     <option name="compatibility:include-filter" value="CtsTetheringTest android.tethering.test.TetheringManagerTest#testRegisterTetheringEventCallback"/>
-    <option name="compatibility:include-filter" value="CtsTetheringTest android.tethering.test.TetheringManagerTest#testRequestLatestEntitlementResult"/>
     <option name="compatibility:include-filter" value="CtsTetheringTest android.tethering.test.TetheringManagerTest#testStartTetheringDuplicateRequestRejected"/>
     <option name="compatibility:include-filter" value="CtsTetheringTest android.tethering.test.TetheringManagerTest#testStartTetheringWithStateChangeBroadcast"/>
     <option name="compatibility:include-filter" value="CtsTetheringTest android.tethering.test.TetheringManagerTest#testStopAllTethering"/>
@@ -1653,13 +1789,13 @@
     <option name="compatibility:include-filter" value="CtsVoiceInteractionAtomHostTestCases[foldable:2:OPENED] android.cts.statsdatom.voiceinteraction.HotwordDetectorKeyphraseTriggeredStatsTest#testLogHotwordDetectorKeyphraseTriggeredDspRejected"/>
     <!-- CtsVoiceInteractionAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] -->
     <option name="compatibility:include-filter" value="CtsVoiceInteractionAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.cts.statsdatom.voiceinteraction.HotwordAudioEgressEventReportedStatsTest#testExternalSourceStartedAndEnded"/>
+    <option name="compatibility:include-filter" value="CtsVoiceInteractionAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.cts.statsdatom.voiceinteraction.HotwordDetectionServiceInitResultReportedStatsTest#testLogHotwordDetectionServiceInitResultReportedDspInitSuccess"/>
     <!-- CtsVoiceInteractionAtomHostTestCases[instant] -->
-    <option name="compatibility:include-filter" value="CtsVoiceInteractionAtomHostTestCases[instant] android.cts.statsdatom.voiceinteraction.HotwordDetectionServiceInitResultReportedStatsTest#testLogHotwordDetectionServiceInitResultReportedDspInitSuccess"/>
     <option name="compatibility:include-filter" value="CtsVoiceInteractionAtomHostTestCases[instant] android.cts.statsdatom.voiceinteraction.HotwordDetectionServiceRestartedStatsTests#testLogHotwordDetectionServiceRestartedDspScheduleRestartService"/>
     <!-- CtsWifiAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsWifiAtomHostTestCases android.cts.statsdatom.wifi.WifiStatsTests#testWifiReconnect"/>
+    <option name="compatibility:include-filter" value="CtsWifiAtomHostTestCases android.cts.statsdatom.wifi.WifiStatsTests#testWifiScanLogsScanAtoms"/>
     <!-- CtsWifiAtomHostTestCases[foldable:1:HALF_OPENED] -->
-    <option name="compatibility:include-filter" value="CtsWifiAtomHostTestCases[foldable:1:HALF_OPENED] android.cts.statsdatom.wifi.WifiStatsTests#testWifiLockHighPerf"/>
     <option name="compatibility:include-filter" value="CtsWifiAtomHostTestCases[foldable:1:HALF_OPENED] android.cts.statsdatom.wifi.WifiStatsTests#testWifiReconnect"/>
     <!-- CtsWifiAtomHostTestCases[foldable:2:OPENED] -->
     <option name="compatibility:include-filter" value="CtsWifiAtomHostTestCases[foldable:2:OPENED] android.cts.statsdatom.wifi.WifiStatsTests#testWifiReconnect"/>
@@ -1671,5 +1807,8 @@
     <option name="compatibility:include-filter" value="CtsWifiAtomHostTestCases[instant] android.cts.statsdatom.wifi.WifiStatsTests#testWifiReconnect"/>
     <!-- Exclude the failing tests in CtsTelephonyTestCases -->
     <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.cts.MmsTest#testSendMmsMessageWithMessageId"/>
-    <option name="compatibility:exclude-filter" value="CtsTelephonySatelliteTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testOnSatelliteEntitlementStatusUpdated"/>
+    <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testCarrierRoamingNtnModeEmergencyOnly"/>
+    <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.AutoConnectCarrierRoamingSatelliteTest#testOnSatelliteEntitlementStatusUpdated"/>
+    <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testNotificationContent_AutoConnect"/>
+    <option name="compatibility:exclude-filter" value="CtsTelephonyTestCases android.telephony.satellite.cts.HybridConnectCarrierRoamingSatelliteTest#testNotificationDismissed_AutoConnect"/>
 </configuration>

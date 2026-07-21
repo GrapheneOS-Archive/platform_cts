@@ -53,6 +53,10 @@ CAMERA_TYPE_TELE = 'telephoto'
 CAMERA_TYPE_ULTRAWIDE = 'ultrawide'
 CAMERA_TYPE_WIDE = 'wide'
 CHART_DISTANCE_NO_SCALING = 0
+EDGE_MODE_FAST = 'FAST'
+EDGE_MODE_HQ = 'HQ'
+EDGE_MODE_OFF = 'OFF'
+EDGE_MODE_ZSL = 'ZSL'
 IMAGE_FORMAT_JPEG = 256
 IMAGE_FORMAT_YUV_420_888 = 35
 JPG_FILE = '*.jpg'
@@ -3681,3 +3685,74 @@ def check_close_threshold_with_marginal_pass(
             f'(Limit: {abs_tol}, Diff: {diff:.4f})')
   # PASS case
   return TestPassingStatus.PASS, None
+
+
+def check_edge_modes(sharpness, edge_modes, context, rtol):
+  """Check that sharpness for the different edge modes is correct across PASS*.
+
+  Args:
+    sharpness: List of sharpness values indexed by edge mode integer values.
+    edge_modes: Dictionary mapping string edge modes to integers.
+    context: String identifying the execution context (e.g. 'Regular').
+    rtol: Relative tolerance for sharpness comparisons across PASS*.
+
+  Returns:
+    A tuple of lists (failures, marginal_warnings) with diagnostic strings.
+  """
+  failures = []
+  marginal_warnings = []
+
+  def _record_status(status, msg):
+    if status == TestPassingStatus.FAIL:
+      failures.append(msg)
+    elif status == TestPassingStatus.MARGINAL:
+      marginal_warnings.append(msg)
+
+  # Verify HQ is sharper than OFF
+  if (EDGE_MODE_HQ in edge_modes and EDGE_MODE_OFF in edge_modes and
+      sharpness[edge_modes[EDGE_MODE_HQ]] != 0 and
+      sharpness[edge_modes[EDGE_MODE_OFF]] != 0):
+    logging.debug('Verify %s HQ is sharper than OFF', context)
+    status, msg = check_threshold_with_marginal_pass(
+        sharpness[edge_modes[EDGE_MODE_HQ]], sharpness[edge_modes[EDGE_MODE_OFF]],
+        operator.gt, MARGINAL_PASS_THRESHOLD,
+        f'{context} HQ vs OFF sharpness')
+    _record_status(status, msg)
+
+  # Verify ZSL is similar to OFF (when ZSL exists and is supported)
+  if (EDGE_MODE_ZSL in edge_modes and EDGE_MODE_OFF in edge_modes and
+      sharpness[edge_modes[EDGE_MODE_ZSL]] != 0 and
+      sharpness[edge_modes[EDGE_MODE_OFF]] != 0):
+    logging.debug('Verify %s ZSL is similar to OFF', context)
+    abs_tol = sharpness[edge_modes[EDGE_MODE_OFF]] * rtol
+    status, msg = check_close_threshold_with_marginal_pass(
+        sharpness[edge_modes[EDGE_MODE_ZSL]], sharpness[edge_modes[EDGE_MODE_OFF]],
+        abs_tol, MARGINAL_PASS_THRESHOLD,
+        f'{context} ZSL vs OFF sharpness')
+    _record_status(status, msg)
+
+  # Verify OFF is not sharper than FAST (FAST > OFF * (1.0 - rtol))
+  if (EDGE_MODE_FAST in edge_modes and EDGE_MODE_OFF in edge_modes and
+      sharpness[edge_modes[EDGE_MODE_FAST]] != 0 and
+      sharpness[edge_modes[EDGE_MODE_OFF]] != 0):
+    logging.debug('Verify %s OFF is not sharper than FAST', context)
+    status, msg = check_threshold_with_marginal_pass(
+        sharpness[edge_modes[EDGE_MODE_FAST]],
+        sharpness[edge_modes[EDGE_MODE_OFF]] * (1.0 - rtol),
+        operator.gt, MARGINAL_PASS_THRESHOLD,
+        f'{context} FAST vs OFF sharpness')
+    _record_status(status, msg)
+
+  # Verify FAST is not sharper than HQ (HQ > FAST * (1.0 - rtol))
+  if (EDGE_MODE_HQ in edge_modes and EDGE_MODE_FAST in edge_modes and
+      sharpness[edge_modes[EDGE_MODE_HQ]] != 0 and
+      sharpness[edge_modes[EDGE_MODE_FAST]] != 0):
+    logging.debug('Verify %s FAST is not sharper than HQ', context)
+    status, msg = check_threshold_with_marginal_pass(
+        sharpness[edge_modes[EDGE_MODE_HQ]],
+        sharpness[edge_modes[EDGE_MODE_FAST]] * (1.0 - rtol),
+        operator.gt, MARGINAL_PASS_THRESHOLD,
+        f'{context} HQ vs FAST sharpness')
+    _record_status(status, msg)
+
+  return failures, marginal_warnings

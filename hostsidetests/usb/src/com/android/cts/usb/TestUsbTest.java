@@ -15,6 +15,11 @@
  */
 package com.android.cts.usb;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
+
 import android.cts.statsdatom.lib.AtomTestUtils;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeInstant;
@@ -22,17 +27,14 @@ import android.platform.test.annotations.AppModeInstant;
 import com.android.compatibility.common.tradefed.build.CompatibilityBuildHelper;
 import com.android.ddmlib.testrunner.RemoteAndroidTestRunner;
 import com.android.ddmlib.testrunner.TestResult.TestStatus;
-import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.result.CollectingTestListener;
 import com.android.tradefed.result.TestResult;
 import com.android.tradefed.result.TestRunResult;
-import com.android.tradefed.testtype.DeviceTestCase;
-import com.android.tradefed.testtype.IAbi;
-import com.android.tradefed.testtype.IAbiReceiver;
-import com.android.tradefed.testtype.IBuildReceiver;
+import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
+import com.android.tradefed.testtype.junit4.BaseHostJUnit4Test;
 import com.android.tradefed.util.AbiUtils;
 import com.android.tradefed.util.CommandResult;
 import com.android.tradefed.util.CommandStatus;
@@ -41,7 +43,10 @@ import com.android.tradefed.util.RunInterruptedException;
 import com.android.tradefed.util.RunUtil;
 import com.android.tradefed.util.StreamUtil;
 
-import junit.framework.AssertionFailedError;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -51,10 +56,9 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Functional tests for usb connection
- */
-public class TestUsbTest extends DeviceTestCase implements IAbiReceiver, IBuildReceiver {
+/** Functional tests for usb connection */
+@RunWith(DeviceJUnit4ClassRunner.class)
+public class TestUsbTest extends BaseHostJUnit4Test {
 
     private static final String CTS_RUNNER = "androidx.test.runner.AndroidJUnitRunner";
     private static final String PACKAGE_NAME = "com.android.cts.usb.serialtest";
@@ -67,23 +71,10 @@ public class TestUsbTest extends DeviceTestCase implements IAbiReceiver, IBuildR
     private static final String MIDI_DEVICE_NAME = "Android USB Peripheral Port";
 
     private ITestDevice mDevice;
-    private IAbi mAbi;
-    private IBuildInfo mBuild;
     private boolean mReconnected = false;
 
-    @Override
-    public void setAbi(IAbi abi) {
-        mAbi = abi;
-    }
-
-    @Override
-    public void setBuild(IBuildInfo buildInfo) {
-        mBuild = buildInfo;
-    }
-
-    @Override
-    protected void setUp() throws Exception {
-        super.setUp();
+    @Before
+    public void setUp() throws Exception {
         mDevice = getDevice();
         mDevice.uninstallPackage(PACKAGE_NAME);
         mDevice.executeShellCommand("svc usb setFunctions none");
@@ -92,30 +83,35 @@ public class TestUsbTest extends DeviceTestCase implements IAbiReceiver, IBuildR
 
     private void installApp(boolean installAsInstantApp)
             throws FileNotFoundException, DeviceNotAvailableException {
-        CompatibilityBuildHelper buildHelper = new CompatibilityBuildHelper(mBuild);
+        CompatibilityBuildHelper buildHelper = new CompatibilityBuildHelper(getBuild());
         File app = buildHelper.getTestFile(APK_NAME);
         String[] options;
 
         if (installAsInstantApp) {
-            options = new String[]{AbiUtils.createAbiFlag(mAbi.getName()), "--instant"};
+            options = new String[] {AbiUtils.createAbiFlag(getAbi().getName()), "--instant"};
         } else {
-            options = new String[]{AbiUtils.createAbiFlag(mAbi.getName())};
+            options = new String[] {AbiUtils.createAbiFlag(getAbi().getName())};
         }
         mDevice.installPackage(app, false, true, options);
     }
 
-    @Override
-    protected void tearDown() throws Exception {
-        super.tearDown();
+    @After
+    public void tearDown() throws Exception {
         mDevice.uninstallPackage(PACKAGE_NAME);
         mDevice.executeShellCommand("svc usb setFunctions none");
         mDevice.waitForDeviceAvailable(CONN_TIMEOUT_MS);
     }
 
+    private void assumeNotEmulatorOrAdbTcp() throws DeviceNotAvailableException {
+        String adbSerial = mDevice.getSerialNumber().toLowerCase(Locale.ENGLISH).trim();
+        assumeTrue("Skip emulators", !adbSerial.startsWith("emulator-"));
+        assumeTrue("Skip adb over WiFi", !mDevice.isAdbTcp());
+    }
+
     private void runTestOnDevice(String testMethod) throws DeviceNotAvailableException {
         CollectingTestListener listener = new CollectingTestListener();
-        RemoteAndroidTestRunner testRunner = new RemoteAndroidTestRunner(PACKAGE_NAME, CTS_RUNNER,
-                mDevice.getIDevice());
+        RemoteAndroidTestRunner testRunner =
+                new RemoteAndroidTestRunner(PACKAGE_NAME, CTS_RUNNER, mDevice.getIDevice());
         testRunner.setMethodName(TEST_CLASS_NAME, testMethod);
         mDevice.runInstrumentationTests(testRunner, listener);
 
@@ -136,9 +132,10 @@ public class TestUsbTest extends DeviceTestCase implements IAbiReceiver, IBuildR
     }
 
     /**
-     * Check if adb serial number, USB serial number, ro.serialno, and android.os.Build.SERIAL
-     * all matches and meets the format requirement [a-zA-Z0-9\\._\\-,]+
+     * Check if adb serial number, USB serial number, ro.serialno, and android.os.Build.SERIAL all
+     * matches and meets the format requirement [a-zA-Z0-9\\._\\-,]+
      */
+    @Test
     @AppModeInstant(reason = "only instant apps fail when reading serial")
     public void testInstantAppsCannotReadSerial() throws Exception {
         installApp(true);
@@ -158,7 +155,7 @@ public class TestUsbTest extends DeviceTestCase implements IAbiReceiver, IBuildR
                                         try {
                                             runTestOnDevice("verifySerialCannotBeRead");
                                             return true;
-                                        } catch (AssertionFailedError e) {
+                                        } catch (AssertionError e) {
                                             mRetryCount++;
                                             CLog.w(
                                                     "testInstantAppsCannotReadSerial failed with:\n"
@@ -174,24 +171,20 @@ public class TestUsbTest extends DeviceTestCase implements IAbiReceiver, IBuildR
     }
 
     /**
-     * Check if adb serial number, USB serial number, ro.serialno, and android.os.Build.SERIAL
-     * all matches and meets the format requirement [a-zA-Z0-9\\._\\-,]+
+     * Check if adb serial number, USB serial number, ro.serialno, and android.os.Build.SERIAL all
+     * matches and meets the format requirement [a-zA-Z0-9\\._\\-,]+
      */
+    @Test
     @AppModeFull(reason = "serial can not be read by instant apps")
     public void testUsbSerialReadOnDeviceMatches() throws Exception {
         installApp(false);
 
-        String adbSerial = mDevice.getSerialNumber().toLowerCase().trim();
-        if (adbSerial.startsWith("emulator-")) {
-            return;
-        }
-        if (mDevice.isAdbTcp()) { // adb over WiFi, no point checking it
-            return;
-        }
+        assumeNotEmulatorOrAdbTcp();
+        String adbSerial = mDevice.getSerialNumber().toLowerCase(Locale.ENGLISH).trim();
 
         String roSerial = mDevice.executeShellCommand("getprop ro.serialno").toLowerCase().
                 trim();
-        assertEquals("adb serial != ro.serialno" , adbSerial, roSerial);
+        assertEquals("adb serial != ro.serialno", adbSerial, roSerial);
 
         CommandResult result = RunUtil.getDefault().runTimedCmdRetry(
                 /* timeout= */ 30000,
@@ -235,12 +228,10 @@ public class TestUsbTest extends DeviceTestCase implements IAbiReceiver, IBuildR
         assertEquals("usb serial != Build.SERIAL" , usbSerial, buildSerial);
     }
 
+    @Test
     @AppModeFull
     public void testUsbStateIntent() throws Exception {
-        String adbSerial = mDevice.getSerialNumber().toLowerCase(Locale.ENGLISH).trim();
-        if (adbSerial.startsWith("emulator-") || mDevice.isAdbTcp()) {
-            return; // Skip emulators and adb over WiFi
-        }
+        assumeNotEmulatorOrAdbTcp();
 
         // Start DummyActivity to launch the APP so that CtsUsbStateBroadcastReceiver can
         // start capturing usb state intent
@@ -291,11 +282,9 @@ public class TestUsbTest extends DeviceTestCase implements IAbiReceiver, IBuildR
         assertEquals("Last state != CONFIGURED", "CONFIGURED", stateList.get(stateList.size() - 1));
     }
 
+    @Test
     public void testUsbMidiGadget() throws Exception {
-        String adbSerial = mDevice.getSerialNumber().toLowerCase(Locale.ENGLISH).trim();
-        if (adbSerial.startsWith("emulator-") || mDevice.isAdbTcp()) {
-            return; // Skip emulators and adb over WiFi
-        }
+        assumeNotEmulatorOrAdbTcp();
 
         if (!mDevice.executeShellCommand("pm list features").contains(FEATURE_MIDI)) {
             return; // Skip if midi isn't supported on the device

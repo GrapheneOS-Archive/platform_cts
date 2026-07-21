@@ -20,6 +20,8 @@ import static android.content.pm.cts.util.PackageTestUtils.APP_LOCK_SUPPORTED_AP
 import static android.content.pm.cts.util.PackageTestUtils.APP_LOCK_SUPPORTED_PACKAGE_NAME;
 import static android.content.pm.cts.util.PackageTestUtils.installPackageScopedForUser;
 import static android.content.pm.cts.util.PackageTestUtils.setHomeRoleHolderScoped;
+import static android.security.Flags.FLAG_APP_LOCK_APIS;
+import static android.security.Flags.FLAG_APP_LOCK_CORE;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.workProfile;
 
@@ -63,12 +65,13 @@ public class AppLockApplicationInfoTest {
 
     @Test
     @EnsureHasWorkProfile
-    @RequiresFlagsEnabled(android.security.Flags.FLAG_APP_LOCK_APIS)
+    @RequiresFlagsEnabled({FLAG_APP_LOCK_APIS, FLAG_APP_LOCK_CORE})
     @RequiresAppLockSupported
-    @ApiTest(apis = {
-            "android.content.pm.PackageManager#getApplicationInfoAsUser",
-            "android.content.pm.PackageManager#GET_APP_LOCK_INFO",
-    })
+    @ApiTest(
+            apis = {
+                "android.content.pm.PackageManager#getApplicationInfoAsUser",
+                "android.content.pm.PackageManager#GET_APP_LOCK_INFO",
+            })
     public void testGetApplicationInfo_managedProfile_returnsIsAppLockSupportedFalse()
             throws Exception {
         final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();

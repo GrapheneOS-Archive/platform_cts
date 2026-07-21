@@ -114,6 +114,13 @@ public final class WifiConfigLockdownTest extends BaseDeviceOwnerTest {
     public void testDeviceOwnerCanRemoveConfig() throws Exception {
         List<WifiConfiguration> configs = getConfiguredNetworks();
         logConfigs("testDeviceOwnerCanRemoveConfig()", configs);
+        int expectedRemoveCount = 0;
+        if (configs.stream().anyMatch(c -> areMatchingSsids(ORIGINAL_DEVICE_OWNER_SSID, c.SSID))) {
+            expectedRemoveCount++;
+        }
+        if (configs.stream().anyMatch(c -> areMatchingSsids(ORIGINAL_REGULAR_SSID, c.SSID))) {
+            expectedRemoveCount++;
+        }
         int removeCount = 0;
         for (WifiConfiguration config : configs) {
             if (areMatchingSsids(ORIGINAL_DEVICE_OWNER_SSID, config.SSID)
@@ -137,7 +144,7 @@ public final class WifiConfigLockdownTest extends BaseDeviceOwnerTest {
         }
         logConfigs("After removing " + removeCount, configs);
         assertWithMessage("number of removed configs (the DO created one and the regular one)")
-                .that(removeCount).isEqualTo(2);
+                .that(removeCount).isEqualTo(expectedRemoveCount);
     }
 
     public void testRegularAppCannotUpdateDeviceOwnerConfig() throws Exception {

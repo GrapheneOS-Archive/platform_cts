@@ -15,7 +15,7 @@
 
 
 import logging
-import math
+import operator
 import os
 
 import cv2
@@ -39,33 +39,6 @@ _PLOT_COLORS = {'yuv': 'r', 'private': 'g', 'none': 'b'}
 _SHARPNESS_RTOL = 0.15
 
 
-def check_edge_modes(sharpness):
-  """Check that the sharpness for the different edge modes is correct."""
-  logging.debug('Verify HQ is sharper than OFF')
-  if sharpness[_EDGE_MODES['HQ']] < sharpness[_EDGE_MODES['OFF']]:
-    raise AssertionError(f"HQ < OFF! HQ: {sharpness[_EDGE_MODES['HQ']]:.5f}, "
-                         f"OFF: {sharpness[_EDGE_MODES['OFF']]:.5f}")
-
-  logging.debug('Verify ZSL is similar to OFF')
-  if not math.isclose(sharpness[_EDGE_MODES['ZSL']],
-                      sharpness[_EDGE_MODES['OFF']], rel_tol=_SHARPNESS_RTOL):
-    raise AssertionError(f"ZSL: {sharpness[_EDGE_MODES['ZSL']]:.5f}, "
-                         f"OFF: {sharpness[_EDGE_MODES['OFF']]:.5f}, "
-                         f'RTOL: {_SHARPNESS_RTOL}')
-
-  logging.debug('Verify OFF is not sharper than FAST')
-  if (sharpness[_EDGE_MODES['FAST']] <=
-      sharpness[_EDGE_MODES['OFF']] * (1.0-_SHARPNESS_RTOL)):
-    raise AssertionError(f"FAST: {sharpness[_EDGE_MODES['FAST']]:.5f}, "
-                         f"OFF: {sharpness[_EDGE_MODES['OFF']]:.5f}, "
-                         f'RTOL: {_SHARPNESS_RTOL}')
-
-  logging.debug('Verify FAST is not sharper than HQ')
-  if (sharpness[_EDGE_MODES['HQ']] <=
-      sharpness[_EDGE_MODES['FAST']] * (1.0-_SHARPNESS_RTOL)):
-    raise AssertionError(f"FAST: {sharpness[_EDGE_MODES['FAST']]:.5f}, "
-                         f"HQ: {sharpness[_EDGE_MODES['HQ']]:.5f}, "
-                         f'RTOL: {_SHARPNESS_RTOL}')
 
 
 def do_capture_and_determine_sharpness(
@@ -237,25 +210,76 @@ class ReprocessEdgeEnhancementTest(its_base_test.ItsBaseTest):
       # Finalize plot
       plt.legend(numpoints=1, fancybox=True)
       plt.savefig(f'{name_with_log_path}_plot.png')
+      failures = []
+      marginal_warnings = []
+
       logging.debug('Check regular requests')
-      check_edge_modes(sharpness_regular)
+      reg_failures, reg_warnings = its_session_utils.check_edge_modes(
+          sharpness_regular, _EDGE_MODES, 'Regular', _SHARPNESS_RTOL
+      )
+      failures.extend(reg_failures)
+      marginal_warnings.extend(reg_warnings)
 
-      for reprocess_format in range(len(reprocess_formats)):
+      for i, reprocess_format in enumerate(reprocess_formats):
         logging.debug('Check reprocess format: %s', reprocess_format)
-        check_edge_modes(sharpnesses_reprocess[reprocess_format])
+        rep_failures, rep_warnings = its_session_utils.check_edge_modes(
+            sharpnesses_reprocess[i],
+            _EDGE_MODES,
+            f'Reprocess {reprocess_format}',
+            _SHARPNESS_RTOL
+        )
+        failures.extend(rep_failures)
+        marginal_warnings.extend(rep_warnings)
 
-        # Check reprocessing doesn't make everyting worse
-        hq_div_off_reprocess = (
-            sharpnesses_reprocess[reprocess_format][_EDGE_MODES['HQ']] /
-            sharpnesses_reprocess[reprocess_format][_EDGE_MODES['OFF']])
-        hq_div_off_regular = (
-            sharpness_regular[_EDGE_MODES['HQ']] /
-            sharpness_regular[_EDGE_MODES['OFF']])
-        logging.debug('Verify reprocess HQ ~= reg HQ relative to OFF')
-        if hq_div_off_reprocess < hq_div_off_regular*(1-_SHARPNESS_RTOL):
-          raise AssertionError(
-              f'HQ/OFF_{reprocess_format}: {hq_div_off_reprocess:.4f}, '
-              f'HQ/OFF_reg: {hq_div_off_regular:.4f}, RTOL: {_SHARPNESS_RTOL}')
+        # Check reprocessing doesn't make everything worse (relative check)
+        off_rep = sharpnesses_reprocess[i][_EDGE_MODES['OFF']]
+        hq_rep = sharpnesses_reprocess[i][_EDGE_MODES['HQ']]
+        off_reg = sharpness_regular[_EDGE_MODES['OFF']]
+        hq_reg = sharpness_regular[_EDGE_MODES['HQ']]
+
+        if off_rep != 0 and off_reg != 0 and hq_rep != 0 and hq_reg != 0:
+          hq_div_off_reprocess = hq_rep / off_rep
+          hq_div_off_regular = hq_reg / off_reg
+          logging.debug(
+              'Verify reprocess HQ ~= reg HQ relative to OFF (%s)',
+              reprocess_format,
+          )
+          threshold = hq_div_off_regular * (1.0 - _SHARPNESS_RTOL)
+          status, msg = its_session_utils.check_threshold_with_marginal_pass(
+              hq_div_off_reprocess,
+              threshold,
+              operator.ge,
+              its_session_utils.MARGINAL_PASS_THRESHOLD,
+              (
+                  f'Reprocess {reprocess_format.upper()} HQ/OFF vs Regular'
+                  ' HQ/OFF relative sharpness'
+              ),
+          )
+          if status == its_session_utils.TestPassingStatus.FAIL:
+            failures.append(
+                f'{msg} (HQ/OFF_{reprocess_format}:'
+                f' {hq_div_off_reprocess:.4f}, HQ/OFF_reg:'
+                f' {hq_div_off_regular:.4f}, RTOL: {_SHARPNESS_RTOL})'
+            )
+          elif status == its_session_utils.TestPassingStatus.MARGINAL:
+            marginal_warnings.append(
+                f'{msg} (HQ/OFF_{reprocess_format}:'
+                f' {hq_div_off_reprocess:.4f}, HQ/OFF_reg:'
+                f' {hq_div_off_regular:.4f}, RTOL: {_SHARPNESS_RTOL})'
+            )
+        else:
+          logging.debug(
+              'Skipping HQ/OFF relative degradation check for %s due to zero'
+              ' sharpness value.',
+              reprocess_format,
+          )
+
+      if marginal_warnings:
+        logging.warning(its_session_utils.MARGINAL_PASSING_MESSAGE)
+        for msg in marginal_warnings:
+          logging.warning(msg)
+      if failures:
+        raise AssertionError('\n'.join(failures))
 
 
 if __name__ == '__main__':

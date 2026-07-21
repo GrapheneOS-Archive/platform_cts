@@ -22,6 +22,7 @@ use cts_chunker::chunk_util::{self, IndexEntry};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
+use std::time::Instant;
 
 #[derive(Parser, Debug)]
 struct Args {
@@ -38,6 +39,7 @@ fn main() -> Result<()> {
     let restored_dir = args.output_dir_path;
 
     // 1. Parse index JSON file directly from the chunked directory
+    println!("Loading the index file _chunks_index.json from {:?}", chunked_dir_path);
     let index_path = chunked_dir_path.join(chunk_util::CHUNKS_INDEX_FILENAME);
     let index_file = fs::File::open(&index_path)
         .with_context(|| format!("Unable to locate required index catalog at: {:?}", index_path))?;
@@ -46,6 +48,8 @@ fn main() -> Result<()> {
         serde_json::from_reader(reader).with_context(|| "Index catalog parsing failed")?;
 
     // 2. Restore filesystem items
+    println!("Restoring modules to {:?}", restored_dir);
+    let restore_start_time = Instant::now();
     fs::create_dir_all(&restored_dir).with_context(|| {
         format!("Failed creating restored destination folder: {:?}", restored_dir)
     })?;
@@ -96,10 +100,17 @@ fn main() -> Result<()> {
             format!("Symlink mapping failed from {:?} to {:?}", link_target, target_path)
         })?;
     }
+    println!("Restoring modules took {:.2}s", restore_start_time.elapsed().as_secs_f64());
 
     // 3. Clean up the chunked directory after successful restoration
+    println!("Cleaning up the chunked directory: {:?}", chunked_dir_path);
+    let clean_up_start_time = Instant::now();
     fs::remove_dir_all(&chunked_dir_path)
         .with_context(|| format!("Failed to clean up chunked directory: {:?}", chunked_dir_path))?;
+    println!(
+        "Cleaning up the chunked directory took {:.2}s",
+        clean_up_start_time.elapsed().as_secs_f64()
+    );
 
     Ok(())
 }

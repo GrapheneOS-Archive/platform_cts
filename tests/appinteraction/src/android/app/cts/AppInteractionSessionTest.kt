@@ -16,10 +16,12 @@
 
 package android.app.cts
 
+import android.app.AppInteractionException
 import android.app.AppInteractionManager
 import android.app.AppInteractionSession
 import android.content.Context
 import android.os.Bundle
+import android.os.OutcomeReceiver
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
 import androidx.core.os.asOutcomeReceiver
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,6 +32,7 @@ import com.android.compatibility.common.util.SystemUtil
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
@@ -314,6 +317,54 @@ class AppInteractionSessionTest {
         }
     }
 
+    @Test
+    @ApiTest(apis = ["android.app.AppInteractionSession#update"])
+    fun updateSession_success() = doBlocking {
+        manager
+            .createSession(
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback({ it.run() }, {})
+                    .setTargetPackages(listOf("com.example.app"))
+                    .build()
+            )
+            .use { session ->
+                val updateParams =
+                    AppInteractionSession.UpdateParams.Builder()
+                        .setOnStartIntentSenderCallback({ it.run() }, {})
+                        .setAdditionalTargetPackages(listOf("com.example.app2"))
+                        .build()
+
+                val result = session.update(updateParams)
+
+                assertThat(result.isSuccess).isTrue()
+            }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.AppInteractionSession#update"])
+    fun updateSession_alreadyClosed_throwsException() = doBlocking {
+        manager
+            .createSession(
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback({ it.run() }, {})
+                    .setTargetPackages(listOf("com.example.app"))
+                    .build()
+            )
+            .use { session ->
+                session.close()
+                val updateParams =
+                    AppInteractionSession.UpdateParams.Builder()
+                        .setOnStartIntentSenderCallback({ it.run() }, {})
+                        .setAdditionalTargetPackages(listOf("com.example.app2"))
+                        .build()
+
+                val result = session.update(updateParams)
+
+                assertThat(result.exceptionOrNull())
+                    .isInstanceOf(AppInteractionException::class.java)
+            }
+    }
+
     private suspend fun AppInteractionManager.createSession(
         params: AppInteractionSession.CreateParams
     ): AppInteractionSession {
@@ -322,9 +373,29 @@ class AppInteractionSessionTest {
         }
     }
 
+    private suspend fun AppInteractionSession.update(
+        params: AppInteractionSession.UpdateParams
+    ): Result<Unit> {
+        return suspendCancellableCoroutine { continuation ->
+            update(
+                params,
+                context.mainExecutor,
+                object : OutcomeReceiver<Void?, AppInteractionException> {
+                    override fun onResult(result: Void?) {
+                        continuation.resume(Result.success(Unit))
+                    }
+
+                    override fun onError(exception: AppInteractionException) {
+                        continuation.resume(Result.failure(exception))
+                    }
+                },
+            )
+        }
+    }
+
     private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
 
-    private companion object {
+    companion object {
         const val SHORT_TIMEOUT_SECOND = 2L
         const val LONG_TIMEOUT_SECOND = 5L
     }
