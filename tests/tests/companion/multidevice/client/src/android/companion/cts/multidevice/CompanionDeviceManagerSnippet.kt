@@ -120,7 +120,7 @@ class CompanionDeviceManagerSnippet : Snippet {
         CompanionActivity.launchAndWait(context)
         CompanionActivity.startIntentSender(pendingIntent)
         confirmationUi.waitUntilSystemDataTransferConfirmationVisible()
-        confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
+        confirmationUi.clickPositiveButton()
         confirmationUi.waitUntilGone()
 
         CompanionActivity.waitForActivityResult()
@@ -233,6 +233,16 @@ class CompanionDeviceManagerSnippet : Snippet {
         return HandoffActivity.launchHandoffActivity(context, handoffData)
     }
 
+    @Rpc(description = "Launch a handoff activity with fallback URI and web fallback flag.")
+    fun launchHandoffActivityWithFallback(handoffData: Int, fallbackUri: String, isWebFallbackOnly: Boolean): Int {
+        return HandoffActivity.launchHandoffActivity(context, handoffData, fallbackUri, isWebFallbackOnly)
+    }
+
+    @Rpc(description = "Launch a handoff activity with specified handoff enabled state.")
+    fun launchHandoffActivityWithHandoffEnabled(handoffData: Int, isHandoffEnabled: Boolean): Int {
+        return HandoffActivity.launchHandoffActivity(context, handoffData, isHandoffEnabled = isHandoffEnabled)
+    }
+
     /**
      * Wait for the handoff activity to appear, and return the data it reports.
      */
@@ -241,11 +251,43 @@ class CompanionDeviceManagerSnippet : Snippet {
         return HandoffActivity.waitForHandoff()
     }
 
+    @Rpc(description = "Finish the handoff activity.")
+    fun finishHandoffActivity() {
+        HandoffActivity.finishCurrentInstance()
+    }
+
+
     @Rpc(description = "Enable handoff for an association.")
     fun enableHandoffForAssociation(associationId: Int) {
         companionDeviceManager.enableSystemDataSyncForTypes(
             associationId,
             CompanionDeviceManager.FLAG_TASK_CONTINUITY)
+    }
+
+    @Rpc(description = "Disable handoff for an association.")
+    fun disableHandoffForAssociation(associationId: Int) {
+        companionDeviceManager.disableSystemDataSyncForTypes(
+            associationId,
+            CompanionDeviceManager.FLAG_TASK_CONTINUITY)
+    }
+
+    @Rpc(description = "Set whether handoff is enabled for the device.")
+    fun setHandoffForDeviceEnabled(enabled: Boolean) {
+        taskContinuityManager.setHandoffForDeviceEnabled(enabled)
+    }
+
+    @Rpc(description = "Test feature state listener by registering, toggling enabled state, verifying callback, and unregistering.")
+    fun testHandoffFeatureStateListener(enabled: Boolean): Boolean? {
+        val callback = CallbackUtils.HandoffFeatureStateCallback(enabled)
+        taskContinuityManager.registerHandoffFeatureStateListener(executor, callback)
+        try {
+            taskContinuityManager.setHandoffForDeviceEnabled(enabled)
+            return callback.waitForCompletion()?.second
+        } finally {
+            try {
+                taskContinuityManager.unregisterHandoffFeatureStateListener(callback)
+            } catch (ignored: Exception) {}
+        }
     }
 
     @Rpc(description = "Request task handoff and return the status of the request.")
@@ -259,10 +301,29 @@ class CompanionDeviceManagerSnippet : Snippet {
     fun wasRemoteTaskReceived(taskId: Int): Boolean {
         val remoteTaskCallback = CallbackUtils.RemoteTaskCallback()
         taskContinuityManager.registerRemoteTaskListener(executor, remoteTaskCallback)
-        val latestRemoteTasks
-            = remoteTaskCallback.waitForCompletion() ?: error("Remote task listener timed out.")
+        try {
+            val latestRemoteTasks =
+                remoteTaskCallback.waitForCompletion() ?: error("Remote task listener timed out.")
+            return latestRemoteTasks.any { it.taskId == taskId }
+        } finally {
+            try {
+                taskContinuityManager.unregisterRemoteTaskListener(remoteTaskCallback)
+            } catch (ignored: Exception) {}
+        }
+    }
 
-        return latestRemoteTasks.any { it.taskId == taskId }
+    @Rpc(description = "Get current remote task IDs by temporarily registering a remote task listener.")
+    fun getRemoteTaskIds(): List<Int> {
+        val remoteTaskCallback = CallbackUtils.RemoteTaskCallback()
+        taskContinuityManager.registerRemoteTaskListener(executor, remoteTaskCallback)
+        try {
+            val latestRemoteTasks = remoteTaskCallback.waitForCompletion()
+            return latestRemoteTasks?.map { it.taskId } ?: emptyList()
+        } finally {
+            try {
+                taskContinuityManager.unregisterRemoteTaskListener(remoteTaskCallback)
+            } catch (ignored: Exception) {}
+        }
     }
 
     companion object {
