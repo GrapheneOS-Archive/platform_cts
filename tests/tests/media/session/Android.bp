@@ -26,10 +26,12 @@ java_defaults {
         "androidx.test.ext.truth",
         "ctstestrunner-axt",
         "cts-media-common",
+        "com.android.media.flags.mediasession-aconfig-java",
         "flag-junit",
         "truth",
         "bedstead-enterprise",
     ],
+    enable_static_aconfig_pb: true,
     aaptflags: [
         "--auto-add-overlay",
     ],
