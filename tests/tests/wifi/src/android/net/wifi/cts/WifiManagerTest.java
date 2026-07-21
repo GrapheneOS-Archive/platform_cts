@@ -2485,7 +2485,6 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
         }
     }
 
-    @AsbSecurityTest(cveBugId = 515051745)
     @Test
     public void testStartLocalOnlyHotspotWithBssidFailsWithoutPermission() throws Exception {
         if (!sWifiManager.isPortableHotspotSupported()) {
