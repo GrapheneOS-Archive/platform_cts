@@ -21,20 +21,11 @@ import android.app.AppInteractionException
 import android.app.AppInteractionManager
 import android.app.AppInteractionManager.ACCESS_FLAG_MASK_ALL
 import android.app.AppInteractionManager.ACCESS_FLAG_MASK_USER
-import android.app.AppInteractionManager.ACCESS_FLAG_OTHER_DENIED
-import android.app.AppInteractionManager.ACCESS_FLAG_OTHER_GRANTED
 import android.app.AppInteractionManager.ACCESS_FLAG_PREGRANTED
-import android.app.AppInteractionManager.ACCESS_FLAG_UPGRADE_GRANTED
-import android.app.AppInteractionManager.ACCESS_FLAG_USER_DENIED
 import android.app.AppInteractionManager.ACCESS_FLAG_USER_GRANTED
-import android.app.AppInteractionManager.ACCESS_REQUEST_STATE_DENIED
-import android.app.AppInteractionManager.ACCESS_REQUEST_STATE_GRANTED
-import android.app.AppInteractionManager.ACCESS_REQUEST_STATE_UNREQUESTABLE
-import android.app.AppInteractionManager.ACTION_REQUEST_APP_INTERACTION_ACCESS
 import android.app.AppInteractionSession
 import android.app.OnAppInteractionAccessChangedListener
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.OutcomeReceiver
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
@@ -72,7 +63,6 @@ import org.junit.Assume.assumeNotNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,177 +87,7 @@ class AppInteractionManagerTest {
         setAppInteractionFlags(0, context.packageName)
     }
 
-    @ApiTest(apis = ["android.app.AppInteractionManager#createRequestAppInteractionAccessIntent"])
-    @Test
-    fun testCreateRequestAppInteractionAccessIntent() {
-        val testPkgName = "com.android.test"
-        val intent = appInteractionManager.createRequestAccessIntent(testPkgName)
-        assertWithMessage("Expected intent action to be ${ACTION_REQUEST_APP_INTERACTION_ACCESS}")
-            .that(intent.action)
-            .isEqualTo(ACTION_REQUEST_APP_INTERACTION_ACCESS)
-        assertWithMessage("Expected targetPackage to be included in intent")
-            .that(intent.getStringExtra(Intent.EXTRA_PACKAGE_NAME))
-            .isEqualTo(testPkgName)
-        assertWithMessage("Expected intent to be directed to PermissionController")
-            .that(intent.getPackage())
-            .isEqualTo(context.packageManager.permissionControllerPackageName)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_deniedByDefault() {
-        assertWithMessage("Expected access to be false in a freshly installed app")
-            .that(getAccessRequestState(AGENT_PKG_NAME, TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_DENIED)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_userDenied() {
-        setAppInteractionFlags(ACCESS_FLAG_USER_DENIED)
-        assertWithMessage("Expected access to be denied for user denied flag")
-            .that(getAccessRequestState(AGENT_PKG_NAME, TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_DENIED)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_otherDenied() {
-        setAppInteractionFlags(ACCESS_FLAG_OTHER_DENIED)
-        assertWithMessage("Expected access to be denied for other denied flag")
-            .that(getAccessRequestState(AGENT_PKG_NAME, TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_DENIED)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_otherOverrideUser() {
-        setAppInteractionFlags(ACCESS_FLAG_OTHER_DENIED or ACCESS_FLAG_USER_GRANTED)
-        assertWithMessage(
-                "Expected access to be denied for other denied flag, even if user granted set"
-            )
-            .that(getAccessRequestState(AGENT_PKG_NAME, TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_DENIED)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_pregranted() {
-        setAppInteractionFlags(ACCESS_FLAG_PREGRANTED)
-        assertWithMessage("Expected access to be granted for pregranted flag")
-            .that(getAccessRequestState(AGENT_PKG_NAME, TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_GRANTED)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_userOverridePregrant() {
-        setAppInteractionFlags(ACCESS_FLAG_PREGRANTED or ACCESS_FLAG_USER_DENIED)
-        assertWithMessage("Expected access to be denied for user denied flag, even if pregranted")
-            .that(getAccessRequestState(AGENT_PKG_NAME, TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_DENIED)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_userGranted() {
-        setAppInteractionFlags(ACCESS_FLAG_USER_GRANTED)
-        assertWithMessage("Expected access to be granted for user granted flag")
-            .that(getAccessRequestState(AGENT_PKG_NAME, TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_GRANTED)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_otherGranted() {
-        setAppInteractionFlags(ACCESS_FLAG_OTHER_GRANTED)
-        assertWithMessage("Expected access to be granted for other granted flag")
-            .that(getAccessRequestState(AGENT_PKG_NAME, TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_GRANTED)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_upgradeGranted() {
-        setAppInteractionFlags(ACCESS_FLAG_UPGRADE_GRANTED)
-        assertWithMessage("Expected access to be granted for upgrade granted flag")
-            .that(getAccessRequestState(AGENT_PKG_NAME, TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_GRANTED)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_targetNotInstalled_unrequestable() {
-        assertWithMessage("Cannot request access for an invalid agent")
-            .that(getAccessRequestState(AGENT_PKG_NAME, INVALID_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_UNREQUESTABLE)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_agentNotInstalled_unrequestable() {
-        assertWithMessage("Cannot request access for an invalid agent")
-            .that(getAccessRequestState(INVALID_PKG_NAME, TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_UNREQUESTABLE)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_agentLacksPermission_unrequestable() {
-        assertWithMessage(
-                "Expected access to be unrequestable for an app without EXECUTE_APP_FUNCTIONS"
-            )
-            .that(getAccessRequestState(TARGET_PKG_NAME, context.packageName))
-            .isEqualTo(ACCESS_REQUEST_STATE_UNREQUESTABLE)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_targetHasNoService_unrequestable() {
-        assertWithMessage(
-                "Expected access to be unrequestable for a target with no AppFunctionService"
-            )
-            .that(getAccessRequestState(context.packageName, AGENT_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_UNREQUESTABLE)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getAccessRequestState_requiresPermissionIfAgentIsntSelf() {
-        assertFailsWith<SecurityException>(
-            "Expected getAccessFlags to throw a security exception without permission"
-        ) {
-            appInteractionManager.getAccessRequestState(AGENT_PKG_NAME, TARGET_PKG_NAME)
-        }
-    }
-
-    // TODO(tonymak): Re-enable this test. The check is now based on
-    // requestedPermissions and so its grant state can't be flipped at runtime.
-    @Ignore
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
-    @Test
-    fun getSelfAccessRequestState_usesContextOpPackageName() {
-        setAppInteractionFlags(ACCESS_FLAG_OTHER_GRANTED, context.packageName)
-        val otherPkgAppInteractionManager = callWithShellPermissionIdentity {
-            context
-                .createPackageContext(AGENT_PKG_NAME, 0)
-                .getSystemService(AppInteractionManager::class.java)!!
-        }
-        assertWithMessage(
-                "Context should pull package name from the opPackageName for " +
-                    "getAppInteractionAppRequestState"
-            )
-            .that(otherPkgAppInteractionManager.getAccessRequestState(TARGET_PKG_NAME))
-            .isEqualTo(ACCESS_REQUEST_STATE_GRANTED)
-    }
-
-    private fun getAccessRequestState(agentPackageName: String, targetPackageName: String): Int {
-        return callWithShellPermissionIdentity {
-            appInteractionManager.getAccessRequestState(agentPackageName, targetPackageName)
-        }
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessRequestState"])
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessFlags"])
     @Test
     fun getAccessFlags_requiresPermission() {
         assertFailsWith<SecurityException>(
@@ -412,8 +232,10 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getAgentPackageNames"])
     @Test
-    fun getAgentPackageNames_agentMustRequestPermission() {
-        val agents = callWithShellPermissionIdentity { appInteractionManager.agentPackageNames }
+    fun getAgentPackageNames_interactorMustRequestPermission() {
+        val agents = callWithShellPermissionIdentity {
+            appInteractionManager.interactorPackageNames
+        }
         assertWithMessage("Expected $AGENT_PKG_NAME to be in agents list")
             .that(agents)
             .contains(AGENT_PKG_NAME)
@@ -424,19 +246,19 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getAgentPackageNames"])
     @Test
-    fun getAgentPackageNames_requiresPermission() {
+    fun getInteractorPackageNames_requiresPermission() {
         assertFailsWith<SecurityException>(
             "Expected getAgentPackageNames to throw a security exception without permission"
         ) {
-            appInteractionManager.agentPackageNames
+            appInteractionManager.interactorPackageNames
         }
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getAgentAccessFlags"])
     @Test
-    fun getAgentAccessFlags_targetMustHaveAppFunctionService() {
+    fun getInteractorAccessFlags_targetMustHaveAppFunctionService() {
         val agentAccessFlags = callWithShellPermissionIdentity {
-            appInteractionManager.getAgentAccessFlags(AGENT_PKG_NAME)
+            appInteractionManager.getInteractorAccessFlags(AGENT_PKG_NAME)
         }
         assertWithMessage("Expected $AGENT_PKG_NAME to not be in target flags map")
             .that(agentAccessFlags.containsKey(AGENT_PKG_NAME))
@@ -448,11 +270,11 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getAgentAccessFlags"])
     @Test
-    fun getAgentAccessFlags_requiresPermission() {
+    fun getInteractorAccessFlags_requiresPermission() {
         assertFailsWith<SecurityException>(
             "Expected getAgentAccessFlags to throw a security exception without permission"
         ) {
-            appInteractionManager.getAgentAccessFlags(AGENT_PKG_NAME)
+            appInteractionManager.getInteractorAccessFlags(AGENT_PKG_NAME)
         }
     }
 
