@@ -1125,8 +1125,7 @@ public class BleServerService extends Service {
                     // MTU test flow
                     String mtuPrefix = "REQUEST_MTU";
                     if (valueStr.startsWith(mtuPrefix)
-                            || mExpectWritesDuringMtuChangeCount > 0
-                            || mMtuTestReceivedData.length() > 10) {
+                            || (offset > 0 && mMtuTestReceivedData.length() > 0)) {
                         if (preparedWrite) {
                             mMtuTestReceivedData += new String(value);
                         } else {
