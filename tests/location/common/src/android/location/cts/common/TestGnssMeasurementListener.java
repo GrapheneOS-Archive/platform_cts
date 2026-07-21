@@ -41,8 +41,10 @@ public class TestGnssMeasurementListener extends GnssMeasurementsEvent.Callback 
     public static final int MEAS_TIMEOUT_IN_SEC = 75;
     public static final int CORRELATION_VECTOR_TIMEOUT_IN_SEC = 10;
     private static final int BIAS_UNCERTAINTY_TIMEOUT_IN_SEC = 10;
+    private static final int ELAPSED_REALTIME_UNCERTAINTY_TIMEOUT_IN_SEC = 10;
     private static final int C_TO_N0_THRESHOLD_DB_HZ = 18;
     private static final double BIAS_UNCERTAINTY_THRESHOLD_NANOS = 1e6; // 1 millisecond
+    private static final double ELAPSED_REALTIME_UNCERTAINTY_THRESHOLD_NANOS = 1e6; // 1 millisecond
     private volatile int mStatus = -1;
 
     private final String mTag;
@@ -50,6 +52,7 @@ public class TestGnssMeasurementListener extends GnssMeasurementsEvent.Callback 
     private final CountDownLatch mCountDownLatch;
     private final CountDownLatch mCountDownLatchStatus;
     private final CountDownLatch mCountDownLatchBiasUncertainty;
+    private final CountDownLatch mCountDownLatchElapsedRealtimeUncertainty;
     private final CountDownLatch mCountDownLatchSatellitePvt;
     private final CountDownLatch mCountDownLatchCorrelationVector;
 
@@ -82,6 +85,7 @@ public class TestGnssMeasurementListener extends GnssMeasurementsEvent.Callback 
         mCountDownLatch = new CountDownLatch(eventsToCollect);
         mCountDownLatchStatus = new CountDownLatch(1);
         mCountDownLatchBiasUncertainty = new CountDownLatch(1);
+        mCountDownLatchElapsedRealtimeUncertainty = new CountDownLatch(1);
         mCountDownLatchSatellitePvt = new CountDownLatch(1);
         mCountDownLatchCorrelationVector = new CountDownLatch(1);
         mMeasurementsEvents = new ArrayList<>(eventsToCollect);
@@ -149,8 +153,14 @@ public class TestGnssMeasurementListener extends GnssMeasurementsEvent.Callback 
             }
             GnssClock gnssClock = event.getClock();
             if (gnssClock.hasBiasUncertaintyNanos()) {
-                if (gnssClock.getBiasUncertaintyNanos() < BIAS_UNCERTAINTY_THRESHOLD_NANOS) {
+                if (gnssClock.getBiasUncertaintyNanos() <= BIAS_UNCERTAINTY_THRESHOLD_NANOS) {
                     mCountDownLatchBiasUncertainty.countDown();
+                }
+            }
+            if (gnssClock.hasElapsedRealtimeUncertaintyNanos()) {
+                if (gnssClock.getElapsedRealtimeUncertaintyNanos() <=
+                        ELAPSED_REALTIME_UNCERTAINTY_THRESHOLD_NANOS) {
+                    mCountDownLatchElapsedRealtimeUncertainty.countDown();
                 }
             }
         }
@@ -179,6 +189,14 @@ public class TestGnssMeasurementListener extends GnssMeasurementsEvent.Callback 
      */
     public boolean awaitSmallBiasUncertainty() throws InterruptedException {
         return TestUtils.waitFor(mCountDownLatchBiasUncertainty, BIAS_UNCERTAINTY_TIMEOUT_IN_SEC);
+    }
+
+    /**
+     * Wait until {@link GnssClock#getElapsedRealtimeUncertaintyNanos()} becomes small enough.
+     */
+    public boolean awaitSmallElapsedRealtimeUncertainty() throws InterruptedException {
+        return TestUtils.waitFor(mCountDownLatchElapsedRealtimeUncertainty,
+                ELAPSED_REALTIME_UNCERTAINTY_TIMEOUT_IN_SEC);
     }
 
     /**

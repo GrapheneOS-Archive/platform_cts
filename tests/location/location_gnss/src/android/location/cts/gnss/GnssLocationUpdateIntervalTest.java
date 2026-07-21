@@ -196,11 +196,15 @@ public class GnssLocationUpdateIntervalTest extends GnssTestCase {
         Log.i(TAG,
                 "testGpsToElapsedRealtimeDriftAtInterval. fixIntervalMillis: " + fixIntervalMillis);
         // Request 1Hz locations for warm-up
-        TestLocationListener locationListener = new TestLocationListener(LOCATION_TO_COLLECT_COUNT);
+        TestLocationListener locationListener = new TestLocationListener(
+                LOCATION_TO_COLLECT_COUNT);
         mTestLocationManager.requestLocationUpdates(locationListener, 1000);
 
         // Warm up the GNSS engine by
-        //   if hasBiasUncertainty == true, wait until biasUncertainty < 1ms,
+        //   if hasBiasUncertainty == true,
+        //       wait until biasUncertainty < 1ms,
+        //   or if hasElapsedRealtimeUncertainty == true,
+        //       wait until elapsedRealtimeUncertainty < 1ms,
         //   else, wait for a few location fixes.
         TestGnssMeasurementListener measurementListener = new TestGnssMeasurementListener(TAG);
         mTestLocationManager.registerGnssMeasurementCallback(measurementListener);
@@ -210,6 +214,11 @@ public class GnssLocationUpdateIntervalTest extends GnssTestCase {
             success = measurementListener.awaitSmallBiasUncertainty();
             if (success) {
                 Log.i(TAG, "Successfully warmed up GNSS by getting < 1ms biasUncertainty.");
+            }
+            success = success || measurementListener.awaitSmallElapsedRealtimeUncertainty();
+            if (success) {
+                Log.i(TAG, "Successfully warmed up GNSS by getting < 1ms "
+                        + "elapsedRealtimeUncertainty.");
             }
         } finally {
             mTestLocationManager.unregisterGnssMeasurementCallback(measurementListener);
