@@ -17,10 +17,8 @@
 package com.android.bedstead.enterprise.annotations;
 
 import static com.android.bedstead.harrier.annotations.meta.AnnotationPriority.DO_PO_PRIORITY;
-import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_DEVICE_ADMIN;
 
 import com.android.bedstead.harrier.annotations.FailureMode;
-import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.harrier.annotations.RequireNotInstantApp;
 import com.android.bedstead.harrier.annotations.RequireNotWatch;
 import com.android.bedstead.harrier.annotations.meta.AnnotationPriority;
@@ -37,9 +35,9 @@ import java.lang.annotation.Target;
  * Mark that a test requires that a device owner is available on the device.
  *
  * <p>Your test configuration may be configured so that this test is only run on a device which has
- * a device owner. Otherwise, you can use {@code Devicestate} to ensure that the device enters
- * the correct state for the method. If using {@code Devicestate}, you can use
- * {@code Devicestate#deviceOwner()} to interact with the device owner.
+ * a device owner. Otherwise, you can use {@code Devicestate} to ensure that the device enters the
+ * correct state for the method. If using {@code Devicestate}, you can use {@code
+ * Devicestate#deviceOwner()} to interact with the device owner.
  *
  * <p>When running on a device with a headless system user, enforcing this with {@code Devicestate}
  * will also result in the profile owner of the current user being set to the same device policy
@@ -47,14 +45,20 @@ import java.lang.annotation.Target;
  *
  * <p>If {@code Devicestate} is required to set the device owner (because there isn't one already)
  * then all users and accounts may be removed from the device.
+ *
+ * <p>Tests with this annotation will be ignored (ASSUMPTION_FAILED) if the device does not support
+ * device owner mode, e.g. it does not declare {@code FEATURE_DEVICE_ADMIN} or it has single user
+ * device management disabled via config_disableSingleUserDeviceManagementModes.
  */
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @AnnotationPriority(DO_PO_PRIORITY)
-@RequireFeature(FEATURE_DEVICE_ADMIN)
+@RequireSingleUserManagementModesEnabled
 // TODO(b/206441366): Add instant app support
 @RequireNotInstantApp(reason = "Instant Apps cannot run Enterprise Tests")
-@RequireNotWatch(reason = "b/270121483 Watches get marked as paired which means we can't change Device Owner")
+@RequireNotWatch(
+        reason =
+                "b/270121483 Watches get marked as paired which means we can't change Device Owner")
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ENTERPRISE)
 public @interface EnsureHasDeviceOwner {
 
