@@ -16,6 +16,8 @@
 
 package com.android.cts.devicepolicy.contentcaptureapp;
 
+import static android.content.Context.RECEIVER_EXPORTED;
+
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -37,7 +39,8 @@ public class SimpleActivity extends Activity {
     protected void onCreate(Bundle saveInstanceState) {
         super.onCreate(saveInstanceState);
         mReceiver = new SimpleActivityReceiver();
-        registerReceiver(mReceiver, new IntentFilter(SimpleActivityReceiver.ACTION));
+        registerReceiver(mReceiver, new IntentFilter(SimpleActivityReceiver.ACTION),
+                RECEIVER_EXPORTED);
     }
 
     @Override
