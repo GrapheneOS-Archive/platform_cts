@@ -76,6 +76,7 @@ import android.provider.Settings;
 import android.server.wm.DisplayMetricsSession;
 import android.server.wm.WindowManagerStateHelper;
 import android.server.wm.settings.SettingsSession;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Display;
 import android.view.InputDevice;
@@ -1969,8 +1970,8 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
         }
 
         /**
-         * Runs the real test logic, which would test onStartInput event first, then test the logic
-         * in {@link #testMethodImpl()}.
+         * Runs the real test logic, which would test onStartInput or onStartInputView event first,
+         * then test the logic in {@link #testMethodImpl()}.
          *
          * @throws Exception if timeout or assert fails
          */
@@ -1987,14 +1988,33 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                     return layout;
                 });
                 assertNotNull(mEditTextRef.get());
+                expectEvent(stream, editorMatcher("onStartInput", mMaker), TIMEOUT);
             } else {
                 final UiObject2 inputTextField = TestWebView.launchTestWebViewActivity(
                         mTimeout, mMaker);
                 assertNotNull("Editor must exists on WebView", inputTextField);
                 mInputTextFieldRef.set(inputTextField);
                 inputTextField.click();
+                expectEvent(
+                        stream,
+                        withDescription(
+                                "onStartInputView(marker=" + mMaker + ", inputType != TYPE_NULL)",
+                                event -> {
+                                    if (!TextUtils.equals(
+                                            "onStartInputView", event.getEventName())) {
+                                        return false;
+                                    }
+
+                                    final EditorInfo editorInfo =
+                                            event.getArguments()
+                                                    .getParcelable("editorInfo", EditorInfo.class);
+                                    return editorInfo != null
+                                            && TextUtils.equals(
+                                                    mMaker, editorInfo.privateImeOptions)
+                                            && editorInfo.inputType != InputType.TYPE_NULL;
+                                }),
+                        TIMEOUT);
             }
-            expectEvent(stream, editorMatcher("onStartInput", mMaker), TIMEOUT);
 
             // Code for testing input connection logic.
             testMethodImpl();
