@@ -18,7 +18,7 @@ package com.android.bedstead.testapisreflection.processor.generators;
 
 import static com.android.bedstead.testapisreflection.processor.Processor.FILE_NAME;
 import static com.android.bedstead.testapisreflection.processor.Processor.PACKAGE_NAME;
-import static com.android.bedstead.testapisreflection.processor.Processor.BLOCKLISTED_TEST_CLASSES;
+import static com.android.bedstead.testapisreflection.processor.Processor.isBlocklistedClass;
 
 import com.android.bedstead.testapis.parser.signatures.ClassSignature;
 import com.android.bedstead.testapis.parser.signatures.MethodSignature;
@@ -63,8 +63,7 @@ public final class ProxyMethodExtensionsGenerator {
         for (PackageSignature packageSignature : testApis) {
             for (ClassSignature classSignature : packageSignature.getClassSignatures()) {
                 // TODO(b/337769574): add support for blocklisted classes
-                if (testClasses.contains(classSignature) ||
-                        BLOCKLISTED_TEST_CLASSES.contains(classSignature.getName())) {
+                if (testClasses.contains(classSignature) || isBlocklistedClass(classSignature)) {
                     continue;
                 }
 
@@ -72,7 +71,7 @@ public final class ProxyMethodExtensionsGenerator {
                     try {
                         mCodeGenerator.generateReflectionMethod(fileBuilder, methodSignature,
                                 testClasses);
-                    } catch (IllegalStateException e) {
+                    } catch (Exception e) {
                         System.out.println(LOG_TAG + ": " +
                                 String.format("Unable to generate proxy for %s#%s",
                                         methodSignature.getFrameworkClass(), methodSignature.getName()));

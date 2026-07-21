@@ -16,7 +16,6 @@
 
 package com.android.bedstead.nene.activities;
 
-import static android.cts.testapisreflection.TestApisReflectionKt.getDisplayId;
 import static android.Manifest.permission.REAL_GET_TASKS;
 import static android.os.Build.VERSION_CODES.Q;
 import static android.os.Build.VERSION_CODES.S;
@@ -119,7 +118,7 @@ public final class Activities {
 
     private int getDisplayIdInternal(ActivityManager.RunningTaskInfo task) {
         if (Versions.meetsMinimumSdkVersionRequirement(Versions.U)) {
-            return getDisplayId(task);
+            return task.getDisplayId();
         }
 
         return Display.DEFAULT_DISPLAY;
