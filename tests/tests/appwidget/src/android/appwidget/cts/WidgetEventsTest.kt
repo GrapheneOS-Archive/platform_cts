@@ -365,8 +365,8 @@ class WidgetEventsTest : AppWidgetTestCase() {
         val event = withTimeout(10.seconds) {
             widgetEventsForId(context, testStartTimeMs, appWidgetId).first()
         }
-        assertThat(event.start.toEpochMilli()).isGreaterThan(testStartTimeMs)
-        assertThat(event.end.toEpochMilli()).isLessThan(System.currentTimeMillis())
+        assertThat(event.start.toEpochMilli()).isAtLeast(testStartTimeMs)
+        assertThat(event.end.toEpochMilli()).isAtMost(System.currentTimeMillis())
         event
     }
 

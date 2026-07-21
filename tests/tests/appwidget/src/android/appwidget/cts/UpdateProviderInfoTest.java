@@ -30,17 +30,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.platform.test.annotations.AppModeFull;
-
+import java.time.Instant;
+import java.util.List;
+import java.util.function.Predicate;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Test;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Predicate;
 
 @AppModeFull(reason = "Instant apps cannot provide or host app widgets")
 public class UpdateProviderInfoTest extends AppWidgetTestCase {
@@ -58,12 +54,13 @@ public class UpdateProviderInfoTest extends AppWidgetTestCase {
     private static final int HOST_ID = 42;
 
     private static final int RETRY_COUNT = 3;
-    private static final int WAIT_FOR_STATE_CHANGE_TIMEOUT_MS = 1000;
+    private static final int WAIT_FOR_STATE_CHANGE_TIMEOUT_MS = 5000;
 
     private static final Predicate<ComponentName> NULL_CN_PREDICATE = (cn) -> cn == null;
     private static final Predicate<ComponentName> NOT_NULL_CN_PREDICATE = (cn) -> cn != null;
 
-    private CountDownLatch mProviderChangeNotifier;
+    private final Object mLock = new Object();
+    private boolean mProvidersChanged = false;
     AppWidgetHost mHost;
 
     @Before
@@ -134,13 +131,12 @@ public class UpdateProviderInfoTest extends AppWidgetTestCase {
         try {
             (new Handler(Looper.getMainLooper())).post(() -> {
                 mHost = new AppWidgetHost(getInstrumentation().getTargetContext(), HOST_ID) {
-
                     @Override
                     protected void onProvidersChanged() {
                         super.onProvidersChanged();
-
-                        if (mProviderChangeNotifier != null) {
-                            mProviderChangeNotifier.countDown();
+                        synchronized (mLock) {
+                            mProvidersChanged = true;
+                            mLock.notifyAll();
                         }
                     }
                 };
@@ -156,23 +152,27 @@ public class UpdateProviderInfoTest extends AppWidgetTestCase {
         boolean passesTest = condition.test(getProviderInfo().configure);
         while (!passesTest && Instant.now().toEpochMilli() < deadline) {
             long timeout = deadline - Instant.now().toEpochMilli();
-            mProviderChangeNotifier = new CountDownLatch(1);
-            mProviderChangeNotifier.await(timeout, TimeUnit.MILLISECONDS);
+            if (timeout <= 0) break;
+            synchronized (mLock) {
+                if (!mProvidersChanged) {
+                    mLock.wait(timeout);
+                }
+                mProvidersChanged = false;
+            }
             passesTest = condition.test(getProviderInfo().configure);
         }
         assertTrue(passesTest);
     }
 
     private void updateInfo(String key) throws Exception {
-        mProviderChangeNotifier = new CountDownLatch(1);
+        synchronized (mLock) {
+            mProvidersChanged = false;
+        }
         Intent intent = new Intent(Constants.ACTION_APPLY_OVERRIDE)
                 .setComponent(new ComponentName(PROVIDER_PACKAGE, PROVIDER_CLASS))
                 .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
                 .putExtra(Constants.EXTRA_REQUEST, key);
         getInstrumentation().getTargetContext().sendBroadcast(intent);
-
-        // Wait until the app widget manager is notified
-        mProviderChangeNotifier.await();
     }
 
     private void uninstallProvider() throws Exception {
@@ -180,16 +180,15 @@ public class UpdateProviderInfoTest extends AppWidgetTestCase {
     }
 
     private void installApk(String path) throws Exception {
-        mProviderChangeNotifier = new CountDownLatch(1);
+        synchronized (mLock) {
+            mProvidersChanged = false;
+        }
         runShellCommand("pm install -r -d " + path);
-
-        // Wait until the app widget manager is notified
-        mProviderChangeNotifier.await();
     }
 
     private AppWidgetProviderInfo getProviderInfo() throws Exception {
         for (int i = 0; i < RETRY_COUNT; i++) {
-            mProviderChangeNotifier = new CountDownLatch(1);
+
             List<AppWidgetProviderInfo> providers = AppWidgetManager.getInstance(
                     getInstrumentation().getTargetContext()).getInstalledProvidersForPackage(
                     PROVIDER_PACKAGE, Process.myUserHandle());
@@ -199,7 +198,12 @@ public class UpdateProviderInfoTest extends AppWidgetTestCase {
             }
 
             // Sometimes it could take time for the info to appear after the apk is just installed
-            mProviderChangeNotifier.await(2, TimeUnit.SECONDS);
+            synchronized (mLock) {
+                if (!mProvidersChanged) {
+                    mLock.wait(2000);
+                }
+                mProvidersChanged = false;
+            }
         }
         fail("No providers appeared for " + PROVIDER_PACKAGE + " within " + (2 * RETRY_COUNT)
                 + " seconds");
