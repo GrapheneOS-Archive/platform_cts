@@ -19,7 +19,6 @@ package com.android.cts.verifier.audio.rts.utils;
 import android.content.Context;
 import android.content.pm.PackageManager;
 
-import com.android.cts.verifier.TestListActivity;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
 
 import java.util.Locale;
@@ -34,12 +33,9 @@ public final class RtsTestUtils {
      *
      * @param context The context of the calling component.
      * @param annotation The AudioRTS annotation of the test class.
+     * @param displayMode The current display mode of the device.
      * @return true if the test supported and should be executed/listed, false otherwise.
      */
-    public static boolean isTestSupported(Context context, AudioRTS annotation) {
-        return isTestSupported(context, annotation, TestListActivity.getDisplayMode(context));
-    }
-
     public static boolean isTestSupported(
             Context context, AudioRTS annotation, String displayMode) {
         if (annotation == null) {
