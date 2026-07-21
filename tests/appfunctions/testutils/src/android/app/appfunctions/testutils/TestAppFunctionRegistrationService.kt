@@ -21,9 +21,12 @@ import android.app.appfunctions.AppFunction
 import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.AppFunctionRegistration
 import android.app.appfunctions.RegisterAppFunctionRequest
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import android.util.Log
+import androidx.test.rule.ServiceTestRule
 
 /** A service that runs in a separate process to register AppFunctions. */
 class TestAppFunctionRegistrationService : Service() {
@@ -56,8 +59,8 @@ class TestAppFunctionRegistrationService : Service() {
                             mainExecutor,
                             createAppFunctionFromId(
                                 functionId,
-                                this@TestAppFunctionRegistrationService
-                            )
+                                this@TestAppFunctionRegistrationService,
+                            ),
                         )
                     )
                 }
@@ -123,5 +126,23 @@ class TestAppFunctionRegistrationService : Service() {
 
     companion object {
         private const val TAG = "TestAppFunctionRegistrationService"
+
+        fun bind(
+            context: Context,
+            serviceTestRule: ServiceTestRule,
+            packageName: String = context.packageName,
+        ) =
+            ITestAppFunctionRegistrationService.Stub.asInterface(
+                serviceTestRule.bindService(
+                    Intent().apply {
+                        component =
+                            ComponentName(
+                                packageName,
+                                "android.app.appfunctions.testutils" +
+                                    ".TestAppFunctionRegistrationService",
+                            )
+                    }
+                )
+            )
     }
 }
