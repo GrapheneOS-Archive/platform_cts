@@ -24,6 +24,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
+import android.accessibility.cts.common.WaitForActiveFocusedWindowRule;
 import android.accessibilityservice.cts.activities.AccessibilityDragAndDropActivity;
 import android.accessibilityservice.cts.utils.AccessibilityEventFilterUtils;
 import android.app.Instrumentation;
@@ -67,9 +68,10 @@ public class AccessibilityDragAndDropTest {
             new AccessibilityDumpOnFailureRule();
 
     @Rule
-    public final RuleChain mRuleChain = RuleChain
-            .outerRule(mActivityRule)
-            .around(mDumpOnFailureRule);
+    public final RuleChain mRuleChain =
+            RuleChain.outerRule(mActivityRule)
+                    .around(new WaitForActiveFocusedWindowRule(sUiAutomation))
+                    .around(mDumpOnFailureRule);
 
     @BeforeClass
     public static void oneTimeSetup() throws Exception {

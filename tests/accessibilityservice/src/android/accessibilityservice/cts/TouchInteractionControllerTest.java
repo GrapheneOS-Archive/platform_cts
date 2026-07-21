@@ -47,6 +47,7 @@ import static org.junit.Assume.assumeTrue;
 import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
 import android.accessibility.cts.common.InstrumentedAccessibilityService;
 import android.accessibility.cts.common.InstrumentedAccessibilityServiceTestRule;
+import android.accessibility.cts.common.WaitForActiveFocusedWindowRule;
 import android.accessibilityservice.GestureDescription;
 import android.accessibilityservice.GestureDescription.StrokeDescription;
 import android.accessibilityservice.TouchInteractionController;
@@ -137,7 +138,10 @@ public class TouchInteractionControllerTest {
 
     @Rule
     public final RuleChain mRuleChain =
-            RuleChain.outerRule(mActivityRule).around(mServiceRule).around(mDumpOnFailureRule);
+            RuleChain.outerRule(mActivityRule)
+                    .around(new WaitForActiveFocusedWindowRule(sUiAutomation))
+                    .around(mServiceRule)
+                    .around(mDumpOnFailureRule);
 
     PointF mTapLocation; // Center of activity. Gestures all start from around this point.
     float mSwipeDistance;
