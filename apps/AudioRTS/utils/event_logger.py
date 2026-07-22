@@ -58,6 +58,7 @@ class ResolvedTargetsEvent(RtsExecutionEvent):
 class TestStatusChangeEvent(RtsExecutionEvent):
   test: str
   status: RtsTestStatus
+  detail: str = ""
   event_type: typing.ClassVar[RtsEventType] = RtsEventType.TEST_STATUS_CHANGE
 
 
