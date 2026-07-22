@@ -61,6 +61,7 @@ import java.util.concurrent.TimeUnit;
 public class DataConfigTestOnMockModem extends MockModemTestBase {
     private static final String TAG = "DataConfigTest";
     private static final int TIMEOUT_MS = 90000;
+    private static int sInitialDataSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
 
     private static final byte CAPABILITY_PRIORITIZE_LATENCY = (byte) 128;
     private static final byte CAPABILITY_DEFAULT_PRIORITIZE_LATENCY = (byte) 166;
@@ -128,6 +129,7 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
         }
 
         if (!MockModemTestBase.beforeAllTestsCheck()) return;
+        sInitialDataSubId = SubscriptionManager.getDefaultDataSubscriptionId();
         MockModemTestBase.createMockModemAndConnectToService();
     }
 
@@ -143,8 +145,24 @@ public class DataConfigTestOnMockModem extends MockModemTestBase {
         TelephonyManager telephonyManager =
                 (TelephonyManager) getContext().getSystemService(Context.TELEPHONY_SERVICE);
         if (telephonyManager != null) {
-            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                    telephonyManager, (tm) -> tm.setDataEnabled(true));
+            try {
+                if (sInitialDataSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID){
+                    PollingCheck.check(
+                            "Waiting for default data subscription to be restored",
+                            15000,
+                            () -> SubscriptionManager.getDefaultDataSubscriptionId()
+                                    == sInitialDataSubId);
+                }
+            } finally {
+                try {
+                    Log.d(TAG, "Calling setDataEnabled defaultDataSub : "
+                            + SubscriptionManager.getDefaultDataSubscriptionId());
+                    ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                            telephonyManager, (tm) -> tm.setDataEnabled(true));
+                } catch (Exception e) {
+                    Log.e(TAG, "afterAllTests: Failed to restore data enabled state", e);
+                }
+            }
         }
     }
 
