@@ -40,6 +40,7 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.service.personalcontext.Flags;
 import android.service.personalcontext.cts.Util;
+import android.service.personalcontext.hint.NotificationDetails;
 import android.service.personalcontext.hint.NotificationEvent;
 import android.service.personalcontext.hint.NotificationHint;
 
@@ -112,13 +113,13 @@ public class NotificationHintTest {
 
     @ApiTest(
             apis = {
-                "android.service.personalcontext.hint.NotificationHint#getEventType",
-                "android.service.personalcontext.hint.NotificationEvent.NotificationEnqueuedEvent"
-                        + "#getStatusBarNotification",
-                "android.service.personalcontext.hint.NotificationEvent.NotificationEnqueuedEvent"
-                        + "#getNotificationChannel",
-                "android.service.personalcontext.hint.NotificationEvent.NotificationEnqueuedEvent"
-                        + "#getRankingMap",
+                "android.service.personalcontext.hint.NotificationHint#getNotificationEvent",
+                "android.service.personalcontext.hint.NotificationEvent"
+                        + "$NotificationEnqueuedEvent#getStatusBarNotification",
+                "android.service.personalcontext.hint.NotificationEvent"
+                        + "$NotificationEnqueuedEvent#getNotificationChannel",
+                "android.service.personalcontext.hint.NotificationEvent"
+                        + "$NotificationEnqueuedEvent#getRankingMap",
             })
     @Test
     public void testNotificationHintParcelUnparcel() throws Exception {
@@ -145,6 +146,76 @@ public class NotificationHintTest {
                 (NotificationEvent.NotificationEnqueuedEvent) outputEvent;
         assertThat(outputEnqueuedEvent.getStatusBarNotification().getKey())
                 .isEqualTo(notification.getKey());
+        assertThat(outputEnqueuedEvent.getNotificationDetails().getKey())
+                .isEqualTo(notification.getKey());
+        assertThat(outputEnqueuedEvent.getNotificationChannel().getId())
+                .isEqualTo(NOTIFICATION_CHANNEL.getId());
+        assertThat(outputEnqueuedEvent.getRankingMap()).isEqualTo(rankingMap);
+    }
+
+    @ApiTest(
+            apis = {
+                "android.service.personalcontext.hint.NotificationHint#getNotificationEvent",
+                "android.service.personalcontext.hint.NotificationEvent"
+                        + "$NotificationEnqueuedEvent#getNotificationDetails",
+                "android.service.personalcontext.hint.NotificationDetails#getId",
+                "android.service.personalcontext.hint.NotificationDetails#getKey",
+                "android.service.personalcontext.hint.NotificationDetails#getNotification",
+                "android.service.personalcontext.hint.NotificationDetails#getPackageName",
+                "android.service.personalcontext.hint.NotificationDetails#getPostTime",
+                "android.service.personalcontext.hint.NotificationDetails#getUser",
+                "android.service.personalcontext.hint.NotificationDetails.Builder#Builder",
+                "android.service.personalcontext.hint.NotificationDetails.Builder#setNotification",
+                "android.service.personalcontext.hint.NotificationDetails.Builder#setPackageName",
+                "android.service.personalcontext.hint.NotificationDetails.Builder#setId",
+                "android.service.personalcontext.hint.NotificationDetails.Builder#setPostTime",
+                "android.service.personalcontext.hint.NotificationDetails.Builder#setKey",
+                "android.service.personalcontext.hint.NotificationDetails.Builder#setUser",
+                "android.service.personalcontext.hint.NotificationDetails.Builder#build",
+            })
+    @Test
+    public void testNotificationHintDetailsParcelUnparcel() throws Exception {
+        mListener = mNotificationHelper.enableListener(STUB_PACKAGE_NAME);
+        assertNotNull(mListener);
+
+        // Send a notification so that we can get the StatusBarNotification and RankingMap objects.
+        sendNotification(1, R.drawable.black);
+        final StatusBarNotification notification =
+                mNotificationHelper.findPostedNotification(
+                        null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
+        final NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
+
+        final NotificationDetails details =
+                new NotificationDetails.Builder()
+                        .setNotification(notification.getNotification())
+                        .setPackageName(notification.getPackageName())
+                        .setId(notification.getId())
+                        .setPostTime(notification.getPostTime())
+                        .setKey(notification.getKey())
+                        .setUser(notification.getUser())
+                        .build();
+
+        final NotificationEvent.NotificationEnqueuedEvent enqueuedEvent =
+                new NotificationEvent.NotificationEnqueuedEvent(
+                        details, NOTIFICATION_CHANNEL, rankingMap);
+        final NotificationHint hint = new NotificationHint.Builder(enqueuedEvent).build();
+
+        final NotificationHint outputHint = ContextHintTestUtils.assertParcelUnparcel(hint);
+        final NotificationEvent outputEvent = outputHint.getNotificationEvent();
+        assertThat(outputEvent).isInstanceOf(NotificationEvent.NotificationEnqueuedEvent.class);
+
+        final NotificationEvent.NotificationEnqueuedEvent outputEnqueuedEvent =
+                (NotificationEvent.NotificationEnqueuedEvent) outputEvent;
+        assertThat(outputEnqueuedEvent.getNotificationDetails().getKey())
+                .isEqualTo(notification.getKey());
+        assertThat(outputEnqueuedEvent.getNotificationDetails().getPackageName())
+                .isEqualTo(notification.getPackageName());
+        assertThat(outputEnqueuedEvent.getNotificationDetails().getId())
+                .isEqualTo(notification.getId());
+        assertThat(outputEnqueuedEvent.getNotificationDetails().getPostTime())
+                .isEqualTo(notification.getPostTime());
+        assertThat(outputEnqueuedEvent.getNotificationDetails().getUser())
+                .isEqualTo(notification.getUser());
         assertThat(outputEnqueuedEvent.getNotificationChannel().getId())
                 .isEqualTo(NOTIFICATION_CHANNEL.getId());
         assertThat(outputEnqueuedEvent.getRankingMap()).isEqualTo(rankingMap);
