@@ -16,16 +16,11 @@
 
 package android.nativeservice.test;
 
-import android.platform.test.annotations.RequiresFlagsEnabled;
-
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled({
-    android.os.Flags.FLAG_NATIVE_FRAMEWORK_PROTOTYPE
-})
 public final class NativeServiceTest extends NativeServiceTestBase {
     public NativeServiceTest() {
         mUseAppZygote = false;
