@@ -94,7 +94,9 @@ public class FixedRateImageWriter implements Consumer<Surface>, AutoCloseable {
                                                 + renderedTimestampNanos);
                             }
                             imageWriter.queueInputImage(image);
-                            mWrittenTimestamps.add(renderedTimestampNanos);
+                            synchronized (mWrittenTimestamps) {
+                                mWrittenTimestamps.add(renderedTimestampNanos);
+                            }
                             renderedTimestampNanos += mRenderingPeriodMillis * MILLIS_TO_NANOS;
                         } catch (IllegalStateException ex) {
                             // Surface might have been disconnected because of a test
@@ -108,7 +110,9 @@ public class FixedRateImageWriter implements Consumer<Surface>, AutoCloseable {
     }
 
     public List<Long> getWrittenTimestamps() {
-        return mWrittenTimestamps;
+        synchronized (mWrittenTimestamps) {
+            return new ArrayList<>(mWrittenTimestamps);
+        }
     }
 
     @Override
