@@ -44,8 +44,15 @@ public class ScheduleJobActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         ComponentName serviceComponentName =
-                getIntent().getParcelableExtra(SERVICE_COMPONENT_EXTRA);
-        ResultReceiver resultReceiver = getIntent().getParcelableExtra(RESULT_RECEIVER_EXTRA);
+                android.os.Build.VERSION.SDK_INT >= 33
+                        ? getIntent()
+                                .getParcelableExtra(SERVICE_COMPONENT_EXTRA, ComponentName.class)
+                        : getIntent().getParcelableExtra(SERVICE_COMPONENT_EXTRA);
+        ResultReceiver resultReceiver =
+                android.os.Build.VERSION.SDK_INT >= 33
+                        ? getIntent()
+                                .getParcelableExtra(RESULT_RECEIVER_EXTRA, ResultReceiver.class)
+                        : getIntent().getParcelableExtra(RESULT_RECEIVER_EXTRA);
 
         Bundle bundle = new Bundle();
         bundle.putParcelable(RESULT_RECEIVER_EXTRA, resultReceiver);

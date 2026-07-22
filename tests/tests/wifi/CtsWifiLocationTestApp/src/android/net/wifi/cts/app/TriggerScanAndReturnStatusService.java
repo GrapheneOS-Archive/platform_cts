@@ -33,7 +33,11 @@ public class TriggerScanAndReturnStatusService extends JobService {
     @Override
     public boolean onStartJob(JobParameters jobParameters) {
         ResultReceiver resultReceiver =
-                jobParameters.getTransientExtras().getParcelable(RESULT_RECEIVER_EXTRA);
+                android.os.Build.VERSION.SDK_INT >= 33
+                        ? jobParameters
+                                .getTransientExtras()
+                                .getParcelable(RESULT_RECEIVER_EXTRA, ResultReceiver.class)
+                        : jobParameters.getTransientExtras().getParcelable(RESULT_RECEIVER_EXTRA);
         try {
             Thread.sleep(5_000);
         } catch (InterruptedException e) {

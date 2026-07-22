@@ -224,7 +224,13 @@ public class SingleDeviceTest extends WifiJUnit4TestBase {
                     mCountNumber += 1;
                     mBlocker.countDown();
                     mBlocker = new CountDownLatch(1);
-                    mResources = intent.getParcelableExtra(WifiAwareManager.EXTRA_AWARE_RESOURCES);
+                    mResources =
+                            android.os.Build.VERSION.SDK_INT >= 33
+                                    ? intent.getParcelableExtra(
+                                            WifiAwareManager.EXTRA_AWARE_RESOURCES,
+                                            AwareResources.class)
+                                    : intent.getParcelableExtra(
+                                            WifiAwareManager.EXTRA_AWARE_RESOURCES);
                 }
             }
         }
