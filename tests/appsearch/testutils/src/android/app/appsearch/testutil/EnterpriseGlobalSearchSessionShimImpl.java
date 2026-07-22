@@ -31,6 +31,8 @@ import android.app.appsearch.SearchResults;
 import android.app.appsearch.SearchResultsShim;
 import android.app.appsearch.SearchSpec;
 import android.app.appsearch.exceptions.AppSearchException;
+import android.app.appsearch.observer.ObserverCallback;
+import android.app.appsearch.observer.ObserverSpec;
 import android.content.Context;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -40,6 +42,7 @@ import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.SettableFuture;
 
 import java.util.Objects;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -138,5 +141,26 @@ public class EnterpriseGlobalSearchSessionShimImpl implements EnterpriseGlobalSe
             throw new AppSearchException(result.getResultCode(), result.getErrorMessage());
         }
         return Futures.immediateFuture(result.getResultValue());
+    }
+
+    @Override
+    public void registerObserverCallback(
+            @NonNull String targetPackageName,
+            @NonNull ObserverSpec spec,
+            @NonNull Executor executor,
+            @NonNull ObserverCallback observer) {
+        // TODO: b/529845668 - implement with features check when available in mainline
+        throw new UnsupportedOperationException(
+                Features.GLOBAL_SEARCH_SESSION_REGISTER_OBSERVER_CALLBACK
+                        + " is not supported on this AppSearch implementation");
+    }
+
+    @Override
+    public void unregisterObserverCallback(
+            @NonNull String targetPackageName, @NonNull ObserverCallback observer) {
+        // TODO: b/529845668 - implement with features check when available in mainline
+        throw new UnsupportedOperationException(
+                Features.GLOBAL_SEARCH_SESSION_REGISTER_OBSERVER_CALLBACK
+                        + " is not supported on this AppSearch implementation");
     }
 }

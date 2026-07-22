@@ -30,10 +30,14 @@ import android.app.appsearch.EnterpriseGlobalSearchSessionShim;
 import android.app.appsearch.Features;
 import android.app.appsearch.GenericDocument;
 import android.app.appsearch.GetByDocumentIdRequest;
+import android.app.appsearch.observer.ObserverSpec;
 import android.app.appsearch.testutil.AppSearchTestUtils;
+import android.app.appsearch.testutil.TestObserverCallback;
+import android.content.Context;
 import android.os.Build;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.SdkSuppress;
 
 import com.android.appsearch.flags.Flags;
@@ -45,8 +49,14 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.RuleChain;
 
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 public abstract class EnterpriseGlobalSearchSessionCtsTestBase {
+    private static final Executor EXECUTOR = Executors.newCachedThreadPool();
+    private final Context mContext = ApplicationProvider.getApplicationContext();
+
     @Rule public final RuleChain mRuleChain = AppSearchTestUtils.createCommonTestRules();
 
     protected abstract ListenableFuture<EnterpriseGlobalSearchSessionShim>
@@ -88,5 +98,32 @@ public abstract class EnterpriseGlobalSearchSessionCtsTestBase {
         assertThrows(
                 UnsupportedOperationException.class,
                 () -> createEnterpriseGlobalSearchSessionAsync().get());
+    }
+
+    @Test
+    public void testAddObserver_notSupported() throws Exception {
+        assumeTrue(getFeatures().isFeatureSupported(Features.ENTERPRISE_GLOBAL_SEARCH_SESSION));
+        EnterpriseGlobalSearchSessionShim enterpriseGlobalSearchSession =
+                createEnterpriseGlobalSearchSessionAsync().get();
+
+        // EnterpriseGlobalSearchSessionShim#getFeatures to get an enterprise Features object
+        assumeFalse(
+                enterpriseGlobalSearchSession
+                        .getFeatures()
+                        .isFeatureSupported(
+                                Features.GLOBAL_SEARCH_SESSION_REGISTER_OBSERVER_CALLBACK));
+        assertThrows(
+                UnsupportedOperationException.class,
+                () ->
+                        enterpriseGlobalSearchSession.registerObserverCallback(
+                                mContext.getPackageName(),
+                                new ObserverSpec.Builder().build(),
+                                EXECUTOR,
+                                new TestObserverCallback()));
+        assertThrows(
+                UnsupportedOperationException.class,
+                () ->
+                        enterpriseGlobalSearchSession.unregisterObserverCallback(
+                                mContext.getPackageName(), new TestObserverCallback()));
     }
 }
