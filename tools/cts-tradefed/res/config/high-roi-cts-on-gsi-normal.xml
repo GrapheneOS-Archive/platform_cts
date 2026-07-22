@@ -321,10 +321,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionRegistrationTest#register_unbindService_unregistersAppFunction"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionRegistrationTest#register_unknownFunction_reportsInvalidArgumentError"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionRegistrationTest#unregisterAndReregister_duringExecution_doesNotBlockOrInterrupt"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#createSession_inDifferentUserWithInteractionPermission_succeed"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#createSession_inDifferentUserWithoutInteractionPermission_fail"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#createSession_manualClose_shouldCallSessionClosed"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#createSession_success[IncludeRunOnPrimaryUser]"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_allowlisted_success"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_notAllowlisted_throwsException"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_systemPermissionWithoutAllowlist_success"/>
@@ -644,7 +640,6 @@
     <option name="compatibility:include-filter" value="CtsBionicTestCases wchar#wcslcat_no_room"/>
     <option name="compatibility:include-filter" value="CtsBionicTestCases wchar#wcsncat_short_src"/>
     <!-- CtsBluetoothTestCases -->
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#requestSubrateMode_verifyPermissionsAndParameters"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#adapterSuspendCallbackCoverage"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#bluetoothQualityReportReadyCallbacks"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#discoverableTimeout"/>
