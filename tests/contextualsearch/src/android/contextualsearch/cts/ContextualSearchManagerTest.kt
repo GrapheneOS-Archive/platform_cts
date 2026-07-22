@@ -156,6 +156,29 @@ class ContextualSearchManagerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_QS_CONTEXTUAL_SEARCH_TILE)
+    @ApiTest(
+        apis =
+            [
+                "android.app.contextualsearch.ContextualSearchManager#startContextualSearch",
+                "android.app.contextualsearch.ContextualSearchManager#ENTRYPOINT_QUICK_SETTINGS_TILE",
+                "android.app.contextualsearch.ContextualSearchManager#EXTRA_ENTRYPOINT",
+                "android.app.contextualsearch.ContextualSearchConfig#getDisplayId",
+                "android.app.contextualsearch.ContextualSearchConfig#getLaunchFlags",
+                "android.app.contextualsearch.ContextualSearchConfig#getIntentExtras",
+                "android.app.contextualsearch.ContextualSearchConfig#getSourceBounds",
+            ]
+    )
+    fun testContextualSearchInvocationFromQuickSettingsTile() {
+        mManager.startContextualSearch(ContextualSearchManager.ENTRYPOINT_QUICK_SETTINGS_TILE)
+        await(mWatcher?.created, "Waiting for CtsContextualSearchActivity.onCreate to be called.")
+
+        val extras = mWatcher!!.launchIntent!!.extras!!
+        assertThat(extras.getInt(ContextualSearchManager.EXTRA_ENTRYPOINT))
+            .isEqualTo(ContextualSearchManager.ENTRYPOINT_QUICK_SETTINGS_TILE)
+    }
+
+    @Test
     @ApiTest(
         apis =
             [
