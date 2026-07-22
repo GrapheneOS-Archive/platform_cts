@@ -75,7 +75,7 @@ public class ChoreographerNativeTest {
 
     private static native long nativeGetChoreographer();
 
-    private static native boolean nativePrepareChoreographerTests(long ptr, long[] refreshPeriods);
+    private native boolean nativePrepareChoreographerTests(long ptr);
 
     private static native void nativeTestPostCallbackWithoutDelayEventuallyRunsCallbacks(long ptr);
     private static native void nativeTestPostCallbackWithDelayEventuallyRunsCallbacks(long ptr);
@@ -106,7 +106,6 @@ public class ChoreographerNativeTest {
     private Context mContext;
     private DisplayManager mDisplayManager;
     private Display mDefaultDisplay;
-    private long[] mSupportedPeriods;
 
     static {
         System.loadLibrary("ctssurfacecontrol_jni");
@@ -125,18 +124,8 @@ public class ChoreographerNativeTest {
         assertTrue(defaultDisplayOpt.isPresent());
         mDefaultDisplay = defaultDisplayOpt.get();
 
-        float[] refreshRates = mDefaultDisplay.getSupportedRefreshRates();
-        mSupportedPeriods =
-                IntStream.range(0, refreshRates.length)
-                        .mapToLong(
-                                i -> (long) (Duration.ofSeconds(1).toNanos() / refreshRates[i]))
-                        .distinct()
-                        .toArray();
-
         mChoreographerPtr = nativeGetChoreographer();
-        if (!nativePrepareChoreographerTests(
-                mChoreographerPtr,
-                mSupportedPeriods)) {
+        if (!nativePrepareChoreographerTests(mChoreographerPtr)) {
             fail("Failed to setup choreographer tests");
         }
     }
@@ -236,7 +225,7 @@ public class ChoreographerNativeTest {
     @Test
     public void testRefreshRateCallbacksIsSyncedWithDisplayManager() {
         // We can't test switching if there's only one refresh rate.
-        assumeTrue(mSupportedPeriods.length >= 2);
+        assumeTrue(getSupportedRefreshPeriods().length >= 2);
 
         // For non-ARR devices, we need a seamless mode switch option.
         if (!mDefaultDisplay.hasArrSupport()) {
@@ -283,6 +272,15 @@ public class ChoreographerNativeTest {
             mDisplayManager.setRefreshRateSwitchingType(initialMatchContentFrameRate);
             mDisplayManager.setShouldAlwaysRespectAppRequestedMode(false);
         }
+    }
+
+    // Called by setup and JNI to fetch the supported refresh periods from DisplayManager.
+    private long[] getSupportedRefreshPeriods() {
+        float[] refreshRates = mDefaultDisplay.getSupportedRefreshRates();
+        return IntStream.range(0, refreshRates.length)
+                .mapToLong(i -> (long) (Duration.ofSeconds(1).toNanos() / refreshRates[i]))
+                .distinct()
+                .toArray();
     }
 
     // Called by jni in a refresh rate callback.
