@@ -1816,7 +1816,7 @@ public class TelephonyCallbackTest {
     public void testOnCarrierRoamingNtnModeListener() throws Throwable {
         assertFalse(mOnCarrierRoamingNtnModeChangedCalled);
         mCarrierRoamingNtnListener = new CarrierRoamingNtnListener();
-        registerTelephonyCallback(mCarrierRoamingNtnListener);
+        registerTelephonyCallbackWithPermission(mCarrierRoamingNtnListener);
 
         synchronized (mLock) {
             while (!mOnCarrierRoamingNtnModeChangedCalled) {
@@ -1835,7 +1835,7 @@ public class TelephonyCallbackTest {
     public void testOnCarrierRoamingNtnEligible() throws Throwable {
         assertFalse(mOnCarrierRoamingNtnEligibleCalled);
         mCarrierRoamingNtnListener = new CarrierRoamingNtnListener();
-        registerTelephonyCallback(mCarrierRoamingNtnListener);
+        registerTelephonyCallbackWithPermission(mCarrierRoamingNtnListener);
 
         synchronized (mLock) {
             while (!mOnCarrierRoamingNtnEligibleCalled) {
@@ -1853,7 +1853,7 @@ public class TelephonyCallbackTest {
     public void testOnCarrierRoamingNtnAvailableServices() throws Throwable {
         assertFalse(mOnCarrierRoamingNtnAvailableServiceCalled);
         mCarrierRoamingNtnListener = new CarrierRoamingNtnListener();
-        registerTelephonyCallback(mCarrierRoamingNtnListener);
+        registerTelephonyCallbackWithPermission(mCarrierRoamingNtnListener);
 
         synchronized (mLock) {
             while (!mOnCarrierRoamingNtnAvailableServiceCalled) {
@@ -1872,7 +1872,7 @@ public class TelephonyCallbackTest {
     public void testOnCarrierRoamingNtnSignalStrengthChanged() throws Throwable {
         assertFalse(mOnCarrierRoamingNtnSignalStrengthCalled);
         mCarrierRoamingNtnListener = new CarrierRoamingNtnListener();
-        registerTelephonyCallback(mCarrierRoamingNtnListener);
+        registerTelephonyCallbackWithPermission(mCarrierRoamingNtnListener);
 
         synchronized (mLock) {
             while (!mOnCarrierRoamingNtnSignalStrengthCalled) {
