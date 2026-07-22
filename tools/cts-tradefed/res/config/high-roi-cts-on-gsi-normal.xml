@@ -1996,11 +1996,6 @@
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageManagerTest#testGetEnableAppLockIntentForPackage_lskfNotSet_showsLskfSetupUi"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageManagerTest#testGetEnableAppLockIntentForPackage_withPermission_returnsIntent"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageManagerTest#testGetNamesForUids_valid"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.RegisteredAppStoreTest#testGetRegisteredAppStoreInfo_withoutPermission"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.RegisteredAppStoreTest#testIsInstallingRegisteredAppStore_installInfo_withoutPermission"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.RegisteredAppStoreTest#testIsInstallingRegisteredAppStore_sessionId_withoutPermission"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.RegisteredAppStoreTest#testIsQualifiedRegisteredAppStore_withoutPermission"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.RegisteredAppStoreTest#testRegisteredAppStoreInfo_parceling"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.SaferIntentTest#testServiceIntentMismatch"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.allowcomponentaccess.AllowComponentAccessTest#testBindService_sourceBlockCertWrong_targetAllow_bindBlocked"/>
     <!-- CtsPackageSchemeTestsWithVisibility -->
