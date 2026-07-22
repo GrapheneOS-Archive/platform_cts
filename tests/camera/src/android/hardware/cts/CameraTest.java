@@ -31,6 +31,7 @@ import android.hardware.Camera.Parameters;
 import android.hardware.Camera.PictureCallback;
 import android.hardware.Camera.ShutterCallback;
 import android.hardware.Camera.Size;
+import android.hardware.camera2.cts.CameraTestUtils;
 import android.hardware.cts.helpers.CameraUtils;
 import android.media.CamcorderProfile;
 import android.media.ExifInterface;
@@ -3341,17 +3342,7 @@ public class CameraTest extends Assert {
         }
     }
 
-    private static final int[] mCamcorderProfileList = {
-        CamcorderProfile.QUALITY_2160P,
-        CamcorderProfile.QUALITY_1080P,
-        CamcorderProfile.QUALITY_480P,
-        CamcorderProfile.QUALITY_720P,
-        CamcorderProfile.QUALITY_CIF,
-        CamcorderProfile.QUALITY_HIGH,
-        CamcorderProfile.QUALITY_LOW,
-        CamcorderProfile.QUALITY_QCIF,
-        CamcorderProfile.QUALITY_QVGA,
-    };
+    private static final int[] mCamcorderProfileList = CameraTestUtils.CAMCORDER_PROFILE_LIST;
 
     private void testVideoSnapshotByCamera(int cameraId, boolean recordingHint) throws Exception {
         initializeMessageLooper(cameraId);

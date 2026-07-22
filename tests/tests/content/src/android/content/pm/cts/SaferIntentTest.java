@@ -22,6 +22,7 @@ import static android.content.Context.RECEIVER_EXPORTED;
 import static android.content.Context.RECEIVER_NOT_EXPORTED;
 import static android.content.IntentFilter.BLOCK_NULL_ACTION_INTENTS;
 import static android.security.Flags.FLAG_BLOCK_NULL_ACTION_INTENTS;
+import static android.security.Flags.FLAG_BLOCK_NULL_ACTION_INTENTS_FOR_SYSTEM;
 import static android.security.Flags.FLAG_ENABLE_INTENT_MATCHING_FLAGS;
 import static android.security.Flags.FLAG_ENFORCE_INTENT_FILTER_MATCH;
 
@@ -32,6 +33,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeNotNull;
 
 import android.Manifest;
 import android.app.AppGlobals;
@@ -45,14 +47,19 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.StrictMode;
+import android.os.UserHandle;
 import android.os.strictmode.UnsafeIntentLaunchViolation;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.AsbSecurityTest;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -864,5 +871,88 @@ public class SaferIntentTest {
             case BROADCAST -> results = mPackageManager.queryBroadcastReceivers(intent, emptyFlags);
         }
         assertEquals(1, results.size());
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 404249613)
+    @RequiresFlagsEnabled(FLAG_BLOCK_NULL_ACTION_INTENTS_FOR_SYSTEM)
+    public void testQuerySystemNullActionBlocked_flagEnabled() {
+        ComponentName systemReceiver = findSystemReceiverWithFilters();
+        assumeNotNull(systemReceiver);
+
+        // Ensure global compat change is disabled to isolate the system flag behavior
+        setCompatOverride(BLOCK_NULL_ACTION_INTENTS, false);
+
+        // 1. Test Component-Explicit Intent
+        Intent intent = new Intent();
+        intent.setComponent(systemReceiver);
+
+        List<ResolveInfo> results = mPackageManager.queryBroadcastReceivers(intent,
+                PackageManager.ResolveInfoFlags.of(0));
+        assertTrue("System receiver should be blocked for null action explicit intent",
+                results.isEmpty());
+
+        // 2. Test Package-Explicit Intent
+        Intent packageIntent = new Intent();
+        packageIntent.setPackage(systemReceiver.getPackageName());
+
+        List<ResolveInfo> packageResults = mPackageManager.queryBroadcastReceivers(packageIntent,
+                PackageManager.ResolveInfoFlags.of(0));
+        boolean containsSystemReceiver = packageResults.stream()
+                .anyMatch(r -> r.activityInfo.name.equals(systemReceiver.getClassName()));
+        assertFalse("System receiver should be blocked for null action package intent",
+                containsSystemReceiver);
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 404249613)
+    @RequiresFlagsDisabled(FLAG_BLOCK_NULL_ACTION_INTENTS_FOR_SYSTEM)
+    public void testQuerySystemNullActionNotBlocked_flagDisabled() {
+        ComponentName systemReceiver = findSystemReceiverWithFilters();
+        assumeNotNull(systemReceiver);
+
+        // Ensure global compat change is disabled
+        setCompatOverride(BLOCK_NULL_ACTION_INTENTS, false);
+
+        // 1. Test Component-Explicit Intent
+        Intent intent = new Intent();
+        intent.setComponent(systemReceiver);
+
+        List<ResolveInfo> results = mPackageManager.queryBroadcastReceivers(intent,
+                PackageManager.ResolveInfoFlags.of(0));
+        assertFalse("System receiver should NOT be blocked when flag is disabled",
+                results.isEmpty());
+
+        // 2. Test Package-Explicit Intent
+        Intent packageIntent = new Intent();
+        packageIntent.setPackage(systemReceiver.getPackageName());
+
+        List<ResolveInfo> packageResults = mPackageManager.queryBroadcastReceivers(packageIntent,
+                PackageManager.ResolveInfoFlags.of(0));
+        boolean containsSystemReceiver = packageResults.stream()
+                .anyMatch(r -> r.activityInfo.name.equals(systemReceiver.getClassName()));
+        assertTrue("System receiver should NOT be blocked when flag is disabled",
+                containsSystemReceiver);
+    }
+
+    private ComponentName findSystemReceiverWithFilters() {
+        List<PackageInfo> packages = mPackageManager.getInstalledPackages(
+                PackageManager.PackageInfoFlags.of(PackageManager.MATCH_SYSTEM_ONLY
+                                                   | PackageManager.GET_RECEIVERS));
+        for (PackageInfo pkg : packages) {
+            if (pkg.receivers == null) continue;
+            // Verify it is system UID
+            if (pkg.applicationInfo != null
+                    && UserHandle.getAppId(pkg.applicationInfo.uid) < Process.FIRST_APPLICATION_UID) {
+                for (ActivityInfo receiver : pkg.receivers) {
+                    if (receiver.exported) {
+                        // Make sure it has at least one intent filter
+                        // (handled under the hood or via further check)
+                        return new ComponentName(receiver.packageName, receiver.name);
+                    }
+                }
+            }
+        }
+        return null;
     }
 }

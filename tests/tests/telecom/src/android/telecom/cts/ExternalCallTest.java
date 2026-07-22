@@ -24,10 +24,12 @@ import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentat
 
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 
+import android.app.AppOpsManager;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.net.Uri;
+import com.android.compatibility.common.util.AppOpsUtils;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -293,6 +295,15 @@ public class ExternalCallTest extends BaseTelecomTestWithMockServices {
         }
 
         if (Flags.supportTetheredCallProperty()) {
+            // Under Android 17 background audio hardening rules, packages running in the
+            // background are blocked from requesting media audio focus, returning failed.
+            // Since this instrumentation test runs headlessly in the background, we must
+            // explicitly allow the take_audio_focus and control_audio AppOps for our process.
+            AppOpsUtils.setOpMode(mContext.getPackageName(), "android:take_audio_focus",
+                    AppOpsManager.MODE_ALLOWED);
+            AppOpsUtils.setOpMode(mContext.getPackageName(), "android:control_audio",
+                    AppOpsManager.MODE_ALLOWED);
+
             // Establish simulated media focus before placing call
             AudioManager audioManager = mContext.getSystemService(AudioManager.class);
             LinkedBlockingQueue<Integer> focusQueue = new LinkedBlockingQueue<>();
@@ -350,6 +361,11 @@ public class ExternalCallTest extends BaseTelecomTestWithMockServices {
                 assertEquals(AudioManager.AUDIOFOCUS_GAIN, regainedFocus.intValue());
 
             } finally {
+                // Revert AppOps configurations to default
+                AppOpsUtils.setOpMode(mContext.getPackageName(), "android:take_audio_focus",
+                        AppOpsManager.MODE_DEFAULT);
+                AppOpsUtils.setOpMode(mContext.getPackageName(), "android:control_audio",
+                        AppOpsManager.MODE_DEFAULT);
                 audioManager.abandonAudioFocusRequest(musicFocusRequest);
             }
         }

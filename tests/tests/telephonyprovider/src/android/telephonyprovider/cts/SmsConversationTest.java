@@ -16,30 +16,28 @@
 
 package android.telephonyprovider.cts;
 
-import static android.telephony.cts.util.DefaultSmsAppHelper.assumeTelephony;
 import static android.telephony.cts.util.DefaultSmsAppHelper.assumeMessaging;
+import static android.telephony.cts.util.DefaultSmsAppHelper.assumeTelephony;
 
 import static androidx.test.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.internal.telephony.flags.Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES;
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.Assert.assertThrows;
 
+import static com.google.common.truth.Truth.assertThat;
+
+import android.app.AppOpsManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
-import android.os.Bundle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Telephony;
-import android.provider.Telephony.Threads;
 import android.provider.Telephony.ReadRestriction;
-import android.provider.Telephony.ReadRestriction.ReadRestrictionValues;
 import android.provider.Telephony.Sms.Conversations;
+import android.provider.Telephony.Threads;
 import android.telephony.cts.util.DefaultSmsAppHelper;
 
 import androidx.test.filters.SmallTest;
@@ -49,6 +47,9 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 @SmallTest
 public class SmsConversationTest {
@@ -71,6 +72,10 @@ public class SmsConversationTest {
     public static void cleanup() {
         ContentResolver contentResolver = getInstrumentation().getContext().getContentResolver();
         contentResolver.delete(Telephony.Sms.CONTENT_URI, null, null);
+        // Also delete MMS and empty threads to prevent test pollution, especially since
+        // the delete_obsolete_threads_sms database trigger was dropped.
+        contentResolver.delete(Telephony.Mms.CONTENT_URI, null, null);
+        contentResolver.delete(Telephony.Threads.CONTENT_URI, null, null);
     }
 
     @Before
@@ -333,7 +338,52 @@ public class SmsConversationTest {
     }
 
     private static void stopBeingDefaultSmsApp() {
+        Context context = getInstrumentation().getContext();
+        AppOpsManager appOps = context.getSystemService(AppOpsManager.class);
+        String opStr = AppOpsManager.OPSTR_READ_RESTRICTED_MESSAGES;
+
+        // Check if we currently have the restricted messages permission.
+        int initialMode = appOps.unsafeCheckOpNoThrow(opStr, context.getApplicationInfo().uid,
+                context.getPackageName());
+
         DefaultSmsAppHelper.stopBeingDefaultSmsApp();
+
+        // If we had the permission, wait for it to be asynchronously revoked to avoid race conditions.
+        if (initialMode == AppOpsManager.MODE_ALLOWED) {
+            CountDownLatch latch = new CountDownLatch(1);
+            AppOpsManager.OnOpChangedListener listener = new AppOpsManager.OnOpChangedListener() {
+                @Override
+                public void onOpChanged(String op, String packageName) {
+                    if (opStr.equals(op) && context.getPackageName().equals(packageName)) {
+                        int mode = appOps.unsafeCheckOpNoThrow(opStr, context.getApplicationInfo().uid,
+                                context.getPackageName());
+                        if (mode != AppOpsManager.MODE_ALLOWED) {
+                            latch.countDown();
+                        }
+                    }
+                }
+            };
+
+            appOps.startWatchingMode(opStr, context.getPackageName(), listener);
+
+            try {
+                // Check again in case it was revoked before we started watching.
+                int mode = appOps.unsafeCheckOpNoThrow(opStr, context.getApplicationInfo().uid,
+                        context.getPackageName());
+                if (mode != AppOpsManager.MODE_ALLOWED) {
+                    latch.countDown();
+                }
+
+                if (!latch.await(10, TimeUnit.SECONDS)) {
+                    throw new AssertionError("Timeout waiting for " + opStr + " to be revoked");
+                }
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            } finally {
+                appOps.stopWatchingMode(listener);
+            }
+        }
+
         getInstrumentation().waitForIdleSync();
     }
 }

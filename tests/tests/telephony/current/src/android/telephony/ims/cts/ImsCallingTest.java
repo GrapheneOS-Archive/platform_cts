@@ -157,9 +157,17 @@ public class ImsCallingTest extends ImsCallingBase {
 
         sMockModemManager.insertSimCard(sTestSlot, MOCK_SIM_PROFILE_ID_TWN_CHT);
 
-        TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
-
-        sTestPreconditionsSet &= isSimReady();
+        // Wait for SIM to be ready
+        long startTime = System.currentTimeMillis();
+        boolean simReady = false;
+        while (System.currentTimeMillis() - startTime < 30000) {
+            if (isSimReady()) {
+                simReady = true;
+                break;
+            }
+            TimeUnit.MILLISECONDS.sleep(500);
+        }
+        sTestPreconditionsSet &= simReady;
         if (!sTestPreconditionsSet) {
             Log.w(LOG_TAG, "beforeAllTests: SIM state not ready");
             return;
@@ -1711,6 +1719,12 @@ public class ImsCallingTest extends ImsCallingBase {
         assertTrue(
                 "Call disconnecting latch countdown failed",
                 callingTestLatchCountdown(LATCH_IS_CALL_DISCONNECTING, WAIT_FOR_CALL_STATE));
+        isCallDisconnected(call, callSession);
+        assertTrue(
+                "Call removed latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
+
+        initializeLatches();
 
         // Place the 2nd outgoing call
         telecomManager.placeCall(imsUri, extras);

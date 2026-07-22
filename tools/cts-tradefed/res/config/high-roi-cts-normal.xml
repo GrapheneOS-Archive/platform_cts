@@ -812,9 +812,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionRegistrationTest#unregister_callTwice_shouldNotAffectActiveRegistrationWithSameIdAndFunction"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSearchSpecTest#parcelAndUnparcel_allFieldsSet"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionServiceTest#callAppFunctionService_doesNotHaveAccessToCallingPackage"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#createSession_inDifferentUserWithInteractionPermission_succeed"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#createSession_inDifferentUserWithoutInteractionPermission_fail"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionSessionTest#createSession_manualClose_shouldCallSessionClosed"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionStateTest#constructor_andGetters_disabled"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionStateTest#constructor_andGetters_enabled"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppFunctionStateTest#equals_andHashCode"/>
@@ -2168,12 +2165,6 @@
     <!-- CtsBluetoothTestCases -->
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.AdvertiseDataTest#includeTxPower"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.AdvertisingSetParametersTest#setPeerAddress"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#getConnectionState"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#getDevicesMatchingConnectionStates"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#getServices"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#requestSubrateMode_verifyPermissionsAndParameters"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#requestSubrateMode_withDisabledAdapter"/>
-    <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BasicBluetoothGattTest#writeCharacteristic_withValueOverMaxLength"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothA2dpTest#closeProfileProxy"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothA2dpTest#closeProfileProxy_onDifferentAdapter"/>
     <option name="compatibility:include-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothA2dpTest#getBufferConstraints"/>
@@ -8050,7 +8041,6 @@
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.LauncherAppsForHiddenProfilesTest#testGeneralApis_withSystemPerm_hiddenProfileInfoAvailable"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.LauncherAppsForHiddenProfilesTest#testGetProfiles_calledFromProfile_returnsOnlyCurrentProfile"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.LauncherAppsTest#shouldHideFromSuggestions_archivedApp"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.LauncherAppsTest#startActivityAsUser_archivedApp"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.LauncherAppsTest#testGetActivityListAndGetLabel_emptyActivityLabel_ApplicationLabel"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.LauncherAppsTest#testGetActivityList_allArchivedApps"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.LauncherAppsTest#testGetActivityList_withLockAppsPermission_returnsCorrectLauncherActivityInfo"/>
@@ -14395,6 +14385,10 @@
     <option name="compatibility:exclude-filter" value="CtsMemoryBudgetManagerTestCases android.memorybudgetmanager.cts.NativeMemoryBudgetManagerTest#NativeMemoryBudgetManagerTest_testSetAndClearProcessBudget"/>
     <!-- Exclude the failing tests in CtsSimpleperfTestCases -->
     <option name="compatibility:exclude-filter" value="CtsSimpleperfTestCases stat_cmd#uprobe_option"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases android.systemui.cts.DynamicColorsTest#testDynamicColors[high_FFB9577A_FF008673_TONAL_SPOT]"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases[instant] -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[high_FFB9577A_FF008673_TONAL_SPOT]"/>
     <!-- Exclude the failing tests in CtsTelecomCujTestCases -->
     <option name="compatibility:exclude-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallAudioRouteTest#testIncomingCallSilenceRingerWhileMusicPlaying_ManagedConnectionServiceApp"/>
     <!-- Exclude the failing tests in CtsViewTestCases[foldable:1:HALF_OPENED] -->

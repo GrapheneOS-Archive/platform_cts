@@ -34,7 +34,12 @@ val KTFMT_COMMAND = arrayOf("java", "-jar", KTFMT_JAR, "--kotlinlang-style")
 val POLICIES_TO_IGNORE =
     setOf(
         // This policy severs the ADB connection when set.
-        "USB_DATA_SIGNALING"
+        "USB_DATA_SIGNALING",
+        // MEMORY_TAGGING_EXTENSION_DISABLED can only be set by Device Owner, preventing
+        // generated tests from running across other scopes without throwing SecurityException.
+        // Custom tests are maintained manually in MemoryTaggingExtensionGeneratedTest.kt
+        // and MtePolicyTest.java.
+        "MEMORY_TAGGING_EXTENSION",
     )
 
 fun main(args: Array<String>) {

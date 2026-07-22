@@ -70,6 +70,7 @@ import android.accessibility.cts.common.AccessibilityDumpOnFailureRule;
 import android.accessibility.cts.common.InstrumentedAccessibilityService;
 import android.accessibility.cts.common.InstrumentedAccessibilityServiceTestRule;
 import android.accessibility.cts.common.ShellCommandBuilder;
+import android.accessibility.cts.common.WaitForActiveFocusedWindowRule;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.accessibilityservice.GestureDescription;
 import android.accessibilityservice.GestureDescription.StrokeDescription;
@@ -215,11 +216,12 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
             StubMotionInterceptingAccessibilityService.class, false);
 
     @Rule
-    public final RuleChain mRuleChain = RuleChain
-            .outerRule(mActivityRule)
-            .around(mMotionInterceptingServiceRule)
-            .around(mDumpOnFailureRule)
-            .around(mCheckFlagsRule);
+    public final RuleChain mRuleChain =
+            RuleChain.outerRule(mActivityRule)
+                    .around(new WaitForActiveFocusedWindowRule(sUiAutomation))
+                    .around(mMotionInterceptingServiceRule)
+                    .around(mDumpOnFailureRule)
+                    .around(mCheckFlagsRule);
 
     @BeforeClass
     public static void oneTimeSetup() throws Exception {

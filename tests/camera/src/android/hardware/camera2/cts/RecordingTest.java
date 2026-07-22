@@ -115,17 +115,7 @@ public class RecordingTest extends Camera2SurfaceViewTestCase {
     private static final int BIT_RATE_MIN = 64000;
     private static final int BIT_RATE_MAX = 40000000;
     private static final int VIDEO_FRAME_RATE = 30;
-    private static final int[] mCamcorderProfileList = {
-            CamcorderProfile.QUALITY_HIGH,
-            CamcorderProfile.QUALITY_2160P,
-            CamcorderProfile.QUALITY_1080P,
-            CamcorderProfile.QUALITY_720P,
-            CamcorderProfile.QUALITY_480P,
-            CamcorderProfile.QUALITY_CIF,
-            CamcorderProfile.QUALITY_QCIF,
-            CamcorderProfile.QUALITY_QVGA,
-            CamcorderProfile.QUALITY_LOW,
-    };
+    private static final int[] mCamcorderProfileList = CameraTestUtils.CAMCORDER_PROFILE_LIST;
 
     private static final int[] mTenBitHEVCCodecProfileList = {
             HEVCProfileMain10,

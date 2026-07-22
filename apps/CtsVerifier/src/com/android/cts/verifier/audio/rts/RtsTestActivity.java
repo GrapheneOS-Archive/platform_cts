@@ -41,6 +41,7 @@ import com.android.cts.verifier.TestListAdapter.TestListItem;
 import com.android.cts.verifier.TestResult;
 import com.android.cts.verifier.TestResultHistoryCollection;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
+import com.android.cts.verifier.audio.rts.base.RtsConstants;
 import com.android.cts.verifier.audio.rts.services.RtsExecutionService;
 import com.android.cts.verifier.audio.rts.utils.RtsTestUtils;
 
@@ -71,21 +72,29 @@ public class RtsTestActivity extends DialogTestListActivity {
             new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context context, Intent intent) {
-                    if (ACTION_RTS_TEST_FINISHED.equals(intent.getAction())) {
-                        String testFqcn = intent.getStringExtra(EXTRA_TEST_FQCN);
+                    if (RtsConstants.ACTION_RTS_TEST_FINISHED.equals(intent.getAction())) {
+                        String testFqcn = intent.getStringExtra(RtsConstants.EXTRA_TEST_FQCN);
                         Log.i(TAG, "Received test finished broadcast for: " + testFqcn);
 
                         int statusInt =
                                 intent.getIntExtra(
-                                        EXTRA_TEST_STATUS,
+                                        RtsConstants.EXTRA_TEST_STATUS,
                                         TestStatus.TEST_STATUS_UNSPECIFIED.getNumber());
                         TestStatus status = TestStatus.forNumber(statusInt);
                         if (status == null) {
                             status = TestStatus.TEST_STATUS_UNSPECIFIED;
                         }
 
-                        String message = intent.getStringExtra(EXTRA_TEST_MESSAGE);
-                        setCtsvTestResult(testFqcn, status, message, null, null);
+                        String message = intent.getStringExtra(RtsConstants.EXTRA_TEST_MESSAGE);
+                        String displayMode = intent.getStringExtra(RtsConstants.EXTRA_DISPLAY_MODE);
+                        if (displayMode == null) {
+                            Log.w(
+                                    TAG,
+                                    "Received broadcast without EXTRA_DISPLAY_MODE. Falling back"
+                                            + " to TestListActivity display mode.");
+                            displayMode = TestListActivity.getDisplayMode(context);
+                        }
+                        setCtsvTestResult(testFqcn, status, message, displayMode, null, null);
                     }
                 }
             };
@@ -94,6 +103,7 @@ public class RtsTestActivity extends DialogTestListActivity {
             String testFqcn,
             TestStatus status,
             String message,
+            String displayMode,
             ReportLog reportLog,
             TestResultHistoryCollection historyCollection) {
         boolean passed;
@@ -114,8 +124,7 @@ public class RtsTestActivity extends DialogTestListActivity {
                 break;
         }
 
-        String ctsvTestId =
-                TestListAdapter.setTestNameSuffix(TestListActivity.getDisplayMode(), testFqcn);
+        String ctsvTestId = TestListAdapter.setTestNameSuffix(displayMode, testFqcn);
 
         if (passed) {
             Log.i(
@@ -142,19 +151,6 @@ public class RtsTestActivity extends DialogTestListActivity {
         }
     }
 
-    public static final String ACTION_START_RTS_TEST =
-            "com.android.cts.verifier.action.START_RTS_TEST";
-    public static final String ACTION_LIST_TESTS = "com.android.cts.verifier.action.LIST_TESTS";
-    public static final String ACTION_RTS_TEST_FINISHED =
-            "com.android.cts.verifier.action.RTS_TEST_FINISHED";
-    public static final String EXTRA_TEST_FQCN = "test_fqcn";
-    public static final String EXTRA_PORT = "port";
-    public static final String EXTRA_AUDIO_API = "audio_api";
-    public static final String EXTRA_TEST_STATUS = "test_status";
-    public static final String EXTRA_TEST_MESSAGE = "test_message";
-    public static final String EXTRA_DISPLAY_MODE = "display_mode";
-    public static final String EXTRA_RIG_NAME = "rig_name";
-
     public RtsTestActivity() {
         super(
                 R.layout.rts_main,
@@ -165,23 +161,10 @@ public class RtsTestActivity extends DialogTestListActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // Update display mode before super.onCreate() is called to load test list correctly.
-        handleDisplayMode(getIntent());
         super.onCreate(savedInstanceState);
         handleIntent(getIntent());
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    }
-
-    private void handleDisplayMode(Intent intent) {
-        if (intent == null) {
-            return;
-        }
-        String displayMode = intent.getStringExtra(EXTRA_DISPLAY_MODE);
-        if (displayMode != null) {
-            // Override the default display mode only if it is explicitly provided.
-            TestListActivity.setDisplayMode(displayMode);
-        }
     }
 
     @Override
@@ -193,22 +176,22 @@ public class RtsTestActivity extends DialogTestListActivity {
     private void handleIntent(Intent intent) {
         if (intent != null) {
             String action = intent.getAction();
-            if (ACTION_START_RTS_TEST.equals(action)) {
-                String testFqcn = intent.getStringExtra(EXTRA_TEST_FQCN);
+            if (RtsConstants.ACTION_START_RTS_TEST.equals(action)) {
+                String testFqcn = intent.getStringExtra(RtsConstants.EXTRA_TEST_FQCN);
 
                 if (testFqcn != null) {
                     startRtsTestService(testFqcn, intent.getExtras());
                 } else {
-                    Log.w(TAG, "handleIntent: " + EXTRA_TEST_FQCN + " is null");
+                    Log.w(TAG, "handleIntent: " + RtsConstants.EXTRA_TEST_FQCN + " is null");
                 }
-            } else if (ACTION_LIST_TESTS.equals(action)) {
+            } else if (RtsConstants.ACTION_LIST_TESTS.equals(action)) {
                 Log.i(
                         TAG,
                         "Received discovery Intent ACTION_LIST_TESTS. Routing down to execution"
                                 + " service...");
                 Intent serviceIntent = new Intent(this, RtsExecutionService.class);
-                serviceIntent.setAction(ACTION_LIST_TESTS);
-                serviceIntent.putExtras(intent);
+                serviceIntent.setAction(RtsConstants.ACTION_LIST_TESTS);
+                serviceIntent.putExtras(ensureDisplayModeExtra(intent.getExtras()));
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     startForegroundService(serviceIntent);
@@ -228,10 +211,11 @@ public class RtsTestActivity extends DialogTestListActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(
                     mTestFinishedReceiver,
-                    new IntentFilter(ACTION_RTS_TEST_FINISHED),
+                    new IntentFilter(RtsConstants.ACTION_RTS_TEST_FINISHED),
                     Context.RECEIVER_NOT_EXPORTED);
         } else {
-            registerReceiver(mTestFinishedReceiver, new IntentFilter(ACTION_RTS_TEST_FINISHED));
+            registerReceiver(
+                    mTestFinishedReceiver, new IntentFilter(RtsConstants.ACTION_RTS_TEST_FINISHED));
         }
     }
 
@@ -332,7 +316,10 @@ public class RtsTestActivity extends DialogTestListActivity {
                 mFirstFoldCheck = true;
                 Log.i(TAG, "Device fold state changed. Folded: " + folded);
 
-                String newDisplayMode = folded ? "folded" : "unfolded";
+                String newDisplayMode =
+                        folded
+                                ? RtsConstants.DISPLAY_MODE_FOLDED
+                                : RtsConstants.DISPLAY_MODE_UNFOLDED;
 
                 // Updating the display mode in TestListActivity to make sure the testId matches
                 // when updating the test results. But for now it won't reflect to the
@@ -365,11 +352,9 @@ public class RtsTestActivity extends DialogTestListActivity {
                         + "...");
         Intent intent = new Intent(this, RtsExecutionService.class);
 
-        if (extras != null) {
-            intent.putExtras(extras);
-        }
+        intent.putExtras(ensureDisplayModeExtra(extras));
 
-        intent.putExtra(EXTRA_TEST_FQCN, testFqcn);
+        intent.putExtra(RtsConstants.EXTRA_TEST_FQCN, testFqcn);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(intent);
@@ -382,5 +367,12 @@ public class RtsTestActivity extends DialogTestListActivity {
                         "Starting " + formatToDisplayName(testFqcn) + "...",
                         Toast.LENGTH_SHORT)
                 .show();
+    }
+
+    private Bundle ensureDisplayModeExtra(Bundle extras) {
+        Bundle serviceExtras = extras != null ? new Bundle(extras) : new Bundle();
+        serviceExtras.putString(
+                RtsConstants.EXTRA_DISPLAY_MODE, TestListActivity.getDisplayMode(this));
+        return serviceExtras;
     }
 }

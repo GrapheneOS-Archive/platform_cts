@@ -29,12 +29,11 @@ import androidx.annotation.Nullable;
 
 import com.android.cts.audiorts.proto.RtsTestEntry;
 import com.android.cts.verifier.R;
-import com.android.cts.verifier.TestListActivity;
-import com.android.cts.verifier.audio.rts.RtsTestActivity;
 import com.android.cts.verifier.audio.rts.RtsTestRegistry;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
 import com.android.cts.verifier.audio.rts.base.RigCapability;
 import com.android.cts.verifier.audio.rts.base.RtsBaseTest;
+import com.android.cts.verifier.audio.rts.base.RtsConstants;
 import com.android.cts.verifier.audio.rts.base.RtsHostConnection;
 import com.android.cts.verifier.audio.rts.utils.RtsTestUtils;
 
@@ -83,14 +82,22 @@ public class RtsExecutionService extends Service {
 
         startForeground(NOTIFICATION_ID, notification);
 
-        if (intent != null && RtsTestActivity.ACTION_LIST_TESTS.equals(intent.getAction())) {
-            int port = intent.getIntExtra(RtsTestActivity.EXTRA_PORT, DEFAULT_BRIDGE_PORT);
-            performTestDiscovery(startId, port);
+        if (intent == null || intent.getStringExtra(RtsConstants.EXTRA_DISPLAY_MODE) == null) {
+            Log.e(
+                    TAG,
+                    "Intent is null or missing required EXTRA_DISPLAY_MODE. Aborting execution.");
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+        final String displayMode = intent.getStringExtra(RtsConstants.EXTRA_DISPLAY_MODE);
+
+        if (RtsConstants.ACTION_LIST_TESTS.equals(intent.getAction())) {
+            int port = intent.getIntExtra(RtsConstants.EXTRA_PORT, DEFAULT_BRIDGE_PORT);
+            performTestDiscovery(startId, port, displayMode);
             return START_NOT_STICKY;
         }
 
-        String testFqcn =
-                (intent != null) ? intent.getStringExtra(RtsTestActivity.EXTRA_TEST_FQCN) : null;
+        String testFqcn = intent.getStringExtra(RtsConstants.EXTRA_TEST_FQCN);
 
         if (testFqcn == null) {
             Log.w(TAG, "onStartCommand received null testFqcn or empty action.");
@@ -127,16 +134,17 @@ public class RtsExecutionService extends Service {
                                                             + message);
                                             Intent broadcastIntent =
                                                     new Intent(
-                                                            RtsTestActivity
-                                                                    .ACTION_RTS_TEST_FINISHED);
+                                                            RtsConstants.ACTION_RTS_TEST_FINISHED);
                                             broadcastIntent.setPackage(getPackageName());
                                             broadcastIntent.putExtra(
-                                                    RtsTestActivity.EXTRA_TEST_FQCN, testFqcn);
+                                                    RtsConstants.EXTRA_TEST_FQCN, testFqcn);
                                             broadcastIntent.putExtra(
-                                                    RtsTestActivity.EXTRA_TEST_STATUS,
+                                                    RtsConstants.EXTRA_TEST_STATUS,
                                                     status.getNumber());
                                             broadcastIntent.putExtra(
-                                                    RtsTestActivity.EXTRA_TEST_MESSAGE, message);
+                                                    RtsConstants.EXTRA_TEST_MESSAGE, message);
+                                            broadcastIntent.putExtra(
+                                                    RtsConstants.EXTRA_DISPLAY_MODE, displayMode);
                                             sendBroadcast(broadcastIntent);
                                             stopSelf(startId);
                                         };
@@ -162,7 +170,10 @@ public class RtsExecutionService extends Service {
                                                 + testFqcn,
                                         e);
                                 sendFailureBroadcast(
-                                        testFqcn, "Reflection Exception: " + e.toString(), startId);
+                                        testFqcn,
+                                        "Reflection Exception: " + e.toString(),
+                                        displayMode,
+                                        startId);
                             } catch (RuntimeException e) {
                                 Log.e(
                                         TAG,
@@ -170,7 +181,10 @@ public class RtsExecutionService extends Service {
                                                 + testFqcn,
                                         e);
                                 sendFailureBroadcast(
-                                        testFqcn, "Runtime Exception: " + e.toString(), startId);
+                                        testFqcn,
+                                        "Runtime Exception: " + e.toString(),
+                                        displayMode,
+                                        startId);
                             }
                         });
         mTestThread.start();
@@ -178,7 +192,7 @@ public class RtsExecutionService extends Service {
         return START_NOT_STICKY;
     }
 
-    private void performTestDiscovery(int startId, int port) {
+    private void performTestDiscovery(int startId, int port, String displayMode) {
         if (mDiscoveryThread != null && mDiscoveryThread.isAlive()) {
             Log.w(
                     TAG,
@@ -204,7 +218,9 @@ public class RtsExecutionService extends Service {
                                         new Thread(
                                                 () -> {
                                                     executeDiscoveryPush(
-                                                            startId, connectionHolder[0]);
+                                                            startId,
+                                                            connectionHolder[0],
+                                                            displayMode);
                                                 },
                                                 "RtsDiscoveryThread");
                                 mDiscoveryThread.start();
@@ -222,7 +238,8 @@ public class RtsExecutionService extends Service {
         }
     }
 
-    private void executeDiscoveryPush(int startId, RtsHostConnection connection) {
+    private void executeDiscoveryPush(
+            int startId, RtsHostConnection connection, String displayMode) {
         List<RtsTestEntry> entries = new ArrayList<>();
         String[] testFqcns = RtsTestRegistry.RTS_TESTS;
         for (String testFqcn : testFqcns) {
@@ -230,8 +247,7 @@ public class RtsExecutionService extends Service {
                 Class<?> clazz = loadTestClass(testFqcn);
                 AudioRTS rtsAnnotation = clazz.getAnnotation(AudioRTS.class);
 
-                if (!RtsTestUtils.isTestSupported(
-                        this, rtsAnnotation, TestListActivity.getDisplayMode(this))) {
+                if (!RtsTestUtils.isTestSupported(this, rtsAnnotation, displayMode)) {
                     Log.i(TAG, "Skipping unsupported test: " + clazz.getName());
                     continue;
                 }
@@ -293,13 +309,15 @@ public class RtsExecutionService extends Service {
         return testClass;
     }
 
-    private void sendFailureBroadcast(String testFqcn, String message, int startId) {
-        Intent broadcastIntent = new Intent(RtsTestActivity.ACTION_RTS_TEST_FINISHED);
+    private void sendFailureBroadcast(
+            String testFqcn, String message, String displayMode, int startId) {
+        Intent broadcastIntent = new Intent(RtsConstants.ACTION_RTS_TEST_FINISHED);
         broadcastIntent.setPackage(getPackageName());
-        broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_FQCN, testFqcn);
+        broadcastIntent.putExtra(RtsConstants.EXTRA_TEST_FQCN, testFqcn);
         broadcastIntent.putExtra(
-                RtsTestActivity.EXTRA_TEST_STATUS, TestStatus.TEST_STATUS_FAILED.getNumber());
-        broadcastIntent.putExtra(RtsTestActivity.EXTRA_TEST_MESSAGE, message);
+                RtsConstants.EXTRA_TEST_STATUS, TestStatus.TEST_STATUS_FAILED.getNumber());
+        broadcastIntent.putExtra(RtsConstants.EXTRA_TEST_MESSAGE, message);
+        broadcastIntent.putExtra(RtsConstants.EXTRA_DISPLAY_MODE, displayMode);
         sendBroadcast(broadcastIntent);
         stopSelf(startId);
     }

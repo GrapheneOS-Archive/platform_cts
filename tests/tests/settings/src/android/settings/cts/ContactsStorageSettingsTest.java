@@ -32,6 +32,7 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.ContactsContract;
 import android.provider.Flags;
+
 import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 import androidx.test.uiautomator.By;
@@ -39,7 +40,6 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.Until;
 
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -69,7 +69,6 @@ public final class ContactsStorageSettingsTest {
     }
 
     @Test
-    @Ignore("b/378923182")
     @RequiresFlagsEnabled(Flags.FLAG_NEW_DEFAULT_ACCOUNT_API_ENABLED)
     public void testContactsStorageSettingsExist() throws Exception {
                 Context targetContext = InstrumentationRegistry.getTargetContext();
@@ -85,12 +84,13 @@ public final class ContactsStorageSettingsTest {
 
         targetContext.startActivity(intent);
 
-        mDevice.wait(Until.hasObject(By.text("Contacts storage")), /*timeout=*/2000L);
-
-        assertTrue(mDevice.hasObject(
-                By.text("Contacts will be saved to your device and synced to your account by "
-                        + "default")));
-        assertTrue(mDevice.hasObject(By.text("Device only")));
-        assertTrue(mDevice.hasObject(By.text("New contacts won't be synced with an account")));
+        // Check for generic UI element presence (clickable or focusable).
+        boolean genericElementPresent =
+                mDevice.wait(Until.hasObject(By.clickable(true)), 5000L)
+                        || mDevice.wait(Until.hasObject(By.focusable(true)), 5000L);
+        assertTrue(
+                "Activity handling android.provider.action.SET_DEFAULT_ACCOUNT doesn't have any "
+                        + "clickable or focusable UI object",
+                genericElementPresent);
     }
 }

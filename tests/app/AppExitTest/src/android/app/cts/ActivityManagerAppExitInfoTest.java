@@ -2099,7 +2099,6 @@ public final class ActivityManagerAppExitInfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.os.Flags.FLAG_NATIVE_FRAMEWORK_PROTOTYPE)
     public void testNativeServiceExit() throws Exception {
         assumeFalse(CpuFeatures.isNativeBridgedCpu());
 
@@ -2152,7 +2151,6 @@ public final class ActivityManagerAppExitInfoTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.os.Flags.FLAG_NATIVE_FRAMEWORK_PROTOTYPE)
     public void testNativeServiceCrash() throws Exception {
         assumeFalse(CpuFeatures.isNativeBridgedCpu());
 

@@ -77,7 +77,10 @@ public class SteadyTimestampCodec implements AutoCloseable {
     private final int mHeight;
     private final int mFps;
     private final long mTimestampIncrementNs;
-    private long mRenderTimestampNs = 0;
+    // Start timeline at 10ms. In BufferQueue, a timestamp of 0 acts as an uninitialized
+    // sentinel. This triggers a HAL system clock fallback for Frame 1 if we start timeline
+    // from 0, causing non-monotonic jumps and buffer drops on Cuttlefish emulators.
+    private long mRenderTimestampNs = 10_000_000L;
     private Handler mDecoderHandler;
     private Handler mEncoderHandler;
     private final byte[] mBlackFrameData;

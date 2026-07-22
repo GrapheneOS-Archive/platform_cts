@@ -613,6 +613,11 @@ class MockSatelliteServiceManager {
 
     boolean restoreSatelliteServicePackageName() {
         logd("restoreSatelliteServicePackageName");
+        if (mSatelliteServiceConn != null) {
+            mInstrumentation.getContext().unbindService(mSatelliteServiceConn);
+        }
+        mSatelliteServiceConn = null;
+        mSatelliteService = null;
         try {
             if (!setSatelliteServicePackageName(null, null)) {
                 loge("Failed to restore satellite service package name");
