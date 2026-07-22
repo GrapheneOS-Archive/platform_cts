@@ -517,7 +517,6 @@ class RtsTestExecutor(base_test.BaseTestClass):
     """
     logging.info("Initiating RTS Test Lifecycle for: %s", test_fqcn)
 
-    display_mode = self.user_params.get("display_mode", "unfolded")
     rig_name = self.user_params.get("rig_name", "")
 
     cmd = [
@@ -536,9 +535,6 @@ class RtsTestExecutor(base_test.BaseTestClass):
         "--ei",
         "port",
         str(self.device_grpc_port),
-        "--es",
-        "display_mode",
-        display_mode,
         "--es",
         "rig_name",
         rig_name,
