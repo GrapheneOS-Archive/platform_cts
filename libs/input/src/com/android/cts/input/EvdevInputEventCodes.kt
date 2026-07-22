@@ -58,6 +58,8 @@ class EvdevInputEventCodes {
         const val KEY_COPY = 133
         const val KEY_PASTE = 135
         const val KEY_CUT = 137
+        const val KEY_F13 = 183
+        const val KEY_F14 = 184
         const val KEY_LANGUAGE = 368
 
         const val BTN_LEFT = 0x110

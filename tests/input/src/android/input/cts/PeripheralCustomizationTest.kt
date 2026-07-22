@@ -36,7 +36,8 @@ import com.android.compatibility.common.util.WindowUtil
 import com.android.cts.input.BlockingQueueEventVerifier
 import com.android.cts.input.CaptureEventActivity
 import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F1
-import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F2
+import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F13
+import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F14
 import com.android.cts.input.UinputKeyboard
 import com.android.cts.input.inputeventmatchers.withKeyAction
 import com.android.cts.input.inputeventmatchers.withKeyCode
@@ -277,7 +278,7 @@ class PeripheralCustomizationTest {
     fun testAddPeripheralCustomization_keyToKey() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1", "KEY_BACK")
+            listOf("KEY_F1", "KEY_FORWARD")
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
@@ -286,11 +287,11 @@ class PeripheralCustomizationTest {
             val trigger = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
             )
-            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BACK)
+            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_FORWARD)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
 
-            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_BACK)
+            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_FORWARD)
         }
     }
 
@@ -304,23 +305,23 @@ class PeripheralCustomizationTest {
     fun testRemovePeripheralCustomization() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1", "KEY_BACK")
+            listOf("KEY_F13", "KEY_FORWARD")
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
 
             val trigger = KeyCustomizationTrigger(
-                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F13
             )
-            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BACK)
+            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_FORWARD)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
-            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_BACK)
+            verifyKeyPress(keyboard, KEY_F13, KeyEvent.KEYCODE_FORWARD)
 
             // TODO(b/494450385): Make removePeripheralCustomization synchronous
             inputManager.removePeripheralCustomization(vendorId, productId, trigger)
-            verifyKeyPressWithPolling(keyboard, KEY_F1, KeyEvent.KEYCODE_F1)
+            verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_F13)
         }
     }
 
@@ -334,32 +335,37 @@ class PeripheralCustomizationTest {
     fun testRemoveAllPeripheralCustomizations() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1", "KEY_BACK", "KEY_F2", "KEY_PLAYPAUSE")
+            listOf("KEY_F13", "KEY_FORWARD", "KEY_F14", "KEY_PLAYPAUSE")
         ).use { keyboard ->
+            // Verify that the system does not intercept the base keys before applying
+            // customizations.
+            verifyKeyPress(keyboard, KEY_F13, KeyEvent.KEYCODE_F13)
+            verifyKeyPress(keyboard, KEY_F14, KeyEvent.KEYCODE_F14)
+
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
 
             val trigger1 = KeyCustomizationTrigger(
-                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F13
             )
-            val action1 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BACK)
+            val action1 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_FORWARD)
             val trigger2 = KeyCustomizationTrigger(
-                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F2
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F14
             )
             val action2 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_MEDIA_PLAY_PAUSE)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger1, action1)
             inputManager.addPeripheralCustomization(vendorId, productId, trigger2, action2)
 
-            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_BACK)
-            verifyKeyPress(keyboard, KEY_F2, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            verifyKeyPress(keyboard, KEY_F13, KeyEvent.KEYCODE_FORWARD)
+            verifyKeyPress(keyboard, KEY_F14, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
 
             // TODO(b/494450385): Make removeAllPeripheralCustomizations synchronous
             inputManager.removeAllPeripheralCustomizations(vendorId, productId)
 
-            verifyKeyPressWithPolling(keyboard, KEY_F1, KeyEvent.KEYCODE_F1)
-            verifyKeyPress(keyboard, KEY_F2, KeyEvent.KEYCODE_F2)
+            verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_F13)
+            verifyKeyPress(keyboard, KEY_F14, KeyEvent.KEYCODE_F14)
         }
     }
 
@@ -378,7 +384,7 @@ class PeripheralCustomizationTest {
             val trigger = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
             )
-            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BACK)
+            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_FORWARD)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
 
@@ -437,7 +443,7 @@ class PeripheralCustomizationTest {
             val trigger1 = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
             )
-            val action1 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BACK)
+            val action1 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_FORWARD)
             val trigger2 = KeyCustomizationTrigger(
                 KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F2
             )
