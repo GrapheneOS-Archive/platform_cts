@@ -16,17 +16,23 @@
 
 package com.android.bedstead.testapp;
 
+import static android.app.admin.policy.DataLeakPrevention.UNIVERSAL_CLIPBOARD;
 import static android.app.admin.policy.DateTime.AUTO_TIME;
 
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.PolicyIdentifier;
 import android.app.admin.ResolvedDeviceWidePolicyCallback;
+import android.app.admin.ResolvedPerUserPolicyCallback;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.os.Build;
+import android.os.UserHandle;
 import android.security.KeyChain;
 import android.security.KeyChainException;
 import android.util.Log;
+
+import androidx.annotation.RequiresApi;
 
 import com.android.eventlib.events.CustomEvent;
 
@@ -43,6 +49,7 @@ import java.security.Signature;
 import java.security.SignatureException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /** Class used to issue overall control over a remote test app. */
 public final class TestAppController {
@@ -82,7 +89,12 @@ public final class TestAppController {
 
     /** Subscribe to policy changes. */
     @CrossUser
+    @RequiresApi(Build.VERSION_CODES.CUR_DEVELOPMENT)
     public void subscribeToAutoTimePolicy(Context context) {
+        if (!android.app.admin.flags.Flags.policyStreamlining()
+                || !android.app.admin.flags.Flags.policyStreamliningAutoTime()) {
+            throw new IllegalStateException("Policy streamlining auto time flags not enabled");
+        }
         DevicePolicyManager dpm = context.getSystemService(DevicePolicyManager.class);
         PolicyIdentifier<Integer> policyIdentifier = AUTO_TIME;
 
@@ -110,9 +122,64 @@ public final class TestAppController {
 
     /** Set policy. */
     @CrossUser
+    @RequiresApi(Build.VERSION_CODES.CUR_DEVELOPMENT)
     public void setAutoTimePolicy(Context context, int scope, int value) {
+        if (!android.app.admin.flags.Flags.policyStreamlining()
+                || !android.app.admin.flags.Flags.policyStreamliningAutoTime()) {
+            throw new IllegalStateException("Policy streamlining auto time flags not enabled");
+        }
         DevicePolicyManager dpm = context.getSystemService(DevicePolicyManager.class);
         PolicyIdentifier<Integer> policyIdentifier = AUTO_TIME;
+
+        dpm.setPolicy(policyIdentifier, scope, value);
+    }
+
+    /** Subscribe to policy changes. */
+    @CrossUser
+    @RequiresApi(Build.VERSION_CODES.CUR_DEVELOPMENT)
+    public void subscribeToUniversalClipboardPolicy(Context context) {
+        if (!android.app.admin.flags.Flags.policyStreamlining()
+                || !android.companion.Flags.universalClipboard()) {
+            throw new IllegalStateException(
+                    "Policy streamlining universal clipboard flags not enabled");
+        }
+        DevicePolicyManager dpm = context.getSystemService(DevicePolicyManager.class);
+        PolicyIdentifier<Integer> policyIdentifier = UNIVERSAL_CLIPBOARD;
+
+        dpm.addResolvedPerUserPolicyCallback(
+                /* policyIdentifier= */ policyIdentifier,
+                /* executor= */ context.getMainExecutor(),
+                /* callback= */ new ResolvedPerUserPolicyCallback<Integer>() {
+                    @Override
+                    public void onValueChanged(
+                            PolicyIdentifier<Integer> id,
+                            UserHandle user,
+                            Integer /* newValue= */ newValue,
+                            Integer /* oldValue= */ oldValue) {
+                        boolean isInitial = Objects.equals(newValue, oldValue);
+                        String tag = isInitial ? "PolicyInitial" : "PolicyUpdated";
+
+                        CustomEvent.logger(context).setTag(tag).setData(newValue).log();
+
+                        Intent intent = new Intent("com.android.bedstead.testapp.POLICY_CHANGED");
+                        intent.putExtra("newValue", newValue);
+                        intent.putExtra("isInitial", isInitial);
+                        context.sendBroadcast(intent);
+                    }
+                });
+    }
+
+    /** Set policy. */
+    @CrossUser
+    @RequiresApi(Build.VERSION_CODES.CUR_DEVELOPMENT)
+    public void setUniversalClipboardPolicy(Context context, int scope, Integer value) {
+        if (!android.app.admin.flags.Flags.policyStreamlining()
+                || !android.companion.Flags.universalClipboard()) {
+            throw new IllegalStateException(
+                    "Policy streamlining universal clipboard flags not enabled");
+        }
+        DevicePolicyManager dpm = context.getSystemService(DevicePolicyManager.class);
+        PolicyIdentifier<Integer> policyIdentifier = UNIVERSAL_CLIPBOARD;
 
         dpm.setPolicy(policyIdentifier, scope, value);
     }
