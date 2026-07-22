@@ -582,6 +582,20 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         assertDoesNotThrow(() -> mManager.getAdvancedProtectionFeatures());
     }
 
+    @RequiresFlagsEnabled(Flags.FLAG_AAPM_FEATURE_DISABLE_INSECURE_WIFI_AUTOJOIN_V2)
+    @ApiTest(
+            apis = {
+                "android.security.advancedprotection.AdvancedProtectionManager"
+                        + "#getAdvancedProtectionFeatures"
+            })
+    @Test
+    public void testGetFeatures_withQueryAdvancedProtectionFeaturesPermission_wifiFlagEnabled() {
+        mInstrumentation
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.QUERY_ADVANCED_PROTECTION_FEATURES);
+        assertDoesNotThrow(() -> mManager.getAdvancedProtectionFeatures());
+    }
+
     @ApiTest(
             apis = {
                 "android.security.advancedprotection.AdvancedProtectionManager"
