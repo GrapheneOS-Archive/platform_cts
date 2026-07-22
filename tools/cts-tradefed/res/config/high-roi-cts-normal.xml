@@ -8277,13 +8277,18 @@
     <option name="compatibility:include-filter" value="CtsPdfModuleTestCases[instant] android.graphics.pdf.cts.module.PdfRendererTest#testGetAddUpdateRemovePageAnnotation_afterPageClosure"/>
     <option name="compatibility:include-filter" value="CtsPdfModuleTestCases[instant] android.graphics.pdf.cts.module.PdfRendererTest#testGetAddUpdateRemovePageObject_afterPageClosure"/>
     <!-- CtsPeopleProviderTestCases -->
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testContractEnforcement_deleteIsUnsupported"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testNotifyChange_cacheEvictedAndRefreshedWithNotify"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testNotifyChange_groupsCacheEvictedAndRefreshed"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testNotifyChange_invalidQueryArgs_returnsFalse"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_cacheHitReturnsOldDataWithoutInvalidation"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_withoutManageContacts_throwsSecurityException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testRequestRefresh_prefetchWarmsCache"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_EnforcementTest#testContractEnforcement_deleteIsUnsupported"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_InteractionRequestTest"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_cacheEvictedAndRefreshedWithNotify"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_groupsCacheEvictedAndRefreshed"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_invalidQueryArgs_returnsFalse"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testQuery_cacheHitReturnsOldDataWithoutInvalidation"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_routesAndPreservesComprehensiveColumns_email"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_routesAndPreservesComprehensiveColumns_groupLookupKey"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_routesAndPreservesComprehensiveColumns_lookupKey"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_routesAndPreservesComprehensiveColumns_phone"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_withoutManageContacts_throwsSecurityException"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testRequestRefresh_prefetchWarmsCache"/>
     <!-- CtsPeopleTestCases -->
     <option name="compatibility:include-filter" value="CtsPeopleTestCases android.app.people.cts.ConstantsTest#testConstants_areNegative"/>
     <option name="compatibility:include-filter" value="CtsPeopleTestCases android.app.people.cts.ConstantsTest#testConstants_areUnique"/>

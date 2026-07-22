@@ -38,6 +38,7 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
             String lookupKey,
             String photoUri,
             int capability,
+            boolean isKnown,
             String phoneNumber,
             String email,
             String groupLookupKey) {
@@ -45,16 +46,21 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
         public boolean matches(String queryType, String queryVal) {
             if (queryVal == null || queryType == null) return false;
             return switch (queryType) {
-                case PeopleContract.Persons.Query.SELECTION_TYPE_LOOKUP_KEY -> queryVal.equals(lookupKey);
-                case PeopleContract.Persons.Query.SELECTION_TYPE_PHONE -> queryVal.equals(phoneNumber);
+                case PeopleContract.Persons.Query.SELECTION_TYPE_LOOKUP_KEY ->
+                        queryVal.equals(lookupKey);
+                case PeopleContract.Persons.Query.SELECTION_TYPE_PHONE ->
+                        queryVal.equals(phoneNumber);
                 case PeopleContract.Persons.Query.SELECTION_TYPE_EMAIL -> queryVal.equals(email);
-                case PeopleContract.Persons.Query.SELECTION_TYPE_GROUP_LOOKUP_KEY -> queryVal.equals(groupLookupKey);
+                case PeopleContract.Persons.Query.SELECTION_TYPE_GROUP_LOOKUP_KEY ->
+                        queryVal.equals(groupLookupKey);
                 default -> false;
             };
         }
 
         public Object[] toCursorRow(String queryType, String queryVal) {
-            return new Object[] { displayName, lookupKey, photoUri, capability, queryType, queryVal };
+            return new Object[] {
+                displayName, lookupKey, photoUri, capability, isKnown ? 1 : 0, queryType, queryVal
+            };
         }
     }
 
@@ -63,13 +69,14 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
         public boolean matches(String queryType, String queryVal) {
             if (queryVal == null || queryType == null) return false;
             return switch (queryType) {
-                case PeopleContract.Groups.Query.SELECTION_TYPE_LOOKUP_KEY -> queryVal.equals(lookupKey);
+                case PeopleContract.Groups.Query.SELECTION_TYPE_LOOKUP_KEY ->
+                        queryVal.equals(lookupKey);
                 default -> false;
             };
         }
 
         public Object[] toCursorRow(String queryType, String queryVal) {
-            return new Object[] { displayName, lookupKey, queryType, queryVal };
+            return new Object[] {displayName, lookupKey, queryType, queryVal};
         }
     }
 
@@ -77,26 +84,26 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
     private static final List<FakeGroup> sGroups = new CopyOnWriteArrayList<>();
     public static volatile CountDownLatch sQueryLatch = null;
 
-    public static final FakePerson DEFAULT_PERSON = new FakePerson(
-            "CTS Integrated Person",
-            "cts_person_valid",
-            "content://cts_photo",
-            3,
-            "555-1234",
-            "cts@android.com",
-            "cts_group_valid"
-    );
+    public static final FakePerson DEFAULT_PERSON =
+            new FakePerson(
+                    "CTS Integrated Person",
+                    "cts_person_valid",
+                    "content://cts_photo",
+                    3,
+                    true,
+                    "555-1234",
+                    "cts@android.com",
+                    "cts_group_valid");
 
-    public static final FakeGroup DEFAULT_GROUP = new FakeGroup(
-            "CTS Integrated Person",
-            "cts_group_valid"
-    );
+    public static final FakeGroup DEFAULT_GROUP =
+            new FakeGroup("CTS Integrated Person", "cts_group_valid");
 
     private static final String[] PERSON_PROJECTION = {
         PeopleContract.Persons.DISPLAY_NAME,
         PeopleContract.Persons.LOOKUP_KEY,
         PeopleContract.Persons.PHOTO_URI,
         PeopleContract.Persons.CAPABILITY,
+        PeopleContract.Persons.IS_KNOWN,
         PeopleContract.QUERY_ARG_SELECTION_TYPE,
         PeopleContract.QUERY_ARG_SELECTION_VALUE
     };
@@ -108,12 +115,63 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
         PeopleContract.QUERY_ARG_SELECTION_VALUE
     };
 
-    public static void registerPerson(FakePerson person) { sPersons.add(person); }
-    public static void registerGroup(FakeGroup group) { sGroups.add(group); }
-    public static void clearPersons() { sPersons.clear(); }
-    public static void clearGroups() { sGroups.clear(); }
-    public static List<FakePerson> getPersons() { return sPersons; }
-    public static List<FakeGroup> getGroups() { return sGroups; }
+    public static void registerPerson(FakePerson person) {
+        sPersons.add(person);
+    }
+
+    public static void registerGroup(FakeGroup group) {
+        sGroups.add(group);
+    }
+
+    public static FakePerson registerUniquePerson(String suffix) {
+        return registerUniquePerson(suffix, suffix, true);
+    }
+
+    public static FakePerson registerUniquePerson(String suffix, boolean isKnown) {
+        return registerUniquePerson(suffix, suffix, isKnown);
+    }
+
+    public static FakePerson registerUniquePerson(String suffix, String phoneSuffix) {
+        return registerUniquePerson(suffix, phoneSuffix, true);
+    }
+
+    public static FakePerson registerUniquePerson(
+            String suffix, String phoneSuffix, boolean isKnown) {
+        FakePerson person =
+                new FakePerson(
+                        "CTS Person " + suffix,
+                        "cts_person_" + suffix,
+                        "content://cts_photo_" + suffix,
+                        3,
+                        isKnown,
+                        "555-" + phoneSuffix,
+                        suffix + "@android.com",
+                        "cts_group_" + suffix);
+        registerPerson(person);
+        return person;
+    }
+
+    public static FakeGroup registerUniqueGroup(String suffix) {
+        FakeGroup group = new FakeGroup("CTS Group " + suffix, "cts_group_" + suffix);
+        registerGroup(group);
+        return group;
+    }
+
+    public static void clearPersons() {
+        sPersons.clear();
+    }
+
+    public static void clearGroups() {
+        sGroups.clear();
+    }
+
+    public static List<FakePerson> getPersons() {
+        return sPersons;
+    }
+
+    public static List<FakeGroup> getGroups() {
+        return sGroups;
+    }
 
     public static void reset() {
         sPersons.clear();
