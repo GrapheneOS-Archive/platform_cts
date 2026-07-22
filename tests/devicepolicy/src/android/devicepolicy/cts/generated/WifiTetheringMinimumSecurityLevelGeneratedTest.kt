@@ -19,7 +19,7 @@
 package android.devicepolicy.cts
 
 import android.app.admin.flags.Flags
-import android.app.admin.policy.DeviceConnectivityManagement
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
@@ -64,25 +64,23 @@ public final class WifiTetheringMinimumSecurityLevelPolicyScopeDevice
 @ApiTest(
     apis =
         [
-            "android.app.admin.policy.DeviceConnectivityManagement#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL",
-            "android.app.admin.policy.DeviceConnectivityManagement#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_ANY",
-            "android.app.admin.policy.DeviceConnectivityManagement#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_PERSONAL",
-            "android.app.admin.policy.DeviceConnectivityManagement#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_WPA3_PERSONAL",
-            "android.app.admin.policy.DeviceConnectivityManagement#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA3_PERSONAL",
+            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL",
+            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_ANY",
+            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_PERSONAL",
+            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_WPA3_PERSONAL",
+            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA3_PERSONAL",
         ]
 )
 class WifiTetheringMinimumSecurityLevelGeneratedTest : CommonPolicyTests<Int>() {
 
-    override val policyIdentifier by lazy {
-        DeviceConnectivityManagement.WIFI_TETHERING_MINIMUM_SECURITY_LEVEL
-    }
+    override val policyIdentifier by lazy { Wifi.WIFI_TETHERING_MINIMUM_SECURITY_LEVEL }
 
     override val validValues by lazy {
         listOf(
-            DeviceConnectivityManagement.WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_ANY,
-            DeviceConnectivityManagement.WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_PERSONAL,
-            DeviceConnectivityManagement.WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_WPA3_PERSONAL,
-            DeviceConnectivityManagement.WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA3_PERSONAL,
+            Wifi.WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_ANY,
+            Wifi.WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_PERSONAL,
+            Wifi.WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_WPA3_PERSONAL,
+            Wifi.WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA3_PERSONAL,
         )
     }
 
