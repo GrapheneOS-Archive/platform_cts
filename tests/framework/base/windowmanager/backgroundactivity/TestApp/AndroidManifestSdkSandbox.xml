@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="android.server.wm.backgroundactivity.appa">
+    <application>
+        <sdk-library
+            android:name="com.android.sdksandbox"
+            android:versionMajor="1" />
+        <property
+            android:name="android.sdksandbox.PROPERTY_SDK_PROVIDER_CLASS_NAME"
+            android:value="android.server.wm.backgroundactivity.appa.BackgroundActivitySdkProvider" />
+        <service
+            android:name="android.server.wm.backgroundactivity.common.TestService"
+            android:exported="true" />
+        <activity
+            android:name=".ForegroundActivity"
+            android:supportsPictureInPicture="true"
+            android:exported="true" />
+        <activity
+            android:name=".PipActivity"
+            android:exported="true"
+            android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation" />
+    </application>
+</manifest>

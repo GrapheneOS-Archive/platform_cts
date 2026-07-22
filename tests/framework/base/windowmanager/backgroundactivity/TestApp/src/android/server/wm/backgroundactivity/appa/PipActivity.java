@@ -16,6 +16,8 @@
 
 package android.server.wm.backgroundactivity.appa;
 
+import static android.server.wm.backgroundactivity.appa.Components.PipActivityExtra.ENTER_PIP;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
@@ -37,6 +39,16 @@ public class PipActivity extends Activity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         StrictMode.enableDefaults();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && getIntent().getBooleanExtra(ENTER_PIP, false)) {
+            getIntent().removeExtra(ENTER_PIP);
+            enterPictureInPictureMode(
+                    new android.app.PictureInPictureParams.Builder().build());
+        }
     }
 
     @Override

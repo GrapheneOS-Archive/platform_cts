@@ -105,6 +105,13 @@ abstract class BackgroundActivityComponentsProvider : ComponentsProvider() {
         }
     }
 
+    /** Extra key constants for [PipActivity]. */
+    abstract class PipActivityExtra {
+        companion object {
+            const val ENTER_PIP = "ENTER_PIP_EXTRA"
+        }
+    }
+
     protected fun String.toFullAction() = buildFullActionName(packageName, this)
 
     companion object {

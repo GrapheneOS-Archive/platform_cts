@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="android.server.wm.backgroundactivity.appa">
+    <application>
+        <service
+            android:name="android.server.wm.backgroundactivity.common.TestService"
+            android:exported="true"
+            android:privateComputeCore="true" />
+        <activity
+            android:name=".ForegroundActivity"
+            android:supportsPictureInPicture="true"
+            android:exported="true" />
+        <activity
+            android:name=".PipActivity"
+            android:exported="true"
+            android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation" />
+    </application>
+</manifest>
