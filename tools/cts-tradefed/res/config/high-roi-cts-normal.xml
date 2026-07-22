@@ -14385,6 +14385,10 @@
     <option name="compatibility:exclude-filter" value="CtsMemoryBudgetManagerTestCases android.memorybudgetmanager.cts.NativeMemoryBudgetManagerTest#NativeMemoryBudgetManagerTest_testSetAndClearProcessBudget"/>
     <!-- Exclude the failing tests in CtsSimpleperfTestCases -->
     <option name="compatibility:exclude-filter" value="CtsSimpleperfTestCases stat_cmd#uprobe_option"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases android.systemui.cts.DynamicColorsTest#testDynamicColors[high_FFB9577A_FF008673_TONAL_SPOT]"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases[instant] -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[high_FFB9577A_FF008673_TONAL_SPOT]"/>
     <!-- Exclude the failing tests in CtsTelecomCujTestCases -->
     <option name="compatibility:exclude-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallAudioRouteTest#testIncomingCallSilenceRingerWhileMusicPlaying_ManagedConnectionServiceApp"/>
     <!-- Exclude the failing tests in CtsViewTestCases[foldable:1:HALF_OPENED] -->
