@@ -180,6 +180,14 @@ public final class TestUtils {
                                 Socket s = serverSocket.accept();
                                 s.getOutputStream().write(HTTP_RESPONSE.getBytes());
                                 s.getOutputStream().flush();
+                                // ensure we send FIN instead of RST by draining input stream
+                                // before closing
+                                InputStream in = s.getInputStream();
+                                while (in.available() > 0) {
+                                    if (in.read() == -1) {
+                                        break;
+                                    }
+                                }
                                 s.close();
                             } catch (SocketException e) {
                                 // If serverSocket has been closed, we will
@@ -361,7 +369,8 @@ public final class TestUtils {
     }
 
     private static final int DEFAULT_CONNECTION_TIMEOUT = (int) (20 * DateUtils.SECOND_IN_MILLIS);
-    private static final long DOWNLOAD_MANAGER_TIMEOUT = 20 * DateUtils.SECOND_IN_MILLIS;
+    // 30s to be confidently longer than DownloadManager's internal 20s timeout
+    private static final long DOWNLOAD_MANAGER_TIMEOUT = 30 * DateUtils.SECOND_IN_MILLIS;
 
     /** Asserts that the DownloadManager is able to retrieve the root of a webserver on port 80 */
     public static void assertCleartextDownloadManagerSucceeds(Context ctx, String host)
