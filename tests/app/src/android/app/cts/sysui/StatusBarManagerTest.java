@@ -31,7 +31,6 @@ import android.app.StatusBarManager.DisableInfo;
 import android.app.UiAutomation;
 import android.content.Context;
 import android.os.OutcomeReceiver;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.view.KeyEvent;
@@ -262,7 +261,6 @@ public class StatusBarManagerTest {
         mStatusBarManager.setNavBarMode(invalidInput);
     }
 
-    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_RELEASE_ICON_AS_API)
     @ApiTest(apis = {"android.app.StatusBarManager#setIcon"})
     @Test(expected = SecurityException.class)
     public void testSetIcon_withoutStatusBarPermission_throws() throws Exception {
@@ -272,7 +270,6 @@ public class StatusBarManagerTest {
         mStatusBarManager.setIcon(SLOT_MUTE, android.R.drawable.stat_notify_call_mute, 0, null);
     }
 
-    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_RELEASE_ICON_AS_API)
     @ApiTest(apis = {"android.app.StatusBarManager#setIcon"})
     @Test
     public void testSetIcon_withStatusBarPermission_doesNotThrow() throws Exception {
@@ -283,7 +280,6 @@ public class StatusBarManagerTest {
         // Nothing thrown, passed
     }
 
-    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_RELEASE_ICON_AS_API)
     @ApiTest(apis = {"android.app.StatusBarManager#removeIcon"})
     @Test(expected = SecurityException.class)
     public void testRemoveIcon_withoutStatusBarPermission_throws() throws Exception {
@@ -293,7 +289,6 @@ public class StatusBarManagerTest {
         mStatusBarManager.removeIcon(SLOT_MUTE);
     }
 
-    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_RELEASE_ICON_AS_API)
     @ApiTest(apis = {"android.app.StatusBarManager#removeIcon"})
     @Test
     public void testRemoveIcon_withStatusBarPermission_doesNotThrow() throws Exception {
@@ -303,7 +298,6 @@ public class StatusBarManagerTest {
         // Nothing thrown, passed
     }
 
-    @RequiresFlagsEnabled(android.telecom.flags.Flags.FLAG_RELEASE_ICON_AS_API)
     @ApiTest(
             apis = {
                 "android.app.StatusBarManager#setIcon",
