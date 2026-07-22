@@ -39,6 +39,7 @@ const char* formatToString(aaudio_format_t format);
 const char* usageToString(aaudio_usage_t usage);
 const char* contentTypeToString(aaudio_content_type_t type);
 const char* channelMaskToString(aaudio_channel_mask_t mask);
+const char* acnChannelMaskToString(AAudio_ChannelAcnMask mask);
 const char* inputPresetToString(aaudio_input_preset_t inputPreset);
 
 static constexpr const char* FEATURE_PLAYBACK = "android.hardware.audio.output";
@@ -311,6 +312,8 @@ bool isCompressedFormat(aaudio_format_t format);
 int getDeviceTypeFromId(int32_t deviceId);
 
 bool isOffloadSupported(aaudio_format_t format, aaudio_channel_mask_t channelMask, int sampleRate);
+
+bool isAcnChannelMask(AAudio_ChannelAcnMask channelMask);
 
 int getSdkVersionFull();
 

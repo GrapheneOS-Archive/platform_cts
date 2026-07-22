@@ -551,86 +551,211 @@ INSTANTIATE_TEST_CASE_P(
                 0x40000005),
         &AAudioStreamBuilderChannelMaskTest::getTestName);
 
-using ChannelMaskAndCountParams = std::pair<aaudio_direction_t, aaudio_channel_mask_t>;
+using ChannelMaskAndCountParams =
+        std::tuple<aaudio_direction_t, aaudio_channel_mask_t, AAudio_ChannelAcnMask>;
 class AAudioStreamBuilderChannelMaskAndCountTest :
         public AAudioCtsBase, public ::testing::WithParamInterface<ChannelMaskAndCountParams> {
 public:
     static std::string getTestName(
             const ::testing::TestParamInfo<ChannelMaskAndCountParams>& info) {
         std::stringstream ss;
-        ss << (info.param.first == AAUDIO_DIRECTION_INPUT ? "INPUT_0x" : "OUTPUT_0x")
-           << std::hex << info.param.second;
+        ss << (std::get<0>(info.param) == AAUDIO_DIRECTION_INPUT ? "INPUT_" : "OUTPUT_")
+           << channelMaskToString(std::get<1>(info.param)) << "_"
+           << acnChannelMaskToString(std::get<2>(info.param));
         return ss.str();
     }
 
+    enum class ChannelSetLast {
+        COUNT_LAST,
+        MASK_LAST,
+        ACN_MASK_LAST,
+    };
+
 protected:
-    void testSetChannelMaskAndCount(aaudio_direction_t direction,
-                                    aaudio_channel_mask_t channelMask,
-                                    int32_t channelCount,
-                                    bool channelMaskFirst);
+    void testSetChannelCountMaskAndAcnMask(aaudio_direction_t direction, int32_t channelCount,
+                                           aaudio_channel_mask_t channelMask,
+                                           AAudio_ChannelAcnMask acnMask,
+                                           ChannelSetLast lastCalled);
 };
 
-void AAudioStreamBuilderChannelMaskAndCountTest::testSetChannelMaskAndCount(
-        aaudio_direction_t direction, aaudio_channel_mask_t channelMask,
-        int32_t channelCount, bool setChannelMaskFirst) {
+void AAudioStreamBuilderChannelMaskAndCountTest::testSetChannelCountMaskAndAcnMask(
+        aaudio_direction_t direction, int32_t channelCount, aaudio_channel_mask_t channelMask,
+        AAudio_ChannelAcnMask acnMask, ChannelSetLast lastCalled) {
     AAudioStreamBuilder *aaudioBuilder = nullptr;
     create_stream_builder(&aaudioBuilder);
     AAudioStreamBuilder_setDirection(aaudioBuilder, direction);
-    if (setChannelMaskFirst) {
-        AAudioStreamBuilder_setChannelMask(aaudioBuilder, channelMask);
-        AAudioStreamBuilder_setChannelCount(aaudioBuilder, channelCount);
-    } else {
-        AAudioStreamBuilder_setChannelCount(aaudioBuilder, channelCount);
-        AAudioStreamBuilder_setChannelMask(aaudioBuilder, channelMask);
+
+    switch (lastCalled) {
+        case ChannelSetLast::COUNT_LAST:
+            AAudioStreamBuilder_setChannelMask(aaudioBuilder, channelMask);
+            AAudioStreamBuilder_setChannelAcnMask(aaudioBuilder, acnMask);
+            AAudioStreamBuilder_setChannelCount(aaudioBuilder, channelCount);
+            break;
+        case ChannelSetLast::MASK_LAST:
+            AAudioStreamBuilder_setChannelCount(aaudioBuilder, channelCount);
+            AAudioStreamBuilder_setChannelAcnMask(aaudioBuilder, acnMask);
+            AAudioStreamBuilder_setChannelMask(aaudioBuilder, channelMask);
+            break;
+        case ChannelSetLast::ACN_MASK_LAST:
+            AAudioStreamBuilder_setChannelCount(aaudioBuilder, channelCount);
+            AAudioStreamBuilder_setChannelMask(aaudioBuilder, channelMask);
+            AAudioStreamBuilder_setChannelAcnMask(aaudioBuilder, acnMask);
+            break;
     }
+
     AAudioStream *aaudioStream = nullptr;
     aaudio_result_t result = AAudioStreamBuilder_openStream(aaudioBuilder, &aaudioStream);
+    ASSERT_EQ(AAUDIO_OK, AAudioStreamBuilder_delete(aaudioBuilder));
+
+    if (lastCalled == ChannelSetLast::ACN_MASK_LAST && isAcnChannelMask(acnMask)) {
+        // acn mask is not always supported, so opening stream may fail
+        if (result != AAUDIO_OK) {
+            ASSERT_EQ(nullptr, aaudioStream);
+            return;
+        }
+    }
+
     ASSERT_EQ(AAUDIO_OK, result);
     ASSERT_NE(nullptr, aaudioStream);
-    if (setChannelMaskFirst) {
-        ASSERT_EQ(channelCount, AAudioStream_getChannelCount(aaudioStream));
-        ASSERT_EQ(AAUDIO_UNSPECIFIED, AAudioStream_getChannelMask(aaudioStream));
-    } else {
-        // If channel mask is unspecified, stereo will be returned.
-        ASSERT_EQ(channelMask == AAUDIO_UNSPECIFIED ? AAUDIO_CHANNEL_STEREO : channelMask,
-                  AAudioStream_getChannelMask(aaudioStream));
-        ASSERT_EQ(channelMask == AAUDIO_UNSPECIFIED ? 2 : __builtin_popcount(channelMask),
-                  AAudioStream_getChannelCount(aaudioStream));
+
+    switch (lastCalled) {
+        case ChannelSetLast::COUNT_LAST:
+            ASSERT_EQ(channelCount, AAudioStream_getChannelCount(aaudioStream));
+            ASSERT_EQ(AAUDIO_UNSPECIFIED, AAudioStream_getChannelMask(aaudioStream));
+            break;
+        case ChannelSetLast::MASK_LAST:
+            ASSERT_EQ(channelMask == AAUDIO_UNSPECIFIED ? AAUDIO_CHANNEL_STEREO : channelMask,
+                      AAudioStream_getChannelMask(aaudioStream));
+            ASSERT_EQ(channelMask == AAUDIO_UNSPECIFIED ? 2 : __builtin_popcount(channelMask),
+                      AAudioStream_getChannelCount(aaudioStream));
+            break;
+        case ChannelSetLast::ACN_MASK_LAST:
+            if (isAcnChannelMask(acnMask)) {
+                ASSERT_EQ(acnMask, AAudioStream_getChannelAcnMask(aaudioStream));
+                ASSERT_EQ(AAUDIO_UNSPECIFIED, AAudioStream_getChannelMask(aaudioStream));
+                ASSERT_EQ(static_cast<int32_t>(static_cast<uint32_t>(acnMask) & 0xFF),
+                          AAudioStream_getChannelCount(aaudioStream));
+            } else {
+                ASSERT_EQ(static_cast<AAudio_ChannelAcnMask>(AAUDIO_UNSPECIFIED),
+                          AAudioStream_getChannelAcnMask(aaudioStream));
+            }
+            break;
     }
-    ASSERT_EQ(AAUDIO_OK, AAudioStreamBuilder_delete(aaudioBuilder));
+
     if (aaudioStream != nullptr) {
         ASSERT_EQ(AAUDIO_OK, AAudioStream_close(aaudioStream));
     }
 }
 
 TEST_P(AAudioStreamBuilderChannelMaskAndCountTest, channelMaskAndCount) {
-    const aaudio_direction_t direction = GetParam().first;
+    const aaudio_direction_t direction = std::get<0>(GetParam());
+    const aaudio_channel_mask_t posMask = std::get<1>(GetParam());
+    const AAudio_ChannelAcnMask acnMask = std::get<2>(GetParam());
     if ((direction == AAUDIO_DIRECTION_OUTPUT && !deviceSupportsFeature(FEATURE_PLAYBACK)) ||
         (direction == AAUDIO_DIRECTION_INPUT && !deviceSupportsFeature(FEATURE_RECORDING))) {
         return;
     }
-    const aaudio_channel_mask_t channelMask = GetParam().second;
+    const int32_t count = 2;
 
-    testSetChannelMaskAndCount(direction, channelMask,
-                               2 /*channelCount*/, true /*setChannelMaskFirst*/);
-    testSetChannelMaskAndCount(direction, channelMask,
-                               2 /*channelCount*/, false /*setChannelMaskFirst*/);
-
-    testSetChannelMaskAndCount(direction, AAUDIO_CHANNEL_5POINT1,
-                               2 /*channelCount*/, true /*setChannelMaskFirst*/);
-    testSetChannelMaskAndCount(direction, AAUDIO_CHANNEL_5POINT1,
-                               2 /*channelCount*/, false /*setChannelMaskFirst*/);
+    testSetChannelCountMaskAndAcnMask(direction, count, posMask, acnMask,
+                                      ChannelSetLast::COUNT_LAST);
+    testSetChannelCountMaskAndAcnMask(direction, count, posMask, acnMask,
+                                      ChannelSetLast::MASK_LAST);
+    testSetChannelCountMaskAndAcnMask(direction, count, posMask, acnMask,
+                                      ChannelSetLast::ACN_MASK_LAST);
 }
 
-INSTANTIATE_TEST_CASE_P(CMC, AAudioStreamBuilderChannelMaskAndCountTest,
-        ::testing::Values(
-                std::make_pair(AAUDIO_DIRECTION_OUTPUT, AAUDIO_CHANNEL_MONO),
-                std::make_pair(AAUDIO_DIRECTION_OUTPUT, AAUDIO_CHANNEL_5POINT1),
-                std::make_pair(AAUDIO_DIRECTION_OUTPUT, AAUDIO_UNSPECIFIED),
-                std::make_pair(AAUDIO_DIRECTION_INPUT, AAUDIO_CHANNEL_MONO),
-                std::make_pair(AAUDIO_DIRECTION_INPUT, AAUDIO_CHANNEL_5POINT1),
-                std::make_pair(AAUDIO_DIRECTION_INPUT, AAUDIO_UNSPECIFIED)),
+INSTANTIATE_TEST_CASE_P(
+        CMC, AAudioStreamBuilderChannelMaskAndCountTest,
+        ::testing::Values(std::make_tuple(AAUDIO_DIRECTION_OUTPUT, AAUDIO_CHANNEL_STEREO,
+                                          AAUDIO_CHANNEL_ACN_ORDER_1),
+                          std::make_tuple(AAUDIO_DIRECTION_OUTPUT, AAUDIO_CHANNEL_5POINT1,
+                                          AAUDIO_CHANNEL_ACN_ORDER_1_HRZ),
+                          std::make_tuple(AAUDIO_DIRECTION_OUTPUT, AAUDIO_UNSPECIFIED,
+                                          AAUDIO_CHANNEL_ACN_ORDER_2),
+                          std::make_tuple(AAUDIO_DIRECTION_INPUT, AAUDIO_CHANNEL_STEREO,
+                                          AAUDIO_CHANNEL_ACN_ORDER_1),
+                          std::make_tuple(AAUDIO_DIRECTION_INPUT, AAUDIO_CHANNEL_5POINT1,
+                                          AAUDIO_CHANNEL_ACN_ORDER_1_HRZ)),
         &AAudioStreamBuilderChannelMaskAndCountTest::getTestName);
+
+class AAudioStreamBuilderChannelAcnChannelTest
+      : public AAudioCtsBase,
+        public ::testing::WithParamInterface<AAudio_ChannelAcnMask> {
+public:
+    static std::string getTestName(const ::testing::TestParamInfo<AAudio_ChannelAcnMask>& info) {
+        std::stringstream ss;
+        ss << acnChannelMaskToString(info.param);
+        return ss.str();
+    }
+
+    void testChannelAcnMask(AAudio_ChannelAcnMask acnMask, aaudio_direction_t direction);
+};
+
+void AAudioStreamBuilderChannelAcnChannelTest::testChannelAcnMask(AAudio_ChannelAcnMask acnMask,
+                                                                  aaudio_direction_t direction) {
+    AAudioStreamBuilder* aaudioBuilder = nullptr;
+    create_stream_builder(&aaudioBuilder);
+    AAudioStreamBuilder_setDirection(aaudioBuilder, direction);
+    AAudioStreamBuilder_setChannelAcnMask(aaudioBuilder, acnMask);
+
+    AAudioStream* aaudioStream = nullptr;
+    aaudio_result_t result = AAudioStreamBuilder_openStream(aaudioBuilder, &aaudioStream);
+
+    ASSERT_EQ(AAUDIO_OK, AAudioStreamBuilder_delete(aaudioBuilder));
+
+    if (result == AAUDIO_OK) {
+        // Opening with ACN mask may fail it is not supported.
+        ASSERT_NE(nullptr, aaudioStream);
+        ASSERT_EQ(acnMask, AAudioStream_getChannelAcnMask(aaudioStream));
+        ASSERT_EQ(AAUDIO_UNSPECIFIED, AAudioStream_getChannelMask(aaudioStream));
+        int32_t expectedCount = static_cast<int32_t>(static_cast<uint32_t>(acnMask) & 0xFF);
+        ASSERT_EQ(expectedCount, AAudioStream_getChannelCount(aaudioStream));
+    } else {
+        EXPECT_EQ(AAUDIO_ERROR_ILLEGAL_ARGUMENT, result);
+        ASSERT_EQ(nullptr, aaudioStream);
+    }
+
+    // Cleanup
+    if (aaudioStream != nullptr) {
+        ASSERT_EQ(AAUDIO_OK, AAudioStream_close(aaudioStream));
+    }
+}
+
+TEST_P(AAudioStreamBuilderChannelAcnChannelTest, openInputStream) {
+    if (!deviceSupportsFeature(FEATURE_RECORDING)) {
+        return;
+    }
+    testChannelAcnMask(GetParam(), AAUDIO_DIRECTION_INPUT);
+}
+
+TEST_P(AAudioStreamBuilderChannelAcnChannelTest, openOutputStream) {
+    if (!deviceSupportsFeature(FEATURE_PLAYBACK)) {
+        return;
+    }
+    testChannelAcnMask(GetParam(), AAUDIO_DIRECTION_OUTPUT);
+}
+
+INSTANTIATE_TEST_CASE_P(
+        CACM, AAudioStreamBuilderChannelAcnChannelTest,
+        ::testing::Values(AAUDIO_CHANNEL_ACN_ORDER_0, AAUDIO_CHANNEL_ACN_ORDER_1,
+                          AAUDIO_CHANNEL_ACN_ORDER_2, AAUDIO_CHANNEL_ACN_ORDER_3,
+                          AAUDIO_CHANNEL_ACN_ORDER_4, AAUDIO_CHANNEL_ACN_ORDER_5,
+                          AAUDIO_CHANNEL_ACN_ORDER_6, AAUDIO_CHANNEL_ACN_ORDER_7,
+                          AAUDIO_CHANNEL_ACN_ORDER_8, AAUDIO_CHANNEL_ACN_ORDER_9,
+                          AAUDIO_CHANNEL_ACN_ORDER_10, AAUDIO_CHANNEL_ACN_ORDER_11,
+                          AAUDIO_CHANNEL_ACN_ORDER_12, AAUDIO_CHANNEL_ACN_ORDER_13,
+                          AAUDIO_CHANNEL_ACN_ORDER_14, AAUDIO_CHANNEL_ACN_ORDER_0_HRZ,
+                          AAUDIO_CHANNEL_ACN_ORDER_1_HRZ, AAUDIO_CHANNEL_ACN_ORDER_2_HRZ,
+                          AAUDIO_CHANNEL_ACN_ORDER_3_HRZ, AAUDIO_CHANNEL_ACN_ORDER_4_HRZ,
+                          AAUDIO_CHANNEL_ACN_ORDER_5_HRZ, AAUDIO_CHANNEL_ACN_ORDER_6_HRZ,
+                          AAUDIO_CHANNEL_ACN_ORDER_7_HRZ, AAUDIO_CHANNEL_ACN_ORDER_8_HRZ,
+                          AAUDIO_CHANNEL_ACN_ORDER_9_HRZ, AAUDIO_CHANNEL_ACN_ORDER_10_HRZ,
+                          AAUDIO_CHANNEL_ACN_ORDER_11_HRZ, AAUDIO_CHANNEL_ACN_ORDER_12_HRZ,
+                          AAUDIO_CHANNEL_ACN_ORDER_13_HRZ, AAUDIO_CHANNEL_ACN_ORDER_14_HRZ,
+                          AAUDIO_CHANNEL_ACN_HORIZONTAL,
+                          static_cast<AAudio_ChannelAcnMask>(0x12345)),
+        &AAudioStreamBuilderChannelAcnChannelTest::getTestName);
 
 using CommonCombinationTestParams = std::tuple<aaudio_direction_t,
                                                aaudio_sharing_mode_t,
