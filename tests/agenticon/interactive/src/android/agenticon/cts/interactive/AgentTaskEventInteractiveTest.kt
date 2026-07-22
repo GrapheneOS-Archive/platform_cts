@@ -21,6 +21,7 @@ import android.agenticon.AgentTaskUpdate
 import android.app.StatusBarManager
 import android.content.Context
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.OutcomeReceiver
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
@@ -86,6 +87,31 @@ class AgentTaskEventInteractiveTest {
         val receiver = LatchedReceiver(countDownLatch)
 
         val background = Icon.createWithResource(context, R.drawable.ic_pill_animated_background)
+        val event = AgentTaskEvent.Builder("Test")
+            .setBackground(background)
+            .build()
+        val update = AgentTaskUpdate.Builder().setAgentTaskEvent(event).build()
+
+        statusBarManager.setAgentTask(update, executor, receiver)
+
+        val passed = Step.execute(VerifyAnimatedRainbowBackgroundStep::class.java)
+        assertTrue("Tester verified that the background is correct", passed)
+
+        val eventShown = countDownLatch.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        assertTrue("Event shown to user", eventShown)
+    }
+
+    @Test
+    @Interactive
+    @ApiTest(apis = ["android.agenticon.AgentTaskEvent.Builder#setBackground"])
+    fun testSetAgentTaskEvent_background_uri() {
+        val countDownLatch = CountDownLatch(1)
+        val receiver = LatchedReceiver(countDownLatch)
+
+        val uri = Uri.parse(
+            "android.resource://${context.packageName}/${R.drawable.ic_pill_animated_background}"
+        )
+        val background = Icon.createWithContentUri(uri)
         val event = AgentTaskEvent.Builder("Test")
             .setBackground(background)
             .build()
