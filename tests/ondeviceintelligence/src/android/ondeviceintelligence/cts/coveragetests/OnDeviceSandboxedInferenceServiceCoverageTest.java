@@ -17,11 +17,13 @@
 package android.ondeviceintelligence.cts.coveragetests;
 
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q2;
+import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q4;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.ondeviceintelligence.Content;
 import android.app.ondeviceintelligence.Feature;
+import android.app.ondeviceintelligence.InferenceInfo;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
 import android.app.ondeviceintelligence.Part;
 import android.app.ondeviceintelligence.TokenInfo;
@@ -120,6 +122,26 @@ public class OnDeviceSandboxedInferenceServiceCoverageTest {
 
             @Override
             public void onNewText(String text) {}
+        });
+        assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testOnGetLatestInferenceInfo_Default() throws InterruptedException {
+        OnDeviceSandboxedInferenceService service = new CtsDefaultInferenceService();
+        CountDownLatch latch = new CountDownLatch(1);
+
+        service.onGetLatestInferenceInfo(123, 0L, new OutcomeReceiver<>() {
+            @Override
+            public void onResult(List<InferenceInfo> result) {}
+
+            @Override
+            public void onError(OnDeviceIntelligenceException e) {
+                assertThat(e.getErrorCode()).isEqualTo(
+                        OnDeviceIntelligenceException.PROCESSING_ERROR_SERVICE_UNAVAILABLE);
+                latch.countDown();
+            }
         });
         assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
     }
