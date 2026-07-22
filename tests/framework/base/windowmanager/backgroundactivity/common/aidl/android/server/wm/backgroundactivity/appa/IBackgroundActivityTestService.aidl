@@ -17,8 +17,10 @@
 package android.server.wm.backgroundactivity.appa;
 
 import android.app.PendingIntent;
+import android.content.Intent;
 
 interface IBackgroundActivityTestService {
     PendingIntent generatePendingIntent(boolean isBroadcast);
     void getAndStartManageSpaceActivity();
+    void startActivity(in Intent intent);
 }

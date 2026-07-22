@@ -18,6 +18,7 @@ package android.server.wm.backgroundactivity.appa;
 
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Binder;
 import android.os.IBinder;
@@ -34,7 +35,13 @@ public class BackgroundActivityTestService extends Service {
 
     @Override
     public IBinder onBind(Intent intent) {
-        return mBinder.asBinder();
+        return createBinder(this);
+    }
+
+    static IBinder createBinder(Context context) {
+        BackgroundActivityTestService service = new BackgroundActivityTestService();
+        service.attachBaseContext(context);
+        return service.mBinder.asBinder();
     }
 
     private class MyBinder extends IBackgroundActivityTestService.Stub {
@@ -70,6 +77,12 @@ public class BackgroundActivityTestService extends Service {
             } finally {
                 Binder.restoreCallingIdentity(token);
             }
+        }
+
+        @Override
+        public void startActivity(Intent intent) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            BackgroundActivityTestService.this.startActivity(intent);
         }
     }
 }
