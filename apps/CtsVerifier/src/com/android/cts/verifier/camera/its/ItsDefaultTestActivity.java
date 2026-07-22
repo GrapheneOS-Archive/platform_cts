@@ -39,7 +39,6 @@ public class ItsDefaultTestActivity extends ItsTestActivity {
                 "scene2_g",
                 "scene3",
                 "scene4",
-                "scene5",
                 "scene6",
                 "scene8",
                 "scene9",
@@ -49,8 +48,7 @@ public class ItsDefaultTestActivity extends ItsTestActivity {
                 "scene_tele/scene7_tele",
                 "scene_flash",
                 "scene_ip",
-                "scene_gen2_chart",
-                "scene_wide_gamut");
+                "scene_gen2_chart");
     }
 
     @Override

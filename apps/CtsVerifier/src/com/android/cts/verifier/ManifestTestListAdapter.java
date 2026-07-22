@@ -196,6 +196,14 @@ public class ManifestTestListAdapter extends TestListAdapter {
     private static final String CAMERA_ITS_DEFAULT_TEST_FOLDED =
             CAMERA_ITS_DEFAULT_TEST + "[folded]";
 
+    /** The name of the camera ITS manual test of a {@link TestListItem}. */
+    private static final String CAMERA_ITS_MANUAL_TEST =
+            "com.android.cts.verifier.camera.its.ItsManualTestActivity";
+
+    /** The name of the camera ITS manual test (folded mode) of a {@link TestListItem}. */
+    private static final String CAMERA_ITS_MANUAL_TEST_FOLDED =
+            CAMERA_ITS_MANUAL_TEST + "[folded]";
+
     /** The name of the camera ITS sensor fusion test of a {@link TestListItem}. */
     private static final String CAMERA_ITS_SENSOR_FUSION_TEST =
             "com.android.cts.verifier.camera.its.SensorFusionTestActivity";
@@ -650,6 +658,8 @@ public class ManifestTestListAdapter extends TestListAdapter {
         }
         return !testName.equals(CAMERA_ITS_DEFAULT_TEST)
                 && !testName.equals(CAMERA_ITS_DEFAULT_TEST_FOLDED)
+                && !testName.equals(CAMERA_ITS_MANUAL_TEST)
+                && !testName.equals(CAMERA_ITS_MANUAL_TEST_FOLDED)
                 && !testName.equals(CAMERA_ITS_SENSOR_FUSION_TEST)
                 && !testName.equals(CAMERA_ITS_SENSOR_FUSION_TEST_FOLDED);
     }

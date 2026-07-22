@@ -1839,6 +1839,18 @@
 
     <!-- Strings for the Camera ITS test activity -->
     <string name="camera_its_test">Camera ITS Test</string>
+    <string name="camera_its_manual_test">Camera ITS Manual Test</string>
+    <string name="camera_its_manual_test_info">
+        1. Connect your Android device to a computer with adb installed via a USB cable.
+        \n\n2. Setup the CameraITS test environment by following the setup instructions in the
+        README file found in the CameraITS directory included in the CTS Verifier bundle
+        (cd CameraITS; source build/envsetup.sh;).
+        \n\n3. Setup the manual test scene described in the CameraITS README file, and mount the device with the camera facing it.
+        \n\n4. Run the ITS manual test scenes on all possible camera Ids.
+        (cd CameraITS; python tools/run_all_tests.py).  Once all
+        of the tests have been run, the \'PASS\' button will be enabled if all of the tests have
+        succeeded.
+    </string>
     <string name="camera_its_sensor_fusion_test">Camera ITS Sensor Fusion Rig Test</string>
     <string name="camera_its_test_info">
         1. Connect your Android device to a computer with adb installed via a USB cable.
