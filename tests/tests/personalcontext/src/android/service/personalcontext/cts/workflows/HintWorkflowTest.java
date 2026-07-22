@@ -102,8 +102,8 @@ public class HintWorkflowTest {
                 "android.service.personalcontext.hint.BundleHint.Builder#build",
             })
     @Test
-    @Ignore("b/534432634")
     public void testNoRefinersHintWorkflowFinishes() {
+        mWorkflow.waitForComponentsReady();
         final ContextHint hint = createBasicHint(mWorkflow);
         mPersonalContextManager.publishTriggeringHint(List.of(hint), List.of(), List.of());
         mWorkflow.flush();
