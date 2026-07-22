@@ -45,6 +45,7 @@ java_defaults {
         "android.os.flags-aconfig-java",
         "android.crashrecovery.flags-aconfig-java",
         "android.permission.flags-aconfig-java",
+        "com.android.window.flags.window-aconfig-java",
         "backstage_power_flags_lib",
         "sdk_sandbox_flags_lib",
         "cts_backported_fixes",
