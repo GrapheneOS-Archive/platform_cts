@@ -37,6 +37,7 @@ import static android.view.KeyEvent.KEYCODE_7;
 import static android.view.KeyEvent.KEYCODE_8;
 import static android.view.KeyEvent.KEYCODE_9;
 import static android.view.KeyEvent.keyCodeToString;
+import static android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
@@ -67,6 +68,7 @@ import android.view.Display;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.WindowManager.LayoutParams;
 
 import androidx.annotation.NonNull;
@@ -118,9 +120,15 @@ public class WindowFocusTests extends WindowManagerTestBase {
     }
 
     private static void tapOn(@NonNull Activity activity) {
-        final Point p = getCenterOfActivityOnScreen(activity);
-        final int displayId = activity.getDisplayId();
+        tapOn(activity.getWindow().getDecorView());
+    }
 
+    private static void tapOn(@NonNull View view) {
+        final Point p = getCenterOfViewOnScreen(view);
+        tapOn(p, view.getDisplay().getDisplayId());
+    }
+
+    private static void tapOn(@NonNull Point p, int displayId) {
         final long downTime = SystemClock.elapsedRealtime();
         final MotionEvent downEvent = MotionEvent.obtain(downTime, downTime,
                 MotionEvent.ACTION_DOWN, p.x, p.y, 0 /* metaState */);
@@ -132,12 +140,10 @@ public class WindowFocusTests extends WindowManagerTestBase {
         getInstrumentation().sendPointerSync(upEvent);
     }
 
-    private static Point getCenterOfActivityOnScreen(@NonNull Activity activity) {
-        final View decorView = activity.getWindow().getDecorView();
+    private static Point getCenterOfViewOnScreen(@NonNull View view) {
         final int[] location = new int[2];
-        decorView.getLocationOnScreen(location);
-        return new Point(location[0] + decorView.getWidth() / 2,
-                location[1] + decorView.getHeight() / 2);
+        view.getLocationOnScreen(location);
+        return new Point(location[0] + view.getWidth() / 2, location[1] + view.getHeight() / 2);
     }
 
     /**
@@ -456,6 +462,7 @@ public class WindowFocusTests extends WindowManagerTestBase {
     public void testTapNonFocusableWindow() throws Throwable {
         assumeTrue(supportsMultiDisplay());
         assumeFalse(perDisplayFocusEnabled());
+        assumeFalse(android.view.flags.Flags.enableGlobalKeyboardWindowNavigation());
 
         PrimaryActivity primaryActivity = startActivity(PrimaryActivity.class, getMainDisplayId());
         final SecondaryActivity secondaryActivity =
@@ -476,6 +483,47 @@ public class WindowFocusTests extends WindowManagerTestBase {
         // Ensure secondary activity still has focus
         secondaryActivity.waitAndAssertWindowFocusState(true);
         primaryActivity.waitAndAssertWindowFocusState(false);
+    }
+
+    @Test
+    public void testTapNonFocusableWindow_displayMovesToFront() throws Throwable {
+        // With enableGlobalKeyboardWindowNavigation(), tapping on non focusable window moves
+        // display it's on to focus
+        assumeTrue(android.view.flags.Flags.enableGlobalKeyboardWindowNavigation());
+        assumeTrue(supportsMultiDisplay());
+        assumeFalse(perDisplayFocusEnabled());
+
+        PrimaryActivity primaryActivity = startActivity(PrimaryActivity.class, getMainDisplayId());
+
+        Context windowContext =
+                primaryActivity.createWindowContext(
+                        primaryActivity.getDisplay(), TYPE_APPLICATION_OVERLAY, null);
+        WindowManager wm = windowContext.getSystemService(WindowManager.class);
+        View overlayView = new View(windowContext);
+
+        try {
+            getInstrumentation()
+                    .runOnMainSync(
+                            () -> {
+                                LayoutParams p = new LayoutParams(TYPE_APPLICATION_OVERLAY);
+                                p.flags = LayoutParams.FLAG_NOT_FOCUSABLE;
+                                wm.addView(overlayView, p);
+                            });
+            assertTrue(
+                    "Failed to reach stable window geometry",
+                    waitForStableWindowGeometry(Duration.ofSeconds(5)));
+
+            // Launch secondary activity on a secondary display to ensure secondary display focus
+            createManagedInvisibleDisplaySession().startActivityAndFocus();
+
+            // Tap the non-focusable overlay window on the main display. Even though window is,
+            // non-focusable, the display will get focus, and the top activity (primaryActivity)
+            // will resume focus
+            tapOn(overlayView);
+            primaryActivity.waitAndAssertWindowFocusState(true);
+        } finally {
+            getInstrumentation().runOnMainSync(() -> wm.removeViewImmediate(overlayView));
+        }
     }
 
     private static class InputTargetActivity extends FocusableActivity {

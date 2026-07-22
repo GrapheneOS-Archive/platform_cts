@@ -35,6 +35,7 @@ android_test {
         "androidx.test.rules",
         "androidx.test.rules-nodeps",
         "androidx.test.runner-nodeps",
+        "android.view.flags-aconfig-java",
         "com.android.window.flags.window-aconfig-java",
         "compatibility-device-util-axt",
         "cts-input-lib",
