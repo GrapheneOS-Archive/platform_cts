@@ -76,8 +76,11 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
     private static final int TIMEOUT_US = 1000000; // 1 sec
     private static final int IFRAME_INTERVAL = 10; // 10 seconds between I-frames
 
-    private final MediaCodecList mAllCodecs = new MediaCodecList(MediaCodecList.ALL_CODECS);
-    private final MediaCodecInfo[] mAllInfos = mAllCodecs.getCodecInfos();
+    private static final MediaCodecList sAllCodecs = new MediaCodecList(MediaCodecList.ALL_CODECS);
+    private static final MediaCodecInfo[] sAllInfos = sAllCodecs.getCodecInfos();
+    private static final MediaCodecList sRegularCodecs =
+            new MediaCodecList(MediaCodecList.REGULAR_CODECS);
+    private static final MediaCodecInfo[] sRegularInfos = sRegularCodecs.getCodecInfos();
 
     @Before
     @Override
@@ -464,8 +467,7 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
 
     private boolean supports(
             String mime, boolean isEncoder, int profile, int level, boolean defaultOnly) {
-        MediaCodecList mcl = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
-        for (MediaCodecInfo info : mcl.getCodecInfos()) {
+        for (MediaCodecInfo info : sRegularInfos) {
             if (isEncoder != info.isEncoder()) {
                 continue;
             }
@@ -523,7 +525,7 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         StringBuilder msg = new StringBuilder();
 
         // gather all supported video formats
-        for (MediaCodecInfo info : mAllInfos) {
+        for (MediaCodecInfo info : sAllInfos) {
             if (info.isEncoder()) {
                 continue;
             }
@@ -543,7 +545,7 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
             // implicit assumption that QCIF video is always valid.
             MediaFormat format = MediaFormat.createVideoFormat(mime, 176, 144);
             format.setFeatureEnabled(CodecCapabilities.FEATURE_AdaptivePlayback, true);
-            String codec = mAllCodecs.findDecoderForFormat(format);
+            String codec = sAllCodecs.findDecoderForFormat(format);
             if (codec == null) {
                 msg.append("could not find adaptive playback decoder for ")
                         .append(mime).append("\n");
@@ -563,7 +565,7 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         boolean skipped = true;
         boolean isPass = true;
         StringBuilder msg = new StringBuilder();
-        for (MediaCodecInfo info : mAllInfos) {
+        for (MediaCodecInfo info : sAllInfos) {
             if (info.isEncoder()) {
                 continue;
             }
@@ -642,7 +644,7 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         boolean skipped = true;
         boolean isPass = true;
         StringBuilder msg = new StringBuilder();
-        for (MediaCodecInfo info : mAllInfos) {
+        for (MediaCodecInfo info : sAllInfos) {
             boolean isEncoder = info.isEncoder();
             if (!TestUtils.isTestableCodecInCurrentMode(info.getName())) {
                 Log.d(TAG, "skip testing codec " + info.getName() + " in current mode:"
@@ -757,7 +759,7 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         };
         boolean isPass = true;
         StringBuilder msg = new StringBuilder();
-        for (MediaCodecInfo info : mAllInfos) {
+        for (MediaCodecInfo info : sAllInfos) {
             if (!info.isEncoder()) {
                 continue;
             }
@@ -817,7 +819,7 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
         boolean skipped = true;
         boolean isPass = true;
         StringBuilder msg = new StringBuilder();
-        for (MediaCodecInfo info : mAllInfos) {
+        for (MediaCodecInfo info : sAllInfos) {
             if (!TestUtils.isTestableCodecInCurrentMode(info.getName())) {
                 Log.d(TAG, "skip testing codec " + info.getName() + " in current mode:"
                                 + TestUtils.currentTestModeName());
@@ -1000,10 +1002,9 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
     @ApiTest(apis = {"android.media.MediaCodecInfo.CodecCapabilities#FEATURE_LowLatency"})
     @Test
     public void testLowLatencyFeatureIsSupportedOnly() throws IOException {
-        MediaCodecList list = new MediaCodecList(MediaCodecList.ALL_CODECS);
         boolean isPass = true;
         StringBuilder msg = new StringBuilder();
-        for (MediaCodecInfo info : list.getCodecInfos()) {
+        for (MediaCodecInfo info : sAllInfos) {
             if (!TestUtils.isTestableCodecInCurrentMode(info.getName())) {
                 Log.d(TAG, "skip testing codec " + info.getName() + " in current mode:"
                                 + TestUtils.currentTestModeName());
@@ -1033,7 +1034,7 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
     public void testGetSupportedLayeringSchemas() throws IOException {
         boolean isPass = true;
         StringBuilder msg = new StringBuilder();
-        for (MediaCodecInfo info : mAllInfos) {
+        for (MediaCodecInfo info : sAllInfos) {
             if (!TestUtils.isTestableCodecInCurrentMode(info.getName())) {
                 Log.d(TAG, "skip testing codec " + info.getName() + " in current mode:"
                                 + TestUtils.currentTestModeName());
