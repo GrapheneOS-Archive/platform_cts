@@ -492,7 +492,7 @@ def extract_frames_and_frame_shape_from_video(log_path, recording_path,
   for file in extracted_frame_files:
     img = image_processing_utils.convert_image_to_numpy_array(
         os.path.join(log_path, file))
-    frames.append(img/255.0)
+    frames.append(img)
   frame_shape = frames[0].shape
   logging.debug('Frame size %d x %d', frame_shape[1], frame_shape[0])
   return frames, frame_shape
