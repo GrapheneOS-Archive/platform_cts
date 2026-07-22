@@ -9039,8 +9039,6 @@
     <!-- CtsSdkExtensionsTestCases[instant] -->
     <option name="compatibility:include-filter" value="CtsSdkExtensionsTestCases[instant] com.android.os.ext.SdkExtensionsTest#testExtensionS"/>
     <option name="compatibility:include-filter" value="CtsSdkExtensionsTestCases[instant] com.android.os.ext.SdkExtensionsTest#testExtensionT"/>
-    <!-- CtsSdkSandboxHostSideTests -->
-    <option name="compatibility:include-filter" value="CtsSdkSandboxHostSideTests com.android.sdksandbox.cts.host.CtsSdkSandboxStorageHostTest#testSharedPreferences_SyncPropagatesUpdates"/>
     <!-- CtsSearchUiServiceTestCases -->
     <option name="compatibility:include-filter" value="CtsSearchUiServiceTestCases android.searchuiservice.cts.SearchUiManagerTest#testCreateSearchSession"/>
     <!-- CtsSeccompHostTestCases -->
@@ -14361,17 +14359,6 @@
     <option name="compatibility:include-filter" value="PccServiceNonPccClientTest com.android.cts.pcc.service.nonpccclient.PccServiceTest#bind_sendReadOnlySharedMemory_doesNotThrow"/>
     <option name="compatibility:include-filter" value="PccServiceNonPccClientTest com.android.cts.pcc.service.nonpccclient.PccServiceTest#bind_sendWritablePfd_throws"/>
     <option name="compatibility:include-filter" value="PccServiceNonPccClientTest com.android.cts.pcc.service.nonpccclient.PccServiceTest#bind_sendWritableSharedMemory_worksAsExpected"/>
-    <!-- SdkSandboxManagerTests -->
-    <option name="compatibility:include-filter" value="SdkSandboxManagerTests com.android.tests.sdksandbox.endtoend.SdkSandboxCapabilitiesTest#testQueryLauncherActivity"/>
-    <option name="compatibility:include-filter" value="SdkSandboxManagerTests com.android.tests.sdksandbox.endtoend.SdkSandboxManagerTest#testBackNavigationControl"/>
-    <option name="compatibility:include-filter" value="SdkSandboxManagerTests com.android.tests.sdksandbox.endtoend.SdkSandboxManagerTest#testGetSdkSandboxState"/>
-    <option name="compatibility:include-filter" value="SdkSandboxManagerTests com.android.tests.sdksandbox.endtoend.SdkSandboxManagerTest#testInitialSandboxTestAllowlistsAreEmpty"/>
-    <option name="compatibility:include-filter" value="SdkSandboxManagerTests com.android.tests.sdksandbox.endtoend.SdkSandboxManagerTest#testLoadSdkInBackgroundFails"/>
-    <option name="compatibility:include-filter" value="SdkSandboxManagerTests com.android.tests.sdksandbox.endtoend.SdkSandboxManagerTest#testRegisterAndGetAppOwnedSdkSandboxInterface"/>
-    <option name="compatibility:include-filter" value="SdkSandboxManagerTests com.android.tests.sdksandbox.endtoend.SdkSandboxManagerTest#testRegisterAppOwnedSdkSandboxInterfaceAlreadyRegistered"/>
-    <option name="compatibility:include-filter" value="SdkSandboxManagerTests com.android.tests.sdksandbox.endtoend.SdkSandboxManagerTest#testSandboxProcessShouldBeRunningToHostTheSandboxActivity"/>
-    <option name="compatibility:include-filter" value="SdkSandboxManagerTests com.android.tests.sdksandbox.endtoend.SdkSandboxManagerTest#testSdkSandboxPermissions"/>
-    <option name="compatibility:include-filter" value="SdkSandboxManagerTests com.android.tests.sdksandbox.endtoend.SdkSandboxManagerTest#testUnregisterAppOwnedSdkSandboxInterface"/>
     <!-- VmMultiTenancyTests.CTS -->
     <option name="compatibility:include-filter" value="VmMultiTenancyTests.CTS com.android.virt.vm_multitenancy.testapp.VmMultiTenancyTests#bootFailsWhenBothMainTaskAndTenantTaskArePresent[protectedVm=false,os=microdroid]"/>
     <option name="compatibility:include-filter" value="VmMultiTenancyTests.CTS com.android.virt.vm_multitenancy.testapp.VmMultiTenancyTests#bootFailsWhenBothMainTaskAndTenantTaskArePresent[protectedVm=true,os=microdroid]"/>
