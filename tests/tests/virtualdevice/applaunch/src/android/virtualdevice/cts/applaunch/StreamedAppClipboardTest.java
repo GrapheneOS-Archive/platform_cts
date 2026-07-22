@@ -57,6 +57,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.FeatureUtil;
+import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.After;
 import org.junit.Before;
@@ -465,6 +466,15 @@ public class StreamedAppClipboardTest {
             assumeTrue(FeatureUtil.hasSystemFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN));
             setLockCredential().gotoKeyguard();
             mRule.getWmState().assertKeyguardShowingAndNotOccluded();
+        }
+
+        @Override
+        public void close() {
+            super.close();
+            // Dismiss keyguard cleanly.
+            // Not doing this breaks the following tests.
+            SystemUtil.runShellCommandOrThrow("wm dismiss-keyguard");
+            mRule.getWmState().waitForKeyguardGone();
         }
     }
 }
