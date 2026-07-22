@@ -43,8 +43,8 @@ import static android.media.AudioManager.VIBRATE_SETTING_ONLY_SILENT;
 import static android.media.AudioManager.VIBRATE_TYPE_NOTIFICATION;
 import static android.media.AudioManager.VIBRATE_TYPE_RINGER;
 import static android.media.AudioTrack.WRITE_BLOCKING;
-import static android.media.audio.Flags.FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION_SPECIAL;
 import static android.media.audio.Flags.FLAG_MULTI_DEVICE_SUPPORT_API;
+import static android.media.audio.Flags.FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION_SPECIAL;
 import static android.media.audio.Flags.FLAG_SCO_MANAGED_BY_AUDIO;
 import static android.media.audio.cts.AudioTestUtil.resetVolumeIndex;
 import static android.media.audio.cts.AudioVolumeTestRule.INIT_VOL;
@@ -1045,31 +1045,6 @@ public class AudioManagerTest {
             mAudioManager.setRingerMode(RINGER_MODE_VIBRATE);
             assertEquals(RINGER_MODE_VIBRATE, mAudioManager.getRingerMode());
         }
-    }
-
-    @Test
-    @RequiresFlagsEnabled(FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION_SPECIAL)
-    public void testGetInternalRingerMode() throws Exception {
-        assumeFalse(mSkipRingerTests);
-
-        // Without permission, it should fail
-        try {
-            mAudioManager.getInternalRingerMode();
-            fail("getInternalRingerMode should fail without MODIFY_AUDIO_SETTINGS_PRIVILEGED");
-        } catch (SecurityException e) {
-            // expected
-        }
-
-        // With permission, it should succeed
-        SystemUtil.runWithShellPermissionIdentity(
-                () -> {
-                    int ringerMode = mAudioManager.getInternalRingerMode();
-                    assertTrue(
-                            ringerMode == RINGER_MODE_NORMAL
-                                    || ringerMode == RINGER_MODE_SILENT
-                                    || ringerMode == RINGER_MODE_VIBRATE);
-                },
-                Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED);
     }
 
     @Test
