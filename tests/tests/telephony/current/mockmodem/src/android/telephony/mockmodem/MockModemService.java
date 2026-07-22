@@ -151,10 +151,9 @@ public class MockModemService extends Service {
         }
 
         sMockModemConfigInterface = new MockModemConfigBase(mContext, mNumOfSim, mNumOfPhone);
-        sIRadioConfigImpl = new IRadioConfigImpl(this,
-            sMockModemConfigInterface,
-            sMockCentralizedNetworkAgent,
-            PHONE_ID_0);
+        sIRadioConfigImpl =
+                new IRadioConfigImpl(
+                        this, sMockModemConfigInterface, sMockCentralizedNetworkAgent, PHONE_ID_0);
         sIRadioModemImpl = new IRadioModemImpl[mNumOfPhone];
         sIRadioSimImpl = new IRadioSimImpl[mNumOfPhone];
         sIRadioNetworkImpl = new IRadioNetworkImpl[mNumOfPhone];
@@ -173,7 +172,8 @@ public class MockModemService extends Service {
             sIRadioImsImpl[i] = new IRadioImsImpl(this, sMockModemConfigInterface, i);
         }
         try {
-            sMockCentralizedNetworkAgent.setNetworkAgentInfo(sIRadioDataImpl, mNumOfPhone);
+            sMockCentralizedNetworkAgent.setNetworkAgentInfo(
+                    mContext, sIRadioDataImpl, mNumOfPhone);
         } catch (Exception e) {
             Log.e(TAG, "Failed to setNetworkAgentInfo", e);
         }
