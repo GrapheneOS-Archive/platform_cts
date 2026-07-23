@@ -33,9 +33,9 @@ from mobly import test_runner
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import adb
 from services import test_sync_servicer
+from utils import rts_constants
 from utils.event_logger import EventLogger, ResolvedTargetsEvent, RtsTestStatus, TestStatusChangeEvent
 import yaml
-
 
 # Types for audio test metrics
 TestStatus = audio_metrics.CtsVerifierAudioTestCases.TestStatus
@@ -281,9 +281,9 @@ class RtsTestExecutor(base_test.BaseTestClass):
     logging.info("Requesting verification targets from DUT...")
     cmd = [
         "am",
-        "start-foreground-service",
+        "start",
         "-n",
-        f"{self._PACKAGE}/.audio.rts.services.RtsExecutionService",
+        f"{self._PACKAGE}/.audio.rts.RtsTestActivity",
         "-a",
         f"{self._PACKAGE}.action.LIST_TESTS",
         "--ei",
@@ -293,17 +293,29 @@ class RtsTestExecutor(base_test.BaseTestClass):
     self.dut.adb.shell(cmd)
 
     try:
-      registered_entries = self.sync_servicer.wait_for_test_registration(
-          timeout=15.0
+      registered_entries, device_display_mode = (
+          self.sync_servicer.wait_for_test_registration(timeout=15.0)
       )
     except TimeoutError:
       registered_entries = []
+      device_display_mode = ""
     if not registered_entries:
       logging.warning(
           "No registered verification targets received from DUT via"
           " RegisterRtsTests."
       )
       return []
+
+    expected_display_mode = (
+        self.user_params.get("display_mode")
+        or rts_constants.DISPLAY_MODE_UNFOLDED
+    )
+    if device_display_mode.lower() != expected_display_mode.lower():
+      raise ValueError(
+          f"Display mode mismatch! Device reported '{device_display_mode}'"
+          f" but host configuration expected '{expected_display_mode}'."
+          " Aborting execution."
+      )
 
     self.test_shortname_to_fqcn_mapping = {
         _get_test_shortname(entry.test_fqcn): entry.test_fqcn
