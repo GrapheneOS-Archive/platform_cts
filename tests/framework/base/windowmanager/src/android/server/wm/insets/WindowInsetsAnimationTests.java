@@ -68,7 +68,6 @@ import java.util.List;
  * <p>Build/Install/Run: atest CtsWindowManagerDeviceInsets:WindowInsetsAnimationTests
  */
 @Presubmit
-@android.server.wm.annotation.Group2
 public class WindowInsetsAnimationTests extends WindowInsetsAnimationTestBase {
 
     @Rule

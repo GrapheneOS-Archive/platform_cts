@@ -82,7 +82,6 @@ import org.junit.Test;
  *     atest CtsWindowManagerDeviceKeyguard:KeyguardTests
  */
 @Presubmit
-@android.server.wm.annotation.Group2
 public class KeyguardTests extends KeyguardTestBase {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =

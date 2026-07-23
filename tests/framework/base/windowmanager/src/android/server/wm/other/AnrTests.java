@@ -71,7 +71,6 @@ import java.util.concurrent.CountDownLatch;
  * <p>Build/Install/Run: atest CtsWindowManagerDeviceOther:AnrTests
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class AnrTests extends ActivityManagerTestBase {
     private static final String TAG = "AnrTests";
     private LogSeparator mLogSeparator;

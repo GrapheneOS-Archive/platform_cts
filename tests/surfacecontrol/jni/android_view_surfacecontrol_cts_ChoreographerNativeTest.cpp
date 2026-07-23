@@ -46,6 +46,7 @@ struct {
     struct {
         jclass clazz;
         jmethodID checkRefreshRateIsCurrentAndSwitch;
+        jmethodID getSupportedRefreshPeriods;
     } choreographerNativeTest;
 } gJni;
 
@@ -55,6 +56,7 @@ struct RefreshRateCallback {
     RefreshRateCallback(const char* name): name(name) {}
     std::string name;
     int count{0};
+    mutable bool shouldRetry{true};
     std::chrono::nanoseconds vsyncPeriod{0LL};
 };
 
@@ -68,6 +70,7 @@ struct RefreshRateCallbackWithDisplayManager {
     JavaVM* vm;
     jobject clazz;
     int count{0};
+    mutable bool shouldRetry{true};
     std::chrono::nanoseconds vsyncPeriod{0LL};
 
     JNIEnv* getenv() {
@@ -113,6 +116,34 @@ static std::string dumpSupportedRefreshPeriods() {
     return ss.str();
 }
 
+static void updateSupportedRefreshPeriodsFromJava(JNIEnv* env, jobject object) {
+    if (!env || !object || !gJni.choreographerNativeTest.getSupportedRefreshPeriods) {
+        return;
+    }
+    jlongArray periodsArray = static_cast<jlongArray>(
+            env->CallObjectMethod(object, gJni.choreographerNativeTest.getSupportedRefreshPeriods));
+    if (!periodsArray) {
+        return;
+    }
+    gSupportedRefreshPeriods.clear();
+    const size_t count = env->GetArrayLength(periodsArray);
+    const jlong* vals = env->GetLongArrayElements(periodsArray, nullptr);
+    for (size_t i = 0; i < count; ++i) {
+        gSupportedRefreshPeriods.insert(vals[i]);
+    }
+    env->ReleaseLongArrayElements(periodsArray, const_cast<jlong*>(vals), JNI_ABORT);
+    env->DeleteLocalRef(periodsArray);
+}
+
+static void updateSupportedRefreshPeriodsIfPossible(
+        JNIEnv* env, const RefreshRateCallbackWithDisplayManager& cb) {
+    updateSupportedRefreshPeriodsFromJava(env, cb.clazz);
+}
+
+static void updateSupportedRefreshPeriodsIfPossible(JNIEnv*, const RefreshRateCallback&) {
+    // No-op for plain RefreshRateCallback
+}
+
 template <class T>
 static void verifyRefreshRateCallback(JNIEnv* env, const T& cb, int expectedMin) {
     std::lock_guard<std::mutex> _l(gLock);
@@ -125,10 +156,25 @@ static void verifyRefreshRateCallback(JNIEnv* env, const T& cb, int expectedMin)
     ASSERT(cb.vsyncPeriod > ZERO,
            "Choreographer failed to report a nonzero refresh period invoking '%s'",
            cb.name.c_str());
+    constexpr float kEpsilon = 1.f; // 1 nanosecond
+    auto isSupported = [&](int64_t period) {
+        return std::count_if(gSupportedRefreshPeriods.begin(), gSupportedRefreshPeriods.end(),
+                             [&](int64_t supportedRate) {
+                                 return std::abs(supportedRate - period) <= kEpsilon;
+                             }) > 0;
+    };
+
+    // Update gSupportedRefreshPeriods once as it may have changed as a result of the test setup
+    // where the active display mode changes. This is needed on ARR devices where
+    // Display#getSupportedRefreshRates may change when the active ARR mode changes.
+    if (!isSupported(cb.vsyncPeriod.count()) && cb.shouldRetry) {
+        updateSupportedRefreshPeriodsIfPossible(env, cb);
+        cb.shouldRetry = false;
+    }
+
     // TODO(b/441289985) SF won't switch between rates if they are too close.
     // When ARR modes with 120TE and 240TE exists on the device, then switching between two
     // with peak rate of 120Fps doesn't switch between 8333333 (120TE) and 8333332 (240TE)
-    constexpr float kEpsilon = 1.f; // 1 nanosecond
     int count_with_tolerance =
             std::count_if(gSupportedRefreshPeriods.begin(), gSupportedRefreshPeriods.end(),
                             [&](int64_t supportedRate) {
@@ -144,6 +190,7 @@ static void verifyRefreshRateCallback(JNIEnv* env, const T& cb, int expectedMin)
 static void resetRefreshRateCallback(RefreshRateCallback& cb) {
     std::lock_guard<std::mutex> _l(gLock);
     cb.count = 0;
+    cb.shouldRetry = true;
 }
 
 static jlong android_view_surfacecontrol_cts_ChoreographerNativeTest_getChoreographer(JNIEnv*, jclass) {
@@ -152,15 +199,10 @@ static jlong android_view_surfacecontrol_cts_ChoreographerNativeTest_getChoreogr
 }
 
 static jboolean android_view_surfacecontrol_cts_ChoreographerNativeTest_prepareChoreographerTests(
-        JNIEnv* env, jclass, jlong choreographerPtr, jlongArray supportedRefreshPeriods) {
+        JNIEnv* env, jobject clazz, jlong choreographerPtr) {
     std::lock_guard<std::mutex> _l{gLock};
     AChoreographer* choreographer = reinterpret_cast<AChoreographer*>(choreographerPtr);
-    const size_t count = env->GetArrayLength(supportedRefreshPeriods);
-    const jlong* vals = env->GetLongArrayElements(supportedRefreshPeriods, nullptr);
-    for (size_t i = 0; i < count; ++i) {
-        gSupportedRefreshPeriods.insert(vals[i]);
-    }
-    env->ReleaseLongArrayElements(supportedRefreshPeriods, const_cast<jlong*>(vals), JNI_ABORT);
+    updateSupportedRefreshPeriodsFromJava(env, clazz);
     return choreographer != nullptr;
 }
 
@@ -600,7 +642,7 @@ android_view_surfacecontrol_cts_ChoreographerNativeTest_testRefreshRateCallbacks
 static JNINativeMethod gMethods[] = {
         {"nativeGetChoreographer", "()J",
          (void*)android_view_surfacecontrol_cts_ChoreographerNativeTest_getChoreographer},
-        {"nativePrepareChoreographerTests", "(J[J)Z",
+        {"nativePrepareChoreographerTests", "(J)Z",
          (void*)android_view_surfacecontrol_cts_ChoreographerNativeTest_prepareChoreographerTests},
         {"nativeTestPostVsyncCallbackWithoutDelayEventuallyRunsCallbacks", "(J)V",
          (void*)android_view_surfacecontrol_cts_ChoreographerNativeTest_testPostVsyncCallbackWithoutDelayEventuallyRunsCallback},
@@ -642,6 +684,8 @@ int register_android_view_surfacecontrol_cts_ChoreographerNativeTest(JNIEnv* env
     gJni.choreographerNativeTest.clazz = static_cast<jclass>(env->NewGlobalRef(clazz));
     gJni.choreographerNativeTest.checkRefreshRateIsCurrentAndSwitch =
             env->GetMethodID(clazz, "checkRefreshRateIsCurrentAndSwitch", "(I)V");
+    gJni.choreographerNativeTest.getSupportedRefreshPeriods =
+            env->GetMethodID(clazz, "getSupportedRefreshPeriods", "()[J");
     return env->RegisterNatives(clazz, gMethods,
             sizeof(gMethods) / sizeof(JNINativeMethod));
 }

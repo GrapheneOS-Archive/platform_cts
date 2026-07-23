@@ -19,6 +19,7 @@
 use anyhow::{Context, Result};
 use clap::Parser;
 use cts_chunker::chunk_util::{self, IndexEntry};
+use std::collections::HashSet;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -89,6 +90,31 @@ fn main() -> Result<()> {
     let writer = std::io::BufWriter::new(index_file);
     serde_json::to_writer_pretty(writer, &index)
         .with_context(|| "Failed to serialize metadata schema layout JSON")?;
+
+    // Collect all chunk hashes that are referenced in this run
+    let mut active_chunks = HashSet::new();
+    for entry in &index {
+        for chunk in &entry.chunks {
+            active_chunks.insert(chunk.sha256.clone());
+        }
+    }
+
+    // Clean up any orphaned chunks in the output chunks directory
+    if chunks_dir.exists() {
+        for entry in fs::read_dir(&chunks_dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            if path.is_file() {
+                if let Some(file_name) = path.file_name().and_then(|s| s.to_str()) {
+                    if !active_chunks.contains(file_name) {
+                        fs::remove_file(&path).with_context(|| {
+                            format!("Failed to delete orphaned chunk: {:?}", path)
+                        })?;
+                    }
+                }
+            }
+        }
+    }
 
     Ok(())
 }

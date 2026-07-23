@@ -43,7 +43,6 @@ import platform.test.desktop.LogicalDisplayPointPx;
 @Presubmit
 @AppModeFull(reason = "Requires android.permission.MANAGE_ACTIVITY_TASKS")
 @RunWith(Parameterized.class)
-@android.server.wm.annotation.Group2
 public class CrossAppDragAndDropTests extends CrossAppDragAndDropTestBase {
 
     public enum LaunchMode {

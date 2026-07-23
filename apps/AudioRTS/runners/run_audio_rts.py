@@ -46,7 +46,7 @@ class TestbedSequenceResult(NamedTuple):
 class EventLogState(NamedTuple):
   """State of the event log for a testbed sequence."""
 
-  test_statuses: list[tuple[str, RtsTestStatus | str]]
+  test_statuses: list[tuple[str, RtsTestStatus | str, str]]
   has_resolved_targets: bool
   is_completed: bool
   exit_code: int | None
@@ -358,6 +358,7 @@ def parse_json_event_progress(event_log_path: str) -> EventLogState:
 
   test_states = {}
   ordered_tests = []
+  test_details = {}
   is_completed = False
   exit_code = None
   has_resolved_targets = False
@@ -381,11 +382,13 @@ def parse_json_event_progress(event_log_path: str) -> EventLogState:
           elif event == RtsEventType.TEST_STATUS_CHANGE.value:
             test_shortname = _get_test_shortname(data.get("test"))
             status_str = data.get("status")
+            detail_str = data.get("detail", "")
             try:
               status = RtsTestStatus(status_str)
             except ValueError:
               status = status_str
             test_states[test_shortname] = status
+            test_details[test_shortname] = detail_str
           elif event == RtsEventType.SEQUENCE_COMPLETED.value:
             is_completed = True
             exit_code = data.get("exit_code", 0)
@@ -398,9 +401,11 @@ def parse_json_event_progress(event_log_path: str) -> EventLogState:
 
   results = []
   for test_shortname in ordered_tests:
-    results.append(
-        (test_shortname, test_states.get(test_shortname, RtsTestStatus.PENDING))
-    )
+    results.append((
+        test_shortname,
+        test_states.get(test_shortname, RtsTestStatus.PENDING),
+        test_details.get(test_shortname, ""),
+    ))
   return EventLogState(
       test_statuses=results,
       has_resolved_targets=has_resolved_targets,
@@ -926,7 +931,7 @@ def execute_parallel_pool(
         elif not log_state.has_resolved_targets:
           status_lines.append(" - Initializing...")
         else:
-          for tname, tstatus in log_state.test_statuses:
+          for tname, tstatus, _ in log_state.test_statuses:
             status_lines.append(f" - {tname}: {tstatus}")
 
       # Decide whether to print block
@@ -1015,32 +1020,51 @@ def _print_execution_summary(
     start_run_time: float,
 ) -> None:
   """Prints detailed location logs and execution summary for each testbed."""
-  logging.info("==================================================")
+  logging.info("================ Execution Summary ================")
   logging.info("Artifacts and Log Locations for each Testbed:")
   for tb_name, _ in temp_configs:
-    logging.info("Testbed: %s", tb_name)
+    tb_log_dir = os.path.join(log_dir, tb_name)
+    logging.info("Testbed: %s output dir for each test: %s", tb_name, tb_log_dir)
     event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
     logging.info("  - Event Log File: %s", event_log_path)
     tests = resolved_mapping.get(tb_name, [])
-    statuses = {}
-
-    if os.path.exists(event_log_path):
-      log_state = parse_json_event_progress(event_log_path)
-      statuses = dict(log_state.test_statuses)
 
     if not tests:
+      logging.info("No tests are discovered or resolved")
       continue
 
-    for test in tests:
-      short_name = _get_test_shortname(test)
-      if statuses.get(short_name) == RtsTestStatus.SKIP:
-        logging.info("  - [%s] (skipped)", short_name)
-      else:
-        test_log_dir = os.path.join(log_dir, tb_name, short_name)
-        stdout_log = os.path.join(log_dir, f"{tb_name}_{short_name}_stdout.log")
-        logging.info("  - [%s]:", short_name)
-        logging.info("    - Console Stdout Log: %s", stdout_log)
-        logging.info("    - Artifacts Directory: %s", test_log_dir)
+    recorded_map = {}
+    if os.path.exists(event_log_path):
+      log_state = parse_json_event_progress(event_log_path)
+      recorded_map = {
+          name: (status, detail)
+          for name, status, detail in log_state.test_statuses
+      }
+
+    summary = []
+    for test_fqcn in tests:
+      short_name = _get_test_shortname(test_fqcn)
+      status, detail = recorded_map.get(
+          short_name, (RtsTestStatus.PENDING.value, "")
+      )
+      summary.append({
+          "name": f"[{short_name}]",
+          "status": f"({status})",
+          "detail": detail,
+      })
+
+    max_name_len = max((len(s["name"]) for s in summary), default=0)
+    max_status_len = max((len(s["status"]) for s in summary), default=0)
+
+    for s in summary:
+      line = (
+          f"  - {s['name'].ljust(max_name_len)}"
+          f" {s['status'].ljust(max_status_len)}"
+      )
+      if s["detail"]:
+        line += f" Detail: {s['detail']}"
+      logging.info(line)
+
   total_elapsed = int(time.time() - start_run_time)
   logging.info("Total execution time: %ds", total_elapsed)
   logging.info("==================================================")

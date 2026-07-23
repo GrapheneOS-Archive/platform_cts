@@ -42,6 +42,7 @@ public class TestResult {
     public static final int TEST_RESULT_PASSED = 1;
     public static final int TEST_RESULT_FAILED = 2;
     public static final String TEST_START_TIME = "start_time";
+    public static final String TEST_IS_CONTAINER = "is_container";
 
     private static final String TEST_NAME = "name";
     private static final String TEST_RESULT = "result";
@@ -54,6 +55,7 @@ public class TestResult {
     private final String mDetails;
     private final ReportLog mReportLog;
     private final TestResultHistoryCollection mHistoryCollection;
+    private final boolean mIsContainer;
 
     /** Sets the test activity's result to pass. */
     public static void setPassedResult(Activity activity, String testId, String testDetails) {
@@ -69,17 +71,22 @@ public class TestResult {
     /** Sets the test activity's result to pass including a test report log result and history. */
     public static void setPassedResult(Activity activity, String testId, String testDetails,
             ReportLog reportLog, TestResultHistoryCollection historyCollection) {
-        Log.i(TAG, "setPassedResult(activity=" + activity + ", testId=" + testId
-                + ", testDetails=" + testDetails);
+        setPassedResult(activity, testId, testDetails, reportLog, historyCollection, false);
+    }
 
-        // We store results here straight into the content provider so it can be fetched by the
-        // CTSInteractive host
-        TestResultsProvider.setTestResult(
-                activity, testId, 1, testDetails, reportLog, historyCollection,
-                null);
-
-        activity.setResult(Activity.RESULT_OK, createResult(activity, TEST_RESULT_PASSED, testId,
-                testDetails, reportLog, historyCollection));
+    /**
+     * Sets the test activity's result to pass including a test report log result, history and
+     * isContainer.
+     */
+    public static void setPassedResult(
+            Activity activity,
+            String testId,
+            String testDetails,
+            ReportLog reportLog,
+            TestResultHistoryCollection historyCollection,
+            boolean isContainer) {
+        setTestResult(
+                activity, testId, testDetails, true, reportLog, historyCollection, isContainer);
     }
 
     /** Sets the test activity's result to failed. */
@@ -96,17 +103,65 @@ public class TestResult {
     /** Sets the test activity's result to failed including a test report log result and history. */
     public static void setFailedResult(Activity activity, String testId, String testDetails,
             ReportLog reportLog, TestResultHistoryCollection historyCollection) {
-        Log.e(TAG, "setFailedResult(activity=" + activity + ", testId=" + testId
-                + ", testDetails=" + testDetails);
+        setFailedResult(activity, testId, testDetails, reportLog, historyCollection, false);
+    }
+
+    /**
+     * Sets the test activity's result to failed including a test report log result, history and
+     * isContainer.
+     */
+    public static void setFailedResult(
+            Activity activity,
+            String testId,
+            String testDetails,
+            ReportLog reportLog,
+            TestResultHistoryCollection historyCollection,
+            boolean isContainer) {
+        setTestResult(
+                activity, testId, testDetails, false, reportLog, historyCollection, isContainer);
+    }
+
+    /** Sets the test activity's result including whether it is a sub-test container. */
+    public static void setTestResult(
+            Activity activity,
+            String testId,
+            String testDetails,
+            boolean passed,
+            ReportLog reportLog,
+            TestResultHistoryCollection historyCollection,
+            boolean isContainer) {
+        int result = passed ? TEST_RESULT_PASSED : TEST_RESULT_FAILED;
+        if (passed) {
+            Log.i(
+                    TAG,
+                    "setPassedResult(activity="
+                            + activity
+                            + ", testId="
+                            + testId
+                            + ", testDetails="
+                            + testDetails);
+        } else {
+            Log.e(
+                    TAG,
+                    "setFailedResult(activity="
+                            + activity
+                            + ", testId="
+                            + testId
+                            + ", testDetails="
+                            + testDetails);
+        }
 
         // We store results here straight into the content provider so it can be fetched by the
         // CTSInteractive host
         TestResultsProvider.setTestResult(
-                activity, testId, 2, testDetails, reportLog, historyCollection,
-                null);
+                activity, testId, result, testDetails, reportLog, historyCollection, null);
 
-        activity.setResult(Activity.RESULT_OK, createResult(activity, TEST_RESULT_FAILED, testId,
-                testDetails, reportLog, historyCollection));
+        Intent data =
+                createResult(activity, result, testId, testDetails, reportLog, historyCollection);
+        if (isContainer) {
+            data.putExtra(TEST_IS_CONTAINER, true);
+        }
+        activity.setResult(Activity.RESULT_OK, data);
     }
 
     public static Intent createResult(Activity activity, int testResult, String testName,
@@ -150,7 +205,8 @@ public class TestResult {
         ReportLog reportLog = (ReportLog) data.getSerializableExtra(TEST_METRICS);
         TestResultHistoryCollection historyCollection =
                 (TestResultHistoryCollection) data.getSerializableExtra(TEST_HISTORY_COLLECTION);
-        return new TestResult(name, result, details, reportLog, historyCollection);
+        boolean isContainer = data.getBooleanExtra(TEST_IS_CONTAINER, false);
+        return new TestResult(name, result, details, reportLog, historyCollection, isContainer);
     }
 
     /**
@@ -173,12 +229,28 @@ public class TestResult {
     private TestResult(
             String name, int result, String details, ReportLog reportLog,
             TestResultHistoryCollection historyCollection) {
+        this(name, result, details, reportLog, historyCollection, false);
+    }
+
+    private TestResult(
+            String name,
+            int result,
+            String details,
+            ReportLog reportLog,
+            TestResultHistoryCollection historyCollection,
+            boolean isContainer) {
         this.mName = name;
         this.mResult = result;
         this.mDetails = details;
         this.mReportLog = reportLog;
         this.mHistoryCollection =
             historyCollection == null ? new TestResultHistoryCollection() : historyCollection;
+        this.mIsContainer = isContainer;
+    }
+
+    /** Return true if this test result belongs to a sub-test container activity. */
+    public boolean isContainer() {
+        return mIsContainer;
     }
 
     /** Return the name of the test like "com.android.cts.verifier.foo.FooTest" */

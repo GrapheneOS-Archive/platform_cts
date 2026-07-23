@@ -21,7 +21,6 @@ import android.hardware.SensorPrivacyManager
 import android.media.AudioManager
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.Postsubmit
-import android.server.wm.annotation.Group2
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.SystemUtil
@@ -36,7 +35,6 @@ import org.junit.runner.RunWith
  * atest CtsSystemUiTestCases:MicIndicatorTest
  */
 @Postsubmit
-@Group2
 @RunWith(AndroidJUnit4::class)
 @AppModeFull
 class MicIndicatorTest : TvTestBase() {

@@ -18,6 +18,7 @@ package com.android.cts.usb;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.cts.statsdatom.lib.AtomTestUtils;
@@ -232,6 +233,7 @@ public class TestUsbTest extends BaseHostJUnit4Test {
     @AppModeFull
     public void testUsbStateIntent() throws Exception {
         assumeNotEmulatorOrAdbTcp();
+        assumeFalse("Skip TVs", mDevice.hasFeature("android.software.leanback"));
 
         // Start DummyActivity to launch the APP so that CtsUsbStateBroadcastReceiver can
         // start capturing usb state intent

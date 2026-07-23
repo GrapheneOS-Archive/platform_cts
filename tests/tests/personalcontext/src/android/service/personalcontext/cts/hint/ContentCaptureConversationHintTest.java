@@ -89,9 +89,13 @@ public class ContentCaptureConversationHintTest {
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
                         + "#getClientEventTimestamp",
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
+                        + "#getClientEventTimestampMillis",
+                "android.service.personalcontext.hint.ContentCaptureConversationEvent"
                         + ".ConversationEnterEvent#getConversationSessionId",
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
                         + ".ConversationEnterEvent#getConversationEnterTimestamp",
+                "android.service.personalcontext.hint.ContentCaptureConversationEvent"
+                        + ".ConversationEnterEvent#getTimestampMillis",
             })
     @Test
     public void testConversationHint_enterEvent_parcelUnparcel() {
@@ -112,7 +116,10 @@ public class ContentCaptureConversationHintTest {
         final ConversationEnterEvent outputEnterEvent = (ConversationEnterEvent) outputEvent;
         assertThat(outputEnterEvent.getConversationSessionId()).isEqualTo(CONVERSATION_SESSION_ID);
         assertThat(outputEnterEvent.getTimestamp()).isEqualTo(enterTimestamp);
+        assertThat(outputEnterEvent.getTimestampMillis()).isEqualTo(enterTimestamp.toEpochMilli());
         assertThat(outputEnterEvent.getClientEventTimestamp()).isEqualTo(clientEventTimestamp);
+        assertThat(outputEnterEvent.getClientEventTimestampMillis())
+                .isEqualTo(clientEventTimestamp.toEpochMilli());
     }
 
     @ApiTest(
@@ -164,7 +171,11 @@ public class ContentCaptureConversationHintTest {
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
                         + "#getClientEventTimestamp",
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
-                        + ".ConversationExitEvent#getConversationSessionId"
+                        + "#getClientEventTimestampMillis",
+                "android.service.personalcontext.hint.ContentCaptureConversationEvent"
+                        + ".ConversationExitEvent#getConversationSessionId",
+                "android.service.personalcontext.hint.ContentCaptureConversationEvent"
+                        + ".ConversationExitEvent#getTimestampMillis"
             })
     @Test
     public void testConversationHint_exitEvent_parcelUnparcel() {
@@ -184,7 +195,11 @@ public class ContentCaptureConversationHintTest {
 
         final ConversationExitEvent outputExitEvent = (ConversationExitEvent) outputEvent;
         assertThat(outputExitEvent.getConversationSessionId()).isEqualTo(CONVERSATION_SESSION_ID);
+        assertThat(outputExitEvent.getTimestamp()).isEqualTo(eventTimestamp);
+        assertThat(outputExitEvent.getTimestampMillis()).isEqualTo(eventTimestamp.toEpochMilli());
         assertThat(outputExitEvent.getClientEventTimestamp()).isEqualTo(clientEventTimestamp);
+        assertThat(outputExitEvent.getClientEventTimestampMillis())
+                .isEqualTo(clientEventTimestamp.toEpochMilli());
     }
 
     @ApiTest(
@@ -236,7 +251,11 @@ public class ContentCaptureConversationHintTest {
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
                         + "#getClientEventTimestamp",
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
+                        + "#getClientEventTimestampMillis",
+                "android.service.personalcontext.hint.ContentCaptureConversationEvent"
                         + ".ConversationProcessingEvent#getTimestamp",
+                "android.service.personalcontext.hint.ContentCaptureConversationEvent"
+                        + ".ConversationProcessingEvent#getTimestampMillis",
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
                         + ".ConversationProcessingEvent#getMessageAutofillId",
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
@@ -265,10 +284,14 @@ public class ContentCaptureConversationHintTest {
         final ConversationProcessingEvent outputProcessingEvent =
                 (ConversationProcessingEvent) outputEvent;
         assertThat(outputProcessingEvent.getTimestamp()).isEqualTo(processingTimestamp);
+        assertThat(outputProcessingEvent.getTimestampMillis())
+                .isEqualTo(processingTimestamp.toEpochMilli());
         assertThat(outputProcessingEvent.getMessageAutofillId()).isEqualTo(messageAutofillId);
         assertThat(outputProcessingEvent.getConversationSessionId())
                 .isEqualTo(CONVERSATION_SESSION_ID);
         assertThat(outputProcessingEvent.getClientEventTimestamp()).isEqualTo(clientEventTimestamp);
+        assertThat(outputProcessingEvent.getClientEventTimestampMillis())
+                .isEqualTo(clientEventTimestamp.toEpochMilli());
     }
 
     @ApiTest(
@@ -327,12 +350,20 @@ public class ContentCaptureConversationHintTest {
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
                         + "#getClientEventTimestamp",
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
+                        + "#getClientEventTimestampMillis",
+                "android.service.personalcontext.hint.ContentCaptureConversationEvent"
                         + ".ConversationUpdateEvent#getConversationData",
                 "android.service.personalcontext.hint.ContentCaptureConversationEvent"
                         + ".ConversationUpdateEvent#getConversationSessionId",
+                "android.service.personalcontext.hint.ContentCaptureConversationEvent"
+                        + ".ConversationUpdateEvent#getTimestampMillis",
                 "android.service.personalcontext.hint.ConversationData#hasNewMessage",
                 "android.service.personalcontext.hint.ConversationData"
                         + ".Builder#setHasNewMessage",
+                "android.service.personalcontext.hint.ConversationData"
+                        + "#getProcessingStartTimestampMillis",
+                "android.service.personalcontext.hint.ConversationData"
+                        + "#getProcessingEndTimestampMillis",
             })
     @Test
     public void testConversationHint_updateEvent_parcelUnparcel() {
@@ -374,8 +405,17 @@ public class ContentCaptureConversationHintTest {
 
         final ConversationUpdateEvent outputUpdateEvent = (ConversationUpdateEvent) outputEvent;
         assertThat(outputUpdateEvent.getConversationData()).isEqualTo(conversationData);
+        assertThat(outputUpdateEvent.getConversationData().getProcessingStartTimestampMillis())
+                .isEqualTo(processingStartTimestamp.toEpochMilli());
+        assertThat(outputUpdateEvent.getConversationData().getProcessingEndTimestampMillis())
+                .isEqualTo(processingEndTimestamp.toEpochMilli());
         assertThat(outputUpdateEvent.getConversationSessionId()).isEqualTo(CONVERSATION_SESSION_ID);
+        assertThat(outputUpdateEvent.getTimestamp()).isEqualTo(updateTimestamp);
+        assertThat(outputUpdateEvent.getTimestampMillis())
+                .isEqualTo(updateTimestamp.toEpochMilli());
         assertThat(outputUpdateEvent.getClientEventTimestamp()).isEqualTo(clientEventTimestamp);
+        assertThat(outputUpdateEvent.getClientEventTimestampMillis())
+                .isEqualTo(clientEventTimestamp.toEpochMilli());
         assertThat(outputUpdateEvent.getConversationData().hasNewMessage()).isTrue();
     }
 
@@ -445,6 +485,7 @@ public class ContentCaptureConversationHintTest {
             apis = {
                 "android.service.personalcontext.hint.ChatMessageData#getAuthor",
                 "android.service.personalcontext.hint.ChatMessageData#getReferenceTime",
+                "android.service.personalcontext.hint.ChatMessageData#getReferenceTimeMillis",
                 "android.service.personalcontext.hint.ChatMessageData#getText",
                 "android.service.personalcontext.hint.ChatMessageData#getContentCaptureData",
                 "android.service.personalcontext.hint.ChatMessageData#isOutgoingMessage",
@@ -482,7 +523,11 @@ public class ContentCaptureConversationHintTest {
                 "android.service.personalcontext.hint"
                         + ".ConversationData#getProcessingEndTimestamp",
                 "android.service.personalcontext.hint"
+                        + ".ConversationData#getProcessingEndTimestampMillis",
+                "android.service.personalcontext.hint"
                         + ".ConversationData#getProcessingStartTimestamp",
+                "android.service.personalcontext.hint"
+                        + ".ConversationData#getProcessingStartTimestampMillis",
                 "android.service.personalcontext.hint.ConversationData#isKeyboardShown",
                 "android.service.personalcontext.hint"
                         + ".ConversationData#isLastMessageFromTheUser",
@@ -531,6 +576,8 @@ public class ContentCaptureConversationHintTest {
         assertThat(chatMessageData.getText()).isEqualTo("text");
         assertThat(chatMessageData.getAuthor()).isEqualTo("author");
         assertThat(chatMessageData.getReferenceTime()).isEqualTo(chatMessageReferenceTime);
+        assertThat(chatMessageData.getReferenceTimeMillis())
+                .isEqualTo(chatMessageReferenceTime.toEpochMilli());
         assertThat(chatMessageData.isOutgoingMessage()).isTrue();
 
         assertThat(chatMessageData.getContentCaptureData()).isEqualTo(contentCaptureData);
@@ -576,7 +623,11 @@ public class ContentCaptureConversationHintTest {
 
         assertThat(conversationData.getProcessingStartTimestamp())
                 .isEqualTo(processingStartTimestamp);
+        assertThat(conversationData.getProcessingStartTimestampMillis())
+                .isEqualTo(processingStartTimestamp.toEpochMilli());
         assertThat(conversationData.getProcessingEndTimestamp()).isEqualTo(processingEndTimestamp);
+        assertThat(conversationData.getProcessingEndTimestampMillis())
+                .isEqualTo(processingEndTimestamp.toEpochMilli());
         assertThat(conversationData.getComponentName()).isEqualTo(componentName);
         assertThat(conversationData.getInputBoxAutofillId()).isEqualTo(inputBoxAutofillId);
         assertThat(conversationData.getInputBoxText()).isEqualTo("inputBoxText");

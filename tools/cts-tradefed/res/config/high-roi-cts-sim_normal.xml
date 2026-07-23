@@ -716,7 +716,6 @@
     <option name="compatibility:include-filter" value="CtsStatsdHostTestCases android.cts.statsd.alert.AnomalyDetectionTests#testPerfetto"/>
     <option name="compatibility:include-filter" value="CtsStatsdHostTestCases android.cts.statsd.alert.AnomalyDetectionTests#testPulledAnomalyDetection"/>
     <option name="compatibility:include-filter" value="CtsStatsdHostTestCases android.cts.statsd.alert.AnomalyDetectionTests#testValueAnomalyDetection"/>
-    <option name="compatibility:include-filter" value="CtsStatsdHostTestCases android.cts.statsd.atom.TimestampSetNanosTests#testSetTimestampNanos"/>
     <option name="compatibility:include-filter" value="CtsStatsdHostTestCases android.cts.statsd.metric.MetricActivationTests#testCancellation"/>
     <option name="compatibility:include-filter" value="CtsStatsdHostTestCases android.cts.statsd.metric.ValueMetricsTests#testValueMetric"/>
     <option name="compatibility:include-filter" value="CtsStatsdHostTestCases android.cts.statsd.metric.ValueMetricsTests#testValueMetricWithConditionAndActivation"/>

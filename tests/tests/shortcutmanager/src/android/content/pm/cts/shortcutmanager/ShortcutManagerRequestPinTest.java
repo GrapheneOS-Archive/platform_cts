@@ -516,9 +516,10 @@ public class ShortcutManagerRequestPinTest extends ShortcutManagerCtsTestsBase {
     @RequiresAppLockSupported
     @RequiresFlagsEnabled({
         android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE,
         android.content.pm.Flags.FLAG_APP_LOCK_SHORTCUT_REMOVAL
     })
-    @ApiTest(apis = { "android.content.pm.ShortcutManager#isRequestPinShortcutSupported" })
+    @ApiTest(apis = {"android.content.pm.ShortcutManager#isRequestPinShortcutSupported"})
     public void testIsRequestPinShortcutSupported_whenAppLockIsEnabled_returnsFalse()
             throws Exception {
         // Launcher1 supports request pin shortcut.
@@ -541,9 +542,10 @@ public class ShortcutManagerRequestPinTest extends ShortcutManagerCtsTestsBase {
     @RequiresAppLockSupported
     @RequiresFlagsEnabled({
         android.security.Flags.FLAG_APP_LOCK_APIS,
+        android.security.Flags.FLAG_APP_LOCK_CORE,
         android.content.pm.Flags.FLAG_APP_LOCK_SHORTCUT_REMOVAL
     })
-    @ApiTest(apis = { "android.content.pm.ShortcutManager#requestPinShortcut" })
+    @ApiTest(apis = {"android.content.pm.ShortcutManager#requestPinShortcut"})
     public void testRequestPinShortcut_whenAppLockIsEnabled_returnsFalse() throws Exception {
         // Launcher1 supports request pin shortcut
         setDefaultLauncher(getInstrumentation(), mLauncherContext1);

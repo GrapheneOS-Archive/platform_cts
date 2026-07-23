@@ -33,9 +33,9 @@ from mobly import test_runner
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import adb
 from services import test_sync_servicer
+from utils import rts_constants
 from utils.event_logger import EventLogger, ResolvedTargetsEvent, RtsTestStatus, TestStatusChangeEvent
 import yaml
-
 
 # Types for audio test metrics
 TestStatus = audio_metrics.CtsVerifierAudioTestCases.TestStatus
@@ -281,9 +281,9 @@ class RtsTestExecutor(base_test.BaseTestClass):
     logging.info("Requesting verification targets from DUT...")
     cmd = [
         "am",
-        "start-foreground-service",
+        "start",
         "-n",
-        f"{self._PACKAGE}/.audio.rts.services.RtsExecutionService",
+        f"{self._PACKAGE}/.audio.rts.RtsTestActivity",
         "-a",
         f"{self._PACKAGE}.action.LIST_TESTS",
         "--ei",
@@ -293,17 +293,29 @@ class RtsTestExecutor(base_test.BaseTestClass):
     self.dut.adb.shell(cmd)
 
     try:
-      registered_entries = self.sync_servicer.wait_for_test_registration(
-          timeout=15.0
+      registered_entries, device_display_mode = (
+          self.sync_servicer.wait_for_test_registration(timeout=15.0)
       )
     except TimeoutError:
       registered_entries = []
+      device_display_mode = ""
     if not registered_entries:
       logging.warning(
           "No registered verification targets received from DUT via"
           " RegisterRtsTests."
       )
       return []
+
+    expected_display_mode = (
+        self.user_params.get("display_mode")
+        or rts_constants.DISPLAY_MODE_UNFOLDED
+    )
+    if device_display_mode.lower() != expected_display_mode.lower():
+      raise ValueError(
+          f"Display mode mismatch! Device reported '{device_display_mode}'"
+          f" but host configuration expected '{expected_display_mode}'."
+          " Aborting execution."
+      )
 
     self.test_shortname_to_fqcn_mapping = {
         _get_test_shortname(entry.test_fqcn): entry.test_fqcn
@@ -560,8 +572,11 @@ class RtsTestExecutor(base_test.BaseTestClass):
           "Test execution failed: %s. Forcing stop to reset state.", e
       )
       self.dut.adb.shell(["am", "force-stop", self._PACKAGE])
+      detail_str = getattr(e, "details", str(e))
       self.event_logger.emit(
-          TestStatusChangeEvent(test=test_fqcn, status=RtsTestStatus.FAIL)
+          TestStatusChangeEvent(
+              test=test_fqcn, status=RtsTestStatus.FAIL, detail=detail_str
+          )
       )
       raise
 
@@ -627,25 +642,22 @@ class RtsTestExecutor(base_test.BaseTestClass):
         pids = self.dut.adb.shell(f"pidof {self._PACKAGE}").strip()
         if not pids:
           raise RuntimeError(
-              f"[{test_fqcn}] {self._PACKAGE} crashed or stopped"
-              " prematurely during test."
+              f"{self._PACKAGE} crashed or stopped prematurely during test."
           )
       except adb.AdbError:
         raise RuntimeError(
-            f"[{test_fqcn}] {self._PACKAGE} process not found on device."
+            f"{self._PACKAGE} process not found on device."
         ) from None
     else:
-      raise TimeoutError(f"Test timed out waiting for {test_fqcn} completion.")
+      raise TimeoutError("Test timed out waiting for completion.")
 
     result = self.sync_servicer.get_test_result()
-    asserts.assert_is_not_none(
-        result, f"[{test_fqcn}] Test result not received from device."
-    )
+    asserts.assert_is_not_none(result, "Test result not received from device.")
 
     # Unpack the nested AudioMetricsRecord protobuf
     asserts.assert_true(
         result.HasField("audio_metrics_record"),
-        f"[{test_fqcn}] Metrics record not received from the test result.",
+        "Metrics record not received from the test result.",
     )
     metrics_record = result.audio_metrics_record
 
@@ -678,8 +690,16 @@ class RtsTestExecutor(base_test.BaseTestClass):
         TestStatus.TEST_STATUS_FAILED: RtsTestStatus.FAIL,
     }
     shortened_status = status_map.get(status, RtsTestStatus.FAIL)
+    detail_parts = []
+    if status == TestStatus.TEST_STATUS_SKIPPED:
+      detail_parts.append(f"(reason: {skip_reason_str})")
+    if test_detail:
+      detail_parts.append(test_detail)
+    detail_str = " ".join(detail_parts)
     self.event_logger.emit(
-        TestStatusChangeEvent(test=test_fqcn, status=shortened_status)
+        TestStatusChangeEvent(
+            test=test_fqcn, status=shortened_status, detail=detail_str
+        )
     )
 
     self._save_rts_test_result(result, self.current_test_info.output_path)
@@ -699,13 +719,12 @@ class RtsTestExecutor(base_test.BaseTestClass):
       asserts.skip(skip_reason_str)
 
     else:
-      failure_msg = (
-          f"[{test_fqcn}] Test explicitly failed on device with status:"
-          f" {status_str}"
+      logging.error(
+          "Test explicitly failed on device with status: %s. Detail: %s",
+          status_str,
+          test_detail if test_detail else "None",
       )
-      if test_detail:
-        failure_msg += f". Detail: {test_detail}"
-      asserts.fail(failure_msg)
+      asserts.fail(test_detail if test_detail else "")
 
   def teardown_class(self) -> None:
     """Tears down the universal executor class."""

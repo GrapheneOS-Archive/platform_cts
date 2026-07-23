@@ -27,7 +27,7 @@ import android.app.appsearch.GenericDocument
 import kotlin.collections.minus
 
 class AppFunctionMetadataTestHelper {
-    object LegacySchemaHelperApp {
+    object HelperApp {
         const val PACKAGE_NAME = "android.app.appfunctions.cts.helper"
         const val APK_PATH = TEST_APP_ROOT_FOLDER + "CtsAppFunctionTestHelper.apk"
         const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"

@@ -53,7 +53,6 @@ import java.util.List;
  *     atest CtsWindowManagerDeviceDisplay:DisplayTests
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class DisplayTests extends MultiDisplayTestBase {
 
     @Override

@@ -46,7 +46,6 @@ import org.junit.Test;
  *     atest CtsWindowManagerDeviceAnimations:DisplaySizeTest
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class DisplaySizeTest extends ActivityManagerTestBase {
 
     /** @see com.android.server.wm.UnsupportedDisplaySizeDialog */

@@ -2074,6 +2074,7 @@
         by tapping the Quick Settings tile.  Then, long press the same tile and customize the setting to allow sounds
         from Alarms and Media (if applicable) only.</string>
     <string name="attention_ringer_mode_not_silent">Please set the ringer mode to normal or vibrate by pressing a volume key and then selecting a mode icon above the volume slider.</string>
+    <string name="attention_ringer_mode_not_silent_desktop">Please turn on \"Enable notification sounds\" in Settings &gt; Sound &amp; vibration to set the ringer mode to normal.</string>
     <string name="attention_create_contacts">Create contacts for notification annotations.</string>
     <string name="attention_delete_contacts">Delete test contacts.</string>
     <string name="attention_default_order">Check that ranker defaults to time order.</string>
@@ -2548,6 +2549,7 @@ You may also be able to edit the tile to make it large and show the name.
     <string name="nas_note_enqueued_received">Check that notification was enqueued.</string>
     <string name="nls_note_received">Check that notification was received.</string>
     <string name="nls_payload_intact">Check that notification payload was intact.</string>
+    <string name="nls_enable_notification_sound">Please enable \"Enable notification sounds\" under Sound settings and return here.</string>
     <string name="nls_audibly_alerted">Check that notification audibly alerting was reported correctly.</string>
     <string name="nas_adjustment_payload_intact">Check that the Assistant can adjust notifications.</string>
     <string name="nas_adjustment_enqueue_payload_intact">Check that the Assistant can adjust notifications on enqueue.</string>

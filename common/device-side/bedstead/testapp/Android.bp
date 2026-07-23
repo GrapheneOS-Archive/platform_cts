@@ -28,6 +28,8 @@ android_library {
         "androidx.annotation_annotation",
         "RemoteFrameworkClasses",
         "TestApisReflection",
+        "device_policy_aconfig_flags_lib",
+        "android.companion.flags-aconfig-java",
     ],
     manifest: "src/testapps/main/AndroidManifest.xml",
     min_sdk_version: "29",

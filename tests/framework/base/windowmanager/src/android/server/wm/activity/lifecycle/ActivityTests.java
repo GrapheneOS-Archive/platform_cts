@@ -55,7 +55,6 @@ import java.util.Collections;
  */
 @Presubmit
 @MediumTest
-@android.server.wm.annotation.Group3
 public class ActivityTests extends ActivityLifecycleClientTestBase {
     @Test
     public void testReleaseActivityInstance_visible() throws Exception {

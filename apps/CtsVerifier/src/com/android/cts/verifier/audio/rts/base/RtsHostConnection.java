@@ -23,6 +23,8 @@ import android.content.ServiceConnection;
 import android.os.IBinder;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
+
 import com.android.cts.audiorts.proto.EndTestRequest;
 import com.android.cts.audiorts.proto.RegisterRtsTestsRequest;
 import com.android.cts.audiorts.proto.RegisterRtsTestsResponse;
@@ -33,6 +35,7 @@ import com.android.cts.audiorts.proto.TestSyncServiceGrpc;
 import com.android.cts.verifier.audio.rts.services.RtsHostBridgeService;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Android-style connection proxy class that orchestrates bindings to the remote bridge service,
@@ -103,11 +106,15 @@ public class RtsHostConnection {
         return (mHostBridgeService != null) ? mHostBridgeService.getTestSyncStub() : null;
     }
 
-    public boolean registerRtsTestTargets(List<RtsTestEntry> entries) {
+    public boolean registerRtsTestTargets(List<RtsTestEntry> entries, @NonNull String displayMode) {
+        Objects.requireNonNull(displayMode, "displayMode must not be null");
         TestSyncServiceGrpc.TestSyncServiceBlockingStub stub = getTestSyncStub();
         if (stub != null && entries != null) {
             RegisterRtsTestsRequest request =
-                    RegisterRtsTestsRequest.newBuilder().addAllRtsTestEntries(entries).build();
+                    RegisterRtsTestsRequest.newBuilder()
+                            .addAllRtsTestEntries(entries)
+                            .setDisplayMode(displayMode)
+                            .build();
             RegisterRtsTestsResponse response = stub.registerRtsTests(request);
             return response != null && response.getAcknowledged();
         }

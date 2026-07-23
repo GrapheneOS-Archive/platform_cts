@@ -30,7 +30,7 @@ namespace {
 /**
  * Validate libopenxr backwards compatibility functionality.
  */
-const char* test_runtime_interface(void* vm, void* context, bool initializeLoader) {
+const char* test_runtime_interface(void* vm, void* context) {
     const char* const soname = "libopenxr.so";
     void* const so = dlopen(soname, RTLD_LAZY | RTLD_LOCAL);
     if (so == nullptr) {
@@ -39,24 +39,22 @@ const char* test_runtime_interface(void* vm, void* context, bool initializeLoade
     }
 
     XrResult result = XR_ERROR_RUNTIME_FAILURE;
-    if (initializeLoader) {
-        const auto initialize =
-                reinterpret_cast<PFN_xrInitializeLoaderKHR>(dlsym(so, "xrInitializeLoaderKHR"));
-        if (initialize == nullptr) {
-            ALOGI("Must define xrInitializeLoaderKHR");
-            return "ERROR";
-        }
-        const XrLoaderInitInfoAndroidKHR loader_android_info{
-                .type = XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR,
-                .applicationVM = vm,
-                .applicationContext = context,
-        };
-        result = initialize(
-                reinterpret_cast<const XrLoaderInitInfoBaseHeaderKHR*>(&loader_android_info));
-        if (result != XR_SUCCESS) {
-            ALOGI("xrInitializeLoaderKHR failed");
-            return "ERROR";
-        }
+    const auto initialize =
+            reinterpret_cast<PFN_xrInitializeLoaderKHR>(dlsym(so, "xrInitializeLoaderKHR"));
+    if (initialize == nullptr) {
+        ALOGI("Must define xrInitializeLoaderKHR");
+        return "ERROR";
+    }
+    const XrLoaderInitInfoAndroidKHR loader_android_info{
+            .type = XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR,
+            .applicationVM = vm,
+            .applicationContext = context,
+    };
+    result = initialize(
+            reinterpret_cast<const XrLoaderInitInfoBaseHeaderKHR*>(&loader_android_info));
+    if (result != XR_SUCCESS) {
+        ALOGI("xrInitializeLoaderKHR failed");
+        return "ERROR";
     }
 
     const auto negotiate = reinterpret_cast<PFN_xrNegotiateLoaderRuntimeInterface>(
@@ -95,29 +93,27 @@ const char* test_runtime_interface(void* vm, void* context, bool initializeLoade
 /**
  * Validate libopenxr loader functionality.
  */
-const char* test_loader_interface(void* vm, void* context, bool initializeLoader) {
+const char* test_loader_interface(void* vm, void* context) {
     XrResult result = XR_ERROR_RUNTIME_FAILURE;
 
-    if (initializeLoader) {
-        PFN_xrInitializeLoaderKHR initialize = nullptr;
-        result = xrGetInstanceProcAddr(XR_NULL_HANDLE, "xrInitializeLoaderKHR",
-                                       reinterpret_cast<PFN_xrVoidFunction*>(&initialize));
-        if (result != XR_SUCCESS) {
-            ALOGI("xrGetInstanceProcAddr MUST return valid xrInitializeLoaderKHR pointer");
-            return "ERROR";
-        }
+    PFN_xrInitializeLoaderKHR initialize = nullptr;
+    result = xrGetInstanceProcAddr(XR_NULL_HANDLE, "xrInitializeLoaderKHR",
+                                   reinterpret_cast<PFN_xrVoidFunction*>(&initialize));
+    if (result != XR_SUCCESS) {
+        ALOGI("xrGetInstanceProcAddr MUST return valid xrInitializeLoaderKHR pointer");
+        return "ERROR";
+    }
 
-        const XrLoaderInitInfoAndroidKHR loader_android_info{
-                .type = XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR,
-                .applicationVM = vm,
-                .applicationContext = context,
-        };
-        result = initialize(
-                reinterpret_cast<const XrLoaderInitInfoBaseHeaderKHR*>(&loader_android_info));
-        if (result != XR_SUCCESS) {
-            ALOGI("xrInitializeLoaderKHR failed");
-            return "ERROR";
-        }
+    const XrLoaderInitInfoAndroidKHR loader_android_info{
+            .type = XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR,
+            .applicationVM = vm,
+            .applicationContext = context,
+    };
+    result = initialize(
+            reinterpret_cast<const XrLoaderInitInfoBaseHeaderKHR*>(&loader_android_info));
+    if (result != XR_SUCCESS) {
+        ALOGI("xrInitializeLoaderKHR failed");
+        return "ERROR";
     }
 
     const XrInstanceCreateInfo
@@ -212,7 +208,7 @@ const char* test_runtime_jni_interface(void* vm, void* context) {
 
     switch (result) {
         case XR_SUCCESS: {
-            bool (XRAPI_PTR *xrGetRemoteClassSuccessANDROIDTS)() = nullptr;
+            bool(XRAPI_PTR * xrGetRemoteClassSuccessANDROIDTS)() = nullptr;
             get_proc_addr(instance, "xrGetRemoteClassSuccessANDROIDTS",
                           reinterpret_cast<PFN_xrVoidFunction*>(&xrGetRemoteClassSuccessANDROIDTS));
             if (!xrGetRemoteClassSuccessANDROIDTS()) {
@@ -243,21 +239,23 @@ extern "C" JNIEXPORT jstring JNICALL JNI_METHOD(testRuntimeJniNative)(JNIEnv* en
     return env->NewStringUTF(result);
 }
 
-extern "C" JNIEXPORT jstring JNICALL JNI_METHOD(testRuntimeInterfaceNative)(
-        JNIEnv* env, jobject /*thiz*/, jobject context, jboolean initializeLoader) {
+extern "C" JNIEXPORT jstring JNICALL JNI_METHOD(testRuntimeInterfaceNative)(JNIEnv* env,
+                                                                            jobject /*thiz*/,
+                                                                            jobject context) {
     ALOGI("JNI_METHOD(testRuntimeInterfaceNative)");
     JavaVM* vm = nullptr;
     env->GetJavaVM(&vm);
-    const char* result = test_runtime_interface(vm, context, initializeLoader);
+    const char* result = test_runtime_interface(vm, context);
     return env->NewStringUTF(result);
 }
 
-extern "C" JNIEXPORT jstring JNICALL JNI_METHOD(testLoaderInterfaceNative)(
-        JNIEnv* env, jobject /*thiz*/, jobject context, jboolean initializeLoader) {
+extern "C" JNIEXPORT jstring JNICALL JNI_METHOD(testLoaderInterfaceNative)(JNIEnv* env,
+                                                                           jobject /*thiz*/,
+                                                                           jobject context) {
     ALOGI("JNI_METHOD(testLoaderInterfaceNative)");
     JavaVM* vm = nullptr;
     env->GetJavaVM(&vm);
-    const char* result = test_loader_interface(vm, context, initializeLoader);
+    const char* result = test_loader_interface(vm, context);
     return env->NewStringUTF(result);
 }
 

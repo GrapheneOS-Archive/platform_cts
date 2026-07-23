@@ -55,7 +55,6 @@ import org.junit.Test;
  *     atest CtsWindowManagerDeviceTaskFragment:TaskFragmentOrganizerTest
  */
 @Presubmit
-@android.server.wm.annotation.Group2
 public class TaskFragmentOrganizerTest extends TaskFragmentOrganizerTestBase {
     private final ComponentName mLaunchingActivity =
             new ComponentName(mContext, MetricsActivity.class);

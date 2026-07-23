@@ -2024,18 +2024,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         }
     }
 
-    @Override
-    @After
-    public void tearDown() throws Exception {
-        // Disassociate companion apps
-        disassociateCompanionApp(APP_A_PACKAGE_NAME);
-        disassociateCompanionApp(APP_A_33_PACKAGE_NAME);
-        // Reset compat changes
-        executeShellCommand("am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
-        executeShellCommand(
-                "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_33_PACKAGE_NAME);
-        super.tearDown();
-    }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_BAL_RESTRICT_COMPANION_BAL)
@@ -2044,19 +2032,25 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                 mContext.getPackageManager()
                         .hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP));
 
-        // Force enable compat change for AppA (simulating target SDK > CINNAMON_BUN)
-        executeShellCommand(
-                "am compat enable " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
+        try {
+            // Force enable compat change for AppA (simulating target SDK > CINNAMON_BUN)
+            executeShellCommand(
+                    "am compat enable " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
 
-        associateCompanionApp(APP_A_PACKAGE_NAME);
+            associateCompanionApp(APP_A_PACKAGE_NAME);
 
-        // Start AppA background activity and verify it is blocked
-        sendBroadcastAndWait(APP_A_SIMPLE_BROADCAST_RECEIVER);
-        startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
+            // Start AppA background activity and verify it is blocked
+            sendBroadcastAndWait(APP_A_SIMPLE_BROADCAST_RECEIVER);
+            startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
 
-        assertPackageNotFocused(APP_A_PACKAGE_NAME);
-        assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
-        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
+            assertPackageNotFocused(APP_A_PACKAGE_NAME);
+            assertTaskStackIsEmpty(APP_A_BACKGROUND_ACTIVITY);
+            assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
+        } finally {
+            disassociateCompanionApp(APP_A_PACKAGE_NAME);
+            executeShellCommand(
+                    "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
+        }
     }
 
     @Test
@@ -2066,19 +2060,26 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                 mContext.getPackageManager()
                         .hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP));
 
-        // Compat change is disabled by default for AppA33 (target SDK 33 <= CINNAMON_BUN)
-        executeShellCommand(
-                "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_33_PACKAGE_NAME);
+        try {
+            // Compat change is disabled by default for AppA33 (target SDK 33 <= CINNAMON_BUN)
+            executeShellCommand(
+                    "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_33_PACKAGE_NAME);
 
-        associateCompanionApp(APP_A_33_PACKAGE_NAME);
+            associateCompanionApp(APP_A_33_PACKAGE_NAME);
 
-        // Start AppA33 background activity and verify it is allowed
-        startBackgroundActivity(APP_A_33_TEST_SERVICE, APP_A_33_BACKGROUND_ACTIVITY);
+            // Start AppA33 background activity and verify it is allowed
+            startBackgroundActivity(APP_A_33_TEST_SERVICE, APP_A_33_BACKGROUND_ACTIVITY);
 
-        assertActivityFocused(APP_A_33_BACKGROUND_ACTIVITY);
-        assertTaskStackHasComponents(APP_A_33_BACKGROUND_ACTIVITY, APP_A_33_BACKGROUND_ACTIVITY);
-        assertActivityStartAllowedByBal(
-                APP_A_33_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_COMPONENT");
+            assertActivityFocused(APP_A_33_BACKGROUND_ACTIVITY);
+            assertTaskStackHasComponents(
+                    APP_A_33_BACKGROUND_ACTIVITY, APP_A_33_BACKGROUND_ACTIVITY);
+            assertActivityStartAllowedByBal(
+                    APP_A_33_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_COMPONENT");
+        } finally {
+            disassociateCompanionApp(APP_A_33_PACKAGE_NAME);
+            executeShellCommand(
+                    "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_33_PACKAGE_NAME);
+        }
     }
 
     @Test
@@ -2088,18 +2089,24 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
                 mContext.getPackageManager()
                         .hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP));
 
-        // Even if compat change is enabled, if flag is disabled, BAL should be allowed.
-        executeShellCommand(
-                "am compat enable " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
+        try {
+            // Even if compat change is enabled, if flag is disabled, BAL should be allowed.
+            executeShellCommand(
+                    "am compat enable " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
 
-        associateCompanionApp(APP_A_PACKAGE_NAME);
+            associateCompanionApp(APP_A_PACKAGE_NAME);
 
-        sendBroadcastAndWait(APP_A_SIMPLE_BROADCAST_RECEIVER);
-        startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
+            sendBroadcastAndWait(APP_A_SIMPLE_BROADCAST_RECEIVER);
+            startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
 
-        assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
-        assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
-        assertActivityStartAllowedByBal(
-                APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_COMPONENT");
+            assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+            assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
+            assertActivityStartAllowedByBal(
+                    APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_COMPONENT");
+        } finally {
+            disassociateCompanionApp(APP_A_PACKAGE_NAME);
+            executeShellCommand(
+                    "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
+        }
     }
 }

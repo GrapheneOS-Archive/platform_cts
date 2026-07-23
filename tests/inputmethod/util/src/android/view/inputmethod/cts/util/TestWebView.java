@@ -19,21 +19,22 @@ package android.view.inputmethod.cts.util;
 import static org.junit.Assert.assertNotNull;
 
 import android.content.Context;
+import android.util.JsonReader;
+import android.util.JsonToken;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.test.uiautomator.By;
-import androidx.test.uiautomator.BySelector;
-import androidx.test.uiautomator.UiDevice;
-import androidx.test.uiautomator.UiObject2;
 
-import com.android.compatibility.common.util.Timeout;
+import com.android.compatibility.common.util.PollingCheck;
 
+import java.io.IOException;
+import java.io.StringReader;
+import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -45,14 +46,29 @@ public class TestWebView {
 
     private static final class Impl extends WebView {
         private static final String MY_HTML =
-                "<html><body>Editor: <input type='text' name='testInput'></body></html>";
-        private UiDevice mUiDevice;
-        private final String mMaker;
+                """
+                <!DOCTYPE html>
+                <html>
+                    <head>
+                        <style>
+                            body { margin: 0; }
+                            textarea {
+                                width: 100vw;
+                                height: 100vh;
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        <textarea autofocus></textarea>
+                    </body>
+                </html>
+                """;
+        private final String mMarker;
 
-        Impl(Context context, UiDevice uiDevice, String maker) {
+        Impl(Context context, String marker) {
             super(context);
-            mUiDevice = uiDevice;
-            mMaker = maker;
+            mMarker = marker;
+            getSettings().setJavaScriptEnabled(true);
         }
 
         @Override
@@ -61,37 +77,13 @@ public class TestWebView {
             final int inputType = outAttrs.inputType;
             if ((inputType & EditorInfo.TYPE_MASK_CLASS) == EditorInfo.TYPE_CLASS_TEXT
                     && (inputType & EditorInfo.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT) != 0) {
-                outAttrs.privateImeOptions = mMaker;
+                outAttrs.privateImeOptions = mMarker;
             }
             return original;
         }
 
         private void loadEditorPage() {
             super.loadData(MY_HTML, "text/html", "UTF-8");
-        }
-
-        private UiObject2 getInput(Timeout timeout) {
-            final BySelector selector = By.text("Editor: ");
-            UiObject2 label = null;
-            try {
-                label = timeout.run("waitForObject(" + selector + ")",
-                        () -> mUiDevice.findObject(selector));
-            } catch (Exception e) {
-            }
-            assertNotNull("Editor label must exists on WebView", label);
-
-            // Then the input is next.
-            final UiObject2 parent = label.getParent();
-            UiObject2 previous = null;
-            for (UiObject2 child : parent.getChildren()) {
-                if (label.equals(previous)) {
-                    if (child.getClassName().equals(EditText.class.getName())) {
-                        return child;
-                    }
-                }
-                previous = child;
-            }
-            return null;
         }
     }
 
@@ -101,33 +93,111 @@ public class TestWebView {
     private TestWebView() {
     }
 
-    public static UiObject2 launchTestWebViewActivity(long timeoutMs, String maker)
+    /**
+     * Launches an Activity containing a {@link android.webkit.WebView} containing a fullscreen text
+     * editor (HTML's {@code textarea}).
+     *
+     * @param timeout timeout of loading the {@link android.webkit.WebView} page
+     * @param marker string passed to privateImeOptions of EditorInfo
+     * @return the sole WebView of the new Activity
+     */
+    public static WebView launchTestWebViewActivity(Duration timeout, String marker)
             throws Exception {
-        final AtomicReference<UiObject2> inputTextFieldRef = new AtomicReference<>();
         final AtomicReference<TestWebView.Impl> webViewRef = new AtomicReference<>();
         final CountDownLatch latch = new CountDownLatch(1);
-        final Timeout timeoutForFindObj = new Timeout("UIOBJECT_FIND_TIMEOUT",
-                timeoutMs, 2F, timeoutMs);
 
-        TestActivity.startSync(activity -> {
-            final LinearLayout layout = new LinearLayout(activity);
-            final TestWebView.Impl webView = new Impl(activity, UiDevice.getInstance(
-                    InstrumentationRegistry.getInstrumentation()), maker);
-            webView.setWebViewClient(new WebViewClient() {
-                @Override
-                public void onPageFinished(WebView view, String url) {
-                    latch.countDown();
-                }
-            });
-            webViewRef.set(webView);
-            layout.setOrientation(LinearLayout.VERTICAL);
-            layout.addView(webView);
-            webView.loadEditorPage();
-            return layout;
-        });
+        TestActivity.startSync(
+                activity -> {
+                    final LinearLayout layout = new LinearLayout(activity);
+                    final TestWebView.Impl webView = new Impl(activity, marker);
+                    webView.setWebViewClient(
+                            new WebViewClient() {
+                                @Override
+                                public void onPageFinished(WebView view, String url) {
+                                    latch.countDown();
+                                }
+                            });
+                    webViewRef.set(webView);
+                    layout.setOrientation(LinearLayout.VERTICAL);
+                    LinearLayout.LayoutParams params =
+                            new LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.MATCH_PARENT);
+                    layout.addView(webView, params);
+                    webView.loadEditorPage();
+                    return layout;
+                });
 
-        latch.await(timeoutMs, TimeUnit.MILLISECONDS);
-        inputTextFieldRef.set(webViewRef.get().getInput(timeoutForFindObj));
-        return inputTextFieldRef.get();
+        latch.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        return webViewRef.get();
+    }
+
+    /**
+     * Verifies text in the TestWebView's sole textarea.
+     *
+     * @param expectedText expected text in the TextView or WebView
+     * @param timeout timeout for the PollingCheck
+     * @param webView the WebView to check
+     * @throws AssertionError if timeout or assert fails
+     */
+    public static void verifyText(String expectedText, Duration timeout, WebView webView) {
+        final String script =
+                """
+                (() => {
+                    var el = document.querySelector('textarea');
+                    return el ? el.value : 'ELEMENT_NOT_FOUND';
+                })();
+                """;
+        final AtomicReference<String> lastSeenValue =
+                new AtomicReference<>("[lastSeenValue has never been updated]");
+        assertNotNull(webView);
+
+        PollingCheck.waitFor(
+                timeout.toMillis(),
+                () -> {
+                    final CompletableFuture<String> jsResultFuture = new CompletableFuture<>();
+                    final Duration jsEvaluationTimeout = Duration.ofMillis(1000);
+
+                    InstrumentationRegistry.getInstrumentation()
+                            .runOnMainSync(
+                                    () -> {
+                                        webView.evaluateJavascript(
+                                                script,
+                                                value -> {
+                                                    jsResultFuture.complete(value);
+                                                });
+                                    });
+
+                    String jsResult = "";
+                    try {
+                        jsResult =
+                                jsResultFuture.get(
+                                        jsEvaluationTimeout.toMillis(), TimeUnit.MILLISECONDS);
+                    } catch (Exception e) {
+                        lastSeenValue.set("[timed out evaluating Javascript]");
+                        return false;
+                    }
+
+                    String jsResultSanitized = "";
+                    try (JsonReader reader = new JsonReader(new StringReader(jsResult))) {
+                        reader.setLenient(true);
+                        if (reader.peek() == JsonToken.STRING) {
+                            jsResultSanitized = reader.nextString();
+                        }
+                    } catch (IOException e) {
+                        lastSeenValue.set(
+                                "[JSON parsing error, raw input was: <" + jsResult + ">]");
+                        return false;
+                    }
+
+                    lastSeenValue.set(jsResultSanitized);
+                    return expectedText.equals(jsResultSanitized);
+                },
+                () ->
+                        "Timed out waiting for text. Expected: <"
+                                + expectedText
+                                + ">, actual: <"
+                                + lastSeenValue.get()
+                                + ">");
     }
 }

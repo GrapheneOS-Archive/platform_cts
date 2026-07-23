@@ -521,13 +521,13 @@ def read_frame_from_file(file, file_path):
     file_path: The path of the file
 
   Returns:
-    The cv2 RGB frame, normalized.
+    The cv2 RGB frame uint8 array.
   """
   img_bgr = cv2.imread(os.path.join(file_path, file))
   scale_factor = _MAX_FRAME_WIDTH / img_bgr.shape[1]
   if scale_factor < 1.0:
     img_bgr = cv2.resize(img_bgr, None, fx=scale_factor, fy=scale_factor)
-  img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB) / 255
+  img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
   return img_rgb
 
 
@@ -546,7 +546,7 @@ def derive_rotation(
   Args:
     masking: Either "pre" or "post"
     pre_mask: Mask before any features are detected
-    frame0: Frame 0 represented as normalized rgb
+    frame0: Frame 0 represented as uint8 RGB array
     gframe0: Frame 0 represented as a cv2 greyscale
     gframe1: Frame 1 represented as a cv2 greyscale
     idx: Index of frame0 in the video clip
@@ -573,7 +573,7 @@ def derive_rotation(
     for pt in np.rint(p0_filtered).astype(int):
       x, y = pt[0][0], pt[0][1]
       cv2.circle(frame0, (x, y), 3, (100, 255, 255), -1)
-    image_processing_utils.write_image(
+    image_processing_utils.write_uint8_image(
         frame0, f'{file_name_stem}_features{j+start_frame:03d}.png')
     msg = (f'Not enough features in frame {j+start_frame}. Need at least '
            f'{_FEATURE_PTS_MIN} features, got {num_features}.')
@@ -620,7 +620,7 @@ def derive_rotation(
     # tracked in the first frame.
     for x, y in np.rint(p0_filtered[st == 1]).astype(int):
       cv2.circle(frame0, (x, y), 3, (100, 255, 255), -1)
-    image_processing_utils.write_image(
+    image_processing_utils.write_uint8_image(
         frame0, f'{file_name_stem}_features{j+start_frame:03d}.png')
 
   return rotation
@@ -680,7 +680,7 @@ def get_cam_rotations_from_files(
     rotations = []
 
     frame1 = read_frame_from_file(files[0], file_path)
-    gframe1 = cv2.cvtColor((frame1 * 255).astype(np.uint8), cv2.COLOR_RGB2GRAY)
+    gframe1 = cv2.cvtColor(frame1, cv2.COLOR_RGB2GRAY)
     frame_h, frame_w, _ = frame1.shape
     logging.debug('Frame size %d x %d', frame_w, frame_h)
     pre_mask = np.zeros_like(gframe1)
@@ -694,8 +694,7 @@ def get_cam_rotations_from_files(
       frame0 = frame1
       gframe0 = gframe1
       frame1 = read_frame_from_file(files[i], file_path)
-      gframe1 = cv2.cvtColor(
-          (frame1 * 255.0).astype(np.uint8), cv2.COLOR_RGB2GRAY)
+      gframe1 = cv2.cvtColor(frame1, cv2.COLOR_RGB2GRAY)
 
       rotation = derive_rotation(
           masking, pre_mask, frame0, gframe0, gframe1, i,
@@ -722,7 +721,7 @@ def get_cam_rotations_from_frames(
   Ensures camera rotates enough if not calling with stabilized video.
 
   Args:
-    frames: List of N images (as RGB numpy arrays).
+    frames: List of N images (as uint8 RGB numpy arrays).
     facing: Direction camera is facing.
     h: Pixel height of each frame.
     file_name_stem: file name stem including location for data.
@@ -734,7 +733,8 @@ def get_cam_rotations_from_frames(
   """
   gframes = []
   for frame in frames:
-    frame = (frame * 255.0).astype(np.uint8)  # cv2 uses [0, 255]
+    if frame.dtype != np.uint8:
+      frame = (frame * 255.0).astype(np.uint8)  # cv2 uses [0, 255]
     gframes.append(cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY))
   num_frames = len(gframes)
   logging.debug('num_frames: %d', num_frames)

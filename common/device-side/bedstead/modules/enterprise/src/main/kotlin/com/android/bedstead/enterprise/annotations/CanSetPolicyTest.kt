@@ -81,9 +81,11 @@ annotation class CanSetPolicyTest(
 fun canSetPolicyTest(
     policy: Array<Class<*>>? = emptyArray(),
     scope: Int = 0,
+    singleTestOnly: Boolean = false,
 ): CanSetPolicyTest {
     return AutoAnnotation_CanSetPolicyTestKt_canSetPolicyTest(
         policy,
-        scope
+        scope,
+        singleTestOnly,
     )
 }

@@ -30,11 +30,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import com.android.cts.verifier.R;
-import com.android.cts.verifier.audio.wavelib.DspBufferComplex;
+import com.android.cts.verifier.audio.analyzers.FrequencyAnalyzer;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
-import com.android.cts.verifier.audio.wavelib.DspBufferMath;
-import com.android.cts.verifier.audio.wavelib.DspFftServer;
-import com.android.cts.verifier.audio.wavelib.DspWindow;
 import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
@@ -113,11 +110,9 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
     private SoundPlayerObject mSPlayer;
     private SoundRecorderObject mSRecorder;
 
-    private DspBufferComplex mC;
     private DspBufferDouble mData;
+    private FrequencyAnalyzer mFrequencyAnalyzer;
 
-    private DspWindow mWindow;
-    private DspFftServer mFftServer;
     private VectorAverage mFreqAverageTone = new VectorAverage();
     private VectorAverage mFreqAverageNoise = new VectorAverage();
     private VectorAverage mFreqAverageUsbBackground = new VectorAverage();
@@ -147,6 +142,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
 
         mSPlayer = new SoundPlayerObject();
         playerSetSource(SOURCE_TONE);
+        mFrequencyAnalyzer = new FrequencyAnalyzer.Builder().setWindowSize(BLOCK_SIZE_SAMPLES).build();
 
         mSRecorder = new SoundRecorderObject(SAMPLING_RATE, BLOCK_SIZE_SAMPLES,
                 RECORD_SOURCE) {
@@ -182,17 +178,12 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
                         mRMSMax = mRMS;
                     }
 
-                    //for the current frame, compute FFT and send to the viewer.
-                    //apply window and pack as complex for now.
-                    DspBufferMath.mult(mData, mData, mWindow.mBuffer);
-                    DspBufferMath.set(mC, mData);
-                    mFftServer.fft(mC, 1);
-
+                    // compute magnitude spectrum
                     double[] magnitude;
                     if (mCurrentTest == TEST_TONE) {
-                        magnitude = computeSineAmplitudePeak(mC, mWindow);
+                        magnitude = mFrequencyAnalyzer.computeSinePeakSpectrum(mData);
                     } else {
-                        magnitude = estimateWhiteNoisePeak(mC, mWindow, SAMPLING_RATE);
+                        magnitude = mFrequencyAnalyzer.computeWhiteNoisePeakSpectrum(mData);
                     }
 
                     switch (mCurrentTest) {
@@ -260,12 +251,6 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
         //Init FFT stuff
         mAudioShortArray2 = new short[BLOCK_SIZE_SAMPLES *2];
         mData = new DspBufferDouble(BLOCK_SIZE_SAMPLES);
-        mC = new DspBufferComplex(BLOCK_SIZE_SAMPLES);
-        mFftServer = new DspFftServer(BLOCK_SIZE_SAMPLES);
-
-        int overlap = BLOCK_SIZE_SAMPLES / 2;
-
-        mWindow = new DspWindow(DspWindow.WINDOW_HANNING, BLOCK_SIZE_SAMPLES, overlap);
 
         setPassFailButtonClickListeners();
         setInfoResources(R.string.audio_frequency_voice_recognition_test,

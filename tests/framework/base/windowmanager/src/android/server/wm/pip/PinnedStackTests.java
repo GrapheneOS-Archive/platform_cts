@@ -168,7 +168,6 @@ import java.util.concurrent.TimeUnit;
 
 /** Build/Install/Run: atest CtsWindowManagerDevicePip:PinnedStackTests */
 @Presubmit
-@android.server.wm.annotation.Group2
 @RunWith(BedsteadJUnit4.class)
 public class PinnedStackTests extends ActivityManagerTestBase {
     private static final String TAG = PinnedStackTests.class.getSimpleName();

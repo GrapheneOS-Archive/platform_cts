@@ -348,11 +348,10 @@ public final class CarWatchdogTestActivity extends Activity {
                         mLock.wait(deadline - now);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
-                        continue;
+                        break;
                     } finally {
                         now = SystemClock.uptimeMillis();
                     }
-                    break;
                 }
                 if (!mNotificationReceived) {
                     setDumpMessage("ERROR: I/O Overuse notification not received.");

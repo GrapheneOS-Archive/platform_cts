@@ -76,7 +76,6 @@ import java.util.concurrent.TimeUnit;
  */
 @MediumTest
 @Presubmit
-@android.server.wm.annotation.Group3
 public class ActivityLifecycleLegacySplitScreenTests extends ActivityLifecycleClientTestBase {
 
     @Before

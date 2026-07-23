@@ -32,9 +32,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/**
- * Tests OpenXR runtime configuration and loading functionality.
- */
+/** Tests OpenXR runtime configuration and loading functionality. */
 @RunWith(DeviceJUnit4ClassRunner.class)
 @RequiresFlagsEnabled(Flags.FLAG_OPENXR_LOADER_FLAG)
 public class CtsOpenXrHostTest extends BaseHostJUnit4Test {
@@ -43,7 +41,9 @@ public class CtsOpenXrHostTest extends BaseHostJUnit4Test {
     public final CheckFlagsRule mCheckFlagsRule =
             HostFlagsValueProvider.createCheckFlagsRule(this::getDevice);
 
-    private static final String[] CLIENT_PACKAGES = {"android.openxr.cts.test_application", "android.openxr.cts.test_application_layer"};
+    private static final String[] CLIENT_PACKAGES = {
+        "android.openxr.cts.test_application", "android.openxr.cts.test_application_layer"
+    };
     private static final String GLOBAL_RUNTIME_FILE = "/system/etc/openxr/1/active_runtime.json";
     private static final int CINNAMON_BUN_2 = SdkVersionUtil.parseFullVersion("37.2");
 
@@ -81,7 +81,7 @@ public class CtsOpenXrHostTest extends BaseHostJUnit4Test {
         runDeviceTests(
                 "android.openxr.cts.test_application",
                 "android.openxr.cts.test_application.CtsOpenXrDeviceTest",
-                "testRuntimeInterfaceWithoutInitLoader");
+                "testRuntimeInterfaceMissing");
     }
 
     @Test
@@ -93,21 +93,19 @@ public class CtsOpenXrHostTest extends BaseHostJUnit4Test {
         runDeviceTests(
                 "android.openxr.cts.test_application",
                 "android.openxr.cts.test_application.CtsOpenXrDeviceTest",
-                "testLoaderInterfaceWithoutInitLoader");
+                "testLoaderInterfaceMissing");
     }
 
     // Tests with Ext runtime (libs extracted)
 
     @Test
     public void testRuntimeInterfaceWithRuntimeExt() throws Exception {
-        runTestWithRuntime(
-                "android.openxr.cts.test_runtime.ext", "testRuntimeInterfaceWithInitLoader");
+        runTestWithRuntime("android.openxr.cts.test_runtime.ext", "testRuntimeInterfacePresent");
     }
 
     @Test
     public void testLoaderInterfaceWithRuntimeExt() throws Exception {
-        runTestWithRuntime(
-                "android.openxr.cts.test_runtime.ext", "testLoaderInterfaceWithInitLoader");
+        runTestWithRuntime("android.openxr.cts.test_runtime.ext", "testLoaderInterfacePresent");
     }
 
     @Test
@@ -119,20 +117,20 @@ public class CtsOpenXrHostTest extends BaseHostJUnit4Test {
 
     @Test
     public void testRuntimeInterfaceWithRuntimeNoExt() throws Exception {
-        runTestWithRuntime(
-                "android.openxr.cts.test_runtime.noext", "testRuntimeInterfaceWithInitLoader");
+        runTestWithRuntime("android.openxr.cts.test_runtime.noext", "testRuntimeInterfacePresent");
     }
 
     @Test
     public void testLoaderInterfaceWithRuntimeNoExt() throws Exception {
-        runTestWithRuntime(
-                "android.openxr.cts.test_runtime.noext", "testLoaderInterfaceWithInitLoader");
+        runTestWithRuntime("android.openxr.cts.test_runtime.noext", "testLoaderInterfacePresent");
     }
 
     @Test
     public void testRuntimeJniWithRuntimeNoExt() throws Exception {
         runTestWithRuntime("android.openxr.cts.test_runtime.noext", "testRuntimeJni");
     }
+
+    // Tests with unsupported interface version.
 
     @Test
     public void testRuntimeInterfaceUnsupportedVersion() throws Exception {

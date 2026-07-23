@@ -35,26 +35,26 @@ public class CtsOpenXrDeviceTest {
     }
 
     @Test
-    public void testRuntimeInterfaceWithInitLoader() {
-        String result = testRuntimeInterfaceNative(getContext(), /* initializeLoader= */ true);
+    public void testRuntimeInterfacePresent() {
+        String result = testRuntimeInterfaceNative(getContext());
         Assert.assertEquals("XR_SUCCESS", result);
     }
 
     @Test
-    public void testRuntimeInterfaceWithoutInitLoader() {
-        String result = testRuntimeInterfaceNative(getContext(), /* initializeLoader= */ false);
+    public void testRuntimeInterfaceMissing() {
+        String result = testRuntimeInterfaceNative(getContext());
         Assert.assertEquals("XR_ERROR_INITIALIZATION_FAILED", result);
     }
 
     @Test
-    public void testLoaderInterfaceWithInitLoader() {
-        String result = testLoaderInterfaceNative(getContext(), /* initializeLoader= */ true);
+    public void testLoaderInterfacePresent() {
+        String result = testLoaderInterfaceNative(getContext());
         Assert.assertEquals("XR_SUCCESS", result);
     }
 
     @Test
-    public void testLoaderInterfaceWithoutInitLoader() {
-        String result = testLoaderInterfaceNative(getContext(), /* initializeLoader= */ false);
+    public void testLoaderInterfaceMissing() {
+        String result = testLoaderInterfaceNative(getContext());
         Assert.assertEquals("XR_ERROR_RUNTIME_UNAVAILABLE", result);
     }
 
@@ -70,9 +70,9 @@ public class CtsOpenXrDeviceTest {
         Assert.assertEquals("XR_ERROR_API_VERSION_UNSUPPORTED", result);
     }
 
-    private native String testRuntimeInterfaceNative(Context context, boolean initializeLoader);
+    private native String testRuntimeInterfaceNative(Context context);
 
-    private native String testLoaderInterfaceNative(Context context, boolean initializeLoader);
+    private native String testLoaderInterfaceNative(Context context);
 
     private native String testRuntimeJniNative(Context context);
 

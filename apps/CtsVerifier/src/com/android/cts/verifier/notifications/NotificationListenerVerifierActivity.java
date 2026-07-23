@@ -153,6 +153,13 @@ public class NotificationListenerVerifierActivity extends InteractiveVerifierAct
         } */
         tests.add(new LongMessageTest());
         tests.add(new DataIntactTest());
+        int resId =
+                getResources()
+                        .getIdentifier("config_showNotificationSoundPreference", "bool", "android");
+        boolean showNotificationSoundPreference = resId != 0 && getResources().getBoolean(resId);
+        if (showNotificationSoundPreference) {
+            tests.add(new EnableNotificationSoundTest());
+        }
         tests.add(new AudiblyAlertedTest());
         tests.add(new DismissOneTest());
         tests.add(new DismissOneWithReasonTest());
@@ -963,6 +970,50 @@ public class NotificationListenerVerifierActivity extends InteractiveVerifierAct
                 MockListener.getInstance().resetData();
             }
             deleteChannels();
+        }
+    }
+
+    private class EnableNotificationSoundTest extends InteractiveTestCase {
+        @Override
+        protected void setUp() {
+            createChannels();
+            status = READY;
+        }
+
+        @Override
+        protected void tearDown() {
+            deleteChannels();
+        }
+
+        @Override
+        protected View inflate(ViewGroup parent) {
+            return createUserItem(
+                    parent, R.string.nls_start_settings, R.string.nls_enable_notification_sound);
+        }
+
+        @Override
+        boolean autoStart() {
+            return true;
+        }
+
+        @Override
+        protected void test() {
+            int soundEnabled =
+                    Settings.System.getInt(
+                            mContext.getContentResolver(),
+                            Settings.System.NOTIFICATION_SOUND_ENABLED,
+                            0);
+            if (soundEnabled == 1) {
+                status = PASS;
+            } else {
+                status = WAIT_FOR_USER;
+            }
+            next();
+        }
+
+        @Override
+        protected Intent getIntent() {
+            return new Intent(Settings.ACTION_SOUND_SETTINGS);
         }
     }
 

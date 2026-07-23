@@ -111,7 +111,6 @@ import java.util.List;
  */
 @MediumTest
 @Presubmit
-@android.server.wm.annotation.Group3
 @RunWith(BedsteadJUnit4.class)
 public class ActivityLifecycleTests extends ActivityLifecycleClientTestBase {
 

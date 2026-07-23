@@ -20,13 +20,13 @@ import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.app.ActionBar;
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.DialogInterface;
 import android.content.DialogInterface.OnCancelListener;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.os.Bundle;
@@ -456,18 +456,31 @@ public class PassFailButtons {
         }
 
         @Override
+        public void setTestResultAndFinish(boolean passed) {
+            setTestResultAndFinishHelper(
+                    this,
+                    getTestId(),
+                    getTestDetails(),
+                    passed,
+                    getReportLog(),
+                    getHistoryCollection(),
+                    /* isContainer= */ true);
+        }
+
+        @Override
         public void onBackPressed() {
             TestResultHistoryCollection historyCollection = getHistoryCollection();
             if (!historyCollection.asSet().isEmpty()) {
-                this.setResult(
-                        android.app.Activity.RESULT_OK,
+                Intent data =
                         TestResult.createResult(
                                 this,
                                 TestResult.TEST_RESULT_NOT_EXECUTED,
                                 getTestId(),
                                 getTestDetails(),
                                 getReportLog(),
-                                getHistoryCollection()));
+                                getHistoryCollection());
+                data.putExtra(TestResult.TEST_IS_CONTAINER, true);
+                this.setResult(android.app.Activity.RESULT_OK, data);
             }
             super.onBackPressed();
         }
@@ -688,19 +701,28 @@ public class PassFailButtons {
             boolean passed,
             ReportLog reportLog,
             TestResultHistoryCollection historyCollection) {
+        setTestResultAndFinishHelper(
+                activity, testId, testDetails, passed, reportLog, historyCollection, false);
+    }
+
+    protected static void setTestResultAndFinishHelper(
+            android.app.Activity activity,
+            String testId,
+            String testDetails,
+            boolean passed,
+            ReportLog reportLog,
+            TestResultHistoryCollection historyCollection,
+            boolean isContainer) {
         // Let test classes record their CTSVerifierReportLogs
         ((PassFailActivity) activity).recordTestResults();
 
         if (passed) {
-            TestResult.setPassedResult(activity, testId, testDetails, reportLog, historyCollection);
+            TestResult.setPassedResult(
+                    activity, testId, testDetails, reportLog, historyCollection, isContainer);
         } else {
-            TestResult.setFailedResult(activity, testId, testDetails, reportLog, historyCollection);
+            TestResult.setFailedResult(
+                    activity, testId, testDetails, reportLog, historyCollection, isContainer);
         }
-
-        // We store results here straight into the content provider so it can be fetched by the
-        // CTSInteractive host
-        TestResultsProvider.setTestResult(
-                activity, testId, passed ? 1 : 2, testDetails, reportLog, historyCollection, null);
 
         activity.finish();
     }

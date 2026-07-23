@@ -25,7 +25,9 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest
 import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
+import com.android.bedstead.harrier.DynamicParameterizedAnnotation
 import com.android.bedstead.harrier.ParameterizedTestGenerator
+import com.android.bedstead.harrier.annotations.parameterized.includeNone
 
 /** [ParameterizedTestGenerator] for Enterprise */
 @Suppress("unused")
@@ -38,15 +40,17 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         when (annotation) {
             is PolicyAppliesTest ->
                 Policy.policyAppliesStates(EnterprisePolicyWrapper.unionPolicies(annotation.policy))
+                    .filterShadowing()
             is PolicyDoesNotApplyTest ->
                 Policy.policyDoesNotApplyStates(
-                    EnterprisePolicyWrapper.unionPolicies(annotation.policy)
-                )
+                        EnterprisePolicyWrapper.unionPolicies(annotation.policy)
+                    )
+                    .filterShadowed()
 
             is CannotSetPolicyTest -> annotation.logic(classAnnotations)
             is CanSetPolicyTest -> annotation.logic(classAnnotations)
             else -> emptyList()
-        }
+        }.returnIncludeNoneIfEmpty()
 
     private fun CannotSetPolicyTest.logic(classAnnotations: List<Annotation>): List<Annotation> {
         validate()
@@ -60,10 +64,11 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
             }
 
         return Policy.cannotSetPolicyStates(
-            enterprisePolicy,
-            includeDeviceAdminStates,
-            includeNonDeviceAdminStates,
-        )
+                enterprisePolicy,
+                includeDeviceAdminStates,
+                includeNonDeviceAdminStates,
+            )
+            .filterShadowed()
     }
 
     private fun CannotSetPolicyTest.validate() {
@@ -84,24 +89,9 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
                 getPolicyWithScope(classAnnotations, scope)
             }
 
-        // TODO: (b/517906226) - Policy.java currently crashes with NoSuchElementException during
-        // singleTestOnly sweeps for delegate-only policies (policies with permissions/appOps but no
-        // DPC states) because it hardcodes filtering out DynamicParameterizedAnnotation. This
-        // override forces singleTestOnly to false for delegate-only policies as a temporary
-        // workaround until Policy.java is updated to properly support them.
-        val effectiveSingleTestOnly =
-            if (
-                (enterprisePolicy.dpc.isEmpty() ||
-                    enterprisePolicy.dpc.contentEquals(intArrayOf(EnterprisePolicy.NO))) &&
-                    (enterprisePolicy.permissions.isNotEmpty() ||
-                        enterprisePolicy.appOps.isNotEmpty())
-            ) {
-                false
-            } else {
-                singleTestOnly
-            }
-
-        return Policy.canSetPolicyStates(enterprisePolicy, effectiveSingleTestOnly)
+        return Policy.canSetPolicyStates(enterprisePolicy)
+            .filterShadowing()
+            .applySingleTestOnly(singleTestOnly)
     }
 
     private fun CanSetPolicyTest.validate() {
@@ -111,6 +101,27 @@ class EnterpriseParameterizedTestGenerator : ParameterizedTestGenerator {
         check(numberOfUniquePolicySet == 1) {
             "Exactly 1 of policy/scope must be set"
         }
+    }
+
+    private fun List<Annotation>.applySingleTestOnly(singleTestOnly: Boolean): List<Annotation> {
+        if (!singleTestOnly || isEmpty()) return this
+
+        val sorted =
+            sortedWith(
+                compareBy(
+                    // Prefer DPC tests over permission / app ops / delegation tests
+                    { if (it is DynamicParameterizedAnnotation) 1 else 0 },
+                    {
+                        if (it is DynamicParameterizedAnnotation) it.name()
+                        else it.annotationClass.java.name
+                    },
+                )
+            )
+        return listOf(sorted.first())
+    }
+
+    private fun List<Annotation>.returnIncludeNoneIfEmpty(): List<Annotation> {
+        return ifEmpty { listOf(includeNone()) }
     }
 
     /**

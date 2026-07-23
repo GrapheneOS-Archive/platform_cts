@@ -64,7 +64,7 @@ class ComputerControlDeviceAssociationTest {
                 // 5. getDeviceIdForDisplayId
                 val vdm = context.getSystemService(VirtualDeviceManager::class.java)!!
                 val virtualDeviceId = vdm.getDeviceIdForDisplayId(report.displayId)
-                assertThat(virtualDeviceId).isNotEqualTo(Context.DEVICE_ID_DEFAULT)
+                assertThat(virtualDeviceId).isEqualTo(Context.DEVICE_ID_DEFAULT)
 
                 // 6. Cannot explicitly create context for the VD
                 assertThrows(IllegalArgumentException::class.java) {

@@ -48,7 +48,6 @@ import org.junit.Test;
  *     atest CtsWindowManagerDeviceAnimations:DisplayShapeTests
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class DisplayShapeTests extends WindowManagerTestBase {
 
     private int mLaunchDisplayId;

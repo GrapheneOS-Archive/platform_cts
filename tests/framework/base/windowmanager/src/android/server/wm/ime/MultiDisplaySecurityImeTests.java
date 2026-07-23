@@ -43,7 +43,6 @@ import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 @Presubmit
-@android.server.wm.annotation.Group3
 public class MultiDisplaySecurityImeTests extends MultiDisplayTestBase {
 
     private static final long NOT_EXPECT_TIMEOUT = TimeUnit.SECONDS.toMillis(2);

@@ -18,9 +18,9 @@ package android.content.pm.cts.shortcutmanager;
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.assertCallbackNotReceived;
-import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.assertCallbackReceived;
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.assertWith;
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.checkAssertSuccess;
+import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.checkShortcutIds;
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.dumpsysShortcut;
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.list;
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.resetAll;
@@ -30,7 +30,10 @@ import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import android.content.pm.LauncherApps;
 import android.content.pm.ShortcutInfo;
@@ -123,12 +126,16 @@ public class ShortcutManagerSpoofingTest extends ShortcutManagerCtsTestsBase {
         });
 
         // Because of the handlers, callback calls are not synchronous.
-        waitUntil("Launcher 2 didn't receive message", () ->
-                checkAssertSuccess(() ->
-                        assertCallbackReceived(c0_2, android.os.Process.myUserHandle(),
-                                mPackageContext1.getPackageName(), "s1")
-                )
-        );
+        waitUntil(
+                "Launcher 2 didn't receive message",
+                () ->
+                        checkAssertSuccess(
+                                () ->
+                                        verify(c0_2, atLeastOnce())
+                                                .onShortcutsChanged(
+                                                        eq(mPackageContext1.getPackageName()),
+                                                        checkShortcutIds("s1"),
+                                                        eq(android.os.Process.myUserHandle()))));
 
         assertCallbackNotReceived(c0_1);
         assertCallbackNotReceived(c0_3);

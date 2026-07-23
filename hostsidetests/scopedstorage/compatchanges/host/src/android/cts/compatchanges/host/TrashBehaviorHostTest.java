@@ -25,9 +25,17 @@ public class TrashBehaviorHostTest extends CompatChangeGatingTestCase {
     protected static final String MES_APK = "CtsTrashBehaviorMESTestApp.apk";
     protected static final String MES_PKG = "android.cts.compatchanges.device.trashbehavior.mes";
 
+    protected static final String MES_SDK36_APK = "CtsTrashBehaviorMESTestAppSdk36.apk";
+    protected static final String MES_SDK36_PKG =
+            "android.cts.compatchanges.device.trashbehavior.mes_sdk36";
+
     protected static final String NOPERM_APK = "CtsTrashBehaviorNoPermTestApp.apk";
     protected static final String NOPERM_PKG =
             "android.cts.compatchanges.device.trashbehavior.noperm";
+
+    protected static final String NOPERM_SDK36_APK = "CtsTrashBehaviorNoPermTestAppSdk36.apk";
+    protected static final String NOPERM_SDK36_PKG =
+            "android.cts.compatchanges.device.trashbehavior.noperm_sdk36";
 
     protected static final String TEST_CLASS_NAME = ".TrashBehaviorTest";
     protected static final long TRASH_BEHAVIOR_CHANGE = 461429441L;
@@ -36,11 +44,17 @@ public class TrashBehaviorHostTest extends CompatChangeGatingTestCase {
     protected void setUp() throws Exception {
         installPackage(MES_APK, true);
         installPackage(NOPERM_APK, true);
+        installPackage(MES_SDK36_APK, true);
+        installPackage(NOPERM_SDK36_APK, true);
 
-        // Grant MES to the MES app
+        // Grant MES to the MES apps
         getDevice()
                 .executeShellCommand(
                         String.format("appops set %s MANAGE_EXTERNAL_STORAGE allow", MES_PKG));
+        getDevice()
+                .executeShellCommand(
+                        String.format(
+                                "appops set %s MANAGE_EXTERNAL_STORAGE allow", MES_SDK36_PKG));
     }
 
     public void testIsChangeEnabled_MES() throws Exception {
@@ -139,6 +153,24 @@ public class TrashBehaviorHostTest extends CompatChangeGatingTestCase {
                 TEST_CLASS_NAME,
                 /*testMethodName*/ "testTrashAndRestorePrivatePath_throwsSecurityException",
                 /*enabledChanges*/ ImmutableSet.of(TRASH_BEHAVIOR_CHANGE),
+                /*disabledChanges*/ ImmutableSet.of());
+    }
+
+    public void testLegacyTrashBehavior() throws Exception {
+        runDeviceCompatTest(
+                MES_SDK36_PKG,
+                TEST_CLASS_NAME,
+                /*testMethodName*/ "testLegacyTrashBehaviorViaUpdate",
+                /*enabledChanges*/ ImmutableSet.of(),
+                /*disabledChanges*/ ImmutableSet.of());
+    }
+
+    public void testLegacyTrashBehavior_noPerm() throws Exception {
+        runDeviceCompatTest(
+                NOPERM_SDK36_PKG,
+                TEST_CLASS_NAME,
+                /*testMethodName*/ "testLegacyTrashBehaviorViaUpdate_noPerm",
+                /*enabledChanges*/ ImmutableSet.of(),
                 /*disabledChanges*/ ImmutableSet.of());
     }
 }

@@ -55,7 +55,6 @@ import java.util.concurrent.TimeUnit;
  */
 @Presubmit
 @MediumTest
-@android.server.wm.annotation.Group3
 public class MultiDisplayClientTests extends MultiDisplayTestBase {
 
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(10); // 10 seconds

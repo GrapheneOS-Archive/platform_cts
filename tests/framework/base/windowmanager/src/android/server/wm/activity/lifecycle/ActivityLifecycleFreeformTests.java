@@ -60,7 +60,6 @@ import java.util.Collections;
  */
 @MediumTest
 @Presubmit
-@android.server.wm.annotation.Group3
 public class ActivityLifecycleFreeformTests extends ActivityLifecycleClientTestBase {
 
     @Before

@@ -180,9 +180,9 @@ def _collect_data(cam, fps, w, h, test_length, rot_rig, chart_dist,
   logging.debug('Dumping frames')
   frames = []
   for i, cap in enumerate(caps):
-    img = image_processing_utils.convert_capture_to_rgb_image(cap)
+    img = image_processing_utils.convert_capture_to_rgb_uint8_image(cap)
     frames.append(img)
-    image_processing_utils.write_image(
+    image_processing_utils.write_uint8_image(
         img, f'{name_with_log_path}_frame{i:03d}.png')
   return events, frames
 
@@ -274,7 +274,7 @@ def load_data():
 
   Returns:
     events: Dictionary containing all gyro events and cam timestamps.
-    frames: List of RGB images as numpy arrays.
+    frames: List of RGB uint8 images as numpy arrays.
     w:      Pixel width of frames
     h:      Pixel height of frames
   """
@@ -285,7 +285,7 @@ def load_data():
   for i in range(n):
     img = image_processing_utils.read_image(f'{_NAME}_frame{i:03d}.png')
     w, h = img.size[0:2]
-    frames.append(np.array(img).reshape((h, w, 3)) / 255)
+    frames.append(np.array(img).reshape((h, w, 3)))
   return events, frames, w, h
 
 

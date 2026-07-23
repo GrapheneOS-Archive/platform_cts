@@ -49,7 +49,6 @@ import org.junit.Test;
  *     atest CtsWindowManagerDeviceMultiDisplay:MultiDisplayLockedKeyguardTests
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class MultiDisplayLockedKeyguardTests extends MultiDisplayTestBase {
 
     @Rule
