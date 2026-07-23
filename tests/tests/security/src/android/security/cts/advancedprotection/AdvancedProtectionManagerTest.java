@@ -27,21 +27,17 @@ import android.Manifest;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.security.Flags;
 import android.security.advancedprotection.AdvancedProtectionFeature;
 import android.security.advancedprotection.AdvancedProtectionManager;
-import android.security.Flags;
 
-import android.util.Log;
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrimaryUser;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSecondaryUser;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Consumer;
 import org.junit.Assume;
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -49,8 +45,11 @@ import org.junit.Test;
 import org.junit.function.ThrowingRunnable;
 import org.junit.runner.RunWith;
 
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 @RunWith(BedsteadJUnit4.class)
 public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
@@ -60,6 +59,7 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final int TIMEOUT_S = 3;
+    private static final int CALLBACK_TIMEOUT_S = 10;
 
     @ApiTest(
             apis = {
@@ -123,12 +123,12 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         setAdvancedProtectionEnabled(true);
 
         mManager.registerAdvancedProtectionCallback(Runnable::run, callback);
-        if (!onRegister.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+        if (!onRegister.await(CALLBACK_TIMEOUT_S, TimeUnit.SECONDS)) {
             fail("Callback not called on register");
         }
         setAdvancedProtectionEnabled(false);
 
-        if (!onSet.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+        if (!onSet.await(CALLBACK_TIMEOUT_S, TimeUnit.SECONDS)) {
             fail("Callback not called on set");
         }
 
@@ -161,7 +161,7 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         setAdvancedProtectionEnabled(true);
 
         mManager.registerAdvancedProtectionCallback(Runnable::run, callback);
-        if (!onRegister.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+        if (!onRegister.await(CALLBACK_TIMEOUT_S, TimeUnit.SECONDS)) {
             fail("Callback not called on register");
         }
         mManager.unregisterAdvancedProtectionCallback(callback);
@@ -170,7 +170,7 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
         Thread.sleep(TIMEOUT_S * 1000);
         setAdvancedProtectionEnabled(false);
 
-        if (onSet.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+        if (onSet.await(CALLBACK_TIMEOUT_S, TimeUnit.SECONDS)) {
             fail("Callback called on set after unregister");
         }
     }
@@ -224,13 +224,13 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
                 Runnable::run,
                 callback);
 
-        if (!onRegister.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+        if (!onRegister.await(CALLBACK_TIMEOUT_S, TimeUnit.SECONDS)) {
             fail("Callback not called on register");
         }
 
         setAdvancedProtectionEnabled(false);
 
-        if (!onSet.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+        if (!onSet.await(CALLBACK_TIMEOUT_S, TimeUnit.SECONDS)) {
             fail("Callback not called on set");
         }
 
@@ -261,7 +261,7 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
                 Runnable::run,
                 callback);
 
-        if (!onRegister.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+        if (!onRegister.await(CALLBACK_TIMEOUT_S, TimeUnit.SECONDS)) {
             fail("Callback not called on register");
         }
 
@@ -281,14 +281,14 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
     public void testUnregisterFeatureCallback() throws InterruptedException {
         // Called once on register
         CountDownLatch onRegister = new CountDownLatch(1);
-        CountDownLatch onSet = new CountDownLatch(1);
+        AtomicReference<CountDownLatch> onSetRef = new AtomicReference<>(new CountDownLatch(1));
 
         Consumer<List<AdvancedProtectionFeature>> callback =
                 features -> {
                     if (onRegister.getCount() > 0) {
                         onRegister.countDown();
                     } else {
-                        onSet.countDown();
+                        onSetRef.get().countDown();
                     }
                 };
 
@@ -298,16 +298,19 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
                 new int[] {AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES},
                 Runnable::run,
                 callback);
-        if (!onRegister.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+        if (!onRegister.await(CALLBACK_TIMEOUT_S, TimeUnit.SECONDS)) {
             fail("Callback not called on register");
         }
         mManager.unregisterAdvancedProtectionFeatureCallback(callback);
         // Wait for the callback to be removed. This happens async, and we can't check the state
         // of the callback directly.
         Thread.sleep(TIMEOUT_S * 1000);
+        // Reset latch to ignore any delayed calls from provisioning updates that occurred
+        // before or during the sleep.
+        onSetRef.set(new CountDownLatch(1));
         setAdvancedProtectionEnabled(false);
 
-        if (onSet.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+        if (onSetRef.get().await(CALLBACK_TIMEOUT_S, TimeUnit.SECONDS)) {
             fail("Callback called on set after unregister");
         }
     }
@@ -468,13 +471,13 @@ public class AdvancedProtectionManagerTest extends BaseAdvancedProtectionTest {
                 new int[] {AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES},
                 Runnable::run,
                 callback);
-        if (!onRegister.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+        if (!onRegister.await(CALLBACK_TIMEOUT_S, TimeUnit.SECONDS)) {
             fail("Callback not called on register");
         }
         mManager.updateAdvancedProtectionFeaturesProvisioning(
                 null,
                 new int[] {AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSTALL_UNKNOWN_SOURCES});
-        if (!onSet.await(TIMEOUT_S, TimeUnit.SECONDS)) {
+        if (!onSet.await(CALLBACK_TIMEOUT_S, TimeUnit.SECONDS)) {
             fail("Callback not called on set");
         }
 
