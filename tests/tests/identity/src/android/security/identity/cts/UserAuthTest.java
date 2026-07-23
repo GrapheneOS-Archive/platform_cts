@@ -79,13 +79,21 @@ public class UserAuthTest {
         public DeviceLockSession() throws Exception {
             mLockCredential = new LockScreenSession(mInstrumentation, mWmState);
             mLockCredential.setLockCredential();
+            Context appContext = InstrumentationRegistry.getTargetContext();
+            KeyguardManager keyguardManager =
+                    appContext.getSystemService(KeyguardManager.class);
+            for (int i = 0; i < 25 && !keyguardManager.isDeviceSecure(); i++) {
+                SystemClock.sleep(200);
+            }
+            if (!keyguardManager.isDeviceSecure()) {
+                Log.w(TAG, "Device is still not secure after waiting");
+            }
         }
 
         public void performDeviceLock() {
             mLockCredential.sleepDevice();
             Context appContext = InstrumentationRegistry.getTargetContext();
-            KeyguardManager keyguardManager = (KeyguardManager)appContext.
-                                              getSystemService(Context.KEYGUARD_SERVICE);
+            KeyguardManager keyguardManager = appContext.getSystemService(KeyguardManager.class);
             for (int i = 0; i < 25 && !keyguardManager.isDeviceLocked(); i++) {
                 SystemClock.sleep(200);
             }
@@ -95,8 +103,7 @@ public class UserAuthTest {
             mLockCredential.unlock();
             launchHomeActivity();
             Context appContext = InstrumentationRegistry.getTargetContext();
-            KeyguardManager keyguardManager = (KeyguardManager)appContext.
-                                              getSystemService(Context.KEYGUARD_SERVICE);
+            KeyguardManager keyguardManager = appContext.getSystemService(KeyguardManager.class);
             int waitCount = 5;
             do {
                 SystemClock.sleep(1000);
@@ -121,8 +128,7 @@ public class UserAuthTest {
         String alias = "authbound";
         try (DeviceLockSession dl = new DeviceLockSession()) {
             Context appContext = InstrumentationRegistry.getTargetContext();
-            KeyguardManager keyguardManager = (KeyguardManager)appContext
-                                              .getSystemService(Context.KEYGUARD_SERVICE);
+            KeyguardManager keyguardManager = appContext.getSystemService(KeyguardManager.class);
 
             doTestUserAuth(dl, keyguardManager);
         } catch (org.junit.AssumptionViolatedException e) {
