@@ -18,6 +18,7 @@ package android.agenticon.cts.interactive
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -33,8 +34,12 @@ class AgentScreenLocationActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         instance = this
+        updateBounds(intent)
+    }
+
+    private fun updateBounds(intent: Intent) {
         val agentIconLocationBounds =
-            intent.getParcelableExtra(EXTRA_BOUNDS, Rect::class.java)
+            intent.sourceBounds ?: intent.getParcelableExtra(EXTRA_BOUNDS, Rect::class.java)
         setContentView(BoxDrawingView(this, agentIconLocationBounds))
     }
 
