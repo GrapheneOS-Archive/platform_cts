@@ -90,6 +90,7 @@ android_test {
         ":CtsPropertyCompatEnableFakeFocusOptOutApp",
         ":CtsPropertyCompatAllowExcludeCaptionInsetsOptOutApp",
         ":CtsDeviceServicesTestApp",
+        ":CtsDeviceServicesTestSecondApp",
         ":CtsDeviceDeprecatedAbiApp",
         ":CtsMockInputMethod",
         ":CtsMockInputMethod2",
