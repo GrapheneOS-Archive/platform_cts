@@ -30,6 +30,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assume.assumeTrue;
 
+import android.telecom.PhoneAccountHandle;
 import android.telecom.cts.apps.AppControlWrapper;
 import android.telecom.cts.apps.CallSequencingValidator;
 import android.telecom.cts.apps.CallStateTransitionOperation;
@@ -309,9 +310,22 @@ public class CallSequencingMultiCallEmergencyCallTest extends BaseAppVerifier {
     public void testMultiCallEcc() throws Exception {
         TelecomTestApp[] testApps = mParams.getTestApps();
         int[] expectedCallStatesAndNumCallsDisconnected =
-                mParams.getExpectedCallStatesAndNumsCallsDisconnected();
+                mParams.getExpectedCallStatesAndNumsCallsDisconnected().clone();
         boolean[] callsHoldableAndSecondCallOutgoing =
                 mParams.getCallsHoldableAndSecondCallOutgoing();
+
+        PhoneAccountHandle handle1 = getPhoneAccountHandleForApp(testApps[0]);
+        PhoneAccountHandle handle2 = getPhoneAccountHandleForApp(testApps[1]);
+
+        if (!allowsHoldForCall(handle1, expectedCallStatesAndNumCallsDisconnected[2])) {
+            expectedCallStatesAndNumCallsDisconnected[2] = STATE_DISCONNECTED;
+            expectedCallStatesAndNumCallsDisconnected[4]++;
+        }
+        if (!allowsHoldForCall(handle2, expectedCallStatesAndNumCallsDisconnected[3])) {
+            expectedCallStatesAndNumCallsDisconnected[3] = STATE_DISCONNECTED;
+            expectedCallStatesAndNumCallsDisconnected[4]++;
+        }
+
         assertEquals(testApps.length, 3);
         assertEquals(callsHoldableAndSecondCallOutgoing.length, 3);
         assertEquals(expectedCallStatesAndNumCallsDisconnected.length, 5);
@@ -437,5 +451,15 @@ public class CallSequencingMultiCallEmergencyCallTest extends BaseAppVerifier {
         CallStateTransitionOperation op = validator.completePendingOperationOrTimeout(transitionOp);
         assertNotNull(opString + " operation never received for call " + call, op);
         verifyCallIsInState(call, expectedCallState);
+    }
+
+    private boolean allowsHoldForCall(PhoneAccountHandle handle, int expectedState) {
+        if (expectedState != STATE_HOLDING) {
+            return true;
+        }
+        if (handle == null) {
+            return false;
+        }
+        return carrierAllowsHoldDuringEmergency(handle);
     }
 }
