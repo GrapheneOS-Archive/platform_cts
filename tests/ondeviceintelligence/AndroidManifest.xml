@@ -18,6 +18,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
           package="android.ondeviceintelligence.cts" android:targetSandboxVersion="2">
 
+    <queries>
+        <package android:name="android.ondeviceintelligence.provider.cts" />
+    </queries>
+
     <application>
         <profileable android:shell="true"/>
         <service
@@ -41,14 +45,6 @@
             android:permission="android.permission.BIND_ON_DEVICE_SANDBOXED_INFERENCE_SERVICE"
             android:isolatedProcess="true"
             android:exported="true">
-        </service>
-        <service
-            android:name=".CtsGatewayService"
-            android:process=":gateway_process"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.ondeviceintelligence.OnDeviceIntelligenceGatewayService" />
-            </intent-filter>
         </service>
     </application>
 

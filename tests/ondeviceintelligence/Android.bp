@@ -50,7 +50,11 @@ android_test {
     ],
     srcs: [
         "src/**/*.java",
+        "provider/src/**/*.java",
         "src/**/*.proto",
+    ],
+    data: [
+        ":CtsOnDeviceIntelligenceProviderApp",
     ],
     // Tag this module as a cts test artifact
     test_suites: [

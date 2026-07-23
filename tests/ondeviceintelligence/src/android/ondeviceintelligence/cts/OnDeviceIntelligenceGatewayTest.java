@@ -22,6 +22,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q4;
+import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 
 import android.Manifest;
 import android.content.ComponentName;
@@ -38,8 +39,12 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import android.ondeviceintelligence.provider.cts.CtsProviderGatewayService;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -57,6 +62,42 @@ import java.util.concurrent.TimeUnit;
 @RunWith(AndroidJUnit4.class)
 @AppModeFull(reason = "System server APIs are only available in full mode")
 public class OnDeviceIntelligenceGatewayTest extends BaseOnDeviceIntelligenceTest {
+    private static final String PROVIDER_PKG_NAME = "android.ondeviceintelligence.provider.cts";
+    private boolean mUseTemporaryServiceFallback = false;
+
+    @Before
+    public void setUpGateway() throws Exception {
+        int providerUid = mContext.getPackageManager().getPackageUid(PROVIDER_PKG_NAME, 0);
+        try {
+            getInstrumentation().getUiAutomation().addOverridePermissionState(
+                   providerUid,
+                   Manifest.permission.PROVIDE_ON_DEVICE_INTELLIGENCE,
+                   PackageManager.PERMISSION_GRANTED);
+            runShellCommand("cmd on_device_intelligence refresh-backends");
+        } catch (SecurityException e) {
+            mUseTemporaryServiceFallback = true;
+            String providerServiceName = PROVIDER_PKG_NAME + "/"
+                    + CtsProviderGatewayService.class.getName();
+            setTestableOnDeviceIntelligenceServiceNames(
+                    new String[] {providerServiceName, providerServiceName});
+            runShellCommand("cmd on_device_intelligence refresh-backends");
+        }
+    }
+
+    @After
+    public void tearDownGateway() throws Exception {
+        if (mUseTemporaryServiceFallback) {
+             clearTestableOnDeviceIntelligenceService();
+        } else {
+            try {
+                int providerUid = mContext.getPackageManager().getPackageUid(PROVIDER_PKG_NAME, 0);
+                getInstrumentation().getUiAutomation().clearOverridePermissionStates(providerUid);
+                runShellCommand("cmd on_device_intelligence refresh-backends");
+            } catch (SecurityException e) {
+                // Ignore
+            }
+        }
+    }
 
     @Test
     @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
@@ -86,8 +127,8 @@ public class OnDeviceIntelligenceGatewayTest extends BaseOnDeviceIntelligenceTes
                 () ->
                         mOnDeviceIntelligenceManager.createGatewaySession(
                                 new ComponentName(
-                                        getOnDeviceIntelligencePackageName(),
-                                        CtsGatewayService.class.getName()),
+                                        PROVIDER_PKG_NAME,
+                                        CtsProviderGatewayService.class.getName()),
                                 EXECUTOR,
                                 new GatewaySessionCallback() {
                                     @Override
@@ -162,7 +203,7 @@ public class OnDeviceIntelligenceGatewayTest extends BaseOnDeviceIntelligenceTes
 
         mOnDeviceIntelligenceManager.createGatewaySession(
                 new ComponentName(
-                        getOnDeviceIntelligencePackageName(), CtsGatewayService.class.getName()),
+                        PROVIDER_PKG_NAME, CtsProviderGatewayService.class.getName()),
                 EXECUTOR,
                 new GatewaySessionCallback() {
                     @Override
@@ -191,7 +232,21 @@ public class OnDeviceIntelligenceGatewayTest extends BaseOnDeviceIntelligenceTes
                                             android.service.ondeviceintelligence
                                                     .OnDeviceIntelligenceGatewayService
                                                     .KEY_SERVICE_VERSION))
-                    .isEqualTo(1L);
+                    .isEqualTo(100L);
+
+            // Verify IPC works and returns custom payload
+            IBinder binder = session.getServiceBinder();
+            Parcel data = Parcel.obtain();
+            Parcel reply = Parcel.obtain();
+            try {
+                boolean success = binder.transact(IBinder.FIRST_CALL_TRANSACTION, data, reply, 0);
+                assertThat(success).isTrue();
+                String result = reply.readString();
+                assertThat(result).isEqualTo("SUCCESS_FROM_PROVIDER");
+            } finally {
+                data.recycle();
+                reply.recycle();
+            }
 
             // Close the session
             session.close();
@@ -208,10 +263,11 @@ public class OnDeviceIntelligenceGatewayTest extends BaseOnDeviceIntelligenceTes
                 .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
 
         CompletableFuture<GatewaySession> sessionFuture = new CompletableFuture<>();
+        CompletableFuture<Integer> errorFuture = new CompletableFuture<>();
 
         mOnDeviceIntelligenceManager.createGatewaySession(
                 new ComponentName(
-                        getOnDeviceIntelligencePackageName(), CtsGatewayService.class.getName()),
+                        PROVIDER_PKG_NAME, CtsProviderGatewayService.class.getName()),
                 EXECUTOR,
                 new GatewaySessionCallback() {
                     @Override
@@ -221,9 +277,13 @@ public class OnDeviceIntelligenceGatewayTest extends BaseOnDeviceIntelligenceTes
 
                     @Override
                     public void onSessionError(int errorCode, String errorMessage) {
-                        sessionFuture.completeExceptionally(
-                                new Exception(
-                                        "Session error: " + errorCode + " - " + errorMessage));
+                        if (!sessionFuture.isDone()) {
+                            sessionFuture.completeExceptionally(
+                                    new Exception(
+                                            "Session error: " + errorCode + " - " + errorMessage));
+                        } else {
+                            errorFuture.complete(errorCode);
+                        }
                     }
 
                     @Override
@@ -235,22 +295,43 @@ public class OnDeviceIntelligenceGatewayTest extends BaseOnDeviceIntelligenceTes
         IBinder binder = session.getServiceBinder();
         assertThat(binder).isNotNull();
 
-        CompletableFuture<Void> deathFuture = new CompletableFuture<>();
-        binder.linkToDeath(() -> deathFuture.complete(null), 0);
+        triggerGatewayServiceCrash(binder);
 
-        // Trigger crash in the service
+        try {
+            int errorCode = errorFuture.get(5, TimeUnit.SECONDS);
+            assertThat(errorCode).isEqualTo(GatewaySessionCallback.SESSION_ERROR_DISCONNECTED);
+        } catch (ExecutionException e) {
+            fail("Failed waiting for session error notification: " + e.getCause());
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
+    public void testAvailableAiGatewayBackends_containsPermissionBackedProvider() throws Exception {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+
+        List<ComponentName> backends = mOnDeviceIntelligenceManager.getAvailableAiGatewayBackends();
+        assertThat(backends).isNotNull();
+
+        ComponentName expectedBackend = new ComponentName(
+                PROVIDER_PKG_NAME,
+                CtsProviderGatewayService.class.getName());
+
+        assertThat(backends).contains(expectedBackend);
+    }
+
+    private void triggerGatewayServiceCrash(IBinder binder) {
         Parcel data = Parcel.obtain();
         Parcel reply = Parcel.obtain();
         try {
-            binder.transact(IBinder.FIRST_CALL_TRANSACTION, data, reply, 0);
+            binder.transact(IBinder.FIRST_CALL_TRANSACTION + 1, data, reply, 0);
         } catch (RemoteException e) {
-            // expected
-        }
-
-        try {
-            deathFuture.get(5, TimeUnit.SECONDS);
-        } catch (ExecutionException e) {
-            fail("Failed waiting for binder death: " + e.getCause());
+            // expected to throw after process death
+        } finally {
+            data.recycle();
+            reply.recycle();
         }
     }
 }
