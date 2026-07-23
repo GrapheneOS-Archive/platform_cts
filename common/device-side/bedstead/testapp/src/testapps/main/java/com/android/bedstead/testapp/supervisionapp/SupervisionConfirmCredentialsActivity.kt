@@ -15,6 +15,7 @@
  */
 package com.android.bedstead.testapp.supervisionapp
 
+import android.content.Intent
 import android.os.Bundle
 import com.android.bedstead.testapp.BaseTestAppActivity
 
@@ -30,7 +31,11 @@ class SupervisionConfirmCredentialsActivity : BaseTestAppActivity() {
 
     override fun onResume() {
         super.onResume()
-        setResult(RESULT_OK)
+
+        val resultData = Intent()
+        resultData.putExtra("test_payload_key", "test_payload_value")
+        setResult(RESULT_OK, resultData)
+
         finish()
     }
 

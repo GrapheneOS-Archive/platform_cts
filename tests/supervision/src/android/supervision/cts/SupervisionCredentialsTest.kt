@@ -143,16 +143,46 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
                             ?: fail("Verify another way fallback button is missing")
                     verifyAnotherWayButton.click()
 
+                    device.waitForIdle()
+
                     // Verify Test Supervision App option is present and click on it
                     val testSupervisionAppButton =
                         device.wait(
                             Until.findObject(By.textContains("Test Supervision App")),
                             UI_TIMEOUT_MS,
                         ) ?: fail("Test Supervision App option is missing")
+                    device.waitForIdle()
                     testSupervisionAppButton.click()
 
                     verifySupervisionConfirmCredentialsActivityStarted(apps[0])
                 }
+            }
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = ["android.app.supervision.SupervisionManager#ACTION_CONFIRM_SUPERVISION_APPROVAL"]
+    )
+    @RequireFlagsEnabled(Flags.FLAG_FORWARD_ALTERNATIVE_APPROVAL_ACTIVITIES_RESULT_DATA)
+    @EnsureHasPermission(QUERY_USERS, CREATE_USERS)
+    fun confirmSupervisionCredentials_alternativeApproval_forwardsResultData() {
+        withSupervisingUser(hasPin = false, supervisionEnabled = false) {
+            withSupervisionApps(1) { apps ->
+                val intent =
+                    supervisionManager.createConfirmSupervisionCredentialsIntent()
+                        ?: fail("createConfirmSupervisionCredentialsIntent() returned null")
+
+                startActivityForResult(
+                    intent = intent,
+                    resultValidator = { resultCode, resultIntent ->
+                        assertThat(resultCode).isEqualTo(android.app.Activity.RESULT_OK)
+                        assertThat(resultIntent).isNotNull()
+                        assertThat(resultIntent?.getStringExtra("test_payload_key"))
+                            .isEqualTo("test_payload_value")
+                    },
+                    action = { verifySupervisionConfirmCredentialsActivityStarted(apps[0]) },
+                )
             }
         }
     }
@@ -222,7 +252,11 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
         assertThat(intent).isNull()
     }
 
-    private fun startActivityForResult(intent: Intent, action: () -> Unit) {
+    private fun startActivityForResult(
+        intent: Intent,
+        resultValidator: (Int, Intent?) -> Unit = { _, _ -> },
+        action: () -> Unit,
+    ) {
         val requestCode = 123
         ActivityContext.runWithContext(
             { activity -> activity.startActivityForResult(intent, requestCode) },
@@ -232,6 +266,7 @@ class SupervisionCredentialsTest : BaseSupervisionTest() {
                 try {
                     val result = activity.blockForActivityResult()
                     assertThat(result.requestCode).isEqualTo(requestCode)
+                    resultValidator(result.resultCode, result.intent)
                 } catch (e: InterruptedException) {
                     throw AssertionError(e.message)
                 }
