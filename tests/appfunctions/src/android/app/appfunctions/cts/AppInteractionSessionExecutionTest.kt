@@ -24,7 +24,7 @@ import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.ExecuteAppFunctionRequest
 import android.app.appfunctions.ExecuteAppFunctionResponse
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
-import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.LegacySchemaHelperApp
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.HelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils.TestAllowlistPackage
 import android.app.appfunctions.testutils.AppFunctionUtils.runWithInteractionAllowlisted
 import android.app.appfunctions.testutils.SetTemporaryCallerRule
@@ -70,7 +70,7 @@ class AppInteractionSessionExecutionTest {
     @Test
     @EnsureDoesNotHavePermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun executeAppFunction_withoutPermission_throwsException() = doBlocking {
-        createSession(listOf(LegacySchemaHelperApp.PACKAGE_NAME)).use { session ->
+        createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
             val parameters =
                 GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
                     .setPropertyLong("a", 1)
@@ -78,8 +78,8 @@ class AppInteractionSessionExecutionTest {
                     .build()
             val request =
                 ExecuteAppFunctionRequest.Builder(
-                        LegacySchemaHelperApp.PACKAGE_NAME,
-                        LegacySchemaHelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+                        HelperApp.PACKAGE_NAME,
+                        HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
                     )
                     .setParameters(parameters)
                     .build()
@@ -99,7 +99,7 @@ class AppInteractionSessionExecutionTest {
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
             appPackages = listOf(TestAllowlistPackage("other.package")),
         ) {
-            createSession(listOf(LegacySchemaHelperApp.PACKAGE_NAME)).use { session ->
+            createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
                 val parameters =
                     GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
                         .setPropertyLong("a", 1)
@@ -107,8 +107,8 @@ class AppInteractionSessionExecutionTest {
                         .build()
                 val request =
                     ExecuteAppFunctionRequest.Builder(
-                            LegacySchemaHelperApp.PACKAGE_NAME,
-                            LegacySchemaHelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+                            HelperApp.PACKAGE_NAME,
+                            HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
                         )
                         .setParameters(parameters)
                         .build()
@@ -127,9 +127,9 @@ class AppInteractionSessionExecutionTest {
     fun executeAppFunction_allowlisted_success() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(LegacySchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
         ) {
-            createSession(listOf(LegacySchemaHelperApp.PACKAGE_NAME)).use { session ->
+            createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
                 val parameters =
                     GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
                         .setPropertyLong("a", 1)
@@ -137,8 +137,8 @@ class AppInteractionSessionExecutionTest {
                         .build()
                 val request =
                     ExecuteAppFunctionRequest.Builder(
-                            LegacySchemaHelperApp.PACKAGE_NAME,
-                            LegacySchemaHelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+                            HelperApp.PACKAGE_NAME,
+                            HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
                         )
                         .setParameters(parameters)
                         .build()
@@ -164,7 +164,7 @@ class AppInteractionSessionExecutionTest {
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
             appPackages = listOf(TestAllowlistPackage("other.package")),
         ) {
-            createSession(listOf(LegacySchemaHelperApp.PACKAGE_NAME)).use { session ->
+            createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
                 val parameters =
                     GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
                         .setPropertyLong("a", 1)
@@ -172,8 +172,8 @@ class AppInteractionSessionExecutionTest {
                         .build()
                 val request =
                     ExecuteAppFunctionRequest.Builder(
-                            LegacySchemaHelperApp.PACKAGE_NAME,
-                            LegacySchemaHelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
+                            HelperApp.PACKAGE_NAME,
+                            HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
                         )
                         .setParameters(parameters)
                         .build()

@@ -28,7 +28,6 @@ import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.UpdatableHelperApp
-import android.app.appfunctions.testutils.AppFunctionUtils
 import android.app.appfunctions.testutils.AppFunctionUtils.assertFunctionEnabledState
 import android.app.appfunctions.testutils.AppFunctionUtils.clearInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.executeAppFunction
@@ -52,11 +51,11 @@ import android.app.appfunctions.testutils.DisabledByDefault
 import android.app.appfunctions.testutils.DisabledByDefault.Companion.DISABLED_BY_DEFAULT_FUNCTION_ID
 import android.app.appfunctions.testutils.DynamicRegistrationActivity
 import android.app.appfunctions.testutils.GetUris.Companion.GET_URIS_FUNCTION_ID
-import android.app.appfunctions.testutils.ITestAppFunctionRegistrationService
 import android.app.appfunctions.testutils.LongRunning
 import android.app.appfunctions.testutils.LongRunning.Companion.LONG_RUNNING_FUNCTION_ID
 import android.app.appfunctions.testutils.OutputInvalidArgumentException
 import android.app.appfunctions.testutils.OutputInvalidArgumentException.Companion.OUTPUT_INVALID_ARGUMENT_EXCEPTION_FUNCTION_ID
+import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appfunctions.testutils.StopProcess.Companion.STOP_PROCESS_FUNCTION_ID
 import android.app.appfunctions.testutils.TestAppFunctionRegistrationService
 import android.app.appfunctions.testutils.TestAppFunctionServiceLifecycleReceiver
@@ -67,12 +66,10 @@ import android.app.appfunctions.testutils.ThrowInvalidArgumentException.Companio
 import android.app.appfunctions.testutils.ThrowUnknownException
 import android.app.appfunctions.testutils.ThrowUnknownException.Companion.THROW_UNKNOWN_EXCEPTION_FUNCTION_ID
 import android.app.appsearch.GenericDocument
-import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.os.CancellationSignal
-import android.os.IBinder
 import android.os.OutcomeReceiver
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
@@ -107,7 +104,6 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import android.app.appfunctions.testutils.SetTemporaryCallerRule
 
 @RunWith(BedsteadJUnit4::class)
 @RequiresFlagsEnabled(android.app.appfunctions.flags.Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS)
@@ -197,7 +193,7 @@ class AppFunctionRegistrationTest {
     @Test
     @Throws(Exception::class)
     fun register_theSameIdTwiceDifferentProcesses_fail() {
-        val service = bindToRegistrationService(CURRENT_PKG)
+        val service = bindToRegistrationService()
 
         service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
 
@@ -229,11 +225,11 @@ class AppFunctionRegistrationTest {
     @Test
     @Throws(Exception::class)
     fun register_theSameIdTwiceDifferentProcesses_failAllBatchRegistration() = doBlocking {
-        val service = bindToRegistrationService(CURRENT_PKG)
+        val service = bindToRegistrationService()
         assertThat(service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isTrue()
 
         assertFunctionEnabledState(
-            CURRENT_PKG,
+            context.packageName,
             CONCAT_STRINGS_FUNCTION_ID,
             appContextAppFunctionManager,
             isEnabled = true,
@@ -247,7 +243,7 @@ class AppFunctionRegistrationTest {
             )
         }
         assertFunctionEnabledState(
-            CURRENT_PKG,
+            context.packageName,
             LONG_RUNNING_FUNCTION_ID,
             appContextAppFunctionManager,
             isEnabled = false,
@@ -261,7 +257,7 @@ class AppFunctionRegistrationTest {
             )
         }
         assertFunctionEnabledState(
-            CURRENT_PKG,
+            context.packageName,
             LONG_RUNNING_FUNCTION_ID,
             appContextAppFunctionManager,
             isEnabled = false,
@@ -277,7 +273,7 @@ class AppFunctionRegistrationTest {
             activityAppFunctionManager,
         )
 
-        val service = bindToRegistrationService(CURRENT_PKG)
+        val service = bindToRegistrationService()
         assertThat(service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)).isFalse()
     }
 
@@ -432,7 +428,7 @@ class AppFunctionRegistrationTest {
         try {
             // Wait for the service to register the function.
             assertFunctionEnabledState(
-                CURRENT_PKG,
+                context.packageName,
                 CONCAT_STRINGS_FUNCTION_ID,
                 appContextAppFunctionManager,
                 isEnabled = true,
@@ -441,7 +437,7 @@ class AppFunctionRegistrationTest {
             serviceTestRule.unbindService()
 
             assertFunctionEnabledState(
-                CURRENT_PKG,
+                context.packageName,
                 CONCAT_STRINGS_FUNCTION_ID,
                 appContextAppFunctionManager,
                 isEnabled = false,
@@ -501,7 +497,7 @@ class AppFunctionRegistrationTest {
         staleRegistration.unregister() // This call should be no-op
 
         assertFunctionEnabledState(
-            CURRENT_PKG,
+            context.packageName,
             CONCAT_STRINGS_FUNCTION_ID,
             appContextAppFunctionManager,
             isEnabled = true,
@@ -529,7 +525,7 @@ class AppFunctionRegistrationTest {
         staleRegistration.unregister() // This call should be no-op
 
         assertFunctionEnabledState(
-            CURRENT_PKG,
+            context.packageName,
             CONCAT_STRINGS_FUNCTION_ID,
             appContextAppFunctionManager,
             isEnabled = true,
@@ -541,13 +537,13 @@ class AppFunctionRegistrationTest {
     fun unregister_callTwice_shouldNotAffectActiveRegistrationInTheOtherProcess() = doBlocking {
         val staleRegistration = registerConcatStringsAppFunction()
         staleRegistration.unregister()
-        val service = bindToRegistrationService(CURRENT_PKG)
+        val service = bindToRegistrationService()
         service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
 
         staleRegistration.unregister() // This call should be no-op
 
         assertFunctionEnabledState(
-            CURRENT_PKG,
+            context.packageName,
             CONCAT_STRINGS_FUNCTION_ID,
             appContextAppFunctionManager,
             isEnabled = true,
@@ -557,7 +553,7 @@ class AppFunctionRegistrationTest {
     @Test
     @Throws(Exception::class)
     fun execute_unregisteredFunction_returnsError() = doBlocking {
-        val request = createConcatStringsRequest(CURRENT_PKG)
+        val request = createConcatStringsRequest(context.packageName)
 
         val response = appContextAppFunctionManager.executeAppFunction(request)
 
@@ -571,9 +567,9 @@ class AppFunctionRegistrationTest {
     @IncludeRunOnSecondaryUser
     @Throws(Exception::class)
     fun execute_functionFromTheSamePackageDifferentProcess_success() = doBlocking {
-        val service = bindToRegistrationService(CURRENT_PKG)
+        val service = bindToRegistrationService()
         service.registerAppFunction(CONCAT_STRINGS_FUNCTION_ID)
-        val request = createConcatStringsRequest(targetPackage = CURRENT_PKG)
+        val request = createConcatStringsRequest(targetPackage = context.packageName)
 
         val response = appContextAppFunctionManager.executeAppFunction(request)
 
@@ -760,10 +756,10 @@ class AppFunctionRegistrationTest {
     @Test
     @Throws(Exception::class)
     fun execute_sendCancellationSignal_cancelled() = doBlocking {
-        val service = bindToRegistrationService(CURRENT_PKG)
+        val service = bindToRegistrationService()
         service.registerAppFunction(LONG_RUNNING_FUNCTION_ID)
         val request =
-            ExecuteAppFunctionRequest.Builder(CURRENT_PKG, LONG_RUNNING_FUNCTION_ID).build()
+            ExecuteAppFunctionRequest.Builder(context.packageName, LONG_RUNNING_FUNCTION_ID).build()
         val cancellationSignal = CancellationSignal()
         val blockingQueue = LinkedBlockingQueue<ExecuteAppFunctionResponse>()
         val exceptionQueue = LinkedBlockingQueue<AppFunctionException>()
@@ -792,10 +788,11 @@ class AppFunctionRegistrationTest {
 
     @Test
     fun execute_disabledByDefaultFunction_success() = doBlocking {
-        val service = bindToRegistrationService(CURRENT_PKG)
+        val service = bindToRegistrationService()
         service.registerAppFunction(DISABLED_BY_DEFAULT_FUNCTION_ID)
         val request =
-            ExecuteAppFunctionRequest.Builder(CURRENT_PKG, DISABLED_BY_DEFAULT_FUNCTION_ID).build()
+            ExecuteAppFunctionRequest.Builder(context.packageName, DISABLED_BY_DEFAULT_FUNCTION_ID)
+                .build()
 
         runWithShellPermission(EXECUTE_APP_FUNCTIONS_PERMISSION) {
             val response = appContextAppFunctionManager.executeAppFunction(request)
@@ -822,7 +819,7 @@ class AppFunctionRegistrationTest {
                 activityAppFunctionManager,
             )
         val request =
-            ExecuteAppFunctionRequest.Builder(CURRENT_PKG, LONG_RUNNING_FUNCTION_ID).build()
+            ExecuteAppFunctionRequest.Builder(context.packageName, LONG_RUNNING_FUNCTION_ID).build()
         val blockingQueue = LinkedBlockingQueue<ExecuteAppFunctionResponse>()
         val exceptionQueue = LinkedBlockingQueue<AppFunctionException>()
         val onResultLatch = CountDownLatch(1)
@@ -1111,24 +1108,8 @@ class AppFunctionRegistrationTest {
     /** Runs a suspend block in a blocking manner */
     private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
 
-    private fun bindToRegistrationService(
-        packageName: String
-    ): ITestAppFunctionRegistrationService {
-        val serviceIntent =
-            if (packageName == CURRENT_PKG) {
-                Intent(context, TestAppFunctionRegistrationService::class.java)
-            } else {
-                Intent().apply {
-                    component =
-                        ComponentName(
-                            packageName,
-                            "android.app.appfunctions.testutils.TestAppFunctionRegistrationService",
-                        )
-                }
-            }
-        val binder: IBinder = serviceTestRule.bindService(serviceIntent)
-        return ITestAppFunctionRegistrationService.Stub.asInterface(binder)
-    }
+    private fun bindToRegistrationService(packageName: String = context.packageName) =
+        TestAppFunctionRegistrationService.bind(context, serviceTestRule, packageName)
 
     private fun setAppFunctionEnabled(
         packageName: String,
@@ -1154,7 +1135,7 @@ class AppFunctionRegistrationTest {
     }
 
     private fun createConcatStringsRequest(
-        targetPackage: String = CURRENT_PKG
+        targetPackage: String = context.packageName
     ): ExecuteAppFunctionRequest {
         val parameters: GenericDocument =
             GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
@@ -1186,7 +1167,6 @@ class AppFunctionRegistrationTest {
 
     companion object {
         @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
-        const val CURRENT_PKG: String = "android.app.appfunctions.cts"
         const val SHORT_TIMEOUT_SECOND: Long = 2
         const val LONG_TIMEOUT_SECOND: Long = 20
 
