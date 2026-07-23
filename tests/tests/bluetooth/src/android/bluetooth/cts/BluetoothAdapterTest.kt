@@ -64,6 +64,8 @@ import java.util.UUID
 import java.util.concurrent.Executor
 import kotlin.test.assertFailsWith
 import org.hamcrest.Matcher
+import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.not
 import org.hamcrest.core.AllOf
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -179,7 +181,6 @@ class BluetoothAdapterTest {
     fun setName_getName() {
         assumeTrue(context.hasBluetooth())
         val setNameTimeout = Duration.ofSeconds(5)
-        val genericName = "Generic Device 1"
 
         assertFailsWith<SecurityException> { adapter.name = "The name" }
         assertFailsWith<SecurityException> { adapter.name }
@@ -191,30 +192,36 @@ class BluetoothAdapterTest {
             }
         val mockReceiver = mock<BroadcastReceiver>()
         context.registerReceiver(mockReceiver, filter)
+        try {
 
-        Permissions.with(BLUETOOTH_CONNECT).use {
-            val originalName = adapter.name
-            assertThat(originalName).isNotNull()
+            Permissions.with(BLUETOOTH_CONNECT).use {
+                val originalName = adapter.name
+                // combine with original name to make sure the new name is different
+                val genericName = "Generic - $originalName"
+                assertThat(originalName).isNotNull()
 
-            // Check renaming the adapter
-            assertThat(adapter.setName(genericName)).isTrue()
-            verifyIntentReceived(
-                mockReceiver,
-                setNameTimeout,
-                hasAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED),
-                hasExtra(BluetoothAdapter.EXTRA_LOCAL_NAME, genericName),
-            )
-            assertThat(adapter.name).isEqualTo(genericName)
+                // Check renaming the adapter
+                assertThat(adapter.setName(genericName)).isTrue()
+                verifyIntentReceived(
+                    mockReceiver,
+                    setNameTimeout,
+                    hasAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED),
+                    hasExtra(BluetoothAdapter.EXTRA_LOCAL_NAME, genericName),
+                )
+                assertThat(adapter.name).isEqualTo(genericName)
 
-            // Check setting adapter back to original name
-            assertThat(adapter.setName(originalName)).isTrue()
-            verifyIntentReceived(
-                mockReceiver,
-                setNameTimeout,
-                hasAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED),
-                hasExtra(BluetoothAdapter.EXTRA_LOCAL_NAME, originalName),
-            )
-            assertThat(adapter.name).isEqualTo(originalName)
+                // Check setting adapter back to original name
+                assertThat(adapter.setName(originalName)).isTrue()
+                verifyIntentReceived(
+                    mockReceiver,
+                    setNameTimeout,
+                    hasAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED),
+                    hasExtra(BluetoothAdapter.EXTRA_LOCAL_NAME, originalName),
+                )
+                assertThat(adapter.name).isEqualTo(originalName)
+            }
+        } finally {
+            context.unregisterReceiver(mockReceiver)
         }
     }
 
@@ -528,17 +535,45 @@ class BluetoothAdapterTest {
     }
 
     @Test
-    fun clearBluetooth() {
+    fun clearBluetooth_Permissions() {
         assumeTrue(context.hasBluetooth())
 
         Permissions.enforce(
             listOf(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT),
             adapter::clearBluetooth,
         )
+        Permissions.with(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT).use { adapter.clearBluetooth() }
+    }
 
-        assertThat(BlockingBluetoothAdapter.disable(true)).isTrue()
-        // Verify throws RuntimeException when trying to save sysprop for later (permission denied)
-        assertFailsWith<RuntimeException> { adapter.clearBluetooth() }
+    @Test
+    fun clearBluetooth_eraseBluetoothName() {
+        assumeTrue(context.hasBluetooth())
+        val setNameTimeout = Duration.ofSeconds(5)
+
+        val filter =
+            IntentFilter().apply {
+                addAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED)
+                priority = IntentFilter.SYSTEM_HIGH_PRIORITY
+            }
+        val mockReceiver = mock<BroadcastReceiver>()
+        try {
+            context.registerReceiver(mockReceiver, filter)
+            Permissions.with(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT).use {
+                val name = "This is a custom name for clearBluetooth_eraseBluetoothName"
+                adapter.setName(name)
+
+                adapter.clearBluetooth()
+                verifyIntentReceived(
+                    mockReceiver,
+                    setNameTimeout,
+                    hasAction(BluetoothAdapter.ACTION_LOCAL_NAME_CHANGED),
+                    hasExtra(equalTo(BluetoothAdapter.EXTRA_LOCAL_NAME), not(equalTo(name))),
+                )
+                assertThat(adapter.name).isNotEqualTo(name)
+            }
+        } finally {
+            context.unregisterReceiver(mockReceiver)
+        }
     }
 
     private fun assertConnectionStateName(connectionState: Int, name: String) {
@@ -842,10 +877,12 @@ class BluetoothAdapterTest {
     fun registerForAdapterSuspendCallbacks() {
         assumeTrue(context.hasBluetooth())
 
-        val callback = object : AdapterSuspendCallback {
-            override fun onSuspended() {}
-            override fun onResumed() {}
-        }
+        val callback =
+            object : AdapterSuspendCallback {
+                override fun onSuspended() {}
+
+                override fun onResumed() {}
+            }
 
         assertFailsWith<SecurityException> {
             adapter.registerForAdapterSuspendCallbacks(context.mainExecutor, callback)
@@ -854,12 +891,14 @@ class BluetoothAdapterTest {
         Permissions.with(BLUETOOTH_PRIVILEGED).use {
             if (adapter.isAdapterSuspendSupported) {
                 assertThat(
-                    adapter.registerForAdapterSuspendCallbacks(context.mainExecutor, callback)
-                ).isTrue()
+                        adapter.registerForAdapterSuspendCallbacks(context.mainExecutor, callback)
+                    )
+                    .isTrue()
                 // Re-registering the same callback should return false
                 assertThat(
-                    adapter.registerForAdapterSuspendCallbacks(context.mainExecutor, callback)
-                ).isFalse()
+                        adapter.registerForAdapterSuspendCallbacks(context.mainExecutor, callback)
+                    )
+                    .isFalse()
                 // Unregister should return true
                 assertThat(adapter.unregisterForAdapterSuspendCallbacks(callback)).isTrue()
             } else {
@@ -875,10 +914,12 @@ class BluetoothAdapterTest {
     fun unregisterForAdapterSuspendCallbacks() {
         assumeTrue(context.hasBluetooth())
 
-        val callback = object : AdapterSuspendCallback {
-            override fun onSuspended() {}
-            override fun onResumed() {}
-        }
+        val callback =
+            object : AdapterSuspendCallback {
+                override fun onSuspended() {}
+
+                override fun onResumed() {}
+            }
 
         assertFailsWith<SecurityException> {
             adapter.unregisterForAdapterSuspendCallbacks(callback)
