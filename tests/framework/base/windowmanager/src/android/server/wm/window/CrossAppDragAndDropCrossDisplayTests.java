@@ -54,7 +54,6 @@ import java.util.List;
 /** Build/Install/Run: atest CtsWindowManagerDeviceWindow:CrossAppDragAndDropCrossDisplayTests */
 @Presubmit
 @AppModeFull(reason = "Requires android.permission.MANAGE_ACTIVITY_TASKS")
-@android.server.wm.annotation.Group2
 public class CrossAppDragAndDropCrossDisplayTests extends CrossAppDragAndDropTestBase {
 
     @ClassRule

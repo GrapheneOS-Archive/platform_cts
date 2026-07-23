@@ -20,7 +20,6 @@ import android.app.Notification
 import android.content.ComponentName
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.Postsubmit
-import android.server.wm.annotation.Group2
 import android.service.notification.StatusBarNotification
 import android.systemui.cts.NotificationListener
 import android.systemui.tv.cts.ResourceNames.SYSTEM_UI_PACKAGE
@@ -43,7 +42,6 @@ import kotlin.test.assertTrue
  * atest VpnDisclosureTest
  */
 @Postsubmit
-@Group2
 @RunWith(AndroidJUnit4::class)
 @AppModeFull
 class VpnDisclosureTest : TvTestBase() {

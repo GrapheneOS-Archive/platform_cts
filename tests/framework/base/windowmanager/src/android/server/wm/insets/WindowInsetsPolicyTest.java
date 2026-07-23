@@ -69,7 +69,6 @@ import java.util.List;
 import java.util.function.Supplier;
 
 @Presubmit
-@android.server.wm.annotation.Group2
 public class WindowInsetsPolicyTest extends ActivityManagerTestBase {
     private static final String TAG = WindowInsetsPolicyTest.class.getSimpleName();
     private static final long TIMEOUT_MS = 2000;

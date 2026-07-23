@@ -105,7 +105,6 @@ import java.util.stream.Collectors;
  *     atest CtsWindowManagerDeviceInsets:DisplayCutoutTests
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 @RunWith(Parameterized.class)
 public class DisplayCutoutTests {
     static final String LEFT = "left";

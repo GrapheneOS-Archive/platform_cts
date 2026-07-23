@@ -97,7 +97,6 @@ import java.util.concurrent.TimeUnit;
  * atest CtsWindowManagerDeviceIme:MultiDisplayImeTests
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class MultiDisplayImeTests extends MultiDisplayTestBase {
 
     @Rule

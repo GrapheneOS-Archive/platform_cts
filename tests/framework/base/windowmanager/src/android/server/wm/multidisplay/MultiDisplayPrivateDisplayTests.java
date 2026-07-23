@@ -49,7 +49,6 @@ import java.util.ArrayList;
  * in multi-display environment.
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class MultiDisplayPrivateDisplayTests extends MultiDisplayTestBase {
     private static final String TAG = "MultiDisplayPrivateDisplayTests";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);

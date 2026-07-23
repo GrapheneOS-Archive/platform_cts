@@ -29,7 +29,6 @@ import android.platform.test.annotations.Postsubmit;
 import android.provider.Settings;
 import android.server.wm.ActivityManagerTestBase;
 import android.server.wm.BuildUtils;
-import android.server.wm.annotation.Group3;
 import android.server.wm.app.Components;
 import android.server.wm.settings.SettingsSession;
 import android.view.KeyEvent;
@@ -52,7 +51,6 @@ import org.junit.Test;
  * <p>Build/Install/Run:
  * atest CtsWindowManagerDeviceActivity:UnsupportedErrorDialogTests
  */
-@Group3
 @Postsubmit
 public class UnsupportedErrorDialogTests extends ActivityManagerTestBase {
     private final UiDevice mUiDevice = UiDevice.getInstance(mInstrumentation);

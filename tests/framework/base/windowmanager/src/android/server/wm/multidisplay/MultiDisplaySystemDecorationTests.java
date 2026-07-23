@@ -71,7 +71,6 @@ import java.util.stream.Collectors;
  * explicit force-stop is not required in this subclass.
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class MultiDisplaySystemDecorationTests extends MultiDisplayTestBase {
     private static final String TAG = "MultiDisplaySystemDecorationTests";
 

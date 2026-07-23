@@ -62,7 +62,6 @@ import java.util.List;
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 @Presubmit
-@android.server.wm.annotation.Group2
 public class WindowInsetsTest {
 
     private static final DisplayCutout CUTOUT =

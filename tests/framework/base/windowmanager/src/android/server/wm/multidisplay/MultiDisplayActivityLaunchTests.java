@@ -111,7 +111,6 @@ import java.util.List;
  *  Tests activity launching behavior on multi-display environment.
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class MultiDisplayActivityLaunchTests extends MultiDisplayTestBase {
 
     @Rule public CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();

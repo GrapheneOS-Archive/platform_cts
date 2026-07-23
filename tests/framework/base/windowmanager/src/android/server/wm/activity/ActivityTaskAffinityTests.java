@@ -27,7 +27,6 @@ import static org.junit.Assert.assertNotEquals;
 import android.content.ComponentName;
 import android.platform.test.annotations.Presubmit;
 import android.server.wm.ActivityManagerTestBase;
-import android.server.wm.annotation.Group3;
 
 import org.junit.After;
 import org.junit.Test;
@@ -39,7 +38,6 @@ import org.junit.Test;
  * Tests if activities with the same taskAffinity can be in the same task.
  */
 @Presubmit
-@Group3
 public class ActivityTaskAffinityTests extends ActivityManagerTestBase {
 
     @After

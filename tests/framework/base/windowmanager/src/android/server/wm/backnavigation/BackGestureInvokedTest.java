@@ -62,7 +62,6 @@ import org.junit.Test;
  *      atest CtsWindowManagerDeviceBackNavigation:BackGestureInvokedTest
  */
 @Presubmit
-@android.server.wm.annotation.Group1
 public class BackGestureInvokedTest extends ActivityManagerTestBase {
 
     private TestActivitySession<BackInvokedActivity> mActivitySession;

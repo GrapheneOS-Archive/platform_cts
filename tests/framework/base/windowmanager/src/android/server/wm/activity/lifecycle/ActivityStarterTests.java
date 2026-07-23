@@ -69,7 +69,6 @@ import java.util.concurrent.TimeUnit;
  *     atest CtsWindowManagerDeviceActivity:ActivityStarterTests
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class ActivityStarterTests extends ActivityLifecycleClientTestBase {
 
     private static final String CLASS_NAME = ActivityStarterTests.class.getName();
