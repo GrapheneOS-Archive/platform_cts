@@ -60,6 +60,7 @@ class AssociationInfoBuilderTest : CoreTestBase() {
             }
             if (Flags.trustPairing()) {
                 setTrustTypes(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_PROACTIVE_ASSISTANCE, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION))
+                setObfuscatedId(OBFUSCATED_ID)
             }
         }.build()
 
@@ -78,10 +79,12 @@ class AssociationInfoBuilderTest : CoreTestBase() {
         }
         if (Flags.trustPairing()) {
             assertTrue(newAssociationInfo.trustTypes!!.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_PROACTIVE_ASSISTANCE, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
+            assertEquals(actual = newAssociationInfo.obfuscatedId, expected = OBFUSCATED_ID)
         }
     }
 
     companion object {
         private const val DISPLAY_NAME = "My Device"
+        private const val OBFUSCATED_ID = "obfuscated_id_123"
     }
 }
