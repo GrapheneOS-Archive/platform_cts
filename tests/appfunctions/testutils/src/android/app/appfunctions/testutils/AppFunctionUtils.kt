@@ -259,6 +259,11 @@ object AppFunctionUtils {
     fun getAllRuntimeMetadataPackages(context: Context? = null) =
         searchRuntimeMetadata(context).map { it.getPropertyString(PROPERTY_PACKAGE_NAME) }.toSet()
 
+    /** Flushes pending allowlist change notifications. */
+    fun flushAllowlistChanges() {
+        ShellCommand.builder("cmd app_function flush-allowlist-changes").execute()
+    }
+
     /** Sets interaction allowlist. */
     fun setInteractionAllowlist(
         agentPackage: TestAllowlistPackage,
@@ -279,14 +284,14 @@ object AppFunctionUtils {
         assertWithMessage("Failed to set interaction allowlist. Actual result: $result")
             .that(result)
             .startsWith("Added")
-        purgeAllowlistCache()
+        flushAllowlistChanges()
     }
 
     /** Clear interaction allowlist. */
     fun clearInteractionAllowlist() {
         ShellCommand.builder("cmd allowlist clear-shell-allowlist $APP_FUNCTION_ALLOWLIST_TYPE")
             .execute()
-        purgeAllowlistCache()
+        flushAllowlistChanges()
     }
 
     /** Runs [runnable] with interaction between [agentPackage] and [appPackages] allowlisted. */
@@ -303,10 +308,6 @@ object AppFunctionUtils {
         }
     }
 
-    private fun purgeAllowlistCache() {
-        assertThat(ShellCommand.builder("cmd app_function purge-allowlist-cache").execute())
-            .isEqualTo("Purge allowlist cache\n")
-    }
 
     /**
      * The package that can be used to add to AppFunction allowlist.

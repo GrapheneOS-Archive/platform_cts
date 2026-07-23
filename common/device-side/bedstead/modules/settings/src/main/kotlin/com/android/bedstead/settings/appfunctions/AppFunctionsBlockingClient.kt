@@ -211,9 +211,6 @@ internal class AppFunctionsBlockingClient(private val packageName: String) {
             }
         val signedPackage = "${context.packageName}:$certificate"
 
-        ShellCommand.builder("cmd app_function purge-allowlist-cache")
-            .validate { output -> output.contains("Purge allowlist cache") }
-            .execute()
         ShellCommand.builder(
             buildString {
                 append("cmd allowlist add-package-multimap")
@@ -232,19 +229,24 @@ internal class AppFunctionsBlockingClient(private val packageName: String) {
                 "cmd app_function set-temporary-caller ${context.packageName}"
             ).execute()
         }
+        ShellCommand.builder(
+            "cmd app_function flush-allowlist-changes"
+        ).execute()
     }
 
     private fun clearAppFunctionAllowlist() {
         if (!Flags.enableAppFunctionPermissionV2()) return
-        ShellCommand.builder("cmd app_function purge-allowlist-cache")
-            .validate { output -> output.contains("Purge allowlist cache") }
-            .execute()
         ShellCommand.builder(
             "cmd allowlist clear-shell-allowlist $APP_FUNCTION_ALLOWLIST_TYPE"
         ).execute()
         if (PermissionFlags.allowlistV2ChangesEnabled()) {
-            ShellCommand.builder("cmd app_function set-temporary-caller \"\"").execute()
+            ShellCommand.builder(
+                "cmd app_function clear-temporary-caller"
+            ).execute()
         }
+        ShellCommand.builder(
+            "cmd app_function flush-allowlist-changes"
+        ).execute()
     }
 
     companion object {
