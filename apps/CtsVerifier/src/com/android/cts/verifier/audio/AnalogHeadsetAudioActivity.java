@@ -16,11 +16,16 @@
 
 package com.android.cts.verifier.audio;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Color;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.TextView;
@@ -40,6 +45,15 @@ public class AnalogHeadsetAudioActivity
         extends AudioTestBaseActivity {
     private static final String TAG = AnalogHeadsetAudioActivity.class.getSimpleName();
     private static final boolean DEBUG = false;
+
+    private static final String ACTION_VOLUME_CHANGED =
+            "android.media.VOLUME_CHANGED_ACTION";
+    private static final String EXTRA_VOLUME_STREAM_TYPE =
+            "android.media.EXTRA_VOLUME_STREAM_TYPE";
+    private static final String EXTRA_VOLUME_STREAM_VALUE =
+            "android.media.EXTRA_VOLUME_STREAM_VALUE";
+    private static final String EXTRA_PREV_VOLUME_STREAM_VALUE =
+            "android.media.EXTRA_PREV_VOLUME_STREAM_VALUE";
 
     private AudioManager    mAudioManager;
     private ConnectListener mConnectListener;
@@ -124,15 +138,85 @@ public class AnalogHeadsetAudioActivity
         DisplayUtils.setKeepScreenOn(this, true);
     }
 
+    private int mOriginalVolume = -1;
+    private boolean mVolumeChanged = false;
+    private boolean mExpectInitialVolumeChange = false;
+
+    // Listens to system broadcasts for volume changes when PhoneWindowManager
+    // intercepts volume keys (e.g. when config_handleVolumeKeysInWindowManager is true).
+    // It compares the new and previous volume levels sent by AudioService to infer whether
+    // Volume Up or Volume Down was pressed, updating mHasVolUp and mHasVolDown accordingly.
+    // It is safe to use alongside the current onKeyDown() method because it only sets values to
+    // true.
+    //
+    // See onKeyDown() for the alternative, non-intercepted input path.
+    private BroadcastReceiver mVolumeReceiver;
+
     @Override
     public void onStart() {
         super.onStart();
         mAudioManager.registerAudioDeviceCallback(mConnectListener, null);
+        if (!mIsTVOrFixedVolume) {
+            mVolumeReceiver =
+                    new BroadcastReceiver() {
+                        @Override
+                        public void onReceive(Context context, Intent intent) {
+                            if (ACTION_VOLUME_CHANGED.equals(intent.getAction())) {
+                                int streamType =
+                                        intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, -1);
+                                if (streamType == AudioManager.STREAM_MUSIC) {
+                                    int newVol =
+                                            intent.getIntExtra(EXTRA_VOLUME_STREAM_VALUE, -1);
+                                    int prevVol =
+                                            intent.getIntExtra(
+                                                    EXTRA_PREV_VOLUME_STREAM_VALUE, -1);
+
+                                    // Ignore initial VOLUME_CHANGED_ACTION broadcast generated
+                                    // by setup setStreamVolume calls.
+                                    if (mExpectInitialVolumeChange) {
+                                        mExpectInitialVolumeChange = false;
+                                        return;
+                                    }
+
+                                    if (mHeadsetDeviceInfo != null) {
+                                        // If volume level increased, Volume UP key was pressed
+                                        if (newVol > prevVol) {
+                                            mHasVolUp = true;
+                                        // If volume level decreased, Volume DOWN key was pressed
+                                        } else if (newVol < prevVol) {
+                                            mHasVolDown = true;
+                                        }
+                                        showKeyMessagesState();
+                                        updateTestState();
+                                    }
+                                }
+                            }
+                        }
+                    };
+            IntentFilter filter = new IntentFilter(ACTION_VOLUME_CHANGED);
+            registerReceiver(mVolumeReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+
+            scanPeripheralList(mAudioManager.getDevices(AudioManager.GET_DEVICES_ALL));
+            resetButtonMessages();
+        }
     }
 
     @Override
     public void onStop() {
         mAudioManager.unregisterAudioDeviceCallback(mConnectListener);
+        if (!mIsTVOrFixedVolume && mVolumeChanged && mHeadsetDeviceInfo != null) {
+            mAudioManager.setStreamVolume(AudioManager.STREAM_MUSIC, mOriginalVolume, 0);
+            mOriginalVolume = -1;
+            mVolumeChanged = false;
+        }
+        if (mVolumeReceiver != null) {
+            try {
+                unregisterReceiver(mVolumeReceiver);
+            } catch (IllegalArgumentException e) {
+                Log.w(TAG, "Error unregistering mVolumeReceiver", e);
+            }
+            mVolumeReceiver = null;
+        }
         super.onStop();
     }
 
@@ -231,6 +315,16 @@ public class AnalogHeadsetAudioActivity
         mHasPlayPause = false;
         mHasVolUp = false;
         mHasVolDown = false;
+        if (!mIsTVOrFixedVolume && mHeadsetDeviceInfo != null && !mVolumeChanged) {
+            mOriginalVolume = mAudioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+            int minVol = mAudioManager.getStreamMinVolume(AudioManager.STREAM_MUSIC);
+            int targetVol = minVol + 1;
+            if (mOriginalVolume != targetVol) {
+                mExpectInitialVolumeChange = true;
+                mAudioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0);
+                mVolumeChanged = true;
+            }
+        }
         showKeyMessagesState();
         updateTestState();
     }
@@ -279,6 +373,11 @@ public class AnalogHeadsetAudioActivity
     //
     // Keycodes
     //
+    // Note: Volume key events may not reach onKeyDown() if they are
+    // intercepted by PhoneWindowManager (e.g., on devices where
+    // config_handleVolumeKeysInWindowManager is true). In such cases,
+    // volume changes are instead detected via mVolumeReceiver's
+    // VOLUME_CHANGED_ACTION broadcast listener.
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (mHeadsetDeviceInfo != null) {
