@@ -32,7 +32,6 @@ import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.SystemUtil;
-import com.android.internal.telephony.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -69,7 +68,6 @@ public class NumberVerificationTest {
      * @throws Exception
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ROBUST_NUMBER_VERIFICATION)
     public void testNumberVerificationUk() throws Exception {
         // Only run this test on devices with Telephony calling.
         assumeTrue(
