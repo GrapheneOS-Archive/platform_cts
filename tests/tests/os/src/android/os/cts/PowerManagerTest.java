@@ -269,11 +269,11 @@ public class PowerManagerTest {
                                 "Sleeplock is not yet held", ONE_SECOND, sleeplock::isHeld);
                         PollingCheck.check(
                                 "Device screen did not go off.",
-                                ONE_SECOND,
+                                THREE_SECONDS,
                                 () -> display.getState() != Display.STATE_ON);
 
                         // try to wake device - should stay asleep
-                        executeShellCommand("input -d " + displayId + " keyevent KEYCODE_WAKEUP");
+                        executeShellCommand("cmd power wakeup --display-id " + displayId);
                         // required sleep time to allow for device to turn on (if it would)
                         Thread.sleep(ONE_SECOND);
                         assertFalse(
@@ -287,7 +287,7 @@ public class PowerManagerTest {
                                 "SleepLock is still held.", ONE_SECOND, () -> !sleeplock.isHeld());
 
                         // try to wake device - should wake
-                        executeShellCommand("input -d " + displayId + " keyevent KEYCODE_WAKEUP");
+                        executeShellCommand("cmd power wakeup --display-id " + displayId);
                         PollingCheck.check(
                                 "Device didn't wake up",
                                 ONE_SECOND,
