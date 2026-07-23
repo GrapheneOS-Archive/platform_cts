@@ -1452,7 +1452,9 @@ public class RemoteConnectionTest extends BaseRemoteTelecomTest {
                     MockConnection connection = (MockConnection)super.onCreateOutgoingConnection(
                             connectionManagerPhoneAccount, request);
                     Bundle extras = request.getExtras() != null ? new Bundle(request.getExtras()) : new Bundle();
-                    extras.putInt("android.telecom.extra.TELEMETRY_ID", request.getTelemetryId());
+                    if (android.telecom.flags.Flags.callMetricsApi()) {
+                        extras.putInt("android.telecom.extra.TELEMETRY_ID", request.getTelemetryId());
+                    }
                     ConnectionRequest remoteRequest = new ConnectionRequest(
                             TEST_REMOTE_PHONE_ACCOUNT_HANDLE,
                             request.getAddress(),
