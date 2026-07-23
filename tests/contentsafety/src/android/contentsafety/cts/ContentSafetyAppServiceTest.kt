@@ -64,34 +64,15 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
     @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
     @EnsureHasDevicePolicyManagerRoleHolder
     fun testContentRestrictionAppService_requestContentClassification() {
-        withContentRestrictionApps(count = 1) { (app) ->
-            val events = app.events()
-
+        withContentRestrictionApps(count = 1) { apps ->
             val locusId = LocusId("test_locus")
             val content =
                 ClassifiableContent.Builder(locusId, "text/plain")
                     .setUri(Uri.parse("content://dummy"))
                     .build()
 
-            val resultLatch = CountDownLatch(1)
-            val classificationResult = AtomicReference<ContentClassificationResult>()
-
-            contentSafetyManager.requestContentClassification(
-                content,
-                context.mainExecutor,
-                ContentClassificationCallback { result ->
-                    classificationResult.set(result)
-                    resultLatch.countDown()
-                },
-            )
-
-            assertThat(resultLatch.await(TIMEOUT_SEC, TimeUnit.SECONDS)).isTrue()
-            assertThat(classificationResult.get()).isNotNull()
-            assertThat(classificationResult.get().type)
-                .isEqualTo(ContentClassificationResult.TYPE_UNCLASSIFIED)
-
-            assertThat(events.serviceBound()).eventOccurred()
-            assertThat(events.classifyContent()).eventOccurred()
+            requestClassificationAndWait(content)
+            verifyAppEvents(apps)
         }
     }
 
