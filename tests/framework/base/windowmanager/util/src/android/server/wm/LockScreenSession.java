@@ -420,7 +420,7 @@ public class LockScreenSession implements AutoCloseable {
             case LOCK_ENABLED -> setLockDisabled(false);
         }
 
-        if (FeatureUtil.isWatch()) {
+        if (FeatureUtil.isWatch() || FeatureUtil.isAutomotive()) {
             // Keyguard will be dismissed when the credential is removed.
             mWmState.waitForKeyguardGone();
         }
