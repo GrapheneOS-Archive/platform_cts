@@ -18,6 +18,7 @@ package android.text.cts.runner;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.platform.test.ravenwood.RavenwoodRule;
 import android.support.test.uiautomator.UiDevice;
 
 import androidx.test.runner.AndroidJUnitRunner;
@@ -37,6 +38,9 @@ public class CtsTextRunner extends AndroidJUnitRunner {
     @Override
     public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
+
+        // None of the setup steps are needed on ravenwood.
+        if (RavenwoodRule.isOnRavenwood()) return;
 
         final UiDevice device = UiDevice.getInstance(this);
         try {
