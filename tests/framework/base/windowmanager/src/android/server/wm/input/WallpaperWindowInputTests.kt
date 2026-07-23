@@ -25,7 +25,6 @@ import android.server.wm.ActivityManagerTestBase
 import android.server.wm.CliIntentExtra
 import android.server.wm.CtsWindowInfoUtils.waitForWindowOnTop
 import android.server.wm.TestJournalProvider
-import android.server.wm.annotation.Group2
 import android.server.wm.app.Components
 import android.server.wm.app.Components.TestInteractiveLiveWallpaperKeys
 import android.view.Display.DEFAULT_DISPLAY
@@ -58,7 +57,6 @@ import org.junit.Test
  * atest CtsWindowManagerDeviceInput:WallpaperWindowInputTests
  */
 @Presubmit
-@Group2
 class WallpaperWindowInputTests : ActivityManagerTestBase() {
     private lateinit var touchScreen: UinputTouchScreen
 

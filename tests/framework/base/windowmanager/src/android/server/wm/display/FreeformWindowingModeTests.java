@@ -51,7 +51,6 @@ import org.junit.Test;
  *     atest CtsWindowManagerDeviceDisplay:FreeformWindowingModeTests
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class FreeformWindowingModeTests extends MultiDisplayTestBase {
     private static final int TEST_TASK_OFFSET = 20;
     private static final int TEST_TASK_OFFSET_2 = 100;

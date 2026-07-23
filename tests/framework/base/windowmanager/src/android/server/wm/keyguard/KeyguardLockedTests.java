@@ -94,7 +94,6 @@ import java.util.concurrent.TimeUnit;
  *     atest CtsWindowManagerDeviceKeyguard:KeyguardLockedTests
  */
 @Presubmit
-@android.server.wm.annotation.Group2
 public class KeyguardLockedTests extends KeyguardTestBase {
 
     private static final String REPORT_LOG_NAME = "CtsWindowManagerDeviceKeyguard";

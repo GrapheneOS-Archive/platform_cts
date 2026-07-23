@@ -87,7 +87,6 @@ import java.util.function.Consumer;
  *     atest CtsWindowManagerDeviceActivity:ActivityVisibilityTests
  */
 @Presubmit
-@android.server.wm.annotation.Group2
 public class ActivityVisibilityTests extends ActivityManagerTestBase {
 
     @Rule

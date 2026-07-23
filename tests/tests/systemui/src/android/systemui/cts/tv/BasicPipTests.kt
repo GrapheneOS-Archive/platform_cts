@@ -28,7 +28,6 @@ import android.provider.Settings
 import android.provider.Settings.Secure.SCREENSAVER_ENABLED
 import android.server.wm.Condition
 import android.server.wm.WindowManagerState
-import android.server.wm.annotation.Group2
 import android.service.dreams.DreamService
 import android.service.dreams.IDreamManager
 import android.systemui.tv.cts.Components.PIP_ACTIVITY
@@ -53,7 +52,6 @@ import org.junit.runner.RunWith
  */
 @AppModeFull(reason = "Checks window manager state")
 @Postsubmit
-@Group2
 @RunWith(AndroidJUnit4::class)
 class BasicPipTests : TvTestBase() {
     private val isPipSupported: Boolean

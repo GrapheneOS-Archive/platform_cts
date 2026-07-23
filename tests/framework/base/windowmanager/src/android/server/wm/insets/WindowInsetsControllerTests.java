@@ -129,7 +129,6 @@ import java.util.function.Supplier;
  */
 @AppModeFull(reason = "Cannot write global settings as an instant app.")
 @Presubmit
-@android.server.wm.annotation.Group2
 public class WindowInsetsControllerTests extends WindowManagerTestBase {
 
     private static final String TAG = WindowInsetsControllerTests.class.getSimpleName();

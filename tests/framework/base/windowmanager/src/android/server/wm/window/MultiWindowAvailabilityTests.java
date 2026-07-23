@@ -44,7 +44,6 @@ import org.junit.Test;
  *     atest CtsWindowManagerDeviceWindow:MultiWindowAvailabilityTests
  */
 @Presubmit
-@android.server.wm.annotation.Group2
 public class MultiWindowAvailabilityTests extends ActivityManagerTestBase {
 
     /**

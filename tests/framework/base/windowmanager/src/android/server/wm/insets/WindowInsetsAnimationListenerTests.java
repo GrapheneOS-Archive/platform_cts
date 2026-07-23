@@ -48,7 +48,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @Presubmit
-@android.server.wm.annotation.Group2
 @RunWith(AndroidJUnit4.class)
 public class WindowInsetsAnimationListenerTests extends WindowInsetsAnimationTestBase {
 

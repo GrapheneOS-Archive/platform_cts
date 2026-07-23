@@ -74,7 +74,6 @@ import org.junit.Test;
  *     atest CtsWindowManagerDeviceWindow:MultiWindowTests
  */
 @Presubmit
-@android.server.wm.annotation.Group2
 public class MultiWindowTests extends ActivityManagerTestBase {
 
     @Rule

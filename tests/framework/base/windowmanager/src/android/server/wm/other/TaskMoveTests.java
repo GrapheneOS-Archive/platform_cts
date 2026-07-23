@@ -62,7 +62,6 @@ import java.util.function.Function;
 
 /** Build/Install/Run: atest CtsWindowManagerDeviceOther:TaskMoveTests */
 @Presubmit
-@android.server.wm.annotation.Group3
 @RequiresFlagsEnabled({
     Flags.FLAG_ENABLE_REQUIRE_MOVABLE_TASK_API,
     Flags.FLAG_ENABLE_WINDOW_REPOSITIONING_API

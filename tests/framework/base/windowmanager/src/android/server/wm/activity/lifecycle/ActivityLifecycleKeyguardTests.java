@@ -49,7 +49,6 @@ import java.util.Collections;
  */
 @MediumTest
 @Presubmit
-@android.server.wm.annotation.Group3
 public class ActivityLifecycleKeyguardTests extends ActivityLifecycleClientTestBase {
     @Before
     @Override

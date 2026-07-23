@@ -111,7 +111,6 @@ import java.util.function.Consumer;
  * atest CtsWindowManagerDeviceAnimations:SplashscreenTests
  */
 @Presubmit
-@android.server.wm.annotation.Group1
 public class SplashscreenTests extends ActivityManagerTestBase {
 
     private static final int CENTER_ICON_SIZE = 192;

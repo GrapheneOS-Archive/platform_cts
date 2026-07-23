@@ -52,7 +52,6 @@ import java.time.Duration;
  * Build/Install/Run: atest CtsWindowManagerDeviceMultiDisplay:DifferentDisplayLaunchSecurityTests
  */
 @Presubmit
-@android.server.wm.annotation.Group3
 public class DifferentDisplayLaunchSecurityTests extends MultiDisplayTestBase {
 
     @Rule

@@ -51,7 +51,6 @@ import org.junit.Test;
  *     atest CtsWindowManagerDeviceInsets:WindowInsetsLayoutTests
  */
 @Presubmit
-@android.server.wm.annotation.Group2
 public class WindowInsetsLayoutTests extends WindowManagerTestBase {
 
     private static final long TIMEOUT = 1000; // milliseconds

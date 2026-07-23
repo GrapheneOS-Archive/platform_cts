@@ -39,7 +39,6 @@ import org.junit.Test;
  * <p>Build/Install/Run: atest CtsWindowManagerSdk34TestCases:WindowInsetsAnimationSdk34Tests
  */
 @Presubmit
-@android.server.wm.annotation.Group2
 public class WindowInsetsAnimationSdk34Tests extends WindowInsetsAnimationTestBase {
 
     @Before

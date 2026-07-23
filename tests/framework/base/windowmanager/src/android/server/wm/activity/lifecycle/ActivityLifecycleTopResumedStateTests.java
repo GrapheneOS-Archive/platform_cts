@@ -90,7 +90,6 @@ import java.util.List;
  */
 @MediumTest
 @Presubmit
-@android.server.wm.annotation.Group3
 public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClientTestBase {
 
     @Before
