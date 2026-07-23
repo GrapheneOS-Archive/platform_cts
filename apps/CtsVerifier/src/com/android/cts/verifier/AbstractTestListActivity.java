@@ -65,14 +65,18 @@ public abstract class AbstractTestListActivity extends ListActivity {
     }
 
     private void setNotExecutedTestResult(TestResult testResult) {
-        testResult.getHistoryCollection()
-                .addEmptyTestResultHistory(testResult.getName());
+        if (!testResult.isContainer()) {
+            testResult.getHistoryCollection().addEmptyTestResultHistory(testResult.getName());
+        }
         mAdapter.setTestResult(testResult, false);
     }
 
     private void setTestResult(TestResult testResult) {
-        testResult.getHistoryCollection().add(
-                testResult.getName(), mStartTime, mEndTime, mIsAutomated);
+        if (!testResult.isContainer()) {
+            testResult
+                    .getHistoryCollection()
+                    .add(testResult.getName(), mStartTime, mEndTime, mIsAutomated);
+        }
         mAdapter.setTestResult(testResult, true);
     }
 
