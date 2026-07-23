@@ -100,7 +100,9 @@ public class RecentViewHintTest {
                 "android.service.personalcontext.hint.CapturedText#getViewNodeBoundingBox",
                 "android.service.personalcontext.hint.CapturedText#getResourceId",
                 "android.service.personalcontext.hint.CapturedText#getViewNodeLastUpdated",
-                "android.service.personalcontext.hint.CapturedText#getViewNodeLastSeen"
+                "android.service.personalcontext.hint.CapturedText#getViewNodeLastUpdatedMillis",
+                "android.service.personalcontext.hint.CapturedText#getViewNodeLastSeen",
+                "android.service.personalcontext.hint.CapturedText#getViewNodeLastSeenMillis"
             })
     @Test
     public void testCapturedText_getters() {
@@ -123,7 +125,9 @@ public class RecentViewHintTest {
         assertThat(capturedText.getViewNodeBoundingBox()).isEqualTo(boundingBox);
         assertThat(capturedText.getResourceId()).isEqualTo("resourceId");
         assertThat(capturedText.getViewNodeLastUpdated()).isEqualTo(Instant.ofEpochMilli(12345L));
+        assertThat(capturedText.getViewNodeLastUpdatedMillis()).isEqualTo(12345L);
         assertThat(capturedText.getViewNodeLastSeen()).isEqualTo(lastSeen);
+        assertThat(capturedText.getViewNodeLastSeenMillis()).isEqualTo(lastSeen.toEpochMilli());
 
         final CapturedText capturedText2 =
                 new CapturedText.Builder()
@@ -135,6 +139,7 @@ public class RecentViewHintTest {
                         .setViewNodeLastUpdated(Instant.ofEpochMilli(12345L))
                         .build();
         assertThat(capturedText2.getViewNodeLastSeen()).isNull();
+        assertThat(capturedText2.getViewNodeLastSeenMillis()).isEqualTo(0L);
     }
 
     @ApiTest(
