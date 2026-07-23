@@ -397,6 +397,22 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
     // stored in the report log
     private JSONArray mFinalPerfMetricsArr = new JSONArray();
 
+    private final Map<String, List<String>> mDetailedErrors = new HashMap<>();
+
+    private void addError(String key, String message) {
+        List<String> errors = mDetailedErrors.get(key);
+        if (errors == null) {
+            errors = new ArrayList<>();
+            mDetailedErrors.put(key, errors);
+        }
+        errors.add(message);
+        Log.e(TAG, "ITS Error [" + key + "]: " + message);
+    }
+
+    private void addError(String key, String message, Throwable t) {
+        addError(key, message + " : " + t.toString());
+    }
+
     private static class HandlerExecutor implements Executor {
         private final Handler mHandler;
 
@@ -536,107 +552,110 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                     }
 
                     Set<Requirement> updatedMpcReqs = new HashSet<>();
+                    // Clear stale errors from previous runs for this camera
+                    mDetailedErrors.keySet().removeIf(k -> k.startsWith("Cam " + cameraId));
+
                     // Update test execution results
                     for (String scene : scenes) {
-                        JSONObject sceneResult = jsonResults.getJSONObject(scene);
-                        if (sceneResult.has(FOLDED_STATE_KEY)) {
-                            camJsonObj.put(FOLDED_STATE_KEY, sceneResult.getString(FOLDED_STATE_KEY));
-                        }
-                        Log.v(TAG, sceneResult.toString());
-                        String result = sceneResult.getString("result");
-                        if (result == null) {
-                            Log.e(TAG, "Result for " + scene + " is null");
-                            return;
-                        }
-                        Log.i(TAG, "ITS camera" + cameraId + " " + scene + ": result:" + result);
-                        if (!RESULT_VALUES.contains(result)) {
-                            Log.e(TAG, "Unknown result for " + scene + ": " + result);
-                            return;
-                        }
-                        ResultKey key = new ResultKey(cameraId, scene);
-                        if (result.equals(RESULT_PASS) || result.equals(RESULT_FAIL)) {
-                            boolean pass = result.equals(RESULT_PASS);
-                            mExecutedScenes.put(key, pass);
-                            // Get start/end time per camera/scene for result history collection.
-                            mStartTime = sceneResult.getLong("start");
-                            mEndTime = sceneResult.getLong("end");
-                            String summary = sceneResult.optString("summary");
-                            if (!summary.equals("")) {
-                                mSummaryMap.put(key, summary);
+                        String errorKey = "Cam " + cameraId + ", " + scene;
+                        try {
+                            JSONObject sceneResult = jsonResults.getJSONObject(scene);
+                            if (sceneResult.has(FOLDED_STATE_KEY)) {
+                                camJsonObj.put(FOLDED_STATE_KEY, sceneResult.getString(FOLDED_STATE_KEY));
                             }
-                            // Create history collection
-                            TestResultHistoryCollection historyCollection = new TestResultHistoryCollection();
-                            List<TestResultHistory.TestDetails> testDetails = new ArrayList<>();
-                            if (!summary.equals("")) {
-                                addSubTestsToDetails(testDetails, summary);
+                            Log.v(TAG, sceneResult.toString());
+                            String result = sceneResult.optString("result", null);
+                            if (result == null) {
+                                addError(errorKey, "Result for " + scene + " is null");
+                                continue;
                             }
-                            mIsAutomated = true;
-                            // Add the scene level history with details
-                            historyCollection.addAll(testId(cameraId, scene),
-                                    new HashSet<TestResultHistory.ExecutionRecord>(), testDetails);
-
-                            setTestResult(testId(cameraId, scene), pass
-                                    ? TestResult.TEST_RESULT_PASSED : TestResult.TEST_RESULT_FAILED,
-                                    null /*testDetails*/, historyCollection);
-                            Log.e(
-                                    TAG,
-                                    "setTestResult for " + testId(cameraId, scene) + ": " + result);
-                        } // do nothing for NOT_EXECUTED scenes
-
-                        if (sceneResult.isNull("mpc_metrics")) {
-                            continue;
-                        }
-                        // Update MPC level
-                        JSONArray metrics = sceneResult.getJSONArray("mpc_metrics");
-                        for (int i = 0; i < metrics.length(); i++) {
-                            String mpcResult = metrics.getString(i);
-                            try {
-                                Requirement updatedReq = matchMpcResult(cameraId, mpcResult);
-                                if (updatedReq == null) {
-                                    Log.e(TAG, "Error parsing MPC result string:" + mpcResult);
-                                } else {
-                                    updatedMpcReqs.add(updatedReq);
+                            Log.i(TAG, "ITS camera" + cameraId + " " + scene + ": result:" + result);
+                            if (!RESULT_VALUES.contains(result)) {
+                                addError(errorKey, "Unknown result for " + scene + ": " + result);
+                                continue;
+                            }
+                            ResultKey key = new ResultKey(cameraId, scene);
+                            if (result.equals(RESULT_PASS) || result.equals(RESULT_FAIL)) {
+                                boolean pass = result.equals(RESULT_PASS);
+                                mExecutedScenes.put(key, pass);
+                                // Get start/end time per camera/scene for result history collection.
+                                mStartTime = sceneResult.getLong("start");
+                                mEndTime = sceneResult.getLong("end");
+                                String summary = sceneResult.optString("summary");
+                                if (!summary.equals("")) {
+                                    mSummaryMap.put(key, summary);
                                 }
-                            } catch (Exception e) {
-                                Log.e(TAG, "Error parsing MPC result string:" + mpcResult, e);
-                            }
-
-                        }
-
-                        if (sceneResult.isNull("performance_metrics")) {
-                            continue;
-                        }
-
-                        // Update performance metrics with metrics data from all
-                        // scenes for each camera
-                        JSONArray perfMetrics = sceneResult.getJSONArray("performance_metrics");
-                        for (int i = 0; i < perfMetrics.length(); i++) {
-                            String perfResult = perfMetrics.getString(i);
-                            try {
-                                if (!matchPerfMetricsResult(perfResult, camJsonObj)) {
-                                    Log.e(TAG, "Error parsing perf result string:" + perfResult);
+                                // Create history collection
+                                TestResultHistoryCollection historyCollection = new TestResultHistoryCollection();
+                                List<TestResultHistory.TestDetails> testDetails = new ArrayList<>();
+                                if (!summary.equals("")) {
+                                    addSubTestsToDetails(testDetails, summary);
                                 }
-                            } catch (Exception e) {
-                                Log.e(TAG, "Error parsing perf result string:" + perfResult, e);
+                                mIsAutomated = true;
+                                // Add the scene level history with details
+                                historyCollection.addAll(testId(cameraId, scene),
+                                        new HashSet<TestResultHistory.ExecutionRecord>(), testDetails);
+
+                                setTestResult(testId(cameraId, scene), pass
+                                        ? TestResult.TEST_RESULT_PASSED : TestResult.TEST_RESULT_FAILED,
+                                        null /*testDetails*/, historyCollection);
+                                Log.e(
+                                        TAG,
+                                        "setTestResult for " + testId(cameraId, scene) + ": " + result);
+                            } // do nothing for NOT_EXECUTED scenes
+
+                            if (!sceneResult.isNull("mpc_metrics")) {
+                                JSONArray metrics = sceneResult.getJSONArray("mpc_metrics");
+                                for (int i = 0; i < metrics.length(); i++) {
+                                    String mpcResult = metrics.getString(i);
+                                    try {
+                                        Requirement updatedReq = matchMpcResult(cameraId, mpcResult);
+                                        if (updatedReq == null) {
+                                            addError(errorKey, "Error parsing MPC result string:" + mpcResult);
+                                        } else {
+                                            updatedMpcReqs.add(updatedReq);
+                                        }
+                                    } catch (Exception e) {
+                                        addError(errorKey, "Error parsing MPC result string:" + mpcResult, e);
+                                    }
+                                }
                             }
-                        }
 
-                        // Update feature combination query proto for each camera
-                        if (sceneResult.isNull(FEATURE_COMBINATION_QUERY_KEY)) {
-                            continue;
-                        }
+                            if (!sceneResult.isNull("performance_metrics")) {
+                                JSONArray perfMetrics = sceneResult.getJSONArray("performance_metrics");
+                                for (int i = 0; i < perfMetrics.length(); i++) {
+                                    String perfResult = perfMetrics.getString(i);
+                                    try {
+                                        if (!matchPerfMetricsResult(perfResult, camJsonObj)) {
+                                            addError(errorKey, "Error parsing perf result string:" + perfResult);
+                                        }
+                                    } catch (Exception e) {
+                                        addError(errorKey, "Error parsing perf result string:" + perfResult, e);
+                                    }
+                                }
+                            }
 
-                        JSONArray featureQueryProtos =
-                                sceneResult.getJSONArray(FEATURE_COMBINATION_QUERY_KEY);
-                        if (featureQueryProtos != null && featureQueryProtos.length() > 0) {
-                            String featureQueryProtoFileName = featureQueryProtos.getString(0);
-                            StringBuilder protoStrBuilder = new StringBuilder();
-                            appendFileContentToSummary(
-                                    protoStrBuilder,
-                                    "/sdcard/" + featureQueryProtoFileName,
-                                    /*deleteFile*/ true);
-                            camJsonObj.put(
-                                    FEATURE_COMBINATION_QUERY_KEY, protoStrBuilder.toString());
+                            // Update feature combination query proto for each camera
+                            if (!sceneResult.isNull(FEATURE_COMBINATION_QUERY_KEY)) {
+                                try {
+                                    JSONArray featureQueryProtos =
+                                            sceneResult.getJSONArray(FEATURE_COMBINATION_QUERY_KEY);
+                                    if (featureQueryProtos != null && featureQueryProtos.length() > 0) {
+                                        String featureQueryProtoFileName = featureQueryProtos.getString(0);
+                                        StringBuilder protoStrBuilder = new StringBuilder();
+                                        appendFileContentToSummary(
+                                                protoStrBuilder,
+                                                "/sdcard/" + featureQueryProtoFileName,
+                                                /*deleteFile*/ true);
+                                        camJsonObj.put(
+                                                FEATURE_COMBINATION_QUERY_KEY, protoStrBuilder.toString());
+                                    }
+                                } catch (Exception e) {
+                                    addError(errorKey, "Error parsing feature combination query proto", e);
+                                }
+                            }
+                        } catch (JSONException e) {
+                            addError(errorKey, "Failed to parse scene results", e);
                         }
                     }
 
@@ -668,6 +687,20 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                     for (String path : mSummaryMap.values()) {
                         appendFileContentToSummary(summary, path, /*deleteFile*/ false);
                     }
+
+                    if (!mDetailedErrors.isEmpty()) {
+                        summary.append("\n\n--- Parsing/Validation Errors ---\n");
+                        Log.e(TAG, "ITS Test had parsing/validation errors:");
+                        for (Map.Entry<String, List<String>> entry : mDetailedErrors.entrySet()) {
+                            summary.append("[").append(entry.getKey()).append("]:\n");
+                            Log.e(TAG, "[" + entry.getKey() + "]:");
+                            for (String error : entry.getValue()) {
+                                summary.append("  - ").append(error).append("\n");
+                                Log.e(TAG, "  " + error);
+                            }
+                        }
+                    }
+
                     if (summary.length() > MAX_SUMMARY_LEN) {
                         Log.w(TAG, "ITS summary report too long: len: " + summary.length());
                     }
@@ -714,47 +747,56 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
             }
         }
 
-        private void appendJsonObjToMetrics(JSONObject newObj) throws JSONException {
-            String cameraId = newObj.getString(CAM_ID_KEY);
-            String tabletName = newObj.getString(TABLET_NAME_KEY);
-            String foldedState = newObj.optString(FOLDED_STATE_KEY, "");
+        private void appendJsonObjToMetrics(JSONObject newObj) {
+            String cameraId = "unknown";
+            try {
+                cameraId = newObj.getString(CAM_ID_KEY);
+                String tabletName = newObj.getString(TABLET_NAME_KEY);
+                String foldedState = newObj.optString(FOLDED_STATE_KEY, "");
 
-            boolean foundCameraIdAndTablet = false;
-            for (int i = mFinalPerfMetricsArr.length() - 1; i >= 0; i--) {
-                JSONObject obj = mFinalPerfMetricsArr.getJSONObject(i);
-                if (!obj.getString(CAM_ID_KEY).equals(cameraId)
-                        || !obj.getString(TABLET_NAME_KEY).equals(tabletName)
-                        || !obj.optString(FOLDED_STATE_KEY, "").equals(foldedState)) {
-                    continue;
+                boolean foundCameraIdAndTablet = false;
+                for (int i = mFinalPerfMetricsArr.length() - 1; i >= 0; i--) {
+                    JSONObject obj = mFinalPerfMetricsArr.getJSONObject(i);
+                    if (!obj.getString(CAM_ID_KEY).equals(cameraId)
+                            || !obj.getString(TABLET_NAME_KEY).equals(tabletName)
+                            || !obj.optString(FOLDED_STATE_KEY, "").equals(foldedState)) {
+                        continue;
+                    }
+
+                    // Merge the new JSON object with existing object of the same camera
+                    // ID, tablet and folded state.
+                    Iterator<String> keys = newObj.keys();
+                    while (keys.hasNext()) {
+                        String key = keys.next();
+                        Object value = newObj.get(key);
+                        obj.put(key, value);
+                    }
+
+                    foundCameraIdAndTablet = true;
                 }
 
-                // Merge the new JSON object with existing object of the same camera
-                // ID, tablet and folded state.
-                Iterator<String> keys = newObj.keys();
-                while (keys.hasNext()) {
-                    String key = keys.next();
-                    Object value = newObj.get(key);
-                    obj.put(key, value);
+                if (!foundCameraIdAndTablet) {
+                    mFinalPerfMetricsArr.put(newObj);
                 }
-
-                foundCameraIdAndTablet = true;
-            }
-
-            if (!foundCameraIdAndTablet) {
-                mFinalPerfMetricsArr.put(newObj);
+            } catch (JSONException e) {
+                addError("Cam " + cameraId + " JSON Merging", "Error merging JSON objects", e);
             }
 
             // Validate and submit the report log generates a
             // CtsCameraITSTestCases.reportlog.json on device at path
             // /sdcard/ReportLogFiles
             validatePerfMetrics();
-            mReportLog.addValues(PERF_METRICS, mFinalPerfMetricsArr);
-            mReportLog.addValue(
-                    PERF_METRICS_VERSION,
-                    CURRENT_PERF_METRICS_VERSION,
-                    ResultType.NEUTRAL,
-                    ResultUnit.NONE);
-            mReportLog.submit();
+            try {
+                mReportLog.addValues(PERF_METRICS, mFinalPerfMetricsArr);
+                mReportLog.addValue(
+                        PERF_METRICS_VERSION,
+                        CURRENT_PERF_METRICS_VERSION,
+                        ResultType.NEUTRAL,
+                        ResultUnit.NONE);
+                mReportLog.submit();
+            } catch (Exception e) {
+                addError("Cam " + cameraId + " ReportLog Submit", "Failed to submit report log", e);
+            }
         }
 
         private void appendFileContentToSummary(
@@ -854,38 +896,52 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
             return updatedReq;
         }
 
-        private void validatePerfMetrics() throws JSONException {
+        private void validatePerfMetrics() {
+            // Clear old validation errors
+            mDetailedErrors.keySet().removeIf(k -> k.endsWith("Validation"));
+
             // Verify all Perf Metrics JSON making sure their values match types.
             for (int i = 0; i < mFinalPerfMetricsArr.length(); i++) {
-                JSONObject obj = mFinalPerfMetricsArr.getJSONObject(i);
-                for (Map.Entry<String, Integer> entry : mPerfMetricsTypeMap.entrySet()) {
-                    String key = entry.getKey();
-                    Integer type = entry.getValue();
+                try {
+                    JSONObject obj = mFinalPerfMetricsArr.getJSONObject(i);
+                    String cameraId = obj.optString(CAM_ID_KEY, "unknown");
+                    String validationKey = "Cam " + cameraId + " Validation";
+                    for (Map.Entry<String, Integer> entry : mPerfMetricsTypeMap.entrySet()) {
+                        String key = entry.getKey();
+                        Integer type = entry.getValue();
 
-                    if (!obj.has(key)) {
-                        continue;
-                    }
-
-                    switch (type) {
-                        case TYPE_STRING:
-                            sUnused = obj.getString(key);
-                            break;
-                        case TYPE_DOUBLE:
-                            sUnused = obj.getDouble(key);
-                            break;
-                        case TYPE_BOOLEAN:
-                            sUnused = obj.getBoolean(key);
-                            break;
-                        case TYPE_REPEAT_INT32: {
-                            JSONArray intArray = obj.getJSONArray(key);
-                            for (int j = 0; j < intArray.length(); j++) {
-                                sUnused = intArray.getInt(j);
-                            }
+                        if (!obj.has(key)) {
+                            continue;
                         }
-                            break;
-                        default:
-                            throw new JSONException("Unhandled ITS Metrics type " + type);
+
+                        try {
+                            switch (type) {
+                                case TYPE_STRING:
+                                    sUnused = obj.getString(key);
+                                    break;
+                                case TYPE_DOUBLE:
+                                    sUnused = obj.getDouble(key);
+                                    break;
+                                case TYPE_BOOLEAN:
+                                    sUnused = obj.getBoolean(key);
+                                    break;
+                                case TYPE_REPEAT_INT32: {
+                                    JSONArray intArray = obj.getJSONArray(key);
+                                    for (int j = 0; j < intArray.length(); j++) {
+                                        sUnused = intArray.getInt(j);
+                                    }
+                                }
+                                    break;
+                                default:
+                                    addError(validationKey, "Unhandled ITS Metrics type " + type + " for key " + key);
+                            }
+                        } catch (JSONException e) {
+                            addError(validationKey, "Validation failed for key " + key + ", expected type " + type, e);
+                            obj.remove(key);
+                        }
                     }
+                } catch (JSONException e) {
+                    addError("Validation", "Error reading object from mFinalPerfMetricsArr", e);
                 }
             }
         }
@@ -917,7 +973,7 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
             }
         }
 
-        private boolean matchPerfMetricsResult(String perfMetricsResult, JSONObject obj) {
+        private boolean matchPerfMetricsResult(String perfMetricsResult, JSONObject obj) throws org.json.JSONException {
             Matcher yuvPlusJpegMetricsMatcher = PERF_METRICS_YUV_PLUS_JPEG_PATTERN.matcher(
                         perfMetricsResult);
             boolean yuvPlusJpegMetricsMatches = yuvPlusJpegMetricsMatcher.matches();
@@ -1005,7 +1061,7 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                 return false;
             }
 
-            try {
+
                 if (yuvPlusJpegMetricsMatches) {
                     Log.i(TAG, "yuv plus jpeg pattern matches");
                     float diff = Float.parseFloat(yuvPlusJpegMetricsMatcher.group(1));
@@ -1117,9 +1173,7 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                             perfMetricsResult, obj);
                 }
 
-            } catch (org.json.JSONException e) {
-                Log.e(TAG, "Error when serializing the metrics into a JSONObject", e);
-            }
+
 
             return true;
         }
