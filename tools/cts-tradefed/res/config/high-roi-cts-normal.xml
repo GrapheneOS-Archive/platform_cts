@@ -4174,8 +4174,8 @@
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.MicrosoftXbox2020Test#testAllMotions"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.MicrosoftXboxOneSTest#testAllKeys"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.MicrosoftXboxOneSTest#testAllMotions"/>
-    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.NintendoSwitchProTest#testAllKeys"/>
-    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.NintendoSwitchProTest#testAllMotions"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.NintendoSwitchProBluetoothTest#testAllKeys"/>
+    <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.NintendoSwitchProBluetoothTest#testAllMotions"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.RazerJunglecatBluetoothTest#testAllKeys"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.RazerJunglecatBluetoothTest#testAllMotions"/>
     <option name="compatibility:include-filter" value="CtsHardwareTestCases android.hardware.input.cts.tests.RazerKishiTest#testAllKeys"/>
