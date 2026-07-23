@@ -68,8 +68,12 @@ public class CallSequencingBasicEmergencyCallTest extends BaseAppVerifier {
      */
     @Test
     public void testAddEmergencyCallWithManagedCall() throws Exception {
+        int expectedState =
+                carrierAllowsHoldDuringEmergency(MANAGED_HANDLE_1)
+                        ? STATE_HOLDING
+                        : STATE_DISCONNECTED;
         verifyAddEccWithSingleCall(
-                ManagedConnectionServiceApp, STATE_HOLDING, true /* isNormalCallHoldable */);
+                ManagedConnectionServiceApp, expectedState, true /* isNormalCallHoldable */);
     }
 
     /**
@@ -79,8 +83,12 @@ public class CallSequencingBasicEmergencyCallTest extends BaseAppVerifier {
      */
     @Test
     public void testAddEmergencyCallWithManagedNonHoldableCall() throws Exception {
+        int expectedState =
+                carrierAllowsHoldDuringEmergency(MANAGED_HANDLE_1)
+                        ? STATE_HOLDING
+                        : STATE_DISCONNECTED;
         verifyAddEccWithSingleCall(
-                ManagedConnectionServiceApp, STATE_HOLDING, false /* isNormalCallHoldable */);
+                ManagedConnectionServiceApp, expectedState, false /* isNormalCallHoldable */);
     }
 
     /**

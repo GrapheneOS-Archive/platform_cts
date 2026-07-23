@@ -38,6 +38,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.PersistableBundle;
 import android.os.RemoteException;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -57,6 +58,9 @@ import android.telecom.cts.apps.BaseAppVerifierImpl;
 import android.telecom.cts.apps.CallStateTransitionOperation;
 import android.telecom.cts.apps.InCallServiceMethods;
 import android.telecom.cts.apps.TelecomTestApp;
+import android.telephony.CarrierConfigManager;
+import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyManager;
 import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -745,5 +749,38 @@ public class BaseAppVerifier {
     /** Skip tests on Automotive devices. */
     public void assumeNotAutomotive() {
         assumeFalse("Audio focus tests are skipped on Automotive devices", mIsAutomotive);
+    }
+
+    protected boolean carrierAllowsHoldDuringEmergency(PhoneAccountHandle handle) {
+        CarrierConfigManager configManager = mContext.getSystemService(CarrierConfigManager.class);
+        if (configManager == null) {
+            return true;
+        }
+
+        int subId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
+        try {
+            TelephonyManager tm = mContext.getSystemService(TelephonyManager.class);
+            subId = tm.getSubscriptionId(handle);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to get subId for handle: " + handle, e);
+        }
+
+        PersistableBundle config = configManager.getConfigForSubId(subId);
+        if (config != null
+                && config.containsKey(
+                        CarrierConfigManager.KEY_ALLOW_HOLD_CALL_DURING_EMERGENCY_BOOL)) {
+            return config.getBoolean(
+                    CarrierConfigManager.KEY_ALLOW_HOLD_CALL_DURING_EMERGENCY_BOOL);
+        }
+        return true;
+    }
+
+    protected PhoneAccountHandle getPhoneAccountHandleForApp(TelecomTestApp app) {
+        if (app == TelecomTestApp.ManagedConnectionServiceApp) {
+            return MANAGED_HANDLE_1;
+        } else if (app == TelecomTestApp.ManagedConnectionServiceAppClone) {
+            return MANAGED_CLONE_HANDLE_1;
+        }
+        return null;
     }
 }
