@@ -107,7 +107,7 @@ public class PreservedSettingsRestoreTest {
         Settings.Secure.putString(mContentResolver, OVERRIDEABLE_SETTING,
                 OVERRIDEABLE_SETTING_NEW_VALUE, /* overrideableByRestore */ true);
         Settings.Secure.putString(mContentResolver, NON_OVERRIDEABLE_SETTING,
-                NON_OVERRIDEABLE_SETTING_NEW_VALUE);
+                NON_OVERRIDEABLE_SETTING_NEW_VALUE, /* overrideableByRestore */ false);
     }
 
     @Test
@@ -127,7 +127,7 @@ public class PreservedSettingsRestoreTest {
         Settings.Secure.putString(mContentResolver, OVERRIDEABLE_SETTING,
                 OVERRIDEABLE_SETTING_OLD_VALUE, /* overrideableByRestore */ true);
         Settings.Secure.putString(mContentResolver, NON_OVERRIDEABLE_SETTING,
-                NON_OVERRIDEABLE_SETTING_OLD_VALUE);
+                NON_OVERRIDEABLE_SETTING_OLD_VALUE, /* overrideableByRestore */ false);
     }
 
     @Test
