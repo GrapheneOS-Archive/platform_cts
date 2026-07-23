@@ -49,7 +49,6 @@ import android.os.Looper;
 import android.os.Process;
 import android.os.UserManager;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.AsbSecurityTest;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.support.test.uiautomator.UiDevice;
@@ -749,7 +748,6 @@ public class WifiBackupRestoreTest extends WifiJUnit4TestBase {
         restoreWifiSettingsAndRecoverIfNeeded(WIFI_BACKUP_UNEXPECTED_SECTION, false);
     }
 
-    @AsbSecurityTest(cveBugId = 515051710)
     @SdkSuppress(
             minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
             codeName = "VanillaIceCream")
