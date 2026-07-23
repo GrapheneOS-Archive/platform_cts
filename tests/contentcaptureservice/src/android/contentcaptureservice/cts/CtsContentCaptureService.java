@@ -37,6 +37,7 @@ import android.util.Pair;
 import android.view.contentcapture.ContentCaptureContext;
 import android.view.contentcapture.ContentCaptureEvent;
 import android.view.contentcapture.ContentCaptureFrame;
+import android.view.contentcapture.ContentCaptureFrameCharSequence;
 import android.view.contentcapture.ContentCaptureSessionId;
 import android.view.contentcapture.DataRemovalRequest;
 import android.view.contentcapture.DataShareRequest;
@@ -266,6 +267,22 @@ public class CtsContentCaptureService extends ContentCaptureService {
             Log.d(TAG, "Whitelisting after reconnected again: " + sw.mWhitelist);
             setContentCaptureWhitelist(sw.mWhitelist.first, sw.mWhitelist.second);
         }
+        if (sw.mDestroyed.getCount() == 0
+                && (sw.mPackagesVersion != null || sw.mActivitiesVersion != null)) {
+            if (android.view.contentcapture.flags.Flags.ccapiNextEnabled()) {
+                Log.d(
+                        TAG,
+                        "Setting versions after reconnected again: packages="
+                                + sw.mPackagesVersion
+                                + ", activities="
+                                + sw.mActivitiesVersion);
+                try {
+                    setContentCaptureVersions(sw.mPackagesVersion, sw.mActivitiesVersion);
+                } catch (IllegalStateException e) {
+                    Log.w(TAG, "Failed to setContentCaptureVersions on reconnect", e);
+                }
+            }
+        }
 
         sw.mCreated.countDown();
         sw.mReadyToClear = false;
@@ -394,6 +411,17 @@ public class CtsContentCaptureService extends ContentCaptureService {
                     // Keep reference to original frame to test that it gets closed after callback
                     // returns
                     session.mOriginalFrames.add(frame);
+                    if (frame.getRootNodeListSize() > 0) {
+                        int offset = frame.getRootNodeListItemOffset(0);
+                        if (offset != 0) {
+                            ContentCaptureFrame.Cursor cursor = frame.createCursor(offset);
+                            session.mOriginalCursors.add(cursor);
+                            ContentCaptureFrameCharSequence seq =
+                                    new ContentCaptureFrameCharSequence();
+                            cursor.readText(seq);
+                            session.mOriginalSequences.add(seq);
+                        }
+                    }
                     LocalContentCaptureFrame copiedFrame = frame.copy();
                     session.mFrames.add(copiedFrame);
 
@@ -677,6 +705,8 @@ public class CtsContentCaptureService extends ContentCaptureService {
         private final List<ContentCaptureEvent> mEvents = new ArrayList<>();
         private final List<ContentCaptureFrame> mFrames = new ArrayList<>();
         private final List<ContentCaptureFrame> mOriginalFrames = new ArrayList<>();
+        private final List<ContentCaptureFrame.Cursor> mOriginalCursors = new ArrayList<>();
+        private final List<ContentCaptureFrameCharSequence> mOriginalSequences = new ArrayList<>();
         public boolean finished;
         public int destructionOrder;
 
@@ -713,6 +743,14 @@ public class CtsContentCaptureService extends ContentCaptureService {
 
         public List<ContentCaptureFrame> getOriginalFrames() {
             return Collections.unmodifiableList(mOriginalFrames);
+        }
+
+        public List<ContentCaptureFrame.Cursor> getOriginalCursors() {
+            return Collections.unmodifiableList(mOriginalCursors);
+        }
+
+        public List<ContentCaptureFrameCharSequence> getOriginalSequences() {
+            return Collections.unmodifiableList(mOriginalSequences);
         }
 
         @Override
@@ -775,7 +813,11 @@ public class CtsContentCaptureService extends ContentCaptureService {
 
             // only call the Flag guarded API when the test environment has it enabled
             if (android.view.contentcapture.flags.Flags.ccapiNextEnabled()) {
-                mService.setContentCaptureVersions(mPackagesVersion, mActivitiesVersion);
+                try {
+                    mService.setContentCaptureVersions(mPackagesVersion, mActivitiesVersion);
+                } catch (IllegalStateException e) {
+                    Log.w(TAG, "Failed to setContentCaptureVersions in waitOnCreate", e);
+                }
             }
 
             return mService;

@@ -28,6 +28,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.content.Context;
 import android.content.Intent;
+import android.os.Parcel;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -41,6 +42,8 @@ import android.view.contentcapture.ContentCaptureFrameCharSequence;
 import android.view.contentcapture.ContentCaptureNodeProperties;
 import android.view.contentcapture.ContentCaptureSession;
 import android.view.contentcapture.ContentCaptureSessionId;
+import android.view.contentcapture.LocalContentCaptureFrame;
+import android.view.contentcapture.SharedContentCaptureFrame;
 import android.view.contentcapture.flags.Flags;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -902,6 +905,153 @@ public class ContentCaptureVersion2Test extends AbstractContentCaptureIntegratio
                 .isTrue();
     }
 
+    @Test
+    public void testTextNodeListApi() throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(LoginActivity.class);
+
+        final LoginActivity activity = mLoginActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+
+        ContentCaptureSessionId sessionId =
+                activity.getRootView().getContentCaptureSession().getContentCaptureSessionId();
+        service.awaitFrames(sessionId, 1);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session session = service.getOnlyFinishedSession();
+        List<ContentCaptureFrame> frames = session.getFrames();
+        assertThat(frames).isNotEmpty();
+
+        ContentCaptureFrame frame = frames.get(0);
+        int textNodeCount = frame.getTextNodeListSize();
+        assertThat(textNodeCount).isGreaterThan(0);
+
+        boolean foundTextNode = false;
+        for (int i = 0; i < textNodeCount; i++) {
+            int offset = frame.getTextNodeListItemOffset(i);
+            assertThat(offset).isNotEqualTo(0);
+
+            ContentCaptureFrame.Cursor cursor = frame.createCursor(offset);
+            assertThat(cursor.isValid()).isTrue();
+
+            ContentCaptureFrameCharSequence seq = new ContentCaptureFrameCharSequence();
+            cursor.readText(seq);
+            if (seq.length() > 0) {
+                foundTextNode = true;
+            }
+        }
+        assertThat(foundTextNode).isTrue();
+    }
+
+    @Test
+    public void testCursorGetBounds() throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(LoginActivity.class);
+
+        final LoginActivity activity = mLoginActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+
+        ContentCaptureSessionId sessionId =
+                activity.getRootView().getContentCaptureSession().getContentCaptureSessionId();
+        service.awaitFrames(sessionId, 1);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session session = service.getOnlyFinishedSession();
+        List<ContentCaptureFrame> frames = session.getFrames();
+        assertThat(frames).isNotEmpty();
+
+        ContentCaptureFrame frame = frames.get(0);
+        int rootSize = frame.getRootNodeListSize();
+        assertThat(rootSize).isGreaterThan(0);
+
+        int rootOffset = frame.getRootNodeListItemOffset(0);
+        ContentCaptureFrame.Cursor cursor = frame.createCursor(rootOffset);
+        assertThat(cursor.isValid()).isTrue();
+
+        android.graphics.Rect bounds = new android.graphics.Rect();
+        cursor.getBounds(bounds);
+        assertThat(bounds.isEmpty()).isFalse();
+    }
+
+    @Test
+    public void testFrameCharSequenceMethods() throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(LoginActivity.class);
+
+        final LoginActivity activity = mLoginActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+
+        ContentCaptureSessionId sessionId =
+                activity.getRootView().getContentCaptureSession().getContentCaptureSessionId();
+        service.awaitFrames(sessionId, 1);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session session = service.getOnlyFinishedSession();
+        List<ContentCaptureFrame> frames = session.getFrames();
+        assertThat(frames).isNotEmpty();
+
+        ContentCaptureFrame frame = frames.get(0);
+        int textNodeCount = frame.getTextNodeListSize();
+        assertThat(textNodeCount).isGreaterThan(0);
+
+        boolean testedCharSequence = false;
+        for (int i = 0; i < textNodeCount; i++) {
+            int offset = frame.getTextNodeListItemOffset(i);
+            ContentCaptureFrame.Cursor cursor = frame.createCursor(offset);
+            ContentCaptureFrameCharSequence seq = new ContentCaptureFrameCharSequence();
+            cursor.readText(seq);
+            if (seq.length() > 0) {
+                char firstChar = seq.charAt(0);
+                assertThat(firstChar).isEqualTo(seq.toString().charAt(0));
+
+                CharSequence subSeq = seq.subSequence(0, Math.min(2, seq.length()));
+                assertThat(subSeq.toString())
+                        .isEqualTo(seq.toString().substring(0, Math.min(2, seq.length())));
+                testedCharSequence = true;
+                break;
+            }
+        }
+        assertThat(testedCharSequence).isTrue();
+    }
+
+    @Test
+    public void testSharedContentCaptureFrameIsActive() throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(LoginActivity.class);
+
+        final LoginActivity activity = mLoginActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+
+        ContentCaptureSessionId sessionId =
+                activity.getRootView().getContentCaptureSession().getContentCaptureSessionId();
+        service.awaitFrames(sessionId, 1);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session session = service.getOnlyFinishedSession();
+        List<ContentCaptureFrame> originalFrames = session.getOriginalFrames();
+        assertThat(originalFrames).isNotEmpty();
+
+        SharedContentCaptureFrame originalFrame = (SharedContentCaptureFrame) originalFrames.get(0);
+        // Original SharedContentCaptureFrame has been closed after callback execution
+        assertThat(originalFrame.isActive()).isFalse();
+    }
+
     // --- Helper Methods ---
 
     private boolean findNodeByText(ContentCaptureFrame frame, String targetText) {
@@ -983,5 +1133,276 @@ public class ContentCaptureVersion2Test extends AbstractContentCaptureIntegratio
             super.onProvideContentCaptureNodeProperties(properties);
             properties.setContentDescription("Custom Description");
         }
+    }
+
+    @Test
+    public void testInvalidAndOutOfBoundsOffsets() throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(LoginActivity.class);
+
+        final LoginActivity activity = mLoginActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+
+        ContentCaptureSessionId sessionId =
+                activity.getRootView().getContentCaptureSession().getContentCaptureSessionId();
+        service.awaitFrames(sessionId, 1);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session session = service.getOnlyFinishedSession();
+        List<ContentCaptureFrame> frames = session.getFrames();
+        assertThat(frames).isNotEmpty();
+
+        ContentCaptureFrame frame = frames.get(0);
+
+        // Verify frame.createCursor(offset) with invalid/unaligned/out-of-bounds offsets
+        Assert.assertThrows(IllegalArgumentException.class, () -> frame.createCursor(0));
+        Assert.assertThrows(IllegalArgumentException.class, () -> frame.createCursor(-1));
+        Assert.assertThrows(IllegalArgumentException.class, () -> frame.createCursor(3));
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> frame.createCursor(frame.getByteCount() + 100));
+
+        // Verify out-of-bounds index returns 0 or throws IllegalArgumentException for root node
+        // list
+        Assert.assertThrows(
+                IllegalArgumentException.class, () -> frame.getRootNodeListItemOffset(-1));
+        assertThat(frame.getRootNodeListItemOffset(frame.getRootNodeListSize() + 10)).isEqualTo(0);
+
+        // Verify out-of-bounds index returns 0 or throws IllegalArgumentException for text node
+        // list
+        Assert.assertThrows(
+                IllegalArgumentException.class, () -> frame.getTextNodeListItemOffset(-1));
+        assertThat(frame.getTextNodeListItemOffset(frame.getTextNodeListSize() + 10)).isEqualTo(0);
+    }
+
+    @Test
+    public void testClosedFrame_cursorAndSequenceInvalidation() throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(LoginActivity.class);
+
+        final LoginActivity activity = mLoginActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+
+        ContentCaptureSessionId sessionId =
+                activity.getRootView().getContentCaptureSession().getContentCaptureSessionId();
+        service.awaitFrames(sessionId, 1);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session session = service.getOnlyFinishedSession();
+        List<ContentCaptureFrame> originalFrames = session.getOriginalFrames();
+        assertThat(originalFrames).isNotEmpty();
+
+        SharedContentCaptureFrame closedFrame = (SharedContentCaptureFrame) originalFrames.get(0);
+        assertThat(closedFrame.isActive()).isFalse();
+
+        // 1. Verify methods on cursor created before frame closed throw IllegalStateException
+        List<ContentCaptureFrame.Cursor> originalCursors = session.getOriginalCursors();
+        assertThat(originalCursors).isNotEmpty();
+        ContentCaptureFrame.Cursor cursor = originalCursors.get(0);
+
+        assertThat(cursor.isValid()).isFalse();
+        Assert.assertThrows(IllegalStateException.class, () -> cursor.getAutofillId());
+        Assert.assertThrows(IllegalStateException.class, () -> cursor.getFlags());
+        Assert.assertThrows(
+                IllegalStateException.class, () -> cursor.getBounds(new android.graphics.Rect()));
+        Assert.assertThrows(IllegalStateException.class, () -> cursor.moveToFirstChild());
+        Assert.assertThrows(
+                IllegalStateException.class,
+                () -> cursor.readText(new ContentCaptureFrameCharSequence()));
+
+        // 2. Verify methods on sequence created before frame closed throw IllegalStateException
+        List<ContentCaptureFrameCharSequence> originalSequences = session.getOriginalSequences();
+        assertThat(originalSequences).isNotEmpty();
+        ContentCaptureFrameCharSequence seq = originalSequences.get(0);
+
+        Assert.assertThrows(IllegalStateException.class, () -> seq.length());
+        Assert.assertThrows(IllegalStateException.class, () -> seq.charAt(0));
+        Assert.assertThrows(IllegalStateException.class, () -> seq.toString());
+    }
+
+    @Test
+    public void testLocalContentCaptureFrame_parcelable() throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(LoginActivity.class);
+
+        final LoginActivity activity = mLoginActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+
+        ContentCaptureSessionId sessionId =
+                activity.getRootView().getContentCaptureSession().getContentCaptureSessionId();
+        service.awaitFrames(sessionId, 1);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session session = service.getOnlyFinishedSession();
+        List<ContentCaptureFrame> frames = session.getFrames();
+        assertThat(frames).isNotEmpty();
+
+        LocalContentCaptureFrame originalLocalFrame = (LocalContentCaptureFrame) frames.get(0);
+
+        Parcel parcel = Parcel.obtain();
+        originalLocalFrame.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+
+        LocalContentCaptureFrame unparceledFrame =
+                LocalContentCaptureFrame.CREATOR.createFromParcel(parcel);
+        parcel.recycle();
+
+        assertThat(unparceledFrame.getVersion()).isEqualTo(originalLocalFrame.getVersion());
+        assertThat(unparceledFrame.isActive()).isTrue();
+        assertThat(unparceledFrame.getRootNodeListSize())
+                .isEqualTo(originalLocalFrame.getRootNodeListSize());
+        assertThat(unparceledFrame.getTextNodeListSize())
+                .isEqualTo(originalLocalFrame.getTextNodeListSize());
+        assertThat(unparceledFrame.getChangedNodeListSize())
+                .isEqualTo(originalLocalFrame.getChangedNodeListSize());
+    }
+
+    @Test
+    public void testCharSequence_boundaryConditionsAndUninitialized() throws Exception {
+        // 1. Uninitialized sequence check
+        ContentCaptureFrameCharSequence uninitSeq = new ContentCaptureFrameCharSequence();
+        Assert.assertThrows(IllegalStateException.class, () -> uninitSeq.length());
+        Assert.assertThrows(IllegalStateException.class, () -> uninitSeq.charAt(0));
+        Assert.assertThrows(IllegalStateException.class, () -> uninitSeq.toString());
+
+        // 2. Initialized sequence boundary check
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(LoginActivity.class);
+
+        final LoginActivity activity = mLoginActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+
+        ContentCaptureSessionId sessionId =
+                activity.getRootView().getContentCaptureSession().getContentCaptureSessionId();
+        service.awaitFrames(sessionId, 1);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session session = service.getOnlyFinishedSession();
+        List<ContentCaptureFrame> frames = session.getFrames();
+        assertThat(frames).isNotEmpty();
+
+        ContentCaptureFrame frame = frames.get(0);
+        int textNodeCount = frame.getTextNodeListSize();
+        assertThat(textNodeCount).isGreaterThan(0);
+
+        int textOffset = frame.getTextNodeListItemOffset(0);
+        ContentCaptureFrame.Cursor cursor = frame.createCursor(textOffset);
+        ContentCaptureFrameCharSequence initSeq = new ContentCaptureFrameCharSequence();
+        cursor.readText(initSeq);
+
+        int len = initSeq.length();
+        assertThat(len).isGreaterThan(0);
+
+        Assert.assertThrows(IndexOutOfBoundsException.class, () -> initSeq.charAt(-1));
+        Assert.assertThrows(IndexOutOfBoundsException.class, () -> initSeq.charAt(len));
+        Assert.assertThrows(IndexOutOfBoundsException.class, () -> initSeq.subSequence(-1, 1));
+        Assert.assertThrows(IndexOutOfBoundsException.class, () -> initSeq.subSequence(0, len + 1));
+    }
+
+    @Test
+    public void testNodeInsertedAndContentDescriptionChangedFlags() throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(BlankActivity.class);
+
+        final BlankActivity activity = mBlankActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+        ContentCaptureSessionId sessionId =
+                activity.getWindow()
+                        .getDecorView()
+                        .getContentCaptureSession()
+                        .getContentCaptureSessionId();
+
+        final TextView[] textViewHolder = new TextView[1];
+        // 1. Add view dynamically
+        runOnMainAndDrawSync(
+                mBlankActivityRule,
+                activity.getWindow().getDecorView(),
+                () -> {
+                    ViewGroup root = (ViewGroup) activity.getWindow().getDecorView();
+                    TextView tv = new TextView(activity);
+                    tv.setId(View.generateViewId());
+                    tv.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_YES);
+                    tv.setText("Inserted View");
+                    root.addView(tv);
+                    textViewHolder[0] = tv;
+                });
+        service.awaitFrames(sessionId, 1);
+
+        final TextView textView = textViewHolder[0];
+        final AutofillId insertedViewId = textView.getAutofillId();
+
+        // 2. Change content description dynamically
+        runOnMainAndDrawSync(
+                mBlankActivityRule,
+                activity.getWindow().getDecorView(),
+                () -> {
+                    textView.setContentDescription("New Description");
+                    textView.invalidate();
+                });
+        service.awaitFrames(sessionId, 2);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session session = service.getOnlyFinishedSession();
+        List<ContentCaptureFrame> frames = session.getFrames();
+        assertThat(frames.size()).isAtLeast(2);
+
+        // Verify CHANGE_INSERTED flag in first frame
+        boolean foundInsertion = false;
+        ContentCaptureFrame frame1 = frames.get(0);
+        int size1 = frame1.getChangedNodeListSize();
+        for (int k = 0; k < size1; k++) {
+            int offset = frame1.getChangedNodeListItemOffset(k);
+            ContentCaptureFrame.Cursor cursor = frame1.createCursor(offset);
+            if (insertedViewId.equals(cursor.getAutofillId())
+                    && (cursor.getFlags() & ContentCaptureFrame.Cursor.CHANGE_INSERTED) != 0) {
+                foundInsertion = true;
+                break;
+            }
+        }
+        assertWithMessage("Dynamically inserted node CHANGE_INSERTED flag missing")
+                .that(foundInsertion)
+                .isTrue();
+
+        boolean foundContentDescChange = false;
+        for (int i = 1; i < frames.size(); i++) {
+            ContentCaptureFrame frame = frames.get(i);
+            int size = frame.getChangedNodeListSize();
+            for (int k = 0; k < size; k++) {
+                int offset = frame.getChangedNodeListItemOffset(k);
+                ContentCaptureFrame.Cursor cursor = frame.createCursor(offset);
+                if (insertedViewId.equals(cursor.getAutofillId())
+                        && (cursor.getFlags()
+                                        & ContentCaptureFrame.Cursor.CHANGE_CONTENT_DESCRIPTION)
+                                != 0) {
+                    foundContentDescChange = true;
+                    break;
+                }
+            }
+            if (foundContentDescChange) break;
+        }
+
+        assertWithMessage("Node content description change flag missing")
+                .that(foundContentDescChange)
+                .isTrue();
     }
 }
