@@ -123,7 +123,6 @@ import android.window.OnBackInvokedDispatcher;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
-import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
@@ -882,7 +881,6 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest(bugId = 294840051)
     public void testShowHideKeyboardOnWebView() throws Exception {
         final PackageManager pm =
                 mInstrumentation.getContext().getPackageManager();

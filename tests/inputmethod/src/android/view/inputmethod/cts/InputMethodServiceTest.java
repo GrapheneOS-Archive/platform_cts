@@ -845,7 +845,6 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                 .runTest();
     }
 
-    @FlakyTest(bugId = 300314534)
     @Test
     public void testBatchEdit_commitAndSetComposingRegion_webView() throws Exception {
         assumeTrue(hasFeatureWebView());
@@ -865,7 +864,6 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
     }
 
     @Test
-    @FlakyTest(bugId = 294840051)
     public void testBatchEdit_commitSpaceThenSetComposingRegion_webView() throws Exception {
         assumeTrue(hasFeatureWebView());
 
@@ -884,7 +882,6 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
                 .runTest();
     }
 
-    @FlakyTest(bugId = 333155542)
     @Test
     public void testBatchEdit_getCommitSpaceAndSetComposingRegionTestInSelectionTest_webView()
             throws Exception {
