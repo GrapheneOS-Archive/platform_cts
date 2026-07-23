@@ -68,6 +68,7 @@ import android.net.TetheringManager;
 import android.net.Uri;
 import android.net.wifi.BlockingOption;
 import android.net.wifi.CoexUnsafeChannel;
+import android.net.wifi.DeviceWiphyCapabilities;
 import android.net.wifi.MloLink;
 import android.net.wifi.MscsParams;
 import android.net.wifi.OuiKeyedData;
@@ -8586,38 +8587,40 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     }
 
     /**
-     * Tests {@link WifiManager#queryChannelWidthSupported(int, Executor, OutcomeReceiver)} when
-     * Wi-Fi is enabled.
+     * Tests {@link WifiManager#queryDeviceWiphyCapabilities(Executor, OutcomeReceiver)} when Wi-Fi
+     * is enabled.
      */
     @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
-    public void testQueryChannelWidthSupportedWhenWifiEnabled() throws Exception {
+    public void testQueryDeviceWiphyCapabilitiesWhenWifiEnabled() throws Exception {
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         uiAutomation.adoptShellPermissionIdentity();
 
         try {
             Executor executor = sContext.getMainExecutor();
-            TestOutcomeReceiver<Boolean> callback = new TestOutcomeReceiver<>();
-            sWifiManager.queryChannelWidthSupported(
-                    ScanResult.CHANNEL_WIDTH_160MHZ, executor, callback);
+            TestOutcomeReceiver<DeviceWiphyCapabilities> callback = new TestOutcomeReceiver<>();
+            sWifiManager.queryDeviceWiphyCapabilities(executor, callback);
 
             assertTrue(callback.await(5, TimeUnit.SECONDS));
 
-            assertNotNull(callback.mResult); // Either true or false is valid
+            assertNotNull(callback.mResult);
+            assertTrue(callback.mResult.getMaxNumberTxSpatialStreams() > 0);
+            assertTrue(callback.mResult.getMaxNumberRxSpatialStreams() > 0);
+            assertTrue(callback.mResult.getMaxNumberAkms() > 0);
         } finally {
             uiAutomation.dropShellPermissionIdentity();
         }
     }
 
     /**
-     * Tests {@link WifiManager#queryChannelWidthSupported(int, Executor, OutcomeReceiver)} fails
-     * when Wi-Fi is disabled.
+     * Tests {@link WifiManager#queryDeviceWiphyCapabilities(Executor, OutcomeReceiver)} fails when
+     * Wi-Fi is disabled.
      */
     @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
     @Test
-    public void testQueryChannelWidthSupportedWhenWifiDisabled() throws Exception {
+    public void testQueryDeviceWiphyCapabilitiesWhenWifiDisabled() throws Exception {
         setWifiEnabled(false);
 
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
@@ -8625,162 +8628,8 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
 
         try {
             Executor executor = sContext.getMainExecutor();
-            TestOutcomeReceiver<Boolean> callback = new TestOutcomeReceiver<>();
-            sWifiManager.queryChannelWidthSupported(
-                    ScanResult.CHANNEL_WIDTH_160MHZ, executor, callback);
-
-            assertTrue(callback.await(5, TimeUnit.SECONDS));
-            assertNull(callback.mResult);
-            assertTrue(callback.mException instanceof IllegalStateException);
-        } finally {
-            uiAutomation.dropShellPermissionIdentity();
-            setWifiEnabled(true);
-        }
-    }
-
-    /**
-     * Tests {@link WifiManager#queryMaxNumberTxSpatialStreams(Executor, OutcomeReceiver)} when
-     * Wi-Fi is enabled.
-     */
-    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
-    @Test
-    public void testQueryMaxNumberTxSpatialStreamsWhenWifiEnabled() throws Exception {
-        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uiAutomation.adoptShellPermissionIdentity();
-
-        try {
-            Executor executor = sContext.getMainExecutor();
-            TestOutcomeReceiver<Integer> callback = new TestOutcomeReceiver<>();
-            sWifiManager.queryMaxNumberTxSpatialStreams(executor, callback);
-
-            assertTrue(callback.await(5, TimeUnit.SECONDS));
-
-            assertTrue(callback.mResult > 0);
-        } finally {
-            uiAutomation.dropShellPermissionIdentity();
-        }
-    }
-
-    /**
-     * Tests {@link WifiManager#queryMaxNumberTxSpatialStreams(Executor, OutcomeReceiver)} fails
-     * when Wi-Fi is disabled.
-     */
-    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
-    @Test
-    public void testQueryMaxNumberTxSpatialStreamsWhenWifiDisabled() throws Exception {
-        setWifiEnabled(false);
-
-        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uiAutomation.adoptShellPermissionIdentity();
-
-        try {
-            Executor executor = sContext.getMainExecutor();
-            TestOutcomeReceiver<Integer> callback = new TestOutcomeReceiver<>();
-            sWifiManager.queryMaxNumberTxSpatialStreams(executor, callback);
-
-            assertTrue(callback.await(5, TimeUnit.SECONDS));
-            assertNull(callback.mResult);
-            assertTrue(callback.mException instanceof IllegalStateException);
-        } finally {
-            uiAutomation.dropShellPermissionIdentity();
-            setWifiEnabled(true);
-        }
-    }
-
-    /**
-     * Tests {@link WifiManager#queryMaxNumberRxSpatialStreams(Executor, OutcomeReceiver)} when
-     * Wi-Fi is enabled.
-     */
-    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
-    @Test
-    public void testQueryMaxNumberRxSpatialStreamsWhenWifiEnabled() throws Exception {
-        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uiAutomation.adoptShellPermissionIdentity();
-
-        try {
-            Executor executor = sContext.getMainExecutor();
-            TestOutcomeReceiver<Integer> callback = new TestOutcomeReceiver<>();
-            sWifiManager.queryMaxNumberRxSpatialStreams(executor, callback);
-
-            assertTrue(callback.await(5, TimeUnit.SECONDS));
-
-            assertTrue(callback.mResult > 0);
-        } finally {
-            uiAutomation.dropShellPermissionIdentity();
-        }
-    }
-
-    /**
-     * Tests {@link WifiManager#queryMaxNumberRxSpatialStreams(Executor, OutcomeReceiver)} fails
-     * when Wi-Fi is disabled.
-     */
-    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
-    @Test
-    public void testQueryMaxNumberRxSpatialStreamsWhenWifiDisabled() throws Exception {
-        setWifiEnabled(false);
-
-        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uiAutomation.adoptShellPermissionIdentity();
-
-        try {
-            Executor executor = sContext.getMainExecutor();
-            TestOutcomeReceiver<Integer> callback = new TestOutcomeReceiver<>();
-            sWifiManager.queryMaxNumberRxSpatialStreams(executor, callback);
-
-            assertTrue(callback.await(5, TimeUnit.SECONDS));
-            assertNull(callback.mResult);
-            assertTrue(callback.mException instanceof IllegalStateException);
-        } finally {
-            uiAutomation.dropShellPermissionIdentity();
-            setWifiEnabled(true);
-        }
-    }
-
-    /**
-     * Tests {@link WifiManager#queryMaxNumberAkms(Executor, OutcomeReceiver)} when Wi-Fi is
-     * enabled.
-     */
-    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
-    @Test
-    public void testQueryMaxNumberAkmsWhenWifiEnabled() throws Exception {
-        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uiAutomation.adoptShellPermissionIdentity();
-
-        try {
-            Executor executor = sContext.getMainExecutor();
-            TestOutcomeReceiver<Integer> callback = new TestOutcomeReceiver<>();
-            sWifiManager.queryMaxNumberAkms(executor, callback);
-
-            assertTrue(callback.await(5, TimeUnit.SECONDS));
-
-            assertTrue(callback.mResult > 0);
-        } finally {
-            uiAutomation.dropShellPermissionIdentity();
-        }
-    }
-
-    /**
-     * Tests {@link WifiManager#queryMaxNumberAkms(Executor, OutcomeReceiver)} fails when Wi-Fi is
-     * disabled.
-     */
-    @RequiresFlagsEnabled(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA, codeName = "Baklava")
-    @Test
-    public void testQueryMaxNumberAkmsWhenWifiDisabled() throws Exception {
-        setWifiEnabled(false);
-
-        UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        uiAutomation.adoptShellPermissionIdentity();
-
-        try {
-            Executor executor = sContext.getMainExecutor();
-            TestOutcomeReceiver<Integer> callback = new TestOutcomeReceiver<>();
-            sWifiManager.queryMaxNumberAkms(executor, callback);
+            TestOutcomeReceiver<DeviceWiphyCapabilities> callback = new TestOutcomeReceiver<>();
+            sWifiManager.queryDeviceWiphyCapabilities(executor, callback);
 
             assertTrue(callback.await(5, TimeUnit.SECONDS));
             assertNull(callback.mResult);
