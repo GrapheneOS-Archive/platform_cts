@@ -37,6 +37,7 @@ message EndTestResponse {
 
 message RegisterRtsTestsRequest {
   repeated RtsTestEntry rts_test_entries = 1;
+  string display_mode = 2;
 }
 
 message RtsTestEntry {

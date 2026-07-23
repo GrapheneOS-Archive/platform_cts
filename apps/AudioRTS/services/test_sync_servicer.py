@@ -38,6 +38,7 @@ class TestSyncServicer(audio_rts_api_pb2_grpc.TestSyncServiceServicer):
     self._registration_event = threading.Event()
     self._test_result: audio_rts_api_pb2.RtsTestResult | None = None
     self._registered_test_entries: list[audio_rts_api_pb2.RtsTestEntry] = []
+    self._display_mode = ""
     logging.info("TestSyncServicer initialized.")
 
   def StartTest(
@@ -70,11 +71,14 @@ class TestSyncServicer(audio_rts_api_pb2_grpc.TestSyncServiceServicer):
       context: grpc.ServicerContext,
   ) -> RegisterRtsTestsResponse:
     logging.info(
-        "gRPC RegisterRtsTests received %d verification targets.",
+        "gRPC RegisterRtsTests received %d verification targets with display"
+        " mode: %s.",
         len(request.rts_test_entries),
+        request.display_mode,
     )
     with self._lock:
       self._registered_test_entries = list(request.rts_test_entries)
+      self._display_mode = request.display_mode
     self._registration_event.set()
     return RegisterRtsTestsResponse(acknowledged=True)
 
@@ -95,12 +99,12 @@ class TestSyncServicer(audio_rts_api_pb2_grpc.TestSyncServiceServicer):
 
   def wait_for_test_registration(
       self, timeout: float = 15.0
-  ) -> list[audio_rts_api_pb2.RtsTestEntry]:
-    """Waits for and returns the registered test entries from the DUT."""
+  ) -> tuple[list[audio_rts_api_pb2.RtsTestEntry], str]:
+    """Waits for and returns the registered test entries and display mode from the DUT."""
     if not self._registration_event.wait(timeout):
       raise TimeoutError(
           "Timed out waiting for test registration from DUT"
           f" (timeout={timeout}s)."
       )
     with self._lock:
-      return list(self._registered_test_entries)
+      return list(self._registered_test_entries), self._display_mode

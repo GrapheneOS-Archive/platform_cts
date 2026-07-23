@@ -269,7 +269,7 @@ public class RtsExecutionService extends Service {
         }
 
         if (connection != null) {
-            boolean ack = connection.registerRtsTestTargets(entries);
+            boolean ack = connection.registerRtsTestTargets(entries, displayMode);
             Log.i(TAG, "gRPC RegisterRtsTests transmission status: acknowledged=" + ack);
             if (mActiveConnection.compareAndSet(connection, null)) {
                 connection.unbind();
