@@ -45,6 +45,7 @@ import com.android.interactive.steps.agenticon.GoToSettingsAndToggleOnStep
 import com.android.interactive.steps.agenticon.VerifyAnimatedIconStep
 import com.android.interactive.steps.agenticon.VerifyBoxSurroundsIconStep
 import com.android.interactive.steps.agenticon.VerifyIconAndTextVisibleStep
+import com.android.interactive.steps.agenticon.VerifyIconVisibleAfterWaitStep
 import com.android.interactive.steps.agenticon.VerifyIconVisibleStep
 import com.android.interactive.steps.agenticon.VerifySettingDisabledStep
 import com.google.common.truth.Truth.assertThat
@@ -104,8 +105,13 @@ class AgentTaskInteractiveTest {
 
     @Test
     @Interactive
-    @ApiTest(apis = ["android.app.StatusBarManager#canSetTaskAgent"])
-    fun testComponentDisabled_cannotSetAgentTask() {
+    @ApiTest(
+        apis = [
+            "android.app.StatusBarManager#canSetTaskAgent",
+            "android.app.StatusBarManager#setAgentTask",
+        ]
+    )
+    fun testComponentDisabled_cannotSetAgentTask_andIconNotVisible() {
         val component = ComponentName(
             "android.agenticon.cts.interactive",
             "android.agenticon.cts.interactive.AgentTaskAlias"
@@ -119,12 +125,24 @@ class AgentTaskInteractiveTest {
         )
         assertThat(Step.execute(GetCanSetTaskAgentStep::class.java)).isFalse()
 
+        val iconVisibleWhenDisabled = Step.execute(VerifyIconVisibleStep::class.java)
+        assertFalse(
+            "Tester verified that the icon is NOT visible when component disabled",
+            iconVisibleWhenDisabled
+        )
+
         packageManager.setComponentEnabledSetting(
             component,
             PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, // enabled by default
             PackageManager.DONT_KILL_APP or PackageManager.SYNCHRONOUS
         )
         assertThat(Step.execute(GetCanSetTaskAgentStep::class.java)).isTrue()
+
+        val iconVisibleWhenEnabled = Step.execute(VerifyIconVisibleAfterWaitStep::class.java)
+        assertTrue(
+            "Tester verified that the icon is visible when component re-enabled",
+            iconVisibleWhenEnabled
+        )
     }
 
     @Test
