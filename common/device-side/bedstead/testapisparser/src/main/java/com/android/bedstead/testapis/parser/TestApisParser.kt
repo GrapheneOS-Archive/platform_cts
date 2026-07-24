@@ -126,6 +126,11 @@ object TestApisParser {
                         return@methodLoop null
                     }
 
+                    // TODO(b/337769574): Add support for generic types.
+                    if (method.typeParameterList.isNotEmpty()) {
+                        return@methodLoop null
+                    }
+
                     // TODO(b/337769574): Add support for wildcards.
                     if (hasWildcard(method.returnType())) {
                         return@methodLoop null

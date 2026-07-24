@@ -21,7 +21,6 @@ import static android.Manifest.permission.INTERACT_ACROSS_USERS;
 import static android.Manifest.permission.INTERACT_ACROSS_USERS_FULL;
 import static android.Manifest.permission.QUERY_USERS;
 import static android.cts.testapisreflection.TestApisReflectionKt.getVisibleBackgroundUsersOnDefaultDisplaySupported;
-import static android.cts.testapisreflection.TestApisReflectionKt.getVisibleBackgroundUsersSupported;
 import static android.cts.testapisreflection.TestApisReflectionKt.setStopUserOnSwitch;
 import static android.os.Build.VERSION.SDK_INT;
 import static android.os.Build.VERSION_CODES.BAKLAVA;
@@ -77,14 +76,12 @@ import com.android.bedstead.permissions.Permissions;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -580,7 +577,7 @@ public final class Users {
     @SuppressWarnings("NewApi")
     public boolean isVisibleBackgroundUsersSupported() {
         if (Versions.meetsMinimumSdkVersionRequirement(UPSIDE_DOWN_CAKE)) {
-            return getVisibleBackgroundUsersSupported(sUserManager);
+            return sUserManager.isVisibleBackgroundUsersSupported();
         }
 
         return false;
