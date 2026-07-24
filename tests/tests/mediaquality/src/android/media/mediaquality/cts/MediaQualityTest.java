@@ -221,13 +221,14 @@ public class MediaQualityTest {
         PersistableBundle expected = toCreate.getParameters();
         PersistableBundle actual = profile.getParameters();
         Assert.assertEquals(
-                actual.getInt(PictureQuality.PARAMETER_BRIGHTNESS),
-                expected.getInt(PictureQuality.PARAMETER_BRIGHTNESS));
+                actual.getDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.0),
+                expected.getDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.0),
+                0.001);
 
         PersistableBundle newParams = new PersistableBundle();
-        newParams.putInt(
+        newParams.putDouble(
                 PictureQuality.PARAMETER_BRIGHTNESS,
-                expected.getInt(PictureQuality.PARAMETER_BRIGHTNESS) + 1);
+                expected.getDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.0) + 0.01);
         newParams.putInt(
                 PictureQuality.PARAMETER_SATURATION,
                 expected.getInt(PictureQuality.PARAMETER_SATURATION) + 1);
@@ -238,7 +239,7 @@ public class MediaQualityTest {
         PictureProfile toUpdate =
                 new PictureProfile.Builder(profile).setParameters(newParams).build();
         mManager.updatePictureProfile(profile.getProfileId(), toUpdate);
-        final double newBrightness = newParams.getDouble(PictureQuality.PARAMETER_BRIGHTNESS);
+        final double newBrightness = newParams.getDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.0);
         boolean updated =
                 waitForCondition(
                         () -> {
@@ -313,7 +314,7 @@ public class MediaQualityTest {
             // Update the variant while it is the default profile
             // This triggers the mHalNotifier.notifyHalOnPictureProfileVariantChange code path
             PersistableBundle variantParams = new PersistableBundle();
-            variantParams.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 100.0);
+            variantParams.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 1.0);
             String streamStatus = PictureProfile.STATUS_HDR10;
 
             mManager.updatePictureProfileVariant(
@@ -334,7 +335,7 @@ public class MediaQualityTest {
                                     return false;
                                 }
                                 return Math.abs(variants.get(streamStatus).getDouble(
-                                        PictureQuality.PARAMETER_BRIGHTNESS) - 100.0) < 0.001;
+                                        PictureQuality.PARAMETER_BRIGHTNESS) - 1.0) < 0.001;
                             });
             Assert.assertTrue("Variant was not updated within the timeout.", updated);
 
@@ -791,7 +792,7 @@ public class MediaQualityTest {
     public void testPictureProfileBuilder_addStreamStatusVariant() throws InterruptedException {
         String profileName = "testVariantProfile";
         PersistableBundle variantParams = new PersistableBundle();
-        variantParams.putInt(PictureQuality.PARAMETER_BRIGHTNESS, 80);
+        variantParams.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.8);
         String status = PictureProfile.STATUS_HDR10;
 
         PictureProfile profile =
@@ -808,7 +809,8 @@ public class MediaQualityTest {
         Assert.assertTrue("Variants should contain the added status", variants.containsKey(status));
 
         PersistableBundle retrievedParams = variants.get(status);
-        Assert.assertEquals(80, retrievedParams.getInt(PictureQuality.PARAMETER_BRIGHTNESS));
+        Assert.assertEquals(
+                0.8, retrievedParams.getDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.0), 0.001);
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW_C)
@@ -817,7 +819,7 @@ public class MediaQualityTest {
         String profileName = "testVariantPersistence";
         PersistableBundle baseParams = getPictureTestParams(50, 50, 50);
         PersistableBundle variantParams = new PersistableBundle();
-        variantParams.putInt(PictureQuality.PARAMETER_BRIGHTNESS, 80);
+        variantParams.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.8);
         String status = PictureProfile.STATUS_HDR10;
 
         PictureProfile toCreate =
@@ -857,8 +859,9 @@ public class MediaQualityTest {
         PersistableBundle fetchedVariantParams = fetchedVariants.get(status);
         Assert.assertEquals(
                 "Brightness value in variant mismatch",
-                80,
-                fetchedVariantParams.getInt(PictureQuality.PARAMETER_BRIGHTNESS));
+                0.8,
+                fetchedVariantParams.getDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.0),
+                0.001);
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
@@ -896,7 +899,7 @@ public class MediaQualityTest {
         Assert.assertNotNull(profileAfterUpdate1);
 
         PersistableBundle params2 = new PersistableBundle(profileAfterUpdate1.getParameters());
-        params2.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 20.0);
+        params2.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.2);
         PictureProfile toUpdate2 =
                 new PictureProfile.Builder(profileAfterUpdate1).setParameters(params2).build();
         mManager.updatePictureProfile(profileAfterUpdate1.getProfileId(), toUpdate2);
@@ -912,7 +915,7 @@ public class MediaQualityTest {
                 10,
                 immediateProfile.getParameters().getInt(PictureQuality.PARAMETER_CONTRAST));
         Assert.assertEquals(
-                20.0,
+                0.2,
                 immediateProfile.getParameters().getDouble(PictureQuality.PARAMETER_BRIGHTNESS),
                 0.001);
     }
@@ -941,7 +944,7 @@ public class MediaQualityTest {
 
         // Update the profile to trigger the 1000ms debounce task
         PersistableBundle newParams = new PersistableBundle();
-        newParams.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 88.0);
+        newParams.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.88);
         PictureProfile toUpdate =
                 new PictureProfile.Builder(profile).setParameters(newParams).build();
         mManager.updatePictureProfile(profile.getProfileId(), toUpdate);
@@ -1085,16 +1088,19 @@ public class MediaQualityTest {
 
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW)
     @Test
-    public void testSetAndGetAutoPictureQualityEnabled() {
+    public void testSetAndGetAutoPictureQualityEnabled() throws InterruptedException {
         boolean originalState = mManager.isAutoPictureQualityEnabled();
 
         // Attempt to toggle to the opposite state
         mManager.setAutoPictureQualityEnabled(!originalState);
 
         // Check if the state actually changed
-        boolean newState = mManager.isAutoPictureQualityEnabled();
+        // Wait for the state to actually change (framework uses mHandler.post()
+        // which defers the HAL call asynchronously).
+        boolean changed =
+                waitForCondition(() -> mManager.isAutoPictureQualityEnabled() != originalState);
 
-        if (newState == originalState) {
+        if (!changed) {
             // The state did NOT change. This indicates the HAL does not support
             // Auto Picture Quality, or the feature is currently unavailable.
             // We treat this as a PASS (or effectively a skip) because we cannot
@@ -1104,10 +1110,11 @@ public class MediaQualityTest {
 
         try {
             mManager.setAutoPictureQualityEnabled(originalState);
-            Assert.assertEquals(
+            // Wait for the deferred mHandler.post to complete before verifying.
+            Assert.assertTrue(
                     "Feature is supported but failed to restore original state",
-                    originalState,
-                    mManager.isAutoPictureQualityEnabled());
+                    waitForCondition(
+                            () -> mManager.isAutoPictureQualityEnabled() == originalState));
         } finally {
             // Restore even if assertion fails
             mManager.setAutoPictureQualityEnabled(originalState);
@@ -1130,14 +1137,19 @@ public class MediaQualityTest {
 
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW_C)
     @Test
-    public void testSetAndGetSuperResolutionEnabled() {
+    public void testSetAndGetSuperResolutionEnabled() throws InterruptedException {
         boolean originalState = mManager.isSuperResolutionEnabled();
 
         // Attempt to toggle to the opposite state
         mManager.setSuperResolutionEnabled(!originalState);
 
         // Check if the state actually changed
-        if (mManager.isSuperResolutionEnabled() == originalState) {
+        // Wait for the state to actually change (framework uses mHandler.post()
+        // which defers the HAL call asynchronously).
+        boolean changed =
+                waitForCondition(() -> mManager.isSuperResolutionEnabled() != originalState);
+
+        if (!changed) {
             // The state did NOT change. This indicates the HAL does not support
             // Super resolution, or the feature is currently unavailable.
             // We treat this as a PASS (or effectively a skip) because we cannot
@@ -1147,7 +1159,10 @@ public class MediaQualityTest {
 
         try {
             mManager.setSuperResolutionEnabled(originalState);
-            Assert.assertEquals(originalState, mManager.isSuperResolutionEnabled());
+            // Wait for the deferred mHandler.post to complete before verifying.
+            Assert.assertTrue(
+                    "Feature is supported but failed to restore original state",
+                    waitForCondition(() -> mManager.isSuperResolutionEnabled() == originalState));
         } finally {
             mManager.setSuperResolutionEnabled(originalState);
         }
@@ -1155,14 +1170,19 @@ public class MediaQualityTest {
 
     @RequiresFlagsEnabled(Flags.FLAG_MEDIA_QUALITY_FW_C)
     @Test
-    public void testSetAndGetAutoSoundQualityEnabled() {
+    public void testSetAndGetAutoSoundQualityEnabled() throws InterruptedException {
         boolean originalState = mManager.isAutoSoundQualityEnabled();
 
         // Attempt to toggle to the opposite state
         mManager.setAutoSoundQualityEnabled(!originalState);
 
         // Check if the state actually changed
-        if (mManager.isAutoSoundQualityEnabled() == originalState) {
+        // Wait for the state to actually change (framework uses mHandler.post()
+        // which defers the HAL call asynchronously).
+        boolean changed =
+                waitForCondition(() -> mManager.isAutoSoundQualityEnabled() != originalState);
+
+        if (!changed) {
             // The state did NOT change. This indicates the HAL does not support
             // Auto Sound Quality, or the feature is currently unavailable.
             // We treat this as a PASS (or effectively a skip) because we cannot
@@ -1172,7 +1192,10 @@ public class MediaQualityTest {
 
         try {
             mManager.setAutoSoundQualityEnabled(originalState);
-            Assert.assertEquals(originalState, mManager.isAutoSoundQualityEnabled());
+            // Wait for the deferred mHandler.post to complete before verifying.
+            Assert.assertTrue(
+                    "Feature is supported but failed to restore original state",
+                    waitForCondition(() -> mManager.isAutoSoundQualityEnabled() == originalState));
         } finally {
             mManager.setAutoSoundQualityEnabled(originalState);
         }
@@ -1250,7 +1273,7 @@ public class MediaQualityTest {
         Assert.assertNotNull(profileAfterUpdate1);
 
         PersistableBundle params2 = new PersistableBundle(profileAfterUpdate1.getParameters());
-        params2.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 20.0);
+        params2.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.2);
         PictureProfile toUpdate2 =
                 new PictureProfile.Builder(profileAfterUpdate1).setParameters(params2).build();
         mManager.updatePictureProfile(profileAfterUpdate1.getProfileId(), toUpdate2);
@@ -1264,7 +1287,7 @@ public class MediaQualityTest {
                 10,
                 immediateProfile.getParameters().getInt(PictureQuality.PARAMETER_CONTRAST));
         Assert.assertEquals(
-                20.0,
+                0.2,
                 immediateProfile.getParameters().getDouble(PictureQuality.PARAMETER_BRIGHTNESS),
                 0.001);
 
@@ -1656,7 +1679,7 @@ public class MediaQualityTest {
 
     private PictureProfile getTestPictureProfile(String methodName) {
         PersistableBundle bundle = new PersistableBundle();
-        bundle.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 56.0);
+        bundle.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, 0.56);
         bundle.putInt(PictureQuality.PARAMETER_SATURATION, 23);
         bundle.putInt(PictureQuality.PARAMETER_CONTRAST, 87);
 
