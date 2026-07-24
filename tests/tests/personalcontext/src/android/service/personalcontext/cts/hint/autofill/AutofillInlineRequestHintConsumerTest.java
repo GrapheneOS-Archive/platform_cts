@@ -87,9 +87,9 @@ public class AutofillInlineRequestHintConsumerTest {
                                 requestTimestamp,
                                 activityComponent,
                                 focusedId,
-                                autofillValue,
                                 request,
                                 mProxy)
+                        .setAutofillValue(autofillValue)
                         .build();
 
         final AutofillInlineRequestHintConsumer consumer =
