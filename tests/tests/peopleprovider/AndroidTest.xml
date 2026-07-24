@@ -25,6 +25,11 @@
 
     <option name="force-queryable" value="true" />
 
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="run-command" value="device_config put contacts_provider discover_directories_debounce_delay_ms 0" />
+        <option name="teardown-command" value="device_config delete contacts_provider discover_directories_debounce_delay_ms" />
+    </target_preparer>
+
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <option name="test-file-name" value="CtsPeopleProviderTestCases.apk" />
