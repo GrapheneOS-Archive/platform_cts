@@ -98,7 +98,6 @@ class AgentTaskEventTest {
         "android.agenticon.AgentTaskEvent#getTrailingIcons",
         "android.agenticon.AgentTaskEvent#getBackground",
         "android.agenticon.AgentTaskEvent#getContentDescription",
-        "android.agenticon.AgentTaskEvent#getExtraContent"
     ]
     )
     fun testBuilder_text_validArgs_succeeds() {
@@ -112,7 +111,6 @@ class AgentTaskEventTest {
         assertThat(event.leadingIcons).isEmpty()
         assertThat(event.trailingIcons).isEmpty()
         assertThat(event.contentDescription).isNull()
-        assertThat(event.extraContent).isNull()
     }
 
     @Test
@@ -126,7 +124,6 @@ class AgentTaskEventTest {
             "android.agenticon.AgentTaskEvent#getTrailingIcons",
             "android.agenticon.AgentTaskEvent#getBackground",
             "android.agenticon.AgentTaskEvent#getContentDescription",
-            "android.agenticon.AgentTaskEvent#getExtraContent"
         ]
     )
     fun testBuilder_leadingIcons_validArgs_succeeds() {
@@ -144,7 +141,6 @@ class AgentTaskEventTest {
         assertThat(event.leadingIcons).containsExactly(icon)
         assertThat(event.trailingIcons).isEmpty()
         assertThat(event.contentDescription).isNull()
-        assertThat(event.extraContent).isNull()
     }
 
     @Test
@@ -158,7 +154,6 @@ class AgentTaskEventTest {
             "android.agenticon.AgentTaskEvent#getTrailingIcons",
             "android.agenticon.AgentTaskEvent#getBackground",
             "android.agenticon.AgentTaskEvent#getContentDescription",
-            "android.agenticon.AgentTaskEvent#getExtraContent"
         ]
     )
     fun testBuilder_trailingIcons_validArgs_succeeds() {
@@ -341,20 +336,17 @@ class AgentTaskEventTest {
         "android.agenticon.AgentTaskEvent.Builder#setLeadingIcons",
         "android.agenticon.AgentTaskEvent.Builder#setTrailingIcons",
         "android.agenticon.AgentTaskEvent.Builder#setContentDescription",
-        "android.agenticon.AgentTaskEvent.Builder#setExtraContent"
     ]
     )
     fun testBuilder_setters_work() {
         val leadingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
         val trailingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
-        val extraContent = AgentTaskEvent.ExtraContent.Builder("extraContent").build()
         val event = AgentTaskEvent.Builder(text)
             .setClickAction(activityPendingIntent)
             .setLeadingIcons(listOf(leadingIcon))
             .setTrailingIcons(listOf(trailingIcon))
             .setBackground(background)
             .setContentDescription(contentDescription)
-            .setExtraContent(extraContent)
             .build()
 
         assertThat(event.text).isEqualTo(text)
@@ -363,7 +355,6 @@ class AgentTaskEventTest {
         assertThat(event.trailingIcons).containsExactly(trailingIcon)
         assertThat(event.background).isEqualTo(background)
         assertThat(event.contentDescription).isEqualTo(contentDescription)
-        assertThat(event.extraContent).isEqualTo(extraContent)
     }
 
     @Test
@@ -411,26 +402,22 @@ class AgentTaskEventTest {
         "android.agenticon.AgentTaskEvent.Builder#setBackground",
         "android.agenticon.AgentTaskEvent.Builder#setClickAction",
         "android.agenticon.AgentTaskEvent.Builder#setContentDescription",
-        "android.agenticon.AgentTaskEvent.Builder#setExtraContent"
     ]
     )
     fun testBuilder_settersNullOrEmpty_work() {
         val leadingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
         val trailingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
-        val extraContent = AgentTaskEvent.ExtraContent.Builder("extraContent").build()
         val event = AgentTaskEvent.Builder(text)
             .setClickAction(activityPendingIntent)
             .setLeadingIcons(listOf(leadingIcon))
             .setTrailingIcons(listOf(trailingIcon))
             .setBackground(background)
             .setContentDescription(contentDescription)
-            .setExtraContent(extraContent)
             .setLeadingIcons(emptyList())
             .setTrailingIcons(emptyList())
             .setBackground(null)
             .setClickAction(null)
             .setContentDescription(null)
-            .setExtraContent(null)
             .build()
 
         assertThat(event.leadingIcons).isEmpty()
@@ -438,7 +425,6 @@ class AgentTaskEventTest {
         assertThat(event.background).isNull()
         assertThat(event.clickAction).isNull()
         assertThat(event.contentDescription).isNull()
-        assertThat(event.extraContent).isNull()
     }
 
     @Test
@@ -471,14 +457,12 @@ class AgentTaskEventTest {
     fun testBuilder_copyConstructor_works() {
         val leadingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
         val trailingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
-        val extraContent = AgentTaskEvent.ExtraContent.Builder("extraContent").build()
         val originalBuilder = AgentTaskEvent.Builder(text)
             .setClickAction(activityPendingIntent)
             .setLeadingIcons(listOf(leadingIcon))
             .setTrailingIcons(listOf(trailingIcon))
             .setBackground(background)
             .setContentDescription(contentDescription)
-            .setExtraContent(extraContent)
 
         val copiedBuilder = AgentTaskEvent.Builder(originalBuilder)
         val event = copiedBuilder.build()
@@ -489,7 +473,6 @@ class AgentTaskEventTest {
         assertThat(event.trailingIcons).containsExactly(trailingIcon)
         assertThat(event.background).isEqualTo(background)
         assertThat(event.contentDescription).isEqualTo(contentDescription)
-        assertThat(event.extraContent).isEqualTo(extraContent)
     }
 
     @Test
@@ -532,14 +515,12 @@ class AgentTaskEventTest {
     fun testParcelable_works() {
         val leadingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
         val trailingIcon = Icon.createWithResource(context, android.R.drawable.ic_menu_help)
-        val extraContent = AgentTaskEvent.ExtraContent.Builder("extraContent").build()
         val event = AgentTaskEvent.Builder(text)
             .setClickAction(activityPendingIntent)
             .setLeadingIcons(listOf(leadingIcon))
             .setTrailingIcons(listOf(trailingIcon))
             .setBackground(background)
             .setContentDescription(contentDescription)
-            .setExtraContent(extraContent)
             .build()
 
         val parcel = Parcel.obtain()
@@ -568,8 +549,6 @@ class AgentTaskEventTest {
             }
 
         assertThat(createdEvent.contentDescription).isEqualTo(event.contentDescription)
-
-        assertThat(createdEvent.extraContent!!.text).isEqualTo(extraContent.text)
     }
 
     @Test
