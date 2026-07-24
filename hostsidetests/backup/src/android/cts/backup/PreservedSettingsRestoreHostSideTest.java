@@ -86,12 +86,18 @@ public class PreservedSettingsRestoreHostSideTest extends BaseBackupHostSideTest
     @Test
     @RequiresFlagsEnabled(FLAG_ENABLE_RESTORING_PRESERVED_SETTINGS_IN_RESTORE_ANYTIME)
     public void testModifiedSettingsAreRestoredDuringRestoreAnytime() throws Exception {
-        getBackupUtils().backupNowAndAssertSuccess(SETTINGS_PACKAGE);
+        String originalDeviceProvisioned = getSettingValue("global", "device_provisioned");
+        try {
+            setSettingValue("global", "device_provisioned", "1");
+            getBackupUtils().backupNowAndAssertSuccess(SETTINGS_PACKAGE);
 
-        runDeviceSideProcedure("modifySettings");
-        getBackupUtils().restoreAndAssertSuccess("1", SETTINGS_PACKAGE);
+            runDeviceSideProcedure("modifySettings");
+            getBackupUtils().restoreAndAssertSuccess("1", SETTINGS_PACKAGE);
 
-        runDeviceSideProcedure("testAllSettingsAreOverridden");
+            runDeviceSideProcedure("testAllSettingsAreOverridden");
+        } finally {
+            setSettingValue("global", "device_provisioned", originalDeviceProvisioned);
+        }
     }
 
     @Test

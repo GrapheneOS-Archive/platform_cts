@@ -57,7 +57,6 @@ import java.nio.charset.StandardCharsets;
 @RequiresFlagsEnabled({
         Flags.FLAG_VIBRATION_XML_APIS_V2,
         Flags.FLAG_COMPOSITION_API,
-        Flags.FLAG_BEATING_EFFECT_API,
         Flags.FLAG_NORMALIZED_PWLE_EFFECTS
 })
 public class VibrationEffectXmlSerializationV2Test {
@@ -91,34 +90,6 @@ public class VibrationEffectXmlSerializationV2Test {
                         VibrationEffect.Preset.PRESET_TICK, 0.5f))
                 .addPreset(20, VibrationEffect.Preset.create(
                         VibrationEffect.Preset.PRESET_LOW_TICK, 1.0f))
-                .build();
-
-        assertThat(effect).isEqualTo(expectedEffect);
-    }
-
-    @Test
-    public void testParseFromXml_beatingEnvelope_isSuccessful() throws Exception {
-        String xml = "<hapticPattern version=\"2.0\">"
-                + "<hapticEffect>"
-                + "<event startTimeMillis=\"20\">"
-                + "<beatingEnvelope sharpness=\"0.7\" beatsPerSecond=\"10.0\">"
-                + "<controlPoint amplitudeScale=\"1.0\" durationMillis=\"100\" />"
-                + "<controlPoint amplitudeScale=\"0.5\" durationMillis=\"150\" />"
-                + "<controlPoint amplitudeScale=\"0.0\" durationMillis=\"200\" />"
-                + "</beatingEnvelope>"
-                + "</event>"
-                + "</hapticEffect>"
-                + "</hapticPattern>";
-        ByteArrayInputStream inputStream = new ByteArrayInputStream(
-                xml.getBytes(StandardCharsets.UTF_8));
-        VibrationEffect effect = VibrationEffect.parseFromXml(inputStream);
-
-        VibrationEffect expectedEffect = new VibrationEffect.Builder()
-                .addEnvelope(20, new VibrationEffect.Envelope.BeatingEnvelopeBuilder(0.7f, 10.0f)
-                        .addControlPoint(1.0f, 100)
-                        .addControlPoint(0.5f, 150)
-                        .addControlPoint(0.0f, 200)
-                        .build())
                 .build();
 
         assertThat(effect).isEqualTo(expectedEffect);
@@ -203,12 +174,6 @@ public class VibrationEffectXmlSerializationV2Test {
                 + "<controlPoint amplitude=\"0.2\" frequencyHz=\"100.0\" durationMillis=\"200\" />"
                 + "</advancedEnvelope>"
                 + "</event>"
-                + "<event startTimeMillis=\"500\">"
-                + "<beatingEnvelope sharpness=\"0.7\" beatsPerSecond=\"10.0\">"
-                + "<controlPoint amplitudeScale=\"1.0\" durationMillis=\"100\" />"
-                + "<controlPoint amplitudeScale=\"0.0\" durationMillis=\"200\" />"
-                + "</beatingEnvelope>"
-                + "</event>"
                 + "<event startTimeMillis=\"800\">"
                 + "<preset presetEnum=\"tick\" scale=\"0.5\" />"
                 + "</event>"
@@ -233,10 +198,6 @@ public class VibrationEffectXmlSerializationV2Test {
                                 .addControlPoint(0.8f, 150f, 100)
                                 .addControlPoint(0.2f, 100f, 200)
                 ))
-                .addEnvelope(500, new VibrationEffect.Envelope.BeatingEnvelopeBuilder(0.7f, 10.0f)
-                        .addControlPoint(1.0f, 100)
-                        .addControlPoint(0.0f, 200)
-                        .build())
                 .addPreset(800, VibrationEffect.Preset.create(
                         VibrationEffect.Preset.PRESET_TICK, 0.5f))
                 .build();
@@ -282,11 +243,6 @@ public class VibrationEffectXmlSerializationV2Test {
                                 .addControlPoint(0.5f, 200.0f, 150)
                                 .addControlPoint(0.8f, 150.0f, 100)
                                 .addControlPoint(0.2f, 100.0f, 200)))
-                .addEnvelope(750, new VibrationEffect.Envelope.BeatingEnvelopeBuilder(0.7f, 10.0f)
-                        .addControlPoint(1.0f, 100)
-                        .addControlPoint(0.5f, 150)
-                        .addControlPoint(0.0f, 200)
-                        .build())
                 .build();
 
         assertThat(effect).isEqualTo(expectedEffect);
@@ -343,23 +299,6 @@ public class VibrationEffectXmlSerializationV2Test {
                                 .addControlPoint(0.5f, 120f, 150)
                                 .addControlPoint(0.2f, 100f, 200)
                 ))
-                .build();
-
-        assertThat(effect).isEqualTo(expectedEffect);
-    }
-
-    @Test
-    public void testInflate_beatingEnvelope_isSuccessful() throws Exception {
-        Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
-        VibrationEffect effect = VibrationEffectInflater.from(context).inflate(
-                R.xml.beating_envelope);
-
-        VibrationEffect expectedEffect = new VibrationEffect.Builder()
-                .addEnvelope(20, new VibrationEffect.Envelope.BeatingEnvelopeBuilder(0.7f, 10.0f)
-                        .addControlPoint(1.0f, 100)
-                        .addControlPoint(0.5f, 150)
-                        .addControlPoint(0.0f, 200)
-                        .build())
                 .build();
 
         assertThat(effect).isEqualTo(expectedEffect);

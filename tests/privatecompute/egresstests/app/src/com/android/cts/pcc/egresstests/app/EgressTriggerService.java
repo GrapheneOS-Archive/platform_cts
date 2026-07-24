@@ -118,4 +118,19 @@ public class EgressTriggerService extends Service {
     public IBinder onBind(Intent intent) {
         return mBinder;
     }
+
+    /** Test AgentUnderstanderService declared as an inner service class. */
+    public static class Understander
+            extends android.service.personalcontext.understander.ContextUnderstanderService {
+        @Override
+        public android.service.personalcontext.hint.HintFilter onInitializeFilter() {
+            return new android.service.personalcontext.hint.HintFilter.Builder().build();
+        }
+
+        @Override
+        public java.util.List<android.service.personalcontext.insight.ContextInsight> onUnderstand(
+                java.util.List<android.service.personalcontext.hint.PublishedContextHint> hints) {
+            return java.util.Collections.emptyList();
+        }
+    }
 }

@@ -100,6 +100,7 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -188,6 +189,7 @@ public class MediaRecorderTest extends MediaTestBase {
         Color.valueOf(0.64f, 0.64f, 0.0f),
     };
     private static int BORDER_WIDTH = 16;
+    private static final int NUM_SEGMENTS = 50;
 
     private static Rect getColorBarRect(int index, int width, int height) {
         int barWidth = (width - BORDER_WIDTH * 2) / COLOR_BARS.length;
@@ -969,20 +971,37 @@ public class MediaRecorderTest extends MediaTestBase {
     }
 
     /** Generates a frame of color bars using GL commands. */
-    private void generateSurfaceFrameBars(int frameIndex, int width, int height) {
+    private void generateSurfaceFrameBars(int frameIndex, int width, int height, float noiseLevel) {
         GLES20.glViewport(0, 0, width, height);
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
         GLES20.glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
 
+        Random rand = new Random(frameIndex);
+
         for (int i = 0; i < COLOR_BARS.length; i++) {
             Rect r = getColorBarRect(i, width, height);
-
-            GLES20.glScissor(r.left, r.top, r.width(), r.height());
             final Color color = COLOR_BARS[i];
-            GLES20.glClearColor(color.red(), color.green(), color.blue(), 1.0f);
-            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+
+            int segmentHeight = r.height() / NUM_SEGMENTS;
+            for (int j = 0; j < NUM_SEGMENTS; j++) {
+                int top = r.top + j * segmentHeight;
+                int bottom = (j == NUM_SEGMENTS - 1) ? r.bottom : top + segmentHeight;
+
+                GLES20.glScissor(r.left, top, r.width(), bottom - top);
+
+                float noiseR = (rand.nextFloat() - 0.5f) * 2 * noiseLevel;
+                float noiseG = (rand.nextFloat() - 0.5f) * 2 * noiseLevel;
+                float noiseB = (rand.nextFloat() - 0.5f) * 2 * noiseLevel;
+
+                float rVal = Math.max(0.0f, Math.min(1.0f, color.red() + noiseR));
+                float gVal = Math.max(0.0f, Math.min(1.0f, color.green() + noiseG));
+                float bVal = Math.max(0.0f, Math.min(1.0f, color.blue() + noiseB));
+
+                GLES20.glClearColor(rVal, gVal, bVal, 1.0f);
+                GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+            }
         }
 
         Rect r = getColorBlockRect(frameIndex, width, height);
@@ -2012,9 +2031,11 @@ public class MediaRecorderTest extends MediaTestBase {
         final int qualityHigh = 90;
 
         long lowQualityFileSize =
-                recordWithQuality(qualityLow, width, height, frameRate, OUTPUT_PATH + ".mp4");
+                recordWithQuality(
+                        qualityLow, width, height, frameRate, 0.15f, OUTPUT_PATH + ".mp4");
         long highQualityFileSize =
-                recordWithQuality(qualityHigh, width, height, frameRate, OUTPUT_PATH2 + ".mp4");
+                recordWithQuality(
+                        qualityHigh, width, height, frameRate, 0.15f, OUTPUT_PATH2 + ".mp4");
 
         assertTrue(
                 "File size with higher quality should be bigger. Size HI: "
@@ -2025,7 +2046,8 @@ public class MediaRecorderTest extends MediaTestBase {
     }
 
     private long recordWithQuality(
-            int quality, int width, int height, int frameRate, String outputPath) throws Exception {
+            int quality, int width, int height, int frameRate, float noiseLevel, String outputPath)
+            throws Exception {
         mMediaRecorder.reset();
         Surface surface = MediaCodec.createPersistentInputSurface();
         InputSurface encSurface = new InputSurface(surface);
@@ -2045,7 +2067,7 @@ public class MediaRecorderTest extends MediaTestBase {
 
         for (int i = 0; i < NUM_FRAMES; i++) {
             encSurface.makeCurrent();
-            generateSurfaceFrameBars(i, width, height);
+            generateSurfaceFrameBars(i, width, height, noiseLevel);
             long time = startNsec + computePresentationTime(0, i, frameRate) * 1000;
             encSurface.setPresentationTime(time);
             encSurface.swapBuffers();

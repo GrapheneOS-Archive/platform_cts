@@ -26,7 +26,9 @@ import android.graphics.Point;
 import android.graphics.Rect;
 import android.hardware.display.VirtualDisplay;
 import android.os.IBinder;
+import android.server.wm.WindowManagerState;
 import android.server.wm.WindowManagerStateHelper;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.WindowMetrics;
 import android.window.WindowInfosListenerForTest.WindowInfo;
@@ -102,8 +104,50 @@ public final class MirroringHierarchyValidator {
             Rect bounds = activity.getWindowManager().getMaximumWindowMetrics().getBounds();
             return new Point(bounds.width(), bounds.height());
         }
-        Rect bounds = activity.getWindowManager().getCurrentWindowMetrics().getBounds();
+        Rect bounds = activity.getResources().getConfiguration().windowConfiguration.getBounds();
         return new Point(bounds.width(), bounds.height());
+    }
+
+    /**
+     * Helper method to compute the expected size of a mirrored activity window on a scaled virtual
+     * display in single-app mirroring mode.
+     *
+     * <p>WMS scales the captured activity surface using the parent task container bounds. On
+     * form-factors like Automotive, the task container may be letterboxed/constrained inside the
+     * physical display (e.g., 1068x444 task inside 1080x600 display bounds).
+     */
+    public static Point calculateTaskMirroredActivitySize(
+            @NonNull Activity activity,
+            @NonNull VirtualDisplay virtualDisplay) {
+        // Step 1: Retrieve the visible global bounds of the activity's decorView.
+        Rect activityRect = new Rect();
+        activity.getWindow().getDecorView().getGlobalVisibleRect(activityRect);
+
+        // Step 2: Query WindowManagerService via WindowManagerStateHelper to retrieve the actual
+        // layout bounds of the parent task container.
+        WindowManagerStateHelper wmState = new WindowManagerStateHelper();
+        wmState.computeState(activity.getComponentName());
+        WindowManagerState.Task task = wmState.getTaskByActivity(activity.getComponentName());
+        Rect taskBounds = task != null ? task.getBounds() : null;
+        Point taskSize = taskBounds != null
+                ? new Point(taskBounds.width(), taskBounds.height())
+                : new Point(activityRect.width(), activityRect.height());
+
+        // Step 3: Extract physical surface metrics for the target virtual display context.
+        Context displayContext = activity.createDisplayContext(virtualDisplay.getDisplay());
+        DisplayMetrics metrics = displayContext.getResources().getDisplayMetrics();
+        Point surfaceSize = new Point(metrics.widthPixels, metrics.heightPixels);
+
+        // Step 4: Compute the scaling factor used by WMS (minimum of scaleX and scaleY).
+        float scaleX = (float) surfaceSize.x / taskSize.x;
+        float scaleY = (float) surfaceSize.y / taskSize.y;
+        float scale = Math.min(scaleX, scaleY);
+
+        // Step 5: Apply scale factor to visible activity bounds and round to nearest integer.
+        int mirroredWidth = Math.round(activityRect.width() * scale);
+        int mirroredHeight = Math.round(activityRect.height() * scale);
+
+        return new Point(mirroredWidth, mirroredHeight);
     }
 
     /**

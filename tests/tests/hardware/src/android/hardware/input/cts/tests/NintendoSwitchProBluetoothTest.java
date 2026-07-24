@@ -34,9 +34,9 @@ import org.junit.runner.RunWith;
 
 @MediumTest
 @RunWith(AndroidJUnit4.class)
-public class NintendoSwitchProTest extends InputHidTestCase {
-    public NintendoSwitchProTest() {
-        super(R.raw.nintendo_switchpro_register);
+public class NintendoSwitchProBluetoothTest extends InputHidTestCase {
+    public NintendoSwitchProBluetoothTest() {
+        super(R.raw.nintendo_switchpro_bluetooth_register);
         /**
          * During probe, hid-nintendo sends commands to the joystick and waits for some of those
          * commands to execute. Somewhere in the middle of the commands, the driver will register
@@ -51,13 +51,13 @@ public class NintendoSwitchProTest extends InputHidTestCase {
     @Test
     public void testAllKeys() {
         assumeFalse("Skipping test for wear devices", isWatch());
-        testInputEvents(R.raw.nintendo_switchpro_keyeventtests);
+        testInputEvents(R.raw.nintendo_switchpro_bluetooth_keyeventtests);
     }
 
     @Test
     public void testAllMotions() {
         assumeFalse("Skipping test for wear devices", isWatch());
-        testInputEvents(R.raw.nintendo_switchpro_motioneventtests);
+        testInputEvents(R.raw.nintendo_switchpro_bluetooth_motioneventtests);
     }
 
     static boolean isWatch() {

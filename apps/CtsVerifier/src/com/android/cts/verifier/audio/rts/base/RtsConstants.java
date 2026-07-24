@@ -33,6 +33,8 @@ public final class RtsConstants {
     public static final String EXTRA_AUDIO_API = "audio_api";
     public static final String EXTRA_TEST_STATUS = "test_status";
     public static final String EXTRA_TEST_MESSAGE = "test_message";
+    public static final String EXTRA_START_TIME_MS = "start_time_ms";
+    public static final String EXTRA_END_TIME_MS = "end_time_ms";
     public static final String EXTRA_DISPLAY_MODE = "display_mode";
     public static final String EXTRA_RIG_NAME = "rig_name";
 

@@ -20,6 +20,7 @@ import static android.content.pm.PackageManager.FEATURE_SCREEN_PORTRAIT;
 import static android.server.wm.CtsWindowInfoUtils.waitForStableWindowGeometry;
 import static android.view.Surface.ROTATION_270;
 import static android.virtualdevice.cts.common.MirroringHierarchyValidator.calculateScaledMirroredActivitySize;
+import static android.virtualdevice.cts.common.MirroringHierarchyValidator.calculateTaskMirroredActivitySize;
 import static android.virtualdevice.cts.common.MirroringHierarchyValidator.getContainerSizeFromActivity;
 import static android.virtualdevice.cts.common.MirroringHierarchyValidator.supportsRotation;
 import static android.virtualdevice.cts.common.MirroringHierarchyValidator.validateMirroredHierarchy;
@@ -182,7 +183,9 @@ public class MediaProjectionMirroringTest {
                         createActivityScenarioWithLaunchCookie(launchCookie))) {
             activityScenario.onActivity(
                     activity -> {
-                        final Point containerSize = getContainerSizeFromActivity(activity);
+                        Rect bounds = activity.getResources()
+                                .getConfiguration().windowConfiguration.getBounds();
+                        final Point containerSize = new Point(bounds.width(), bounds.height());
 
                         // Get the bounds of the activity on screen - use getGlobalVisibleRect to
                         // account for possible insets caused by DisplayCutout
@@ -209,12 +212,7 @@ public class MediaProjectionMirroringTest {
                                             + virtualDisplay.getSurface().getDefaultSize());
 
                             final Point mirroredSize =
-                                    calculateScaledMirroredActivitySize(
-                                            containerSize,
-                                            virtualDisplay,
-                                            new Point(
-                                                    activityRect.width(),
-                                                    activityRect.height()));
+                                    calculateTaskMirroredActivitySize(activity, virtualDisplay);
                             validateMirroredHierarchy(
                                     activity,
                                     virtualDisplay.getDisplay().getDisplayId(),

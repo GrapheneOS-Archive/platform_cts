@@ -28,7 +28,13 @@ import time
 from typing import NamedTuple
 import uuid
 
-from utils.event_logger import EventLogger, ResolvedTargetsEvent, RtsEventType, RtsTestStatus, SequenceCompletedEvent
+from utils.event_logger import EventLogger
+from utils.event_logger import ResolvedTargetsEvent
+from utils.event_logger import RtsEventType
+from utils.event_logger import RtsTestStatus
+from utils.event_logger import SequenceCompletedEvent
+from utils.live_dashboard import LiveDashboard
+import utils.logger as logger
 import yaml
 
 
@@ -52,9 +58,7 @@ class EventLogState(NamedTuple):
   exit_code: int | None
 
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
-)
+logger.add_console_handler(level=logging.INFO, stream=sys.stdout)
 
 
 @functools.cache
@@ -105,6 +109,9 @@ def _create_log_dir(base_log_dir: str) -> str:
   log_dir = os.path.join(base_log_dir, f"run_{timestamp_str}")
   os.makedirs(log_dir, exist_ok=True)
 
+  log_file = os.path.join(log_dir, "run_audio_rts_test_log.INFO")
+  logger.add_file_handler(log_file, level=logging.INFO)
+
   latest_symlink = os.path.join(base_log_dir, "latest")
   temp_symlink = os.path.join(base_log_dir, f"latest.tmp.{uuid.uuid4()}")
   try:
@@ -119,6 +126,7 @@ def _create_log_dir(base_log_dir: str) -> str:
 
   logging.info(f"Test results and artifacts are stored in: {log_dir}")
   logging.info(f"Tip: You can check the most recent run at: {latest_symlink}")
+  logging.info(f"Console output is being written to: {log_file}")
   return log_dir
 
 
@@ -849,6 +857,46 @@ def resolve_tests_for_testbeds(
   return resolved_mapping
 
 
+def format_testbed_progress_lite(
+    tb_name: str, log_state: EventLogState, is_tty: bool
+) -> list[str]:
+  """Formats testbed progress lines (detailed when is_tty=True, lite summary when is_tty=False)."""
+  test_statuses = log_state.test_statuses
+
+  if test_statuses:
+    unfinished = (RtsTestStatus.PENDING, RtsTestStatus.IN_PROGRESS)
+    done_count = sum(1 for _, s, _ in test_statuses if s not in unfinished)
+    header = f"{tb_name} ({done_count}/{len(test_statuses)}):"
+  else:
+    header = f"{tb_name}:"
+
+  lines = [header]
+
+  if log_state.is_completed and not test_statuses:
+    if log_state.exit_code != 0:
+      lines.append(" - Failed during initialization")
+    else:
+      lines.append(" - No tests matched capabilities")
+  elif not log_state.has_resolved_targets:
+    lines.append(" - Initializing...")
+  elif is_tty:
+    for tname, tstatus, _ in test_statuses:
+      lines.append(f" - {tname}: {tstatus}")
+  else:
+    if log_state.is_completed:
+      lines.append(" - Status: Completed")
+    else:
+      running = [
+          tname
+          for tname, s, _ in test_statuses
+          if s == RtsTestStatus.IN_PROGRESS
+      ]
+      status_msg = f"{running[0]} in progress" if running else "Pending"
+      lines.append(f" - Status: {status_msg}")
+
+  return lines if is_tty else [" ".join(lines)]
+
+
 def execute_parallel_pool(
     temp_configs: list[tuple[str, str]],
     resolved_mapping: dict[str, list[str]],
@@ -870,7 +918,7 @@ def execute_parallel_pool(
   futures_mapping = {}
   exit_codes = {}
 
-  executor = concurrent.futures.ProcessPoolExecutor(
+  executor = concurrent.futures.ThreadPoolExecutor(
       max_workers=len(temp_configs)
   )
   try:
@@ -894,80 +942,51 @@ def execute_parallel_pool(
       )
       futures_mapping[future] = tb_name
 
-    logging.info("Running tests. Live dashboard:")
     active_futures = {f: name for f, name in futures_mapping.items()}
-    start_time = time.time()
-    previous_lines_count = 0
-    last_status_lines = None
-    last_print_time = start_time
 
-    while active_futures:
-      # Check completion states
-      done_futures = [f for f in active_futures if f.done()]
-      for f in done_futures:
-        tb_name = active_futures.pop(f)
-        try:
-          res = f.result()
-          exit_codes[tb_name] = res.exit_code
-          resolved_mapping[tb_name] = res.executed_tests
-        except Exception as e:
-          logging.error("Testbed %s: Exception raised: %s", tb_name, e)
-          exit_codes[tb_name] = -1
+    with LiveDashboard(
+        header_lines=["Running tests. Live dashboard:", "=" * 40],
+        footer_lines=["=" * 40],
+    ) as dashboard:
+      last_update_time = 0.0
+      update_interval = 1.0 if dashboard.is_tty else 30.0
+      if not dashboard.is_tty:
+        logging.warning(
+            "Non-TTY terminal detected. Update interval is set to"
+            f" {update_interval} seconds. For real-time progress updates,"
+            " please run in an interactive TTY terminal."
+        )
 
-      # Build new status lines
-      status_lines = []
-      for _, tb_name in futures_mapping.items():
-        status_lines.append(f"{tb_name}:")
-        event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
-        log_state = parse_json_event_progress(event_log_path)
-        if (
-            log_state.is_completed
-            and log_state.exit_code != 0
-            and not log_state.test_statuses
-        ):
-          status_lines.append(" - Failed during initialization")
-        elif log_state.is_completed and not log_state.test_statuses:
-          status_lines.append(" - No tests matched capabilities")
-        elif not log_state.has_resolved_targets:
-          status_lines.append(" - Initializing...")
-        else:
-          for tname, tstatus, _ in log_state.test_statuses:
-            status_lines.append(f" - {tname}: {tstatus}")
+      while active_futures:
+        # Check completion states
+        done_futures = [f for f in active_futures if f.done()]
+        for f in done_futures:
+          tb_name = active_futures.pop(f)
+          try:
+            res = f.result()
+            exit_codes[tb_name] = res.exit_code
+            resolved_mapping[tb_name] = res.executed_tests
+          except Exception as e:
+            logging.error("Testbed %s: Exception raised: %s", tb_name, e)
+            exit_codes[tb_name] = -1
 
-      # Decide whether to print block
-      should_print = True
-      if not sys.stdout.isatty():
-        time_since_last_print = time.time() - last_print_time
-        if status_lines == last_status_lines and time_since_last_print < 30:
-          should_print = False
-        else:
-          last_print_time = time.time()
-        last_status_lines = status_lines
+        now = time.time()
+        if done_futures or (now - last_update_time) >= update_interval:
+          last_update_time = now
+          status_lines = []
+          for _, tb_name in futures_mapping.items():
+            event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+            log_state = parse_json_event_progress(event_log_path)
+            status_lines.extend(
+                format_testbed_progress_lite(
+                    tb_name, log_state, dashboard.is_tty
+                )
+            )
 
-      if should_print:
-        # Move cursor up to overwrite previous block in interactive terminals
-        if sys.stdout.isatty() and previous_lines_count > 0:
-          sys.stdout.write(f"\033[{previous_lines_count}A")
-          sys.stdout.write("\033[J")
-          sys.stdout.flush()
+          dashboard.update(status_lines)
 
-        # Build lines to print
-        elapsed = int(time.time() - start_time)
-        lines_to_draw = [f"[Elapsed Time: {elapsed}s]"] + status_lines
+        time.sleep(1.0)
 
-        # Print all lines
-        for line in lines_to_draw:
-          sys.stdout.write(line + "\n")
-        sys.stdout.flush()
-
-        previous_lines_count = len(lines_to_draw)
-
-      if not active_futures:
-        break
-
-      time.sleep(1.0)
-
-    sys.stdout.write("\n")
     return exit_codes
   except KeyboardInterrupt:
     logging.info(

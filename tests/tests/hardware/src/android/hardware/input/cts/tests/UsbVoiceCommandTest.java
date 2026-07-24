@@ -36,6 +36,7 @@ import androidx.test.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
+import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
@@ -46,6 +47,7 @@ import org.junit.runner.RunWith;
 import java.util.ArrayList;
 import java.util.List;
 
+@CddTest(requirements = {"7.7.2/C-2-2"})
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 public class UsbVoiceCommandTest extends InputHidTestCase {

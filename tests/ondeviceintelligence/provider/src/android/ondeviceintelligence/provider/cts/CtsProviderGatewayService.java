@@ -14,32 +14,36 @@
  * limitations under the License.
  */
 
-package android.ondeviceintelligence.cts;
+package android.ondeviceintelligence.provider.cts;
 
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
-import android.os.Process;
 import android.os.RemoteException;
 import android.os.PersistableBundle;
+import android.os.Process;
 import android.service.ondeviceintelligence.OnDeviceIntelligenceGatewayService;
 import android.util.Log;
 
 /**
  * A test implementation of {@link OnDeviceIntelligenceGatewayService} for CTS tests.
- *
- * <p>This service is used to test the {@link OnDeviceIntelligenceManager} APIs for creating and
- * managing gateway sessions.
+ * This is used to test the behavior of the system server discovering production apps holding the
+ * PROVIDE_ON_DEVICE_INTELLIGENCE permission.
  */
-public class CtsGatewayService extends OnDeviceIntelligenceGatewayService {
-    private static final String TAG = "CtsGatewayService";
+public class CtsProviderGatewayService extends OnDeviceIntelligenceGatewayService {
+    private static final String TAG = "CtsProviderGatewayService";
+
     private final IBinder mMockServiceBinder =
             new Binder() {
                 @Override
                 protected boolean onTransact(int code, Parcel data, Parcel reply, int flags)
                         throws RemoteException {
                     if (code == IBinder.FIRST_CALL_TRANSACTION) {
-                        Log.i(TAG, "Triggering crash of CtsGatewayService...");
+                        Log.i(TAG, "CtsProviderGatewayService returning custom payload from IPC.");
+                        reply.writeString("SUCCESS_FROM_PROVIDER");
+                        return true;
+                    } else if (code == IBinder.FIRST_CALL_TRANSACTION + 1) {
+                        Log.i(TAG, "Triggering crash of CtsProviderGatewayService...");
                         Process.killProcess(Process.myPid());
                         return true;
                     }
@@ -57,7 +61,7 @@ public class CtsGatewayService extends OnDeviceIntelligenceGatewayService {
     public PersistableBundle onGetServiceMetadata() {
         Log.d(TAG, "onGetServiceMetadata() invoked");
         PersistableBundle metadata = new PersistableBundle();
-        metadata.putLong(KEY_SERVICE_VERSION, 1L);
+        metadata.putLong(KEY_SERVICE_VERSION, 100L);
         return metadata;
     }
 }

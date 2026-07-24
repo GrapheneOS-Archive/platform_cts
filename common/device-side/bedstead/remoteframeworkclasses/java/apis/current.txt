@@ -33,7 +33,7 @@ package android {
     field public static final String BIND_ACCESSIBILITY_SERVICE = "android.permission.BIND_ACCESSIBILITY_SERVICE";
     field @FlaggedApi("com.android.internal.telephony.flags.message_promotion") public static final String BIND_ALTERNATIVE_MESSAGE_TRANSPORT_SERVICE = "android.permission.BIND_ALTERNATIVE_MESSAGE_TRANSPORT_SERVICE";
     field public static final String BIND_APPWIDGET = "android.permission.BIND_APPWIDGET";
-    field @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public static final String BIND_APP_FUNCTION_SERVICE = "android.permission.BIND_APP_FUNCTION_SERVICE";
+    field public static final String BIND_APP_FUNCTION_SERVICE = "android.permission.BIND_APP_FUNCTION_SERVICE";
     field public static final String BIND_AUTOFILL_SERVICE = "android.permission.BIND_AUTOFILL_SERVICE";
     field public static final String BIND_CALL_REDIRECTION_SERVICE = "android.permission.BIND_CALL_REDIRECTION_SERVICE";
     field public static final String BIND_CARRIER_MESSAGING_CLIENT_SERVICE = "android.permission.BIND_CARRIER_MESSAGING_CLIENT_SERVICE";
@@ -161,7 +161,7 @@ package android {
     field public static final String MANAGE_DEVICE_POLICY_ACROSS_USERS_SECURITY_CRITICAL = "android.permission.MANAGE_DEVICE_POLICY_ACROSS_USERS_SECURITY_CRITICAL";
     field public static final String MANAGE_DEVICE_POLICY_AIRPLANE_MODE = "android.permission.MANAGE_DEVICE_POLICY_AIRPLANE_MODE";
     field public static final String MANAGE_DEVICE_POLICY_APPS_CONTROL = "android.permission.MANAGE_DEVICE_POLICY_APPS_CONTROL";
-    field @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public static final String MANAGE_DEVICE_POLICY_APP_FUNCTIONS = "android.permission.MANAGE_DEVICE_POLICY_APP_FUNCTIONS";
+    field public static final String MANAGE_DEVICE_POLICY_APP_FUNCTIONS = "android.permission.MANAGE_DEVICE_POLICY_APP_FUNCTIONS";
     field public static final String MANAGE_DEVICE_POLICY_APP_RESTRICTIONS = "android.permission.MANAGE_DEVICE_POLICY_APP_RESTRICTIONS";
     field public static final String MANAGE_DEVICE_POLICY_APP_USER_DATA = "android.permission.MANAGE_DEVICE_POLICY_APP_USER_DATA";
     field public static final String MANAGE_DEVICE_POLICY_ASSIST_CONTENT = "android.permission.MANAGE_DEVICE_POLICY_ASSIST_CONTENT";
@@ -507,6 +507,8 @@ package android {
     field @FlaggedApi("android.media.tv.flags.enable_ad_service_fw") public static final int adServiceTypes = 16844452; // 0x10106a4
     field public static final int addPrintersActivity = 16843750; // 0x10103e6
     field public static final int addStatesFromChildren = 16842992; // 0x10100f0
+    field @FlaggedApi("android.app.memory_budgets_enabled") public static final int additionalBytesPerDisplayPixel;
+    field @FlaggedApi("android.app.memory_budgets_enabled") public static final int additionalMbPerDensity;
     field public static final int adjustViewBounds = 16843038; // 0x101011e
     field public static final int advancedPrintOptionsActivity = 16843761; // 0x10103f1
     field public static final int alertDialogIcon = 16843605; // 0x1010355
@@ -878,6 +880,7 @@ package android {
     field public static final int fastScrollTextColor = 16843609; // 0x1010359
     field public static final int fastScrollThumbDrawable = 16843574; // 0x1010336
     field public static final int fastScrollTrackDrawable = 16843577; // 0x1010339
+    field @FlaggedApi("android.app.memory_budgets_enabled") public static final int feature;
     field public static final int fillAfter = 16843197; // 0x10101bd
     field public static final int fillAlpha = 16843980; // 0x10104cc
     field public static final int fillBefore = 16843196; // 0x10101bc
@@ -1236,6 +1239,7 @@ package android {
     field public static final int maxLevel = 16843186; // 0x10101b2
     field public static final int maxLines = 16843091; // 0x1010153
     field public static final int maxLongVersionCode = 16844163; // 0x1010583
+    field @FlaggedApi("android.app.memory_budgets_enabled") public static final int maxMb;
     field public static final int maxRecents = 16843846; // 0x1010446
     field public static final int maxResizeHeight = 16844339; // 0x1010633
     field public static final int maxResizeWidth = 16844338; // 0x1010632
@@ -1627,6 +1631,7 @@ package android {
     field public static final int startX = 16844048; // 0x1010510
     field public static final int startY = 16844049; // 0x1010511
     field @Deprecated public static final int startYear = 16843132; // 0x101017c
+    field @FlaggedApi("android.app.memory_budgets_enabled") public static final int state;
     field public static final int stateListAnimator = 16843848; // 0x1010448
     field public static final int stateNotNeeded = 16842774; // 0x1010016
     field public static final int state_above_anchor = 16842922; // 0x10100aa
@@ -1890,9 +1895,9 @@ package android {
     field public static final int useLevel = 16843167; // 0x101019f
     field @FlaggedApi("com.android.text.flags.fix_line_height_for_locale") public static final int useLocalePreferredLineHeightForMinimum = 16844445; // 0x101069d
     field public static final int userVisible = 16843409; // 0x1010291
-    field @FlaggedApi("android.service.voice.flags.enable_assist_resource_attributes") public static final int usesAssistData = 16844465; // 0x10106b1
-    field @FlaggedApi("android.service.voice.flags.enable_assist_resource_attributes") public static final int usesAssistScreenshots = 16844466; // 0x10106b2
-    field @FlaggedApi("android.service.voice.flags.enable_assist_resource_attributes") public static final int usesAssistStructureScreenContent = 16844467; // 0x10106b3
+    field public static final int usesAssistData = 16844465; // 0x10106b1
+    field public static final int usesAssistScreenshots = 16844466; // 0x10106b2
+    field public static final int usesAssistStructureScreenContent = 16844467; // 0x10106b3
     field @Deprecated public static final int usesCleartextTraffic = 16844012; // 0x10104ec
     field public static final int usesPermissionFlags = 16844356; // 0x1010644
     field public static final int value = 16842788; // 0x1010024
@@ -4084,10 +4089,17 @@ package android.agenticon {
 
   @FlaggedApi("android.app.status_bar_agent_icon") public final class AgentTaskEvent implements android.os.Parcelable {
     method public int describeContents();
+    method @Nullable public android.graphics.drawable.Icon getBackground();
     method @Nullable public android.app.PendingIntent getClickAction();
-    method @Nullable public android.graphics.drawable.Icon getIcon();
-    method @NonNull public CharSequence getText();
-    method @Nullable public android.graphics.drawable.Icon getTextBackground();
+    method @Nullable public CharSequence getContentDescription();
+    method @Nullable public android.agenticon.AgentTaskEvent.ExtraContent getExtraContent();
+    method @Deprecated @Nullable public android.graphics.drawable.Icon getIcon();
+    method @NonNull public java.util.List<android.graphics.drawable.Icon> getLeadingIcons();
+    method @IntRange(from=1) public static int getMaxAllowedLeadingIcons();
+    method @IntRange(from=1) public static int getMaxAllowedTrailingIcons();
+    method @Nullable public CharSequence getText();
+    method @Deprecated @Nullable public android.graphics.drawable.Icon getTextBackground();
+    method @NonNull public java.util.List<android.graphics.drawable.Icon> getTrailingIcons();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.agenticon.AgentTaskEvent> CREATOR;
   }
@@ -4095,12 +4107,38 @@ package android.agenticon {
   @FlaggedApi("android.app.status_bar_agent_icon") public static final class AgentTaskEvent.Builder {
     ctor public AgentTaskEvent.Builder(@NonNull android.agenticon.AgentTaskEvent.Builder);
     ctor public AgentTaskEvent.Builder(@NonNull CharSequence);
-    ctor @Deprecated public AgentTaskEvent.Builder(@NonNull CharSequence, @NonNull android.app.PendingIntent);
+    ctor public AgentTaskEvent.Builder(@NonNull java.util.List<android.graphics.drawable.Icon>, @NonNull java.util.List<android.graphics.drawable.Icon>);
     method @NonNull public android.agenticon.AgentTaskEvent build();
+    method @NonNull public android.agenticon.AgentTaskEvent.Builder setBackground(@Nullable android.graphics.drawable.Icon);
     method @NonNull public android.agenticon.AgentTaskEvent.Builder setClickAction(@Nullable android.app.PendingIntent);
-    method @NonNull public android.agenticon.AgentTaskEvent.Builder setIcon(@Nullable android.graphics.drawable.Icon);
-    method @NonNull public android.agenticon.AgentTaskEvent.Builder setText(@NonNull CharSequence);
-    method @NonNull public android.agenticon.AgentTaskEvent.Builder setTextBackground(@Nullable android.graphics.drawable.Icon);
+    method @NonNull public android.agenticon.AgentTaskEvent.Builder setContentDescription(@Nullable CharSequence);
+    method @NonNull public android.agenticon.AgentTaskEvent.Builder setExtraContent(@Nullable android.agenticon.AgentTaskEvent.ExtraContent);
+    method @Deprecated @NonNull public android.agenticon.AgentTaskEvent.Builder setIcon(@Nullable android.graphics.drawable.Icon);
+    method @NonNull public android.agenticon.AgentTaskEvent.Builder setLeadingIcons(@NonNull java.util.List<android.graphics.drawable.Icon>);
+    method @NonNull public android.agenticon.AgentTaskEvent.Builder setText(@Nullable CharSequence);
+    method @Deprecated @NonNull public android.agenticon.AgentTaskEvent.Builder setTextBackground(@Nullable android.graphics.drawable.Icon);
+    method @NonNull public android.agenticon.AgentTaskEvent.Builder setTrailingIcons(@NonNull java.util.List<android.graphics.drawable.Icon>);
+  }
+
+  @FlaggedApi("android.app.status_bar_agent_icon") public static final class AgentTaskEvent.ExtraContent implements android.os.Parcelable {
+    method public int describeContents();
+    method @NonNull public java.util.List<android.graphics.drawable.Icon> getLeadingIcons();
+    method @IntRange(from=1) public static int getMaxAllowedLeadingIcons();
+    method @IntRange(from=1) public static int getMaxAllowedTrailingIcons();
+    method @Nullable public CharSequence getText();
+    method @NonNull public java.util.List<android.graphics.drawable.Icon> getTrailingIcons();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.agenticon.AgentTaskEvent.ExtraContent> CREATOR;
+  }
+
+  @FlaggedApi("android.app.status_bar_agent_icon") public static final class AgentTaskEvent.ExtraContent.Builder {
+    ctor public AgentTaskEvent.ExtraContent.Builder(@NonNull android.agenticon.AgentTaskEvent.ExtraContent.Builder);
+    ctor public AgentTaskEvent.ExtraContent.Builder(@NonNull CharSequence);
+    ctor public AgentTaskEvent.ExtraContent.Builder(@NonNull java.util.List<android.graphics.drawable.Icon>, @NonNull java.util.List<android.graphics.drawable.Icon>);
+    method @NonNull public android.agenticon.AgentTaskEvent.ExtraContent build();
+    method @NonNull public android.agenticon.AgentTaskEvent.ExtraContent.Builder setLeadingIcons(@NonNull java.util.List<android.graphics.drawable.Icon>);
+    method @NonNull public android.agenticon.AgentTaskEvent.ExtraContent.Builder setText(@Nullable CharSequence);
+    method @NonNull public android.agenticon.AgentTaskEvent.ExtraContent.Builder setTrailingIcons(@NonNull java.util.List<android.graphics.drawable.Icon>);
   }
 
   @FlaggedApi("android.app.status_bar_agent_icon") public final class AgentTaskOutcome implements android.os.Parcelable {
@@ -4124,6 +4162,7 @@ package android.agenticon {
     method @NonNull public CharSequence getContentDescription();
     method @NonNull public android.graphics.drawable.Icon getIcon();
     method public boolean shouldInterruptPreviousAnimation();
+    method public boolean shouldLoopAnimation();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.agenticon.AgentTaskState> CREATOR;
   }
@@ -4131,11 +4170,11 @@ package android.agenticon {
   @FlaggedApi("android.app.status_bar_agent_icon") public static final class AgentTaskState.Builder {
     ctor public AgentTaskState.Builder(@NonNull android.agenticon.AgentTaskState.Builder);
     ctor public AgentTaskState.Builder(@NonNull android.graphics.drawable.Icon, @NonNull CharSequence);
-    ctor @Deprecated public AgentTaskState.Builder(@NonNull android.graphics.drawable.Icon, @NonNull CharSequence, @NonNull android.app.PendingIntent);
     method @NonNull public android.agenticon.AgentTaskState build();
     method @NonNull public android.agenticon.AgentTaskState.Builder setClickAction(@Nullable android.app.PendingIntent);
     method @NonNull public android.agenticon.AgentTaskState.Builder setIconAndContentDescription(@NonNull android.graphics.drawable.Icon, @NonNull CharSequence);
     method @NonNull public android.agenticon.AgentTaskState.Builder setShouldInterruptPreviousAnimation(boolean);
+    method @NonNull public android.agenticon.AgentTaskState.Builder setShouldLoopAnimation(boolean);
   }
 
   @FlaggedApi("android.app.status_bar_agent_icon") public final class AgentTaskUpdate implements android.os.Parcelable {
@@ -5395,8 +5434,20 @@ package android.app {
     method @NonNull @RequiresPermission(anyOf={android.Manifest.permission.EXECUTE_APP_FUNCTIONS, "android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM", "android.permission.READ_APP_INTERACTION"}) public static java.util.List<String> getDeviceAssistancePackageNames(@NonNull android.content.Context);
   }
 
+  @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") public class AppInteractionDeniedException extends android.app.AppInteractionException {
+    ctor public AppInteractionDeniedException(@Nullable String, int);
+    method public int getReason();
+    field public static final int REASON_AUTO_DENIED = 2; // 0x2
+    field public static final int REASON_UNKNOWN = 0; // 0x0
+    field public static final int REASON_USER_DENIED = 1; // 0x1
+  }
+
+  @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") public class AppInteractionException extends Exception {
+  }
+
   @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") public final class AppInteractionManager {
     method @NonNull public android.content.Intent createRequestAccessIntent(@NonNull String);
+    method public void createSession(@NonNull android.app.AppInteractionSession.CreateParams, @NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<android.app.AppInteractionSession, android.app.AppInteractionException>);
     method public int getAccessRequestState(@NonNull String);
     field public static final int ACCESS_REQUEST_STATE_DENIED = 1; // 0x1
     field public static final int ACCESS_REQUEST_STATE_GRANTED = 0; // 0x0
@@ -5404,6 +5455,46 @@ package android.app {
     field public static final String ACTION_MANAGE_AGENT_APP_INTERACTION_ACCESS = "android.app.action.MANAGE_AGENT_APP_INTERACTION_ACCESS";
     field public static final String ACTION_MANAGE_APP_INTERACTION_ACCESS = "android.app.action.MANAGE_APP_INTERACTION_ACCESS";
     field public static final String ACTION_MANAGE_TARGET_APP_INTERACTION_ACCESS = "android.app.action.MANAGE_TARGET_APP_INTERACTION_ACCESS";
+  }
+
+  @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") public final class AppInteractionSession implements AutoCloseable {
+    method public void addLifecycleListener(@NonNull java.util.concurrent.Executor, @NonNull android.app.AppInteractionSession.LifecycleListener);
+    method public void close();
+    method public void removeLifecycleListener(@NonNull android.app.AppInteractionSession.LifecycleListener);
+    method public void update(@NonNull android.app.AppInteractionSession.UpdateParams, @NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Void, android.app.AppInteractionException>);
+    field public static final int CLOSE_REASON_CALLER_INITIATED = 2; // 0x2
+    field public static final int CLOSE_REASON_TIMEOUT = 1; // 0x1
+    field public static final int CLOSE_REASON_UNKNOWN = 0; // 0x0
+  }
+
+  @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") public static final class AppInteractionSession.CreateParams {
+    method @NonNull public android.os.Bundle getExtras();
+    method @NonNull public java.util.List<String> getTargetPackages();
+  }
+
+  @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") public static final class AppInteractionSession.CreateParams.Builder {
+    ctor public AppInteractionSession.CreateParams.Builder();
+    method @NonNull public android.app.AppInteractionSession.CreateParams build();
+    method @NonNull public android.app.AppInteractionSession.CreateParams.Builder setExtras(@NonNull android.os.Bundle);
+    method @NonNull public android.app.AppInteractionSession.CreateParams.Builder setOnStartIntentSenderCallback(@NonNull java.util.concurrent.Executor, @NonNull java.util.function.Consumer<android.content.IntentSender>);
+    method @NonNull public android.app.AppInteractionSession.CreateParams.Builder setTargetPackages(@NonNull java.util.List<String>);
+  }
+
+  @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") public static interface AppInteractionSession.LifecycleListener {
+    method public default void onAppInteractionSessionClosed(@NonNull android.app.AppInteractionSession, int);
+  }
+
+  @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") public static final class AppInteractionSession.UpdateParams {
+    method @NonNull public java.util.List<String> getAdditionalTargetPackages();
+    method @NonNull public android.os.Bundle getExtras();
+  }
+
+  @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") public static final class AppInteractionSession.UpdateParams.Builder {
+    ctor public AppInteractionSession.UpdateParams.Builder();
+    method @NonNull public android.app.AppInteractionSession.UpdateParams build();
+    method @NonNull public android.app.AppInteractionSession.UpdateParams.Builder setAdditionalTargetPackages(@NonNull java.util.List<String>);
+    method @NonNull public android.app.AppInteractionSession.UpdateParams.Builder setExtras(@NonNull android.os.Bundle);
+    method @NonNull public android.app.AppInteractionSession.UpdateParams.Builder setOnStartIntentSenderCallback(@NonNull java.util.concurrent.Executor, @NonNull java.util.function.Consumer<android.content.IntentSender>);
   }
 
   public class AppOpsManager {
@@ -8144,6 +8235,7 @@ package android.app {
   public class StatusBarManager {
     method @RequiresPermission(android.Manifest.permission.LAUNCH_CAPTURE_CONTENT_ACTIVITY_FOR_NOTE) public boolean canLaunchCaptureContentActivityForNote(@NonNull android.app.Activity);
     method @FlaggedApi("android.app.status_bar_agent_icon") public boolean canSetAgentTask();
+    method @FlaggedApi("android.app.status_bar_agent_icon") @Nullable @WorkerThread public android.graphics.Rect getAgentStateScreenLocation(int) throws java.util.concurrent.ExecutionException;
     method @FlaggedApi("android.app.status_bar_agent_icon") public boolean isAgentTaskFeatureSupported();
     method @FlaggedApi("android.app.status_bar_agent_icon") public boolean isAgentTaskLaunchSupported();
     method public void requestAddTileService(@NonNull android.content.ComponentName, @NonNull CharSequence, @NonNull android.graphics.drawable.Icon, @NonNull java.util.concurrent.Executor, @NonNull java.util.function.Consumer<Integer>);
@@ -8606,7 +8698,7 @@ package android.app.admin {
     field public static final String ACCOUNT_MANAGEMENT_DISABLED_POLICY = "accountManagementDisabled";
     field public static final String APPLICATION_HIDDEN_POLICY = "applicationHidden";
     field public static final String APPLICATION_RESTRICTIONS_POLICY = "applicationRestrictions";
-    field @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public static final String APP_FUNCTIONS_POLICY = "appFunctions";
+    field public static final String APP_FUNCTIONS_POLICY = "appFunctions";
     field public static final String AUTO_TIMEZONE_POLICY = "autoTimezone";
     field public static final String AUTO_TIME_POLICY = "autoTime";
     field public static final String BACKUP_SERVICE_POLICY = "backupService";
@@ -8636,6 +8728,7 @@ package android.app.admin {
     method public int addOverrideApn(@NonNull android.content.ComponentName, @NonNull android.telephony.data.ApnSetting);
     method @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_LOCK_TASK, conditional=true) public void addPersistentPreferredActivity(@Nullable android.content.ComponentName, android.content.IntentFilter, @NonNull android.content.ComponentName);
     method @FlaggedApi("android.app.admin.flags.policy_streamlining_subscriptions") public <T> void addResolvedDeviceWidePolicyCallback(@NonNull android.app.admin.PolicyIdentifier<T>, @NonNull java.util.concurrent.Executor, @NonNull android.app.admin.ResolvedDeviceWidePolicyCallback<T>);
+    method @FlaggedApi("android.app.admin.flags.policy_streamlining_subscriptions") public <T> void addResolvedPerUserPolicyCallback(@NonNull android.app.admin.PolicyIdentifier<T>, @NonNull java.util.concurrent.Executor, @NonNull android.app.admin.ResolvedPerUserPolicyCallback<T>);
     method public void addUserRestriction(@Nullable android.content.ComponentName, String);
     method public void addUserRestrictionGlobally(@NonNull String);
     method public boolean bindDeviceAdminServiceAsUser(@NonNull android.content.ComponentName, @NonNull android.content.Intent, @NonNull android.content.ServiceConnection, @NonNull android.content.Context.BindServiceFlags, @NonNull android.os.UserHandle);
@@ -8660,7 +8753,7 @@ package android.app.admin {
     method @NonNull public java.util.Set<String> getAffiliationIds(@NonNull android.content.ComponentName);
     method @Nullable public java.util.Set<String> getAlwaysOnVpnLockdownWhitelist(@NonNull android.content.ComponentName);
     method @Nullable public String getAlwaysOnVpnPackage(@NonNull android.content.ComponentName);
-    method @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_APP_FUNCTIONS, conditional=true) public int getAppFunctionsPolicy();
+    method @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_APP_FUNCTIONS, conditional=true) public int getAppFunctionsPolicy();
     method @NonNull @WorkerThread public android.os.Bundle getApplicationRestrictions(@Nullable android.content.ComponentName, String);
     method @Deprecated @Nullable public String getApplicationRestrictionsManagingPackage(@NonNull android.content.ComponentName);
     method @RequiresPermission(anyOf={android.Manifest.permission.SET_TIME, "android.permission.QUERY_ADMIN_POLICY"}, conditional=true) public boolean getAutoTimeEnabled(@Nullable android.content.ComponentName);
@@ -8752,7 +8845,7 @@ package android.app.admin {
     method @NonNull @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_APPS_CONTROL, conditional=true) public java.util.List<String> getUserControlDisabledPackages(@Nullable android.content.ComponentName);
     method @NonNull public android.os.Bundle getUserRestrictions(@NonNull android.content.ComponentName);
     method @NonNull public android.os.Bundle getUserRestrictionsGlobally();
-    method @Nullable public String getWifiMacAddress(@Nullable android.content.ComponentName);
+    method @FlaggedApi("android.app.admin.flags.multi_user_management_reporting") @Nullable @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_DEVICE_IDENTIFIERS, conditional=true) public String getWifiMacAddress(@Nullable android.content.ComponentName);
     method @Nullable @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_WIFI, conditional=true) public android.app.admin.WifiSsidPolicy getWifiSsidPolicy();
     method @FlaggedApi("android.security.enable_device_certificates") @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_CERTIFICATES, conditional=true) public boolean grantKeyPairToApp(@Nullable android.content.ComponentName, @NonNull String, @NonNull String);
     method @FlaggedApi("android.security.enable_device_certificates") @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_CERTIFICATES, conditional=true) public boolean grantKeyPairToApp(@NonNull String, @NonNull String, int);
@@ -8790,7 +8883,7 @@ package android.app.admin {
     method public boolean isManagedProfile(@NonNull android.content.ComponentName);
     method public boolean isMasterVolumeMuted(@NonNull android.content.ComponentName);
     method public static boolean isMtePolicyEnforced();
-    method public boolean isNetworkLoggingEnabled(@Nullable android.content.ComponentName);
+    method @FlaggedApi("android.app.admin.flags.policy_streamlining_network_logging_enabled") @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_NETWORK_LOGGING, conditional=true) public boolean isNetworkLoggingEnabled(@Nullable android.content.ComponentName);
     method public boolean isOrganizationOwnedDeviceWithManagedProfile();
     method @FlaggedApi("android.app.admin.flags.managed_esim_outgoing_transfer_policy") @RequiresPermission(anyOf={android.Manifest.permission.MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS, "android.permission.WRITE_EMBEDDED_SUBSCRIPTIONS"}, conditional=true) public boolean isOutgoingEsimTransferAllowed(int);
     method public boolean isOverrideApnEnabled(@NonNull android.content.ComponentName);
@@ -8817,11 +8910,12 @@ package android.app.admin {
     method @FlaggedApi("android.security.enable_device_certificates") @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_CERTIFICATES, conditional=true) public boolean removeKeyPair(@NonNull String, int);
     method public boolean removeOverrideApn(@NonNull android.content.ComponentName, int);
     method @FlaggedApi("android.app.admin.flags.policy_streamlining_subscriptions") public <T> void removeResolvedDeviceWidePolicyCallback(@NonNull android.app.admin.PolicyIdentifier<T>, @NonNull android.app.admin.ResolvedDeviceWidePolicyCallback<T>);
+    method @FlaggedApi("android.app.admin.flags.policy_streamlining_subscriptions") public <T> void removeResolvedPerUserPolicyCallback(@NonNull android.app.admin.PolicyIdentifier<T>, @NonNull android.app.admin.ResolvedPerUserPolicyCallback<T>);
     method public boolean removeUser(@NonNull android.content.ComponentName, @NonNull android.os.UserHandle);
     method public boolean requestBugreport(@NonNull android.content.ComponentName);
     method @Deprecated public boolean resetPassword(String, int);
     method @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_RESET_PASSWORD, conditional=true) public boolean resetPasswordWithToken(@Nullable android.content.ComponentName, String, byte[], int);
-    method @Nullable public java.util.List<android.app.admin.NetworkEvent> retrieveNetworkLogs(@Nullable android.content.ComponentName, long);
+    method @FlaggedApi("android.app.admin.flags.policy_streamlining_network_logging_enabled") @Nullable @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_NETWORK_LOGGING, conditional=true) public java.util.List<android.app.admin.NetworkEvent> retrieveNetworkLogs(@Nullable android.content.ComponentName, long);
     method @Nullable @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_SECURITY_LOGGING, conditional=true) public java.util.List<android.app.admin.SecurityLog.SecurityEvent> retrievePreRebootSecurityLogs(@Nullable android.content.ComponentName);
     method @FlaggedApi("android.app.admin.flags.policy_streamlining_security_logging_enabled") @Nullable @RequiresPermission(anyOf={android.Manifest.permission.MANAGE_DEVICE_POLICY_SECURITY_LOGGING, "android.permission.MANAGE_DEVICE_POLICY_USER_SECURITY_LOGGING", "android.permission.MANAGE_DEVICE_POLICY_DEVICE_SECURITY_LOGGING"}, conditional=true) public java.util.List<android.app.admin.SecurityLog.SecurityEvent> retrieveSecurityLogs(@Nullable android.content.ComponentName);
     method @FlaggedApi("android.security.enable_device_certificates") @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_CERTIFICATES, conditional=true) public boolean revokeKeyPairFromApp(@Nullable android.content.ComponentName, @NonNull String, @NonNull String);
@@ -8832,7 +8926,7 @@ package android.app.admin {
     method public void setAffiliationIds(@NonNull android.content.ComponentName, @NonNull java.util.Set<String>);
     method public void setAlwaysOnVpnPackage(@NonNull android.content.ComponentName, @Nullable String, boolean) throws android.content.pm.PackageManager.NameNotFoundException;
     method public void setAlwaysOnVpnPackage(@NonNull android.content.ComponentName, @Nullable String, boolean, @Nullable java.util.Set<String>) throws android.content.pm.PackageManager.NameNotFoundException;
-    method @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_APP_FUNCTIONS, conditional=true) public void setAppFunctionsPolicy(int);
+    method @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_APP_FUNCTIONS, conditional=true) public void setAppFunctionsPolicy(int);
     method @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_PACKAGE_STATE, conditional=true) public boolean setApplicationHidden(@Nullable android.content.ComponentName, String, boolean);
     method @WorkerThread public void setApplicationRestrictions(@Nullable android.content.ComponentName, String, android.os.Bundle);
     method @Deprecated public void setApplicationRestrictionsManagingPackage(@NonNull android.content.ComponentName, @Nullable String) throws android.content.pm.PackageManager.NameNotFoundException;
@@ -8885,7 +8979,7 @@ package android.app.admin {
     method @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_MTE, conditional=true) public void setMtePolicy(int);
     method public void setNearbyAppStreamingPolicy(int);
     method public void setNearbyNotificationStreamingPolicy(int);
-    method public void setNetworkLoggingEnabled(@Nullable android.content.ComponentName, boolean);
+    method @FlaggedApi("android.app.admin.flags.policy_streamlining_network_logging_enabled") @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_NETWORK_LOGGING, conditional=true) public void setNetworkLoggingEnabled(@Nullable android.content.ComponentName, boolean);
     method @Deprecated public void setOrganizationColor(@NonNull android.content.ComponentName, int);
     method public void setOrganizationId(@NonNull String);
     method @RequiresPermission(value=android.Manifest.permission.MANAGE_DEVICE_POLICY_ORGANIZATION_IDENTITY, conditional=true) public void setOrganizationName(@Nullable android.content.ComponentName, @Nullable CharSequence);
@@ -8962,9 +9056,9 @@ package android.app.admin {
     field public static final String ACTION_SET_NEW_PASSWORD = "android.app.action.SET_NEW_PASSWORD";
     field public static final String ACTION_START_ENCRYPTION = "android.app.action.START_ENCRYPTION";
     field public static final String ACTION_SYSTEM_UPDATE_POLICY_CHANGED = "android.app.action.SYSTEM_UPDATE_POLICY_CHANGED";
-    field @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public static final int APP_FUNCTIONS_DISABLED = 1; // 0x1
-    field @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public static final int APP_FUNCTIONS_DISABLED_CROSS_PROFILE = 2; // 0x2
-    field @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public static final int APP_FUNCTIONS_NOT_CONTROLLED_BY_POLICY = 0; // 0x0
+    field public static final int APP_FUNCTIONS_DISABLED = 1; // 0x1
+    field public static final int APP_FUNCTIONS_DISABLED_CROSS_PROFILE = 2; // 0x2
+    field public static final int APP_FUNCTIONS_NOT_CONTROLLED_BY_POLICY = 0; // 0x0
     field @FlaggedApi("android.app.admin.flags.set_auto_time_enabled_coexistence") public static final int AUTO_TIME_DISABLED = 1; // 0x1
     field @FlaggedApi("android.app.admin.flags.set_auto_time_enabled_coexistence") public static final int AUTO_TIME_ENABLED = 2; // 0x2
     field @FlaggedApi("android.app.admin.flags.set_auto_time_enabled_coexistence") public static final int AUTO_TIME_NOT_CONTROLLED_BY_POLICY = 0; // 0x0
@@ -9236,7 +9330,7 @@ package android.app.admin {
   }
 
   @FlaggedApi("android.app.admin.flags.policy_streamlining") public final class PolicyIdentifier<T> {
-    ctor public PolicyIdentifier(@NonNull String);
+    method @NonNull public static <U> android.app.admin.PolicyIdentifier<U> createForTesting(@NonNull String);
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_bluetooth_sharing") @NonNull public static final android.app.admin.PolicyIdentifier<Integer> BLUETOOTH_SHARING;
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_bluetooth_sharing") public static final int BLUETOOTH_SHARING_ALLOWED = 2; // 0x2
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_bluetooth_sharing") public static final int BLUETOOTH_SHARING_DISALLOWED = 1; // 0x1
@@ -9318,6 +9412,10 @@ package android.app.admin {
     method public void onValueChanged(@NonNull android.app.admin.PolicyIdentifier<T>, @Nullable T, @Nullable T);
   }
 
+  @FlaggedApi("android.app.admin.flags.policy_streamlining_subscriptions") public interface ResolvedPerUserPolicyCallback<T> {
+    method public void onValueChanged(@NonNull android.app.admin.PolicyIdentifier<T>, @NonNull android.os.UserHandle, @Nullable T, @Nullable T);
+  }
+
   public class SecurityLog {
     ctor public SecurityLog();
     field public static final int LEVEL_ERROR = 3; // 0x3
@@ -9364,6 +9462,7 @@ package android.app.admin {
     field public static final int TAG_REMOTE_LOCK = 210022; // 0x33466
     field public static final int TAG_SYNC_RECV_FILE = 210003; // 0x33453
     field public static final int TAG_SYNC_SEND_FILE = 210004; // 0x33454
+    field @FlaggedApi("android.app.admin.flags.user_logout_security_logging_enabled") public static final int TAG_USER_LOGOUT = 210047; // 0x3347f
     field public static final int TAG_USER_RESTRICTION_ADDED = 210027; // 0x3346b
     field public static final int TAG_USER_RESTRICTION_REMOVED = 210028; // 0x3346c
     field public static final int TAG_WIFI_CONNECTION = 210037; // 0x33475
@@ -9438,6 +9537,7 @@ package android.app.admin {
   }
 
   @FlaggedApi("android.app.admin.flags.policy_streamlining_memory_tagging_extension") public final class UnsupportedHardwareException extends IllegalStateException {
+    ctor public UnsupportedHardwareException(@NonNull String);
   }
 
   public final class WifiSsidPolicy implements android.os.Parcelable {
@@ -9449,6 +9549,118 @@ package android.app.admin {
     field @NonNull public static final android.os.Parcelable.Creator<android.app.admin.WifiSsidPolicy> CREATOR;
     field public static final int WIFI_SSID_POLICY_TYPE_ALLOWLIST = 0; // 0x0
     field public static final int WIFI_SSID_POLICY_TYPE_DENYLIST = 1; // 0x1
+  }
+
+}
+
+package android.app.admin.dataleakprevention.reporting {
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class AppDestination implements android.app.admin.dataleakprevention.reporting.Destination {
+    method @NonNull public android.app.admin.dataleakprevention.reporting.AppEntity getAppEntity();
+    method public int getUserAffiliatedState();
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class AppEntity {
+    method @NonNull public String getPackageName();
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class AppSource implements android.app.admin.dataleakprevention.reporting.Source {
+    method @NonNull public java.util.List<android.app.admin.dataleakprevention.reporting.AppEntity> getAppEntities();
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class DataLeakPreventionEvent {
+    method @NonNull public android.app.admin.dataleakprevention.reporting.Destination getDestination();
+    method @NonNull public android.app.admin.dataleakprevention.reporting.Enforcement getEnforcement();
+    method @NonNull public android.app.admin.dataleakprevention.reporting.Payload getPayload();
+    method @NonNull public String getRuleId();
+    method @NonNull public android.app.admin.dataleakprevention.reporting.Source getSource();
+    method @NonNull public java.time.Instant getTimestamp();
+    method @NonNull public android.app.admin.dataleakprevention.reporting.TransferAction getTransferAction();
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public interface DataTransferItem {
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class DataTransferPayload implements android.app.admin.dataleakprevention.reporting.Payload {
+    method @NonNull public java.util.List<android.app.admin.dataleakprevention.reporting.DataTransferItem> getItems();
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public interface Destination {
+    method public int getUserAffiliatedState();
+    field public static final int USER_AFFILIATED_STATE_AFFILIATED = 2; // 0x2
+    field public static final int USER_AFFILIATED_STATE_OTHER = 3; // 0x3
+    field public static final int USER_AFFILIATED_STATE_SELF = 1; // 0x1
+    field public static final int USER_AFFILIATED_STATE_UNSPECIFIED = 0; // 0x0
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class Enforcement {
+    method public int getVerdict();
+    field public static final int VERDICT_ALLOWED = 1; // 0x1
+    field public static final int VERDICT_BLOCKED = 2; // 0x2
+    field public static final int VERDICT_REDACTED = 3; // 0x3
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class FileItem implements android.app.admin.dataleakprevention.reporting.DataTransferItem {
+    method @Nullable public String getMimeType();
+    method @NonNull public byte[] getSha256Hash();
+    method public long getSizeBytes();
+    method @Nullable public android.net.Uri getUri();
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public interface Payload {
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class PlainTextItem implements android.app.admin.dataleakprevention.reporting.DataTransferItem {
+    method @NonNull public byte[] getSha256Hash();
+    method public long getSizeBytes();
+    method public boolean isSensitive();
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class ScreenCaptureImagePayload implements android.app.admin.dataleakprevention.reporting.Payload {
+    method @NonNull public java.util.List<android.app.admin.dataleakprevention.reporting.ScreenCaptureItem> getItems();
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class ScreenCaptureItem {
+    method public int getElementType();
+    method @Nullable public String getPackageName();
+    method public boolean isRedacted();
+    field public static final int ELEMENT_TYPE_APP_WINDOW = 1; // 0x1
+    field public static final int ELEMENT_TYPE_UNSPECIFIED = 0; // 0x0
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class ScreenCaptureVideoPayload implements android.app.admin.dataleakprevention.reporting.Payload {
+    method public int getEventType();
+    method @NonNull public java.util.List<android.app.admin.dataleakprevention.reporting.ScreenCaptureItem> getItems();
+    method @Nullable public String getSessionId();
+    field public static final int SESSION_EVENT_TYPE_START = 1; // 0x1
+    field public static final int SESSION_EVENT_TYPE_STOP = 3; // 0x3
+    field public static final int SESSION_EVENT_TYPE_UNSPECIFIED = 0; // 0x0
+    field public static final int SESSION_EVENT_TYPE_UPDATE = 2; // 0x2
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public interface Source {
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class StorageDestination implements android.app.admin.dataleakprevention.reporting.Destination {
+    method @NonNull public android.app.admin.dataleakprevention.reporting.StorageEntity getStorageEntity();
+    method public int getUserAffiliatedState();
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class StorageEntity {
+    method @Nullable public String getProductId();
+    method public int getStorageType();
+    method @Nullable public android.net.Uri getUri();
+    method @Nullable public String getVendorId();
+    field public static final int STORAGE_TYPE_PORTABLE = 1; // 0x1
+  }
+
+  @FlaggedApi("android.app.dataleakprevention.flags.enable_data_leak_prevention") public final class TransferAction {
+    method public int getActionType();
+    field public static final int ACTION_TYPE_COPY_PASTE = 1; // 0x1
+    field public static final int ACTION_TYPE_INTENT_SHARE = 4; // 0x4
+    field public static final int ACTION_TYPE_SCREEN_CAPTURE_IMAGE = 2; // 0x2
+    field public static final int ACTION_TYPE_SCREEN_CAPTURE_VIDEO = 3; // 0x3
+    field public static final int ACTION_TYPE_UNSPECIFIED = 0; // 0x0
   }
 
 }
@@ -9474,7 +9686,7 @@ package android.app.admin.policy {
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_untrusted_apps") public static final int UNTRUSTED_APPS_ALLOWED = 1; // 0x1
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_untrusted_apps") public static final int UNTRUSTED_APPS_DISALLOWED = 2; // 0x2
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_verify_apps") @NonNull public static final android.app.admin.PolicyIdentifier<Integer> VERIFY_APPS;
-    field @FlaggedApi("android.app.admin.flags.policy_streamlining_verify_apps") public static final int VERIFY_APPS_ENFORCED = 1; // 0x1
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_verify_apps") public static final int VERIFY_APPS_ENABLED = 1; // 0x1
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_verify_apps") public static final int VERIFY_APPS_USER_CHOICE = 2; // 0x2
   }
 
@@ -9540,14 +9752,6 @@ package android.app.admin.policy {
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_disallow_usb_file_transfer") @NonNull public static final android.app.admin.PolicyIdentifier<Integer> USB_FILE_TRANSFER;
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_disallow_usb_file_transfer") public static final int USB_FILE_TRANSFER_ALLOWED = 1; // 0x1
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_disallow_usb_file_transfer") public static final int USB_FILE_TRANSFER_DISALLOWED = 2; // 0x2
-    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_local_only_hotspot") @NonNull public static final android.app.admin.PolicyIdentifier<Integer> WIFI_LOCAL_ONLY_HOTSPOT;
-    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_local_only_hotspot") public static final int WIFI_LOCAL_ONLY_HOTSPOT_DISABLED = 2; // 0x2
-    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_local_only_hotspot") public static final int WIFI_LOCAL_ONLY_HOTSPOT_ENABLED = 1; // 0x1
-    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_tethering_minimum_security_level") @NonNull public static final android.app.admin.PolicyIdentifier<Integer> WIFI_TETHERING_MINIMUM_SECURITY_LEVEL;
-    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_tethering_minimum_security_level") public static final int WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_ANY = 1; // 0x1
-    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_tethering_minimum_security_level") public static final int WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_PERSONAL = 2; // 0x2
-    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_tethering_minimum_security_level") public static final int WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_WPA3_PERSONAL = 3; // 0x3
-    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_tethering_minimum_security_level") public static final int WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA3_PERSONAL = 4; // 0x4
   }
 
   @FlaggedApi("android.app.admin.flags.physical_sim_policy") public static final class DeviceConnectivityManagement.MobileNetworks {
@@ -9575,10 +9779,18 @@ package android.app.admin.policy {
   }
 
   @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_network_selection") public static final class DeviceConnectivityManagement.Wifi {
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_local_only_hotspot") @NonNull public static final android.app.admin.PolicyIdentifier<Integer> WIFI_LOCAL_ONLY_HOTSPOT;
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_local_only_hotspot") public static final int WIFI_LOCAL_ONLY_HOTSPOT_DISABLED = 2; // 0x2
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_local_only_hotspot") public static final int WIFI_LOCAL_ONLY_HOTSPOT_ENABLED = 1; // 0x1
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_network_selection") @NonNull public static final android.app.admin.PolicyIdentifier<Integer> WIFI_NETWORK_SELECTION;
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_network_selection") public static final int WIFI_NETWORK_SELECTION_MANAGED_ONLY = 3; // 0x3
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_network_selection") public static final int WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE = 2; // 0x2
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_network_selection") public static final int WIFI_NETWORK_SELECTION_NO_RESTRICTION = 1; // 0x1
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_tethering_minimum_security_level") @NonNull public static final android.app.admin.PolicyIdentifier<Integer> WIFI_TETHERING_MINIMUM_SECURITY_LEVEL;
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_tethering_minimum_security_level") public static final int WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_ANY = 1; // 0x1
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_tethering_minimum_security_level") public static final int WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_PERSONAL = 2; // 0x2
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_tethering_minimum_security_level") public static final int WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_WPA3_PERSONAL = 3; // 0x3
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_wifi_tethering_minimum_security_level") public static final int WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA3_PERSONAL = 4; // 0x4
   }
 
   @FlaggedApi("android.app.admin.flags.managed_esim_outgoing_transfer_policy") public class DeviceRadioState {
@@ -9595,6 +9807,18 @@ package android.app.admin.policy {
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_security_logging_enabled") public static final int SECURITY_LOGGING_DISABLED = 2; // 0x2
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_security_logging_enabled") public static final int SECURITY_LOGGING_ENABLED = 1; // 0x1
     field @FlaggedApi("android.app.admin.flags.policy_streamlining_security_logging_enabled") @NonNull public static final android.app.admin.PolicyIdentifier<Integer> USER_SECURITY_LOGGING;
+  }
+
+  @FlaggedApi("android.app.admin.flags.policy_streamlining_disallow_factory_reset") public final class Security {
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_disallow_factory_reset") @NonNull public static final android.app.admin.PolicyIdentifier<Integer> FACTORY_RESET;
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_disallow_factory_reset") public static final int FACTORY_RESET_ALLOWED = 2; // 0x2
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_disallow_factory_reset") public static final int FACTORY_RESET_DISALLOWED = 1; // 0x1
+  }
+
+  @FlaggedApi("android.app.admin.flags.policy_streamlining_easter_eggs") public final class SystemPolicies {
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_easter_eggs") @NonNull public static final android.app.admin.PolicyIdentifier<Integer> EASTER_EGGS;
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_easter_eggs") public static final int EASTER_EGGS_ALLOWED = 2; // 0x2
+    field @FlaggedApi("android.app.admin.flags.policy_streamlining_easter_eggs") public static final int EASTER_EGGS_DISALLOWED = 1; // 0x1
   }
 
 }
@@ -9619,7 +9843,7 @@ package android.app.appfunctions {
     field @NonNull public static final android.os.Parcelable.Creator<android.app.appfunctions.AppFunctionActivityState> CREATOR;
   }
 
-  @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public final class AppFunctionException extends Exception implements android.os.Parcelable {
+  public final class AppFunctionException extends Exception implements android.os.Parcelable {
     ctor public AppFunctionException(int, @Nullable String);
     ctor public AppFunctionException(int, @Nullable String, @NonNull android.os.Bundle);
     method public int describeContents();
@@ -9643,8 +9867,9 @@ package android.app.appfunctions {
     field public static final int ERROR_SYSTEM_ERROR = 2000; // 0x7d0
   }
 
-  @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public final class AppFunctionManager {
+  public final class AppFunctionManager {
     method @RequiresPermission(anyOf={android.Manifest.permission.EXECUTE_APP_FUNCTIONS, "android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM"}, conditional=true) public void executeAppFunction(@NonNull android.app.appfunctions.ExecuteAppFunctionRequest, @NonNull java.util.concurrent.Executor, @NonNull android.os.CancellationSignal, @NonNull android.os.OutcomeReceiver<android.app.appfunctions.ExecuteAppFunctionResponse, android.app.appfunctions.AppFunctionException>);
+    method @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") @RequiresPermission(anyOf={android.Manifest.permission.EXECUTE_APP_FUNCTIONS, "android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM"}, conditional=true) public void executeAppFunction(@NonNull android.app.AppInteractionSession, @NonNull android.app.appfunctions.ExecuteAppFunctionRequest, @NonNull java.util.concurrent.Executor, @NonNull android.os.CancellationSignal, @NonNull android.os.OutcomeReceiver<android.app.appfunctions.ExecuteAppFunctionResponse, android.app.appfunctions.AppFunctionException>);
     method @FlaggedApi("android.app.appfunctions.flags.enable_dynamic_app_functions") @RequiresPermission(anyOf={android.Manifest.permission.EXECUTE_APP_FUNCTIONS, "android.permission.DISCOVER_APP_FUNCTIONS", "android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM"}, conditional=true) public void getAppFunctionActivityStates(@NonNull java.util.Set<android.app.appfunctions.AppFunctionActivityId>, @NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<java.util.List<android.app.appfunctions.AppFunctionActivityState>, Exception>);
     method @FlaggedApi("android.app.appfunctions.flags.enable_dynamic_app_functions") @RequiresPermission(anyOf={android.Manifest.permission.EXECUTE_APP_FUNCTIONS, "android.permission.DISCOVER_APP_FUNCTIONS", "android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM"}, conditional=true) public void getAppFunctionStates(@NonNull java.util.List<android.app.appfunctions.AppFunctionName>, @NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<java.util.List<android.app.appfunctions.AppFunctionState>, Exception>);
     method @RequiresPermission(anyOf={android.Manifest.permission.EXECUTE_APP_FUNCTIONS, "android.permission.DISCOVER_APP_FUNCTIONS", "android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM"}, conditional=true) public void isAppFunctionEnabled(@NonNull String, @NonNull String, @NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Boolean, Exception>);
@@ -9657,23 +9882,32 @@ package android.app.appfunctions {
     field public static final int APP_FUNCTION_STATE_DEFAULT = 0; // 0x0
     field public static final int APP_FUNCTION_STATE_DISABLED = 2; // 0x2
     field public static final int APP_FUNCTION_STATE_ENABLED = 1; // 0x1
+    field @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") public static final String PROPERTY_SUPPORT_APP_FUNCTION_USER_CONTROL = "android.app.appfunctions.PROPERTY_SUPPORTS_APP_FUNCTION_USER_CONTROL";
   }
 
   @FlaggedApi("android.app.appfunctions.flags.enable_dynamic_app_functions") public final class AppFunctionMetadata implements android.os.Parcelable {
     method public int describeContents();
+    method @FlaggedApi("android.app.appfunctions.flags.enable_restricting_function_callers") public int getAccessLevel();
     method @NonNull public android.app.appsearch.GenericDocument getMetadataDocument();
     method @NonNull public android.app.appfunctions.AppFunctionName getName();
     method @NonNull public android.app.appfunctions.AppFunctionPackageMetadata getPackageMetadata();
     method @Nullable public android.app.appfunctions.AppFunctionSchemaMetadata getSchemaMetadata();
     method public int getScope();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @FlaggedApi("android.app.appfunctions.flags.enable_restricting_function_callers") public static final int ACCESS_LEVEL_ANDROID_TRUSTED = 300; // 0x12c
+    field @FlaggedApi("android.app.appfunctions.flags.enable_restricting_function_callers") public static final int ACCESS_LEVEL_SELF = 100; // 0x64
+    field @FlaggedApi("android.app.appfunctions.flags.enable_restricting_function_callers") public static final int ACCESS_LEVEL_SYSTEM = 200; // 0xc8
     field @NonNull public static final android.os.Parcelable.Creator<android.app.appfunctions.AppFunctionMetadata> CREATOR;
+    field @FlaggedApi("android.app.appfunctions.flags.enable_restricting_function_callers") public static final String PROPERTY_ACCESS_LEVEL = "accessLevel";
     field public static final String PROPERTY_ENABLED_BY_DEFAULT = "enabledByDefault";
     field public static final String PROPERTY_FUNCTION_ID = "id";
     field public static final String PROPERTY_SCHEMA_CATEGORY = "schemaCategory";
     field public static final String PROPERTY_SCHEMA_NAME = "schemaName";
     field public static final String PROPERTY_SCHEMA_VERSION = "schemaVersion";
     field public static final String PROPERTY_SCOPE = "scope";
+    field @FlaggedApi("android.app.appfunctions.flags.enable_restricting_function_callers") public static final String PROPERTY_VALUE_ACCESS_LEVEL_ANDROID_TRUSTED = "androidTrusted";
+    field @FlaggedApi("android.app.appfunctions.flags.enable_restricting_function_callers") public static final String PROPERTY_VALUE_ACCESS_LEVEL_SELF = "self";
+    field @FlaggedApi("android.app.appfunctions.flags.enable_restricting_function_callers") public static final String PROPERTY_VALUE_ACCESS_LEVEL_SYSTEM = "system";
     field public static final String PROPERTY_VALUE_SCOPE_ACTIVITY = "activity";
     field public static final String PROPERTY_VALUE_SCOPE_GLOBAL = "global";
     field public static final int SCOPE_ACTIVITY = 1; // 0x1
@@ -9744,7 +9978,7 @@ package android.app.appfunctions {
     method @NonNull public android.app.appfunctions.AppFunctionSearchSpec.Builder setScopes(@Nullable java.util.Set<Integer>);
   }
 
-  @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public abstract class AppFunctionService extends android.app.Service {
+  public abstract class AppFunctionService extends android.app.Service {
     ctor public AppFunctionService();
     method @NonNull public final android.os.IBinder onBind(@Nullable android.content.Intent);
     method @MainThread public abstract void onExecuteFunction(@NonNull android.app.appfunctions.ExecuteAppFunctionRequest, @NonNull String, @NonNull android.content.pm.SigningInfo, @NonNull android.os.CancellationSignal, @NonNull android.os.OutcomeReceiver<android.app.appfunctions.ExecuteAppFunctionResponse, android.app.appfunctions.AppFunctionException>);
@@ -9769,7 +10003,7 @@ package android.app.appfunctions {
     field @NonNull public static final android.os.Parcelable.Creator<android.app.appfunctions.AppFunctionUriGrant> CREATOR;
   }
 
-  @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public final class ExecuteAppFunctionRequest implements android.os.Parcelable {
+  public final class ExecuteAppFunctionRequest implements android.os.Parcelable {
     method public int describeContents();
     method @FlaggedApi("android.app.appfunctions.flags.enable_dynamic_app_functions") @Nullable public android.app.appfunctions.AppFunctionActivityId getActivityId();
     method @FlaggedApi("android.app.appfunctions.flags.enable_app_interaction_api") @Nullable public android.app.AppInteractionAttribution getAttribution();
@@ -9781,7 +10015,7 @@ package android.app.appfunctions {
     field @NonNull public static final android.os.Parcelable.Creator<android.app.appfunctions.ExecuteAppFunctionRequest> CREATOR;
   }
 
-  @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public static final class ExecuteAppFunctionRequest.Builder {
+  public static final class ExecuteAppFunctionRequest.Builder {
     ctor @FlaggedApi("android.app.appfunctions.flags.enable_dynamic_app_functions") public ExecuteAppFunctionRequest.Builder(@NonNull android.app.appfunctions.AppFunctionName);
     ctor public ExecuteAppFunctionRequest.Builder(@NonNull String, @NonNull String);
     method @NonNull public android.app.appfunctions.ExecuteAppFunctionRequest build();
@@ -9791,7 +10025,7 @@ package android.app.appfunctions {
     method @NonNull public android.app.appfunctions.ExecuteAppFunctionRequest.Builder setParameters(@NonNull android.app.appsearch.GenericDocument);
   }
 
-  @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public final class ExecuteAppFunctionResponse implements android.os.Parcelable {
+  public final class ExecuteAppFunctionResponse implements android.os.Parcelable {
     ctor public ExecuteAppFunctionResponse(@NonNull android.app.appsearch.GenericDocument);
     ctor public ExecuteAppFunctionResponse(@NonNull android.app.appsearch.GenericDocument, @NonNull android.os.Bundle);
     ctor public ExecuteAppFunctionResponse(@NonNull android.app.appsearch.GenericDocument, @NonNull android.os.Bundle, @NonNull java.util.List<android.app.appfunctions.AppFunctionUriGrant>);
@@ -9833,7 +10067,7 @@ package android.app.assist {
     method public void setWebUri(android.net.Uri);
     method public void writeToParcel(android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.app.assist.AssistContent> CREATOR;
-    field @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public static final String EXTRA_APP_FUNCTION_DATA = "android.app.assist.extra.APP_FUNCTION_DATA";
+    field public static final String EXTRA_APP_FUNCTION_DATA = "android.app.assist.extra.APP_FUNCTION_DATA";
   }
 
   public class AssistStructure implements android.os.Parcelable {
@@ -10172,6 +10406,7 @@ package android.app.job {
   public class JobInfo implements android.os.Parcelable {
     method public int describeContents();
     method public int getBackoffPolicy();
+    method @FlaggedApi("android.permission.flags.registered_app_store") public int getCategory();
     method @Nullable public android.content.ClipData getClipData();
     method public int getClipGrantFlags();
     method @NonNull public java.util.Set<String> getDebugTags();
@@ -10209,6 +10444,8 @@ package android.app.job {
     method public void writeToParcel(android.os.Parcel, int);
     field public static final int BACKOFF_POLICY_EXPONENTIAL = 1; // 0x1
     field public static final int BACKOFF_POLICY_LINEAR = 0; // 0x0
+    field @FlaggedApi("android.permission.flags.registered_app_store") public static final int CATEGORY_APP_UPDATES = 1; // 0x1
+    field @FlaggedApi("android.permission.flags.registered_app_store") public static final int CATEGORY_NONE = 0; // 0x0
     field @NonNull public static final android.os.Parcelable.Creator<android.app.job.JobInfo> CREATOR;
     field public static final long DEFAULT_INITIAL_BACKOFF_MILLIS = 30000L; // 0x7530L
     field public static final long MAX_BACKOFF_DELAY_MILLIS = 18000000L; // 0x112a880L
@@ -10233,6 +10470,7 @@ package android.app.job {
     method public android.app.job.JobInfo build();
     method @NonNull public android.app.job.JobInfo.Builder removeDebugTag(@NonNull String);
     method public android.app.job.JobInfo.Builder setBackoffCriteria(long, int);
+    method @FlaggedApi("android.permission.flags.registered_app_store") @NonNull public android.app.job.JobInfo.Builder setCategory(int);
     method public android.app.job.JobInfo.Builder setClipData(@Nullable android.content.ClipData, int);
     method public android.app.job.JobInfo.Builder setEstimatedNetworkBytes(long, long);
     method @NonNull public android.app.job.JobInfo.Builder setExpedited(boolean);
@@ -10597,7 +10835,7 @@ package android.app.privatecompute {
   @FlaggedApi("android.app.privatecompute.flags.enable_pcc_assistant_egress") public abstract class EgressReceiverService extends android.app.Service {
     ctor public EgressReceiverService();
     method @Nullable public final android.os.IBinder onBind(@Nullable android.content.Intent);
-    method @FlaggedApi("android.app.privatecompute.flags.enable_pcc_assistant_egress") public void onQueryReceived(@NonNull android.app.privatecompute.AssistantQueryRequest, @NonNull android.os.OutcomeReceiver<android.app.privatecompute.AssistantQueryResponse, android.app.privatecompute.PccEgressException>);
+    method @FlaggedApi("android.app.privatecompute.flags.enable_pcc_assistant_egress") @MainThread public void onQueryReceived(@NonNull android.app.privatecompute.AssistantQueryRequest, @NonNull android.os.OutcomeReceiver<android.app.privatecompute.AssistantQueryResponse, android.app.privatecompute.PccEgressException>);
     field public static final String SERVICE_INTERFACE = "android.app.privatecompute.EgressReceiverService";
   }
 
@@ -10638,14 +10876,36 @@ package android.app.privatecompute {
 
   @FlaggedApi("android.app.privatecompute.flags.enable_pcc_assistant_egress") public final class PccEgressException extends Exception implements android.os.Parcelable {
     ctor public PccEgressException(int);
+    ctor @FlaggedApi("android.app.privatecompute.flags.enable_intent_classification") public PccEgressException(int, @Nullable android.app.privatecompute.PccEgressException.SensitiveCategoryInfo);
     ctor public PccEgressException(int, @Nullable String);
+    ctor @FlaggedApi("android.app.privatecompute.flags.enable_intent_classification") public PccEgressException(int, @Nullable String, @Nullable android.app.privatecompute.PccEgressException.SensitiveCategoryInfo);
     method public int describeContents();
+    method @FlaggedApi("android.app.privatecompute.flags.enable_intent_classification") @Nullable public android.app.privatecompute.PccEgressException.SensitiveCategoryInfo getSensitiveCategoryInfo();
     method public int getStatusCode();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.app.privatecompute.PccEgressException> CREATOR;
+    field public static final int ERROR_CONTENT_SENSITIVE = 3; // 0x3
     field public static final int ERROR_NO_RESPONSE_FROM_EGRESS_SERVICE = 2; // 0x2
     field public static final int ERROR_UNABLE_TO_DELIVER_REQUEST = 1; // 0x1
     field public static final int ERROR_UNKNOWN = -1; // 0xffffffff
+  }
+
+  @FlaggedApi("android.app.privatecompute.flags.enable_intent_classification") public static final class PccEgressException.SensitiveCategoryInfo implements android.os.Parcelable {
+    ctor public PccEgressException.SensitiveCategoryInfo(long);
+    method public int describeContents();
+    method public long getApplicableCategories();
+    method public boolean isCategoryDetected(long);
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.app.privatecompute.PccEgressException.SensitiveCategoryInfo> CREATOR;
+    field public static final long FLAG_CATEGORY_BIOMETRICS = 64L; // 0x40L
+    field public static final long FLAG_CATEGORY_FINANCE = 8L; // 0x8L
+    field public static final long FLAG_CATEGORY_HEALTH = 1L; // 0x1L
+    field public static final long FLAG_CATEGORY_POLITICS = 2L; // 0x2L
+    field public static final long FLAG_CATEGORY_RACE = 16L; // 0x10L
+    field public static final long FLAG_CATEGORY_RELIGION = 4L; // 0x4L
+    field public static final long FLAG_CATEGORY_SEXUAL_ORIENTATION = 32L; // 0x20L
+    field public static final long FLAG_CATEGORY_TRADE_UNIONS = 128L; // 0x80L
+    field public static final long FLAG_CATEGORY_UNKNOWN = 256L; // 0x100L
   }
 
   public final class PccSandboxManager {
@@ -11414,6 +11674,7 @@ package android.companion {
     field public static final int RESULT_OK = -1; // 0xffffffff
     field public static final int RESULT_SECURITY_ERROR = 4; // 0x4
     field public static final int RESULT_USER_REJECTED = 1; // 0x1
+    field @FlaggedApi("android.companion.trust_pairing") public static final int TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION = 2; // 0x2
     field @FlaggedApi("android.companion.trust_pairing") public static final int TRUST_TYPE_PROACTIVE_ASSISTANCE = 1; // 0x1
     field @FlaggedApi("android.companion.trust_pairing") public static final int TRUST_TYPE_SCREEN_AUTOMATION = 0; // 0x0
   }
@@ -11557,6 +11818,7 @@ package android.companion.virtual {
     field @FlaggedApi("android.companion.virtualdevice.flags.public_device_profile") public static final int DEVICE_PROFILE_APP_STREAMING = 102; // 0x66
     field @FlaggedApi("android.companion.virtualdevice.flags.public_device_profile") public static final int DEVICE_PROFILE_AUTOMOTIVE_PROJECTION = 101; // 0x65
     field @FlaggedApi("android.companion.virtualdevice.flags.public_device_profile") public static final int DEVICE_PROFILE_NEARBY_DEVICE_STREAMING = 103; // 0x67
+    field @FlaggedApi("android.companion.virtualdevice.flags.public_device_profile") public static final int DEVICE_PROFILE_UNKNOWN = -1; // 0xffffffff
     field @FlaggedApi("android.companion.virtualdevice.flags.enable_limited_vdm_role") public static final int DEVICE_PROFILE_VIRTUAL_DEVICE = 104; // 0x68
   }
 
@@ -11761,9 +12023,13 @@ package android.content {
     method public CharSequence getLabel();
     method public String getMimeType(int);
     method public int getMimeTypeCount();
+    method @FlaggedApi("android.companion.universal_clipboard") @Nullable public String getSourceDeviceName();
     method public long getTimestamp();
     method public boolean hasMimeType(String);
+    method @FlaggedApi("android.companion.universal_clipboard") public boolean isExcludedFromRemoteClipboard();
+    method @FlaggedApi("android.companion.universal_clipboard") public boolean isRemoteClipboard();
     method public boolean isStyledText();
+    method @FlaggedApi("android.companion.universal_clipboard") public void setExcludedFromRemoteClipboard(boolean);
     method public void setExtras(android.os.PersistableBundle);
     method public void writeToParcel(android.os.Parcel, int);
     field public static final int CLASSIFICATION_COMPLETE = 3; // 0x3
@@ -12334,7 +12600,7 @@ package android.content {
     field public static final String ADVANCED_PROTECTION_SERVICE = "advanced_protection";
     field public static final String ALARM_SERVICE = "alarm";
     field public static final String APPWIDGET_SERVICE = "appwidget";
-    field @FlaggedApi("android.app.appfunctions.flags.enable_app_function_manager") public static final String APP_FUNCTION_SERVICE = "app_function";
+    field public static final String APP_FUNCTION_SERVICE = "app_function";
     field @FlaggedApi("android.permission.flags.app_interaction_access_control_enabled") public static final String APP_INTERACTION_SERVICE = "app_interaction";
     field public static final String APP_OPS_SERVICE = "appops";
     field public static final String APP_SEARCH_SERVICE = "app_search";
@@ -21089,7 +21355,7 @@ package android.hardware.camera2 {
     field @NonNull public static final android.hardware.camera2.CameraCharacteristics.Key<android.util.Range<Integer>> COLOR_CORRECTION_COLOR_TEMPERATURE_RANGE;
     field @NonNull public static final android.hardware.camera2.CameraCharacteristics.Key<int[]> CONTROL_AE_AVAILABLE_ANTIBANDING_MODES;
     field @NonNull public static final android.hardware.camera2.CameraCharacteristics.Key<int[]> CONTROL_AE_AVAILABLE_MODES;
-    field @FlaggedApi("com.android.internal.camera.flags.ae_priority") @NonNull public static final android.hardware.camera2.CameraCharacteristics.Key<int[]> CONTROL_AE_AVAILABLE_PRIORITY_MODES;
+    field @NonNull public static final android.hardware.camera2.CameraCharacteristics.Key<int[]> CONTROL_AE_AVAILABLE_PRIORITY_MODES;
     field @NonNull public static final android.hardware.camera2.CameraCharacteristics.Key<android.util.Range<Integer>[]> CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES;
     field @NonNull public static final android.hardware.camera2.CameraCharacteristics.Key<android.util.Range<Integer>> CONTROL_AE_COMPENSATION_RANGE;
     field @NonNull public static final android.hardware.camera2.CameraCharacteristics.Key<android.util.Rational> CONTROL_AE_COMPENSATION_STEP;
@@ -21410,9 +21676,9 @@ package android.hardware.camera2 {
     field public static final int CONTROL_AE_PRECAPTURE_TRIGGER_CANCEL = 2; // 0x2
     field public static final int CONTROL_AE_PRECAPTURE_TRIGGER_IDLE = 0; // 0x0
     field public static final int CONTROL_AE_PRECAPTURE_TRIGGER_START = 1; // 0x1
-    field @FlaggedApi("com.android.internal.camera.flags.ae_priority") public static final int CONTROL_AE_PRIORITY_MODE_OFF = 0; // 0x0
-    field @FlaggedApi("com.android.internal.camera.flags.ae_priority") public static final int CONTROL_AE_PRIORITY_MODE_SENSOR_EXPOSURE_TIME_PRIORITY = 2; // 0x2
-    field @FlaggedApi("com.android.internal.camera.flags.ae_priority") public static final int CONTROL_AE_PRIORITY_MODE_SENSOR_SENSITIVITY_PRIORITY = 1; // 0x1
+    field public static final int CONTROL_AE_PRIORITY_MODE_OFF = 0; // 0x0
+    field public static final int CONTROL_AE_PRIORITY_MODE_SENSOR_EXPOSURE_TIME_PRIORITY = 2; // 0x2
+    field public static final int CONTROL_AE_PRIORITY_MODE_SENSOR_SENSITIVITY_PRIORITY = 1; // 0x1
     field public static final int CONTROL_AE_STATE_CONVERGED = 2; // 0x2
     field public static final int CONTROL_AE_STATE_FLASH_REQUIRED = 4; // 0x4
     field public static final int CONTROL_AE_STATE_INACTIVE = 0; // 0x0
@@ -21701,7 +21967,7 @@ package android.hardware.camera2 {
     field @NonNull public static final android.hardware.camera2.CaptureRequest.Key<Boolean> CONTROL_AE_LOCK;
     field @NonNull public static final android.hardware.camera2.CaptureRequest.Key<Integer> CONTROL_AE_MODE;
     field @NonNull public static final android.hardware.camera2.CaptureRequest.Key<Integer> CONTROL_AE_PRECAPTURE_TRIGGER;
-    field @FlaggedApi("com.android.internal.camera.flags.ae_priority") @NonNull public static final android.hardware.camera2.CaptureRequest.Key<Integer> CONTROL_AE_PRIORITY_MODE;
+    field @NonNull public static final android.hardware.camera2.CaptureRequest.Key<Integer> CONTROL_AE_PRIORITY_MODE;
     field @NonNull public static final android.hardware.camera2.CaptureRequest.Key<android.hardware.camera2.params.MeteringRectangle[]> CONTROL_AE_REGIONS;
     field @NonNull public static final android.hardware.camera2.CaptureRequest.Key<android.util.Range<Integer>> CONTROL_AE_TARGET_FPS_RANGE;
     field @NonNull public static final android.hardware.camera2.CaptureRequest.Key<Integer> CONTROL_AF_MODE;
@@ -21796,7 +22062,7 @@ package android.hardware.camera2 {
     field @NonNull public static final android.hardware.camera2.CaptureResult.Key<Boolean> CONTROL_AE_LOCK;
     field @NonNull public static final android.hardware.camera2.CaptureResult.Key<Integer> CONTROL_AE_MODE;
     field @NonNull public static final android.hardware.camera2.CaptureResult.Key<Integer> CONTROL_AE_PRECAPTURE_TRIGGER;
-    field @FlaggedApi("com.android.internal.camera.flags.ae_priority") @NonNull public static final android.hardware.camera2.CaptureResult.Key<Integer> CONTROL_AE_PRIORITY_MODE;
+    field @NonNull public static final android.hardware.camera2.CaptureResult.Key<Integer> CONTROL_AE_PRIORITY_MODE;
     field @NonNull public static final android.hardware.camera2.CaptureResult.Key<android.hardware.camera2.params.MeteringRectangle[]> CONTROL_AE_REGIONS;
     field @NonNull public static final android.hardware.camera2.CaptureResult.Key<Integer> CONTROL_AE_STATE;
     field @NonNull public static final android.hardware.camera2.CaptureResult.Key<android.util.Range<Integer>> CONTROL_AE_TARGET_FPS_RANGE;
@@ -22347,6 +22613,7 @@ package android.hardware.display {
     method public android.hardware.display.VirtualDisplay createVirtualDisplay(@NonNull String, @IntRange(from=1) int, @IntRange(from=1) int, @IntRange(from=1) int, @Nullable android.view.Surface, int, @Nullable android.hardware.display.VirtualDisplay.Callback, @Nullable android.os.Handler);
     method public float getBrightness(int, int);
     method public android.view.Display getDisplay(int);
+    method @FlaggedApi("com.android.window.flags.scvh_private_display_support") @Nullable public android.view.Display getDisplayForHostToken(@NonNull android.window.InputTransferToken);
     method @Nullable public android.hardware.display.DisplayTopology getDisplayTopology();
     method public android.view.Display[] getDisplays();
     method public android.view.Display[] getDisplays(String);
@@ -22472,8 +22739,10 @@ package android.hardware.hid {
     method public int getVendorId();
     method public boolean isOpen();
     method @RequiresPermission(android.Manifest.permission.ACCESS_HID) public void open(@NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<android.hardware.hid.HidDevice, Exception>);
+    method @FlaggedApi("com.android.hardware.input.enable_hid_api_input_reports") @RequiresPermission(android.Manifest.permission.ACCESS_HID) public void registerEventListener(@NonNull java.util.concurrent.Executor, @NonNull android.hardware.hid.HidEventListener);
     method @RequiresPermission(android.Manifest.permission.ACCESS_HID) public void sendFeatureReport(@NonNull android.hardware.hid.Report, @NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Void, Exception>);
     method @RequiresPermission(android.Manifest.permission.ACCESS_HID) public void sendOutputReport(@NonNull android.hardware.hid.Report, @NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Void, Exception>);
+    method @FlaggedApi("com.android.hardware.input.enable_hid_api_input_reports") public void unregisterEventListener(@NonNull android.hardware.hid.HidEventListener);
     field public static final int TRANSPORT_BLUETOOTH = 5; // 0x5
     field public static final int TRANSPORT_I2C = 24; // 0x18
     field public static final int TRANSPORT_SPI = 28; // 0x1c
@@ -22485,6 +22754,12 @@ package android.hardware.hid {
   @FlaggedApi("com.android.hardware.input.hid_api") public interface HidDeviceListener {
     method public void onHidDeviceAdded(@NonNull android.hardware.hid.HidDevice);
     method public void onHidDeviceRemoved(@NonNull android.hardware.hid.HidDevice);
+  }
+
+  @FlaggedApi("com.android.hardware.input.enable_hid_api_input_reports") public interface HidEventListener {
+    method public void onDisconnected();
+    method public void onError(@NonNull Exception);
+    method public void onInputReport(@NonNull android.hardware.hid.Report);
   }
 
   @FlaggedApi("com.android.hardware.input.hid_api") public final class HidManager {
@@ -22639,6 +22914,8 @@ package android.hardware.input {
     field public static final int TYPE_CONTEXTUAL_INSERT = 22; // 0x16
     field public static final int TYPE_CONTEXTUAL_QUERY = 24; // 0x18
     field public static final int TYPE_CONTEXTUAL_SEARCH = 23; // 0x17
+    field @FlaggedApi("com.android.hardware.input.enable_poem_input_customization_api_v2") public static final int TYPE_COPY = 26; // 0x1a
+    field @FlaggedApi("com.android.hardware.input.enable_poem_input_customization_api_v2") public static final int TYPE_CUT = 28; // 0x1c
     field public static final int TYPE_DICTATION = 5; // 0x5
     field public static final int TYPE_DO_NOTHING = 18; // 0x12
     field public static final int TYPE_EMOJI_MENU = 6; // 0x6
@@ -22648,9 +22925,11 @@ package android.hardware.input {
     field public static final int TYPE_MEDIA_PLAY_PAUSE = 10; // 0xa
     field public static final int TYPE_MEDIA_PREVIOUS = 11; // 0xb
     field public static final int TYPE_PARTIAL_SCREENSHOT = 20; // 0x14
+    field @FlaggedApi("com.android.hardware.input.enable_poem_input_customization_api_v2") public static final int TYPE_PASTE = 27; // 0x1b
     field public static final int TYPE_PRINT_SCREEN = 12; // 0xc
     field public static final int TYPE_SCREEN_CAPTURE = 13; // 0xd
     field public static final int TYPE_SHOW_DESKTOP = 14; // 0xe
+    field @FlaggedApi("com.android.hardware.input.enable_poem_input_customization_api_v2") public static final int TYPE_SWITCH_INPUT_LANGUAGE = 29; // 0x1d
     field public static final int TYPE_VOICE_ASSIST = 25; // 0x19
     field public static final int TYPE_VOLUME_DOWN = 15; // 0xf
     field public static final int TYPE_VOLUME_MUTE = 16; // 0x10
@@ -23100,7 +23379,7 @@ package android.inputmethodservice {
     method public void setExtractView(android.view.View);
     method public void setExtractViewShown(boolean);
     method public void setInputView(android.view.View);
-    method @FlaggedApi("android.view.inputmethod.adaptive_handwriting_bounds") public final void setStylusHandwritingRegion(@NonNull android.graphics.Region);
+    method public final void setStylusHandwritingRegion(@NonNull android.graphics.Region);
     method public final void setStylusHandwritingSessionTimeout(@NonNull java.time.Duration);
     method public final boolean shouldOfferSwitchingToNextInputMethod();
     method public void showStatusIcon(@DrawableRes int);
@@ -36288,7 +36567,7 @@ package android.os {
   }
 
   public interface IBinder {
-    method @FlaggedApi("android.os.binder_frozen_state_change_callback") public default void addFrozenStateChangeCallback(@NonNull java.util.concurrent.Executor, @NonNull android.os.IBinder.FrozenStateChangeCallback) throws android.os.RemoteException;
+    method public default void addFrozenStateChangeCallback(@NonNull java.util.concurrent.Executor, @NonNull android.os.IBinder.FrozenStateChangeCallback) throws android.os.RemoteException;
     method public void dump(@NonNull java.io.FileDescriptor, @Nullable String[]) throws android.os.RemoteException;
     method public void dumpAsync(@NonNull java.io.FileDescriptor, @Nullable String[]) throws android.os.RemoteException;
     method @Nullable public String getInterfaceDescriptor() throws android.os.RemoteException;
@@ -36297,7 +36576,7 @@ package android.os {
     method public void linkToDeath(@NonNull android.os.IBinder.DeathRecipient, int) throws android.os.RemoteException;
     method public boolean pingBinder();
     method @Nullable public android.os.IInterface queryLocalInterface(@NonNull String);
-    method @FlaggedApi("android.os.binder_frozen_state_change_callback") public default boolean removeFrozenStateChangeCallback(@NonNull android.os.IBinder.FrozenStateChangeCallback);
+    method public default boolean removeFrozenStateChangeCallback(@NonNull android.os.IBinder.FrozenStateChangeCallback);
     method public boolean transact(int, @NonNull android.os.Parcel, @Nullable android.os.Parcel, int) throws android.os.RemoteException;
     method public boolean unlinkToDeath(@NonNull android.os.IBinder.DeathRecipient, int);
     field public static final int DUMP_TRANSACTION = 1598311760; // 0x5f444d50
@@ -36315,7 +36594,7 @@ package android.os {
     method public default void binderDied(@NonNull android.os.IBinder);
   }
 
-  @FlaggedApi("android.os.binder_frozen_state_change_callback") public static interface IBinder.FrozenStateChangeCallback {
+  public static interface IBinder.FrozenStateChangeCallback {
     method public void onFrozenStateChanged(@NonNull android.os.IBinder, int);
     field public static final int STATE_FROZEN = 0; // 0x0
     field public static final int STATE_UNFROZEN = 1; // 0x1
@@ -36921,13 +37200,13 @@ package android.os {
   public class RemoteCallbackList<E extends android.os.IInterface> {
     ctor public RemoteCallbackList();
     method public int beginBroadcast();
-    method @FlaggedApi("android.os.binder_frozen_state_change_callback") public void broadcast(@NonNull java.util.function.Consumer<E>);
+    method public void broadcast(@NonNull java.util.function.Consumer<E>);
     method public void finishBroadcast();
     method public Object getBroadcastCookie(int);
     method public E getBroadcastItem(int);
-    method @FlaggedApi("android.os.binder_frozen_state_change_callback") @Nullable public java.util.concurrent.Executor getExecutor();
-    method @FlaggedApi("android.os.binder_frozen_state_change_callback") public int getFrozenCalleePolicy();
-    method @FlaggedApi("android.os.binder_frozen_state_change_callback") public int getMaxQueueSize();
+    method @Nullable public java.util.concurrent.Executor getExecutor();
+    method public int getFrozenCalleePolicy();
+    method public int getMaxQueueSize();
     method public Object getRegisteredCallbackCookie(int);
     method public int getRegisteredCallbackCount();
     method public E getRegisteredCallbackItem(int);
@@ -36937,13 +37216,13 @@ package android.os {
     method public boolean register(E);
     method public boolean register(E, Object);
     method public boolean unregister(E);
-    field @FlaggedApi("android.os.binder_frozen_state_change_callback") public static final int FROZEN_CALLEE_POLICY_DROP = 3; // 0x3
-    field @FlaggedApi("android.os.binder_frozen_state_change_callback") public static final int FROZEN_CALLEE_POLICY_ENQUEUE_ALL = 1; // 0x1
-    field @FlaggedApi("android.os.binder_frozen_state_change_callback") public static final int FROZEN_CALLEE_POLICY_ENQUEUE_MOST_RECENT = 2; // 0x2
-    field @FlaggedApi("android.os.binder_frozen_state_change_callback") public static final int FROZEN_CALLEE_POLICY_UNSET = 0; // 0x0
+    field public static final int FROZEN_CALLEE_POLICY_DROP = 3; // 0x3
+    field public static final int FROZEN_CALLEE_POLICY_ENQUEUE_ALL = 1; // 0x1
+    field public static final int FROZEN_CALLEE_POLICY_ENQUEUE_MOST_RECENT = 2; // 0x2
+    field public static final int FROZEN_CALLEE_POLICY_UNSET = 0; // 0x0
   }
 
-  @FlaggedApi("android.os.binder_frozen_state_change_callback") public static final class RemoteCallbackList.Builder<E extends android.os.IInterface> {
+  public static final class RemoteCallbackList.Builder<E extends android.os.IInterface> {
     ctor public RemoteCallbackList.Builder(int);
     method @NonNull public android.os.RemoteCallbackList<E> build();
     method @NonNull public android.os.RemoteCallbackList.Builder setExecutor(@NonNull java.util.concurrent.Executor);
@@ -36951,7 +37230,7 @@ package android.os {
     method @NonNull public android.os.RemoteCallbackList.Builder setMaxQueueSize(int);
   }
 
-  @FlaggedApi("android.os.binder_frozen_state_change_callback") public static interface RemoteCallbackList.Builder.InterfaceDiedCallback<E extends android.os.IInterface> {
+  public static interface RemoteCallbackList.Builder.InterfaceDiedCallback<E extends android.os.IInterface> {
     method public void onInterfaceDied(@NonNull android.os.RemoteCallbackList<E>, E, @Nullable Object);
   }
 
@@ -37337,7 +37616,7 @@ package android.os {
     method public static android.os.VibrationEffect createWaveform(long[], int[], int);
     method public int describeContents();
     method @FlaggedApi("android.os.vibrator.composition_api") @NonNull public abstract java.util.List<android.os.VibrationEffect.Event> getEvents();
-    method @FlaggedApi("android.os.vibrator.vibration_xml_apis_v2") @NonNull public static android.os.VibrationEffect parseFromXml(@NonNull java.io.InputStream) throws java.io.IOException;
+    method @FlaggedApi("android.os.vibrator.vibration_xml_apis_v2") @NonNull @WorkerThread public static android.os.VibrationEffect parseFromXml(@NonNull java.io.InputStream) throws java.io.IOException;
     method @NonNull public static android.os.VibrationEffect.Composition startComposition();
     field @NonNull public static final android.os.Parcelable.Creator<android.os.VibrationEffect> CREATOR;
     field public static final int DEFAULT_AMPLITUDE = -1; // 0xffffffff
@@ -37406,6 +37685,11 @@ package android.os {
     field public static final int PRESET_CLICK = 1; // 0x1
     field public static final int PRESET_LOW_TICK = 8; // 0x8
     field public static final int PRESET_TICK = 7; // 0x7
+  }
+
+  @FlaggedApi("android.os.vibrator.vibration_xml_apis_v2") public static final class VibrationEffect.VibrationParseException extends java.io.IOException {
+    ctor public VibrationEffect.VibrationParseException(@NonNull String);
+    ctor public VibrationEffect.VibrationParseException(@NonNull String, @Nullable Throwable);
   }
 
   @FlaggedApi("android.os.vibrator.normalized_pwle_effects") public static final class VibrationEffect.WaveformEnvelopeBuilder {
@@ -38828,10 +39112,13 @@ package android.provider {
   public static class BlockedNumberContract.BlockedNumbers {
     field public static final String COLUMN_E164_NUMBER = "e164_number";
     field public static final String COLUMN_ID = "_id";
+    field @FlaggedApi("android.provider.prefix_phone_number_blocking") public static final String COLUMN_MATCH_TYPE = "match_type";
     field public static final String COLUMN_ORIGINAL_NUMBER = "original_number";
     field public static final String CONTENT_ITEM_TYPE = "vnd.android.cursor.item/blocked_number";
     field public static final String CONTENT_TYPE = "vnd.android.cursor.dir/blocked_number";
     field public static final android.net.Uri CONTENT_URI;
+    field @FlaggedApi("android.provider.prefix_phone_number_blocking") public static final int MATCH_TYPE_EXACT = 0; // 0x0
+    field @FlaggedApi("android.provider.prefix_phone_number_blocking") public static final int MATCH_TYPE_PREFIX = 1; // 0x1
   }
 
   public class Browser {
@@ -40807,6 +41094,7 @@ package android.provider {
     field @NonNull public static final String CONTENT_TYPE = "vnd.android.cursor.dir/people_persons";
     field @NonNull public static final android.net.Uri CONTENT_URI;
     field public static final String DISPLAY_NAME = "display_name";
+    field public static final String IS_KNOWN = "is_known";
     field public static final String LOOKUP_KEY = "lookup_key";
     field public static final String PHOTO_URI = "photo_uri";
   }
@@ -40897,6 +41185,7 @@ package android.provider {
     field @FlaggedApi("android.media.audio.manage_assistant_audio_permission_special") public static final String ACTION_MANAGE_ASSISTANT_AUDIO = "android.settings.MANAGE_ASSISTANT_AUDIO";
     field public static final String ACTION_MANAGE_DEFAULT_APPS_SETTINGS = "android.settings.MANAGE_DEFAULT_APPS_SETTINGS";
     field public static final String ACTION_MANAGE_OVERLAY_PERMISSION = "android.settings.action.MANAGE_OVERLAY_PERMISSION";
+    field @FlaggedApi("com.android.hardware.input.enable_poem_input_customization_api_v2") public static final String ACTION_MANAGE_PERIPHERAL_CUSTOMIZATION = "android.settings.MANAGE_PERIPHERAL_CUSTOMIZATION";
     field public static final String ACTION_MANAGE_SUPERVISOR_RESTRICTED_SETTING = "android.settings.MANAGE_SUPERVISOR_RESTRICTED_SETTING";
     field public static final String ACTION_MANAGE_UNKNOWN_APP_SOURCES = "android.settings.MANAGE_UNKNOWN_APP_SOURCES";
     field public static final String ACTION_MANAGE_WRITE_SETTINGS = "android.settings.action.MANAGE_WRITE_SETTINGS";
@@ -42981,6 +43270,15 @@ package android.security {
     method @Deprecated @RequiresPermission(anyOf={android.Manifest.permission.INSTALL_PACKAGES, android.Manifest.permission.REQUEST_INSTALL_PACKAGES}) public boolean isAppSourceCertificateTrusted(@NonNull java.security.cert.X509Certificate) throws java.security.cert.CertificateEncodingException;
   }
 
+  @FlaggedApi("android.security.enable_device_certificates") public final class GrantedKeyInfo implements android.os.Parcelable {
+    ctor @FlaggedApi("android.security.enable_device_certificates") public GrantedKeyInfo(@NonNull String, @Nullable java.security.cert.X509Certificate);
+    method public int describeContents();
+    method @FlaggedApi("android.security.enable_device_certificates") @NonNull public String getAlias();
+    method @FlaggedApi("android.security.enable_device_certificates") @Nullable public java.security.cert.X509Certificate getCertificate();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @FlaggedApi("android.security.enable_device_certificates") @NonNull public static final android.os.Parcelable.Creator<android.security.GrantedKeyInfo> CREATOR;
+  }
+
   public final class KeyChain {
     ctor public KeyChain();
     method public static void choosePrivateKeyAlias(@NonNull android.app.Activity, @NonNull android.security.KeyChainAliasCallback, @Nullable String[], @Nullable java.security.Principal[], @Nullable android.net.Uri, @Nullable String);
@@ -43019,15 +43317,6 @@ package android.security {
     ctor public KeyChainException(String);
     ctor public KeyChainException(String, Throwable);
     ctor public KeyChainException(Throwable);
-  }
-
-  @FlaggedApi("android.security.enable_device_certificates") public final class GrantedKeyInfo implements android.os.Parcelable {
-    ctor @FlaggedApi("android.security.enable_device_certificates") public GrantedKeyInfo(@NonNull String, @Nullable java.security.cert.X509Certificate);
-    method public int describeContents();
-    method @FlaggedApi("android.security.enable_device_certificates") @NonNull public String getAlias();
-    method @FlaggedApi("android.security.enable_device_certificates") @Nullable public java.security.cert.X509Certificate getCertificate();
-    method public void writeToParcel(@NonNull android.os.Parcel, int);
-    field @FlaggedApi("android.security.enable_device_certificates") @NonNull public static final android.os.Parcelable.Creator<android.security.GrantedKeyInfo> CREATOR;
   }
 
   @FlaggedApi("android.security.enable_device_certificates") public final class KeyChainManager {
@@ -43755,7 +44044,7 @@ package android.service.autofill {
     method @NonNull public android.view.autofill.AutofillId getFocusedId();
     method public int getRequestId();
     method @NonNull public android.app.assist.AssistStructure getStructure();
-    method public void writeToParcel(android.os.Parcel, int);
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.service.autofill.FillContext> CREATOR;
   }
 
@@ -44994,6 +45283,7 @@ package android.service.notification {
     ctor public NotificationListenerService.Ranking();
     method public boolean canBubble();
     method public boolean canShowBadge();
+    method @FlaggedApi("android.app.status_bar_agent_icon") public int getAgentInteractionFlags();
     method public android.app.NotificationChannel getChannel();
     method @Nullable public android.content.pm.ShortcutInfo getConversationShortcutInfo();
     method public int getImportance();
@@ -45148,18 +45438,6 @@ package android.service.persistentdata {
 
 package android.service.personalcontext.hint {
 
-  @FlaggedApi("android.service.personalcontext.public_apis") public final class BundleHint extends android.service.personalcontext.hint.ContextHint {
-    method @NonNull public android.os.Bundle getDataBundle();
-    method @NonNull public String getHintTypeName();
-  }
-
-  @FlaggedApi("android.service.personalcontext.public_apis") public static final class BundleHint.Builder {
-    ctor public BundleHint.Builder();
-    method @NonNull public android.service.personalcontext.hint.BundleHint build();
-    method @NonNull public android.service.personalcontext.hint.BundleHint.Builder setDataBundle(@NonNull android.os.Bundle);
-    method @NonNull public android.service.personalcontext.hint.BundleHint.Builder setHintTypeName(@Nullable String);
-  }
-
   @FlaggedApi("android.service.personalcontext.public_apis") public abstract class ContextHint {
     method @NonNull public java.util.Set<android.service.personalcontext.hint.ContextHint> getAttributionHints();
     method @NonNull public final java.time.Instant getCreationTime();
@@ -45170,16 +45448,6 @@ package android.service.personalcontext.hint {
 }
 
 package android.service.personalcontext.insight {
-
-  @FlaggedApi("android.service.personalcontext.public_apis") public final class BundleInsight extends android.service.personalcontext.insight.ContextInsight {
-    method @NonNull public android.os.Bundle getDataBundle();
-  }
-
-  @FlaggedApi("android.service.personalcontext.public_apis") public static final class BundleInsight.Builder {
-    ctor public BundleInsight.Builder();
-    method @NonNull public android.service.personalcontext.insight.BundleInsight build();
-    method @NonNull public android.service.personalcontext.insight.BundleInsight.Builder setDataBundle(@NonNull android.os.Bundle);
-  }
 
   @FlaggedApi("android.service.personalcontext.public_apis") public abstract class ContextInsight {
     method @FlaggedApi("android.service.personalcontext.public_apis") @NonNull public final java.util.UUID getInsightId();
@@ -45658,7 +45926,7 @@ package android.service.voice {
     field public static final int SHOW_SOURCE_NOTIFICATION = 64; // 0x40
     field public static final int SHOW_SOURCE_PUSH_TO_TALK = 32; // 0x20
     field public static final int SHOW_WITH_ASSIST = 1; // 0x1
-    field @FlaggedApi("android.service.voice.flags.enable_assist_resource_attributes") public static final int SHOW_WITH_ASSIST_STRUCTURE_SCREEN_CONTENT = 256; // 0x100
+    field public static final int SHOW_WITH_ASSIST_STRUCTURE_SCREEN_CONTENT = 256; // 0x100
     field public static final int SHOW_WITH_SCREENSHOT = 2; // 0x2
   }
 
@@ -45788,6 +46056,7 @@ package android.service.wallpaper {
     method @MainThread public void onVisibilityChanged(boolean);
     method @MainThread public void onWallpaperFlagsChanged(int);
     method @MainThread public void onZoomChanged(@FloatRange(from=0.0f, to=1.0f) float);
+    method @FlaggedApi("android.view.flags.wallpaper_observed_insets") public void setObservedInsetsTypes(int);
     method public void setOffsetNotificationsEnabled(boolean);
     method public void setTouchEventsEnabled(boolean);
   }
@@ -46672,7 +46941,7 @@ package android.telephony {
     field public static final String KEY_IS_IMS_CONFERENCE_SIZE_ENFORCED_BOOL = "is_ims_conference_size_enforced_bool";
     field public static final String KEY_IS_OPPORTUNISTIC_SUBSCRIPTION_BOOL = "is_opportunistic_subscription_bool";
     field @FlaggedApi("com.android.internal.telephony.flags.enable_is_private_network_api") public static final String KEY_IS_PRIVATE_NETWORK_BOOL = "is_private_network_bool";
-    field @FlaggedApi("com.android.internal.telephony.flags.log_calls_answered_elsewhere") public static final String KEY_LOG_CALLS_ANSWERED_ELSEWHERE_BOOL = "log_calls_answered_elsewhere_bool";
+    field public static final String KEY_LOG_CALLS_ANSWERED_ELSEWHERE_BOOL = "log_calls_answered_elsewhere_bool";
     field @FlaggedApi("com.android.internal.telephony.flags.support_low_battery_alert") public static final String KEY_LOW_BATTERY_ALERT_INTERVAL_INT = "low_battery_alert_interval_int";
     field @FlaggedApi("com.android.internal.telephony.flags.support_low_battery_alert") public static final String KEY_LOW_BATTERY_ALERT_THRESHOLD_INT = "low_battery_alert_threshold_int";
     field public static final String KEY_LTE_ENABLED_BOOL = "lte_enabled_bool";
@@ -53728,6 +53997,7 @@ package android.view {
   }
 
   public static class Choreographer.FrameData {
+    method @FlaggedApi("android.view.flags.no_more_resync") public long getAnimationTimeNanos();
     method public long getFrameTimeNanos();
     method @NonNull public android.view.Choreographer.FrameTimeline[] getFrameTimelines();
     method @NonNull public android.view.Choreographer.FrameTimeline getPreferredFrameTimeline();
@@ -54617,6 +54887,7 @@ package android.view {
     field public static final int KEYCODE_STEM_1 = 265; // 0x109
     field public static final int KEYCODE_STEM_2 = 266; // 0x10a
     field public static final int KEYCODE_STEM_3 = 267; // 0x10b
+    field @FlaggedApi("com.android.hardware.input.enable_new_26q4_keycodes") public static final int KEYCODE_STEM_CROWN = 342; // 0x156
     field public static final int KEYCODE_STEM_PRIMARY = 264; // 0x108
     field public static final int KEYCODE_STYLUS_BUTTON_PRIMARY = 308; // 0x134
     field public static final int KEYCODE_STYLUS_BUTTON_SECONDARY = 309; // 0x135
@@ -54764,9 +55035,11 @@ package android.view {
     method public float getCurrentPosition();
     method public long getCurrentTimeMillis();
     method public float getCurrentVelocity();
+    method public float getDragMultiplier();
     method public boolean isAccumulatingVelocity();
     method public boolean isStable();
     method public void reset();
+    method public void setDragMultiplier(float);
     method public void setInitialState(float, float, long);
   }
 
@@ -55083,6 +55356,7 @@ package android.view {
     field public static final int AXIS_TOOL_MINOR = 7; // 0x7
     field public static final int AXIS_TOUCH_MAJOR = 4; // 0x4
     field public static final int AXIS_TOUCH_MINOR = 5; // 0x5
+    field @FlaggedApi("com.android.input.flags.enable_axis_twist") public static final int AXIS_TWIST = 54; // 0x36
     field public static final int AXIS_VSCROLL = 9; // 0x9
     field public static final int AXIS_WHEEL = 21; // 0x15
     field public static final int AXIS_X = 0; // 0x0
@@ -55725,7 +55999,7 @@ package android.view {
 
   @FlaggedApi("android.os.vibrator.vibration_xml_apis_v2") public final class VibrationEffectInflater {
     method @FlaggedApi("android.os.vibrator.vibration_xml_apis_v2") @NonNull public static android.view.VibrationEffectInflater from(@NonNull android.content.Context);
-    method @FlaggedApi("android.os.vibrator.vibration_xml_apis_v2") @NonNull public android.os.VibrationEffect inflate(@XmlRes int) throws java.io.IOException;
+    method @FlaggedApi("android.os.vibrator.vibration_xml_apis_v2") @NonNull public android.os.VibrationEffect inflate(@XmlRes int);
   }
 
   @UiThread public class View implements android.view.accessibility.AccessibilityEventSource android.graphics.drawable.Drawable.Callback android.view.KeyEvent.Callback {
@@ -56055,6 +56329,7 @@ package android.view {
     method public boolean isAttachedToWindow();
     method public boolean isAutoHandwritingEnabled();
     method public boolean isClickable();
+    method @FlaggedApi("android.view.contentcapture.flags.ccapi_next_enabled") public boolean isContentCaptureSelfReportingEnabled();
     method @FlaggedApi("android.view.flags.sensitive_content_app_protection_api") public final boolean isContentSensitive();
     method public boolean isContextClickable();
     method @Deprecated @FlaggedApi("android.view.flags.deprecate_is_credential_api") public boolean isCredential();
@@ -56154,6 +56429,7 @@ package android.view {
     method @CallSuper public void onPopulateAccessibilityEvent(android.view.accessibility.AccessibilityEvent);
     method public void onProvideAutofillStructure(android.view.ViewStructure, int);
     method public void onProvideAutofillVirtualStructure(android.view.ViewStructure, int);
+    method @FlaggedApi("android.view.contentcapture.flags.ccapi_next_enabled") public void onProvideContentCaptureNodeProperties(@NonNull android.view.contentcapture.ContentCaptureNodeProperties);
     method public void onProvideContentCaptureStructure(@NonNull android.view.ViewStructure, int);
     method public void onProvideStructure(android.view.ViewStructure);
     method public void onProvideVirtualStructure(android.view.ViewStructure);
@@ -56914,6 +57190,7 @@ package android.view {
     method protected android.view.ViewGroup.LayoutParams generateDefaultLayoutParams();
     method public android.view.ViewGroup.LayoutParams generateLayoutParams(android.util.AttributeSet);
     method protected android.view.ViewGroup.LayoutParams generateLayoutParams(android.view.ViewGroup.LayoutParams);
+    method @FlaggedApi("android.view.accessibility.a11y_child_sort_strategy_api") public int getAccessibilityChildSortStrategy();
     method public android.view.View getChildAt(int);
     method public int getChildCount();
     method public final int getChildDrawingOrder(int);
@@ -57010,6 +57287,8 @@ package android.view {
     method public void startViewTransition(android.view.View);
     method public void suppressLayout(boolean);
     method public void updateViewLayout(android.view.View, android.view.ViewGroup.LayoutParams);
+    field @FlaggedApi("android.view.accessibility.a11y_child_sort_strategy_api") public static final int ACCESSIBILITY_CHILD_SORT_NONE = 0; // 0x0
+    field @FlaggedApi("android.view.accessibility.a11y_child_sort_strategy_api") public static final int ACCESSIBILITY_CHILD_SORT_SPATIAL = 1; // 0x1
     field protected static final int CLIP_TO_PADDING_MASK = 34; // 0x22
     field public static final int FOCUS_AFTER_DESCENDANTS = 262144; // 0x40000
     field public static final int FOCUS_BEFORE_DESCENDANTS = 131072; // 0x20000
@@ -58948,7 +59227,8 @@ package android.view.animation {
 
   public class AnimationUtils {
     ctor public AnimationUtils();
-    method public static long currentAnimationTimeMillis();
+    method @Deprecated @FlaggedApi("android.view.flags.no_more_resync") public static long currentAnimationTimeMillis();
+    method @FlaggedApi("android.view.flags.no_more_resync") public static long getAnimationTimeNanos();
     method public static android.view.animation.Animation loadAnimation(android.content.Context, @AnimRes int) throws android.content.res.Resources.NotFoundException;
     method public static android.view.animation.Interpolator loadInterpolator(android.content.Context, @AnimRes @InterpolatorRes int) throws android.content.res.Resources.NotFoundException;
     method public static android.view.animation.LayoutAnimationController loadLayoutAnimation(android.content.Context, @AnimRes int) throws android.content.res.Resources.NotFoundException;
@@ -59887,6 +60167,8 @@ package android.view.inputmethod {
     method @Nullable public android.view.inputmethod.InputMethodSubtype getCurrentInputMethodSubtype();
     method @NonNull public java.util.List<android.view.inputmethod.InputMethodInfo> getEnabledInputMethodList();
     method @NonNull public java.util.List<android.view.inputmethod.InputMethodSubtype> getEnabledInputMethodSubtypeList(@Nullable android.view.inputmethod.InputMethodInfo, boolean);
+    method @FlaggedApi("android.view.inputmethod.configurable_ime_animation_duration") @Nullable public java.time.Duration getImeHideAnimationDurationOverride(@NonNull android.view.View);
+    method @FlaggedApi("android.view.inputmethod.configurable_ime_animation_duration") @Nullable public java.time.Duration getImeShowAnimationDurationOverride(@NonNull android.view.View);
     method @NonNull public java.util.List<android.view.inputmethod.InputMethodInfo> getInputMethodList();
     method @Nullable public android.view.inputmethod.InputMethodSubtype getLastInputMethodSubtype();
     method public java.util.Map<android.view.inputmethod.InputMethodInfo, java.util.List<android.view.inputmethod.InputMethodSubtype>> getShortcutInputMethodsAndSubtypes();
@@ -59910,6 +60192,8 @@ package android.view.inputmethod {
     method @Deprecated public void setAdditionalInputMethodSubtypes(@NonNull String, @NonNull android.view.inputmethod.InputMethodSubtype[]);
     method @Deprecated @RequiresPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) public boolean setCurrentInputMethodSubtype(android.view.inputmethod.InputMethodSubtype);
     method public void setExplicitlyEnabledInputMethodSubtypes(@NonNull String, @NonNull int[]);
+    method @FlaggedApi("android.view.inputmethod.configurable_ime_animation_duration") public void setImeHideAnimationDurationOverride(@NonNull android.view.View, @Nullable java.time.Duration);
+    method @FlaggedApi("android.view.inputmethod.configurable_ime_animation_duration") public void setImeShowAnimationDurationOverride(@NonNull android.view.View, @Nullable java.time.Duration);
     method @Deprecated public void setInputMethod(android.os.IBinder, String);
     method @Deprecated public void setInputMethodAndSubtype(@NonNull android.os.IBinder, String, android.view.inputmethod.InputMethodSubtype);
     method @Deprecated public boolean shouldOfferSwitchingToNextInputMethod(android.os.IBinder);
@@ -63720,6 +64004,7 @@ package android.widget {
     method public android.view.View apply(android.content.Context, android.view.ViewGroup);
     method @Deprecated public android.widget.RemoteViews clone();
     method public int describeContents();
+    method @FlaggedApi("android.appwidget.flags.xr_widgets_support") @Nullable public android.widget.RemoteViews.DrawInstructions getDrawInstructions();
     method public int getLayoutId();
     method public String getPackage();
     method @IdRes public int getViewId();
@@ -63826,6 +64111,7 @@ package android.widget {
   }
 
   @FlaggedApi("android.appwidget.flags.draw_data_parcel") public static final class RemoteViews.DrawInstructions {
+    method @FlaggedApi("android.appwidget.flags.xr_widgets_support") @NonNull public java.util.List<byte[]> getBytes();
     method @FlaggedApi("android.appwidget.flags.draw_data_parcel") public static long getSupportedVersion();
   }
 

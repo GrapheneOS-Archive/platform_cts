@@ -83,6 +83,31 @@ public class Processor extends AbstractProcessor {
     public static final ImmutableList<String> BLOCKLISTED_TEST_CLASSES =
             load("/apis/blocklisted-test-classes.txt");
 
+    /** Returns true if the given class or any of its enclosing classes is blocklisted. */
+    public static boolean isBlocklistedClass(ClassSignature classSignature) {
+        String name = classSignature.getName();
+        if (BLOCKLISTED_TEST_CLASSES.contains(name)) {
+            return true;
+        }
+
+        String packageName = classSignature.getPackageName();
+        if (!name.startsWith(packageName + ".")) {
+            return false;
+        }
+
+        String classNameWithinPackage = name.substring(packageName.length() + 1);
+        String[] parts = classNameWithinPackage.split("\\.");
+
+        StringBuilder current = new StringBuilder(packageName);
+        for (int i = 0; i < parts.length - 1; i++) {
+            current.append(".").append(parts[i]);
+            if (BLOCKLISTED_TEST_CLASSES.contains(current.toString())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static final ImmutableList<String> ALLOWLISTED_TEST_FIELDS =
             load("/apis/allowlisted-test-fields.txt");
 

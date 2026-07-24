@@ -24,12 +24,5 @@
                 <controlPoint amplitude="0.2" frequencyHz="100.0" durationMillis="200" />
             </advancedEnvelope>
         </event>
-        <event startTimeMillis="750">
-            <beatingEnvelope sharpness="0.7" beatsPerSecond="10.0">
-                <controlPoint amplitudeScale="1.0" durationMillis="100" />
-                <controlPoint amplitudeScale="0.5" durationMillis="150" />
-                <controlPoint amplitudeScale="0.0" durationMillis="200" />
-            </beatingEnvelope>
-        </event>
     </hapticEffect>
 </hapticPattern>

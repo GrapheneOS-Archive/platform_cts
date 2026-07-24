@@ -49,6 +49,14 @@
                  android:permission="android.permission.BIND_ON_DEVICE_SANDBOXED_INFERENCE_SERVICE"
                  android:isolatedProcess="true"
                  android:exported="true" />
+
+        <service android:name=".EgressTriggerService$Understander"
+                 android:permission="android.permission.BIND_CONTEXT_COMPONENT_SERVICE"
+                 android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.personalcontext.understander.ContextUnderstanderService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

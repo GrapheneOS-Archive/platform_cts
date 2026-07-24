@@ -18,6 +18,7 @@ package android.ondeviceintelligence.cts.coveragetests;
 
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q2;
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q4;
+import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_INTENT_CLASSIFICATION;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -27,13 +28,14 @@ import android.app.ondeviceintelligence.InferenceInfo;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
 import android.app.ondeviceintelligence.Part;
 import android.app.ondeviceintelligence.TokenInfo;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionRequest;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionResponse;
 import android.app.ondeviceintelligence.embedding.EmbeddingRequest;
 import android.app.ondeviceintelligence.embedding.EmbeddingResponse;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionCallback;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionRequest;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionResponse;
 import android.ondeviceintelligence.cts.CtsDefaultInferenceService;
-import android.os.CancellationSignal;
 import android.os.OutcomeReceiver;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -83,7 +85,8 @@ public class OnDeviceSandboxedInferenceServiceCoverageTest {
     public void testOnGenerateEmbeddings_Default() throws InterruptedException {
         OnDeviceSandboxedInferenceService service = new CtsDefaultInferenceService();
         Feature feature = new Feature.Builder(1).build();
-        EmbeddingRequest request = new EmbeddingRequest(List.of(new Content(List.of(Part.createText("test")))));
+        EmbeddingRequest request =
+                new EmbeddingRequest(List.of(new Content(List.of(Part.createText("test")))));
         CountDownLatch latch = new CountDownLatch(1);
 
         service.onGenerateEmbeddings(123, feature, request, null, new OutcomeReceiver<>() {
@@ -143,6 +146,39 @@ public class OnDeviceSandboxedInferenceServiceCoverageTest {
                 latch.countDown();
             }
         });
+        assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testOnScanContent_ContentProtectionRequest_Default() throws InterruptedException {
+        OnDeviceSandboxedInferenceService service = new CtsDefaultInferenceService();
+        Feature feature = new Feature.Builder(1).build();
+        ContentProtectionRequest request =
+                new ContentProtectionRequest.Builder(new Content(List.of(Part.createText("test"))))
+                        .build();
+        CountDownLatch latch = new CountDownLatch(1);
+
+        service.onScanContent(
+                123,
+                feature,
+                request,
+                null,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(ContentProtectionResponse result) {
+                        org.junit.Assert.fail("Expected onScanContent to return error");
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException e) {
+                        assertThat(e.getErrorCode())
+                                .isEqualTo(
+                                        OnDeviceIntelligenceException
+                                                .PROCESSING_ERROR_SERVICE_UNAVAILABLE);
+                        latch.countDown();
+                    }
+                });
         assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
     }
 }

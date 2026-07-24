@@ -30,6 +30,7 @@ import android.graphics.Color
 import android.graphics.Point
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
 import android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig
 import android.hardware.input.VirtualKeyEvent
 import android.hardware.input.VirtualKeyboardConfig
@@ -58,6 +59,7 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.view.cts.surfacevalidator.BitmapPixelChecker
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.calculateScaledMirroredActivitySize
+import android.virtualdevice.cts.common.MirroringHierarchyValidator.calculateTaskMirroredActivitySize
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.getContainerSizeFromActivity
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.supportsRotation
 import android.virtualdevice.cts.common.MirroringHierarchyValidator.validateMirroredHierarchy
@@ -657,27 +659,29 @@ class VirtualDeviceMirroringTest {
     @Test
     fun fullDisplayMirror_recordsEntireScreen() {
         val testActivityIntent = Intent(context, Activity::class.java)
-        val virtualDisplay =
-            rule.createManagedVirtualDisplayWithFlags(
-                virtualDevice,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            )!!
+        ActivityScenario.launch<Activity>(testActivityIntent).use { scenario ->
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
 
-        ActivityScenario.launch<Activity>(testActivityIntent).use { activityScenario ->
-            activityScenario.onActivity { activity ->
+            val virtualDisplay =
+                rule.createManagedVirtualDisplayWithFlags(
+                    virtualDevice,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                )!!
+
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
+
+            scenario.onActivity { activity ->
                 val activityRect = Rect()
                 activity.window.decorView.getGlobalVisibleRect(activityRect)
-
-                val bounds = activity.windowManager.maximumWindowMetrics.bounds
-                val displaySize = Point(bounds.width(), bounds.height())
-
+                val containerBounds = getContainerSizeFromActivity(activity)
                 val mirroredSize =
                     calculateScaledMirroredActivitySize(
-                        displaySize,
+                        containerBounds,
                         virtualDisplay,
                         Point(activityRect.width(), activityRect.height()),
                     )
-
                 validateMirroredHierarchy(activity, virtualDisplay.display.displayId, mirroredSize)
             }
         }
@@ -751,37 +755,37 @@ class VirtualDeviceMirroringTest {
         val options = ActivityOptions.makeBasic()
         options.setLaunchCookie(launchCookie)
 
-        ActivityScenario.launch<Activity>(
+        val activityScenario: ActivityScenario<Activity> =
+            ActivityScenario.launch(
                 Intent(getApplicationContext(), Activity::class.java),
                 options.toBundle(),
             )
-            .use { activityScenario ->
-                activityScenario.onActivity { activity ->
-                    val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
-                    assertThat(virtualDisplay).isNotNull()
+        activityScenario.use { scenario ->
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
 
-                    val activityRect = Rect()
-                    activity.window.decorView.getGlobalVisibleRect(activityRect)
+            var virtualDisplay: VirtualDisplay? = null
+            scenario.onActivity { activity ->
+                virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)
+            }
+            assertThat(virtualDisplay).isNotNull()
 
-                    val containerBounds = getContainerSizeFromActivity(activity)
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
 
-                    try {
-                        val mirroredSize =
-                            calculateScaledMirroredActivitySize(
-                                containerBounds,
-                                virtualDisplay,
-                                Point(activityRect.width(), activityRect.height()),
-                            )
-                        validateMirroredHierarchy(
-                            activity,
-                            virtualDisplay.display.displayId,
-                            mirroredSize,
-                        )
-                    } catch (e: Exception) {
-                        throw RuntimeException(e)
-                    }
+            scenario.onActivity { activity ->
+                try {
+                    val mirroredSize = calculateTaskMirroredActivitySize(activity, virtualDisplay!!)
+                    validateMirroredHierarchy(
+                        activity,
+                        virtualDisplay!!.display.displayId,
+                        mirroredSize,
+                    )
+                } catch (e: Exception) {
+                    throw RuntimeException(e)
                 }
             }
+        }
     }
 
     /**
@@ -815,14 +819,7 @@ class VirtualDeviceMirroringTest {
             .use { scenarioB ->
                 // Capture the Activity B instance and its layout bounds on the main thread
                 lateinit var activityB: TestRotationActivity
-                val activityRect = Rect()
-                val containerBounds = Point()
-                scenarioB.onActivity { activity ->
-                    activityB = activity
-                    activity.window.decorView.getGlobalVisibleRect(activityRect)
-                    val containerSize = getContainerSizeFromActivity(activity)
-                    containerBounds.set(containerSize.x, containerSize.y)
-                }
+                scenarioB.onActivity { activity -> activityB = activity }
 
                 // Launch Activity A (matched cookie) using raw context.startActivity.
                 // We force it into a separate task stack using FLAG_ACTIVITY_MULTIPLE_TASK
@@ -836,12 +833,7 @@ class VirtualDeviceMirroringTest {
                 val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
                 assertThat(virtualDisplay).isNotNull()
 
-                val mirroredSize =
-                    calculateScaledMirroredActivitySize(
-                        containerBounds,
-                        virtualDisplay,
-                        Point(activityRect.width(), activityRect.height()),
-                    )
+                val mirroredSize = calculateTaskMirroredActivitySize(activityB, virtualDisplay)
 
                 // Assert that validating the mirrored hierarchy for Activity B throws an
                 // AssertionError, proving that the activity with the mismatched cookie was NOT
@@ -1258,7 +1250,7 @@ class VirtualDeviceMirroringTest {
             ]
     )
     @Test
-    fun transferMirroredTasksToVirtualDisplay_movesActivityFromPrimaryToVirtualDisplay() {
+    fun transferMirroredTasksToVirtualDisplay_primaryToVirtual_movesActivity() {
         val launchCookie = LaunchCookie()
         launchActivityWithCookie<Activity>(launchCookie) { _, activityComponent, testActivity ->
             val mirroringConfig =
@@ -1561,13 +1553,49 @@ class VirtualDeviceMirroringTest {
         }
     }
 
+    /**
+     * Asserts that the specified activity is present on the given display.
+     *
+     * <p>Primary (`DEFAULT_DISPLAY`) vs. secondary displays require distinct verification logic:
+     * - On `DEFAULT_DISPLAY`, reparented activities gain top system focus, so we poll for and
+     *   assert top activity/app focus (`assertFocusedActivityOnDisplay`).
+     * - On secondary virtual displays, activities reside on the display stack hierarchy but do not
+     *   necessarily hold top system input focus, so we poll for display stack membership
+     *   (`hasActivityInDisplay`).
+     *
+     * <p>Because WindowManagerService (WMS) display reparenting transitions are asynchronous, we
+     * use polling loops (`waitForWithAmState`) before final assertions to eliminate timing
+     * flakiness.
+     */
     private fun assertActivityOnDisplay(activityComponent: ComponentName, displayId: Int) {
-        wmState.computeState()
-        wmState.assertFocusedActivityOnDisplay(
-            "Activity should be on display $displayId",
-            activityComponent,
-            displayId,
-        )
+        if (displayId == Display.DEFAULT_DISPLAY) {
+            // Activities reparented to DEFAULT_DISPLAY gain top system focus. Poll until both
+            // focused activity and application on DEFAULT_DISPLAY update to the target component.
+            wmState.waitForWithAmState(
+                {
+                    wmState.getFocusedActivityOnDisplay(displayId) ==
+                        activityComponent.flattenToShortString() &&
+                        wmState.getFocusedAppOnDisplay(displayId) ==
+                            activityComponent.flattenToShortString()
+                },
+                "Waiting for activity $activityComponent to reparent to display $displayId",
+            )
+            wmState.computeState()
+            wmState.assertFocusedActivityOnDisplay(
+                "Activity should be on display $displayId",
+                activityComponent,
+                displayId,
+            )
+        } else {
+            // Activities on secondary virtual displays reside on the display hierarchy but do not
+            // necessarily steal top system focus. Poll for stack membership instead.
+            wmState.waitForWithAmState(
+                { wmState.hasActivityInDisplay(displayId, activityComponent) },
+                "Waiting for activity $activityComponent to be on display $displayId",
+            )
+            wmState.computeState()
+            assertThat(wmState.hasActivityInDisplay(displayId, activityComponent)).isTrue()
+        }
     }
 
     private fun rotateDeviceAndWaitForActivity(

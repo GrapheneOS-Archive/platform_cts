@@ -665,7 +665,7 @@ public abstract class TestListAdapter extends BaseAdapter {
      * @return A {@link TestResultHistoryCollection} object containing the test result histories of
      *     the test item.
      */
-    TestResultHistoryCollection getHistoryCollection(String testName) {
+    public TestResultHistoryCollection getHistoryCollection(String testName) {
         return mHistories.getOrDefault(testName, null);
     }
 

@@ -16,7 +16,9 @@
 
 package android.contentsafety.cts
 
+import android.Manifest.permission.BYPASS_ROLE_QUALIFICATION
 import android.Manifest.permission.GET_ROLE_HOLDERS
+import android.Manifest.permission.INTERACT_ACROSS_USERS
 import android.Manifest.permission.INTERACT_ACROSS_USERS_FULL
 import android.Manifest.permission.MANAGE_ROLE_HOLDERS
 import android.Manifest.permission.OBSERVE_ROLE_HOLDERS
@@ -30,15 +32,12 @@ import android.app.role.RoleManager.ROLE_CONTENT_SAFETY
 import android.content.Context
 import android.service.contentsafety.ContentSafetyAppService
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.dpmRoleHolder
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.testapp.TestAppInstance
 import com.android.bedstead.testapp.TestAppProvider
-import com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity
-import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.android.queryable.queries.IntentFilterQuery.intentFilter
 import com.android.queryable.queries.ServiceQuery.service
 import com.google.common.truth.Truth.assertThat
@@ -63,6 +62,21 @@ open class BaseContentSafetyTest {
     }
     val roleManager by lazy { context.getSystemService(RoleManager::class.java)!! }
 
+    /** Helper to manage permissions safely using Bedstead's permission stack. */
+    private fun <R> withPermissions(vararg permissions: String, block: () -> R): R {
+        val allPermissions =
+            arrayOf(
+                *permissions,
+                MANAGE_ROLE_HOLDERS,
+                OBSERVE_ROLE_HOLDERS,
+                GET_ROLE_HOLDERS,
+                BYPASS_ROLE_QUALIFICATION,
+                INTERACT_ACROSS_USERS,
+                INTERACT_ACROSS_USERS_FULL,
+            )
+        return TestApis.permissions().withPermission(*allPermissions).use { block() }
+    }
+
     /**
      * Modifies the device policy content safety apps and waits for `RoleManager` to asynchronously
      * add or remove the corresponding role holders.
@@ -71,92 +85,48 @@ open class BaseContentSafetyTest {
      * @param isAddition true if adding role holders, false if removing them
      */
     private fun modifyPolicyAndWaitForRole(apps: List<String>, isAddition: Boolean) {
-        callWithShellPermissionIdentity(
-            {
-                val targetUser = deviceState.dpc().user().userHandle()
+        val targetUser = TestApis.users().instrumented().userHandle()
 
-                val hasExpectedRoleHolders = {
-                    val holders = roleManager.getRoleHoldersAsUser(ROLE_CONTENT_SAFETY, targetUser)
-                    if (isAddition) holders.containsAll(apps)
-                    else holders.none { apps.contains(it) }
-                }
-
-                if (hasExpectedRoleHolders()) {
-                    deviceState
-                        .dpmRoleHolder()
-                        .devicePolicyManager()
-                        .setPolicy_listOfPackage(
-                            ApplicationManagement.CONTENT_SAFETY_APPS,
-                            DevicePolicyManager.POLICY_SCOPE_USER,
-                            if (isAddition) apps.map { PackageIdentifier(it) } else null,
-                        )
-                    return@callWithShellPermissionIdentity
-                }
-
-                val listenerLatch = CountDownLatch(1)
-                val listener = OnRoleHoldersChangedListener { changedRoleName, _ ->
-                    if (
-                        listenerLatch.count > 0 &&
-                            ROLE_CONTENT_SAFETY == changedRoleName &&
-                            hasExpectedRoleHolders()
-                    ) {
-                        listenerLatch.countDown()
-                    }
-                }
-                roleManager.addOnRoleHoldersChangedListenerAsUser(
-                    context.mainExecutor,
-                    listener,
-                    targetUser,
-                )
-
-                try {
-                    deviceState
-                        .dpmRoleHolder()
-                        .devicePolicyManager()
-                        .setPolicy_listOfPackage(
-                            ApplicationManagement.CONTENT_SAFETY_APPS,
-                            DevicePolicyManager.POLICY_SCOPE_USER,
-                            if (isAddition) apps.map { PackageIdentifier(it) } else null,
-                        )
-
-                    if (hasExpectedRoleHolders()) return@callWithShellPermissionIdentity
-
-                    check(listenerLatch.await(TIMEOUT_SEC, TimeUnit.SECONDS)) {
-                        val action = if (isAddition) "add" else "remove"
-                        "Timed out waiting to $action CONTENT_SAFETY role for $apps"
-                    }
-                    assertThat(hasExpectedRoleHolders()).isTrue()
-                } finally {
-                    roleManager.removeOnRoleHoldersChangedListenerAsUser(listener, targetUser)
-                    listenerLatch.countDown()
-                    InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-                }
-            },
-            MANAGE_ROLE_HOLDERS,
-            OBSERVE_ROLE_HOLDERS,
-            GET_ROLE_HOLDERS,
-            INTERACT_ACROSS_USERS_FULL,
-        )
-    }
-
-    private fun withBypassingContentSafetyRoleQualification(action: () -> Unit) {
-        callWithShellPermissionIdentity {
-            contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(true)
-            assertThat(contentSafetyManager.shouldAllowBypassingContentSafetyRoleQualification())
-                .isTrue()
-            roleManager.setBypassingRoleQualification(true)
+        val hasExpectedRoleHolders = {
+            val holders = roleManager.getRoleHoldersAsUser(ROLE_CONTENT_SAFETY, targetUser)
+            if (isAddition) holders.containsAll(apps) else holders.none { apps.contains(it) }
         }
-        try {
-            action()
-        } finally {
-            callWithShellPermissionIdentity {
-                roleManager.setBypassingRoleQualification(false)
-                contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(false)
-                assertThat(
-                        contentSafetyManager.shouldAllowBypassingContentSafetyRoleQualification()
-                    )
-                    .isFalse()
+
+        if (hasExpectedRoleHolders()) {
+            setDevicePolicyContentSafetyApps(if (isAddition) apps else null)
+            return
+        }
+
+        val listenerLatch = CountDownLatch(1)
+        val listener = OnRoleHoldersChangedListener { changedRoleName, _ ->
+            if (
+                listenerLatch.count > 0 &&
+                    ROLE_CONTENT_SAFETY == changedRoleName &&
+                    hasExpectedRoleHolders()
+            ) {
+                listenerLatch.countDown()
             }
+        }
+        roleManager.addOnRoleHoldersChangedListenerAsUser(
+            context.mainExecutor,
+            listener,
+            targetUser,
+        )
+
+        try {
+            setDevicePolicyContentSafetyApps(if (isAddition) apps else null)
+
+            if (hasExpectedRoleHolders()) return
+
+            check(listenerLatch.await(TIMEOUT_SEC, TimeUnit.SECONDS)) {
+                val action = if (isAddition) "add" else "remove"
+                "Timed out waiting to $action CONTENT_SAFETY role for $apps"
+            }
+            assertThat(hasExpectedRoleHolders()).isTrue()
+        } finally {
+            roleManager.removeOnRoleHoldersChangedListenerAsUser(listener, targetUser)
+            listenerLatch.countDown()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         }
     }
 
@@ -166,8 +136,8 @@ open class BaseContentSafetyTest {
      *
      * Automatically cleans up the policy and awaits role removal once the [action] completes.
      */
-    fun withDevicePolicyContentSafetyApps(apps: List<String>, action: () -> Unit) {
-        withBypassingContentSafetyRoleQualification {
+    private fun withDevicePolicyContentSafetyApps(apps: List<String>, action: () -> Unit) {
+        withContentSafetyRoleQualificationBypass(enabled = true) {
             try {
                 modifyPolicyAndWaitForRole(apps, isAddition = true)
                 action()
@@ -175,6 +145,31 @@ open class BaseContentSafetyTest {
                 modifyPolicyAndWaitForRole(apps, isAddition = false)
             }
         }
+    }
+
+    private fun withContentSafetyRoleQualificationBypass(enabled: Boolean, action: () -> Unit) {
+        val previousState =
+            contentSafetyManager.shouldAllowBypassingContentSafetyRoleQualification()
+        contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(enabled)
+        try {
+            action()
+        } finally {
+            contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(
+                previousState
+            )
+        }
+    }
+
+    private fun setDevicePolicyContentSafetyApps(apps: List<String>?) {
+        deviceState
+            .dpmRoleHolder()
+            .devicePolicyManager()
+            .setPolicy_listOfPackage(
+                ApplicationManagement.CONTENT_SAFETY_APPS,
+                DevicePolicyManager.POLICY_SCOPE_USER,
+                apps?.map { PackageIdentifier(it) },
+            )
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
     /**
@@ -200,20 +195,49 @@ open class BaseContentSafetyTest {
         val apps = installContentRestrictionApps(testAppProvider, count)
         val packageNames = apps.map { it.packageName() }
 
-        callWithShellPermissionIdentity {
-            // Ensure we are in a clean state before starting.
-            modifyPolicyAndWaitForRole(packageNames, isAddition = false)
-            assertThat(contentSafetyManager.isContentSafetyEnabled).isFalse()
+        try {
+            withPermissions {
+                // Ensure we are in a clean state before starting.
+                modifyPolicyAndWaitForRole(packageNames, isAddition = false)
+                assertThat(contentSafetyManager.isContentSafetyEnabled).isFalse()
 
-            try {
                 withDevicePolicyContentSafetyApps(packageNames) {
                     assertThat(contentSafetyManager.isContentSafetyEnabled).isTrue()
                     action(apps)
                 }
-            } finally {
                 assertThat(contentSafetyManager.isContentSafetyEnabled).isFalse()
-                runBlocking { apps.forEachParallel { it.uninstall() } }
             }
+        } finally {
+            runBlocking { apps.forEachParallel { it.uninstall() } }
+        }
+    }
+
+    /**
+     * Installs content safety apps and sets them in policy WITHOUT qualification bypass to test
+     * role qualification enforcement.
+     */
+    fun withUnqualifiedContentSafetyApps(count: Int = 1, action: (List<TestAppInstance>) -> Unit) {
+        assumeFalse(
+            "Bypassing content safety sandboxing is not allowed on this device configuration",
+            isSandboxed(),
+        )
+        val testAppProvider = TestAppProvider()
+        val apps = installContentRestrictionApps(testAppProvider, count)
+        val packageNames = apps.map { it.packageName() }
+
+        try {
+            withPermissions {
+                withContentSafetyRoleQualificationBypass(enabled = false) {
+                    try {
+                        setDevicePolicyContentSafetyApps(packageNames)
+                        action(apps)
+                    } finally {
+                        setDevicePolicyContentSafetyApps(null)
+                    }
+                }
+            }
+        } finally {
+            runBlocking { apps.forEachParallel { it.uninstall() } }
         }
     }
 
@@ -247,21 +271,22 @@ open class BaseContentSafetyTest {
                 ContentSafetyAppService.ACTION_CONTENT_SAFETY_APP_SERVICE
         }
 
+        val targetUser = TestApis.users().instrumented()
         runBlocking {
             testApps.forEachParallel {
-                checkNotNull(it.install(deviceState.dpc().user())) {
-                    "Failed to install ${it.packageName()}."
+                checkNotNull(it.install(targetUser)) {
+                    "Failed to install ${it.packageName()} on user ${targetUser.id()}."
                 }
             }
         }
 
-        return testApps.map { it.instance(deviceState.dpc().user()) }
+        return testApps.map { it.instance(targetUser) }
     }
 
     fun isSandboxed(): Boolean {
-        return callWithShellPermissionIdentity {
+        return withPermissions {
             !contentSafetyManager.shouldAllowBypassingContentSafetySandboxingForUser(
-                deviceState.dpc().user().id()
+                TestApis.users().instrumented().id()
             )
         }
     }
@@ -270,7 +295,7 @@ open class BaseContentSafetyTest {
         @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
         val context: Context
-            get() = TestApis.context().androidContextAsUser(deviceState.dpc().user())
+            get() = TestApis.context().androidContextAsUser(TestApis.users().instrumented())
 
         val TIMEOUT_SEC = 30L
     }

@@ -224,3 +224,49 @@ private fun ClassNode.hasJunit4Annotation(classNodes: ClassNodes): Boolean {
     }
     return false
 }
+
+fun isShellCommandApi(owner: String, name: String, desc: String): Boolean {
+    // 1. ProcessBuilder
+    if (owner == "java/lang/ProcessBuilder" && (
+            name == "start" && desc == "()Ljava/lang/Process;")
+    ) {
+        return true
+    }
+    // 2. UiAutomation
+    if (owner == "android/app/UiAutomation" && (
+            name == "executeShellCommand" && (
+                desc == "(Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;")
+        )
+    ) {
+        return true
+    }
+    if (owner == "android/app/UiAutomation" && (
+            name == "executeShellCommandRw" && (
+                desc == "(Ljava/lang/String;)[Landroid/os/ParcelFileDescriptor;")
+        )
+    ) {
+        return true
+    }
+    // 3. UiDevice
+    if (owner == "androidx/test/uiautomator/UiDevice" && (
+            name == "executeShellCommand" && (
+                desc == "(Ljava/lang/String;)Ljava/lang/String;")
+        )
+    ) {
+        return true
+    }
+    // 4. AndroidX Test ShellExecutor
+    if (owner == "androidx/test/services/shellexecutor/ShellExecutor") {
+        return name == "executeShellCommandSync" || name == "executeShellCommand"
+    }
+    return false
+}
+
+fun isPotentialAidl(owner: String, isInterface: Boolean): Boolean {
+    if (!isInterface) return false
+    val simpleName = owner.substringAfterLast('/')
+    return simpleName.startsWith('I') && (
+        owner.startsWith("android/") ||
+        owner.startsWith("com/android/")
+    )
+}

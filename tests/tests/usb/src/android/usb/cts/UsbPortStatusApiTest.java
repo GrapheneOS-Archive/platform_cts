@@ -38,9 +38,7 @@ import android.hardware.usb.PowerProfileInfo;
 import android.hardware.usb.UsbManager;
 import android.hardware.usb.UsbPort;
 import android.hardware.usb.UsbPortStatus;
-import android.hardware.usb.flags.Flags;
 import android.os.Build;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
@@ -52,6 +50,7 @@ import com.android.bedstead.permissions.PermissionContext;
 import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.Assert;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -275,8 +274,8 @@ public class UsbPortStatusApiTest {
 
     /** Verify that the port partner BC 1.2 is unknown on a fresh simulated port */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_POWER_PROFILE_REPORTING)
     public void test_UsbApiForBc12TypeValue() throws Exception {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 37);
         // Adopt MANAGE_USB permission to access UsbPort and UsbPortStatus
         try (PermissionContext p = TestApis.permissions().withPermission(MANAGE_USB)) {
             final String portId = "ctstest-bc12Type-value";
@@ -294,8 +293,8 @@ public class UsbPortStatusApiTest {
      * port
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_POWER_PROFILE_REPORTING)
     public void test_UsbApiForPowerProfileInfoAccess() throws Exception {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 37);
         // Adopt MANAGE_USB permission to access UsbPort and UsbPortStatus
         try (PermissionContext p = TestApis.permissions().withPermission(MANAGE_USB)) {
             final String portId = "ctstest-powerprofile-access";
@@ -336,8 +335,8 @@ public class UsbPortStatusApiTest {
      * 3A. This test also tests getMatching* API against an invalid PowerProfileInfo.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_POWER_PROFILE_REPORTING)
     public void test_UsbApiForPowerProfileInfoMethods() throws Exception {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 37);
         final String portId = "ctstest-powerprofile-methods";
 
         // Adopt MANAGE_USB permission to access UsbPort and UsbPortStatus

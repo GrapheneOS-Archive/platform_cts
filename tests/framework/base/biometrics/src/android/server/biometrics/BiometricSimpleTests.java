@@ -54,6 +54,7 @@ import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricManager.Authenticators;
 import android.hardware.biometrics.BiometricPrompt;
 import android.hardware.biometrics.BiometricTestSession;
+import android.hardware.biometrics.EmbeddedBiometricPrompt;
 import android.hardware.biometrics.Flags;
 import android.hardware.biometrics.IdentityCheckStatus;
 import android.hardware.biometrics.SensorProperties;
@@ -68,6 +69,7 @@ import android.server.biometrics.util.Utils;
 import android.server.biometrics.util.WalletTestHelperConstants;
 import android.util.Log;
 import android.util.Pair;
+import android.view.View;
 
 import androidx.test.uiautomator.UiObject2;
 
@@ -678,6 +680,8 @@ public class BiometricSimpleTests extends BiometricTestBase {
             apis = {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAuthenticationPurpose",
                 "android.hardware.biometrics.BiometricPrompt#getAuthenticationPurpose",
+                "android.hardware.biometrics.BiometricManager#AUTHENTICATION_PURPOSE_PAYMENT",
+                "android.hardware.biometrics.BiometricManager#AUTHENTICATION_PURPOSE_LOGIN",
             })
     @RequiresFlagsEnabled(Flags.FLAG_PROMPT_AUTH_PURPOSE)
     @Test
@@ -701,6 +705,7 @@ public class BiometricSimpleTests extends BiometricTestBase {
             apis = {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setAuthenticationPurpose",
                 "android.hardware.biometrics.BiometricPrompt#getAuthenticationPurpose",
+                "android.hardware.biometrics.BiometricManager#AUTHENTICATION_PURPOSE_UNKNOWN",
             })
     @RequiresFlagsEnabled(Flags.FLAG_PROMPT_AUTH_PURPOSE)
     @Test
@@ -729,6 +734,25 @@ public class BiometricSimpleTests extends BiometricTestBase {
                             .setAuthenticationPurpose(-1)
                             .build();
                 });
+    }
+
+    @ApiTest(
+            apis = {
+                "android.hardware.biometrics."
+                        + "EmbeddedBiometricPrompt.Builder#setAuthenticationPurpose",
+                "android.hardware.biometrics.EmbeddedBiometricPrompt#getAuthenticationPurpose",
+            })
+    @RequiresFlagsEnabled({Flags.FLAG_EMBEDDED_BP_API, Flags.FLAG_PROMPT_AUTH_PURPOSE})
+    @Test
+    public void testEmbeddedSetAuthenticationPurpose() {
+        assumeTrue(Utils.isFirstApiLevel29orGreater());
+        EmbeddedBiometricPrompt prompt =
+                new EmbeddedBiometricPrompt.Builder(mContext)
+                        .setEmbeddedContentFactory(View::new)
+                        .setAuthenticationPurpose(BiometricManager.AUTHENTICATION_PURPOSE_PAYMENT)
+                        .build();
+        assertThat(prompt.getAuthenticationPurpose())
+                .isEqualTo(BiometricManager.AUTHENTICATION_PURPOSE_PAYMENT);
     }
 
     @ApiTest(

@@ -27,6 +27,7 @@ android_test {
         "truth",
         "flag-junit",
         "android.app.privatecompute.flags-aconfig-java",
+        "android.service.personalcontext.flags-aconfig-java",
     ],
     srcs: [
         "src/**/*.java",

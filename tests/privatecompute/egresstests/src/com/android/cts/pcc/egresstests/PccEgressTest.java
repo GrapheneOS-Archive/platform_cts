@@ -45,6 +45,7 @@ import android.os.OutcomeReceiver;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.service.personalcontext.PersonalContextManager;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
@@ -86,6 +87,9 @@ public class PccEgressTest {
             HELPER_APP_PACKAGE + "/com.android.cts.pcc.egresstests.app.TestPccIntelligenceService";
     private static final String INFERENCE_SERVICE_NAME =
             HELPER_APP_PACKAGE + "/com.android.cts.pcc.egresstests.app.TestPccInferenceService";
+    private static final ComponentName MOCK_UNDERSTANDER_COMPONENT =
+            new ComponentName(
+                    HELPER_APP_PACKAGE, HELPER_APP_PACKAGE + ".EgressTriggerService$Understander");
 
     private Context mContext;
     private String mOriginalAssistant = "";
@@ -126,6 +130,9 @@ public class PccEgressTest {
                         temporaryServiceDurationMs));
         SystemUtil.runShellCommand("cmd on_device_intelligence refresh-backends");
         SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-rate-limits");
+        SystemUtil.runShellCommand(
+                "settings put secure personal_context_enabled_understander_components "
+                        + MOCK_UNDERSTANDER_COMPONENT.flattenToString());
     }
 
     @After
@@ -1016,5 +1023,170 @@ public class PccEgressTest {
                 mContext.unbindService(connection[0]);
             }
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.service.personalcontext.Flags.FLAG_ALLOW_UNDERSTANDER_REGISTRATION)
+    public void testEgress_withConsent_succeeds() throws Exception {
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String queryId = "test_query_consent_success";
+            final String queryString = "some query";
+            final String sessionId =
+                    "session_consent_success_"
+                            + System.currentTimeMillis()
+                            + "_"
+                            + System.nanoTime();
+
+            final CountDownLatch latch = new CountDownLatch(1);
+            final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
+            final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
+
+            triggerService.triggerAssistantEgressFlow(
+                    queryId,
+                    queryString,
+                    sessionId,
+                    new IEgressTriggerCallback.Stub() {
+                        @Override
+                        public void onResult(AssistantQueryResponse result) {
+                            responseRef.set(result);
+                            latch.countDown();
+                        }
+
+                        @Override
+                        public void onError(PccEgressException error) {
+                            errorRef.set(error);
+                            latch.countDown();
+                        }
+                    });
+
+            assertTrue("Egress flow timed out", latch.await(10, TimeUnit.SECONDS));
+            assertNull("Egress failed with error: " + errorRef.get(), errorRef.get());
+            assertNotNull("Response must not be null", responseRef.get());
+            assertEquals("mock_response_for_" + queryId, responseRef.get().getQueryResponse());
+
+        } finally {
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.service.personalcontext.Flags.FLAG_ALLOW_UNDERSTANDER_REGISTRATION)
+    public void testEgress_withoutConsent_fails() throws Exception {
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+        SystemUtil.runShellCommand(
+                "settings delete secure personal_context_enabled_understander_components");
+        PersonalContextManager pcm = mContext.getSystemService(PersonalContextManager.class);
+        if (pcm != null) {
+            SystemUtil.runWithShellPermissionIdentity(
+            () ->
+                    pcm.setUnderstanderEnabled(
+                            MOCK_UNDERSTANDER_COMPONENT,
+                            PersonalContextManager.UNDERSTANDER_TYPE_AGENT,
+                            false),
+            "android.permission.PERSONAL_CONTEXT_WRITE_SETTINGS");
+        }
+
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String queryId = "test_query_consent_failure";
+            final String queryString = "some query";
+            final String sessionId =
+                    "session_consent_failure_"
+                            + System.currentTimeMillis()
+                            + "_"
+                            + System.nanoTime();
+
+            final CountDownLatch latch = new CountDownLatch(1);
+            final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
+            final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
+
+            triggerService.triggerAssistantEgressFlow(
+                    queryId,
+                    queryString,
+                    sessionId,
+                    new IEgressTriggerCallback.Stub() {
+                        @Override
+                        public void onResult(AssistantQueryResponse result) {
+                            responseRef.set(result);
+                            latch.countDown();
+                        }
+
+                        @Override
+                        public void onError(PccEgressException error) {
+                            errorRef.set(error);
+                            latch.countDown();
+                        }
+                    });
+
+            assertTrue("Egress flow timed out", latch.await(10, TimeUnit.SECONDS));
+            assertNull("Egress succeeded unexpectedly with response", responseRef.get());
+            assertNotNull("Egress must fail due to missing consent", errorRef.get());
+            assertEquals(ERROR_UNKNOWN, errorRef.get().getStatusCode());
+            assertTrue(
+                    "Expected 'IllegalStateException' in error message: "
+                            + errorRef.get().getMessage(),
+                    errorRef.get().getMessage().contains("IllegalStateException"));
+            assertTrue(
+                    "Expected consent missing error message but got: "
+                            + errorRef.get().getMessage(),
+                    errorRef.get().getMessage().contains("Egress consent missing"));
+
+        } finally {
+            SystemUtil.runShellCommand(
+                    "settings put secure personal_context_enabled_understander_components "
+                            + MOCK_UNDERSTANDER_COMPONENT.flattenToString());
+            if (pcm != null) {
+                SystemUtil.runWithShellPermissionIdentity(
+                        () -> pcm.setEnabled(true),
+                        "android.permission.PERSONAL_CONTEXT_WRITE_SETTINGS");
+            }
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
+        }
+    }
+    
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_ASSISTANT_EGRESS)
+    public void
+            testEgressReceiverService_defaultOnQueryReceived_returnsErrorUnableToDeliverRequest()
+                    throws Exception {
+        EgressReceiverService service = new EgressReceiverService() {};
+        AssistantQueryRequest request =
+                new AssistantQueryRequest.Builder(
+                                new AssistantQueryRequest.Query.Builder("query", "session_123")
+                                        .build())
+                        .build();
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<PccEgressException> errorRef = new AtomicReference<>();
+
+        service.onQueryReceived(
+                request,
+                new OutcomeReceiver<AssistantQueryResponse, PccEgressException>() {
+                    @Override
+                    public void onResult(AssistantQueryResponse result) {
+                        org.junit.Assert.fail("Expected onQueryReceived to return error");
+                    }
+
+                    @Override
+                    public void onError(PccEgressException error) {
+                        errorRef.set(error);
+                        latch.countDown();
+                    }
+                });
+
+        assertTrue(latch.await(5, TimeUnit.SECONDS));
+        assertNotNull(errorRef.get());
+        assertEquals(
+                PccEgressException.ERROR_UNABLE_TO_DELIVER_REQUEST, errorRef.get().getStatusCode());
     }
 }

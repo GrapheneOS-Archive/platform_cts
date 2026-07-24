@@ -16,7 +16,7 @@
 
 package com.android.bedstead.testapisreflection.processor.generators;
 
-import static com.android.bedstead.testapisreflection.processor.Processor.BLOCKLISTED_TEST_CLASSES;
+import static com.android.bedstead.testapisreflection.processor.Processor.isBlocklistedClass;
 
 import com.android.bedstead.testapis.parser.signatures.ClassSignature;
 import com.android.bedstead.testapisreflection.processor.generators.common.CodeGenerator;
@@ -50,7 +50,7 @@ public final class ProxyClassesGenerator {
      */
     public void generatedMethods(List<ClassSignature> testClasses) {
         for (ClassSignature classSignature : testClasses) {
-            if (BLOCKLISTED_TEST_CLASSES.contains(classSignature.getName())) {
+            if (isBlocklistedClass(classSignature)) {
                 continue;
             }
 

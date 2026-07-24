@@ -23,6 +23,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
@@ -761,5 +762,60 @@ public class AudioHelper {
         private final static String TAG = "AudioRecordAudit";
         private int mTrackPosition;
         private long mFinishAtMs;
+    }
+
+    /**
+     * Holds information about an Ambisonics-capable output device, including its supported
+     * ACN channel masks, sample encoding, and sample rate.
+     */
+    public static class AmbisonicsDeviceInfo {
+        public final AudioDeviceInfo device;
+        public final int[] acnMasks;
+        public final int encoding;
+        public final int sampleRate;
+
+        public AmbisonicsDeviceInfo(
+                AudioDeviceInfo device, int[] acnMasks, int encoding, int sampleRate) {
+            this.device = device;
+            this.acnMasks = acnMasks;
+            this.encoding = encoding;
+            this.sampleRate = sampleRate;
+        }
+    }
+
+    /**
+     * Searches for an audio output device supporting Ambisonics channel masks.
+     *
+     * @param context the application or test context used to query {@link AudioManager}.
+     * @return an {@link AmbisonicsDeviceInfo} containing the first Ambisonics-capable output device
+     *     and its supported parameters, or {@code null} if no such device is found.
+     */
+    public static AmbisonicsDeviceInfo findAmbisonicsOutputDevice(Context context) {
+        AudioManager audioManager = context.getSystemService(AudioManager.class);
+        AudioDeviceInfo[] devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+        for (AudioDeviceInfo device : devices) {
+            int[] acnMasks = device.getChannelAcnMasks();
+            if (acnMasks.length > 0) {
+                int targetFormat = AudioFormat.ENCODING_PCM_16BIT;
+                int targetRate = 48000;
+                int[] encodings = device.getEncodings();
+                for (int encoding : encodings) {
+                    if (encoding == AudioFormat.ENCODING_PCM_16BIT
+                            || encoding == AudioFormat.ENCODING_PCM_FLOAT
+                            || encoding == AudioFormat.ENCODING_PCM_8BIT) {
+                        targetFormat = encoding;
+                        break;
+                    } else if (AudioFormat.isEncodingLinearPcm(encoding)) {
+                        targetFormat = encoding;
+                    }
+                }
+                int[] rates = device.getSampleRates();
+                if (rates.length > 0) {
+                    targetRate = rates[0];
+                }
+                return new AmbisonicsDeviceInfo(device, acnMasks, targetFormat, targetRate);
+            }
+        }
+        return null;
     }
 }
