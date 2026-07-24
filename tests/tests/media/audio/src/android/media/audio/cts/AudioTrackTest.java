@@ -24,6 +24,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 import static org.testng.Assert.assertThrows;
 
 import android.app.ActivityManager;
@@ -42,10 +43,12 @@ import android.media.MediaFormat;
 import android.media.PlaybackParams;
 import android.media.audio.Flags;
 import android.media.cts.AudioHelper;
+import android.media.cts.AudioHelper.AmbisonicsDeviceInfo;
 import android.media.metrics.LogSessionId;
 import android.media.metrics.MediaMetricsManager;
 import android.media.metrics.PlaybackSession;
 import android.os.PersistableBundle;
+import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -65,6 +68,8 @@ import org.junit.runner.RunWith;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.ShortBuffer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Executor;
 
 @FrameworkSpecificTest
@@ -2261,35 +2266,8 @@ public class AudioTrackTest {
     @RequiresFlagsEnabled(Flags.FLAG_AMBISONICS_SUPPORT_API)
     @Test
     public void testPlayAmbisonicsStreamBuffer() throws Exception {
-        // Find a device that supports Ambisonics (ACN) masks
-        AudioManager audioManager = getContext().getSystemService(AudioManager.class);
-        AudioDeviceInfo[] devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
-        AudioDeviceInfo ambisonicsDevice = null;
-        int[] targetMasks = null;
-        int targetFormat = AudioFormat.ENCODING_PCM_16BIT;
-        int targetRate = 48000;
-
-        for (AudioDeviceInfo device : devices) {
-            int[] acnMasks = device.getChannelAcnMasks();
-            if (acnMasks.length > 0) {
-                ambisonicsDevice = device;
-                targetMasks = acnMasks;
-                int[] encodings = device.getEncodings();
-                if (encodings.length > 0) {
-                    targetFormat = encodings[0];
-                }
-                int[] rates = device.getSampleRates();
-                if (rates.length > 0) {
-                    targetRate = rates[0];
-                }
-                break;
-            }
-        }
-
-        if (ambisonicsDevice == null) {
-            Log.i(TAG, "No Ambisonics capable output device found. Skipping test.");
-            return;
-        }
+        final AmbisonicsDeviceInfo info = AudioHelper.findAmbisonicsOutputDevice(getContext());
+        assumeTrue("No Ambisonics capable output device found", info != null);
 
         final String TEST_NAME = "testPlayAmbisonicsStreamBuffer";
         final int TEST_MODE = AudioTrack.MODE_STREAM;
@@ -2297,15 +2275,156 @@ public class AudioTrackTest {
         final double TEST_SWEEP = 0; // sine wave only
 
         double frequency = 400; // frequency changes for each test
-        for (int mask : targetMasks) {
+        for (int mask : info.acnMasks) {
             playOnceStreamByteBuffer(TEST_NAME, frequency, TEST_SWEEP,
-                    TEST_STREAM_TYPE, targetRate, mask, targetFormat,
+                    TEST_STREAM_TYPE, info.sampleRate, mask, info.encoding,
                     TEST_MODE, AudioTrack.WRITE_BLOCKING,
                     false /* useChannelIndex */, true /* useDirect */,
-                    true /* useAcnMask */, ambisonicsDevice);
+                    true /* useAcnMask */, info.device);
             // add a gap to make tones distinct
-            Thread.sleep(100 /* millis */);
+            SystemClock.sleep(WAIT_MSEC);
             frequency += 50; // increment test tone frequency
+        }
+    }
+
+    /**
+     * Checks whether non-DIRECT (mixed) PCM playback is supported for any Ambisonics channel mask
+     * on the specified device.
+     *
+     * @param info the {@link AmbisonicsDeviceInfo} containing output device and format details.
+     * @return {@code true} if a non-DIRECT {@link AudioTrack} with an Ambisonics channel mask can
+     *     be successfully initialized on the device; {@code false} otherwise.
+     */
+    public static boolean isNonDirectAmbisonicsSupported(AmbisonicsDeviceInfo info) {
+        for (int mask : info.acnMasks) {
+            AudioTrack track = null;
+            try {
+                AudioFormat format = new AudioFormat.Builder()
+                        .setEncoding(info.encoding)
+                        .setSampleRate(info.sampleRate)
+                        .setChannelAcnMask(mask)
+                        .build();
+                int minBufSize = AudioTrack.getMinBufferSize(info.sampleRate, mask, info.encoding);
+                if (minBufSize <= 0) {
+                    minBufSize = 4096;
+                }
+                track = new AudioTrack.Builder()
+                        .setAudioFormat(format)
+                        .setTransferMode(AudioTrack.MODE_STREAM)
+                        .setBufferSizeInBytes(minBufSize)
+                        .build();
+                track.setPreferredDevice(info.device);
+                if (track.getState() == AudioTrack.STATE_INITIALIZED) {
+                    return true;
+                }
+            } catch (Exception e) {
+                // Ignore exception and try next mask
+            } finally {
+                if (track != null) {
+                    track.release();
+                }
+            }
+        }
+        return false;
+    }
+
+    @RequiresFlagsEnabled({
+        Flags.FLAG_AMBISONICS_SUPPORT_API,
+        com.android.media.audioserver.Flags.FLAG_AMBISONICS_UPDOWNMIX
+    })
+    @Test
+    public void testPlaySimultaneousAmbisonicsStreamBuffer() throws Exception {
+        final AmbisonicsDeviceInfo info = AudioHelper.findAmbisonicsOutputDevice(getContext());
+        assumeTrue("No Ambisonics capable output device found", info != null);
+
+        // Verify that at least one non-DIRECT Ambisonics output is supported for mixing tracks.
+        assumeTrue("No non-DIRECT Ambisonics output available",
+                isNonDirectAmbisonicsSupported(info));
+
+        // Use some random masks with conservative channel count (to avoid exceeding FCC_LIMIT).
+        // Since the framework must support up/downmixing they should work regardless of which
+        // masks are supported by mix ports of the device.
+        final int[] testMasks = new int[] {
+            AudioFormat.CHANNEL_ACN_ORDER_1,
+            AudioFormat.CHANNEL_ACN_ORDER_1_HRZ,
+            AudioFormat.CHANNEL_ACN_ORDER_3,
+            AudioFormat.CHANNEL_ACN_ORDER_5_HRZ
+        };
+
+        final List<AudioTrack> tracks = new ArrayList<>();
+        try {
+            double frequency = 400;
+            for (int mask : testMasks) {
+                final AudioFormat format = new AudioFormat.Builder()
+                        .setEncoding(info.encoding)
+                        .setSampleRate(info.sampleRate)
+                        .setChannelAcnMask(mask)
+                        .build();
+
+                final int frameSize = AudioHelper.frameSizeFromFormat(format);
+                final int frameCount = AudioHelper.frameCountFromMsec(300 /* ms */, format);
+                final int bufferSize = frameCount * frameSize;
+                final int bufferSamples = frameCount * format.getChannelCount();
+
+                final AudioTrack track = new AudioTrack.Builder()
+                        .setAudioFormat(format)
+                        .setTransferMode(AudioTrack.MODE_STREAM)
+                        .setBufferSizeInBytes(bufferSize)
+                        .build();
+
+                track.setPreferredDevice(info.device);
+
+                assertEquals("state", AudioTrack.STATE_INITIALIZED, track.getState());
+
+                final ByteBuffer bb = ByteBuffer.allocateDirect(bufferSize);
+                bb.order(java.nio.ByteOrder.nativeOrder());
+                final double sampleFrequency = frequency / format.getChannelCount();
+                switch (info.encoding) {
+                    case AudioFormat.ENCODING_PCM_8BIT -> {
+                        byte[] data = AudioHelper.createSoundDataInByteArray(
+                                bufferSamples, info.sampleRate,
+                                sampleFrequency, 0 /* sweep */);
+                        bb.put(data);
+                        bb.flip();
+                    }
+                    case AudioFormat.ENCODING_PCM_16BIT -> {
+                        short[] data = AudioHelper.createSoundDataInShortArray(
+                                bufferSamples, info.sampleRate,
+                                sampleFrequency, 0 /* sweep */);
+                        ShortBuffer sb = bb.asShortBuffer();
+                        sb.put(data);
+                        bb.limit(sb.limit() * 2);
+                    }
+                    case AudioFormat.ENCODING_PCM_FLOAT -> {
+                        float[] data = AudioHelper.createSoundDataInFloatArray(
+                                bufferSamples, info.sampleRate,
+                                sampleFrequency, 0 /* sweep */);
+                        FloatBuffer fb = bb.asFloatBuffer();
+                        fb.put(data);
+                        bb.limit(fb.limit() * 4);
+                    }
+                    default -> {}
+                }
+
+                track.play();
+                final int written = track.write(bb, bufferSize, AudioTrack.WRITE_BLOCKING);
+                assertEquals("bytes written", bufferSize, written);
+
+                tracks.add(track);
+                frequency += 100;
+            }
+
+            // Let tracks play simultaneously for a short duration
+            SystemClock.sleep(WAIT_MSEC);
+        } finally {
+            for (AudioTrack track : tracks) {
+                try {
+                    track.stop();
+                } catch (Exception e) {
+                    // ignore
+                }
+                track.release();
+            }
         }
     }
 
