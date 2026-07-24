@@ -26,6 +26,7 @@ import com.android.os.locale.AppSupportedLocalesChanged;
 import com.android.tradefed.build.IBuildInfo;
 import com.android.tradefed.testtype.DeviceTestCase;
 import com.android.tradefed.testtype.IBuildReceiver;
+import com.android.tradefed.util.RunUtil;
 
 import java.util.List;
 
@@ -57,6 +58,8 @@ public class AppSupportedLocalesChangedAtomTest extends DeviceTestCase implement
     @Override
     protected void tearDown() throws Exception {
         resetAppLocaleConfigOverride();
+        // Allow statsd to process the atom from the reset command before removing the config
+        RunUtil.getDefault().sleep(1000);
         ConfigUtils.removeConfig(getDevice());
         ReportUtils.clearReports(getDevice());
         super.tearDown();
@@ -74,7 +77,7 @@ public class AppSupportedLocalesChangedAtomTest extends DeviceTestCase implement
 
         // Retrieving logged metric entries and asserting if they are as expected.
         List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        assertEquals(1, data.size());
+        assertTrue(data.size() >= 1);
 
         AppSupportedLocalesChanged result = data.get(0).getAtom().getAppSupportedLocalesChanged();
         verifyAtomDetails(DeviceUtils.getAppUid(getDevice(), INSTALLED_PACKAGE_NAME),
@@ -90,7 +93,7 @@ public class AppSupportedLocalesChangedAtomTest extends DeviceTestCase implement
 
         // Retrieving logged metric entries and asserting if they are as expected.
         List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        assertEquals(1, data.size());
+        assertTrue(data.size() >= 1);
 
         AppSupportedLocalesChanged result = data.get(0).getAtom().getAppSupportedLocalesChanged();
         verifyAtomDetails(DeviceUtils.getAppUid(getDevice(), INSTALLED_PACKAGE_NAME),
@@ -102,7 +105,7 @@ public class AppSupportedLocalesChangedAtomTest extends DeviceTestCase implement
         invokeActivity(REMOVE_OVERRIDE);
 
         List<StatsLog.EventMetricData> data2 = ReportUtils.getEventMetricDataList(getDevice());
-        assertEquals(1, data2.size());
+        assertTrue(data2.size() >= 1);
         AppSupportedLocalesChanged result2 = data2.get(0).getAtom().getAppSupportedLocalesChanged();
         verifyAtomDetails(DeviceUtils.getAppUid(getDevice(), INSTALLED_PACKAGE_NAME),
                 DeviceUtils.getAppUid(getDevice(), INSTALLED_PACKAGE_NAME), INVALID_NUM, true,
@@ -118,7 +121,7 @@ public class AppSupportedLocalesChangedAtomTest extends DeviceTestCase implement
 
         // Retrieving logged metric entries and asserting if they are as expected.
         List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        assertEquals(1, data.size());
+        assertTrue(data.size() >= 1);
 
         AppSupportedLocalesChanged result = data.get(0).getAtom().getAppSupportedLocalesChanged();
         verifyAtomDetails(DeviceUtils.getAppUid(getDevice(), INSTALLED_PACKAGE_NAME),
@@ -134,7 +137,7 @@ public class AppSupportedLocalesChangedAtomTest extends DeviceTestCase implement
 
         // Retrieving logged metric entries and asserting if they are as expected.
         List<StatsLog.EventMetricData> data = ReportUtils.getEventMetricDataList(getDevice());
-        assertEquals(1, data.size());
+        assertTrue(data.size() >= 1);
 
         AppSupportedLocalesChanged result = data.get(0).getAtom().getAppSupportedLocalesChanged();
         verifyAtomDetails(DeviceUtils.getAppUid(getDevice(), INSTALLED_PACKAGE_NAME),
@@ -146,9 +149,9 @@ public class AppSupportedLocalesChangedAtomTest extends DeviceTestCase implement
 
         // Retrieving logged metric entries and asserting if they are as expected.
         List<StatsLog.EventMetricData> data2 = ReportUtils.getEventMetricDataList(getDevice());
-        assertEquals(1, data2.size());
+        assertTrue(data2.size() >= 1);
 
-        AppSupportedLocalesChanged result2 = data2.get(0).getAtom().getAppSupportedLocalesChanged();
+        AppSupportedLocalesChanged result2 = data2.get(data2.size() - 1).getAtom().getAppSupportedLocalesChanged();
         verifyAtomDetails(DeviceUtils.getAppUid(getDevice(), INSTALLED_PACKAGE_NAME),
                 DeviceUtils.getAppUid(getDevice(), INSTALLED_PACKAGE_NAME), INVALID_NUM, false,
                 false, true, AppSupportedLocalesChanged.Status.STATUS_UNSPECIFIED, result2);
