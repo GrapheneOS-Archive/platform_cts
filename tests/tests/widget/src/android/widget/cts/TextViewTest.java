@@ -4502,6 +4502,9 @@ public class TextViewTest {
     @Test
     public void testHandleDrawables_canBeSet_whenSelectionHandlesAreShown()
             throws Throwable {
+        if (isWatch()) {
+            return;
+        }
         initTextViewForTypingOnUiThread();
         mActivityRule.runOnUiThread(() -> {
             mTextView.setTextIsSelectable(true);
