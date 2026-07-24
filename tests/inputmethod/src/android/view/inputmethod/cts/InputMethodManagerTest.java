@@ -35,7 +35,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -76,7 +75,6 @@ import android.widget.LinearLayout;
 import android.widget.LinearLayout.LayoutParams;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
@@ -101,7 +99,6 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.ref.Cleaner;
 import java.lang.reflect.Field;
-import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CountDownLatch;
@@ -475,10 +472,10 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
     @Test
     @ApiTest(
             apis = {
-                "android.view.inputmethod.InputMethodManager#getImeShowAnimationDurationOverride",
-                "android.view.inputmethod.InputMethodManager#setImeShowAnimationDurationOverride",
-                "android.view.inputmethod.InputMethodManager#getImeHideAnimationDurationOverride",
-                "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverride",
+                "android.view.inputmethod.InputMethodManager#getImeShowAnimationDurationOverrideMillis",
+                "android.view.inputmethod.InputMethodManager#setImeShowAnimationDurationOverrideMillis",
+                "android.view.inputmethod.InputMethodManager#getImeHideAnimationDurationOverrideMillis",
+                "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverrideMillis",
             })
     @RequiresFlagsEnabled(Flags.FLAG_CONFIGURABLE_IME_ANIMATION_DURATION)
     public void testValidImeAnimationDurationOverrides() throws Exception {
@@ -489,7 +486,7 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
 
         withFullscreenEditorActivityAndMockImeSession(
                 editor -> {
-                    assertAnimationDurationOverrides(editor, null, null);
+                    assertAnimationDurationOverridesMillis(editor, -1, -1);
 
                     var defaultDurations = getAnimationDurationsMillis(editor, ime());
                     long defaultShowDuration = defaultDurations.first;
@@ -497,11 +494,11 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
 
                     // Get the maximum animation durations, clamped to 1 second for the benefit of
                     // test execution time.
-                    mImManager.setImeShowAnimationDurationOverride(editor, Duration.ofSeconds(1));
-                    mImManager.setImeHideAnimationDurationOverride(editor, Duration.ofSeconds(1));
+                    mImManager.setImeShowAnimationDurationOverrideMillis(editor, 1000);
+                    mImManager.setImeHideAnimationDurationOverrideMillis(editor, 1000);
                     var maxDurations = getAnimationDurationsMillis(editor, ime());
-                    mImManager.setImeShowAnimationDurationOverride(editor, null);
-                    mImManager.setImeHideAnimationDurationOverride(editor, null);
+                    mImManager.setImeShowAnimationDurationOverrideMillis(editor, -1);
+                    mImManager.setImeHideAnimationDurationOverrideMillis(editor, -1);
                     long maxShowDuration = maxDurations.first;
                     long maxHideDuration = maxDurations.second;
 
@@ -519,30 +516,27 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
                         customHideDuration = maxHideDuration * 4 / 10;
                     }
 
-                    mImManager.setImeShowAnimationDurationOverride(
-                            editor, Duration.ofMillis(customShowDuration));
-                    assertAnimationDurationOverrides(
-                            editor, Duration.ofMillis(customShowDuration), null);
-                    assertAnimationDurations(
+                    mImManager.setImeShowAnimationDurationOverrideMillis(
+                            editor, customShowDuration);
+                    assertAnimationDurationOverridesMillis(editor, customShowDuration, -1);
+                    assertAnimationDurationsMillis(
                             editor, ime(), customShowDuration, defaultHideDuration);
 
-                    mImManager.setImeHideAnimationDurationOverride(
-                            editor, Duration.ofMillis(customHideDuration));
-                    assertAnimationDurationOverrides(
-                            editor,
-                            Duration.ofMillis(customShowDuration),
-                            Duration.ofMillis(customHideDuration));
-                    assertAnimationDurations(editor, ime(), customShowDuration, customHideDuration);
+                    mImManager.setImeHideAnimationDurationOverrideMillis(
+                            editor, customHideDuration);
+                    assertAnimationDurationOverridesMillis(
+                            editor, customShowDuration, customHideDuration);
+                    assertAnimationDurationsMillis(
+                            editor, ime(), customShowDuration, customHideDuration);
 
-                    mImManager.setImeHideAnimationDurationOverride(editor, null);
-                    assertAnimationDurationOverrides(
-                            editor, Duration.ofMillis(customShowDuration), null);
-                    assertAnimationDurations(
+                    mImManager.setImeHideAnimationDurationOverrideMillis(editor, -1);
+                    assertAnimationDurationOverridesMillis(editor, customShowDuration, -1);
+                    assertAnimationDurationsMillis(
                             editor, ime(), customShowDuration, defaultHideDuration);
 
-                    mImManager.setImeShowAnimationDurationOverride(editor, null);
-                    assertAnimationDurationOverrides(editor, null, null);
-                    assertAnimationDurations(
+                    mImManager.setImeShowAnimationDurationOverrideMillis(editor, -1);
+                    assertAnimationDurationOverridesMillis(editor, -1, -1);
+                    assertAnimationDurationsMillis(
                             editor, ime(), defaultShowDuration, defaultHideDuration);
                 });
     }
@@ -550,8 +544,8 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
     @Test
     @ApiTest(
             apis = {
-                "android.view.inputmethod.InputMethodManager#setImeShowAnimationDurationOverride",
-                "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverride",
+                "android.view.inputmethod.InputMethodManager#setImeShowAnimationDurationOverrideMillis",
+                "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverrideMillis",
             })
     @RequiresFlagsEnabled(Flags.FLAG_CONFIGURABLE_IME_ANIMATION_DURATION)
     public void testImeAnimationDurationOverridesDoNotAffectNonImeAnimations() throws Exception {
@@ -564,15 +558,15 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
 
         withFullscreenEditorActivityAndMockImeSession(
                 editor -> {
-                    assertAnimationDurationOverrides(editor, null, null);
+                    assertAnimationDurationOverridesMillis(editor, -1, -1);
 
                     var defaultDurations = getAnimationDurationsMillis(editor, navigationBars());
                     long defaultShowDuration = defaultDurations.first;
                     long defaultHideDuration = defaultDurations.second;
 
-                    mImManager.setImeShowAnimationDurationOverride(editor, Duration.ofMillis(1531));
-                    mImManager.setImeHideAnimationDurationOverride(editor, Duration.ofMillis(3459));
-                    assertAnimationDurations(
+                    mImManager.setImeShowAnimationDurationOverrideMillis(editor, 1531);
+                    mImManager.setImeHideAnimationDurationOverrideMillis(editor, 3459);
+                    assertAnimationDurationsMillis(
                             editor, navigationBars(), defaultShowDuration, defaultHideDuration);
                 });
     }
@@ -580,10 +574,10 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
     @Test
     @ApiTest(
             apis = {
-                "android.view.inputmethod.InputMethodManager#getImeShowAnimationDurationOverride",
-                "android.view.inputmethod.InputMethodManager#setImeShowAnimationDurationOverride",
-                "android.view.inputmethod.InputMethodManager#getImeHideAnimationDurationOverride",
-                "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverride",
+                "android.view.inputmethod.InputMethodManager#getImeShowAnimationDurationOverrideMillis",
+                "android.view.inputmethod.InputMethodManager#setImeShowAnimationDurationOverrideMillis",
+                "android.view.inputmethod.InputMethodManager#getImeHideAnimationDurationOverrideMillis",
+                "android.view.inputmethod.InputMethodManager#setImeHideAnimationDurationOverrideMillis",
             })
     @RequiresFlagsEnabled(Flags.FLAG_CONFIGURABLE_IME_ANIMATION_DURATION)
     public void testInvalidImeAnimationDurationOverrides() throws Exception {
@@ -597,20 +591,22 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
                     assertThrows(
                             IllegalArgumentException.class,
                             () ->
-                                    mImManager.setImeShowAnimationDurationOverride(
-                                            editor, Duration.ofSeconds(-5)));
+                                    mImManager.setImeShowAnimationDurationOverrideMillis(
+                                            editor, -5000));
                     assertThrows(
                             IllegalArgumentException.class,
                             () ->
-                                    mImManager.setImeHideAnimationDurationOverride(
-                                            editor, Duration.ofSeconds(-12)));
+                                    mImManager.setImeHideAnimationDurationOverrideMillis(
+                                            editor, -12000));
 
-                    assertNull(
+                    assertEquals(
                             "Invalid show duration is not stored",
-                            mImManager.getImeShowAnimationDurationOverride(editor));
-                    assertNull(
+                            -1,
+                            mImManager.getImeShowAnimationDurationOverrideMillis(editor));
+                    assertEquals(
                             "Invalid hide duration is not stored",
-                            mImManager.getImeHideAnimationDurationOverride(editor));
+                            -1,
+                            mImManager.getImeHideAnimationDurationOverrideMillis(editor));
                 });
     }
 
@@ -648,19 +644,19 @@ public final class InputMethodManagerTest extends EndToEndImeTestBase {
         }
     }
 
-    private void assertAnimationDurationOverrides(
-            @NonNull View view, @Nullable Duration showDuration, @Nullable Duration hideDuration) {
+    private void assertAnimationDurationOverridesMillis(
+            @NonNull View view, long showDurationMillis, long hideDurationMillis) {
         assertEquals(
                 "Show animation duration override should match",
-                showDuration,
-                mImManager.getImeShowAnimationDurationOverride(view));
+                showDurationMillis,
+                mImManager.getImeShowAnimationDurationOverrideMillis(view));
         assertEquals(
                 "Hide animation duration override should match",
-                hideDuration,
-                mImManager.getImeHideAnimationDurationOverride(view));
+                hideDurationMillis,
+                mImManager.getImeHideAnimationDurationOverrideMillis(view));
     }
 
-    private void assertAnimationDurations(
+    private void assertAnimationDurationsMillis(
             @NonNull View view, int types, long showDurationMillis, long hideDurationMillis)
             throws InterruptedException, TimeoutException {
         var durations = getAnimationDurationsMillis(view, types);
