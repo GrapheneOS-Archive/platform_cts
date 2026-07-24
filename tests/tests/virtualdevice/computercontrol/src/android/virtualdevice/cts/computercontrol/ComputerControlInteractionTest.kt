@@ -656,11 +656,6 @@ class ComputerControlInteractionTest {
     }
 
     @Test
-    fun screenshot_allowedBeforeInteraction_whenSecureContentVisible() {
-        verifyScreenshotAllowed { launchSecureContentSession() }
-    }
-
-    @Test
     fun screenshot_allowedBeforeInteraction_whenDisallowedActivityLaunchedInSameTask() {
         verifyScreenshotAllowed { launchDisallowedActivityInSameTaskSession() }
     }
@@ -689,7 +684,14 @@ class ComputerControlInteractionTest {
     }
 
     // ===========================================================================
-    // Mirror Handover - Screenshot Blocked for Disallowed Activity
+    // Mirror Handover - Screenshot Blocked
+
+    @Test
+    fun screenshot_blocked_whenSecureContentVisible() {
+        launchSecureContentSession().use { testAppAgent ->
+            testAppAgent.assertScreenshotBlocked()
+        }
+    }
 
     @Test
     fun screenshot_blocked_whenDisallowedActivityLaunchedInNewTask() {
