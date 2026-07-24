@@ -219,51 +219,21 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
     )
     @Test
     @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
-    fun testCreateCrossDeviceAuth_withoutPermission_throwsSecurityException() {
-        assertThrows(SecurityException::class.java) {
-            authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
-                DeviceId.Builder()
-                    .setCustomId(TEST_DEVICE_ID)
-                    .build(),
-                "requestingPackageName",
-                testExecutor,
-                EmptyCrossDeviceOutcomeReceiver<ByteArray>()
-            )
-        }
-    }
-
-    @ApiTest(
-        apis =
-            [
-                ("android.security.authenticationpolicy.AuthenticationPolicyManager" +
-                        "#createCrossDeviceAuthenticationRequest"),
-            ]
-    )
-    @Test
-    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
     fun testCreateCrossDeviceAuth_unassociatedDevice_throwsException() {
-        val deviceId = DeviceId.Builder()
-            .setCustomId("non_existent_device")
-            .build()
-        val requestingPackageName = "a.package.name"
+        val obfuscatedDeviceId = "non_existent_device"
 
-        TestApis.permissions().withPermission(
-            MANAGE_CROSS_DEVICE_AUTHENTICATED_MESSAGES
-        ).use {
-            val outcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
-            authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
-                deviceId,
-                requestingPackageName,
-                testExecutor,
-                outcomeReceiver
-            )
+        val outcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
+        authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
+            obfuscatedDeviceId,
+            testExecutor,
+            outcomeReceiver
+        )
 
-            val exception = assertThrows(CrossDeviceAuthenticationException::class.java) {
-                outcomeReceiver.awaitOutcome()
-            }
-            assertThat(exception.getErrorCode())
-                .isEqualTo(CrossDeviceAuthenticationException.ERROR_SERIALIZATION_FAILED)
+        val exception = assertThrows(CrossDeviceAuthenticationException::class.java) {
+            outcomeReceiver.awaitOutcome()
         }
+        assertThat(exception.getErrorCode())
+            .isEqualTo(CrossDeviceAuthenticationException.ERROR_SERIALIZATION_FAILED)
     }
 
     @ApiTest(
@@ -1161,6 +1131,9 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
         }
     }
 
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> nullValue(): T = null as T
+
     @ApiTest(
         apis =
             [
@@ -1170,23 +1143,32 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
     )
     @Test
     @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
-    fun testCreatePublicCrossDeviceAuth_withoutPermission_unassociatedDevice_throwsSerializationException() {
-        val deviceId = DeviceId.Builder()
-            .setCustomId("non_existent_device")
-            .build()
-
+    fun testCreateCrossDeviceAuth_nullParameters_throwsNullPointerException() {
         val outcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
-        authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
-            deviceId,
-            DIRECT_EXECUTOR,
-            outcomeReceiver
-        )
 
-        val exception = assertThrows(CrossDeviceAuthenticationException::class.java) {
-            outcomeReceiver.awaitOutcome()
+        assertThrows(NullPointerException::class.java) {
+            authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
+                nullValue(),
+                DIRECT_EXECUTOR,
+                outcomeReceiver
+            )
         }
-        assertThat(exception.getErrorCode())
-            .isEqualTo(CrossDeviceAuthenticationException.ERROR_SERIALIZATION_FAILED)
+
+        assertThrows(NullPointerException::class.java) {
+            authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
+                "device_id",
+                nullValue(),
+                outcomeReceiver
+            )
+        }
+
+        assertThrows(NullPointerException::class.java) {
+            authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
+                "device_id",
+                DIRECT_EXECUTOR,
+                nullValue()
+            )
+        }
     }
 
     @ApiTest(
@@ -1528,6 +1510,37 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
             assertThat(exception.getErrorCode())
                 .isEqualTo(CrossDeviceAuthenticationException.ERROR_INVALID_PACKAGE)
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
+    fun testCrossDeviceAuthenticationException_constructors() {
+        val exceptionWithCodeOnly =
+            CrossDeviceAuthenticationException(CrossDeviceAuthenticationException.ERROR_UNAUTHORIZED)
+        assertThat(exceptionWithCodeOnly.errorCode)
+            .isEqualTo(CrossDeviceAuthenticationException.ERROR_UNAUTHORIZED)
+        assertThat(exceptionWithCodeOnly.message).isNotNull()
+
+        val exceptionWithMessage =
+            CrossDeviceAuthenticationException(
+                CrossDeviceAuthenticationException.ERROR_INVALID_PACKAGE,
+                "Invalid package"
+            )
+        assertThat(exceptionWithMessage.errorCode)
+            .isEqualTo(CrossDeviceAuthenticationException.ERROR_INVALID_PACKAGE)
+        assertThat(exceptionWithMessage.message).isEqualTo("Invalid package")
+
+        val cause = IllegalArgumentException("cause")
+        val exceptionWithCause =
+            CrossDeviceAuthenticationException(
+                CrossDeviceAuthenticationException.ERROR_DECRYPTION_FAILED,
+                "Decryption failed",
+                cause
+            )
+        assertThat(exceptionWithCause.errorCode)
+            .isEqualTo(CrossDeviceAuthenticationException.ERROR_DECRYPTION_FAILED)
+        assertThat(exceptionWithCause.message).isEqualTo("Decryption failed")
+        assertThat(exceptionWithCause.cause).isEqualTo(cause)
     }
 }
 
