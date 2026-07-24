@@ -25,6 +25,7 @@ import android.cts.statsdatom.lib.DeviceUtils;
 import android.cts.statsdatom.lib.ReportUtils;
 
 import com.android.os.StatsLog;
+import com.android.os.packagemanager.InstallStage;
 import com.android.os.packagemanager.PackagemanagerExtensionAtoms;
 import com.android.os.packagemanager.PiaInstallStagesReported;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
@@ -108,10 +109,10 @@ public class PiaStagesLatencyTrackerStatsTest extends BaseHostJUnit4Test {
                 Truth.assertThat(atom.getInstallStagesList().size()).isGreaterThan(0);
                 Truth.assertThat(atom.getInstallStagesList())
                         .containsExactly(
-                                PiaInstallStagesReported.InstallStage.STAGE_STAGING,
-                                PiaInstallStagesReported.InstallStage.STAGE_USER_ACTION_REQUIRED,
-                                PiaInstallStagesReported.InstallStage.STAGE_INSTALLING,
-                                PiaInstallStagesReported.InstallStage.STAGE_SUCCESS);
+                                InstallStage.STAGE_STAGING,
+                                InstallStage.STAGE_USER_ACTION_REQUIRED,
+                                InstallStage.STAGE_INSTALLING,
+                                InstallStage.STAGE_SUCCESS);
                 Truth.assertThat(atom.getInstallStagesLatencyMsList().size())
                         .isEqualTo(atom.getInstallStagesList().size());
 
@@ -169,8 +170,8 @@ public class PiaStagesLatencyTrackerStatsTest extends BaseHostJUnit4Test {
                         .isEqualTo(atom.getInstallStagesList().size());
                 Truth.assertThat(atom.getInstallStagesList())
                         .containsExactly(
-                                PiaInstallStagesReported.InstallStage.STAGE_STAGING,
-                                PiaInstallStagesReported.InstallStage.STAGE_USER_ACTION_REQUIRED);
+                                InstallStage.STAGE_STAGING,
+                                InstallStage.STAGE_USER_ACTION_REQUIRED);
 
                 foundTargetAtom = true;
                 break;
