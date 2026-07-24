@@ -39,7 +39,6 @@ import static androidx.test.ext.truth.os.BundleSubject.assertThat;
 import static com.android.media.flags.Flags.FLAG_ENABLE_GET_TRANSFERABLE_ROUTES;
 import static com.android.media.flags.Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2;
 import static com.android.media.flags.Flags.FLAG_ENABLE_PRIVILEGED_ROUTING_FOR_MEDIA_ROUTING_CONTROL;
-import static com.android.media.flags.Flags.FLAG_ENABLE_SUGGESTED_DEVICE_API;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -1588,21 +1587,18 @@ public class MediaRouter2Test {
         assertThat(preferenceChangedLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isFalse();
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void proxyRouterSetSuggestedDeviceInfo_notifiesCallback() throws InterruptedException {
         testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
                 getProxyRouter(), getProxyRouter(), /* registerRouteCallback= */ true);
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void localRouterSetSuggestedDeviceInfo_notifiesCallback() throws InterruptedException {
         testRouterSetsSuggestedDeviceInfoAndNotifiesCallback(
                 mRouter2, mRouter2, /* registerRouteCallback= */ true);
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void proxyRouterSetSuggestedDeviceInfo_notifiesCallback_inLocalRouter()
             throws InterruptedException {
@@ -1610,7 +1606,6 @@ public class MediaRouter2Test {
                 getProxyRouter(), mRouter2, /* registerRouteCallback= */ true);
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void localRouterSetSuggestedDeviceInfo_notifiesCallback_inProxyRouter()
             throws InterruptedException {
@@ -1618,7 +1613,6 @@ public class MediaRouter2Test {
                 mRouter2, getProxyRouter(), /* registerRouteCallback= */ true);
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void localRouterSetSuggestions_withoutSettingRouteCallback_notifiesCallback()
             throws InterruptedException {
@@ -1626,19 +1620,16 @@ public class MediaRouter2Test {
                 mRouter2, mRouter2, /* registerRouteCallback= */ false);
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void proxyRouterClearsSuggestions_callbackNotified() throws InterruptedException {
         testRouterClearsSuggestionAndNotifiesCallback(getProxyRouter());
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void localRouterClearsSuggestions_callbackNotified() throws InterruptedException {
         testRouterClearsSuggestionAndNotifiesCallback(mRouter2);
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void proxyRouterRequestSuggestion_callbackNotified() throws InterruptedException {
         MediaRouter2 proxyRouter = getProxyRouter();
@@ -1655,7 +1646,6 @@ public class MediaRouter2Test {
         }
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void localRouterRequestSuggestion_callbackNotNotified() throws InterruptedException {
         MediaRouter2 proxyRouter = getProxyRouter();
@@ -1750,13 +1740,11 @@ public class MediaRouter2Test {
         assertThat(callback.mLastSuggestedDeviceInfo).isNull();
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void proxyRouterGetSuggestedDeviceInfo() {
         testRouterGetSuggestedDeviceInfo(getProxyRouter());
     }
 
-    @RequiresFlagsEnabled({FLAG_ENABLE_SUGGESTED_DEVICE_API})
     @Test
     public void localRouterGetSuggestedDeviceInfo() {
         testRouterGetSuggestedDeviceInfo(mRouter2);
