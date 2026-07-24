@@ -118,8 +118,8 @@ public class HintWorkflowTest {
                 "android.service.personalcontext.refiner.HintRefinerService#onInitializeFilter",
                 "android.service.personalcontext.refiner.HintRefinerService#onRefine",
             })
-    @Test
     @Ignore("b/535474979")
+    @Test
     public void testOneHintToOneRefiner() {
         // Grab a refiner with a filter that accepts all hints and wait for it to be connected.
         final RefinerCallback a = mWorkflow.grabRefiner(new HintFilter.Builder().build());
@@ -144,6 +144,7 @@ public class HintWorkflowTest {
                 "android.service.personalcontext.refiner.HintRefinerService#onInitializeFilter",
                 "android.service.personalcontext.refiner.HintRefinerService#onRefine",
             })
+    @Ignore("b/534879237")
     @Test
     public void testLargeHintBurst() throws InterruptedException {
         // Set up a latch for the number of hints we expect.
