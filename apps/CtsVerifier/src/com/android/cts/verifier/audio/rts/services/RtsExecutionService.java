@@ -120,12 +120,14 @@ public class RtsExecutionService extends Service {
                                     TAG,
                                     "Test execution thread spawned for target unit: " + testFqcn);
                             try {
+                                long startTimeMs = System.currentTimeMillis();
                                 Class<?> testClass = loadTestClass(testFqcn);
                                 Constructor<?> constructor =
                                         testClass.getConstructor(Context.class);
 
                                 RtsBaseTest.TestListener listener =
                                         (status, message) -> {
+                                            long endTimeMs = System.currentTimeMillis();
                                             Log.i(
                                                     TAG,
                                                     "Test execution finished cleanly. Status: "
@@ -145,6 +147,10 @@ public class RtsExecutionService extends Service {
                                                     RtsConstants.EXTRA_TEST_MESSAGE, message);
                                             broadcastIntent.putExtra(
                                                     RtsConstants.EXTRA_DISPLAY_MODE, displayMode);
+                                            broadcastIntent.putExtra(
+                                                    RtsConstants.EXTRA_START_TIME_MS, startTimeMs);
+                                            broadcastIntent.putExtra(
+                                                    RtsConstants.EXTRA_END_TIME_MS, endTimeMs);
                                             sendBroadcast(broadcastIntent);
                                             stopSelf(startId);
                                         };

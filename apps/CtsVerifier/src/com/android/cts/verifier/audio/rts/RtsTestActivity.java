@@ -31,7 +31,7 @@ import android.view.WindowManager;
 import android.widget.ListView;
 import android.widget.Toast;
 
-import com.android.compatibility.common.util.ReportLog;
+import com.android.compatibility.common.util.TestResultHistory;
 import com.android.cts.verifier.ArrayTestListAdapter;
 import com.android.cts.verifier.DialogTestListActivity;
 import com.android.cts.verifier.R;
@@ -48,7 +48,9 @@ import com.android.cts.verifier.audio.rts.utils.RtsTestUtils;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -86,6 +88,14 @@ public class RtsTestActivity extends DialogTestListActivity {
                         }
 
                         String message = intent.getStringExtra(RtsConstants.EXTRA_TEST_MESSAGE);
+                        long startTimeMs =
+                                intent.getLongExtra(RtsConstants.EXTRA_START_TIME_MS, -1L);
+                        long endTimeMs = intent.getLongExtra(RtsConstants.EXTRA_END_TIME_MS, -1L);
+                        if (startTimeMs < 0 || endTimeMs < 0) {
+                            Log.w(TAG, testFqcn + " missing start/end time. Setting to now.");
+                            startTimeMs = endTimeMs = System.currentTimeMillis();
+                        }
+
                         String displayMode = intent.getStringExtra(RtsConstants.EXTRA_DISPLAY_MODE);
                         if (displayMode == null) {
                             Log.w(
@@ -94,7 +104,8 @@ public class RtsTestActivity extends DialogTestListActivity {
                                             + " to TestListActivity display mode.");
                             displayMode = TestListActivity.getDisplayMode(context);
                         }
-                        setCtsvTestResult(testFqcn, status, message, displayMode, null, null);
+                        setCtsvTestResult(
+                                testFqcn, status, message, displayMode, startTimeMs, endTimeMs);
                     }
                 }
             };
@@ -104,8 +115,8 @@ public class RtsTestActivity extends DialogTestListActivity {
             TestStatus status,
             String message,
             String displayMode,
-            ReportLog reportLog,
-            TestResultHistoryCollection historyCollection) {
+            long startTimeMs,
+            long endTimeMs) {
         boolean passed;
         switch (status) {
             case TEST_STATUS_PASSED:
@@ -125,6 +136,13 @@ public class RtsTestActivity extends DialogTestListActivity {
         }
 
         String ctsvTestId = TestListAdapter.setTestNameSuffix(displayMode, testFqcn);
+        TestResultHistoryCollection historyCollection =
+                mAdapter != null ? mAdapter.getHistoryCollection(ctsvTestId) : null;
+        if (historyCollection == null) {
+            historyCollection = new TestResultHistoryCollection();
+        }
+        var record = new TestResultHistory.ExecutionRecord(startTimeMs, endTimeMs, true);
+        historyCollection.addAll(ctsvTestId, new HashSet<>(Set.of(record)));
 
         if (passed) {
             Log.i(
@@ -135,8 +153,7 @@ public class RtsTestActivity extends DialogTestListActivity {
                             + status.name()
                             + " -> marking as PASS. Message: "
                             + message);
-            TestResult.setPassedResult(
-                    RtsTestActivity.this, ctsvTestId, message, reportLog, historyCollection);
+            TestResult.setPassedResult(this, ctsvTestId, message, null, historyCollection);
         } else {
             Log.i(
                     TAG,
@@ -146,8 +163,11 @@ public class RtsTestActivity extends DialogTestListActivity {
                             + status.name()
                             + " -> marking as FAIL. Message: "
                             + message);
-            TestResult.setFailedResult(
-                    RtsTestActivity.this, ctsvTestId, message, reportLog, historyCollection);
+            TestResult.setFailedResult(this, ctsvTestId, message, null, historyCollection);
+        }
+
+        if (mAdapter != null) {
+            mAdapter.loadTestResults();
         }
     }
 
