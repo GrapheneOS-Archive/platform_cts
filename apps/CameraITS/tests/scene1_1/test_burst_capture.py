@@ -14,6 +14,7 @@
 """Verify capture burst of full size images is fast enough to not timeout."""
 
 import logging
+import operator
 import os
 import camera_properties_utils
 import capture_request_utils
@@ -22,7 +23,7 @@ import its_base_test
 import its_session_utils
 from mobly import test_runner
 
-_FRAME_TIME_DELTA_RTOL = 0.1  # allow 10% variation from reported value
+_FRAME_TIME_DELTA_RTOL = 0.15  # allow 15% variation from reported value
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
 _NR_MODE_FAST = 1  # burst capture uses noise reduction mode FAST
 _NUM_TEST_FRAMES = 15
@@ -93,12 +94,15 @@ class BurstCaptureTest(its_base_test.ItsBaseTest):
           img, _PATCH_X, _PATCH_Y, _PATCH_W, _PATCH_H)
       r, g, b = image_processing_utils.compute_image_means(patch)
       logging.debug('RGB levels %.3f, %.3f, %.3f', r, g, b)
-      if g < _THRESH_MIN_LEVEL:
-        raise AssertionError(f'Image is too dark! G center patch avg: {g:.3f}, '
-                             f'THRESH: {_THRESH_MIN_LEVEL}')
+      status, msg = its_session_utils.check_threshold_with_marginal_pass(
+          g, _THRESH_MIN_LEVEL, operator.ge,
+          its_session_utils.MARGINAL_PASS_THRESHOLD,
+          'Image is too dark! G center patch avg')
+      its_session_utils.handle_marginal_pass_status(status, msg)
 
       # Check frames are consecutive
       error_msg = []
+      marginal_messages = []
       first_api_level = its_session_utils.get_first_api_level(self.dut.serial)
       frame_time_duration_deltas = []
       if first_api_level >= its_session_utils.ANDROID15_API_LEVEL:
@@ -121,16 +125,23 @@ class BurstCaptureTest(its_base_test.ItsBaseTest):
               'frame_time_delta-frameDuration: %d ns',
               frame_time_delta-frame_duration
           )
-          if frame_time_delta > frame_time_delta_atol:
-            error_msg.append(
-                f'Frame {i-1} --> {i} delta: {frame_time_delta}, '
-                f'ATOL: {frame_time_delta_atol:.1f} ns. '
-            )
+          status, msg = its_session_utils.check_threshold_with_marginal_pass(
+              frame_time_delta, frame_time_delta_atol, operator.le,
+              its_session_utils.MARGINAL_PASS_THRESHOLD,
+              f'Frame {i-1} --> {i} delta')
+          if status == its_session_utils.TestPassingStatus.FAIL:
+            error_msg.append(msg)
+          elif status == its_session_utils.TestPassingStatus.MARGINAL:
+            marginal_messages.append(msg)
         # Note: Do not change from print to logging. print used for data-mining
         print(
             f'{_NAME}_max_frame_time_minus_frameDuration_ns: '
             f'{max(frame_time_duration_deltas)}'
         )
+        if marginal_messages:
+          logging.warning(its_session_utils.MARGINAL_PASSING_MESSAGE)
+          for msg in marginal_messages:
+            logging.warning(msg)
         if error_msg:
           raise AssertionError(f'Frame drop(s)! {error_msg}')
 

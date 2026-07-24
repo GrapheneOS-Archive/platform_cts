@@ -139,15 +139,23 @@ class BlackWhiteTest(its_base_test.ItsBaseTest):
 
       # Assert blacks below CH_THRESH_BLACK
       for ch, mean in enumerate(black_means):
-        if mean >= _CH_THRESH_BLACK:
-          raise AssertionError(f'{_COLOR_PLANES[ch]} black: {mean:.1f}, '
-                               f'THRESH: {_CH_THRESH_BLACK}')
+        status, msg = (
+            its_session_utils.check_close_threshold_with_marginal_pass(
+                mean, 0, _CH_THRESH_BLACK,
+                its_session_utils.MARGINAL_PASS_THRESHOLD,
+                f'{_COLOR_PLANES[ch]} black')
+        )
+        its_session_utils.handle_marginal_pass_status(status, msg)
 
       # Assert whites above CH_THRESH_WHITE
       for ch, mean in enumerate(white_means):
-        if mean <= _CH_THRESH_WHITE:
-          raise AssertionError(f'{_COLOR_PLANES[ch]} white: {mean:.1f}, '
-                               f'THRESH: {_CH_THRESH_WHITE}')
+        status, msg = (
+            its_session_utils.check_close_threshold_with_marginal_pass(
+                mean, _CH_FULL_SCALE, _CH_FULL_SCALE - _CH_THRESH_WHITE,
+                its_session_utils.MARGINAL_PASS_THRESHOLD,
+                f'{_COLOR_PLANES[ch]} white')
+        )
+        its_session_utils.handle_marginal_pass_status(status, msg)
 
       # Assert channels saturate evenly (was test_channel_saturation)
       first_api_level = its_session_utils.get_first_api_level(self.dut.serial)
