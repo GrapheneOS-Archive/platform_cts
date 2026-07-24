@@ -77,7 +77,6 @@
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testSetLeadingIcons_tooManyLeadingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testSetTrailingIcons_tooManyTrailingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_copyConstructor_works"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_copyConstructor_works_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_emptyIconLists_throwsIllegalArgumentException"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_emptyText_throwsIllegalArgumentException"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_leadingIconListWithNull_throwsNPE"/>
@@ -89,21 +88,17 @@
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_setClickAction_invalidBroadcast_throwsException"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_setText_work"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_settersNullOrEmpty_work"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_settersNull_work_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_setters_work"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_setters_work_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_text_validArgs_succeeds"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_tooManyLeadingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_tooManyTrailingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_trailingIconListWithNull_throwsNPE"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_trailingIcons_validArgs_succeeds"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_validArgs_succeeds_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testMaxLeadingIcons_atLeastOne"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testMaxLeadingIcons_correctValue"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testMaxTrailingIcons_atLeastOne"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testMaxTrailingIcons_correctValue"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testParcelable_works"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testParcelable_works_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testSetLeadingIcons_tooManyLeadingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testSetTrailingIcons_tooManyTrailingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskOutcomeTest#testBuilder_default_succeeds"/>
