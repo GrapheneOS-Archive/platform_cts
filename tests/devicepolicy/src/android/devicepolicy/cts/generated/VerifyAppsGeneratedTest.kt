@@ -33,7 +33,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -67,14 +66,6 @@ public final class VerifyAppsPolicyScopeDevice
 @RunWith(BedsteadJUnit4::class)
 @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_VERIFY_APPS)
 @UsesEnterprisePolicies(scopeDevice = VerifyAppsPolicyScopeDevice::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.AdvancedSecurityOverrides#VERIFY_APPS",
-            "android.app.admin.policy.AdvancedSecurityOverrides#VERIFY_APPS_ENABLED",
-            "android.app.admin.policy.AdvancedSecurityOverrides#VERIFY_APPS_USER_CHOICE",
-        ]
-)
 class VerifyAppsGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { AdvancedSecurityOverrides.VERIFY_APPS }

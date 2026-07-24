@@ -29,7 +29,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -59,14 +58,6 @@ public final class SafeBootPolicyScopeDevice
 @RunWith(BedsteadJUnit4::class)
 @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_SAFE_BOOT)
 @UsesEnterprisePolicies(scopeDevice = SafeBootPolicyScopeDevice::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.AdvancedSecurityOverrides#SAFE_BOOT",
-            "android.app.admin.policy.AdvancedSecurityOverrides#SAFE_BOOT_ALLOWED",
-            "android.app.admin.policy.AdvancedSecurityOverrides#SAFE_BOOT_DISALLOWED",
-        ]
-)
 class SafeBootGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { AdvancedSecurityOverrides.SAFE_BOOT }

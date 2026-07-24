@@ -32,7 +32,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -83,14 +82,6 @@ public final class AssistContentPolicyScopeDevice
 @UsesEnterprisePolicies(
     scopeUser = AssistContentPolicyScopeUser::class,
     scopeDevice = AssistContentPolicyScopeDevice::class,
-)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.DataLeakPrevention#ASSIST_CONTENT",
-            "android.app.admin.policy.DataLeakPrevention#ASSIST_CONTENT_ALLOWED",
-            "android.app.admin.policy.DataLeakPrevention#ASSIST_CONTENT_DISALLOWED",
-        ]
 )
 class AssistContentGeneratedTest : CommonPolicyTests<Int>() {
 

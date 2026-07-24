@@ -28,7 +28,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -60,14 +59,6 @@ public final class CellularDataUsagePolicyScopeDevice
     Flags.FLAG_POLICY_STREAMLINING_CELLULAR_DATA_USAGE,
 )
 @UsesEnterprisePolicies(scopeDevice = CellularDataUsagePolicyScopeDevice::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.DeviceConnectivityManagement.MobileNetworks#CELLULAR_DATA_USAGE",
-            "android.app.admin.policy.DeviceConnectivityManagement.MobileNetworks#CELLULAR_DATA_USAGE_DISABLED",
-            "android.app.admin.policy.DeviceConnectivityManagement.MobileNetworks#CELLULAR_DATA_USAGE_USER_CHOICE",
-        ]
-)
 class CellularDataUsageGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { MobileNetworks.CELLULAR_DATA_USAGE }

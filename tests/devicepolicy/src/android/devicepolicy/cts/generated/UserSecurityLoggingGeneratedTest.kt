@@ -31,7 +31,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -62,14 +61,6 @@ public final class UserSecurityLoggingPolicyScopeUser
     Flags.FLAG_POLICY_STREAMLINING_SECURITY_LOGGING_ENABLED,
 )
 @UsesEnterprisePolicies(scopeUser = UserSecurityLoggingPolicyScopeUser::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.Reporting#SECURITY_LOGGING_DISABLED",
-            "android.app.admin.policy.Reporting#SECURITY_LOGGING_ENABLED",
-            "android.app.admin.policy.Reporting#USER_SECURITY_LOGGING",
-        ]
-)
 class UserSecurityLoggingGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { Reporting.USER_SECURITY_LOGGING }

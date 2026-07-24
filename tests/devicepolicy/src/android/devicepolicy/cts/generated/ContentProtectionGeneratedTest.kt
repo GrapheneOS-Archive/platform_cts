@@ -33,7 +33,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -88,15 +87,6 @@ public final class ContentProtectionPolicyScopeDevice
 @UsesEnterprisePolicies(
     scopeUser = ContentProtectionPolicyScopeUser::class,
     scopeDevice = ContentProtectionPolicyScopeDevice::class,
-)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.AdvancedSecurityOverrides#CONTENT_PROTECTION",
-            "android.app.admin.policy.AdvancedSecurityOverrides#CONTENT_PROTECTION_DISABLED",
-            "android.app.admin.policy.AdvancedSecurityOverrides#CONTENT_PROTECTION_ENABLED",
-            "android.app.admin.policy.AdvancedSecurityOverrides#CONTENT_PROTECTION_USER_CHOICE",
-        ]
 )
 class ContentProtectionGeneratedTest : CommonPolicyTests<Int>() {
 
