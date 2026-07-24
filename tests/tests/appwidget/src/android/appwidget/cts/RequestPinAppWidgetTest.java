@@ -19,9 +19,7 @@ package android.appwidget.cts;
 import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 import static android.content.pm.cts.util.PackageTestUtils.setPackageAppLockEnabledScoped;
 import static android.server.wm.UiDeviceUtils.pressHomeButton;
-
 import static com.google.common.truth.Truth.assertThat;
-
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -47,22 +45,20 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.WindowManagerStateHelper;
 import android.util.Log;
-
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.sts.common.LockSettingsUtil;
-
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
 
 @AppModeFull(reason = "Instant apps cannot provide or host app widgets")
 public class RequestPinAppWidgetTest extends AppWidgetTestCase {
@@ -243,10 +239,26 @@ public class RequestPinAppWidgetTest extends AppWidgetTestCase {
                 return s.substring(PREFIX.length(), s.length() - POSTFIX.length());
             }
         }
-        throw new Exception("Default launcher not found");
+        return null;
     }
 
     private void setLauncher(String component, boolean waitForLauncher) throws Exception {
+        if (component == null) {
+            String currentLauncher = getDefaultLauncher();
+            if (currentLauncher != null) {
+                ComponentName cn = ComponentName.unflattenFromString(currentLauncher);
+                if (cn != null) {
+                    String currentPkg = cn.getPackageName();
+                    runShellCommand("cmd role remove-role-holder --user "
+                            + getInstrumentation().getContext().getUserId()
+                            + " android.app.role.HOME " + currentPkg);
+                }
+            }
+            if (waitForLauncher) {
+                waitForLauncher(null);
+            }
+            return;
+        }
         Log.i("BalActivity", "cmd package set-home-activity --user "
                 + getInstrumentation().getContext().getUserId() + " " + component);
         final String previousLauncher = getDefaultLauncher();
@@ -256,7 +268,12 @@ public class RequestPinAppWidgetTest extends AppWidgetTestCase {
             waitForLauncher(component);
         }
         // Force restarting home activities so the new launcher takes effect
-        forceStopPackage(ComponentName.unflattenFromString(previousLauncher).getPackageName());
+        if (previousLauncher != null) {
+            ComponentName cn = ComponentName.unflattenFromString(previousLauncher);
+            if (cn != null) {
+                forceStopPackage(cn.getPackageName());
+            }
+        }
     }
 
     private void setLauncher(String component) throws Exception {
@@ -271,7 +288,7 @@ public class RequestPinAppWidgetTest extends AppWidgetTestCase {
             // Poll until the default launcher is updated in shortcut service.
             while (true) {
                 try {
-                    if (getDefaultLauncher().equals(component)) break;
+                    if (Objects.equals(getDefaultLauncher(), component)) break;
                     Thread.sleep(25);
                 } catch (Exception e) {
                     throw new RuntimeException(e);
