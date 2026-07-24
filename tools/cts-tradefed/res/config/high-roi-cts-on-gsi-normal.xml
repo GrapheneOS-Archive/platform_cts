@@ -2355,8 +2355,6 @@
     <!-- CtsScopedStorageGeneralTest -->
     <option name="compatibility:include-filter" value="CtsScopedStorageGeneralTest android.scopedstorage.cts.general.ScopedStorageDeviceTest#testSecondaryUserIsolation[volume=external]"/>
     <option name="compatibility:include-filter" value="CtsScopedStorageGeneralTest android.scopedstorage.cts.general.ScopedStorageDeviceTest#testWorkProfileUserIsolation[volume=external]"/>
-    <!-- CtsSdkSandboxHostSideTests -->
-    <option name="compatibility:include-filter" value="CtsSdkSandboxHostSideTests com.android.sdksandbox.cts.host.SdkSandboxDataIsolationHostTest#testSdkSandboxDataIsolation_CannotVerifyAppExistence"/>
     <!-- CtsSeccompHostTestCases -->
     <option name="compatibility:include-filter" value="CtsSeccompHostTestCases android.seccomp.cts.SeccompHostJUnit4DeviceTest#testAppZygoteSyscallsSafesetid"/>
     <option name="compatibility:include-filter" value="CtsSeccompHostTestCases android.seccomp.cts.SeccompHostJUnit4DeviceTest#testCTSSyscallBlocked"/>
