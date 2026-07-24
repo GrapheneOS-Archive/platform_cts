@@ -16,7 +16,6 @@
 
 package android.security.net.config.cts;
 
-import static android.security.Flags.FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION;
 import static android.security.NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_DISABLED;
 import static android.security.NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_ENABLED;
 import static android.security.NetworkSecurityPolicy.DOMAIN_ENCRYPTION_MODE_REQUIRED;
@@ -44,7 +43,6 @@ public class ECHNetworkSecurityConfigTest {
     private final NetworkSecurityPolicy mInstance = NetworkSecurityPolicy.getInstance();
 
     @Test
-    @RequiresFlagsEnabled(FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION)
     public void testDomainEncryptionMode_enabledDefault() throws Exception {
         assertEquals(
                 DOMAIN_ENCRYPTION_MODE_ENABLED,
@@ -52,8 +50,7 @@ public class ECHNetworkSecurityConfigTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({
-        FLAG_ENCRYPTED_CLIENT_HELLO_CONFIGURATION, FLAG_ENCRYPTED_CLIENT_HELLO_MODES})
+    @RequiresFlagsEnabled({FLAG_ENCRYPTED_CLIENT_HELLO_MODES})
     public void testDomainEncryptionMode_domainConfigOverride() throws Exception {
         assertEquals(
                 DOMAIN_ENCRYPTION_MODE_DISABLED, mInstance.getDomainEncryptionMode("android.com"));
