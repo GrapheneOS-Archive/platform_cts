@@ -1256,11 +1256,19 @@ def main():
               test_skipped = True
               break
 
-            if its_session_utils.NOT_YET_MANDATED_MESSAGE in content:
-              return_string = 'FAIL*'
-              num_not_mandated_fail += 1
-              test_not_yet_mandated = True
-              break
+            if test_code != 0:
+              if its_session_utils.NOT_YET_MANDATED_MESSAGE in content:
+                return_string = 'FAIL*'
+                num_not_mandated_fail += 1
+                test_not_yet_mandated = True
+                break
+              else:
+                return_string = 'FAIL '
+                if 'Problem with socket' in content and num_try != NUM_TRIES-1:
+                  logging.info('Retry %s/%s', s, test)
+                else:
+                  num_fail += 1
+                  break
 
             if its_session_utils.MARGINAL_PASSING_MESSAGE in content:
               return_string = 'PASS*'
@@ -1274,13 +1282,6 @@ def main():
               num_pass += 1
               break
 
-            if test_code != 0 and not test_not_yet_mandated:
-              return_string = 'FAIL '
-              if 'Problem with socket' in content and num_try != NUM_TRIES-1:
-                logging.info('Retry %s/%s', s, test)
-              else:
-                num_fail += 1
-                break
             os.remove(os.path.join(topdir, MOBLY_TEST_SUMMARY_TXT_FILE))
         status_prefix = ''
         if testbed_index is not None:
