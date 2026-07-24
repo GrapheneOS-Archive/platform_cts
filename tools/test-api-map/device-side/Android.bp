@@ -27,3 +27,13 @@ android_library {
     ],
     manifest: "AndroidManifest.xml",
 }
+
+android_ravenwood_test {
+    name: "apimapper-helper-device-tests",
+    srcs: ["tests/src/**/*.java"],
+    static_libs: [
+        "apimapper-helper-device-lib",
+        "junit",
+    ],
+    auto_gen_config: true,
+}

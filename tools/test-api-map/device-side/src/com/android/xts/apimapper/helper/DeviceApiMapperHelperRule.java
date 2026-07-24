@@ -34,15 +34,24 @@ public final class DeviceApiMapperHelperRule extends TestWatcher {
 
     public static final String CALL_STATS_PREFIX = "#callstats:";
     public static final String CALL_LOG_PREFIX = "#call:";
+    public static final String AIDL_CALL_STATS_PREFIX = "#aidlcallstats:";
+    public static final String AIDL_CALL_LOG_PREFIX = "#aidlcall:";
     private static final String TAG = "ApiMapperHelperRule";
 
     private final Set<String> mLogs = new HashSet<>();
     private final boolean mLogCalls;
     private final DeviceMethodCallStats mStats = new DeviceMethodCallStats();
+    private final DeviceMethodCallStats mAidlStats = new DeviceMethodCallStats();
 
     private final OnBeforeCallListener mListener =
-            (callerClass, callerMethod, opcode, methodOwner, methodName, descriptor, callerEntity)
-                    -> {
+            (callerClass,
+                    callerMethod,
+                    opcode,
+                    methodOwner,
+                    methodName,
+                    descriptor,
+                    callerEntity,
+                    isAidl) -> {
                 // Print out the method call.
                 logMethodCall(
                         callerClass,
@@ -51,12 +60,16 @@ public final class DeviceApiMapperHelperRule extends TestWatcher {
                         methodOwner,
                         methodName,
                         descriptor,
-                        callerEntity
-                );
-                String className = callerEntity == null
-                        ? methodOwner : callerEntity.getClass().getName();
+                        callerEntity,
+                        isAidl);
+                String className =
+                        callerEntity == null ? methodOwner : callerEntity.getClass().getName();
                 // Record the method call.
-                mStats.onMethodCalled(className, methodName, descriptor);
+                if (isAidl) {
+                    mAidlStats.onMethodCalled(className, methodName, descriptor);
+                } else {
+                    mStats.onMethodCalled(className, methodName, descriptor);
+                }
             };
 
     public DeviceApiMapperHelperRule() {
@@ -85,8 +98,8 @@ public final class DeviceApiMapperHelperRule extends TestWatcher {
             String methodOwner,
             String methodName,
             String descriptor,
-            Object callerEntity
-    ) {
+            Object callerEntity,
+            boolean isAidl) {
         if (!mLogCalls) {
             return;
         }
@@ -101,8 +114,15 @@ public final class DeviceApiMapperHelperRule extends TestWatcher {
             return;
         }
         mLogs.add(apiSignature);
-        log("%s %s:%s:%s:%s:%s", CALL_LOG_PREFIX, callerClass, callerMethod,
-                getPackageClass(realClass), methodName, descriptor);
+        String prefix = isAidl ? AIDL_CALL_LOG_PREFIX : CALL_LOG_PREFIX;
+        log(
+                "%s %s:%s:%s:%s:%s",
+                prefix,
+                callerClass,
+                callerMethod,
+                getPackageClass(realClass),
+                methodName,
+                descriptor);
     }
 
     @Override
@@ -132,5 +152,27 @@ public final class DeviceApiMapperHelperRule extends TestWatcher {
     private void finishCollectingApis(String className, String methodName) {
         DeviceMethodCallHook.removeOnBeforeCallListener();
         mStats.dump(TAG, CALL_STATS_PREFIX, className, methodName);
+        mAidlStats.dump(TAG, AIDL_CALL_STATS_PREFIX, className, methodName);
+    }
+
+    DeviceMethodCallStats getStats() {
+        return mStats;
+    }
+
+    DeviceMethodCallStats getAidlStats() {
+        return mAidlStats;
+    }
+
+    Set<String> getLogs() {
+        return mLogs;
+    }
+
+    boolean isLogCalls() {
+        return mLogCalls;
+    }
+
+    OnBeforeCallListener getListener() {
+        return mListener;
     }
 }
+

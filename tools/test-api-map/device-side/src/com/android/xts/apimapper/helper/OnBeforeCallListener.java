@@ -24,14 +24,22 @@ public interface OnBeforeCallListener {
     /**
      * Actions taken before a method call.
      *
-     * @param callerClass The class name of the caller.
-     * @param callerMethod The method name of the caller.
-     * @param opcode The opcode of the call.
-     * @param methodOwner The class name of the called method.
-     * @param methodName The method name of the callee.
-     * @param descriptor The parameter description of the callee.
-     * @param callerEntity The entity object of the caller. Null for non-virtual/interface calls.
+     * @param callerClass the class name of the caller
+     * @param callerMethod the method name of the caller
+     * @param opcode the opcode of the call
+     * @param methodOwner the class name of the called method
+     * @param methodName the method name of the callee
+     * @param descriptor the parameter description of the callee
+     * @param callerEntity the entity object of the caller, null for non-virtual/interface calls
+     * @param isAidl whether the call is pontentially an AIDL call
      */
-    void onBeforeCall(String callerClass, String callerMethod, int opcode, String methodOwner,
-            String methodName, String descriptor, Object callerEntity);
+    void onBeforeCall(
+            String callerClass,
+            String callerMethod,
+            int opcode,
+            String methodOwner,
+            String methodName,
+            String descriptor,
+            Object callerEntity,
+            boolean isAidl);
 }
