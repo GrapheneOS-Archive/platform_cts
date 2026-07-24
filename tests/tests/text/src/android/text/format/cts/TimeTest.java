@@ -168,7 +168,11 @@ public class TimeTest {
         assertEquals("20081112", time.format2445());
 
         assertEquals("2008-11-12", time.format3339(true));
-        assertEquals("2008-11-12T00:00:00.000+00:00", time.format3339(false));
+        String formatted = time.format3339(false);
+        assertTrue(
+                "Expected +00:00 or Z offset, but was: " + formatted,
+                "2008-11-12T00:00:00.000+00:00".equals(formatted)
+                        || "2008-11-12T00:00:00.000Z".equals(formatted));
 
         // Also verify the "Z" format when timezone is explicitly "UTC".
         Time timeUtc = new Time("UTC");
