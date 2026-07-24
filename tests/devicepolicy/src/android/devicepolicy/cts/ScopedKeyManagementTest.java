@@ -15,9 +15,6 @@
  */
 package android.devicepolicy.cts;
 
-import android.os.Process;
-import java.util.Set;
-import java.util.Map;
 import static android.security.KeyChainManager.KEYPAIR_SCOPE_DEVICE;
 import static android.security.KeyChainManager.KEYPAIR_SCOPE_USER;
 
@@ -32,6 +29,7 @@ import static org.junit.Assume.assumeTrue;
 
 import android.app.admin.RemoteDevicePolicyManager;
 import android.content.Context;
+import android.os.Process;
 import android.security.KeyChain;
 import android.security.KeyChainManager;
 import android.security.keystore.KeyGenParameterSpec;
@@ -47,6 +45,8 @@ import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.IntTestParameter;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.FakeKeys;
 
 import org.junit.ClassRule;
@@ -60,6 +60,8 @@ import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import javax.security.auth.x500.X500Principal;
 
@@ -795,7 +797,9 @@ public final class ScopedKeyManagementTest {
     public void grantKeyPairToApp_success(
             @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
             throws Exception {
-        assumeFalse("Delegates cannot both generate and grant keys in one test", dpc(sDeviceState).isDelegate());
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
         if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
             assumeTrue(
                     "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
@@ -818,7 +822,9 @@ public final class ScopedKeyManagementTest {
     public void getKeyPairGrants_success(
             @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
             throws Exception {
-        assumeFalse("Delegates cannot both generate and grant keys in one test", dpc(sDeviceState).isDelegate());
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
         if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
             assumeTrue(
                     "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
@@ -845,7 +851,9 @@ public final class ScopedKeyManagementTest {
     public void revokeKeyPairFromApp_success(
             @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
             throws Exception {
-        assumeFalse("Delegates cannot both generate and grant keys in one test", dpc(sDeviceState).isDelegate());
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
         if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
             assumeTrue(
                     "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
@@ -880,7 +888,9 @@ public final class ScopedKeyManagementTest {
     public void grantKeyPairToWifiAuth_success(
             @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
             throws Exception {
-        assumeFalse("Delegates cannot both generate and grant keys in one test", dpc(sDeviceState).isDelegate());
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
         if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
             assumeTrue(
                     "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
@@ -899,7 +909,9 @@ public final class ScopedKeyManagementTest {
     public void isKeyPairGrantedToWifiAuth_success(
             @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
             throws Exception {
-        assumeFalse("Delegates cannot both generate and grant keys in one test", dpc(sDeviceState).isDelegate());
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
         if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
             assumeTrue(
                     "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
@@ -919,7 +931,9 @@ public final class ScopedKeyManagementTest {
     public void revokeKeyPairFromWifiAuth_success(
             @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
             throws Exception {
-        assumeFalse("Delegates cannot both generate and grant keys in one test", dpc(sDeviceState).isDelegate());
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
         if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
             assumeTrue(
                     "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
@@ -942,7 +956,9 @@ public final class ScopedKeyManagementTest {
     @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
     public void grantKeyPairToWifiAuth_nonExistentAlias_throwsIllegalArgumentException(
             @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope) {
-        assumeFalse("Delegates cannot both generate and grant keys in one test", dpc(sDeviceState).isDelegate());
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
         if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
             assumeTrue(
                     "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
@@ -961,7 +977,9 @@ public final class ScopedKeyManagementTest {
     @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
     public void grantKeyPairToApp_nonExistentAlias_throwsIllegalArgumentException(
             @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope) {
-        assumeFalse("Delegates cannot both generate and grant keys in one test", dpc(sDeviceState).isDelegate());
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
         if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
             assumeTrue(
                     "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
@@ -1058,5 +1076,192 @@ public final class ScopedKeyManagementTest {
         assertThrows(
                 IllegalStateException.class,
                 () -> dpm().isKeyPairGrantedToWifiAuth(alias, KEYPAIR_SCOPE_DEVICE));
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
+    public void getWifiKeyGrant_success(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
+            throws Exception {
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
+        if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
+            assumeTrue(
+                    "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+        }
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, keyPairScope)) {
+            dpm().grantKeyPairToWifiAuth(key.getAlias(), keyPairScope);
+
+            String grant = keyChainManager.getWifiKeyGrant(key.getAlias(), keyPairScope);
+            assertThat(grant).isNotNull();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
+    public void hasWifiKeyGrant_success(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
+            throws Exception {
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
+        if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
+            assumeTrue(
+                    "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+        }
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, keyPairScope)) {
+            dpm().grantKeyPairToWifiAuth(key.getAlias(), keyPairScope);
+
+            boolean hasGrant = keyChainManager.hasWifiKeyGrant(key.getAlias(), keyPairScope);
+            assertThat(hasGrant).isTrue();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
+    public void getWifiKeyGrant_noGrant_returnsNull(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
+            throws Exception {
+        if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
+            assumeTrue(
+                    "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+        }
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, keyPairScope)) {
+            // No grant given
+
+            String grant = keyChainManager.getWifiKeyGrant(key.getAlias(), keyPairScope);
+            assertThat(grant).isNull();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
+    public void hasWifiKeyGrant_noGrant_returnsFalse(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
+            throws Exception {
+        if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
+            assumeTrue(
+                    "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+        }
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, keyPairScope)) {
+            // No grant given
+
+            boolean hasGrant = keyChainManager.hasWifiKeyGrant(key.getAlias(), keyPairScope);
+            assertThat(hasGrant).isFalse();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @EnsureDoesNotHavePermission("android.permission.MANAGE_WIFI_INTERFACES")
+    public void getWifiKeyGrant_withoutPermission_throwsSecurityException(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
+            throws Exception {
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
+        if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
+            assumeTrue(
+                    "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+        }
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, keyPairScope)) {
+            dpm().grantKeyPairToWifiAuth(key.getAlias(), keyPairScope);
+
+            assertThrows(
+                    SecurityException.class,
+                    () -> keyChainManager.getWifiKeyGrant(key.getAlias(), keyPairScope));
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @EnsureDoesNotHavePermission("android.permission.MANAGE_WIFI_INTERFACES")
+    public void hasWifiKeyGrant_withoutPermission_throwsSecurityException(
+            @IntTestParameter({KEYPAIR_SCOPE_USER, KEYPAIR_SCOPE_DEVICE}) int keyPairScope)
+            throws Exception {
+        assumeFalse(
+                "Delegates cannot both generate and grant keys in one test",
+                dpc(sDeviceState).isDelegate());
+        if (keyPairScope == KEYPAIR_SCOPE_DEVICE) {
+            assumeTrue(
+                    "Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
+        }
+        KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, keyPairScope)) {
+            dpm().grantKeyPairToWifiAuth(key.getAlias(), keyPairScope);
+
+            assertThrows(
+                    SecurityException.class,
+                    () -> keyChainManager.hasWifiKeyGrant(key.getAlias(), keyPairScope));
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
+    public void getWifiKeyGrant_deviceScope_unaffiliatedUser_returnsNull() throws Exception {
+        assumeFalse(
+                "Testing authorization exception requires the user to be unaffiliated",
+                dpm().isAffiliatedUser());
+
+        String alias = uniqueAlias("get-wifi-unaffiliated", KEYPAIR_SCOPE_DEVICE);
+        try (AutoRemovableKey key =
+                new AutoRemovableKey(dpcOnly(sDeviceState), RSA, alias, KEYPAIR_SCOPE_DEVICE)) {
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToWifiAuth(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
+
+            KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+            String grant = keyChainManager.getWifiKeyGrant(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
+            assertThat(grant).isNull();
+        }
+    }
+
+    @Test
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = KeyManagement.class)
+    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
+    @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
+    public void hasWifiKeyGrant_deviceScope_unaffiliatedUser_returnsFalse() throws Exception {
+        assumeFalse(
+                "Testing authorization exception requires the user to be unaffiliated",
+                dpm().isAffiliatedUser());
+
+        String alias = uniqueAlias("has-wifi-unaffiliated", KEYPAIR_SCOPE_DEVICE);
+        try (AutoRemovableKey key =
+                new AutoRemovableKey(dpcOnly(sDeviceState), RSA, alias, KEYPAIR_SCOPE_DEVICE)) {
+            dpcOnly(sDeviceState)
+                    .devicePolicyManager()
+                    .grantKeyPairToWifiAuth(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
+
+            KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
+            boolean hasGrant =
+                    keyChainManager.hasWifiKeyGrant(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
+            assertThat(hasGrant).isFalse();
+        }
     }
 }
