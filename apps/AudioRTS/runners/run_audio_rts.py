@@ -34,6 +34,7 @@ from utils.event_logger import RtsEventType
 from utils.event_logger import RtsTestStatus
 from utils.event_logger import SequenceCompletedEvent
 from utils.live_dashboard import LiveDashboard
+import utils.logger as logger
 import yaml
 
 
@@ -57,9 +58,7 @@ class EventLogState(NamedTuple):
   exit_code: int | None
 
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
-)
+logger.add_console_handler(level=logging.INFO, stream=sys.stdout)
 
 
 @functools.cache
@@ -110,6 +109,9 @@ def _create_log_dir(base_log_dir: str) -> str:
   log_dir = os.path.join(base_log_dir, f"run_{timestamp_str}")
   os.makedirs(log_dir, exist_ok=True)
 
+  log_file = os.path.join(log_dir, "run_audio_rts_test_log.INFO")
+  logger.add_file_handler(log_file, level=logging.INFO)
+
   latest_symlink = os.path.join(base_log_dir, "latest")
   temp_symlink = os.path.join(base_log_dir, f"latest.tmp.{uuid.uuid4()}")
   try:
@@ -124,6 +126,7 @@ def _create_log_dir(base_log_dir: str) -> str:
 
   logging.info(f"Test results and artifacts are stored in: {log_dir}")
   logging.info(f"Tip: You can check the most recent run at: {latest_symlink}")
+  logging.info(f"Console output is being written to: {log_file}")
   return log_dir
 
 
@@ -915,7 +918,7 @@ def execute_parallel_pool(
   futures_mapping = {}
   exit_codes = {}
 
-  executor = concurrent.futures.ProcessPoolExecutor(
+  executor = concurrent.futures.ThreadPoolExecutor(
       max_workers=len(temp_configs)
   )
   try:
