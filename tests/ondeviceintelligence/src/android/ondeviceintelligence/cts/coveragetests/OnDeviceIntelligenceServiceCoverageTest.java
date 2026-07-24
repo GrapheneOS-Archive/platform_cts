@@ -17,10 +17,12 @@
 package android.ondeviceintelligence.cts.coveragetests;
 
 import static android.app.ondeviceintelligence.flags.Flags.FLAG_ON_DEVICE_INTELLIGENCE_26Q2;
+import static android.app.privatecompute.flags.Flags.FLAG_ENABLE_INTENT_CLASSIFICATION;
 
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
+import android.app.ondeviceintelligence.contentprotection.ContentProtectionModel;
 import android.app.ondeviceintelligence.embedding.EmbeddingModel;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionModel;
 import android.ondeviceintelligence.cts.CtsDefaultIntelligenceService;
@@ -28,6 +30,7 @@ import android.os.OutcomeReceiver;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.service.ondeviceintelligence.OnDeviceIntelligenceService;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -118,6 +121,32 @@ public class OnDeviceIntelligenceServiceCoverageTest {
                 latch.countDown();
             }
         });
+        assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testOnFetchContentProtectionModel_Default() throws InterruptedException {
+        OnDeviceIntelligenceService service = new CtsDefaultIntelligenceService();
+        CountDownLatch latch = new CountDownLatch(1);
+        service.onFetchContentProtectionModel(
+                123,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(ContentProtectionModel result) {
+                        org.junit.Assert.fail(
+                                "Expected onFetchContentProtectionModel to return error");
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException e) {
+                        assertThat(e.getErrorCode())
+                                .isEqualTo(
+                                        OnDeviceIntelligenceException
+                                                .PROCESSING_ERROR_SERVICE_UNAVAILABLE);
+                        latch.countDown();
+                    }
+                });
         assertThat(latch.await(1, TimeUnit.SECONDS)).isTrue();
     }
 }

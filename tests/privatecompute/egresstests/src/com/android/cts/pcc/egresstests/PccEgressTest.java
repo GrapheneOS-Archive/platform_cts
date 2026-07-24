@@ -1154,4 +1154,39 @@ public class PccEgressTest {
             }
         }
     }
+    
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_ASSISTANT_EGRESS)
+    public void
+            testEgressReceiverService_defaultOnQueryReceived_returnsErrorUnableToDeliverRequest()
+                    throws Exception {
+        EgressReceiverService service = new EgressReceiverService() {};
+        AssistantQueryRequest request =
+                new AssistantQueryRequest.Builder(
+                                new AssistantQueryRequest.Query.Builder("query", "session_123")
+                                        .build())
+                        .build();
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<PccEgressException> errorRef = new AtomicReference<>();
+
+        service.onQueryReceived(
+                request,
+                new OutcomeReceiver<AssistantQueryResponse, PccEgressException>() {
+                    @Override
+                    public void onResult(AssistantQueryResponse result) {
+                        org.junit.Assert.fail("Expected onQueryReceived to return error");
+                    }
+
+                    @Override
+                    public void onError(PccEgressException error) {
+                        errorRef.set(error);
+                        latch.countDown();
+                    }
+                });
+
+        assertTrue(latch.await(5, TimeUnit.SECONDS));
+        assertNotNull(errorRef.get());
+        assertEquals(
+                PccEgressException.ERROR_UNABLE_TO_DELIVER_REQUEST, errorRef.get().getStatusCode());
+    }
 }
