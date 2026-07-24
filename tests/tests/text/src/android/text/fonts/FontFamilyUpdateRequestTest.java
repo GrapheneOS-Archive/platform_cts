@@ -114,8 +114,6 @@ public final class FontFamilyUpdateRequestTest {
                         .build();
         assertThat(fontFamily.getName()).isEqualTo(name);
         assertThat(fontFamily.getFonts()).containsExactly(font1, font2).inOrder();
-        assertThat(fontFamily.getFamilyType())
-                .isEqualTo(FontFamilyUpdateRequest.FontFamily.TYPE_NAMED);
 
         // Invalid parameters
         List<FontFamilyUpdateRequest.Font> fonts = Arrays.asList(font1, font2);
@@ -140,10 +138,6 @@ public final class FontFamilyUpdateRequestTest {
                         new FontFamilyUpdateRequest.FontFamily.Builder(
                                         name, Collections.singletonList(null))
                                 .build());
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> new FontFamilyUpdateRequest.FontFamily.Builder(fonts,
-                        FontFamilyUpdateRequest.FontFamily.TYPE_NAMED).build());
     }
 
     @Test
@@ -185,8 +179,7 @@ public final class FontFamilyUpdateRequestTest {
     @ApiTest(
             apis = {
                 "android.graphics.fonts.FontFamilyUpdateRequest.FontFamily.Builder#Builder",
-                "android.graphics.fonts.FontFamilyUpdateRequest.FontFamily#isSupplemental",
-                "android.graphics.fonts.FontFamilyUpdateRequest.FontFamily#getFamilyType"
+                "android.graphics.fonts.FontFamilyUpdateRequest.FontFamily#isSupplemental"
             })
     public void fontFamily_supplementalFontFamily() throws Exception {
         FontFamilyUpdateRequest.Font font1 =
@@ -199,14 +192,11 @@ public final class FontFamilyUpdateRequestTest {
                         .build();
         FontFamilyUpdateRequest.FontFamily fontFamily =
                 new FontFamilyUpdateRequest.FontFamily.Builder(
-                                Collections.singletonList(font1),
-                                FontFamilyUpdateRequest.FontFamily.TYPE_FALLBACK_SUPPLEMENTAL)
+                                Collections.singletonList(font1), /* isSupplemental= */ true)
                         .addFont(font2)
                         .build();
 
         assertThat(fontFamily.getFonts()).containsExactly(font1, font2).inOrder();
-        assertThat(fontFamily.getFamilyType())
-                .isEqualTo(FontFamilyUpdateRequest.FontFamily.TYPE_FALLBACK_SUPPLEMENTAL);
         assertThat(fontFamily.isSupplemental()).isTrue();
     }
 }
