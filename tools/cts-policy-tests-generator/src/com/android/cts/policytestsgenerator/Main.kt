@@ -34,7 +34,9 @@ val KTFMT_COMMAND = arrayOf("java", "-jar", KTFMT_JAR, "--kotlinlang-style")
 val POLICIES_TO_IGNORE =
     setOf(
         // This policy severs the ADB connection when set.
-        "USB_DATA_SIGNALING"
+        "USB_DATA_SIGNALING",
+        // This policy severs the ADB connection when set.
+        "DEVELOPER_OPTIONS",
     )
 
 fun main(args: Array<String>) {
