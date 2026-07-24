@@ -77,6 +77,12 @@ import org.junit.runner.RunWith;
 import java.time.Duration;
 
 @RunWith(BedsteadJUnit4.class)
+@ApiTest(
+        apis = {
+            "android.app.admin.policy.DataLeakPrevention#SCREEN_CAPTURE",
+            "android.app.admin.policy.DataLeakPrevention#SCREEN_CAPTURE_ALLOWED",
+            "android.app.admin.policy.DataLeakPrevention#SCREEN_CAPTURE_DISALLOWED",
+        })
 public final class ScreenCaptureDisabledTest {
 
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
