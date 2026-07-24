@@ -32,7 +32,6 @@ import android.app.role.RoleManager.ROLE_CONTENT_SAFETY
 import android.content.Context
 import android.service.contentsafety.ContentSafetyAppService
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.dpmRoleHolder
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.DeviceState
@@ -94,14 +93,7 @@ open class BaseContentSafetyTest {
         }
 
         if (hasExpectedRoleHolders()) {
-            deviceState
-                .dpmRoleHolder()
-                .devicePolicyManager()
-                .setPolicy_listOfPackage(
-                    ApplicationManagement.CONTENT_SAFETY_APPS,
-                    DevicePolicyManager.POLICY_SCOPE_USER,
-                    if (isAddition) apps.map { PackageIdentifier(it) } else null,
-                )
+            setDevicePolicyContentSafetyApps(if (isAddition) apps else null)
             return
         }
 
@@ -122,14 +114,7 @@ open class BaseContentSafetyTest {
         )
 
         try {
-            deviceState
-                .dpmRoleHolder()
-                .devicePolicyManager()
-                .setPolicy_listOfPackage(
-                    ApplicationManagement.CONTENT_SAFETY_APPS,
-                    DevicePolicyManager.POLICY_SCOPE_USER,
-                    if (isAddition) apps.map { PackageIdentifier(it) } else null,
-                )
+            setDevicePolicyContentSafetyApps(if (isAddition) apps else null)
 
             if (hasExpectedRoleHolders()) return
 
@@ -145,22 +130,6 @@ open class BaseContentSafetyTest {
         }
     }
 
-    private fun withBypassingContentSafetyRoleQualification(action: () -> Unit) {
-        contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(true)
-        assertThat(contentSafetyManager.shouldAllowBypassingContentSafetyRoleQualification())
-            .isTrue()
-        roleManager.setBypassingRoleQualification(true)
-
-        try {
-            action()
-        } finally {
-            roleManager.setBypassingRoleQualification(false)
-            contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(false)
-            assertThat(contentSafetyManager.shouldAllowBypassingContentSafetyRoleQualification())
-                .isFalse()
-        }
-    }
-
     /**
      * Executes the given [action] while the specified [apps] are set as device policy content
      * safety apps.
@@ -168,7 +137,7 @@ open class BaseContentSafetyTest {
      * Automatically cleans up the policy and awaits role removal once the [action] completes.
      */
     private fun withDevicePolicyContentSafetyApps(apps: List<String>, action: () -> Unit) {
-        withBypassingContentSafetyRoleQualification {
+        withContentSafetyRoleQualificationBypass(enabled = true) {
             try {
                 modifyPolicyAndWaitForRole(apps, isAddition = true)
                 action()
@@ -176,6 +145,31 @@ open class BaseContentSafetyTest {
                 modifyPolicyAndWaitForRole(apps, isAddition = false)
             }
         }
+    }
+
+    private fun withContentSafetyRoleQualificationBypass(enabled: Boolean, action: () -> Unit) {
+        val previousState =
+            contentSafetyManager.shouldAllowBypassingContentSafetyRoleQualification()
+        contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(enabled)
+        try {
+            action()
+        } finally {
+            contentSafetyManager.setShouldAllowBypassingContentSafetyRoleQualification(
+                previousState
+            )
+        }
+    }
+
+    private fun setDevicePolicyContentSafetyApps(apps: List<String>?) {
+        deviceState
+            .dpmRoleHolder()
+            .devicePolicyManager()
+            .setPolicy_listOfPackage(
+                ApplicationManagement.CONTENT_SAFETY_APPS,
+                DevicePolicyManager.POLICY_SCOPE_USER,
+                apps?.map { PackageIdentifier(it) },
+            )
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
     /**
@@ -212,6 +206,35 @@ open class BaseContentSafetyTest {
                     action(apps)
                 }
                 assertThat(contentSafetyManager.isContentSafetyEnabled).isFalse()
+            }
+        } finally {
+            runBlocking { apps.forEachParallel { it.uninstall() } }
+        }
+    }
+
+    /**
+     * Installs content safety apps and sets them in policy WITHOUT qualification bypass to test
+     * role qualification enforcement.
+     */
+    fun withUnqualifiedContentSafetyApps(count: Int = 1, action: (List<TestAppInstance>) -> Unit) {
+        assumeFalse(
+            "Bypassing content safety sandboxing is not allowed on this device configuration",
+            isSandboxed(),
+        )
+        val testAppProvider = TestAppProvider()
+        val apps = installContentRestrictionApps(testAppProvider, count)
+        val packageNames = apps.map { it.packageName() }
+
+        try {
+            withPermissions {
+                withContentSafetyRoleQualificationBypass(enabled = false) {
+                    try {
+                        setDevicePolicyContentSafetyApps(packageNames)
+                        action(apps)
+                    } finally {
+                        setDevicePolicyContentSafetyApps(null)
+                    }
+                }
             }
         } finally {
             runBlocking { apps.forEachParallel { it.uninstall() } }
