@@ -42,23 +42,23 @@ public class DisplayInsightTest {
 
     @ApiTest(
             apis = {
-                "android.service.personalcontext.insight.DisplayInsight#getDisplayDetails",
+                "android.service.personalcontext.insight.DisplayInsight#getDetails",
                 "android.service.personalcontext.insight.DisplayInsight#equals",
                 "android.service.personalcontext.insight.DisplayInsight#hashCode",
             })
     @Test
-    public void testDisplayInsight_parcelUnparce() {
+    public void testDisplayInsight_parcelUnparcel() {
         final InsightDisplayDetails displayDetails =
                 new InsightDisplayDetails.Builder("title")
                         .setContentDescription("content description")
                         .build();
-        final DisplayInsight originalInsight = new DisplayInsight.Builder(displayDetails).build();
+        final DisplayInsight originalInsight = new DisplayInsight(displayDetails);
 
         final DisplayInsight outputDisplayInsight =
                 ContextInsightTestUtils.assertParcelUnparcel(originalInsight);
 
-        assertThat(originalInsight.getDetails()).isEqualTo(outputDisplayInsight.getDetails());
         assertThat(outputDisplayInsight).isEqualTo(originalInsight);
         assertThat(outputDisplayInsight.hashCode()).isEqualTo(originalInsight.hashCode());
+        assertThat(originalInsight.getDetails()).isEqualTo(outputDisplayInsight.getDetails());
     }
 }

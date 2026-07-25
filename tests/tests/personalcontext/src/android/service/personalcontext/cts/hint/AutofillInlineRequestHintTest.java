@@ -51,7 +51,10 @@ import java.time.Instant;
 import java.util.List;
 
 /** Build/Install/Run: atest CtsPersonalContextTestCases:AutofillInlineRequestHintTest */
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE)
+@RequiresFlagsEnabled({
+    Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE,
+    Flags.FLAG_AUTOFILL_VALUE_NULLABLE
+})
 @RunWith(AndroidJUnit4.class)
 public class AutofillInlineRequestHintTest {
 
@@ -134,9 +137,9 @@ public class AutofillInlineRequestHintTest {
                                 requestTimestamp,
                                 activityComponent,
                                 focusedId,
-                                autofillValue,
                                 inlineSuggestionsRequest,
                                 new Binder())
+                        .setAutofillValue(autofillValue)
                         .setFillEventHistory(fillEventHistory)
                         .build();
 

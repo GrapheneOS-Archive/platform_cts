@@ -1132,9 +1132,8 @@ public class PccEgressTest {
             assertNotNull("Egress must fail due to missing consent", errorRef.get());
             assertEquals(ERROR_UNKNOWN, errorRef.get().getStatusCode());
             assertTrue(
-                    "Expected 'IllegalStateException' in error message: "
-                            + errorRef.get().getMessage(),
-                    errorRef.get().getMessage().contains("IllegalStateException"));
+                    "Expected 'SecurityException' in error message: " + errorRef.get().getMessage(),
+                    errorRef.get().getMessage().contains("SecurityException"));
             assertTrue(
                     "Expected consent missing error message but got: "
                             + errorRef.get().getMessage(),
@@ -1154,7 +1153,7 @@ public class PccEgressTest {
             }
         }
     }
-    
+
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_ASSISTANT_EGRESS)
     public void

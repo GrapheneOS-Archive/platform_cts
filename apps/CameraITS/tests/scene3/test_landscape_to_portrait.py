@@ -20,6 +20,7 @@ import os
 from mobly import test_runner
 
 import its_base_test
+
 import camera_properties_utils
 import its_session_utils
 import opencv_processing_utils
@@ -71,12 +72,27 @@ def _verify_opt_val(chart):
   Args:
     chart: The chart for the test
   """
+  # Test passes when opt_val is above _OPT_VAL_THRESHOLD.
+  # PASS* is triggered when opt_val is slightly above the threshold (<1.1x).
+  marginal_threshold = (
+      _OPT_VAL_THRESHOLD * its_session_utils.MARGINAL_PASS_FACTOR_FLASH
+  )
   if chart.opt_val is None:
     raise AssertionError('Unable to find a template match!')
   elif chart.opt_val < _OPT_VAL_THRESHOLD:
     raise AssertionError('Poor template match (opt val: '
                          f'{chart.opt_val:.3f} thresh: {_OPT_VAL_THRESHOLD}'
                          '). Check jpeg output.')
+  elif chart.opt_val < marginal_threshold:
+    logging.warning(
+        '%s\nMarginally passing template match (opt val: %.3f, '
+        'thresh: %.2f, marginal thresh: %.2f). '
+        'Check jpeg output.',
+        its_session_utils.MARGINAL_PASSING_MESSAGE,
+        chart.opt_val,
+        _OPT_VAL_THRESHOLD,
+        marginal_threshold
+    )
 
 
 class LandscapeToPortraitTest(its_base_test.ItsBaseTest):

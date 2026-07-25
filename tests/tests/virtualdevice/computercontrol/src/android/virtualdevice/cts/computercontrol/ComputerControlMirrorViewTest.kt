@@ -383,11 +383,9 @@ class ComputerControlMirrorViewTest {
     }
 
     @Test
-    fun screenshotBlocked_afterUserInteraction_whenSecureContentBlocked() {
+    fun screenshotBlocked_whenSecureContentBlocked() {
         launchSecureContentSession(finishOnClick = false).use { agent ->
-            val imageBefore = agent.getScreenshot()
-            assertThat(imageBefore).isNotNull()
-            imageBefore?.close()
+            agent.assertScreenshotBlocked()
 
             val mirrorView = addMirrorViewToHost(agent, interactive = true)
             val width = mirrorView.width

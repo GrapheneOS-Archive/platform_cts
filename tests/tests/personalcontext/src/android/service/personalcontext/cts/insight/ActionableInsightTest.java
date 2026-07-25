@@ -19,19 +19,15 @@ package android.service.personalcontext.cts.insight;
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.PendingIntent;
-import android.content.Context;
 import android.content.Intent;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.service.personalcontext.Flags;
-import android.service.personalcontext.RenderToken;
-import android.service.personalcontext.hint.BundleHint;
 import android.service.personalcontext.hint.PublishedContextHint;
 import android.service.personalcontext.insight.ActionableInsight;
 import android.service.personalcontext.insight.InsightActionDetails;
 import android.service.personalcontext.insight.InsightDisplayDetails;
-import android.service.personalcontext.insight.interaction.ReturnHintReport;
 
 import androidx.test.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -42,10 +38,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.security.GeneralSecurityException;
-import java.util.List;
 import java.util.Random;
-import java.util.UUID;
 
 import javax.crypto.spec.SecretKeySpec;
 
@@ -66,39 +59,33 @@ public class ActionableInsightTest {
     // Tests bundling and unbundling fields on the base ContextInsight.
     @ApiTest(
             apis = {
-                "android.service.personalcontext.insight.ActionableInsight"
-                        + "#createReturnHintReporter",
-                "android.service.personalcontext.insight.interaction.ReturnHintReporter"
-                        + "#publishNewHints",
-                "android.service.personalcontext.hint.InsightReferenceHint#getInsightId",
+                "android.service.personalcontext.insight.ActionableInsight#getActionDetails",
+                "android.service.personalcontext.insight.ActionableInsight#getDisplayDetails",
+                "android.service.personalcontext.insight.ActionableInsight#equals",
+                "android.service.personalcontext.insight.ActionableInsight#hashCode",
             })
     @Test
-    public void testReturnHintReporter() throws GeneralSecurityException {
-        final RenderToken renderToken = new RenderToken(UUID.randomUUID(), null);
+    public void testActionableInsight_parcelUnparcel() {
+        final ActionableInsight originalInsight =
+                new ActionableInsight(
+                        new InsightActionDetails.Builder()
+                                .setPendingIntent(
+                                        PendingIntent.getActivity(
+                                                InstrumentationRegistry.getInstrumentation()
+                                                        .getTargetContext(),
+                                                /* requestCode= */ 0,
+                                                new Intent(),
+                                                PendingIntent.FLAG_IMMUTABLE))
+                                .build(),
+                        new InsightDisplayDetails.Builder("test").build());
 
-        final PublishedContextHint originHint =
-                new PublishedContextHint.Builder(
-                                new BundleHint.Builder().build(), generateSignedHintKey())
-                        .addRenderTokens(List.of(renderToken))
-                        .build();
-        final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        final ActionableInsight insight =
-                new ActionableInsight.Builder(
-                                new InsightActionDetails.Builder()
-                                        .setPendingIntent(
-                                                PendingIntent.getActivity(
-                                                        /* context= */ context,
-                                                        /* requestCode= */ 0,
-                                                        /* intent= */ new Intent("test"),
-                                                        /* flags= */ PendingIntent.FLAG_IMMUTABLE))
-                                        .build(),
-                                new InsightDisplayDetails.Builder("test").build())
-                        .addOriginHint(originHint)
-                        .build();
+        final ActionableInsight outputInsight =
+                ContextInsightTestUtils.assertParcelUnparcel(originalInsight);
 
-        final ReturnHintReport reporter = insight.createReturnHintReport();
-        assertThat(reporter).isNotNull();
-
-        // TODO: Send the report into the service and make sure the hints are correct.
+        assertThat(outputInsight).isEqualTo(originalInsight);
+        assertThat(outputInsight.hashCode()).isEqualTo(originalInsight.hashCode());
+        assertThat(originalInsight.getActionDetails()).isEqualTo(outputInsight.getActionDetails());
+        assertThat(originalInsight.getDisplayDetails())
+                .isEqualTo(outputInsight.getDisplayDetails());
     }
 }

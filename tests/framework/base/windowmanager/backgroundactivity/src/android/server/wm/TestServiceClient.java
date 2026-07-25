@@ -32,7 +32,7 @@ public class TestServiceClient implements ITestService {
     private static final int DEFAULT_ACTIVITY_ID = -1;
     private ITestService mTestService;
 
-    TestServiceClient(ITestService mTestService) {
+    public TestServiceClient(ITestService mTestService) {
         this.mTestService = mTestService;
     }
 
@@ -158,6 +158,18 @@ public class TestServiceClient implements ITestService {
      */
     public void sendBroadcast(Intent intent) throws RemoteException {
         mTestService.sendBroadcast(intent, null);
+    }
+
+    @Override
+    public IBinder loadSdk(String sdkName) throws RemoteException {
+        return mTestService.loadSdk(sdkName);
+    }
+
+    /**
+     * Loads the named SDK and returns a {@link TestServiceClient} wrapping its binder interface.
+     */
+    public TestServiceClient loadSdkClient(String sdkName) throws RemoteException {
+        return new TestServiceClient(ITestService.Stub.asInterface(loadSdk(sdkName)));
     }
 
     @Override
