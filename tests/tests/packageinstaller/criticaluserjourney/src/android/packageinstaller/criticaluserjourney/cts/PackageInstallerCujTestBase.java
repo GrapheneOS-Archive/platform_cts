@@ -105,10 +105,14 @@ public class PackageInstallerCujTestBase {
             "CtsInstallerCujTestNoLauncherActivityAppV2.apk";
     public static final String EMPTY_TEST_APP_PACKAGE_NAME =
             "android.packageinstaller.emptytestapp.cts";
+    public static final String REGISTERED_APP_STORE_PACKAGE_NAME =
+            "android.packageinstaller.cts.cuj.registeredappstore";
 
     public static final String APP_INSTALLED_LABEL = "App installed";
+    public static final String STORE_INSTALLED_LABEL = "Store installed";
     public static final String APP_UPDATED_LABEL = "App updated";
     public static final String APP_INSTALL_CONFIRM_LABEL = "Install this app";
+    public static final String APP_STORE_INSTALL_CONFIRM_LABEL = "Install this app store?";
     public static final String APP_UPDATE_CONFIRM_LABEL = "Update this app";
     public static final String APP_NOT_INSTALLED_LABEL = "App not installed";
     public static final String BUTTON_CANCEL_LABEL = "Cancel";

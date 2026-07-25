@@ -29,6 +29,11 @@ import static android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED;
 import static android.content.pm.PackageInstaller.STATUS_FAILURE_INVALID;
 import static android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION;
 import static android.content.pm.PackageInstaller.STATUS_SUCCESS;
+import static android.os.allowlist.AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE;
+import static android.os.allowlist.AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME;
+import static android.os.allowlist.AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL;
+
+import static com.android.compatibility.common.util.SystemUtil.runShellCommand;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -41,9 +46,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.IntentSender;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
-import android.content.pm.PackageManager;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.util.Log;
@@ -69,7 +72,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -94,6 +96,10 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
     private static final String EXTRA_INSTALLER_APK_V2_URI = "extra_installer_apk_v2_uri";
     private static final String EXTRA_TEST_APK_URI = "extra_test_apk_uri";
     private static final String EXTRA_TEST_APK_V2_URI = "extra_test_apk_v2_uri";
+    private static final String EXTRA_TEST_REGISTERED_APP_STORE_APK_URI =
+            "extra_test_registered_app_store_apk_uri";
+    private static final String EXTRA_TEST_REGISTERED_APP_STORE_MISSING_PERMISSION_APK_URI =
+            "extra_test_registered_app_store_missing_permission_apk_uri";
     private static final String EXTRA_TEST_NO_LAUNCHER_ACTIVITY_APK_URI =
             "extra_test_no_launcher_activity_apk_uri";
     private static final String EXTRA_TEST_NO_LAUNCHER_ACTIVITY_APK_V2_URI =
@@ -106,6 +112,10 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
     private static final String EXTRA_NO_LAUNCHER_ACTIVITY_TEST_APP =
             "extra_no_launcher_activity_test_app";
     private static final String EXTRA_USE_TEST_APP = "extra_use_test_app";
+    private static final String EXTRA_USE_REGISTERED_APP_STORE_APP =
+            "extra_use_registered_app_store_app";
+    private static final String EXTRA_USE_REGISTERED_APP_STORE_MISSING_PERMISSION_APP =
+            "extra_use_registered_app_store_missing_permission_app";
     private static final String EXTRA_NEW_TASK = "extra_new_task";
 
     private static final int EVENT_REQUEST_INSTALLER_CLEAN_UP = -1;
@@ -121,6 +131,10 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
     private static final int STATUS_CUJ_INSTALLER_START_ACTIVITY_READY = 1001;
 
     private static final long INSTALLER_APK_V2_VERSION = 2;
+    private static final String REGISTERED_APP_STORE_APK_NAME =
+            "CtsInstallerCujTestRegisteredAppStoreApp.apk";
+    private static final String REGISTERED_APP_STORE_MISSING_PERMISSION_APK_NAME =
+            "CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp.apk";
 
     private static InstallerResponseReceiver sInstallerResponseReceiver;
     private static String sToggleLabel = null;
@@ -177,8 +191,67 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
                 MODE_ALLOWED);
     }
 
+    public static final String ALLOWLIST_DEVELOPER_NAME = "CTS_Developer";
+    public static final String ALLOWLIST_STORE_URL = "https://example.com/store";
+    public static final String PLACEHOLDER_ALLOWLIST_PACKAGE_NAME =
+            "android.packageinstaller.cts.cuj.placeholder";
+
+    /** Allowlists a package as a registered app store using the default developer name and URL. */
+    public static void allowlistRegisteredAppStorePackage(String packageName) {
+        allowlistRegisteredAppStorePackage(
+                packageName, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+    }
+
+    /** Allowlists a package as a registered app store with specified developer metadata. */
+    public static void allowlistRegisteredAppStorePackage(
+            String packageName, String devName, String devUrl) {
+        String cmd =
+                "cmd allowlist add-packages-with-metadata "
+                        + ALLOWLIST_ID_REGISTERED_STORE
+                        + " "
+                        + packageName
+                        + " "
+                        + METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME
+                        + ":string:"
+                        + devName
+                        + "\\;"
+                        + METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL
+                        + ":string:"
+                        + devUrl;
+        runShellCommand(cmd);
+        runShellCommand("pm wait-for-handler --timeout 2000");
+    }
+
+    /** Removes a package from the shell allowlist for registered app stores. */
+    public static void removeAllowlistRegisteredAppStorePackage(String packageName) {
+        String cmd =
+                "cmd allowlist remove-package " + ALLOWLIST_ID_REGISTERED_STORE + " " + packageName;
+        runShellCommand(cmd);
+        runShellCommand("pm wait-for-handler --timeout 2000");
+    }
+
+    /**
+     * Ensures that at least one placeholder entry exists in the shell allowlist. When the shell allowlist
+     * is completely empty, AllowlistService falls back to using the default system allowlist.
+     * Adding a placeholder entry keeps the shell override active so that non-allowlisted packages under
+     * test can be verified as not allowlisted.
+     */
+    public static void ensurePlaceholderAllowlistEntry() {
+        allowlistRegisteredAppStorePackage(
+                PLACEHOLDER_ALLOWLIST_PACKAGE_NAME,
+                "PlaceholderDev",
+                "https://placeholder.example.com");
+    }
+
+    /** Clears all shell allowlist entries for registered app stores. */
+    public static void clearShellAllowlist() {
+        runShellCommand("cmd allowlist clear-shell-allowlist " + ALLOWLIST_ID_REGISTERED_STORE);
+    }
+
     private static void copyTestFiles() throws Exception {
         copyTestFile(INSTALLER_APK_V2_NAME);
+        copyTestFile(REGISTERED_APP_STORE_APK_NAME);
+        copyTestFile(REGISTERED_APP_STORE_MISSING_PERMISSION_APK_NAME);
         copyTestFile(TEST_APK_NAME);
         copyTestFile(TEST_APK_V2_NAME);
         copyTestFile(TEST_NO_LAUNCHER_ACTIVITY_APK_NAME);
@@ -228,6 +301,12 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
         getFileUriAndUpdateIntent(TEST_APK_NAME, EXTRA_TEST_APK_URI, intent);
         getFileUriAndUpdateIntent(TEST_APK_V2_NAME, EXTRA_TEST_APK_V2_URI, intent);
         getFileUriAndUpdateIntent(INSTALLER_APK_V2_NAME, EXTRA_INSTALLER_APK_V2_URI, intent);
+        getFileUriAndUpdateIntent(
+                REGISTERED_APP_STORE_APK_NAME, EXTRA_TEST_REGISTERED_APP_STORE_APK_URI, intent);
+        getFileUriAndUpdateIntent(
+                REGISTERED_APP_STORE_MISSING_PERMISSION_APK_NAME,
+                EXTRA_TEST_REGISTERED_APP_STORE_MISSING_PERMISSION_APK_URI,
+                intent);
         getFileUriAndUpdateIntent(TEST_NO_LAUNCHER_ACTIVITY_APK_NAME,
                 EXTRA_TEST_NO_LAUNCHER_ACTIVITY_APK_URI, intent);
         getFileUriAndUpdateIntent(
@@ -316,6 +395,31 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
         assertInstallPendingUserAction();
     }
 
+    /** Start the app distributor installation via PackageInstaller.Session APIs. */
+    public static void startInstallationViaPackageInstallerSessionWithRegisteredAppStore()
+            throws Exception {
+        RequestInstallerBroadcastParams params =
+                new RequestInstallerBroadcastParams.Builder()
+                        .setEvent(EVENT_REQUEST_INSTALLER_SESSION)
+                        .setUseRegisteredAppStoreApp(true)
+                        .build();
+        sendRequestInstallerBroadcast(params);
+        assertInstallPendingUserAction();
+    }
+
+    /** Start the app distributor installation with missing permission. */
+    public static void
+            startInstallationViaPackageInstallerSessionWithRegisteredAppStoreMissingPermission()
+                    throws Exception {
+        RequestInstallerBroadcastParams params =
+                new RequestInstallerBroadcastParams.Builder()
+                        .setEvent(EVENT_REQUEST_INSTALLER_SESSION)
+                        .setUseRegisteredAppStoreMissingPermissionApp(true)
+                        .build();
+        sendRequestInstallerBroadcast(params);
+        assertInstallPendingUserAction();
+    }
+
     /**
      * Start the installation to update the test apk from version 1 to version 2 via
      * PackageInstaller.Session APIs.
@@ -363,6 +467,29 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
         RequestInstallerBroadcastParams params =
                 new RequestInstallerBroadcastParams.Builder()
                         .setEvent(EVENT_REQUEST_INSTALLER_INTENT)
+                        .build();
+        sendRequestInstallerBroadcast(params);
+        assertCUJInstallerStartActivityReady();
+    }
+
+    /** Start the app distributor installation via Intent APIs. */
+    public static void startInstallationViaIntentWithRegisteredAppStore() throws Exception {
+        RequestInstallerBroadcastParams params =
+                new RequestInstallerBroadcastParams.Builder()
+                        .setEvent(EVENT_REQUEST_INSTALLER_INTENT)
+                        .setUseRegisteredAppStoreApp(true)
+                        .build();
+        sendRequestInstallerBroadcast(params);
+        assertCUJInstallerStartActivityReady();
+    }
+
+    /** Start the app distributor installation with missing permission via Intent APIs. */
+    public static void startInstallationViaIntentWithRegisteredAppStoreMissingPermission()
+            throws Exception {
+        RequestInstallerBroadcastParams params =
+                new RequestInstallerBroadcastParams.Builder()
+                        .setEvent(EVENT_REQUEST_INSTALLER_INTENT)
+                        .setUseRegisteredAppStoreMissingPermissionApp(true)
                         .build();
         sendRequestInstallerBroadcast(params);
         assertCUJInstallerStartActivityReady();
@@ -469,6 +596,8 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
         final boolean mUpdate;
         final boolean mIsNoLauncherActivityTestApp;
         final boolean mNewTask;
+        final boolean mUseRegisteredAppStoreApp;
+        final boolean mUseRegisteredAppStoreMissingPermissionApp;
 
         private RequestInstallerBroadcastParams(Builder builder) {
             this.mEvent = builder.mEvent;
@@ -476,6 +605,9 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
             this.mUpdate = builder.mUpdate;
             this.mIsNoLauncherActivityTestApp = builder.mIsNoLauncherActivityTestApp;
             this.mNewTask = builder.mNewTask;
+            this.mUseRegisteredAppStoreApp = builder.mUseRegisteredAppStoreApp;
+            this.mUseRegisteredAppStoreMissingPermissionApp =
+                    builder.mUseRegisteredAppStoreMissingPermissionApp;
         }
 
         // Builder Class
@@ -485,6 +617,8 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
             private boolean mUpdate = false;
             private boolean mIsNoLauncherActivityTestApp = false;
             private boolean mNewTask = false;
+            private boolean mUseRegisteredAppStoreApp = false;
+            private boolean mUseRegisteredAppStoreMissingPermissionApp = false;
 
             Builder setEvent(int event) {
                 this.mEvent = event;
@@ -508,6 +642,18 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
 
             Builder setNewTask(boolean newTask) {
                 this.mNewTask = newTask;
+                return this;
+            }
+
+            Builder setUseRegisteredAppStoreApp(boolean useRegisteredAppStoreApp) {
+                this.mUseRegisteredAppStoreApp = useRegisteredAppStoreApp;
+                return this;
+            }
+
+            Builder setUseRegisteredAppStoreMissingPermissionApp(
+                    boolean useRegisteredAppStoreMissingPermissionApp) {
+                this.mUseRegisteredAppStoreMissingPermissionApp =
+                        useRegisteredAppStoreMissingPermissionApp;
                 return this;
             }
 
@@ -568,6 +714,10 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
         intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         intent.putExtra(EXTRA_EVENT, params.mEvent);
         intent.putExtra(EXTRA_USE_TEST_APP, params.mUseTestApp);
+        intent.putExtra(EXTRA_USE_REGISTERED_APP_STORE_APP, params.mUseRegisteredAppStoreApp);
+        intent.putExtra(
+                EXTRA_USE_REGISTERED_APP_STORE_MISSING_PERMISSION_APP,
+                params.mUseRegisteredAppStoreMissingPermissionApp);
         intent.putExtra(EXTRA_IS_UPDATE, params.mUpdate);
         intent.putExtra(EXTRA_NO_LAUNCHER_ACTIVITY_TEST_APP, params.mIsNoLauncherActivityTestApp);
         intent.putExtra(EXTRA_NEW_TASK, params.mNewTask);
@@ -709,6 +859,16 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
     public static void assertTestAppInstallDialog() throws Exception {
         if (sUsePiaV2) {
             assertTitleIncludes(APP_INSTALL_CONFIRM_LABEL);
+        } else {
+            assertTitleIsTestAppLabel();
+        }
+        assertInstallButton();
+    }
+
+    /** Assert the install dialog for installing the test app store. */
+    public static void assertTestRegisteredAppStoreInstallDialog() throws Exception {
+        if (sUsePiaV2) {
+            assertTitleIncludes(APP_STORE_INSTALL_CONFIRM_LABEL);
         } else {
             assertTitleIsTestAppLabel();
         }

@@ -51,6 +51,8 @@
         <option name="push" value="CtsInstallerCujTestInstallerV2.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestInstallerV2.apk" />
         <option name="push" value="CtsInstallerCujTestNoLauncherActivityApp.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestNoLauncherActivityApp.apk" />
         <option name="push" value="CtsInstallerCujTestNoLauncherActivityAppV2.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestNoLauncherActivityAppV2.apk" />
+        <option name="push" value="CtsInstallerCujTestRegisteredAppStoreApp.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestRegisteredAppStoreApp.apk" />
+        <option name="push" value="CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp.apk->/data/local/tmp/cts/packageinstaller/cuj/CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp.apk" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">

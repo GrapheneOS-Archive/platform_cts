@@ -38,6 +38,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Log;
+import android.util.Pair;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.FileProvider;
@@ -59,6 +60,8 @@ public class MainActivity extends Activity {
     public static final String EMPTY_TEST_APP_PACKAGE_NAME =
             "android.packageinstaller.emptytestapp.cts";
 
+    private static final String TEST_REGISTERED_APP_STORE_PACKAGE_NAME =
+            "android.packageinstaller.cts.cuj.registeredappstore";
     private static final String TEST_APK_NAME = "CtsInstallerCujTestApp.apk";
     private static final String TEST_APK_V2_NAME = "CtsInstallerCujTestAppV2.apk";
     public static final String TEST_NO_LAUNCHER_ACTIVITY_APK_NAME =
@@ -67,12 +70,13 @@ public class MainActivity extends Activity {
             "CtsInstallerCujTestNoLauncherActivityAppV2.apk";
     private static final String EMPTY_TEST_APK_NAME = "CtsEmptyTestApp.apk";
     private static final String EMPTY_TEST_APK_V2_NAME = "CtsEmptyTestAppV2.apk";
-
+    private static final String TEST_REGISTERED_APP_STORE_APK_NAME =
+            "CtsInstallerCujTestRegisteredAppStoreApp.apk";
+    private static final String TEST_REGISTERED_APP_STORE_MISSING_PERMISSION_APK_NAME =
+            "CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp.apk";
     private static final String CONTENT_AUTHORITY =
             "android.packageinstaller.cts.cuj.installer.fileprovider";
 
-    private static final String TEST_PACKAGE_NAME =
-            "android.packageinstaller.criticaluserjourney.cts";
     private static final String ACTION_LAUNCH_INSTALLER =
             "android.packageinstaller.cts.cuj.installer.action.LAUNCH_INSTALLER";
     private static final String ACTION_REQUEST_INSTALLER =
@@ -85,6 +89,10 @@ public class MainActivity extends Activity {
     private static final String EXTRA_INSTALLER_APK_V2_URI = "extra_installer_apk_v2_uri";
     private static final String EXTRA_TEST_APK_URI = "extra_test_apk_uri";
     private static final String EXTRA_TEST_APK_V2_URI = "extra_test_apk_v2_uri";
+    private static final String EXTRA_TEST_REGISTERED_APP_STORE_APK_URI =
+            "extra_test_registered_app_store_apk_uri";
+    private static final String EXTRA_TEST_REGISTERED_APP_STORE_MISSING_PERMISSION_APK_URI =
+            "extra_test_registered_app_store_missing_permission_apk_uri";
     private static final String EXTRA_TEST_NO_LAUNCHER_ACTIVITY_APK_URI =
             "extra_test_no_launcher_activity_apk_uri";
     private static final String EXTRA_TEST_NO_LAUNCHER_ACTIVITY_APK_V2_URI =
@@ -97,6 +105,10 @@ public class MainActivity extends Activity {
     private static final String EXTRA_NO_LAUNCHER_ACTIVITY_TEST_APP =
             "extra_no_launcher_activity_test_app";
     private static final String EXTRA_USE_TEST_APP = "extra_use_test_app";
+    private static final String EXTRA_USE_REGISTERED_APP_STORE_APP =
+            "extra_use_registered_app_store_app";
+    private static final String EXTRA_USE_REGISTERED_APP_STORE_MISSING_PERMISSION_APP =
+            "extra_use_registered_app_store_missing_permission_app";
     private static final String EXTRA_NEW_TASK = "extra_new_task";
 
     private static final String APK_MIME_TYPE = "application/vnd.android.package-archive";
@@ -205,6 +217,11 @@ public class MainActivity extends Activity {
     private void copyTestFiles() {
         try {
             copyTestFile(EXTRA_INSTALLER_APK_V2_URI, INSTALLER_APK_V2_NAME);
+            copyTestFile(
+                    EXTRA_TEST_REGISTERED_APP_STORE_APK_URI, TEST_REGISTERED_APP_STORE_APK_NAME);
+            copyTestFile(
+                    EXTRA_TEST_REGISTERED_APP_STORE_MISSING_PERMISSION_APK_URI,
+                    TEST_REGISTERED_APP_STORE_MISSING_PERMISSION_APK_NAME);
             copyTestFile(EXTRA_TEST_APK_URI, TEST_APK_NAME);
             copyTestFile(EXTRA_TEST_APK_V2_URI, TEST_APK_V2_NAME);
             copyTestFile(EXTRA_TEST_NO_LAUNCHER_ACTIVITY_APK_URI,
@@ -413,20 +430,47 @@ public class MainActivity extends Activity {
                     /* defaultValue= */ false);
             final boolean newTask =
                     intent.getBooleanExtra(EXTRA_NEW_TASK, /* defaultValue= */ false);
-            Log.i(TAG, "RequestInstallerReceiver Received intent " + intent
-                    + ", event: " + event + ", isUpdate:" + isUpdate
-                    + ", useTestApp:" + useTestApp
-                    + ", isNoLauncherActivityTestApp: " + isNoLauncherActivityTestApp);
+            final boolean useRegisteredAppStoreApp =
+                    intent.getBooleanExtra(
+                            EXTRA_USE_REGISTERED_APP_STORE_APP, /* defaultValue= */ false);
+            final boolean useRegisteredAppStoreMissingPermissionApp =
+                    intent.getBooleanExtra(
+                            EXTRA_USE_REGISTERED_APP_STORE_MISSING_PERMISSION_APP,
+                            /* defaultValue= */ false);
+            Log.i(
+                    TAG,
+                    "RequestInstallerReceiver Received intent "
+                            + intent
+                            + ", event: "
+                            + event
+                            + ", isUpdate:"
+                            + isUpdate
+                            + ", useTestApp:"
+                            + useTestApp
+                            + ", isNoLauncherActivityTestApp: "
+                            + isNoLauncherActivityTestApp
+                            + ", newTask: "
+                            + newTask
+                            + ", useRegisteredAppStoreApp: "
+                            + useRegisteredAppStoreApp
+                            + ", useRegisteredAppStoreMissingPermissionApp: "
+                            + useRegisteredAppStoreMissingPermissionApp);
 
-            final String testApkName = getTestApkName(isNoLauncherActivityTestApp,
-                    isUpdate, useTestApp);
+            final Pair<String, String> testApkNameAndPackageName =
+                    getTestApkNameAndPackageName(
+                            isNoLauncherActivityTestApp,
+                            isUpdate,
+                            useTestApp,
+                            useRegisteredAppStoreApp,
+                            useRegisteredAppStoreMissingPermissionApp);
+            final String testApkName = testApkNameAndPackageName.first;
+            final String testPackageName = testApkNameAndPackageName.second;
 
             if (event == EVENT_REQUEST_INSTALLER_CLEAN_UP) {
                 cleanUp();
             } else if (event == EVENT_REQUEST_INSTALLER_SESSION) {
-                final String packageName = useTestApp ? TEST_APP_PACKAGE_NAME : getPackageName();
                 try {
-                    startInstallationViaPackageInstallerSession(testApkName, packageName);
+                    startInstallationViaPackageInstallerSession(testApkName, testPackageName);
                 } catch (Exception ex) {
                     Log.e(TAG, "Exception event:" + event, ex);
                 }
@@ -469,10 +513,21 @@ public class MainActivity extends Activity {
             }
         }
 
-        private static @NonNull String getTestApkName(boolean isNoLauncherActivityTestApp,
-                boolean isUpdate, boolean useTestApp) {
+        private @NonNull Pair<String, String> getTestApkNameAndPackageName(
+                boolean isNoLauncherActivityTestApp,
+                boolean isUpdate,
+                boolean useTestApp,
+                boolean useRegisteredAppStoreApp,
+                boolean useRegisteredAppStoreMissingPermissionApp) {
+            String testPackageName = useTestApp ? TEST_APP_PACKAGE_NAME : getPackageName();
             final String testApkName;
-            if (isNoLauncherActivityTestApp) {
+            if (useRegisteredAppStoreApp) {
+                testApkName = TEST_REGISTERED_APP_STORE_APK_NAME;
+                testPackageName = TEST_REGISTERED_APP_STORE_PACKAGE_NAME;
+            } else if (useRegisteredAppStoreMissingPermissionApp) {
+                testApkName = TEST_REGISTERED_APP_STORE_MISSING_PERMISSION_APK_NAME;
+                testPackageName = TEST_REGISTERED_APP_STORE_PACKAGE_NAME;
+            } else if (isNoLauncherActivityTestApp) {
                 testApkName = isUpdate ? TEST_NO_LAUNCHER_ACTIVITY_APK_V2_NAME
                         : TEST_NO_LAUNCHER_ACTIVITY_APK_NAME;
             } else {
@@ -482,7 +537,7 @@ public class MainActivity extends Activity {
                 testApkName = !useTestApp ? INSTALLER_APK_V2_NAME
                         : isUpdate ? TEST_APK_V2_NAME : TEST_APK_NAME;
             }
-            return testApkName;
+            return new Pair<>(testApkName, testPackageName);
         }
     }
 }
