@@ -59,6 +59,7 @@ object Components : BackgroundActivityComponentsProvider() {
     @JvmField val APP_A_SIMPLE_ADMIN_RECEIVER = SIMPLE_ADMIN_RECEIVER
     @JvmField val APP_A_ACTIVITY_START_SERVICE = ACTIVITY_START_SERVICE
     @JvmField val APP_A_PIP_ACTIVITY = PIP_ACTIVITY
+    object PipActivityExtra : BackgroundActivityComponentsProvider.PipActivityExtra()
     @JvmField val APP_A_RELAUNCHING_ACTIVITY = RELAUNCHING_ACTIVITY
 
     @JvmField val APP_A_VIRTUAL_DISPLAY_ACTIVITY = VIRTUAL_DISPLAY_ACTIVITY

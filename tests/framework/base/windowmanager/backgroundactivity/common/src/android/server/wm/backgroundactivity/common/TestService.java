@@ -21,6 +21,9 @@ import static android.server.wm.backgroundactivity.common.Components.EVENT_NOTIF
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.app.sdksandbox.LoadSdkException;
+import android.app.sdksandbox.SandboxedSdk;
+import android.app.sdksandbox.SdkSandboxManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -28,6 +31,7 @@ import android.content.IntentSender;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.OutcomeReceiver;
 import android.os.ResultReceiver;
 import android.os.storage.StorageManager;
 import android.util.Log;
@@ -37,14 +41,17 @@ import android.view.textclassifier.TextClassification;
 import androidx.annotation.NonNull;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 public class TestService extends Service {
     public static final int DEFAULT_ACTIVITY_ID = -1;
     public static final int BROADCAST_ID = -2;
+    private static final long LOAD_SDK_TIMEOUT_SECONDS = 10;
 
     static final String TAG = TestService.class.getName();
-    private final ITestService mBinder = new MyBinder();
+    private final ITestService mBinder = new TestServiceBinder(this);
 
     // The latest ForegroundActivity created. It is stored to start a PendingIntent.
     private static final ConcurrentHashMap<Integer, Activity> sForegroundActivities =
@@ -59,6 +66,11 @@ public class TestService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return mBinder.asBinder();
+    }
+
+    /** Creates a binder associated with an attached {@link TestService} instance. */
+    public static IBinder createBinder(Context context) {
+        return new TestServiceBinder(context).asBinder();
     }
 
     /** Notify that a foreground activity has been created. */
@@ -80,7 +92,13 @@ public class TestService extends Service {
         return activity;
     }
 
-    private class MyBinder extends ITestService.Stub {
+    public static class TestServiceBinder extends ITestService.Stub {
+        private final Context mContext;
+
+        public TestServiceBinder(Context context) {
+            mContext = context;
+        }
+
         @Override
         public PendingIntent generatePendingIntent(ComponentName componentName, int flags,
                 Bundle createOptions, ResultReceiver resultReceiver) {
@@ -89,7 +107,7 @@ public class TestService extends Service {
             intent.addFlags(flags);
             intent.setIdentifier(UUID.randomUUID().toString());
             intent.putExtra(EVENT_NOTIFIER_EXTRA, resultReceiver);
-            return PendingIntent.getActivity(TestService.this, 0, intent,
+            return PendingIntent.getActivity(mContext, 0, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE,
                     createOptions);
         }
@@ -101,7 +119,7 @@ public class TestService extends Service {
             intent.setComponent(componentName);
             intent.setIdentifier(UUID.randomUUID().toString());
             intent.putExtra(EVENT_NOTIFIER_EXTRA, resultReceiver);
-            return PendingIntent.getBroadcast(TestService.this, 0, intent,
+            return PendingIntent.getBroadcast(mContext, 0, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         }
 
@@ -109,8 +127,8 @@ public class TestService extends Service {
         public void startManageSpaceActivity() {
             final long token = Binder.clearCallingIdentity();
             try {
-                StorageManager stm = getSystemService(StorageManager.class);
-                PendingIntent pi = stm.getManageSpaceActivityIntent(getPackageName(), 0);
+                StorageManager stm = mContext.getSystemService(StorageManager.class);
+                PendingIntent pi = stm.getManageSpaceActivityIntent(mContext.getPackageName(), 0);
                 pi.send();
             } catch (IllegalArgumentException e) {
                 throw e;
@@ -187,7 +205,7 @@ public class TestService extends Service {
             try {
                 if (sendOptions == null) {
                     intentSender.sendIntent(
-                            getApplicationContext(),
+                            mContext.getApplicationContext(),
                             /* code */ 0,
                             /* intent */ null,
                             /* requiredPermission */ null,
@@ -196,7 +214,7 @@ public class TestService extends Service {
 
                 } else {
                     intentSender.sendIntent(
-                            getApplicationContext(),
+                            mContext.getApplicationContext(),
                             /* code */ 0,
                             /* intent */ null,
                             /* requiredPermission */ null,
@@ -234,7 +252,7 @@ public class TestService extends Service {
                                         + ") without FLAG_ACTIVITY_NEW_TASK and no running"
                                         + " Activity.");
                     }
-                    startActivity(intent, options);
+                    mContext.startActivity(intent, options);
                 } else {
                     activity.startActivity(intent, options);
                 }
@@ -263,13 +281,41 @@ public class TestService extends Service {
         @Override
         public void sendBroadcast(Intent intent, Bundle bundle) {
             try {
-                getApplicationContext().sendBroadcast(intent, null, bundle);
+                mContext.getApplicationContext().sendBroadcast(intent, null, bundle);
             } catch (IllegalArgumentException e) {
                 Log.w(TAG, "sendBroadcast failed", e);
                 throw e;
             } catch (Exception e) {
                 Log.e(TAG, "sendBroadcast failed", e);
                 throw new AssertionError(e);
+            }
+        }
+
+        @Override
+        public IBinder loadSdk(String sdkName) {
+            SdkSandboxManager sdkSandboxManager =
+                    mContext.getSystemService(SdkSandboxManager.class);
+            CompletableFuture<IBinder> future = new CompletableFuture<>();
+            sdkSandboxManager.loadSdk(
+                    sdkName,
+                    new Bundle(),
+                    Runnable::run,
+                    new OutcomeReceiver<SandboxedSdk, LoadSdkException>() {
+                        @Override
+                        public void onResult(SandboxedSdk result) {
+                            future.complete(result.getInterface());
+                        }
+
+                        @Override
+                        public void onError(LoadSdkException error) {
+                            future.completeExceptionally(error);
+                        }
+                    });
+            try {
+                return future.get(LOAD_SDK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                Log.e(TAG, "loadSdk failed: " + sdkName, e);
+                throw new RuntimeException("Failed to load SDK: " + sdkName, e);
             }
         }
     }

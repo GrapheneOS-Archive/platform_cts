@@ -119,3 +119,31 @@ android_test_helper_app {
         "--rename-manifest-package android.server.wm.backgroundactivity.appasmoptout",
     ],
 }
+
+android_test_helper_app {
+    name: "CtsBackgroundActivityAppAPcc",
+    defaults: ["CtsBackgroundActivityAppDefault"],
+    manifest: "AndroidManifestPcc.xml",
+    aaptflags: [
+        "--rename-manifest-package android.server.wm.backgroundactivity.appapcc",
+    ],
+}
+
+android_test_helper_app {
+    name: "CtsBackgroundActivityAppASdkHost",
+    defaults: ["CtsBackgroundActivityAppDefault"],
+    manifest: "AndroidManifestSdkHost.xml",
+    aaptflags: [
+        "--rename-manifest-package android.server.wm.backgroundactivity.appasdkhost",
+    ],
+}
+
+android_test_helper_app {
+    name: "CtsBackgroundActivityAppASdkSandbox",
+    defaults: ["CtsBackgroundActivityAppDefault"],
+    certificate: ":sdksandbox-test",
+    manifest: "AndroidManifestSdkSandbox.xml",
+    aaptflags: [
+        "--rename-manifest-package android.server.wm.backgroundactivity.appasdk",
+    ],
+}

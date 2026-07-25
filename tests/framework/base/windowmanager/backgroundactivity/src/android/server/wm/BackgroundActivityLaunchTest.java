@@ -28,6 +28,7 @@ import static android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER;
 import static android.server.wm.ShellCommandHelper.executeShellCommand;
 import static android.server.wm.ShellCommandHelper.executeShellCommandAndGetStdout;
 import static android.server.wm.UiDeviceUtils.pressHomeButton;
+import static android.server.wm.backgroundactivity.appa.Components.PipActivityExtra.ENTER_PIP;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_FOREGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_PACKAGE_NAME;
@@ -50,6 +51,13 @@ import static android.server.wm.backgroundactivity.appa33.Components.APP_A_33_PA
 import static android.server.wm.backgroundactivity.appa33.Components.APP_A_33_TEST_SERVICE;
 import static android.server.wm.backgroundactivity.appa36.Components.APP_A_36_FOREGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa36.Components.APP_A_36_TEST_SERVICE;
+import static android.server.wm.backgroundactivity.appapcc.Components.APP_A_PCC_FOREGROUND_ACTIVITY;
+import static android.server.wm.backgroundactivity.appapcc.Components.APP_A_PCC_PIP_ACTIVITY;
+import static android.server.wm.backgroundactivity.appapcc.Components.APP_A_PCC_TEST_SERVICE;
+import static android.server.wm.backgroundactivity.appasdkhost.Components.APP_A_SDK_HOST_FOREGROUND_ACTIVITY;
+import static android.server.wm.backgroundactivity.appasdkhost.Components.APP_A_SDK_HOST_PACKAGE_NAME;
+import static android.server.wm.backgroundactivity.appasdkhost.Components.APP_A_SDK_HOST_PIP_ACTIVITY;
+import static android.server.wm.backgroundactivity.appasdkhost.Components.APP_A_SDK_HOST_TEST_SERVICE;
 import static android.server.wm.backgroundactivity.appb.Components.APP_B_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appb.Components.APP_B_FOREGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appb.Components.APP_B_PACKAGE_NAME;
@@ -81,9 +89,11 @@ import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
 import android.app.UiAutomation;
 import android.app.WallpaperManager;
+import android.app.sdksandbox.SdkSandboxManager;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -127,7 +137,6 @@ import com.android.window.flags.Flags;
 import com.google.errorprone.annotations.FormatMethod;
 import com.google.errorprone.annotations.FormatString;
 
-import org.junit.After;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
@@ -2108,5 +2117,170 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
             executeShellCommand(
                     "am compat reset " + RESTRICT_COMPANION_BAL + " " + APP_A_PACKAGE_NAME);
         }
+    }
+
+    private boolean isSdkSandboxAvailable() {
+        SdkSandboxManager sdkSandboxManager = mContext.getSystemService(SdkSandboxManager.class);
+        return sdkSandboxManager != null
+                && SdkSandboxManager.getSdkSandboxState()
+                        == SdkSandboxManager.SDK_SANDBOX_STATE_ENABLED_PROCESS_ISOLATION;
+    }
+
+    private boolean isPccAvailable() {
+        return mContext.getSystemService(Context.PCC_SANDBOX_SERVICE) != null;
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 527036109)
+    public void testSdkSandbox_whenVisible_allowed() throws Exception {
+        assumeTrue("SDK Sandbox not available on device", isSdkSandboxAvailable());
+        // Start AppA SdkHost in foreground (visible, non-PiP)
+        startActivity(APP_A_SDK_HOST_FOREGROUND_ACTIVITY);
+        mWmState.waitForValidState(APP_A_SDK_HOST_FOREGROUND_ACTIVITY);
+
+        // Create PendingIntent in AppA for AppA's BackgroundActivity
+        TestServiceClient serviceA = getTestService(APP_A_SDK_HOST_TEST_SERVICE);
+        PendingIntent pi = generatePendingIntent(serviceA, APP_A_BACKGROUND_ACTIVITY);
+
+        // Launch the PendingIntent from appasdk running in SDK sandbox
+        TestServiceClient serviceSdk = serviceA.loadSdkClient("com.android.sdksandbox");
+        serviceSdk.sendPendingIntent(pi, SEND_OPTIONS_ALLOW_BAL);
+
+        // Verify background launch is allowed when parent app is visible and check BAL_CODE
+        assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_SDK_SANDBOX");
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 527036109)
+    public void testSdkSandbox_whenPip_blocked() throws Exception {
+        assumeTrue("SDK Sandbox not available on device", isSdkSandboxAvailable());
+        assumeTrue("Picture-in-picture not supported", supportsPip());
+        // Launch AppA SdkHost in PiP mode
+        Intent intent = new Intent();
+        intent.setComponent(APP_A_SDK_HOST_PIP_ACTIVITY);
+        intent.putExtra(ENTER_PIP, true);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mContext.startActivity(intent);
+
+        // Verify AppA SdkHost is in PiP
+        mWmState.waitForWithAmState(
+                state -> state.getTaskByActivity(APP_A_SDK_HOST_PIP_ACTIVITY).getWindowingMode()
+                        == android.app.WindowConfiguration.WINDOWING_MODE_PINNED,
+                "waiting for activity to enter PINNED windowing mode");
+
+        // Create PendingIntent in AppA for AppA's BackgroundActivity
+        TestServiceClient serviceA = getTestService(APP_A_SDK_HOST_TEST_SERVICE);
+        PendingIntent pi = generatePendingIntent(serviceA, APP_A_BACKGROUND_ACTIVITY);
+
+        // Try to launch the PendingIntent from appasdk running in SDK sandbox
+        TestServiceClient serviceSdk = serviceA.loadSdkClient("com.android.sdksandbox");
+        serviceSdk.sendPendingIntent(pi, SEND_OPTIONS_ALLOW_BAL);
+
+        // Verify background launch is blocked while in PiP
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
+        stopTestPackage(APP_A_PACKAGE_NAME);
+        stopTestPackage(APP_A_SDK_HOST_PACKAGE_NAME);
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 527036109)
+    public void testSdkSandbox_whenBackground_blocked() throws Exception {
+        assumeTrue("SDK Sandbox not available on device", isSdkSandboxAvailable());
+        // Start AppA SdkHost in foreground to allow loading SDK
+        startActivity(APP_A_SDK_HOST_FOREGROUND_ACTIVITY);
+        mWmState.waitForValidState(APP_A_SDK_HOST_FOREGROUND_ACTIVITY);
+
+        // Create PendingIntent in AppA for AppA's BackgroundActivity
+        TestServiceClient serviceA = getTestService(APP_A_SDK_HOST_TEST_SERVICE);
+        PendingIntent pi = generatePendingIntent(serviceA, APP_A_BACKGROUND_ACTIVITY);
+
+        // Load SDK while host is in foreground
+        TestServiceClient serviceSdk = serviceA.loadSdkClient("com.android.sdksandbox");
+
+        // Now move host app to background
+        pressHomeButton();
+        mWmState.waitForHomeActivityVisible();
+
+        // Try to launch the PendingIntent from appasdk running in SDK sandbox
+        // while parent app is in background
+        serviceSdk.sendPendingIntent(pi, SEND_OPTIONS_ALLOW_BAL);
+
+        // Verify background launch is blocked when parent app is in background
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 527036109)
+    public void testPcc_whenVisible_allowed() throws Exception {
+        assumeTrue("PCC sandbox not available on device", isPccAvailable());
+        // Start AppA PCC in foreground (visible, non-PiP)
+        startActivity(APP_A_PCC_FOREGROUND_ACTIVITY);
+        mWmState.waitForValidState(APP_A_PCC_FOREGROUND_ACTIVITY);
+
+        // Create PendingIntent in AppA for AppA's BackgroundActivity
+        TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
+        PendingIntent pi = generatePendingIntent(serviceA, APP_A_BACKGROUND_ACTIVITY);
+
+        // Launch the PendingIntent from appapcc in PCC sandbox
+        TestServiceClient servicePcc = getTestService(APP_A_PCC_TEST_SERVICE);
+        servicePcc.sendPendingIntent(pi, SEND_OPTIONS_ALLOW_BAL);
+
+        // Verify background launch is allowed when parent app is visible and check BAL_CODE
+        assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
+        assertActivityStartAllowedByBal(
+                APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_PCC_DEFINING_APP_HAS_VISIBLE_WINDOW");
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 527036109)
+    public void testPcc_whenPip_blocked() throws Exception {
+        assumeTrue("PCC sandbox not available on device", isPccAvailable());
+        assumeTrue("Picture-in-picture not supported", supportsPip());
+        // Launch AppA PCC in PiP mode
+        Intent intent = new Intent();
+        intent.setComponent(APP_A_PCC_PIP_ACTIVITY);
+        intent.putExtra(ENTER_PIP, true);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mContext.startActivity(intent);
+
+        // Verify AppA PCC is in PiP
+        mWmState.waitForWithAmState(
+                state -> state.getTaskByActivity(APP_A_PCC_PIP_ACTIVITY).getWindowingMode()
+                        == android.app.WindowConfiguration.WINDOWING_MODE_PINNED,
+                "waiting for activity to enter PINNED windowing mode");
+
+        // Create PendingIntent in AppA for AppA's BackgroundActivity
+        TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
+        PendingIntent pi = generatePendingIntent(serviceA, APP_A_BACKGROUND_ACTIVITY);
+
+        // Try to launch the PendingIntent from appapcc in PCC sandbox
+        TestServiceClient servicePcc = getTestService(APP_A_PCC_TEST_SERVICE);
+        servicePcc.sendPendingIntent(pi, SEND_OPTIONS_ALLOW_BAL);
+
+        // Verify background launch is blocked while in PiP (asserts BAL_BLOCK)
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
+        stopTestPackage(APP_A_PACKAGE_NAME);
+        stopTestPackage(APP_A_PCC_TEST_SERVICE.getPackageName());
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 527036109)
+    public void testPcc_whenBackground_blocked() throws Exception {
+        assumeTrue("PCC sandbox not available on device", isPccAvailable());
+        // Ensure AppA and AppA PCC are in background (not visible)
+        stopTestPackage(APP_A_PACKAGE_NAME);
+        stopTestPackage(APP_A_PCC_TEST_SERVICE.getPackageName());
+
+        // Create PendingIntent in AppA for AppA's BackgroundActivity
+        TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
+        PendingIntent pi = generatePendingIntent(serviceA, APP_A_BACKGROUND_ACTIVITY);
+
+        // Try to launch the PendingIntent from appapcc in PCC sandbox
+        TestServiceClient servicePcc = getTestService(APP_A_PCC_TEST_SERVICE);
+        servicePcc.sendPendingIntent(pi, SEND_OPTIONS_ALLOW_BAL);
+
+        // Verify background launch is blocked when defining app is in background
+        assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 }

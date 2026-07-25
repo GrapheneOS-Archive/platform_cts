@@ -26,14 +26,29 @@
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <option name="install-arg" value="-t" />
+        <option name="test-file-name" value="CtsBackgroundActivityAppASdkSandbox.apk" />
         <option name="test-file-name" value="CtsBackgroundActivityAppA.apk" />
         <option name="test-file-name" value="CtsBackgroundActivityAppA33.apk" />
         <option name="test-file-name" value="CtsBackgroundActivityAppA36.apk" />
+        <option name="test-file-name" value="CtsBackgroundActivityAppAPcc.apk" />
+        <option name="test-file-name" value="CtsBackgroundActivityAppASdkHost.apk" />
         <option name="test-file-name" value="CtsBackgroundActivityAppB.apk" />
         <option name="test-file-name" value="CtsBackgroundActivityAppB33.apk" />
         <option name="test-file-name" value="CtsBackgroundActivityAppC.apk" />
         <option name="test-file-name" value="CtsBackgroundActivityAppC33.apk" />
         <option name="test-file-name" value="CtsBackgroundActivityAppAllowCrossUidFlagDefault.apk" />
+    </target_preparer>
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="run-command" value="device_config put adservices disable_sdk_sandbox false" />
+        <option name="run-command" value="cmd sdk_sandbox set-state --enabled" />
+        <option name="run-command" value="cmd pcc_sandbox add-allowed-package android.server.wm.backgroundactivity.appapcc" />
+        <option name="run-command" value="cmd pcc_sandbox enable-trust-instrumented-clients android.server.wm.backgroundactivity.cts" />
+        <option name="run-command" value="cmd pcc_sandbox enable-trust-instrumented-clients android.server.wm.backgroundactivity.appa" />
+        <option name="teardown-command" value="device_config delete adservices disable_sdk_sandbox" />
+        <option name="teardown-command" value="cmd sdk_sandbox set-state --reset" />
+        <option name="teardown-command" value="cmd pcc_sandbox remove-allowed-package android.server.wm.backgroundactivity.appapcc" />
+        <option name="teardown-command" value="cmd pcc_sandbox disable-trust-instrumented-clients android.server.wm.backgroundactivity.cts" />
+        <option name="teardown-command" value="cmd pcc_sandbox disable-trust-instrumented-clients android.server.wm.backgroundactivity.appa" />
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
