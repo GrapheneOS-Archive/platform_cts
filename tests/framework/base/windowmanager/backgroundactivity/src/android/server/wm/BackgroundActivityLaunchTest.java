@@ -28,7 +28,6 @@ import static android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER;
 import static android.server.wm.ShellCommandHelper.executeShellCommand;
 import static android.server.wm.ShellCommandHelper.executeShellCommandAndGetStdout;
 import static android.server.wm.UiDeviceUtils.pressHomeButton;
-import static android.server.wm.backgroundactivity.appa.Components.PipActivityExtra.ENTER_PIP;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_FOREGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_PACKAGE_NAME;
@@ -44,6 +43,7 @@ import static android.server.wm.backgroundactivity.appa.Components.APP_A_VIRTUAL
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_WIDGET_CONFIG_TEST_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_WIDGET_PROVIDER;
 import static android.server.wm.backgroundactivity.appa.Components.ForegroundActivityExtra;
+import static android.server.wm.backgroundactivity.appa.Components.PipActivityExtra.ENTER_PIP;
 import static android.server.wm.backgroundactivity.appa.Components.VirtualDisplayActivityExtra;
 import static android.server.wm.backgroundactivity.appa33.Components.APP_A_33_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa33.Components.APP_A_33_FOREGROUND_ACTIVITY;
@@ -236,7 +236,8 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
         // If the activity launches, it means the START_ACTIVITIES_FROM_BACKGROUND permission works.
         assertActivityFocusedOnMainDisplay(APP_A_BACKGROUND_ACTIVITY);
-        assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_UID");
+        assertActivityStartAllowedByBal(
+                APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_SHELL_UID|BAL_ALLOW_ROOT_UID");
     }
 
     @Test
@@ -1351,7 +1352,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_B_BACKGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY);
         assertActivityStartAllowedByBal(
-                APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_TOKEN|BAL_ALLOW_ALLOWLISTED_COMPONENT");
+                APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_TOKEN|BAL_ALLOW_DEVICE_OWNER");
     }
 
     @Test
@@ -1389,8 +1390,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         // Waits for final hoop in AppB to start looking for activity
         assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
         assertTaskStackHasComponents(APP_B_BACKGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY);
-        assertActivityStartAllowedByBal(
-                APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_COMPONENT");
+        assertActivityStartAllowedByBal(APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_DEVICE_OWNER");
     }
 
     private void setupDeviceOwner(ComponentName adminReceiverComponent) {
@@ -2083,7 +2083,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
             assertTaskStackHasComponents(
                     APP_A_33_BACKGROUND_ACTIVITY, APP_A_33_BACKGROUND_ACTIVITY);
             assertActivityStartAllowedByBal(
-                    APP_A_33_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_COMPONENT");
+                    APP_A_33_BACKGROUND_ACTIVITY, "BAL_ALLOW_COMPANION_APP");
         } finally {
             disassociateCompanionApp(APP_A_33_PACKAGE_NAME);
             executeShellCommand(
@@ -2110,8 +2110,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
             assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
             assertTaskStackHasComponents(APP_A_BACKGROUND_ACTIVITY, APP_A_BACKGROUND_ACTIVITY);
-            assertActivityStartAllowedByBal(
-                    APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_ALLOWLISTED_COMPONENT");
+            assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_COMPANION_APP");
         } finally {
             disassociateCompanionApp(APP_A_PACKAGE_NAME);
             executeShellCommand(
