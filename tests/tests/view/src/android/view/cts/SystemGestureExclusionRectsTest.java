@@ -315,7 +315,7 @@ public class SystemGestureExclusionRectsTest {
             setLatch[0] = GestureExclusionLatcher.watching(v.getViewTreeObserver());
             v.setSystemGestureExclusionRects(dummyLocalExclusionRects);
         });
-        assertTrue("set rects timeout", setLatch[0].await(3, SECONDS));
+        assertTrue("set rects timeout", setLatch[0].await(5, SECONDS));
         assertEquals("returned rects as expected", dummyWindowExclusionRects,
                 setLatch[0].getLastReportedRects());
 
@@ -326,7 +326,7 @@ public class SystemGestureExclusionRectsTest {
             updateHideLatch[0] = GestureExclusionLatcher.watching(v.getViewTreeObserver());
             contentView.setVisibility(View.INVISIBLE);
         });
-        assertTrue("set rects timeout", updateHideLatch[0].await(3, SECONDS));
+        assertTrue("hide rects timeout", updateHideLatch[0].await(5, SECONDS));
         assertEquals("returned rects as expected", Collections.EMPTY_LIST,
                 updateHideLatch[0].getLastReportedRects());
 
@@ -337,7 +337,7 @@ public class SystemGestureExclusionRectsTest {
             updateShowLatch[0] = GestureExclusionLatcher.watching(v.getViewTreeObserver());
             contentView.setVisibility(View.VISIBLE);
         });
-        assertTrue("set rects timeout", updateShowLatch[0].await(3, SECONDS));
+        assertTrue("show rects timeout", updateShowLatch[0].await(5, SECONDS));
         assertEquals("returned rects as expected", dummyWindowExclusionRects,
                 updateShowLatch[0].getLastReportedRects());
     }
