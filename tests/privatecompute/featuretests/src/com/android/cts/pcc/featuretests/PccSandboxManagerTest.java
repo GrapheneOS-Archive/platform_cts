@@ -21,6 +21,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -42,7 +43,9 @@ import android.content.pm.ProviderInfo;
 import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.os.OutcomeReceiver;
+import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
+import android.os.Parcelable;
 import android.os.PersistableBundle;
 import android.os.Process;
 import android.os.UserHandle;
@@ -712,6 +715,164 @@ public class PccSandboxManagerTest {
         assertThrows(
                 NullPointerException.class,
                 () -> mPccSandboxManager.getAuditLogMetadata(mContext.getMainExecutor(), null));
+    }
+
+    private <T extends Parcelable> T parcelAndUnparcel(T input, Parcelable.Creator<T> creator) {
+        Parcel parcel = Parcel.obtain();
+        try {
+            input.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+            return creator.createFromParcel(parcel);
+        } finally {
+            parcel.recycle();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testAuditLogDataEntry_builderGettersAndDefaults() {
+        // Defaults
+        AuditLogDataEntry defaultEntry = new AuditLogDataEntry.Builder().build();
+        assertEquals(AuditLogDataEntry.ENTRY_TYPE_UNKNOWN, defaultEntry.getEntryType());
+        assertEquals(0L, defaultEntry.getAuditTimestampMillis());
+        assertEquals(AuditLogDataEntry.FEATURE_UNSET, defaultEntry.getFeature());
+        assertNull(defaultEntry.getAuditedPackageName());
+        assertNull(defaultEntry.getProactiveAssistanceQueryTriggerPackageName());
+        assertNull(defaultEntry.getEgressPackageName());
+        assertNull(defaultEntry.getEgressedQuery());
+        assertNull(defaultEntry.getResponse());
+        assertNull(defaultEntry.getPaginationToken());
+
+        // Explicit values
+        AuditLogDataEntry entry =
+                new AuditLogDataEntry.Builder()
+                        .setAuditTimestampMillis(12345L)
+                        .setAuditedPackageName("com.example.audited")
+                        .setEgressedQuery("query_text")
+                        .setEgressPackageName("com.example.egress")
+                        .setEntryType(AuditLogDataEntry.ENTRY_TYPE_BINDER_TRANSACTION)
+                        .setFeature(AuditLogDataEntry.FEATURE_PROACTIVE_ASSISTANCE)
+                        .setPaginationToken("token123")
+                        .setProactiveAssistanceQueryTriggerPackageName("com.example.trigger")
+                        .setResponse("response_text")
+                        .build();
+
+        assertEquals(12345L, entry.getAuditTimestampMillis());
+        assertEquals("com.example.audited", entry.getAuditedPackageName());
+        assertEquals("query_text", entry.getEgressedQuery());
+        assertEquals("com.example.egress", entry.getEgressPackageName());
+        assertEquals(AuditLogDataEntry.ENTRY_TYPE_BINDER_TRANSACTION, entry.getEntryType());
+        assertEquals(AuditLogDataEntry.FEATURE_PROACTIVE_ASSISTANCE, entry.getFeature());
+        assertEquals("token123", entry.getPaginationToken());
+        assertEquals("com.example.trigger", entry.getProactiveAssistanceQueryTriggerPackageName());
+        assertEquals("response_text", entry.getResponse());
+
+        // Parcelable check
+        AuditLogDataEntry unparceled = parcelAndUnparcel(entry, AuditLogDataEntry.CREATOR);
+        assertEquals(entry.getAuditTimestampMillis(), unparceled.getAuditTimestampMillis());
+        assertEquals(entry.getAuditedPackageName(), unparceled.getAuditedPackageName());
+        assertEquals(entry.getEgressedQuery(), unparceled.getEgressedQuery());
+        assertEquals(entry.getEgressPackageName(), unparceled.getEgressPackageName());
+        assertEquals(entry.getEntryType(), unparceled.getEntryType());
+        assertEquals(entry.getFeature(), unparceled.getFeature());
+        assertEquals(entry.getPaginationToken(), unparceled.getPaginationToken());
+        assertEquals(
+                entry.getProactiveAssistanceQueryTriggerPackageName(),
+                unparceled.getProactiveAssistanceQueryTriggerPackageName());
+        assertEquals(entry.getResponse(), unparceled.getResponse());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testAuditLogDataQuery_builderGettersDefaultsAndValidation() {
+        // Defaults
+        AuditLogDataQuery defaultQuery = new AuditLogDataQuery.Builder().build();
+        assertNull(defaultQuery.getAuditedPackageName());
+        assertFalse(defaultQuery.hasFeature());
+        assertEquals(
+                AuditLogDataQuery.DEFAULT_MAX_NUMBER_OF_ENTRIES,
+                defaultQuery.getMaxNumberOfEntries());
+        assertNull(defaultQuery.getPaginationToken());
+        assertThrows(IllegalStateException.class, () -> defaultQuery.getFeature());
+
+        // Explicit values
+        AuditLogDataQuery query =
+                new AuditLogDataQuery.Builder()
+                        .setAuditedPackageName("com.example.audited")
+                        .setFeature(AuditLogDataEntry.FEATURE_PROACTIVE_ASSISTANCE)
+                        .setMaxNumberOfEntries(50)
+                        .setPaginationToken("page_token")
+                        .build();
+
+        assertEquals("com.example.audited", query.getAuditedPackageName());
+        assertTrue(query.hasFeature());
+        assertEquals(AuditLogDataEntry.FEATURE_PROACTIVE_ASSISTANCE, query.getFeature());
+        assertEquals(50, query.getMaxNumberOfEntries());
+        assertEquals("page_token", query.getPaginationToken());
+
+        AuditLogDataQuery queryNoFeature =
+                new AuditLogDataQuery.Builder()
+                        .setFeature(AuditLogDataEntry.FEATURE_PROACTIVE_ASSISTANCE)
+                        .clearFeature()
+                        .build();
+        assertFalse(queryNoFeature.hasFeature());
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new AuditLogDataQuery.Builder().setMaxNumberOfEntries(0));
+
+        // Parcelable check
+        AuditLogDataQuery unparceled = parcelAndUnparcel(query, AuditLogDataQuery.CREATOR);
+        assertEquals(query.getAuditedPackageName(), unparceled.getAuditedPackageName());
+        assertEquals(query.hasFeature(), unparceled.hasFeature());
+        assertEquals(query.getFeature(), unparceled.getFeature());
+        assertEquals(query.getMaxNumberOfEntries(), unparceled.getMaxNumberOfEntries());
+        assertEquals(query.getPaginationToken(), unparceled.getPaginationToken());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testAuditLogMetadata_builderGettersAndDefaults() {
+        // Defaults
+        AuditLogMetadata defaultMetadata = new AuditLogMetadata.Builder().build();
+        assertEquals(0L, defaultMetadata.getLastAuditTimestampMillis());
+        assertEquals(0L, defaultMetadata.getDatabaseSizeBytes());
+
+        // Explicit values
+        AuditLogMetadata metadata =
+                new AuditLogMetadata.Builder()
+                        .setLastAuditTimestampMillis(99999L)
+                        .setDatabaseSizeBytes(1024L)
+                        .build();
+
+        assertEquals(99999L, metadata.getLastAuditTimestampMillis());
+        assertEquals(1024L, metadata.getDatabaseSizeBytes());
+
+        // Parcelable check
+        AuditLogMetadata unparceled = parcelAndUnparcel(metadata, AuditLogMetadata.CREATOR);
+        assertEquals(
+                metadata.getLastAuditTimestampMillis(), unparceled.getLastAuditTimestampMillis());
+        assertEquals(metadata.getDatabaseSizeBytes(), unparceled.getDatabaseSizeBytes());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PCC_AUDITABILITY_UPDATES)
+    public void testPccAuditException_constructorsAndGetters() {
+        PccAuditException ex1 = new PccAuditException("message1");
+        assertEquals(PccAuditException.ERROR_UNKNOWN, ex1.getErrorCode());
+        assertEquals("message1", ex1.getMessage());
+
+        PccAuditException ex2 =
+                new PccAuditException(PccAuditException.ERROR_UNAVAILABLE, "message2");
+        assertEquals(PccAuditException.ERROR_UNAVAILABLE, ex2.getErrorCode());
+        assertEquals("message2", ex2.getMessage());
+
+        Throwable cause = new Throwable("cause");
+        PccAuditException ex3 =
+                new PccAuditException(PccAuditException.ERROR_UNAVAILABLE, "message3", cause);
+        assertEquals(PccAuditException.ERROR_UNAVAILABLE, ex3.getErrorCode());
+        assertEquals("message3", ex3.getMessage());
+        assertEquals(cause, ex3.getCause());
     }
 }
 
