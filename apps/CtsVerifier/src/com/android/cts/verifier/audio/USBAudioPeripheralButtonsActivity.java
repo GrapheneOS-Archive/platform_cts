@@ -26,6 +26,7 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.View;
 import android.widget.TextView;
 
 import com.android.cts.verifier.R; // needed to access resource in CTSVerifier project namespace.
@@ -40,6 +41,7 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
     private boolean mHasBtnA;
     private boolean mHasBtnB;
     private boolean mHasBtnC;
+    private boolean mInterceptedVolume;
 
     // Widgets
     private TextView mBtnALabelTxt;
@@ -84,6 +86,18 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
         mBtnBStatusTxt = (TextView)findViewById(R.id.uap_buttonsBtnBStatusTx);
         mBtnCStatusTxt = (TextView)findViewById(R.id.uap_buttonsBtnCStatusTx);
 
+        int resourceId = Resources.getSystem().getIdentifier("config_handleVolumeKeysInWindowManager",
+                                                       "bool",
+                                                       "android");
+        mInterceptedVolume = (resourceId != 0 && Resources.getSystem().getBoolean(resourceId));
+
+        if (mInterceptedVolume) {
+            mBtnBLabelTxt.setVisibility(View.GONE);
+            mBtnBStatusTxt.setVisibility(View.GONE);
+            mBtnCLabelTxt.setVisibility(View.GONE);
+            mBtnCStatusTxt.setVisibility(View.GONE);
+        }
+
         setPassFailButtonClickListeners();
         setInfoResources(R.string.usbaudio_buttons_test, R.string.usbaudio_buttons_info, -1);
 
@@ -99,10 +113,12 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
         int ctrlColor = mIsPeripheralAttached ? Color.WHITE : Color.GRAY;
         mBtnALabelTxt.setTextColor(ctrlColor);
         mBtnAStatusTxt.setTextColor(ctrlColor);
-        mBtnBLabelTxt.setTextColor(ctrlColor);
-        mBtnBStatusTxt.setTextColor(ctrlColor);
-        mBtnCLabelTxt.setTextColor(ctrlColor);
-        mBtnCStatusTxt.setTextColor(ctrlColor);
+        if (!mInterceptedVolume) {
+            mBtnBLabelTxt.setTextColor(ctrlColor);
+            mBtnBStatusTxt.setTextColor(ctrlColor);
+            mBtnCLabelTxt.setTextColor(ctrlColor);
+            mBtnCStatusTxt.setTextColor(ctrlColor);
+        }
 
         mBtnAStatusTxt.setText(getString(
             mHasBtnA ? R.string.uapButtonsRecognized : R.string.uapButtonsNotRecognized));
@@ -120,17 +136,8 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
             return;
         }
         if (hasRun()) {
-            boolean interceptedVolume =
-                    getResources()
-                            .getBoolean(
-                                    Resources.getSystem()
-                                            .getIdentifier(
-                                                    "config_handleVolumeKeysInWindowManager",
-                                                    "bool",
-                                                    "android"));
-
-            boolean hasPassedTest = interceptedVolume ? mHasBtnA : mHasBtnA && mHasBtnB && mHasBtnC;
-            Log.i(TAG, "match:" + hasPassedTest + " interceptedVolume:" + interceptedVolume);
+            boolean hasPassedTest = mInterceptedVolume ? mHasBtnA : mHasBtnA && mHasBtnB && mHasBtnC;
+            Log.i(TAG, "match:" + hasPassedTest + " interceptedVolume:" + mInterceptedVolume);
             if (hasPassedTest) {
                 markAsPassed(null);
             } else {
