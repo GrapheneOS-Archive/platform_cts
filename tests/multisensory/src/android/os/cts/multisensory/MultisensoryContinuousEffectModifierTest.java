@@ -35,7 +35,7 @@ import org.junit.runner.RunWith;
 
 /** CTS tests for {@link MultisensoryContinuousEffectModifier}. */
 @SmallTest
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_MULTISENSORY_FEEDBACK)
+@RequiresFlagsEnabled(Flags.FLAG_ENABLE_CONTINUOUS_FEEDBACK)
 @RunWith(AndroidJUnit4.class)
 public class MultisensoryContinuousEffectModifierTest {
 
