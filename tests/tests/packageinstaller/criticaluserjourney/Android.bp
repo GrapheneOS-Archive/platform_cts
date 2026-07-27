@@ -27,7 +27,9 @@ java_defaults {
     ],
 
     static_libs: [
-        "android.content.pm.flags-aconfig-java",
+        "aconfig-annotations-lib",
+        "android.content.pm.flags-aconfig-java-export",
+        "android.permission.flags-aconfig-java-export",
         "androidx.legacy_legacy-support-v4",
         "androidx.test.uiautomator_uiautomator",
         "androidx.test.rules",
@@ -47,6 +49,8 @@ java_defaults {
         ":CtsInstallerCujTestInstallerV2",
         ":CtsInstallerCujTestNoLauncherActivityApp",
         ":CtsInstallerCujTestNoLauncherActivityAppV2",
+        ":CtsInstallerCujTestRegisteredAppStoreApp",
+        ":CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp",
     ],
     per_testcase_directory: true,
 }
@@ -476,4 +480,39 @@ android_test {
     lint: {
         baseline_filename: "lint-baseline.xml",
     },
+}
+
+genrule {
+    name: "CtsPackageInstallerCUJRegisteredAppStoreTestCases-test-config",
+    defaults: ["enable_pia_v2_defaults"],
+    out: ["RegisteredAppStoreTest.xml"],
+    srcs: [
+        "InstallationTestTemplate.xml",
+    ],
+}
+
+java_defaults {
+    name: "cts_package_installer_cuj_installation_registered_app_store_defaults",
+    defaults: ["cts_package_installer_cuj_defaults"],
+    manifest: "AndroidManifest_installation.xml",
+    srcs: [
+        "src/android/packageinstaller/criticaluserjourney/cts/InstallRegisteredAppStoreViaSessionTest.java",
+        "src/android/packageinstaller/criticaluserjourney/cts/InstallRegisteredAppStoreViaIntentTest.java",
+        "src/android/packageinstaller/criticaluserjourney/cts/InstallationTestBase.java",
+        "src/android/packageinstaller/criticaluserjourney/cts/PackageInstallerCujTestBase.java",
+    ],
+}
+
+android_test {
+    name: "CtsPackageInstallerCUJRegisteredAppStoreTestCases",
+    defaults: ["cts_package_installer_cuj_installation_registered_app_store_defaults"],
+    // Set the value of applicationId (it also applies to package_name) into Manifest.xml
+    manifest_values: {
+        applicationId: "android.packageinstaller.criticaluserjourney.cts.installation.registeredappstore",
+    },
+    test_config_template: ":CtsPackageInstallerCUJRegisteredAppStoreTestCases-test-config",
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
 }
