@@ -124,7 +124,8 @@ public class StorageTest extends InstrumentationTestCase {
         UiScrollable localObject = new UiScrollable(new UiSelector().scrollable(true));
         assertNotNull("Cannot find scrollable object.", localObject);
         for (int i = 0; i < 5; i++) { // Max attempt count 5 times
-            UiObject internalStorage = device.findObject(new UiSelector().textContains("internal storage"));
+            UiObject internalStorage =
+                    device.findObject(new UiSelector().textContains("internal storage"));
             if (internalStorage.exists()) {
                 break;
             }
@@ -135,8 +136,15 @@ public class StorageTest extends InstrumentationTestCase {
                     /* endY= */ 0,
                     /* steps= */ 40);
         }
-        device.findObject(new UiSelector().textContains("internal storage")).clickTopLeft();
-        device.waitForIdle();
+        UiObject internalStorage =
+                device.findObject(new UiSelector().textContains("internal storage"));
+        for (int i = 0; i < 3; i++) {
+            internalStorage.clickTopLeft();
+            device.waitForIdle();
+            if (device.wait(Until.gone(By.textContains("internal storage")), 2000)) {
+                break;
+            }
+        }
 
         try {
             ((UiScrollable) localObject).scrollIntoView(new UiSelector().textContains("Clear"));
