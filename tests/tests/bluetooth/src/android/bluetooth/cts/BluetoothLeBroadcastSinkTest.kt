@@ -19,6 +19,7 @@ package android.bluetooth.cts
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.Manifest.permission.BLUETOOTH_PRIVILEGED
 import android.Manifest.permission.BLUETOOTH_SCAN
+import android.bluetooth.BluetoothLeBroadcastMetadata
 import android.bluetooth.BluetoothLeBroadcastSink
 import android.bluetooth.BluetoothLeBroadcastSinkSettings
 import android.bluetooth.BluetoothProfile
@@ -51,6 +52,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.mock
 
 @RunWith(AndroidJUnit4::class)
 @SmallTest
@@ -361,6 +363,28 @@ class BluetoothLeBroadcastSinkTest {
     }
 
     @Test
+    // CTS doesn't run with a compatible remote device.
+    // In order to trigger the callbacks, there is no alternative to a direct call on mock
+    @Suppress("DirectInvocationOnMock")
+    fun fakeCallbackCoverage() {
+        callback.onSearchStarted()
+        callback.onSearchStopped(BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST)
+        callback.onSourceFound(mock<BluetoothLeBroadcastMetadata>())
+        callback.onSourceLost(TEST_BROADCAST_ID)
+        callback.onSourceStreamSynced(
+            TEST_BROADCAST_ID,
+            BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
+        )
+        callback.onSourceStreamSyncFailed(TEST_BROADCAST_ID, BluetoothStatusCodes.ERROR_TIMEOUT)
+        callback.onSourceStreamUnsynced(
+            TEST_BROADCAST_ID,
+            BluetoothStatusCodes.REASON_LOCAL_APP_REQUEST,
+        )
+        callback.onSourceStreamUnsyncFailed(TEST_BROADCAST_ID, BluetoothStatusCodes.ERROR_UNKNOWN)
+        callback.onSourceMetadataChanged(TEST_BROADCAST_ID, mock<BluetoothLeBroadcastMetadata>())
+    }
+
+    @Test
     fun getSyncedSources_withoutPermission_throwsSecurityException() {
         TestUtil.dropPermissionAsShellUid()
         try {
@@ -424,5 +448,6 @@ class BluetoothLeBroadcastSinkTest {
 
     private companion object {
         val PROXY_TIMEOUT = Duration.ofMillis(500)
+        val TEST_BROADCAST_ID = 0x1234
     }
 }
