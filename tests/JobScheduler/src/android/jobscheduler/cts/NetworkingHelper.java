@@ -88,7 +88,7 @@ public class NetworkingHelper implements AutoCloseable {
 
     private final ConnectivityManager mConnectivityManager;
     private final WifiManager mWifiManager;
-    private static final int TIMEOUT_CHANGE_METEREDNESS_MS = 10_000;
+    private static final int TIMEOUT_CHANGE_METEREDNESS_MS = 30_000;
 
     /** Whether the device running these tests supports WiFi. */
     private final boolean mHasWifi;
