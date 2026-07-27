@@ -417,13 +417,8 @@
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testSetLeadingIcons_tooManyLeadingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testSetTrailingIcons_tooManyTrailingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_copyConstructor_works"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_copyConstructor_works_deprecated"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_settersNull_work_deprecated"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_setters_work_deprecated"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_validArgs_succeeds_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testMaxLeadingIcons_correctValue"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testMaxTrailingIcons_correctValue"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testParcelable_works_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskOutcomeTest#testBuilder_default_succeeds"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskStateTest#testBuilder_copyConstructor_works"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskUpdateTest#testBuilder_copyConstructor_works"/>
