@@ -19,8 +19,9 @@
     package="android.virtualdevice.cts.core">
 
     <!-- Needed so that VirtualDeviceMirroringTest can add overlays.
-         b/534691207 tracks removing this permission requirement to
-         match the MediaProjection behavior. -->
+         VDM temporarily elevates OP_SYSTEM_ALERT_WINDOW to MODE_ALLOWED
+         during mirroring sessions for apps declaring this permission,
+         matching MediaProjection behavior. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
 
     <application android:debuggable="true">
