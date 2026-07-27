@@ -37,6 +37,11 @@ val POLICIES_TO_IGNORE =
         "USB_DATA_SIGNALING",
         // This policy severs the ADB connection when set.
         "DEVELOPER_OPTIONS",
+        // MEMORY_TAGGING_EXTENSION_DISABLED can only be set by Device Owner, preventing
+        // generated tests from running across other scopes without throwing SecurityException.
+        // Custom tests are maintained manually in MemoryTaggingExtensionTest.kt
+        // and MtePolicyTest.java.
+        "MEMORY_TAGGING_EXTENSION",
     )
 
 fun main(args: Array<String>) {
