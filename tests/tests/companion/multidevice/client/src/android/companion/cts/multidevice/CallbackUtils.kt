@@ -152,6 +152,26 @@ object CallbackUtils {
         }
     }
 
+    class HandoffFeatureStateCallback(private val expectedEnabled: Boolean) : TaskContinuityManager.HandoffFeatureStateListener {
+        private val completed = CountDownLatch(1)
+        var result: Pair<Boolean, Boolean>? = null
+
+        override fun onHandoffFeatureStateChanged(associationId: Int, isEnabled: Boolean) {
+            if (isEnabled == expectedEnabled) {
+                result = Pair(true, isEnabled)
+                completed.countDown()
+            }
+        }
+
+        fun waitForCompletion(): Pair<Boolean, Boolean>? {
+            if (!completed.await(CALLBACK_TIMEOUT_SEC, SECONDS)) {
+                throw TimeoutException("Handoff feature state listener timed out.")
+            }
+
+            return result
+        }
+    }
+
     class RemoteTaskCallback() : TaskContinuityManager.RemoteTaskListener {
 
         private val callCountLatch = CountDownLatch(1)
@@ -171,3 +191,4 @@ object CallbackUtils {
         }
     }
 }
+
