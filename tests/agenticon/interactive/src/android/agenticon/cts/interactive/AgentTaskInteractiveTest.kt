@@ -16,6 +16,9 @@
 
 package android.agenticon.cts.interactive
 
+import android.Manifest.permission.INTERACT_ACROSS_USERS
+import android.Manifest.permission.INTERACT_ACROSS_USERS_FULL
+import android.Manifest.permission.MANAGE_ROLE_HOLDERS
 import android.agenticon.AgentTaskEvent
 import android.agenticon.AgentTaskOutcome
 import android.agenticon.AgentTaskState
@@ -23,18 +26,25 @@ import android.agenticon.AgentTaskUpdate
 import android.agenticon.cts.interactive.utils.AgentTaskReceiver.Companion.createLatchAndReceiver
 import android.app.ActivityOptions
 import android.app.StatusBarManager
+import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.OutcomeReceiver
+import android.os.UserHandle
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.view.Display
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.bedstead.harrier.DeviceState
+import com.android.bedstead.multiuser.additionalUser
+import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.nene.TestApis
+import com.android.bedstead.nene.types.OptionalBoolean
+import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.ApiTest
 import com.android.interactive.Step
 import com.android.interactive.annotations.Interactive
@@ -49,12 +59,14 @@ import com.android.interactive.steps.agenticon.VerifyIconAndTextVisibleStep
 import com.android.interactive.steps.agenticon.VerifyIconVisibleStep
 import com.android.interactive.steps.agenticon.VerifySettingDisabledStep
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -153,7 +165,7 @@ class AgentTaskInteractiveTest {
         val passed = Step.execute(VerifyIconVisibleStep::class.java)
         assertTrue("Tester verified that the icon is visible", passed)
 
-        latch.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        latch.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
         assertThat(receiver.result!!.isStateChanged).isTrue()
         assertThat(receiver.result!!.isEventShown).isFalse()
         assertThat(receiver.error).isNull()
@@ -183,7 +195,7 @@ class AgentTaskInteractiveTest {
         val passed = Step.execute(VerifyAnimatedIconStep::class.java)
         assertTrue("Tester verified that the animated icon is spinning", passed)
 
-        latch.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        latch.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
         assertThat(receiver.result!!.isStateChanged).isTrue()
         assertThat(receiver.result!!.isEventShown).isFalse()
         assertThat(receiver.error).isNull()
@@ -213,7 +225,7 @@ class AgentTaskInteractiveTest {
         val passed = Step.execute(VerifyAnimatedIconStep::class.java)
         assertTrue("Tester verified that the animated icon is spinning", passed)
 
-        latch1.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        latch1.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
         assertThat(receiver1.result!!.isStateChanged).isTrue()
         assertThat(receiver1.result!!.isEventShown).isFalse()
         assertThat(receiver1.error).isNull()
@@ -225,7 +237,7 @@ class AgentTaskInteractiveTest {
         val textVisible = Step.execute(VerifyIconVisibleStep::class.java)
         assertTrue("Tester verified that the icon is visible", textVisible)
 
-        latch2.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        latch2.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
         assertThat(receiver2.result!!.isStateChanged).isTrue()
         assertThat(receiver2.result!!.isEventShown).isFalse()
         assertThat(receiver2.error).isNull()
@@ -258,7 +270,7 @@ class AgentTaskInteractiveTest {
         val passed = Step.execute(VerifyIconAndTextVisibleStep::class.java)
         assertTrue("Tester verified that both icon and text are visible in sequence", passed)
 
-        latch.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        latch.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
         assertThat(receiver.result!!.isStateChanged).isTrue()
         assertThat(receiver.result!!.isEventShown).isTrue()
         assertThat(receiver.error).isNull()
@@ -330,12 +342,60 @@ class AgentTaskInteractiveTest {
         )
 
         // The receiver gets error
-        latch.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        latch.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
         assertThat(receiver.result!!).isNull()
         assertThat(receiver.error).isNotNull()
     }
 
+    @Test
+    @Interactive
+    @EnsureHasAdditionalUser(installInstrumentedApp = OptionalBoolean.TRUE)
+    @EnsureHasPermission(INTERACT_ACROSS_USERS_FULL, MANAGE_ROLE_HOLDERS, INTERACT_ACROSS_USERS)
+    @ApiTest(apis = ["android.app.StatusBarManager#setAgentTask"])
+    fun testRequestMadeForNotCurrentUser_error() {
+        Step.execute(EnableSettingStep::class.java)
+        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
+
+        val secondaryUser = deviceState.additionalUser()
+        assumeTrue(
+            "Test requires an additional user different from the primary user.",
+            secondaryUser != TestApis.users().instrumented(),
+        )
+
+        val secondaryUserContext = context.createContextAsUser(secondaryUser.userHandle(), 0)
+        setSecondaryUserAsAssistantRole(secondaryUser.userHandle())
+        val secondaryUserSBM = secondaryUserContext.getSystemService(StatusBarManager::class.java)
+
+        val icon = Icon.createWithResource(context, R.drawable.ic_test_icon)
+        val state = AgentTaskState.Builder(icon, "Test State Description").build()
+        val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
+
+        val (latch, receiver) = createLatchAndReceiver(expectError = true)
+
+        secondaryUserSBM.setAgentTask(update, executor, receiver)
+
+        latch.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+
+        assertThat(receiver.error).isNotNull()
+    }
+
+    private fun setSecondaryUserAsAssistantRole(userHandle: UserHandle) {
+        val latch = CountDownLatch(1)
+        context.getSystemService(RoleManager::class.java)
+            .addRoleHolderAsUser(
+                RoleManager.ROLE_ASSISTANT,
+                context.packageName,
+                0,
+                userHandle,
+                executor,
+            ) {
+                latch.countDown()
+            }
+        latch.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+    }
+
     private companion object {
-        const val latchTimeOutMillis = 10_000L
+        const val LATCH_TIMEOUT_MILLIS = 10_000L
+        @JvmField @ClassRule @Rule val deviceState: DeviceState = DeviceState()
     }
 }
