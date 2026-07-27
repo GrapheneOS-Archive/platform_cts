@@ -18,6 +18,7 @@ package android.telephony.cts;
 import static android.telephony.SubscriptionManager.DEFAULT_SUBSCRIPTION_ID;
 import static android.telephony.TelephonyManager.SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION;
 import static android.telephony.TelephonyManager.SET_OPPORTUNISTIC_SUB_SUCCESS;
+import static android.telephony.TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SUCCESS;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -32,6 +33,8 @@ import com.android.telephony.flags.Flags;
 
 import org.junit.Ignore;
 import org.junit.Test;
+
+import java.util.List;
 
 public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMockModemTestBase {
     private static final String TAG = "ONSTestOnMockModem";
@@ -64,7 +67,7 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                 .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
         waitForActiveDataSub(sPrimarySubId);
         setPreferredOpptDataSubWithShellPermissions(
-                sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                sOpptSubId, /* needsValidation= */ false, SET_OPPORTUNISTIC_SUB_SUCCESS);
         assertThat(getPreferredOpptDataSubWithShellPermissions()).isEqualTo(sOpptSubId);
         waitForActiveDataSub(sOpptSubId);
     }
@@ -81,7 +84,10 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                 () -> {
                     assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
                     waitForActiveDataSub(sPrimarySubId);
-                    setPreferredOpptDataSub(sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    setPreferredOpptDataSub(
+                            sOpptSubId,
+                            /* needsValidation= */ false,
+                            SET_OPPORTUNISTIC_SUB_SUCCESS);
                     assertThat(getPreferredOpptDataSub()).isEqualTo(sOpptSubId);
                     waitForActiveDataSub(sOpptSubId);
                 });
@@ -99,7 +105,7 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                 .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
         waitForActiveDataSub(sPrimarySubId);
         setPreferredOpptDataSubWithShellPermissions(
-                sOpptSubId, true, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                sOpptSubId, /* needsValidation= */ true, SET_OPPORTUNISTIC_SUB_SUCCESS);
         assertThat(getPreferredOpptDataSubWithShellPermissions()).isEqualTo(sOpptSubId);
         waitForActiveDataSub(sOpptSubId);
     }
@@ -116,7 +122,8 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                 () -> {
                     assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
                     waitForActiveDataSub(sPrimarySubId);
-                    setPreferredOpptDataSub(sOpptSubId, true, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    setPreferredOpptDataSub(
+                            sOpptSubId, /* needsValidation= */ true, SET_OPPORTUNISTIC_SUB_SUCCESS);
                     assertThat(getPreferredOpptDataSub()).isEqualTo(sOpptSubId);
                     waitForActiveDataSub(sOpptSubId);
                 });
@@ -133,9 +140,9 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
         assertThat(getPreferredOpptDataSubWithShellPermissions())
                 .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
         waitForActiveDataSub(sPrimarySubId);
-        enableOpptSubNetworkService(false);
+        enableOpptSubNetworkService(/* inService= */ false);
         setPreferredOpptDataSubWithShellPermissions(
-                sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                sOpptSubId, /* needsValidation= */ false, SET_OPPORTUNISTIC_SUB_SUCCESS);
         assertThat(getPreferredOpptDataSubWithShellPermissions()).isEqualTo(sOpptSubId);
         waitForActiveDataSub(sOpptSubId);
     }
@@ -152,8 +159,11 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                 () -> {
                     assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
                     waitForActiveDataSub(sPrimarySubId);
-                    enableOpptSubNetworkService(false);
-                    setPreferredOpptDataSub(sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    enableOpptSubNetworkService(/* inService= */ false);
+                    setPreferredOpptDataSub(
+                            sOpptSubId,
+                            /* needsValidation= */ false,
+                            SET_OPPORTUNISTIC_SUB_SUCCESS);
                     assertThat(getPreferredOpptDataSub()).isEqualTo(sOpptSubId);
                     waitForActiveDataSub(sOpptSubId);
                 });
@@ -171,9 +181,11 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
         assertThat(getPreferredOpptDataSubWithShellPermissions())
                 .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
         waitForActiveDataSub(sPrimarySubId);
-        enableOpptSubNetworkService(false);
+        enableOpptSubNetworkService(/* inService= */ false);
         setPreferredOpptDataSubWithShellPermissions(
-                sOpptSubId, true, SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
+                sOpptSubId,
+                /* needsValidation= */ true,
+                SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
         assertThat(getPreferredOpptDataSubWithShellPermissions()).isEqualTo(sPrimarySubId);
         waitForActiveDataSub(sPrimarySubId);
     }
@@ -191,9 +203,11 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                 () -> {
                     assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
                     waitForActiveDataSub(sPrimarySubId);
-                    enableOpptSubNetworkService(false);
+                    enableOpptSubNetworkService(/* inService= */ false);
                     setPreferredOpptDataSub(
-                            sOpptSubId, true, SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
+                            sOpptSubId,
+                            /* needsValidation= */ true,
+                            SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
                     assertThat(getPreferredOpptDataSub()).isEqualTo(sPrimarySubId);
                     waitForActiveDataSub(sPrimarySubId);
                 });
@@ -210,11 +224,13 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                 .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
         waitForActiveDataSub(sPrimarySubId);
         setPreferredOpptDataSubWithShellPermissions(
-                sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                sOpptSubId, /* needsValidation= */ false, SET_OPPORTUNISTIC_SUB_SUCCESS);
         assertThat(getPreferredOpptDataSubWithShellPermissions()).isEqualTo(sOpptSubId);
         waitForActiveDataSub(sOpptSubId);
         setPreferredOpptDataSubWithShellPermissions(
-                DEFAULT_SUBSCRIPTION_ID, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                DEFAULT_SUBSCRIPTION_ID,
+                /* needsValidation= */ false,
+                SET_OPPORTUNISTIC_SUB_SUCCESS);
         assertThat(getPreferredOpptDataSubWithShellPermissions())
                 .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
         waitForActiveDataSub(sPrimarySubId);
@@ -231,12 +247,49 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                 () -> {
                     assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
                     waitForActiveDataSub(sPrimarySubId);
-                    setPreferredOpptDataSub(sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    setPreferredOpptDataSub(
+                            sOpptSubId,
+                            /* needsValidation= */ false,
+                            SET_OPPORTUNISTIC_SUB_SUCCESS);
                     assertThat(getPreferredOpptDataSub()).isEqualTo(sOpptSubId);
                     waitForActiveDataSub(sOpptSubId);
                     setPreferredOpptDataSub(
-                            DEFAULT_SUBSCRIPTION_ID, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                            DEFAULT_SUBSCRIPTION_ID,
+                            /* needsValidation= */ false,
+                            SET_OPPORTUNISTIC_SUB_SUCCESS);
                     assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+                    waitForActiveDataSub(sPrimarySubId);
+                });
+    }
+
+    @Test
+    @ApiTest(apis = {"android.telephony.TelephonyManager#updateAvailableNetworks"})
+    public void testUpdateAvailableNetworks_asSystemApp_disable() throws Throwable {
+        assertThat(getPreferredOpptDataSubWithShellPermissions())
+                .isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+        waitForActiveDataSub(sPrimarySubId);
+        setPreferredOpptDataSubWithShellPermissions(
+                sOpptSubId, /* needsValidation= */ false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+        assertThat(getPreferredOpptDataSubWithShellPermissions()).isEqualTo(sOpptSubId);
+        waitForActiveDataSub(sOpptSubId);
+        updateAvailableNetworksWithShellPermissions(List.of(), UPDATE_AVAILABLE_NETWORKS_SUCCESS);
+        waitForActiveDataSub(sPrimarySubId);
+    }
+
+    @Test
+    @ApiTest(apis = {"android.telephony.TelephonyManager#updateAvailableNetworks"})
+    public void testUpdateAvailableNetworks_asCarrierApp_disable() throws Throwable {
+        withCarrierPrivileges(
+                () -> {
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(DEFAULT_SUBSCRIPTION_ID);
+                    waitForActiveDataSub(sPrimarySubId);
+                    setPreferredOpptDataSub(
+                            sOpptSubId,
+                            /* needsValidation= */ false,
+                            SET_OPPORTUNISTIC_SUB_SUCCESS);
+                    assertThat(getPreferredOpptDataSub()).isEqualTo(sOpptSubId);
+                    waitForActiveDataSub(sOpptSubId);
+                    updateAvailableNetworks(List.of(), UPDATE_AVAILABLE_NETWORKS_SUCCESS);
                     waitForActiveDataSub(sPrimarySubId);
                 });
     }
@@ -257,7 +310,10 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
                 SecurityException.class,
                 () ->
                         sTelephonyManager.setPreferredOpportunisticDataSubscription(
-                                DEFAULT_SUBSCRIPTION_ID, false, Runnable::run, result -> {}));
+                                DEFAULT_SUBSCRIPTION_ID,
+                                /* needsValidation= */ false,
+                                Runnable::run,
+                                result -> {}));
     }
 
     @Test
@@ -271,7 +327,7 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
 
         // Set preferred opportunistic data subscription to the oppt sub
         setPreferredOpptDataSubWithShellPermissions(
-                sOpptSubId, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                sOpptSubId, /* needsValidation= */ false, SET_OPPORTUNISTIC_SUB_SUCCESS);
 
         // Verify getPreferredDataSubscriptionId returns the oppt sub ID
         int preferredSubId = ShellIdentityUtils.invokeMethodWithShellPermissions(
@@ -280,7 +336,9 @@ public class OpportunisticNetworkServiceTestOnMockModem extends OpportunisticMoc
 
         // Reset to default
         setPreferredOpptDataSubWithShellPermissions(
-                DEFAULT_SUBSCRIPTION_ID, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+                DEFAULT_SUBSCRIPTION_ID,
+                /* needsValidation= */ false,
+                SET_OPPORTUNISTIC_SUB_SUCCESS);
 
         // Verify it returns default sub ID again
         int finalPreferredSubId = ShellIdentityUtils.invokeMethodWithShellPermissions(
