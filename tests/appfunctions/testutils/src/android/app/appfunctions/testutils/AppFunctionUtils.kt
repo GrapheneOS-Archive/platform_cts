@@ -16,6 +16,10 @@
 package android.app.appfunctions.testutils
 
 import android.Manifest.permission.EXECUTE_APP_FUNCTIONS
+import android.os.allowlist.AllowlistManager
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlinx.coroutines.runBlocking
 import android.app.appfunctions.AppFunctionException
 import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.AppFunctionManager.EnabledState
@@ -264,6 +268,32 @@ object AppFunctionUtils {
         ShellCommand.builder("cmd app_function flush-allowlist-changes").execute()
     }
 
+    /** Gets the allowlist cache update timestamp from the platform. */
+    fun getAllowlistCacheTimestamp(): Long {
+        val output = SystemUtil.runShellCommand("cmd app_function dump-allowlist-cache").trim()
+        if (output == "null" || output.isEmpty()) {
+            return 0
+        }
+        try {
+            val jsonObject = JSONObject(output)
+            return jsonObject.getLong("last_updated_timestamp")
+        } catch (e: Exception) {
+            throw RuntimeException("Failed to parse cache dump: $output", e)
+        }
+    }
+
+    /** Waits for the allowlist cache to update after performing [action]. */
+    suspend fun waitForCacheUpdate(action: suspend () -> Unit) {
+        val initialTimestamp = getAllowlistCacheTimestamp()
+        action()
+        retryAssert {
+            val currentTimestamp = getAllowlistCacheTimestamp()
+            assertWithMessage("Cache timestamp did not increase")
+                .that(currentTimestamp)
+                .isGreaterThan(initialTimestamp)
+        }
+    }
+
     /** Sets interaction allowlist. */
     fun setInteractionAllowlist(
         agentPackage: TestAllowlistPackage,
@@ -280,17 +310,66 @@ object AppFunctionUtils {
             val targetPackages = appPackages.map { it.format() }.joinToString(",")
             append(targetPackages)
         }
-        val result = ShellCommand.builder(shellCommand).execute()
-        assertWithMessage("Failed to set interaction allowlist. Actual result: $result")
-            .that(result)
-            .startsWith("Added")
+        runBlocking {
+            waitForCacheUpdate {
+                val result = ShellCommand.builder(shellCommand).execute()
+                assertWithMessage("Failed to set interaction allowlist. Actual result: $result")
+                    .that(result)
+                    .startsWith("Added")
+            }
+        }
         flushAllowlistChanges()
+    }
+
+    /** Sets interaction allowlist with agent metadata. */
+    fun setInteractionAllowlistWithAgentMetadata(
+        agentPackage: TestAllowlistPackage,
+        agentMetadata: Pair<String, Boolean>,
+        appPackages: List<TestAllowlistPackage>,
+    ) {
+        clearInteractionAllowlist()
+        val shellCommand = buildString {
+            append("cmd allowlist add-package-with-metadata-multimap")
+            append(" ")
+            append("$APP_FUNCTION_ALLOWLIST_TYPE")
+            append(" ")
+            append(agentPackage.format())
+            append(" ")
+            append("${agentMetadata.first}:boolean:${agentMetadata.second}")
+            append(" ")
+            val targetPackages = appPackages.map { it.format() }.joinToString(",")
+            append(targetPackages)
+            append(" ignore:string:default") // empty target metadata
+        }
+        runBlocking {
+            waitForCacheUpdate {
+                val result = ShellCommand.builder(shellCommand).execute()
+                assertWithMessage("Failed to set interaction allowlist with metadata. Actual result: $result")
+                    .that(result)
+                    .startsWith("Added")
+            }
+        }
+        flushAllowlistChanges()
+    }
+
+    /** Sets the temporary caller. */
+    fun setTemporaryCaller(packageName: String) {
+        SystemUtil.runShellCommand("cmd app_function set-temporary-caller $packageName")
+    }
+
+    /** Clears the temporary caller. */
+    fun clearTemporaryCaller() {
+        SystemUtil.runShellCommand("cmd app_function clear-temporary-caller")
     }
 
     /** Clear interaction allowlist. */
     fun clearInteractionAllowlist() {
-        ShellCommand.builder("cmd allowlist clear-shell-allowlist $APP_FUNCTION_ALLOWLIST_TYPE")
-            .execute()
+        runBlocking {
+            waitForCacheUpdate {
+                ShellCommand.builder("cmd allowlist clear-shell-allowlist $APP_FUNCTION_ALLOWLIST_TYPE")
+                    .execute()
+            }
+        }
         flushAllowlistChanges()
     }
 

@@ -822,8 +822,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionRequestTest#build_withActivityId"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionRequestTest#build_withFunctionName"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionRequestTest#build_withoutActivityId"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionTest#executeAppFunction_multipleServices_cannotInvokeDisabledServiceFunction"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionTest#executeAppFunction_multipleServices_invokeCorrectService"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionState_dynamicRegistrationAfterRegister"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionState_dynamicRegistrationAfterRegisterThenUnregister"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionState_functionDoesNotExist_returnsEmptyOrNull"/>

@@ -20,9 +20,15 @@ import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.AppFunctionName
 import android.app.appfunctions.AppFunctionState
 import android.app.appfunctions.flags.Flags
+import android.permission.flags.Flags as PermissionFlags
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.MultiServicesHelperApp
+import android.app.appfunctions.testutils.AppFunctionUtils.clearInteractionAllowlist
+import android.app.appfunctions.testutils.AppFunctionUtils.clearTemporaryCaller
+import android.app.appfunctions.testutils.AppFunctionUtils.setInteractionAllowlistWithAgentMetadata
 import android.app.appfunctions.testutils.AppFunctionUtils.TestAllowlistPackage
+import android.os.allowlist.AllowlistManager
 import android.app.appfunctions.testutils.AppFunctionUtils.getAllRuntimeMetadataPackages
 import android.app.appfunctions.testutils.AppFunctionUtils.getAllStaticMetadataPackages
 import android.app.appfunctions.testutils.AppFunctionUtils.installExistingPackageAsUser
@@ -677,6 +683,55 @@ class GetAppFunctionStatesTest {
     }
 
     private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_ALLOWLIST_IN_GET_STATE_API,
+        PermissionFlags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED
+    )
+    fun getAppFunctionStates_metadataFlipped_visibilityChanges() = doBlocking {
+        // Start with PREINSTALLED (not visible to non-privileged caller without temp caller)
+        setInteractionAllowlistWithAgentMetadata(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED to true,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        )
+        clearTemporaryCaller()
+
+        val request = listOf(DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT)
+
+        // Should return nothing because it requires preinstalled check and caller is not privileged
+        var results = getAppFunctionStates(request).associateBy { it.functionName }
+        assertThat(results).isEmpty()
+
+        // Flip to DOWNLOADED (visible to non-privileged caller)
+        setInteractionAllowlistWithAgentMetadata(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED to true,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        )
+
+        // Should now return the state
+        results = getAppFunctionStates(request).associateBy { it.functionName }
+        assertThat(results).hasSize(1)
+        assertThat(results[DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT]!!.isEnabled).isTrue()
+
+        // Flip back to PREINSTALLED (invisible again)
+        setInteractionAllowlistWithAgentMetadata(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED to true,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        )
+
+        // Should return nothing again
+        results = getAppFunctionStates(request).associateBy { it.functionName }
+        assertThat(results).isEmpty()
+
+        clearInteractionAllowlist()
+    }
 
     private companion object {
         @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
