@@ -39,11 +39,14 @@ import com.android.interactive.steps.agenticon.GetSettingValueStep
 import com.android.interactive.steps.agenticon.VerifyAliasActivityAfterIconClickStep
 import com.android.interactive.steps.agenticon.VerifyAliasActivityOpenedStep
 import com.android.interactive.steps.agenticon.VerifyAnimatedIconStep
+import com.android.interactive.steps.agenticon.VerifyBoxSurroundsEventAfterClickStep
+import com.android.interactive.steps.agenticon.VerifyBoxSurroundsIconAfterClickStep
 import com.android.interactive.steps.agenticon.VerifyDefaultEventTextVisibleAndClickStep
 import com.android.interactive.steps.agenticon.VerifyEventTextVisibleAndClickStep
 import com.android.interactive.steps.agenticon.VerifyExampleActivityAfterIconClickStep
 import com.android.interactive.steps.agenticon.VerifyIconVisibleStep
 import com.android.interactive.steps.agenticon.VerifySettingsOpenedStep
+import com.android.interactive.steps.agenticon.eventicons.ConfirmReadyToObserveEventStep
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executor
 import org.junit.Assert.assertTrue
@@ -248,5 +251,93 @@ class AgentTaskClickableInteractiveTest {
 
         val clickedAndOpened = Step.execute(VerifyAliasActivityAfterIconClickStep::class.java)
         assertTrue("Tester verified clicking icon opened ExampleActivity", clickedAndOpened)
+    }
+
+    @Test
+    @Interactive
+    @ApiTest(
+        apis = [
+            "android.app.StatusBarManager#setAgentTask",
+        ]
+    )
+    fun testSetAgentTaskState_getsScreenBoundsOnClick() {
+        Step.execute(EnableSettingStep::class.java)
+        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
+
+        val intent = Intent(
+            context,
+            AgentScreenLocationActivity::class.java,
+        ).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_MUTABLE
+                    or PendingIntent.FLAG_UPDATE_CURRENT
+                    or Intent.FILL_IN_SOURCE_BOUNDS
+        )
+
+        val icon = Icon.createWithResource(context, R.drawable.ic_test_spinning)
+        val contentDescription = "Tap to open Bounds activity"
+        val state = AgentTaskState.Builder(icon, contentDescription)
+            .setClickAction(pendingIntent)
+            .build()
+        val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
+
+        statusBarManager.setAgentTask(update, executor, emptyReceiver)
+
+        val iconVisible = Step.execute(VerifyIconVisibleStep::class.java)
+        assertTrue("Tester verified that the icon is visible", iconVisible)
+
+        val clickedAndBoundsShown = Step.execute(VerifyBoxSurroundsIconAfterClickStep::class.java)
+        assertTrue(
+            "Tester verified clicking icon opened new activity that shows the bounds",
+            clickedAndBoundsShown
+        )
+    }
+
+    @Test
+    @Interactive
+    @ApiTest(
+        apis = [
+            "android.app.StatusBarManager#setAgentTask",
+        ]
+    )
+    fun testSetAgentTaskEvent_getsScreenBoundsOnClick() {
+        Step.execute(EnableSettingStep::class.java)
+        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
+
+        TestApis.ui().goHome()
+
+        val intent = Intent(
+            context,
+            AgentScreenLocationActivity::class.java,
+        ).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_MUTABLE
+                    or PendingIntent.FLAG_UPDATE_CURRENT
+                    or Intent.FILL_IN_SOURCE_BOUNDS
+        )
+
+        Step.execute(ConfirmReadyToObserveEventStep::class.java)
+
+        val eventText = "Tap to open"
+        val event = AgentTaskEvent.Builder(eventText).setClickAction(pendingIntent).build()
+        val update = AgentTaskUpdate.Builder().setAgentTaskEvent(event).build()
+
+        statusBarManager.setAgentTask(update, executor, emptyReceiver)
+
+        val clickedAndBoundsShown = Step.execute(VerifyBoxSurroundsEventAfterClickStep::class.java)
+        assertTrue(
+            "Tester verified clicking event opened new activity that shows the bounds",
+            clickedAndBoundsShown
+        )
     }
 }

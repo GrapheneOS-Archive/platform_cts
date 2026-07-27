@@ -22,6 +22,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.IBinder;
+import android.os.Process;
 import android.telephony.cts.util.TelephonyUtils;
 import android.text.TextUtils;
 import android.util.Log;
@@ -105,10 +106,13 @@ class MockModemServiceConnector {
     }
 
     private String constructSetModemServiceOverrideCommand() {
+        int userId = Process.myUserHandle().getIdentifier();
         return COMMAND_BASE
                 + COMMAND_SET_MODEM_SERVICE
                 + COMMAND_SERVICE_IDENTIFIER
-                + mModemServiceName;
+                + mModemServiceName
+                + " --user "
+                + userId;
     }
 
     private String constructGetModemServiceCommand() {

@@ -207,6 +207,49 @@ class SecurityLoggingTest {
         }
     }
 
+    @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
+    @Postsubmit(reason = "new test")
+    @ApiTest(
+            apis = ["android.app.admin.SecurityLog.SecurityEvent#getData"]
+    )
+    @RequireFlagsEnabled(
+        android.app.dataleakprevention.flags.Flags.FLAG_ENABLE_DATA_LEAK_PREVENTION
+    )
+    fun securityEvent_getDataWithTypedClass_returnsCorrectTypeOrThrowsClassCastException() {
+        ensureNoAdditionalFullUsers()
+
+        val dpc = deviceState.dpc()
+
+        try {
+            dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), true)
+
+            // Generate a real system log for TAG_KEY_GENERATED and get its finder predicate
+            val predicate = makeUniqueEvent()
+
+            TestApis.devicePolicy().forceSecurityLogs()
+            assertThat(dpc.events().securityLogsAvailable()).eventOccurred()
+
+            val logs = dpc.devicePolicyManager().retrieveSecurityLogs(dpc.componentName())
+            assertThat(logs).isNotNull()
+
+            // Find the unique KEY_GENERATED event we just caused
+            val log = logs.find(predicate)
+            assertThat(log).isNotNull()
+
+            // POSITIVE testing path: successfully decode via the authentic underlying type (Array)
+            val dataArray = log!!.getData(Array<Any>::class.java)
+            assertThat(dataArray).isNotNull()
+            assertThat(dataArray.size).isGreaterThan(0) // Has a result, alias, etc
+
+            // NEGATIVE testing path: fails elegantly with a ClassCastException on mismatch
+            assertThrows(ClassCastException::class.java) {
+                log.getData(String::class.java)
+            }
+        } finally {
+            dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), false)
+        }
+    }
+
     // TODO: Add test that logs are filtered for non-device-owner
     // TODO: Add test for rate limiting
 

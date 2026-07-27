@@ -430,7 +430,7 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     }
 
     @Test
-    @FlakyTest(bugId = 295873734)
+    @DisableCompatChanges({ActivityInfo.UNIVERSAL_RESIZABLE_BY_DEFAULT})
     public void testOverrideIgnoreRequestedOrientation_propertyIsFalse_overrideNotApplied() {
         assumeTrue("Skipping test: "
                     + "config_letterboxIsPolicyForIgnoringRequestedOrientationEnabled not enabled",

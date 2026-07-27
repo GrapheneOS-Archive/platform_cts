@@ -27,7 +27,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.nativeservice.INativeServiceListener;
 import android.os.RemoteException;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -37,7 +36,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(android.os.Flags.FLAG_NATIVE_APP_ZYGOTE)
 public final class NativeAppZygoteServiceTest extends NativeServiceTestBase {
     private final String mNativeServiceClassName2;
     private NativeServiceTestConnection mConnKeepAlive2;

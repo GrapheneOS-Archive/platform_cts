@@ -29,6 +29,7 @@ import android.content.ServiceConnection;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.os.Process;
 import android.os.UserHandle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -215,6 +216,49 @@ public class RestrictedPccTest {
                                 null,
                                 null)) {
             assertNotNull("Restricted PCC to Trusted provider access should succeed", cursor);
+        }
+    }
+
+    @Test
+    public void acquireWakeLock_restrictedPcc_doesNotCrash() {
+        PowerManager powerManager = mContext.getSystemService(PowerManager.class);
+        assertNotNull(powerManager);
+
+        PowerManager.WakeLock wakeLock =
+                powerManager.newWakeLock(
+                        PowerManager.PARTIAL_WAKE_LOCK, "RestrictedPccTestWakelock");
+
+        try {
+            wakeLock.acquire(1000); // 1-second timeout
+            wakeLock.release();
+        } catch (SecurityException e) {
+            throw new AssertionError(
+                    "Wakelock acquisition for restricted PCC UIDs should be silently ignored "
+                            + "for app compatibility, but it threw SecurityException.",
+                    e);
+        }
+    }
+
+    @Test
+    public void updateWakeLockCallback_restrictedPcc_doesNotCrash() {
+        PowerManager powerManager = mContext.getSystemService(PowerManager.class);
+        assertNotNull(powerManager);
+
+        PowerManager.WakeLock wakeLock =
+                powerManager.newWakeLock(
+                        PowerManager.PARTIAL_WAKE_LOCK, "RestrictedPccTestWakelockCallback");
+
+        try {
+            wakeLock.acquire(1000); // 1-second timeout
+            wakeLock.setStateListener(Runnable::run, (enabled) -> {});
+            wakeLock.release();
+        } catch (SecurityException | IllegalArgumentException e) {
+            throw new AssertionError(
+                    "Wakelock callback updates for restricted PCC UIDs should be silently ignored "
+                            + "for app compatibility, but it threw "
+                            + e.getClass().getSimpleName()
+                            + ".",
+                    e);
         }
     }
 

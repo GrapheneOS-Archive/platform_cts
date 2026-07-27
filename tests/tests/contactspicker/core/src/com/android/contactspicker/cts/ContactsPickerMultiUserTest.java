@@ -82,7 +82,7 @@ public class ContactsPickerMultiUserTest {
     private static final List<Long> sCreatedContactDataIds = new ArrayList<>();
     private static final List<Long> sCreatedRawContactIds = new ArrayList<>();
 
-    private static final int PICKER_LOAD_TIMEOUT_MS = 8000;
+    private static final int PICKER_LOAD_TIMEOUT_MS = 10000;
     private static final int TIMEOUT_MS = 2000;
     private static final int CP2_IDLE_MS = 2000;
 
