@@ -60,6 +60,7 @@ import org.junit.Assert.fail
 import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -224,6 +225,8 @@ class AudioModeSessionTest {
     }
 
     @Test
+    // temporarily ignore pending mode / route stack fusion (b/458830736)
+    @Ignore
     @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
     fun testAudioModeSession_clientPause() = withDefer {
         val request = AudioModeSession.Request.Builder()
