@@ -16,6 +16,7 @@
 
 package android.server.wm.backgroundactivity.appa;
 
+import static android.server.wm.backgroundactivity.appa.Components.ForegroundActivityExtra.ACTIVITY_ID;
 import static android.server.wm.backgroundactivity.common.Components.EVENT_NOTIFIER_EXTRA;
 import static android.server.wm.backgroundactivity.common.Components.Event.APP_A_START_WIDGET_CONFIG_ACTIVITY;
 
@@ -28,24 +29,37 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ResultReceiver;
 import android.os.StrictMode;
+import android.server.wm.backgroundactivity.common.TestService;
 
 import androidx.annotation.Nullable;
+
+import java.util.Objects;
 
 public class WidgetConfigTestActivity extends Activity {
 
     private static final int REQUEST_BIND_APPWIDGET = 0;
+    private int mActivityId = -1;
     private ResultReceiver mResultReceiver;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         StrictMode.enableDefaults();
-        mResultReceiver = getIntent().getParcelableExtra(EVENT_NOTIFIER_EXTRA,
+        Intent intent = Objects.requireNonNull(getIntent());
+        mActivityId = intent.getIntExtra(ACTIVITY_ID, -1);
+        TestService.onSecondaryActivityCreated(mActivityId, this);
+        mResultReceiver = intent.getParcelableExtra(EVENT_NOTIFIER_EXTRA,
                 ResultReceiver.class);
         if (savedInstanceState == null) {
-            Intent widgetIntent = getIntent().getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+            Intent widgetIntent = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
             startActivityForResult(widgetIntent, REQUEST_BIND_APPWIDGET);
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        TestService.onSecondaryActivityDestroyed(mActivityId, this);
     }
 
     @Override

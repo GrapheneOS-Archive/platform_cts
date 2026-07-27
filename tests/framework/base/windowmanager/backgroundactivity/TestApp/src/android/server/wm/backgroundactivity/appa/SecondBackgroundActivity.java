@@ -16,20 +16,37 @@
 
 package android.server.wm.backgroundactivity.appa;
 
+import static android.server.wm.backgroundactivity.appa.Components.ForegroundActivityExtra.ACTIVITY_ID;
+
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.StrictMode;
+import android.server.wm.backgroundactivity.common.TestService;
 
 import androidx.annotation.Nullable;
+
+import java.util.Objects;
 
 /**
  * A distinct background activity for testing which of two activity starts succeeds.
  */
 public class SecondBackgroundActivity extends Activity {
 
+    private int mActivityId = -1;
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         StrictMode.enableDefaults();
+        Intent intent = Objects.requireNonNull(getIntent());
+        mActivityId = intent.getIntExtra(ACTIVITY_ID, -1);
+        TestService.onSecondaryActivityCreated(mActivityId, this);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        TestService.onSecondaryActivityDestroyed(mActivityId, this);
     }
 }

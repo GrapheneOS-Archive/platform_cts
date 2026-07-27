@@ -16,13 +16,16 @@
 
 package android.server.wm.backgroundactivity.appa;
 
+import static android.server.wm.backgroundactivity.appa.Components.ForegroundActivityExtra.ACTIVITY_ID;
 import static android.server.wm.backgroundactivity.appa.Components.PipActivityExtra.ENTER_PIP;
 
 import android.app.Activity;
+import android.app.PictureInPictureParams;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.StrictMode;
 import android.os.SystemClock;
+import android.server.wm.backgroundactivity.common.TestService;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -30,15 +33,26 @@ import androidx.annotation.Nullable;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 
 public class PipActivity extends Activity {
 
     private static final String TAG = "PipActivity";
+    private int mActivityId = -1;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         StrictMode.enableDefaults();
+        Intent intent = Objects.requireNonNull(getIntent());
+        mActivityId = intent.getIntExtra(ACTIVITY_ID, -1);
+        TestService.onSecondaryActivityCreated(mActivityId, this);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        TestService.onSecondaryActivityDestroyed(mActivityId, this);
     }
 
     @Override
@@ -46,8 +60,7 @@ public class PipActivity extends Activity {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && getIntent().getBooleanExtra(ENTER_PIP, false)) {
             getIntent().removeExtra(ENTER_PIP);
-            enterPictureInPictureMode(
-                    new android.app.PictureInPictureParams.Builder().build());
+            enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
         }
     }
 
@@ -82,10 +95,5 @@ public class PipActivity extends Activity {
                 }
             }
         }.start();
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
     }
 }

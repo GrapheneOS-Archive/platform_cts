@@ -16,6 +16,7 @@
 
 package android.server.wm.backgroundactivity.appa;
 
+import static android.server.wm.backgroundactivity.appa.Components.ForegroundActivityExtra.ACTIVITY_ID;
 import static android.server.wm.backgroundactivity.common.Components.EVENT_NOTIFIER_EXTRA;
 
 import android.app.Activity;
@@ -25,9 +26,12 @@ import android.os.Process;
 import android.os.ResultReceiver;
 import android.os.StrictMode;
 import android.server.wm.backgroundactivity.common.Components;
+import android.server.wm.backgroundactivity.common.TestService;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
+
+import java.util.Objects;
 
 /**
  * A background activity that will be launched, for testing if app is able to start background
@@ -36,12 +40,22 @@ import androidx.annotation.Nullable;
 public class BackgroundActivity extends Activity {
 
     public static final String TAG = "BackgroundActivity";
+    private int mActivityId = -1;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         StrictMode.enableDefaults();
         Log.i(TAG, "onCreate(" + Process.myUserHandle() + ")");
+        Intent intent = Objects.requireNonNull(getIntent());
+        mActivityId = intent.getIntExtra(ACTIVITY_ID, -1);
+        TestService.onSecondaryActivityCreated(mActivityId, this);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        TestService.onSecondaryActivityDestroyed(mActivityId, this);
     }
 
     @Override
