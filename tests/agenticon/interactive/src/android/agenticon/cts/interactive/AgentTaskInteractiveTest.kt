@@ -20,6 +20,7 @@ import android.agenticon.AgentTaskEvent
 import android.agenticon.AgentTaskOutcome
 import android.agenticon.AgentTaskState
 import android.agenticon.AgentTaskUpdate
+import android.agenticon.cts.interactive.utils.AgentTaskReceiver.Companion.createLatchAndReceiver
 import android.app.ActivityOptions
 import android.app.StatusBarManager
 import android.content.ComponentName
@@ -49,6 +50,7 @@ import com.android.interactive.steps.agenticon.VerifyIconVisibleStep
 import com.android.interactive.steps.agenticon.VerifySettingDisabledStep
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -129,7 +131,13 @@ class AgentTaskInteractiveTest {
 
     @Test
     @Interactive
-    @ApiTest(apis = ["android.app.StatusBarManager#setAgentTask"])
+    @ApiTest(
+        apis = [
+            "android.app.StatusBarManager#setAgentTask",
+            "android.agenticon.AgentTaskOutcome#isStateChanged",
+            "android.agenticon.AgentTaskOutcome#isEventShown"
+        ]
+    )
     fun testSetAgentTaskState_displaysIcon() {
         Step.execute(EnableSettingStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
@@ -138,15 +146,28 @@ class AgentTaskInteractiveTest {
         val state = AgentTaskState.Builder(icon, "Test State Description").build()
         val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
 
-        statusBarManager.setAgentTask(update, executor, emptyReceiver)
+        val (latch, receiver) = createLatchAndReceiver()
+
+        statusBarManager.setAgentTask(update, executor, receiver)
 
         val passed = Step.execute(VerifyIconVisibleStep::class.java)
         assertTrue("Tester verified that the icon is visible", passed)
+
+        latch.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        assertThat(receiver.result!!.isStateChanged).isTrue()
+        assertThat(receiver.result!!.isEventShown).isFalse()
+        assertThat(receiver.error).isNull()
     }
 
     @Test
     @Interactive
-    @ApiTest(apis = ["android.app.StatusBarManager#setAgentTask"])
+    @ApiTest(
+        apis = [
+        "android.app.StatusBarManager#setAgentTask",
+        "android.agenticon.AgentTaskOutcome#isStateChanged",
+        "android.agenticon.AgentTaskOutcome#isEventShown"
+    ]
+    )
     fun testSetAgentTaskState_displaysAnimatedIcon() {
         Step.execute(EnableSettingStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
@@ -155,15 +176,27 @@ class AgentTaskInteractiveTest {
         val state = AgentTaskState.Builder(icon, "Animated Icon State").build()
         val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
 
-        statusBarManager.setAgentTask(update, executor, emptyReceiver)
+        val (latch, receiver) = createLatchAndReceiver()
+
+        statusBarManager.setAgentTask(update, executor, receiver)
 
         val passed = Step.execute(VerifyAnimatedIconStep::class.java)
         assertTrue("Tester verified that the animated icon is spinning", passed)
+
+        latch.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        assertThat(receiver.result!!.isStateChanged).isTrue()
+        assertThat(receiver.result!!.isEventShown).isFalse()
+        assertThat(receiver.error).isNull()
     }
 
     @Test
     @Interactive
-    @ApiTest(apis = ["android.app.StatusBarManager#setAgentTask"])
+    @ApiTest(
+        apis = ["android.app.StatusBarManager#setAgentTask",
+            "android.agenticon.AgentTaskOutcome#isStateChanged",
+            "android.agenticon.AgentTaskOutcome#isEventShown"
+        ]
+    )
     fun testSetAgentTaskState_nullRequest_resetsToDefault() {
         Step.execute(EnableSettingStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
@@ -173,20 +206,39 @@ class AgentTaskInteractiveTest {
             .build()
         val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
 
-        statusBarManager.setAgentTask(update, executor, emptyReceiver)
+        val (latch1, receiver1) = createLatchAndReceiver()
+
+        statusBarManager.setAgentTask(update, executor, receiver1)
 
         val passed = Step.execute(VerifyAnimatedIconStep::class.java)
         assertTrue("Tester verified that the animated icon is spinning", passed)
 
-        statusBarManager.setAgentTask(null, executor, emptyReceiver)
+        latch1.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        assertThat(receiver1.result!!.isStateChanged).isTrue()
+        assertThat(receiver1.result!!.isEventShown).isFalse()
+        assertThat(receiver1.error).isNull()
+
+        val (latch2, receiver2) = createLatchAndReceiver()
+
+        statusBarManager.setAgentTask(null, executor, receiver2)
 
         val textVisible = Step.execute(VerifyIconVisibleStep::class.java)
         assertTrue("Tester verified that the icon is visible", textVisible)
+
+        latch2.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        assertThat(receiver2.result!!.isStateChanged).isTrue()
+        assertThat(receiver2.result!!.isEventShown).isFalse()
+        assertThat(receiver2.error).isNull()
     }
 
     @Test
     @Interactive
-    @ApiTest(apis = ["android.app.StatusBarManager#setAgentTask"])
+    @ApiTest(
+        apis = ["android.app.StatusBarManager#setAgentTask",
+            "android.agenticon.AgentTaskOutcome#isStateChanged",
+            "android.agenticon.AgentTaskOutcome#isEventShown"
+        ]
+    )
     fun testSetAgentTaskStateAndEvent_displaysBoth() {
         Step.execute(EnableSettingStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
@@ -199,10 +251,17 @@ class AgentTaskInteractiveTest {
             .setAgentTaskEvent(event)
             .build()
 
-        statusBarManager.setAgentTask(update, executor, emptyReceiver)
+        val (latch, receiver) = createLatchAndReceiver()
+
+        statusBarManager.setAgentTask(update, executor, receiver)
 
         val passed = Step.execute(VerifyIconAndTextVisibleStep::class.java)
         assertTrue("Tester verified that both icon and text are visible in sequence", passed)
+
+        latch.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        assertThat(receiver.result!!.isStateChanged).isTrue()
+        assertThat(receiver.result!!.isEventShown).isTrue()
+        assertThat(receiver.error).isNull()
     }
 
     @Test
@@ -216,12 +275,6 @@ class AgentTaskInteractiveTest {
     fun testSetAgentTaskState_getAgentStateScreenLocation_boxSurroundsIcon() {
         Step.execute(EnableSettingStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
-
-        val icon = Icon.createWithResource(context, R.drawable.ic_test_icon)
-        val state = AgentTaskState.Builder(icon, "Test State Description").build()
-        val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
-
-        statusBarManager.setAgentTask(update, executor, emptyReceiver)
 
         val iconVisible = Step.execute(VerifyIconVisibleStep::class.java)
         assertTrue("Tester verified that the icon is visible", iconVisible)
@@ -254,7 +307,9 @@ class AgentTaskInteractiveTest {
 
     @Test
     @Interactive
-    @ApiTest(apis = ["android.app.StatusBarManager#setAgentTask"])
+    @ApiTest(
+        apis = ["android.app.StatusBarManager#setAgentTask"]
+    )
     fun testSetAgentTaskState_settingDisabled_iconNotVisibleInStatusBarAndShade() {
         Step.execute(GoToSettingsAndToggleOffStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isFalse()
@@ -263,7 +318,9 @@ class AgentTaskInteractiveTest {
         val state = AgentTaskState.Builder(icon, "Test State Description").build()
         val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
 
-        statusBarManager.setAgentTask(update, executor, emptyReceiver)
+        val (latch, receiver) = createLatchAndReceiver(expectError = true)
+
+        statusBarManager.setAgentTask(update, executor, receiver)
 
         val isIconVisible = Step.execute(VerifySettingDisabledStep::class.java)
         assertFalse(
@@ -271,5 +328,14 @@ class AgentTaskInteractiveTest {
             " and Shade when setting is disabled",
             isIconVisible
         )
+
+        // The receiver gets error
+        latch.await(latchTimeOutMillis, TimeUnit.MILLISECONDS)
+        assertThat(receiver.result!!).isNull()
+        assertThat(receiver.error).isNotNull()
+    }
+
+    private companion object {
+        const val latchTimeOutMillis = 10_000L
     }
 }
