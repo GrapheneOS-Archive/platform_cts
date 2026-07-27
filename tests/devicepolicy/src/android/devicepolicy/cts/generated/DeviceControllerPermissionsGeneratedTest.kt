@@ -36,6 +36,7 @@ import android.Manifest.permission.MANAGE_DEVICE_POLICY_PHYSICAL_MEDIA
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_PHYSICAL_SIM
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SAFE_BOOT
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SCREEN_CAPTURE
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_SUPPORT_MESSAGE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_UNIVERSAL_CLIPBOARD
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_USB_DATA_SIGNALLING
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_USB_FILE_TRANSFER
@@ -182,6 +183,11 @@ class DeviceControllerPermissionsGeneratedTest {
             packageName,
             MANAGE_DEVICE_POLICY_SCREEN_CAPTURE,
             "SCREEN_CAPTURE",
+        )
+        assertPermissionIsGranted(
+            packageName,
+            MANAGE_DEVICE_POLICY_SUPPORT_MESSAGE,
+            "SHORT_SUPPORT_MESSAGE",
         )
         assertPermissionIsNotGranted(
             packageName,
