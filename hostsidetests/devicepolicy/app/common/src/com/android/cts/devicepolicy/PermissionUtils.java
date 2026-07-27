@@ -43,6 +43,8 @@ import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.UiScrollable;
+import androidx.test.uiautomator.UiSelector;
 import androidx.test.uiautomator.Until;
 
 import java.lang.reflect.Field;
@@ -124,6 +126,7 @@ public class PermissionUtils {
                 packageName, activityName);
         pressPermissionPromptButton(device, expected, resNames.toArray(new String[0]));
         assertBroadcastReceived(receiver, expected);
+        device.waitForIdle();
     }
 
     private static void launchActivityWithAction(String permission, String action,
@@ -279,9 +282,20 @@ public class PermissionUtils {
         }
         Log.i(LOG_TAG, "Button not found on automotive build; searching for " + resPattern
                 + " res and " + textPattern + " text instead");
+
+        // Scroll into view to locate permission prompt buttons.
+        UiScrollable scrollable = new UiScrollable(new UiSelector().scrollable(true));
+        if (scrollable.exists()) {
+            try {
+                scrollable.scrollIntoView(new UiSelector().textMatches(textPattern.pattern()));
+            } catch (Exception e) {
+                Log.w(LOG_TAG, "scrollIntoView failed: " + e);
+            }
+        }
+
         BySelector selector = By
                 .clazz(android.widget.TextView.class.getName())
-                 .text(textPattern)
+                .text(textPattern)
                 .res(resPattern);
         Log.v(LOG_TAG, "selector: " + selector);
         device.wait(Until.hasObject(selector), 5000);
