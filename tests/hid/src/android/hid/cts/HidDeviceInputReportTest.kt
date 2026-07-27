@@ -17,6 +17,7 @@
 package android.hid.cts
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.hid.HidDevice
 import android.hardware.hid.HidEventListener
 import android.hardware.hid.HidManager
@@ -44,6 +45,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -64,6 +66,10 @@ class HidDeviceInputReportTest {
 
     @Before
     fun setUp() {
+        val packageManager = context.packageManager
+        // TODO(b/539418093): Do not run on watch till wear sysui changes land.
+        assumeFalse(packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH))
+
         hidManager = context.getSystemService(HidManager::class.java)
         requireNotNull(hidManager)
 
