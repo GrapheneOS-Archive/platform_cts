@@ -28,8 +28,8 @@ import androidx.test.InstrumentationRegistry;
 import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.File;
-import java.io.IOException;
 import java.io.FileNotFoundException;
+import java.io.IOException;
 
 /**
  * Load dynamic config for device side test cases
@@ -49,7 +49,10 @@ public class DynamicConfigDeviceSide extends DynamicConfig {
             throw new IOException("External storage is not mounted");
         }
         // Use the content provider to get the config:
-        String uriPath = String.format("%s/%s/%s.dynamic", CONTENT_PROVIDER, configFolder.getAbsolutePath(), moduleName);
+        String uriPath =
+                String.format(
+                        "%s/%s/%s.dynamic",
+                        CONTENT_PROVIDER, configFolder.getAbsolutePath(), moduleName);
         Uri sdcardUri = Uri.parse(uriPath);
         Context appContext = InstrumentationRegistry.getTargetContext();
         FileNotFoundException original = null;
@@ -60,8 +63,7 @@ public class DynamicConfigDeviceSide extends DynamicConfig {
             initializeConfig(new ParcelFileDescriptor.AutoCloseInputStream(descriptor));
             return;
         } catch (FileNotFoundException e) {
-            // Log the error and use the fallback too
-            Log.e("DynamicConfigDeviceSide", "Error while using content provider for config", e);
+            // Use the fallback
             original = e;
         }
         // Fallback to the direct search
