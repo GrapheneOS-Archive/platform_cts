@@ -43,6 +43,9 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -55,8 +58,8 @@ public class RtsExecutionService extends Service {
     private static final int NOTIFICATION_ID = 1;
     private static final int DEFAULT_BRIDGE_PORT = 8080;
 
-    private Thread mTestThread;
-    private Thread mDiscoveryThread;
+    private ExecutorService mExecutor;
+    private Future<?> mActiveTask;
     private final AtomicReference<RtsHostConnection> mActiveConnection = new AtomicReference<>();
 
     @Override
@@ -69,6 +72,7 @@ public class RtsExecutionService extends Service {
                         NotificationManager.IMPORTANCE_DEFAULT);
         NotificationManager manager = getSystemService(NotificationManager.class);
         manager.createNotificationChannel(channel);
+        mExecutor = Executors.newSingleThreadExecutor();
     }
 
     @Override
@@ -105,22 +109,29 @@ public class RtsExecutionService extends Service {
             return START_NOT_STICKY;
         }
 
-        if (mTestThread != null && mTestThread.isAlive()) {
-            Log.w(
+        RtsHostConnection connectionToUnbind = mActiveConnection.getAndSet(null);
+        if (connectionToUnbind != null) {
+            Log.i(
                     TAG,
-                    "A previous test thread worker is still active. Interrupting to clear thread"
-                            + " collision.");
-            mTestThread.interrupt();
+                    "Cancelling pending or active discovery connection due to new test execution"
+                            + " command.");
+            connectionToUnbind.unbind();
         }
 
-        mTestThread =
-                new Thread(
+        if (mActiveTask != null && !mActiveTask.isDone()) {
+            Log.w(
+                    TAG,
+                    "A previous task is still active. Cancelling to clear collision for: "
+                            + testFqcn);
+            mActiveTask.cancel(true);
+        }
+
+        mActiveTask =
+                mExecutor.submit(
                         () -> {
-                            Log.i(
-                                    TAG,
-                                    "Test execution thread spawned for target unit: " + testFqcn);
+                            Log.i(TAG, "Test execution task started for target unit: " + testFqcn);
+                            long startTimeMs = System.currentTimeMillis();
                             try {
-                                long startTimeMs = System.currentTimeMillis();
                                 Class<?> testClass = loadTestClass(testFqcn);
                                 Constructor<?> constructor =
                                         testClass.getConstructor(Context.class);
@@ -152,7 +163,6 @@ public class RtsExecutionService extends Service {
                                             broadcastIntent.putExtra(
                                                     RtsConstants.EXTRA_END_TIME_MS, endTimeMs);
                                             sendBroadcast(broadcastIntent);
-                                            stopSelf(startId);
                                         };
 
                                 RtsBaseTest test =
@@ -160,11 +170,11 @@ public class RtsExecutionService extends Service {
                                                 constructor.newInstance(getApplicationContext());
                                 test.setTestConfig(intent.getExtras());
                                 test.setTestListener(listener);
-                                test.runTest();
-                                Log.i(
-                                        TAG,
-                                        "runTest execution launched successfully for: " + testFqcn);
+                                test.runTestBlocking();
+                                Log.i(TAG, "runTestBlocking execution completed for: " + testFqcn);
 
+                            } catch (InterruptedException e) {
+                                Log.i(TAG, "Test task execution was interrupted/cancelled.");
                             } catch (ClassNotFoundException
                                     | NoSuchMethodException
                                     | InstantiationException
@@ -179,7 +189,8 @@ public class RtsExecutionService extends Service {
                                         testFqcn,
                                         "Reflection Exception: " + e.toString(),
                                         displayMode,
-                                        startId);
+                                        startTimeMs,
+                                        System.currentTimeMillis());
                             } catch (RuntimeException e) {
                                 Log.e(
                                         TAG,
@@ -190,21 +201,20 @@ public class RtsExecutionService extends Service {
                                         testFqcn,
                                         "Runtime Exception: " + e.toString(),
                                         displayMode,
-                                        startId);
+                                        startTimeMs,
+                                        System.currentTimeMillis());
+                            } finally {
+                                stopSelf(startId);
                             }
                         });
-        mTestThread.start();
 
         return START_NOT_STICKY;
     }
 
     private void performTestDiscovery(int startId, int port, String displayMode) {
-        if (mDiscoveryThread != null && mDiscoveryThread.isAlive()) {
-            Log.w(
-                    TAG,
-                    "A previous discovery thread is still active. Interrupting to clear thread"
-                            + " collision.");
-            mDiscoveryThread.interrupt();
+        if (mActiveTask != null && !mActiveTask.isDone()) {
+            Log.w(TAG, "A previous task is still active. Cancelling for discovery.");
+            mActiveTask.cancel(true);
         }
 
         RtsHostConnection connectionToUnbind = mActiveConnection.getAndSet(null);
@@ -220,16 +230,28 @@ public class RtsExecutionService extends Service {
                         new RtsHostConnection.Listener() {
                             @Override
                             public void onServiceConnected() {
-                                mDiscoveryThread =
-                                        new Thread(
-                                                () -> {
-                                                    executeDiscoveryPush(
-                                                            startId,
-                                                            connectionHolder[0],
-                                                            displayMode);
-                                                },
-                                                "RtsDiscoveryThread");
-                                mDiscoveryThread.start();
+                                if (mActiveConnection.get() != connectionHolder[0]) {
+                                    Log.w(
+                                            TAG,
+                                            "onServiceConnected: Connection is no longer active"
+                                                    + " (superseded). Aborting task submission.");
+                                    return;
+                                }
+                                if (mExecutor != null && !mExecutor.isShutdown()) {
+                                    mActiveTask =
+                                            mExecutor.submit(
+                                                    () -> {
+                                                        executeDiscoveryPush(
+                                                                startId,
+                                                                connectionHolder[0],
+                                                                displayMode);
+                                                    });
+                                } else {
+                                    Log.w(
+                                            TAG,
+                                            "onServiceConnected: Executor is shut down. Aborting"
+                                                    + " discovery push.");
+                                }
                             }
 
                             @Override
@@ -246,55 +268,59 @@ public class RtsExecutionService extends Service {
 
     private void executeDiscoveryPush(
             int startId, RtsHostConnection connection, String displayMode) {
-        List<RtsTestEntry> entries = new ArrayList<>();
-        String[] testFqcns = RtsTestRegistry.RTS_TESTS;
-        for (String testFqcn : testFqcns) {
-            try {
-                Class<?> clazz = loadTestClass(testFqcn);
-                AudioRTS rtsAnnotation = clazz.getAnnotation(AudioRTS.class);
+        try {
+            List<RtsTestEntry> entries = new ArrayList<>();
+            String[] testFqcns = RtsTestRegistry.RTS_TESTS;
+            for (String testFqcn : testFqcns) {
+                try {
+                    Class<?> clazz = loadTestClass(testFqcn);
+                    AudioRTS rtsAnnotation = clazz.getAnnotation(AudioRTS.class);
 
-                if (!RtsTestUtils.isTestSupported(this, rtsAnnotation, displayMode)) {
-                    Log.i(TAG, "Skipping unsupported test: " + clazz.getName());
-                    continue;
-                }
-
-                RtsTestEntry.Builder entryBuilder =
-                        RtsTestEntry.newBuilder().setTestFqcn(clazz.getName());
-
-                if (rtsAnnotation != null) {
-                    for (RigCapability capability : rtsAnnotation.requiredRigCapabilities()) {
-                        entryBuilder.addRequiredRigCapabilities(capability.name());
+                    if (!RtsTestUtils.isTestSupported(this, rtsAnnotation, displayMode)) {
+                        Log.i(TAG, "Skipping unsupported test: " + clazz.getName());
+                        continue;
                     }
+
+                    RtsTestEntry.Builder entryBuilder =
+                            RtsTestEntry.newBuilder().setTestFqcn(clazz.getName());
+
+                    if (rtsAnnotation != null) {
+                        for (RigCapability capability : rtsAnnotation.requiredRigCapabilities()) {
+                            entryBuilder.addRequiredRigCapabilities(capability.name());
+                        }
+                    }
+
+                    entries.add(entryBuilder.build());
+                    Log.i(TAG, "Discovered test target: " + clazz.getName());
+                } catch (ClassNotFoundException e) {
+                    Log.w(
+                            TAG,
+                            "Target test class not found during reflection discovery: "
+                                    + testFqcn);
                 }
-
-                entries.add(entryBuilder.build());
-                Log.i(TAG, "Discovered test target: " + clazz.getName());
-            } catch (ClassNotFoundException e) {
-                Log.w(TAG, "Target test class not found during reflection discovery: " + testFqcn);
             }
-        }
 
-        if (connection != null) {
-            boolean ack = connection.registerRtsTestTargets(entries, displayMode);
-            Log.i(TAG, "gRPC RegisterRtsTests transmission status: acknowledged=" + ack);
-            if (mActiveConnection.compareAndSet(connection, null)) {
-                connection.unbind();
+            if (connection != null) {
+                boolean ack = connection.registerRtsTestTargets(entries, displayMode);
+                Log.i(TAG, "gRPC RegisterRtsTests transmission status: acknowledged=" + ack);
             }
+        } finally {
+            if (connection != null) {
+                if (mActiveConnection.compareAndSet(connection, null)) {
+                    connection.unbind();
+                }
+            }
+            stopSelf(startId);
         }
-        stopSelf(startId);
     }
 
     @Override
     public void onDestroy() {
-        if (mTestThread != null && mTestThread.isAlive()) {
-            Log.w(
-                    TAG,
-                    "Service reclamation active while worker thread is running. Forcing thread"
-                            + " interrupt.");
-            mTestThread.interrupt();
+        if (mActiveTask != null) {
+            mActiveTask.cancel(true);
         }
-        if (mDiscoveryThread != null && mDiscoveryThread.isAlive()) {
-            mDiscoveryThread.interrupt();
+        if (mExecutor != null) {
+            mExecutor.shutdownNow();
         }
         RtsHostConnection connectionToUnbind = mActiveConnection.getAndSet(null);
         if (connectionToUnbind != null) {
@@ -316,7 +342,11 @@ public class RtsExecutionService extends Service {
     }
 
     private void sendFailureBroadcast(
-            String testFqcn, String message, String displayMode, int startId) {
+            String testFqcn,
+            String message,
+            String displayMode,
+            long startTimeMs,
+            long endTimeMs) {
         Intent broadcastIntent = new Intent(RtsConstants.ACTION_RTS_TEST_FINISHED);
         broadcastIntent.setPackage(getPackageName());
         broadcastIntent.putExtra(RtsConstants.EXTRA_TEST_FQCN, testFqcn);
@@ -324,7 +354,8 @@ public class RtsExecutionService extends Service {
                 RtsConstants.EXTRA_TEST_STATUS, TestStatus.TEST_STATUS_FAILED.getNumber());
         broadcastIntent.putExtra(RtsConstants.EXTRA_TEST_MESSAGE, message);
         broadcastIntent.putExtra(RtsConstants.EXTRA_DISPLAY_MODE, displayMode);
+        broadcastIntent.putExtra(RtsConstants.EXTRA_START_TIME_MS, startTimeMs);
+        broadcastIntent.putExtra(RtsConstants.EXTRA_END_TIME_MS, endTimeMs);
         sendBroadcast(broadcastIntent);
-        stopSelf(startId);
     }
 }
