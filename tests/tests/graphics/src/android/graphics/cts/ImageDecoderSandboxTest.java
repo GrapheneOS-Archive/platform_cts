@@ -28,6 +28,7 @@ import android.graphics.Bitmap;
 import android.graphics.ImageDecoder;
 import android.graphics.ImageDecoder.DecodeException;
 import android.graphics.cts.utils.DecoderUtils;
+import android.graphics.drawable.Drawable;
 import android.os.RemoteException;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -182,5 +183,37 @@ public class ImageDecoderSandboxTest {
         assertFalse(ImageDecoder.isSandboxEnabled());
         assertThrows(IllegalStateException.class, ImageDecoder::pingSandbox);
         assertThrows(IllegalStateException.class, ImageDecoder::crashSandbox);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_IMAGE_DECODER_SANDBOX)
+    public void testSetTrustedImmutableAfterDecodeBitmap() throws IOException {
+        DecoderUtils.enableSandboxing();
+        ImageDecoder.Source src = ImageDecoder.createSource(getResources(), R.drawable.png_test);
+        assertTrue(src.isTrusted());
+        src.setTrusted(false);
+        assertFalse(src.isTrusted());
+
+        Bitmap bm = ImageDecoder.decodeBitmap(src);
+        assertNotNull(bm);
+
+        assertThrows(IllegalStateException.class, () -> src.setTrusted(false));
+        assertThrows(IllegalStateException.class, () -> src.setTrusted(true));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_IMAGE_DECODER_SANDBOX)
+    public void testSetTrustedImmutableAfterDecodeDrawable() throws IOException {
+        DecoderUtils.enableSandboxing();
+        ImageDecoder.Source src = ImageDecoder.createSource(getResources(), R.drawable.png_test);
+        assertTrue(src.isTrusted());
+        src.setTrusted(false);
+        assertFalse(src.isTrusted());
+
+        Drawable d = ImageDecoder.decodeDrawable(src);
+        assertNotNull(d);
+
+        assertThrows(IllegalStateException.class, () -> src.setTrusted(false));
+        assertThrows(IllegalStateException.class, () -> src.setTrusted(true));
     }
 }
