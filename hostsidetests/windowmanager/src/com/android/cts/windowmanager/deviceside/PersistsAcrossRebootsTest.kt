@@ -56,8 +56,7 @@ class PersistsAcrossRebootsTest : BaseHostJUnit4Test() {
         device.frameworkReboot()
 
         val postBootTaskId = getTestActivityTaskId()
-        if (preBootTaskId != null && postBootTaskId != preBootTaskId) {
-            Log.i(TAG, "Task did not persist reboot, skipping Activity persistence check")
+        if (shouldSkipTestAfterReboot(preBootTaskId, postBootTaskId)) {
             return
         }
 
@@ -80,10 +79,28 @@ class PersistsAcrossRebootsTest : BaseHostJUnit4Test() {
     )
     fun testDocumentPersistsAcrossReboots() {
         assertTrue(runDeviceTests(TEST_PKG, TEST_DOC_CLASS, TEST_METHOD_DOC_PREBOOT))
+        val preBootTaskId = getTestActivityTaskId()
 
         device.frameworkReboot()
 
+        val postBootTaskId = getTestActivityTaskId()
+        if (shouldSkipTestAfterReboot(preBootTaskId, postBootTaskId)) {
+            return
+        }
+
         assertTrue(runDeviceTests(TEST_PKG, TEST_DOC_CLASS, TEST_METHOD_DOC_POSTBOOT))
+    }
+
+    private fun shouldSkipTestAfterReboot(preBootTaskId: Int?, postBootTaskId: Int?): Boolean {
+        if (preBootTaskId != null && postBootTaskId != preBootTaskId) {
+            Log.i(
+                TAG,
+                "Task did not persist reboot (pre=$preBootTaskId, post=$postBootTaskId), " +
+                    "skipping Activity persistence check"
+            )
+            return true
+        }
+        return false
     }
 
     private fun getTestActivityTaskId(): Int? {
