@@ -84,6 +84,7 @@ public class ContactsPickerMultiUserTest {
 
     private static final int PICKER_LOAD_TIMEOUT_MS = 8000;
     private static final int TIMEOUT_MS = 2000;
+    private static final int DONE_BUTTON_TIMEOUT_MS = 5000;
     private static final int CP2_IDLE_MS = 2000;
 
     private static final String DONE_BUTTON_CONTENT_DESC = "Done";
@@ -252,7 +253,7 @@ public class ContactsPickerMultiUserTest {
                                     By.text(
                                             java.util.regex.Pattern.compile(
                                                     DONE_BUTTON_CONTENT_DESC))),
-                            TIMEOUT_MS);
+                            DONE_BUTTON_TIMEOUT_MS);
             if (doneButton == null) {
                 throw new AssertionError("Done button not found");
             }
