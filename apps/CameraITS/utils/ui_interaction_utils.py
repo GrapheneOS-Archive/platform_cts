@@ -907,7 +907,16 @@ def launch_and_take_capture(dut, pkg_name, camera_facing, log_path,
   try:
     logging.debug('Launching app: %s', pkg_name)
     launch_cmd = f'monkey -p {pkg_name} 1'
-    its_device_utils.run_adb_shell_command(device_id, launch_cmd)
+    output = its_device_utils.run_adb_shell_command(device_id, launch_cmd)
+    if 'No activities found to run' in output.stdout.decode('utf-8', errors='ignore'):
+      logging.warning(
+          'Failed to launch via monkey for %s (no launcher activity). '
+          'Falling back to STILL_IMAGE_CAMERA intent.', pkg_name
+      )
+      launch_cmd = (
+          f'am start -a android.media.action.STILL_IMAGE_CAMERA -p {pkg_name}'
+      )
+      its_device_utils.run_adb_shell_command(device_id, launch_cmd)
 
     logging.debug('disable auto rotate')
     its_device_utils.run_adb_shell_command(
