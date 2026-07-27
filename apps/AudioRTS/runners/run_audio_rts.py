@@ -58,7 +58,9 @@ class EventLogState(NamedTuple):
   exit_code: int | None
 
 
-logger.add_console_handler(level=logging.INFO, stream=sys.stdout)
+console_handler: logger.RtsConsoleHandler = logger.add_console_handler(
+    level=logging.INFO, stream=sys.stdout
+)
 
 
 @functools.cache
@@ -947,6 +949,7 @@ def execute_parallel_pool(
     with LiveDashboard(
         header_lines=["Running tests. Live dashboard:", "=" * 40],
         footer_lines=["=" * 40],
+        buffered_stream_handler=console_handler,
     ) as dashboard:
       last_update_time = 0.0
       update_interval = 1.0 if dashboard.is_tty else 30.0
