@@ -61,8 +61,14 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     private static final String ANDROID_CLIENT_PKG = "android.car.cts.app";
     private static final String ANDROID_CLIENT_SERVICE = ANDROID_CLIENT_PKG
             + "/.PowerPolicyTestService";
-    private static final String TEST_COMMAND_HEADER =
-            "am start-foreground-service -n " + ANDROID_CLIENT_SERVICE + " --es powerpolicy ";
+
+    private String getTestCommandHeader(int userId) {
+        return "am start-foreground-service --user "
+                + userId
+                + " -n "
+                + ANDROID_CLIENT_SERVICE
+                + " --es powerpolicy ";
+    }
 
     private static final int[] DEFAULT_STATE_MACHINE_AT_ON_VHAL_REQS = {
             PowerPolicyConstants.VhalPowerStateReq.ON,
@@ -89,8 +95,9 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
         // Start foreground service to prevent ActivityManager from killing the test app during
         // NO_USER_INTERACT
         executeCommand(
-                "am start-foreground-service -n %s/.CarPowerTestService --es power keep_alive",
-                ANDROID_CLIENT_PKG);
+                "am start-foreground-service --user %d -n %s/.CarPowerTestService "
+                        + "--es power keep_alive",
+                getTestRunningUserId(), ANDROID_CLIENT_PKG);
 
         // Run the sanity check first to ensure the batched-log regex parser is working
         assertWithMessage("PowerPolicyTestAnalyzer sanity check failed")
@@ -107,7 +114,9 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     @After
     public void restoreInitCondition() throws Exception {
         // Stop the foreground service
-        executeCommand("am stop-service -n %s/.CarPowerTestService", ANDROID_CLIENT_PKG);
+        executeCommand(
+                "am stop-service --user %d -n %s/.CarPowerTestService",
+                getTestRunningUserId(), ANDROID_CLIENT_PKG);
         executeCommand("am force-stop %s", ANDROID_CLIENT_PKG);
 
         applyPowerPolicy(PowerPolicyDef.IdSet.DEFAULT_ALL_ON);
@@ -461,11 +470,11 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void setClientTestcase(String testcase, int userId) throws Exception {
-        executeCommand("%s settest,%s --user %d", TEST_COMMAND_HEADER, testcase, userId);
+        executeCommand("%s settest,%s", getTestCommandHeader(userId), testcase);
     }
 
     private void clearClientTestcase(int userId) throws Exception {
-        executeCommand("%s cleartest --user %d", TEST_COMMAND_HEADER, userId);
+        executeCommand("%s cleartest", getTestCommandHeader(userId));
     }
 
     private void removePowerPolicy(String policyId) throws Exception {
@@ -479,16 +488,15 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     }
 
     private void registerPowerPolicyListener(String componentName, int userId) throws Exception {
-        executeCommand("%s addlistener,%s --user %d", TEST_COMMAND_HEADER, componentName, userId);
+        executeCommand("%s addlistener,%s", getTestCommandHeader(userId), componentName);
     }
 
     private void unregisterPowerPolicyListener(String componentName, int userId) throws Exception {
-        executeCommand("%s removelistener,%s --user %d",
-                TEST_COMMAND_HEADER, componentName, userId);
+        executeCommand("%s removelistener,%s", getTestCommandHeader(userId), componentName);
     }
 
     private void dumpPowerPolicyListener(String componentName, int userId) throws Exception {
-        executeCommand("%s dumplistener,%s --user %d", TEST_COMMAND_HEADER, componentName, userId);
+        executeCommand("%s dumplistener,%s", getTestCommandHeader(userId), componentName);
     }
 
     private void waitPowerPolicyListenersUpdated(PowerPolicyTestResult testResult,
@@ -505,13 +513,13 @@ public final class PowerPolicyHostTest extends CarHostJUnit4TestCase {
     private boolean checkPowerPolicyListenersUpdated(PowerPolicyTestResult testResult,
             String clientTestcase, String clientAction, String component, int userId)
             throws Exception {
-        executeCommand("%s checklisteners --user %d", TEST_COMMAND_HEADER, userId);
+        executeCommand("%s checklisteners", getTestCommandHeader(userId));
         return testResult.checkLastTestResultEntryData(clientTestcase, clientAction,
                 component, PowerPolicyTestCommandStatus.PROPAGATED);
     }
 
     private void resetPowerPolicyListeners(int userId) throws Exception {
-        executeCommand("%s resetlisteners --user %d", TEST_COMMAND_HEADER, userId);
+        executeCommand("%s resetlisteners", getTestCommandHeader(userId));
     }
 
     private void waitResetPowerPolicyListenersComplete(PowerPolicyTestResult testResult,
