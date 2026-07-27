@@ -31,6 +31,7 @@ import android.view.Display;
 import android.view.WindowManager;
 
 import androidx.test.filters.LargeTest;
+import androidx.test.filters.RequiresDevice;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 import androidx.test.runner.AndroidJUnit4;
@@ -171,6 +172,7 @@ public class DisplayRefreshRateTest {
         mDisplayManager.setShouldAlwaysRespectAppRequestedMode(false);
     }
 
+    @RequiresDevice // Hardware frame-timing precision is not valid on emulators or Cuttlefish
     @Test
     public void testRefreshRate() {
         boolean fpsOk = false;
