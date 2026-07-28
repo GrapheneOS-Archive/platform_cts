@@ -361,6 +361,31 @@ public class AnimatedVectorDrawableTest {
         assertNotNull(result);
     }
 
+    @Test
+    public void testCloneAndApplyTheme() throws Exception {
+        XmlPullParser parser = mResources.getXml(mResId);
+        AttributeSet attrs = Xml.asAttributeSet(parser);
+
+        int type;
+        while ((type = parser.next()) != XmlPullParser.START_TAG
+                && type != XmlPullParser.END_DOCUMENT) {
+            // Empty loop
+        }
+
+        assertEquals(XmlPullParser.START_TAG, type);
+
+        AnimatedVectorDrawable drawable = new AnimatedVectorDrawable();
+        drawable.inflate(mResources, parser, attrs, null);
+
+        ConstantState state = drawable.getConstantState();
+        assertNotNull(state);
+        AnimatedVectorDrawable clone = (AnimatedVectorDrawable) state.newDrawable();
+        assertNotNull(clone);
+
+        // This should not crash (regression test for b/457089247)
+        clone.applyTheme(mActivity.getTheme());
+    }
+
     private Resources getResourcesForPackage(Context context, String resPackage) {
         final PackageManager pm = context.getPackageManager();
         try {
