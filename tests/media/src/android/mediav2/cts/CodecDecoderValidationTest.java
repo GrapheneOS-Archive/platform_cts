@@ -25,8 +25,6 @@ import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_HW;
 import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_OPTIONAL;
 import static android.mediav2.cts.DolbyVisionDecoderParamPreparer.getDvTestParams;
 
-import static com.android.media.extractor.flags.Flags.extractorMp4EnableIamf;
-
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 
@@ -845,7 +843,7 @@ public class CodecDecoderValidationTest extends CodecDecoderTestBase {
                             isRequired ? CODEC_ALL : CODEC_OPTIONAL},
             }));
         } else if (IS_B) {
-            if (iamfDefinitionsApi() && extractorMp4EnableIamf()) {
+            if (iamfDefinitionsApi()) {
                 exhaustiveArgsList.addAll(Arrays.asList(new Object[][]{
                         {MEDIA_TYPE_IAMF,
                                 new String[]{"audio/7_1_4_Opus_no_video.mp4"},

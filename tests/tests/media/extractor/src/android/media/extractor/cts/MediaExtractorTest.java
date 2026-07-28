@@ -18,9 +18,6 @@ package android.media.extractor.cts;
 
 import static android.media.MediaFormat.MIMETYPE_AUDIO_IAMF;
 import static android.media.MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION;
-
-import static com.android.media.extractor.flags.Flags.FLAG_EXTRACTOR_MP4_ENABLE_IAMF;
-
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -44,7 +41,6 @@ import android.os.ParcelFileDescriptor;
 import android.os.PersistableBundle;
 import android.os.SystemProperties;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
@@ -178,7 +174,6 @@ public class MediaExtractorTest {
         assertEquals("Mismatched level", MediaCodecInfo.CodecProfileLevel.APVLevel2Band0, level);
     }
 
-    @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_IAMF)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void testIamfAacMediaExtractor() throws Exception {
@@ -206,7 +201,6 @@ public class MediaExtractorTest {
                 profile);
     }
 
-    @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_IAMF)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void testIamfFlacMediaExtractor() throws Exception {
@@ -234,7 +228,6 @@ public class MediaExtractorTest {
                 profile);
     }
 
-    @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_IAMF)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void testIamfOpusMediaExtractor() throws Exception {
@@ -262,7 +255,6 @@ public class MediaExtractorTest {
                 profile);
     }
 
-    @RequiresFlagsEnabled(FLAG_EXTRACTOR_MP4_ENABLE_IAMF)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     public void testIamfPcmMediaExtractor() throws Exception {
