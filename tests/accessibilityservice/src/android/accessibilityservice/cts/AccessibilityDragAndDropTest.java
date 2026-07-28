@@ -30,7 +30,6 @@ import android.accessibilityservice.cts.utils.AccessibilityEventFilterUtils;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.platform.test.annotations.Presubmit;
-import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
@@ -106,8 +105,11 @@ public class AccessibilityDragAndDropTest {
 
     @Test
     public void testStartDrag_eventSentAndActionsUpdated() throws Throwable {
-        AccessibilityEvent startEvent = performActionAndWaitForEvent(mSourceView,
-                AccessibilityNodeInfo.AccessibilityAction.ACTION_DRAG_START, mDragStartedFilter);
+        AccessibilityEvent startEvent =
+                performActionAndWaitForEvent(
+                        getSourceNode(),
+                        AccessibilityNodeInfo.AccessibilityAction.ACTION_DRAG_START,
+                        mDragStartedFilter);
         assertNotNull("Did not receive CONTENT_CHANGE_TYPE_DRAG_STARTED", startEvent);
 
         final AccessibilityNodeInfo sourceNode = getSourceNode();
@@ -119,14 +121,17 @@ public class AccessibilityDragAndDropTest {
 
     @Test
     public void testCancelDrag_eventSentAndActionsUpdated() throws Throwable {
-        performActionAndWaitForEvent(mSourceView,
+        performActionAndWaitForEvent(
+                getSourceNode(),
                 AccessibilityNodeInfo.AccessibilityAction.ACTION_DRAG_START,
                 mDragStartedFilter);
 
-        AccessibilityEvent cancelEvent = performActionAndWaitForEvent(mSourceView,
-                AccessibilityNodeInfo.AccessibilityAction.ACTION_DRAG_CANCEL,
-                AccessibilityEventFilterUtils.filterWindowContentChangedWithChangeTypes(
-                        AccessibilityEvent.CONTENT_CHANGE_TYPE_DRAG_CANCELLED));
+        AccessibilityEvent cancelEvent =
+                performActionAndWaitForEvent(
+                        getSourceNode(),
+                        AccessibilityNodeInfo.AccessibilityAction.ACTION_DRAG_CANCEL,
+                        AccessibilityEventFilterUtils.filterWindowContentChangedWithChangeTypes(
+                                AccessibilityEvent.CONTENT_CHANGE_TYPE_DRAG_CANCELLED));
 
         assertNotNull("Did not receive CONTENT_CHANGE_TYPE_DRAG_CANCELLED",
                 cancelEvent);
@@ -142,13 +147,16 @@ public class AccessibilityDragAndDropTest {
 
     @Test
     public void testDrop_eventSentAndActionsUpdated() throws Throwable {
-        performActionAndWaitForEvent(mSourceView,
-                AccessibilityNodeInfo.AccessibilityAction.ACTION_DRAG_START, mDragStartedFilter);
-        final TextView target = mActivity.findViewById(R.id.target);
-        AccessibilityEvent dropEvent = performActionAndWaitForEvent(target,
-                AccessibilityNodeInfo.AccessibilityAction.ACTION_DRAG_DROP,
-                AccessibilityEventFilterUtils.filterWindowContentChangedWithChangeTypes(
-                        AccessibilityEvent.CONTENT_CHANGE_TYPE_DRAG_DROPPED));
+        performActionAndWaitForEvent(
+                getSourceNode(),
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_DRAG_START,
+                mDragStartedFilter);
+        AccessibilityEvent dropEvent =
+                performActionAndWaitForEvent(
+                        getTargetNode(),
+                        AccessibilityNodeInfo.AccessibilityAction.ACTION_DRAG_DROP,
+                        AccessibilityEventFilterUtils.filterWindowContentChangedWithChangeTypes(
+                                AccessibilityEvent.CONTENT_CHANGE_TYPE_DRAG_DROPPED));
 
         assertNotNull("Did not receive CONTENT_CHANGE_TYPE_DRAG_DROPPED",
                 dropEvent);
@@ -164,21 +172,14 @@ public class AccessibilityDragAndDropTest {
         assertNodeAction(sourceNode, AccessibilityNodeInfo.AccessibilityAction.ACTION_DRAG_START);
     }
 
-    private AccessibilityEvent performActionAndWaitForEvent(View view,
+    private AccessibilityEvent performActionAndWaitForEvent(
+            AccessibilityNodeInfo node,
             AccessibilityNodeInfo.AccessibilityAction action,
-            UiAutomation.AccessibilityEventFilter filter) throws Throwable {
+            UiAutomation.AccessibilityEventFilter filter)
+            throws Throwable {
         AccessibilityEvent awaitedEvent =
                 sUiAutomation.executeAndWaitForEvent(
-                        () -> {
-                            mActivity.runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    view.performAccessibilityAction(action.getId(), null);
-                                }
-                            });
-                        },
-                        filter,
-                        DEFAULT_TIMEOUT_MS);
+                        () -> node.performAction(action.getId(), null), filter, DEFAULT_TIMEOUT_MS);
         return awaitedEvent;
     }
 
