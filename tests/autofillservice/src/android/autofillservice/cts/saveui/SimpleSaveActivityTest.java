@@ -1958,8 +1958,8 @@ public class SimpleSaveActivityTest extends CustomDescriptionWithLinkTestCase<Si
         // (Matches canonical pattern used in other CTS tests like SplitAppTest under
         // cts/hostsidetests/appsecurity/test-apps/SplitApp).
         runShellCommand(
-                "pm set-app-links-user-selection --package %s --user cur true cts.autofill.com",
-                mPackageName);
+                "pm set-app-links-user-selection --package %s --user %d true cts.autofill.com",
+                mPackageName, mContext.getUserId());
 
         mUiBot.assertSaveShowing(SAVE_DATA_TYPE_GENERIC);
 
