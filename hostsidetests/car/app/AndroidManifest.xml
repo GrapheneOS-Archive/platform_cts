@@ -30,7 +30,7 @@
         <service android:name="android.car.cts.app.PowerPolicyTestService"
             android:foregroundServiceType="specialUse"
             android:exported="true">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_TYPE"
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                       android:value="This service is used for CTS power policy testing to persist state across UI crashes." />
         </service>
 
