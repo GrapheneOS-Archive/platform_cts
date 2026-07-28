@@ -20,7 +20,6 @@ import android.graphics.Insets
 import android.graphics.Rect
 import android.os.Binder
 import android.service.chooser.ChooserSession
-import android.service.chooser.Flags.interactiveChooserDefaultBounds
 
 internal abstract class InteractiveTestActivityControllerCallback : Binder() {
     abstract fun setTestActivityController(controller: InteractiveTestActivityController)
@@ -86,8 +85,7 @@ internal class InteractiveTestActivityReportBuilder {
             hasActiveSession = session != null,
             chooserSessionState = session?.state ?: -1,
             chooserBounds = session?.bounds,
-            chooserDefaultBounds =
-                if (interactiveChooserDefaultBounds()) session?.initialRestingBounds else null,
+            chooserDefaultBounds = session?.initialRestingBounds,
             stateUpdateHistory = ArrayList(reportedStates),
             boundsUpdateHistory = ArrayList(reportedBounds),
             defaultBoundsUpdateHistory = ArrayList(reportedDefaultBounds),
