@@ -59,39 +59,52 @@ public final class CtsMouseUtil {
         view.setOnHoverListener(null);
     }
 
-    public static MotionEvent obtainMouseEvent(int action, View anchor, int offsetX, int offsetY) {
-        final long eventTime = SystemClock.uptimeMillis();
+    /**
+     * Calculates target screen coordinates for input injection. Defaults to the center of the view
+     * when no offset is specified.
+     */
+    private static int[] getTargetCoordinates(View anchor, int offsetX, int offsetY) {
         final int[] screenPos = new int[2];
         anchor.getLocationOnScreen(screenPos);
-        final int x = screenPos[0] + offsetX;
-        final int y = screenPos[1] + offsetY;
-        MotionEvent event = MotionEvent.obtain(eventTime, eventTime, action, x, y, 0);
+        final boolean useCenter = (offsetX == 0 && offsetY == 0);
+        final int x = screenPos[0] + (useCenter ? anchor.getWidth() / 2 : offsetX);
+        final int y = screenPos[1] + (useCenter ? anchor.getHeight() / 2 : offsetY);
+        return new int[] {x, y};
+    }
+
+    /**
+     * Obtains a mouse motion event targeting the specified coordinates relative to the view. When
+     * offsetX and offsetY are both 0, the event targets the center of the view.
+     */
+    public static MotionEvent obtainMouseEvent(int action, View anchor, int offsetX, int offsetY) {
+        final long eventTime = SystemClock.uptimeMillis();
+        final int[] targetCoords = getTargetCoordinates(anchor, offsetX, offsetY);
+        MotionEvent event =
+                MotionEvent.obtain(
+                        eventTime, eventTime, action, targetCoords[0], targetCoords[1], 0);
         sUserHelper.injectDisplayIdIfNeeded(event);
         event.setSource(InputDevice.SOURCE_MOUSE);
         return event;
     }
 
     /**
-     * Emulates a hover move on a point relative to the top-left corner of the passed {@link View}.
-     * Offset parameters are used to compute the final screen coordinates of the tap point.
+     * Emulates a hover move on a point relative to the passed {@link View}. When offsetX and
+     * offsetY are both 0, the event targets the center of the view.
      *
      * @param instrumentation the instrumentation used to run the test
-     * @param anchor the anchor view to determine the tap location on the screen
+     * @param anchor the anchor view to determine the hover location on the screen
      * @param offsetX extra X offset for the move
      * @param offsetY extra Y offset for the move
      */
-    public static void emulateHoverOnView(Instrumentation instrumentation, View anchor, int offsetX,
-            int offsetY) {
+    public static void emulateHoverOnView(
+            Instrumentation instrumentation, View anchor, int offsetX, int offsetY) {
         final long downTime = SystemClock.uptimeMillis();
-        final int[] screenPos = new int[2];
-        anchor.getLocationOnScreen(screenPos);
-        final int x = screenPos[0] + offsetX;
-        final int y = screenPos[1] + offsetY;
-        injectHoverEvent(instrumentation, downTime, x, y);
+        final int[] targetCoords = getTargetCoordinates(anchor, offsetX, offsetY);
+        injectHoverEvent(instrumentation, downTime, targetCoords[0], targetCoords[1]);
     }
 
-    private static void injectHoverEvent(Instrumentation instrumentation, long downTime,
-            int xOnScreen, int yOnScreen) {
+    private static void injectHoverEvent(
+            Instrumentation instrumentation, long downTime, int xOnScreen, int yOnScreen) {
         MotionEvent event = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_HOVER_MOVE,
                 xOnScreen, yOnScreen, 0);
         sUserHelper.injectDisplayIdIfNeeded(event);
