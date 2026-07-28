@@ -434,8 +434,9 @@ public class NotificationTest {
                 .addPerson(person)
                 .build();
 
-        ArrayList<Person> restoredPeople = mNotification.extras.getParcelableArrayList(
-                Notification.EXTRA_PEOPLE_LIST);
+        ArrayList<Person> restoredPeople =
+                mNotification.extras.getParcelableArrayList(
+                        Notification.EXTRA_PEOPLE_LIST, Person.class);
         assertNotNull(restoredPeople);
         Person restoredPerson = restoredPeople.get(0);
         assertNotNull(restoredPerson);
@@ -465,14 +466,17 @@ public class NotificationTest {
                 .setStyle(messagingStyle)
                 .build();
 
-        Person restoredPerson = mNotification.extras.getParcelable(
-                Notification.EXTRA_MESSAGING_PERSON);
+        Person restoredPerson =
+                mNotification.extras.getParcelable(
+                        Notification.EXTRA_MESSAGING_PERSON, Person.class);
         assertNotNull(restoredPerson);
         assertNotNull(restoredPerson.getIcon());
         assertEquals(name, restoredPerson.getName());
         assertEquals(key, restoredPerson.getKey());
         assertEquals(uri, restoredPerson.getUri());
-        assertNotNull(mNotification.extras.getParcelableArray(Notification.EXTRA_MESSAGES));
+        assertNotNull(
+                mNotification.extras.getParcelableArray(
+                        Notification.EXTRA_MESSAGES, Parcelable.class));
     }
 
 
@@ -498,7 +502,8 @@ public class NotificationTest {
         assertEquals(referenceMessage, message);
 
         assertNotNull(
-                mNotification.extras.getParcelableArray(Notification.EXTRA_HISTORIC_MESSAGES));
+                mNotification.extras.getParcelableArray(
+                        Notification.EXTRA_HISTORIC_MESSAGES, Parcelable.class));
     }
 
     @Test
@@ -1134,7 +1139,8 @@ public class NotificationTest {
 
         List<Notification.MessagingStyle.Message> actualMessages =
                 Notification.MessagingStyle.Message.getMessagesFromBundleArray(
-                        notification.extras.getParcelableArray(Notification.EXTRA_MESSAGES));
+                        notification.extras.getParcelableArray(
+                                Notification.EXTRA_MESSAGES, Parcelable.class));
 
         assertEquals(2, actualMessages.size());
         assertMessageEquals(firstExpectedMessage, actualMessages.get(0));
@@ -1980,7 +1986,8 @@ public class NotificationTest {
         Parcel p = Parcel.obtain();
         p.writeParcelable(original, /* flags */ 0);
         p.setDataPosition(0);
-        return p.readParcelable(/* classLoader */ null);
+        return p.readParcelable(
+                original.getClass().getClassLoader(), (Class<T>) (Class<?>) original.getClass());
     }
 
     /**
