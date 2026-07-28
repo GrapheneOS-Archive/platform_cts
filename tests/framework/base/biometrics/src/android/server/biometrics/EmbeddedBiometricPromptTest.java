@@ -321,7 +321,7 @@ public class EmbeddedBiometricPromptTest extends BiometricTestBase {
                 "android.hardware.biometrics.EmbeddedBiometricPrompt.AuthenticationCallback"
                         + "#onAuthenticationResumed",
                 "android.hardware.biometrics.EmbeddedBiometricPrompt.AuthenticationCallback"
-                        + "#onTapOutside",
+                        + "#onTappedOutside",
                 "android.hardware.biometrics.EmbeddedBiometricPrompt.AuthenticationCallback"
                         + "#onBackPressed"
             })
@@ -337,7 +337,7 @@ public class EmbeddedBiometricPromptTest extends BiometricTestBase {
         callback.onAuthenticationFailed();
         callback.onAuthenticationPaused();
         callback.onAuthenticationResumed();
-        callback.onTapOutside();
+        callback.onTappedOutside();
         callback.onBackPressed();
     }
 
@@ -407,7 +407,7 @@ public class EmbeddedBiometricPromptTest extends BiometricTestBase {
                                 .build();
 
                 prompt.startAuthenticationSession(
-                        new CancellationSignal(), executor, START_MODE_IMMEDIATE, callback);
+                        new CancellationSignal(), START_MODE_IMMEDIATE, executor, callback);
 
                 verify(callback, timeout(3000)).onSessionStarted(anyLong());
 
