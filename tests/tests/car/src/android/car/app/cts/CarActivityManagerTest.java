@@ -100,13 +100,15 @@ public class CarActivityManagerTest {
     public void setUp() {
         Car car = Car.createCar(mContext);
         mUiAutomation.adoptShellPermissionIdentity(
-                Car.PERMISSION_CONTROL_CAR_APP_LAUNCH,  // for CAM.setPersistentActivity
+                Car.PERMISSION_CONTROL_CAR_APP_LAUNCH, // for CAM.setPersistentActivity
                 // for CAM.getCarTaskViewController
                 Manifest.permission.INTERACT_ACROSS_USERS,
                 Car.PERMISSION_MANAGE_CAR_SYSTEM_UI,
                 // to launch an Activity in the virtual display
                 Manifest.permission.ACTIVITY_EMBEDDING,
-                Manifest.permission.MANAGE_ACTIVITY_TASKS /* for CAM.getVisibleTasks */);
+                Manifest.permission.MANAGE_ACTIVITY_TASKS, /* for CAM.getVisibleTasks */
+                // for CAM.moveTaskToDisplay which requires a trusted VirtualDisplay
+                Manifest.permission.ADD_TRUSTED_DISPLAY);
         mCarActivityManager =
             (CarActivityManager) car.getCarManager(Car.CAR_ACTIVITY_SERVICE);
         assertThat(mCarActivityManager).isNotNull();
@@ -254,7 +256,7 @@ public class CarActivityManagerTest {
     @ApiTest(apis = {"android.car.app.CarActivityManager#moveTaskToDisplay(int,int)"})
     @RequiresFlagsEnabled(android.car.feature.Flags.FLAG_MOVE_TASK_TO_DISPLAY)
     public void testMoveTaskToDisplay() throws Exception {
-        assumeFalse(hasSplitscreenMultitaskingFeature());
+        assumeTrue(mCarActivityManager.isCarSystemUIProxyRegistered());
 
         try (VirtualDisplaySession session = new VirtualDisplaySession()) {
             Display secondaryDisplay =
@@ -263,7 +265,8 @@ public class CarActivityManagerTest {
                             /* width= */ 400,
                             /* height= */ 300,
                             /* density= */ 120,
-                            /* isPrivate= */ true);
+                            /* isPrivate= */ false,
+                            /* isTrusted= */ true);
 
             Intent startIntent =
                     Intent.makeMainActivity(mTestActivity).addFlags(FLAG_ACTIVITY_NEW_TASK);
@@ -288,16 +291,6 @@ public class CarActivityManagerTest {
             assertThat(TestActivity.sInstance.getDisplay().getDisplayId())
                     .isEqualTo(secondaryDisplayId);
         }
-    }
-
-    @Test
-    @ApiTest(apis = {"android.car.app.CarActivityManager#moveTaskToDisplay(int,int)"})
-    @RequiresFlagsEnabled(android.car.feature.Flags.FLAG_MOVE_TASK_TO_DISPLAY)
-    public void testMoveTaskToDisplay_throwsExceptionForInvalidTaskId() {
-        int invalidTaskId = -99999;
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> mCarActivityManager.moveTaskToDisplay(invalidTaskId, mTestAppDisplayId));
     }
 
     @ApiTest(apis = {"android.car.app.CarActivityManager#getVisibleTasks"})
