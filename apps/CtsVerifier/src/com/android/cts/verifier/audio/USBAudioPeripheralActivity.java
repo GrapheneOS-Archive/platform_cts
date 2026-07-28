@@ -73,6 +73,10 @@ public abstract class USBAudioPeripheralActivity extends AudioTestBaseActivity {
         return deviceName;
     }
 
+    public AudioManager getAudioManager() {
+        return mAudioManager;
+    }
+
     public USBAudioPeripheralActivity(boolean mandatedRequired) {
         // determine if to show "UNSUPPORTED" if the mandated peripheral is required.
         mIsMandatedRequired = mandatedRequired;
