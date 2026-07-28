@@ -79,7 +79,7 @@ class CellularDataUsageTest {
             .toBeEqualTo(false)
 
         TestApis.permissions().withPermission(android.Manifest.permission.READ_PHONE_STATE).use {
-            assertThat(telephonyManager.isDataEnabled()).isFalse()
+            assertThat(telephonyManager.isDataConnectionAllowed()).isFalse()
         }
     }
 
