@@ -309,6 +309,13 @@ static int64_t getMonotonicTimeMillis(void) {
     return std::chrono::duration_cast<std::chrono::milliseconds>(duration).count();
 }
 
+/*
+ * The two values contain the memory.high of the test process/test package at the start of the
+ * test.
+ */
+static uint64_t baselineProcessLimits = -1;
+static uint64_t baselinePackageLimits = -1;
+
 #define STD_DELAY_MS 5000
 #define SPIN_DELAY_MS 10
 /*
@@ -344,8 +351,9 @@ static bool waitUntilBudgetReached(int64_t budgetBytes, bool packageBudget) {
     return false;
 }
 
-#define RESET_PACKAGE 0x1
-#define RESET_PROCESS 0x2
+static constexpr int RESET_PACKAGE = 0x1;
+static constexpr int RESET_PROCESS = 0x2;
+static constexpr int RESET_ALL = RESET_PACKAGE | RESET_PROCESS;
 
 class SetMemoryBudgetWrapper {
 private:
@@ -394,14 +402,16 @@ public:
         if (resetPackage) {
             snprintf(cmd, sizeof(cmd), "am memory-limiter manual -u %d none", uid);
             runShellCommand(cmd);
+            AMemoryBudgetManager_clearPackageBudget();
 
-            waitUntilBudgetReached(-1, true);
+            waitUntilBudgetReached(baselinePackageLimits, true);
         }
         if (resetProcess) {
             snprintf(cmd, sizeof(cmd), "am memory-limiter manual -p %d none", pid);
             runShellCommand(cmd);
+            AMemoryBudgetManager_clearProcessBudget();
 
-            waitUntilBudgetReached(-1, false);
+            waitUntilBudgetReached(baselineProcessLimits, false);
         }
     }
 
@@ -456,14 +466,28 @@ static std::string readMemEventsAndCloseFd(int fd) {
     return std::string(buf);
 }
 
-
-
 class NativeMemoryBudgetManagerTest : public ::testing::Test {
 protected:
+    // The GTEST_SKIP macro cannot be in the constructor, so it must be in the SetUp method.
     void SetUp() override {
         int64_t bytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
         if (bytes == -ENOTSUP) {
             GTEST_SKIP() << "Memory budget manager not supported on this device";
+        }
+    }
+
+    // Failures here do not cause the test to be abandoned.
+    static void SetUpTestSuite() {
+        AMemoryBudgetResult result;
+        result = AMemoryBudgetManager_getProcessBudgetBytes(&baselineProcessLimits);
+        if (result != AMEMORY_BUDGET_RESULT_SUCCESS &&
+            result != AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED) {
+            ALOGE("Unable to fetch baseline process limits");
+        }
+        result = AMemoryBudgetManager_getPackageBudgetBytes(&baselinePackageLimits);
+        if (result != AMEMORY_BUDGET_RESULT_SUCCESS &&
+            result != AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED) {
+            ALOGE("Unable to fetch baseline package limits");
         }
     }
 };
@@ -886,6 +910,8 @@ TEST_F(NativeMemoryBudgetManagerTest, testSetAndClearPackageBudget) {
     res = AMemoryBudgetManager_setPackageBudgetBytes(newBudgetBytes);
     EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
 
+    EXPECT_EQ(true, waitUntilBudgetReached(newBudgetBytes, true));
+
     res = AMemoryBudgetManager_clearPackageBudget();
     EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
 
@@ -939,6 +965,8 @@ TEST_F(NativeMemoryBudgetManagerTest, testSetAndClearProcessBudget) {
     uint64_t newBudgetBytes = 100 * 1024 * 1024 + currentUsageBytes;
     res = AMemoryBudgetManager_setProcessBudgetBytes(newBudgetBytes);
     EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
+
+    EXPECT_EQ(true, waitUntilBudgetReached(newBudgetBytes, false));
 
     res = AMemoryBudgetManager_clearProcessBudget();
     EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
