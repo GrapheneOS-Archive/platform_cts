@@ -22,7 +22,6 @@ import android.cts.statsdatom.lib.AtomTestUtils;
 import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
 import android.cts.statsdatom.lib.ReportUtils;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
@@ -32,6 +31,7 @@ import com.android.internal.os.StatsdConfigProto.Alert;
 import com.android.internal.os.StatsdConfigProto.FieldMatcher;
 import com.android.internal.os.StatsdConfigProto.StatsdConfig;
 import com.android.internal.os.StatsdConfigProto.Subscription;
+import com.android.internal.os.StatsdConfigProto.UprobestatsConfigLite;
 import com.android.internal.os.StatsdConfigProto.UprobestatsDetails;
 import com.android.internal.os.StatsdConfigProto.ValueMetric;
 import com.android.os.AtomsProto.AppBreadcrumbReported;
@@ -155,7 +155,8 @@ public class UprobeStatsTest extends BaseHostJUnit4Test implements IBuildReceive
                     .setRuleId(ALERT_ID)
                     .setUprobestatsDetails(
                         UprobestatsDetails.newBuilder().setConfig(
-                            uprobeStatsConfig.toByteString())))
+                            UprobestatsConfigLite.parseFrom(
+                                uprobeStatsConfig.toByteString()))))
                 .addValueMetric(
                         ValueMetric.newBuilder()
                                 .setId(METRIC_ID)
