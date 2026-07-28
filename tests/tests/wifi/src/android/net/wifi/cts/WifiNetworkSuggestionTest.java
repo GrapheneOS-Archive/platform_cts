@@ -169,6 +169,10 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
         }
         PollingCheck.check("Wifi not enabled", DURATION_MILLIS, () -> sWifiManager.isWifiEnabled());
 
+        // Clean up any leaked suggestions from previous runs
+        ShellIdentityUtils.invokeWithShellPermissions(
+                () -> sWifiManager.removeAppState(myUid(), sContext.getPackageName()));
+
         // check we have >= 1 saved network
         List<WifiConfiguration> savedNetworks = ShellIdentityUtils.invokeWithShellPermissions(
                 () -> sWifiManager.getPrivilegedConfiguredNetworks());
