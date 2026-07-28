@@ -68,7 +68,6 @@ import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 
 import androidx.annotation.NonNull;
-import androidx.test.filters.FlakyTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 
@@ -164,7 +163,6 @@ public class DisplayHashManagerTest extends ActivityManagerTestBase {
                 () -> mDisplayHashManager.setDisplayHashThrottlingEnabled(true));
     }
 
-    @FlakyTest(bugId = 292291447)
     @Test
     public void testGenerateAndVerifyDisplayHash() throws InterruptedException {
         setupChildView();
@@ -412,7 +410,6 @@ public class DisplayHashManagerTest extends ActivityManagerTestBase {
     }
 
     @Test
-    @FlakyTest(bugId = 292291447)
     public void testGenerateAndVerifyDisplayHash_MultiColor() throws InterruptedException {
         final CountDownLatch committedCallbackLatch = new CountDownLatch(1);
         final SurfaceControl.Transaction t = new SurfaceControl.Transaction();
