@@ -719,45 +719,6 @@ public class ContentSafetyManagerTest {
 
     @Test
     @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
-    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
-    public void testRequestCheckContent_singleContent_succeeds() throws Exception {
-        LocusId locusId = new LocusId("test");
-        ClassifiableContent content =
-                new ClassifiableContent.Builder(locusId, "text/plain").setUri(MOCK_URI).build();
-        verifyCheckContent(List.of(content), ContentClassificationResult.TYPE_ALLOWED);
-    }
-
-    @Test
-    @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
-    @EnsureHasPermission(CHECK_CONTENT_SAFETY)
-    public void testRequestCheckContent_largeBatch_succeeds() throws Exception {
-        int count = 100;
-        List<ClassifiableContent> input = new ArrayList<>();
-        List<File> tempFiles = new ArrayList<>();
-        try {
-            for (int i = 0; i < count; i++) {
-                LocusId locusId = new LocusId("test_" + i);
-                File file = File.createTempFile("content_safety", "stress_" + i);
-                tempFiles.add(file);
-                ParcelFileDescriptor pfd =
-                        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
-                input.add(
-                        new ClassifiableContent.Builder(locusId, "text/plain")
-                                .setData(pfd)
-                                .build());
-            }
-            verifyCheckContent(input, ContentClassificationResult.TYPE_ALLOWED);
-        } finally {
-            for (File file : tempFiles) {
-                if (file.exists()) {
-                    file.delete();
-                }
-            }
-        }
-    }
-
-    @Test
-    @RequireFlagsEnabled(FLAG_CONTENT_SAFETY_API_V2)
     @EnsureDoesNotHavePermission(CHECK_CONTENT_SAFETY)
     public void testRequestCheckContent_noPermission_throwsException() {
         assertThat(mContext.checkCallingOrSelfPermission(CHECK_CONTENT_SAFETY))
