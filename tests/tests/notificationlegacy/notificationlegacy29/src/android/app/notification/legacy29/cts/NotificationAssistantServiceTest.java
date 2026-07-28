@@ -1612,7 +1612,10 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    @RequiresFlagsEnabled({
+            android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH,
+            android.app.Flags.FLAG_HIGHLIGHTS_SECTION_UI
+    })
     public void testApplyNotificationRuleToNotification() throws Exception {
 
         mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
@@ -1651,7 +1654,10 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    @RequiresFlagsEnabled({
+            android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH,
+            android.app.Flags.FLAG_HIGHLIGHTS_SECTION_UI
+    })
     public void testRemoveRuleThatHasMatchingNotification() throws Exception {
 
         mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
@@ -1707,7 +1713,10 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    @RequiresFlagsEnabled({
+            android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH,
+            android.app.Flags.FLAG_HIGHLIGHTS_SECTION_UI
+    })
     public void testRuleNoLongerAppliesToNotification() throws Exception {
 
         mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
@@ -1760,7 +1769,10 @@ public class NotificationAssistantServiceTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    @RequiresFlagsEnabled({
+            android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH,
+            android.app.Flags.FLAG_HIGHLIGHTS_SECTION_UI
+    })
     public void testRuleNoLongerAppliesToNotification_multipleRules() throws Exception {
 
         mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
