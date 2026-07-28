@@ -3912,6 +3912,10 @@ public class SatelliteManagerTestBase {
         }
         assertTrue(
                 "Timed out waiting for modem state change callback", callback.waitUntilResult(1));
+        assertTrue(
+                "Timed out waiting for framework satellite support initialization",
+                waitForSatelliteSupported(true));
+
         if (callback.modemState == SatelliteManager.SATELLITE_MODEM_STATE_OFF) {
             waitFor(2000);
         } else {
@@ -3920,18 +3924,6 @@ public class SatelliteManagerTestBase {
                     callback.waitUntilModemOff(EXTERNAL_DEPENDENT_TIMEOUT));
         }
         sSatelliteManager.unregisterForModemStateChanged(callback);
-
-        // Use PollingCheck to wait for the satellite support framework to be ready.
-        // During setup, transient system busy-ness (like modem log flushes) can delay
-        // the response. Polling ensures we wait out the jitter without failing immediately.
-        try {
-            PollingCheck.check(
-                    "Satellite not supported after mock service setup",
-                    TIMEOUT,
-                    () -> isSatelliteSupported(false));
-        } catch (Exception e) {
-            throw new AssertionError("setupMockSatelliteService failed", e);
-        }
     }
 
     protected static boolean provisionSatelliteForSubId(int subId) {
