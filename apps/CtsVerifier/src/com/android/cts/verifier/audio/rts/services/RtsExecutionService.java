@@ -35,6 +35,7 @@ import com.android.cts.verifier.audio.rts.base.RigCapability;
 import com.android.cts.verifier.audio.rts.base.RtsBaseTest;
 import com.android.cts.verifier.audio.rts.base.RtsConstants;
 import com.android.cts.verifier.audio.rts.base.RtsHostConnection;
+import com.android.cts.verifier.audio.rts.base.RtsTestRunner;
 import com.android.cts.verifier.audio.rts.utils.RtsTestUtils;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
@@ -136,45 +137,45 @@ public class RtsExecutionService extends Service {
                                 Constructor<?> constructor =
                                         testClass.getConstructor(Context.class);
 
-                                RtsBaseTest.TestListener listener =
-                                        (status, message) -> {
-                                            long endTimeMs = System.currentTimeMillis();
-                                            Log.i(
-                                                    TAG,
-                                                    "Test execution finished cleanly. Status: "
-                                                            + status
-                                                            + " | "
-                                                            + message);
-                                            Intent broadcastIntent =
-                                                    new Intent(
-                                                            RtsConstants.ACTION_RTS_TEST_FINISHED);
-                                            broadcastIntent.setPackage(getPackageName());
-                                            broadcastIntent.putExtra(
-                                                    RtsConstants.EXTRA_TEST_FQCN, testFqcn);
-                                            broadcastIntent.putExtra(
-                                                    RtsConstants.EXTRA_TEST_STATUS,
-                                                    status.getNumber());
-                                            broadcastIntent.putExtra(
-                                                    RtsConstants.EXTRA_TEST_MESSAGE, message);
-                                            broadcastIntent.putExtra(
-                                                    RtsConstants.EXTRA_DISPLAY_MODE, displayMode);
-                                            broadcastIntent.putExtra(
-                                                    RtsConstants.EXTRA_START_TIME_MS, startTimeMs);
-                                            broadcastIntent.putExtra(
-                                                    RtsConstants.EXTRA_END_TIME_MS, endTimeMs);
-                                            sendBroadcast(broadcastIntent);
-                                        };
-
                                 RtsBaseTest test =
                                         (RtsBaseTest)
                                                 constructor.newInstance(getApplicationContext());
                                 test.setTestConfig(intent.getExtras());
-                                test.setTestListener(listener);
-                                test.runTestBlocking();
-                                Log.i(TAG, "runTestBlocking execution completed for: " + testFqcn);
+
+                                RtsTestRunner runner = new RtsTestRunner(getApplicationContext());
+                                RtsTestRunner.TestResult result = runner.runTestBlocking(test);
+
+                                Log.i(
+                                        TAG,
+                                        "Test execution finished cleanly. Status: "
+                                                + result.getStatus()
+                                                + " | "
+                                                + result.getMessage());
+                                Intent broadcastIntent =
+                                        new Intent(RtsConstants.ACTION_RTS_TEST_FINISHED);
+                                broadcastIntent.setPackage(getPackageName());
+                                broadcastIntent.putExtra(RtsConstants.EXTRA_TEST_FQCN, testFqcn);
+                                broadcastIntent.putExtra(
+                                        RtsConstants.EXTRA_TEST_STATUS,
+                                        result.getStatus().getNumber());
+                                broadcastIntent.putExtra(
+                                        RtsConstants.EXTRA_TEST_MESSAGE, result.getMessage());
+                                broadcastIntent.putExtra(
+                                        RtsConstants.EXTRA_DISPLAY_MODE, displayMode);
+                                broadcastIntent.putExtra(
+                                        RtsConstants.EXTRA_START_TIME_MS, startTimeMs);
+                                broadcastIntent.putExtra(
+                                        RtsConstants.EXTRA_END_TIME_MS, System.currentTimeMillis());
+                                sendBroadcast(broadcastIntent);
 
                             } catch (InterruptedException e) {
                                 Log.i(TAG, "Test task execution was interrupted/cancelled.");
+                                sendFailureBroadcast(
+                                        testFqcn,
+                                        "Test execution interrupted.",
+                                        displayMode,
+                                        startTimeMs,
+                                        System.currentTimeMillis());
                             } catch (ClassNotFoundException
                                     | NoSuchMethodException
                                     | InstantiationException
@@ -295,8 +296,7 @@ public class RtsExecutionService extends Service {
                 } catch (ClassNotFoundException e) {
                     Log.w(
                             TAG,
-                            "Target test class not found during reflection discovery: "
-                                    + testFqcn);
+                            "Target test class not found during reflection discovery: " + testFqcn);
                 }
             }
 
@@ -342,11 +342,7 @@ public class RtsExecutionService extends Service {
     }
 
     private void sendFailureBroadcast(
-            String testFqcn,
-            String message,
-            String displayMode,
-            long startTimeMs,
-            long endTimeMs) {
+            String testFqcn, String message, String displayMode, long startTimeMs, long endTimeMs) {
         Intent broadcastIntent = new Intent(RtsConstants.ACTION_RTS_TEST_FINISHED);
         broadcastIntent.setPackage(getPackageName());
         broadcastIntent.putExtra(RtsConstants.EXTRA_TEST_FQCN, testFqcn);
