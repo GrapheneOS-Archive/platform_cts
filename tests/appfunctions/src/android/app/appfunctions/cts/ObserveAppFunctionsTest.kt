@@ -24,10 +24,15 @@ import android.app.appfunctions.AppFunctionPackageMetadata
 import android.app.appfunctions.AppFunctionSearchSpec
 import android.app.appfunctions.cts.AppFunctionActivityScopedRegistrationTest.Companion.REGISTRATION_ACTIVITY
 import android.app.appfunctions.flags.Flags
+import android.permission.flags.Flags as PermissionFlags
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.UpdatableHelperApp
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.MultiServicesHelperApp
+import android.app.appfunctions.testutils.AppFunctionUtils.setInteractionAllowlistWithAgentMetadata
+import android.app.appfunctions.testutils.AppFunctionUtils.clearTemporaryCaller
 import android.app.appfunctions.testutils.AppFunctionUtils.TestAllowlistPackage
+import android.os.allowlist.AllowlistManager
 import android.app.appfunctions.testutils.AppFunctionUtils.assertAppFunctionPackageMetadataEquals
 import android.app.appfunctions.testutils.AppFunctionUtils.assertFunctionEnabledState
 import android.app.appfunctions.testutils.AppFunctionUtils.clearInteractionAllowlist
@@ -1556,6 +1561,67 @@ class ObserveAppFunctionsTest {
 
         override fun onAppFunctionStatesChanged(appFunctions: Set<AppFunctionName>) {
             updatedFunctionStatesHistory.add(appFunctions.toList())
+        }
+    }
+
+    @Test
+    @EnsureHasPermission(
+        Manifest.permission.QUERY_ALL_PACKAGES,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+    )
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_ALLOWLIST_IN_GET_STATE_API,
+        PermissionFlags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED
+    )
+    fun changeMetadata_notifiesObserver() = doBlocking {
+        // Start with PREINSTALLED (not visible to non-privileged caller without temp caller)
+        setInteractionAllowlistWithAgentMetadata(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED to true,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        )
+        clearTemporaryCaller()
+
+        val observer = TestClientObserver()
+        var observation: AppFunctionObservation? = null
+        try {
+            observation = observeAppFunctions(observer)
+
+            // Should not be visible initially
+            assertThat(observer.updatedPackagesHistory.flatten())
+                .doesNotContain(DynamicSchemaHelperApp.PACKAGE_NAME)
+
+            // Flip to DOWNLOADED (visible to non-privileged caller)
+            setInteractionAllowlistWithAgentMetadata(
+                CtsApp.TEST_ALLOWLIST_PACKAGE,
+                AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED to true,
+                listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+            )
+
+            // Should trigger notification
+            retryAssert {
+                assertThat(observer.updatedPackagesHistory.flatten())
+                    .contains(DynamicSchemaHelperApp.PACKAGE_NAME)
+            }
+
+            // Clear history for next step
+            observer.updatedPackagesHistory.clear()
+
+            // Flip back to PREINSTALLED (invisible again)
+            setInteractionAllowlistWithAgentMetadata(
+                CtsApp.TEST_ALLOWLIST_PACKAGE,
+                AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED to true,
+                listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+            )
+
+            // Should trigger notification again
+            retryAssert {
+                assertThat(observer.updatedPackagesHistory.flatten())
+                    .contains(DynamicSchemaHelperApp.PACKAGE_NAME)
+            }
+        } finally {
+            observation?.cancel()
+            clearInteractionAllowlist()
         }
     }
 

@@ -305,7 +305,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_notAllowlisted_throwsException"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_systemPermissionWithoutAllowlist_success"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_withoutPermission_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionTest#executeAppFunction_multipleServices_invokeCorrectService"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionState_dynamicRegistrationAfterRegister"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionState_dynamicRegistrationAfterRegisterThenUnregister"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionState_functionDoesNotExist_returnsEmptyOrNull"/>
