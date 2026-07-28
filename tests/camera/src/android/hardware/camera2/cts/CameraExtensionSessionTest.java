@@ -2980,4 +2980,60 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
             }
         }
     }
+
+    // Verify that camera device queries throw ISE in uninitialized state
+    @Test
+    public void testUninitializedGetDevice() throws Exception {
+        for (String id : getCameraIdsUnderTest()) {
+            StaticMetadata staticMeta =
+                    new StaticMetadata(mTestRule.getCameraManager().getCameraCharacteristics(id));
+            if (!staticMeta.isColorOutputSupported()) {
+                continue;
+            }
+            updatePreviewSurfaceTexture();
+            CameraExtensionCharacteristics extensionChars =
+                    mTestRule.getCameraManager().getCameraExtensionCharacteristics(id);
+            List<Integer> supportedExtensions = extensionChars.getSupportedExtensions();
+            for (Integer extension : supportedExtensions) {
+                List<Size> extensionSizes = extensionChars.getExtensionSupportedSizes(extension,
+                        mSurfaceTexture.getClass());
+                Size maxSize = CameraTestUtils.getMaxSize(extensionSizes.toArray(new Size[0]));
+                mSurfaceTexture.setDefaultBufferSize(maxSize.getWidth(), maxSize.getHeight());
+                OutputConfiguration privateOutput = new OutputConfiguration(
+                        new Surface(mSurfaceTexture));
+                List<OutputConfiguration> outputConfigs = new ArrayList<>();
+                outputConfigs.add(privateOutput);
+
+                BlockingExtensionSessionCallback sessionListener =
+                        new BlockingExtensionSessionCallback(
+                                mock(CameraExtensionSession.StateCallback.class));
+                ExtensionSessionConfiguration configuration =
+                        new ExtensionSessionConfiguration(extension, outputConfigs,
+                                new HandlerExecutor(mTestRule.getHandler()), sessionListener);
+
+                try {
+                    mTestRule.openDevice(id);
+                    CameraDevice camera = mTestRule.getCamera();
+                    camera.createExtensionSession(configuration);
+                    CameraExtensionSession extensionSession = sessionListener.waitAndGetSession(
+                            SESSION_CONFIGURE_TIMEOUT_MS);
+
+                    extensionSession.close();
+                    sessionListener.getStateWaiter().waitForState(
+                            BlockingExtensionSessionCallback.SESSION_CLOSED,
+                            SESSION_CLOSE_TIMEOUT_MS);
+
+                    try {
+                        CameraDevice device = extensionSession.getDevice();
+                        fail("should get IllegalStateException after extension session " +
+                                "close, but got: " + device);
+                    } catch (IllegalStateException e) {
+                        // Expected, per API spec
+                    }
+                } finally {
+                    mTestRule.closeDevice(id);
+                }
+            }
+        }
+    }
 }
