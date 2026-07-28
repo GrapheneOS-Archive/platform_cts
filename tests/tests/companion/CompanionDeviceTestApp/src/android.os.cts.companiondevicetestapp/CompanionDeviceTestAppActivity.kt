@@ -349,7 +349,7 @@ class CompanionDeviceTestAppActivity : Activity() {
                 findViewById<CheckBox>(R.id.btOobPairingCheckbox).isChecked
             val oobRequest =
                 if (isBtOobPairingChecked) {
-                    OutOfBandPairingRequest.Builder().setBluetooth(true).build()
+                    OutOfBandPairingRequest.Builder().setBluetoothLe(true).build()
                 } else {
                     null
                 }
