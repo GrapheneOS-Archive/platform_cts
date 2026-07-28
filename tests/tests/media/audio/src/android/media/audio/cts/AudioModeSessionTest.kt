@@ -395,6 +395,90 @@ class AudioModeSessionTest {
         assertThat(result.route?.primaryDevice?.type).isEqualTo(TYPE_BUILTIN_SPEAKER)
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
+    fun testAudioModeSession_multipleSessions_pauseAndResume() = withDefer {
+        val modeListener = ModeListener()
+        autoClose(modeListener)
+
+        // 1. Session 1 (MODE_IN_COMMUNICATION)
+        val callback1 = TestSessionCallback()
+        val session1 =
+            createAudioModeSession(
+                AudioModeSession.Request.Builder().setInitialMode(MODE_IN_COMMUNICATION).build(),
+                callback1,
+            )
+        val initResumedId1 =
+            waitFor("session 1 initial resumed") { callback1.resumedChannel.receive() }
+        modeListener.awaitMode(MODE_IN_COMMUNICATION)
+
+        val earpieceRoute =
+            session1.availableRoutes.find { it.primaryDevice.type == TYPE_BUILTIN_EARPIECE }
+        val speakerRoute =
+            session1.availableRoutes.find { it.primaryDevice.type == TYPE_BUILTIN_SPEAKER }
+        assumeTrue(
+            "Speaker and Earpiece route required",
+            earpieceRoute != null && speakerRoute != null,
+        )
+
+        assertThat(
+                waitFor("session 1 default routing result") { callback1.resultChannel.receive() }
+                    .requestId
+            )
+            .isEqualTo(initResumedId1)
+
+        val reqId1 = session1.setRequestedRoute(earpieceRoute!!)
+        waitFor("session 1 routing result") { callback1.resultChannel.receive() }
+            .run {
+                assertThat(requestId).isEqualTo(reqId1)
+                assertThat(status).isEqualTo(ROUTING_RESULT_SUCCESSFUL)
+                assertThat(route).isEqualTo(earpieceRoute)
+            }
+        assertThat(audioManager.communicationDevice?.type).isEqualTo(TYPE_BUILTIN_EARPIECE)
+
+        // 2. Session 2 (MODE_IN_CALL) -> Preempts Session 1
+        val callback2 = TestSessionCallback()
+        val session2 =
+            createAudioModeSession(
+                AudioModeSession.Request.Builder().setInitialMode(MODE_IN_CALL).build(),
+                callback2,
+            )
+        val initResumedId2 =
+            waitFor("session 2 initial resumed") { callback2.resumedChannel.receive() }
+
+        waitFor("session 1 paused") { callback1.pausedChannel.receive() }
+        modeListener.awaitMode(MODE_IN_CALL)
+
+        assertThat(
+                waitFor("session 2 default routing result") { callback2.resultChannel.receive() }
+                    .requestId
+            )
+            .isEqualTo(initResumedId2)
+
+        val reqId2 = session2.setRequestedRoute(speakerRoute!!)
+        waitFor("session 2 routing result") { callback2.resultChannel.receive() }
+            .run {
+                assertThat(requestId).isEqualTo(reqId2)
+                assertThat(status).isEqualTo(ROUTING_RESULT_SUCCESSFUL)
+                assertThat(route).isEqualTo(speakerRoute)
+            }
+        assertThat(audioManager.communicationDevice?.type).isEqualTo(TYPE_BUILTIN_SPEAKER)
+
+        // 3. Close Session 2 -> Restores Session 1
+        session2.close()
+
+        val resumedRequestId = waitFor("session 1 resumed") { callback1.resumedChannel.receive() }
+        modeListener.awaitMode(MODE_IN_COMMUNICATION)
+
+        waitFor("session 1 restored routing result") { callback1.resultChannel.receive() }
+            .run {
+                assertThat(requestId).isEqualTo(resumedRequestId)
+                assertThat(status).isEqualTo(ROUTING_RESULT_SUCCESSFUL)
+                assertThat(route).isEqualTo(earpieceRoute)
+            }
+        assertThat(audioManager.communicationDevice?.type).isEqualTo(TYPE_BUILTIN_EARPIECE)
+    }
+
     private fun DeferScope.createAudioModeSession(
         request: AudioModeSession.Request,
         callback: TestSessionCallback = TestSessionCallback(),
