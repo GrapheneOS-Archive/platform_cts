@@ -305,13 +305,7 @@ def consolidate_reports(
       continue
 
     for test in tests:
-      test_shortname = _get_test_shortname(test)
-      summary_path = os.path.join(
-          log_dir,
-          tb_name,
-          test_shortname,
-          "test_summary.yaml",
-      )
+      summary_path = get_test_summary_path(log_dir, tb_name, test)
       if not os.path.exists(summary_path):
         logging.warning(
             "No summary report found for testbed %s (test %s)",
@@ -348,6 +342,36 @@ def consolidate_reports(
     logging.info("Consolidated test summary saved in: %s", consolidated_path)
   except Exception as e:
     logging.error("Failed to write consolidated summary: %s", e)
+
+
+def get_testbed_log_dir(log_dir: str, tb_name: str) -> str:
+  """Returns the standardized output directory path for a testbed."""
+  return os.path.join(log_dir, tb_name)
+
+
+def get_test_log_dir(
+    log_dir: str, tb_name: str, test_fqcn_or_shortname: str
+) -> str:
+  """Returns the standardized output directory path for an individual test run within a testbed."""
+  short_name = _get_test_shortname(test_fqcn_or_shortname)
+  return os.path.join(get_testbed_log_dir(log_dir, tb_name), short_name)
+
+
+def get_test_summary_path(
+    log_dir: str, tb_name: str, test_fqcn_or_shortname: str
+) -> str:
+  """Returns the standardized file path for an individual test run's Mobly test_summary.yaml."""
+  return os.path.join(
+      get_test_log_dir(log_dir, tb_name, test_fqcn_or_shortname),
+      "test_summary.yaml",
+  )
+
+
+def get_event_log_path(log_dir: str, tb_name: str) -> str:
+  """Returns the standardized file path for a testbed's execution event log."""
+  return os.path.join(
+      get_testbed_log_dir(log_dir, tb_name), "execution_event.jsonl"
+  )
 
 
 def parse_json_event_progress(event_log_path: str) -> EventLogState:
@@ -621,7 +645,7 @@ def _run_single_config(
     remaining_args: list[str],
 ) -> int:
   """Executes a single test run using the specified config and logs stdout/stderr."""
-  test_log_dir = os.path.join(log_dir, tb_name, run_name)
+  test_log_dir = get_test_log_dir(log_dir, tb_name, run_name)
   os.makedirs(test_log_dir, exist_ok=True)
   stdout_log_path = os.path.join(test_log_dir, "stdout.log")
   cmd = build_mobly_command(config_path, remaining_args)
@@ -661,7 +685,7 @@ def _discover_tests_for_testbed(
       tb_name,
   )
   try:
-    tb_log_dir = os.path.join(log_dir, tb_name)
+    tb_log_dir = get_testbed_log_dir(log_dir, tb_name)
     discovery_dir = os.path.join(tb_log_dir, "discovery")
     os.makedirs(discovery_dir, exist_ok=True)
     discovery_output_path = os.path.join(tb_log_dir, "discovered_tests.json")
@@ -760,7 +784,8 @@ def run_testbed_sequence(
 ) -> TestbedSequenceResult:
   """Executes a list of tests sequentially in separate subprocesses for a single testbed."""
   tb_start_time = time.monotonic()
-  event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+  event_log_path = get_event_log_path(log_dir, tb_name)
+  os.makedirs(os.path.dirname(event_log_path), exist_ok=True)
   event_logger = EventLogger(event_log_path)
 
   final_test_targets = _resolve_testbed_test_targets(
@@ -988,7 +1013,7 @@ def execute_parallel_pool(
           last_update_time = now
           status_lines = []
           for _, tb_name in futures_mapping.items():
-            event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+            event_log_path = get_event_log_path(log_dir, tb_name)
             log_state = parse_json_event_progress(event_log_path)
             status_lines.extend(
                 format_testbed_progress_lite(
@@ -1079,8 +1104,8 @@ def _write_and_log_testbed_summary(
     tests: list[str],
 ) -> None:
   """Builds, writes, and logs the execution summary for a single testbed."""
-  tb_log_dir = os.path.join(log_dir, tb_name)
-  event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+  tb_log_dir = get_testbed_log_dir(log_dir, tb_name)
+  event_log_path = get_event_log_path(log_dir, tb_name)
   tb_summary_lines: list[str] = []
 
   def log(msg: str, level: int = logging.INFO) -> None:
@@ -1119,7 +1144,7 @@ def _write_and_log_testbed_summary(
       )
       if hasattr(raw_status, "value"):
         raw_status = raw_status.value
-      summary_path = os.path.join(tb_log_dir, short_name, "test_summary.yaml")
+      summary_path = get_test_summary_path(log_dir, tb_name, test_fqcn)
       duration_s = _get_test_duration_sec(summary_path, test_fqcn)
       summaries.append({
           "name": f"[{short_name}]",
