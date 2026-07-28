@@ -248,6 +248,7 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
         executeCommand("logcat -c");
         startCustomCollection();
         executeAndCheckCommand(RESET_RESOURCE_OVERUSE_CMD);
+        executeCommand(PM_ENABLE_CMD, mCurrentUser, WATCHDOG_TEST_PKG);
     }
 
     @After
