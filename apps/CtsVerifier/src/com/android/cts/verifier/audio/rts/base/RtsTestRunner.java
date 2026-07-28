@@ -55,6 +55,10 @@ public class RtsTestRunner {
     private Thread mTestThread;
     private volatile RtsBaseTest mCurrentTest;
 
+    private volatile TestStatus mFirstStatus = TestStatus.TEST_STATUS_UNSPECIFIED;
+    private final AtomicBoolean mHasDuplicateWrite = new AtomicBoolean(false);
+    private volatile String mDuplicateWriteMessage = "";
+
     /** Carrier class for test execution results. */
     public static class TestResult {
         private final TestStatus mStatus;
@@ -127,6 +131,9 @@ public class RtsTestRunner {
      */
     public TestResult runTestBlocking(RtsBaseTest test) throws InterruptedException {
         mIsFinished.set(false);
+        mFirstStatus = TestStatus.TEST_STATUS_UNSPECIFIED;
+        mHasDuplicateWrite.set(false);
+        mDuplicateWriteMessage = "";
         synchronized (mThreadLock) {
             mTestThread = Thread.currentThread();
         }
@@ -162,17 +169,29 @@ public class RtsTestRunner {
         test.setTestInfoManager(testInfoManager);
         test.setReportLog(mReportLog);
 
-        testInfoManager.addListener(
+        AudioTestInfoManager.TestInfoListener listener =
                 new AudioTestInfoManager.TestInfoListener() {
                     @Override
                     public void onTestInfoChanged(AudioTestInfo newInfo) {
                         TestStatus status = newInfo.getTestStatus();
                         if (status != TestStatus.TEST_STATUS_UNSPECIFIED) {
+                            if (mIsFinished.get()) {
+                                mHasDuplicateWrite.set(true);
+                                mDuplicateWriteMessage =
+                                        "Duplicate test status update. Status already finalized"
+                                            + " to "
+                                            + mFirstStatus.name()
+                                            + ". Attempted update: "
+                                            + status.name();
+                                finishTest();
+                                return;
+                            }
+                            mFirstStatus = status;
                             finishTest();
-                            testInfoManager.removeListener(this);
                         }
                     }
-                });
+                };
+        testInfoManager.addListener(listener);
 
         try {
             String host = null;
@@ -236,6 +255,7 @@ public class RtsTestRunner {
             // 5. Guaranteed cleanup and reporting
             Log.d(TAG, "Performing post-test cleanup and reporting...");
             try {
+                testInfoManager.removeListener(listener);
                 AudioMetricsRecord finalRecord = test.compileMetricsRecord();
                 test.reportTestMetrics(finalRecord);
                 test.onTestCleanup();
@@ -265,6 +285,9 @@ public class RtsTestRunner {
                     mHostConnection.unbind();
                 }
             }
+        }
+        if (mHasDuplicateWrite.get()) {
+            throw new IllegalStateException(mDuplicateWriteMessage);
         }
         return new TestResult(
                 test.getTestInfo().getTestStatus(), test.getTestInfo().getTestDetail());
