@@ -25,6 +25,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.os.Bundle;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.provider.Settings;
@@ -32,7 +33,7 @@ import android.server.wm.WindowManagerStateHelper;
 import android.test.InstrumentationTestCase;
 import android.util.Log;
 
-import androidx.test.InstrumentationRegistry;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObjectNotFoundException;
@@ -136,8 +137,17 @@ public final class DeviceOwnerTest extends InstrumentationTestCase {
     }
 
     private boolean launchPrivacyAndCheckWorkPolicyInfo() throws Exception {
-        // Launch Settings
-        launchSettingsPage(InstrumentationRegistry.getContext(), Settings.ACTION_PRIVACY_SETTINGS);
+        Bundle arguments = InstrumentationRegistry.getArguments();
+        boolean isSafetyCenterEnabled =
+                Boolean.parseBoolean(arguments.getString("safety_center_is_enabled", "false"));
+
+        if (isSafetyCenterEnabled) {
+            Log.d(TAG, "Safety Center is enabled, launching ACTION_SAFETY_CENTER");
+            launchSettingsPage(mContext, Intent.ACTION_SAFETY_CENTER);
+        } else {
+            Log.d(TAG, "Safety Center is disabled, launching ACTION_PRIVACY_SETTINGS");
+            launchSettingsPage(mContext, Settings.ACTION_PRIVACY_SETTINGS);
+        }
 
         // Wait for loading permission usage data.
         mDevice.waitForIdle(TIMEOUT_MS);
