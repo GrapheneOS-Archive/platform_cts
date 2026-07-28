@@ -1501,7 +1501,14 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
                 int captureFormat = ImageFormat.JPEG;
                 List<Size> captureSizes = extensionChars.getExtensionSupportedSizes(extension,
                         captureFormat);
-                assertFalse("No Jpeg output supported", captureSizes.isEmpty());
+                if (Flags.optionalExtensionStillCapture()) {
+                    if (captureSizes.isEmpty()) {
+                        // Extension doesn't support still capture
+                        continue;
+                    }
+                } else {
+                    assertFalse("No Jpeg output supported", captureSizes.isEmpty());
+                }
                 Size captureMaxSize =
                         CameraTestUtils.getMaxSize(captureSizes.toArray(new Size[0]));
 
@@ -2451,7 +2458,14 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
                 int captureFormat = ImageFormat.JPEG;
                 List<Size> captureSizes = extensionChars.getExtensionSupportedSizes(extension,
                         captureFormat);
-                assertFalse("No Jpeg output supported", captureSizes.isEmpty());
+                if (Flags.optionalExtensionStillCapture()) {
+                    if (captureSizes.isEmpty()) {
+                        // Extension doesn't support still capture
+                        continue;
+                    }
+                } else {
+                    assertFalse("No Jpeg output supported", captureSizes.isEmpty());
+                }
                 Size captureMaxSize =
                         CameraTestUtils.getMaxSize(captureSizes.toArray(new Size[0]));
 
@@ -2608,7 +2622,14 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
                 int captureFormat = ImageFormat.JPEG;
                 List<Size> captureSizes = extensionChars.getExtensionSupportedSizes(extension,
                         captureFormat);
-                assertFalse("No Jpeg output supported", captureSizes.isEmpty());
+                if (Flags.optionalExtensionStillCapture()) {
+                    if (captureSizes.isEmpty()) {
+                        // Extension doesn't support still capture
+                        continue;
+                    }
+                } else {
+                    assertFalse("No Jpeg output supported", captureSizes.isEmpty());
+                }
                 Size captureMaxSize = captureSizes.get(0);
 
                 SimpleImageReaderListener imageListener = new SimpleImageReaderListener(false,
@@ -2828,6 +2849,12 @@ public class CameraExtensionSessionTest extends Camera2ParameterizedTestCase {
                         captureFormat = ImageFormat.JPEG;
                         captureSizes = extensionChars.getExtensionSupportedSizes(extension,
                                 captureFormat);
+                    }
+                    if (Flags.optionalExtensionStillCapture()) {
+                        if (captureSizes.isEmpty()) {
+                            // Extension doesn't support still capture
+                            continue;
+                        }
                     }
                     Size captureMaxSize =
                             CameraTestUtils.getMaxSize(captureSizes.toArray(new Size[0]));
