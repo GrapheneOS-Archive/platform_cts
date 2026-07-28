@@ -8380,16 +8380,16 @@
     <!-- CtsPermissionTestCasesTelephony -->
     <option name="compatibility:include-filter" value="CtsPermissionTestCasesTelephony android.permission.cts.telephony.TelephonyManagerPermissionTest#testGetPrimaryImei"/>
     <!-- CtsPermissionUiTestCases -->
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentAccessTest#clickTargetApp_startsManageAccess"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentAccessTest#startActivityWithIntent_showAgentAppLabel"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentAccessTest#startActivityWithIntent_showSummary"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentAccessTest#startActivityWithIntent_showTitle"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentAccessTest#targetAppAddedAndRemoved_uiStateUpdated"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentListTest#agentAppAddedAndRemoved_uiStateUpdated"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentListTest#startActivityWithIntent_dontShowInvalidAgent"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentListTest#startActivityWithIntent_showAgent"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentListTest#startActivityWithIntent_showSummary"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentListTest#startActivityWithIntent_showTitle"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.InteractorAccessTest#clickTargetApp_startsManageAccess"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.InteractorAccessTest#startActivityWithIntent_showInteractorAppLabel"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.InteractorAccessTest#startActivityWithIntent_showSummary"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.InteractorAccessTest#startActivityWithIntent_showTitle"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.InteractorAccessTest#targetAppAddedAndRemoved_uiStateUpdated"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.InteractorListTest#interactorAppAddedAndRemoved_uiStateUpdated"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.InteractorListTest#startActivityWithIntent_dontShowInvalidInteractor"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.InteractorListTest#startActivityWithIntent_showInteractor"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.InteractorListTest#startActivityWithIntent_showSummary"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.InteractorListTest#startActivityWithIntent_showTitle"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AllowedForCompatibilityCategoryTest#testCategorizationByState_appPermissions_nearbyDevices"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AllowedForCompatibilityCategoryTest#testCategorizationByState_permissionApps_nearbyDevices"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AllowedForCompatibilityCategoryTest#testInitialCategorization_permissionApps_nearbyDevices"/>
@@ -8479,8 +8479,8 @@
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.SafetyLabelChangesJobServiceTest#runNotificationJob_packageSourceUnspecified_aslInApk_doesNotShowNotification"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.SafetyLabelChangesJobServiceTest#runNotificationJob_packageSourceUnspecified_updatesSafetyLabelHistoryForApps"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.SensorBlockedBannerTest#testCardClickOpenPrivacyControls"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.TargetAccessTest#agentAppAddedAndRemoved_uiStateUpdated"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.TargetAccessTest#clickAgentApp_startsManageAccess"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.TargetAccessTest#interactorAppAddedAndRemoved_uiStateUpdated"/>
+    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.TargetAccessTest#clickInteractorApp_startsManageAccess"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.TargetAccessTest#startActivityWithIntent_showSummary"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.TargetAccessTest#startActivityWithIntent_showTargetAppLabel"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.TargetAccessTest#startActivityWithIntent_showTitle"/>
