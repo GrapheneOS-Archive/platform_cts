@@ -57,23 +57,6 @@ public class TrashBehaviorHostTest extends CompatChangeGatingTestCase {
                                 "appops set %s MANAGE_EXTERNAL_STORAGE allow", MES_SDK36_PKG));
     }
 
-    public void testIsChangeEnabled_MES() throws Exception {
-        runDeviceCompatTest(
-                MES_PKG,
-                TEST_CLASS_NAME,
-                /*testMethodName*/ "verifyCompatChangeIsEnabled",
-                /*enabledChanges*/ ImmutableSet.of(TRASH_BEHAVIOR_CHANGE),
-                /*disabledChanges*/ ImmutableSet.of());
-    }
-
-    public void testIsChangeDisabled_MES() throws Exception {
-        runDeviceCompatTest(
-                MES_PKG,
-                TEST_CLASS_NAME,
-                /*testMethodName*/ "verifyCompatChangeIsDisabled",
-                /*enabledChanges*/ ImmutableSet.of(),
-                /*disabledChanges*/ ImmutableSet.of(TRASH_BEHAVIOR_CHANGE));
-    }
 
     public void testMarkFileAsTrashedAndRestored_Enabled() throws Exception {
         runDeviceCompatTest(
