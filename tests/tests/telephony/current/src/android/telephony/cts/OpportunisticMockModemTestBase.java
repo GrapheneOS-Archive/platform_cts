@@ -18,6 +18,7 @@ package android.telephony.cts;
 import static android.telephony.SubscriptionManager.DEFAULT_SUBSCRIPTION_ID;
 import static android.telephony.TelephonyManager.SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION;
 import static android.telephony.TelephonyManager.SET_OPPORTUNISTIC_SUB_SUCCESS;
+import static android.telephony.TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SUCCESS;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_FET;
 
@@ -95,7 +96,7 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
     }
 
     @Before
-    public void beforeTest() throws Exception {
+    public void beforeTest() throws Throwable {
         super.beforeTest();
         assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip tests because SIM is not hot-swap capable", isSimHotSwapCapable());
@@ -104,14 +105,22 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
         mHandlerThread.start();
         mHandler = new Handler(mHandlerThread.getLooper());
         enableOnsWithShellPermissions(true);
-        // Reset the opportunistic sub to be the default.
+        // Both system and carrier app configurations must be cleared.
+        updateAvailableNetworksWithShellPermissions(List.of(), UPDATE_AVAILABLE_NETWORKS_SUCCESS);
+        withCarrierPrivileges(
+                () -> updateAvailableNetworks(List.of(), UPDATE_AVAILABLE_NETWORKS_SUCCESS));
+        // Reset the opportunistic sub to be the default. This must come after resetting the
+        // available networks as the carrier app due to the sequence of config updates.
         setPreferredOpptDataSubWithShellPermissions(
                 DEFAULT_SUBSCRIPTION_ID, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+        waitForActiveDataSub(sPrimarySubId);
     }
 
     @After
-    public void afterTest() throws Exception {
+    public void afterTest() throws Throwable {
         if (mHandlerThread != null) {
+            withCarrierPrivileges(
+                    () -> updateAvailableNetworks(List.of(), UPDATE_AVAILABLE_NETWORKS_SUCCESS));
             setPreferredOpptDataSubWithShellPermissions(
                     DEFAULT_SUBSCRIPTION_ID, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
             mHandlerThread.quitSafely();
@@ -159,26 +168,25 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
             throws Exception {
         final int[] setOpptResult = new int[] {SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION};
         CountDownLatch latch = new CountDownLatch(1);
-            sTelephonyManager.setPreferredOpportunisticDataSubscription(
-                    subId,
-                    needsValidation,
-                    mHandler::post,
-                    new Consumer<Integer>() {
-                        @Override
-                        public void accept(Integer result) {
-                            Log.d(
-                                    TAG,
-                                    "setPreferredOpportunisticDataSubscription for sub "
-                                            + subId
-                                            + " and returns "
-                                            + result);
-                            setOpptResult[0] = result;
-                            latch.countDown();
-                        }
-                    });
-            assertThat(latch.await(TIMEOUT_SET_PREFERRED_OPPT_SUB_SECONDS, TimeUnit.SECONDS))
-                    .isTrue();
-            assertThat(setOpptResult[0]).isEqualTo(expectedResult);
+        sTelephonyManager.setPreferredOpportunisticDataSubscription(
+                subId,
+                needsValidation,
+                mHandler::post,
+                new Consumer<Integer>() {
+                    @Override
+                    public void accept(Integer result) {
+                        Log.d(
+                                TAG,
+                                "setPreferredOpportunisticDataSubscription for sub "
+                                        + subId
+                                        + " and returns "
+                                        + result);
+                        setOpptResult[0] = result;
+                        latch.countDown();
+                    }
+                });
+        assertThat(latch.await(TIMEOUT_SET_PREFERRED_OPPT_SUB_SECONDS, TimeUnit.SECONDS)).isTrue();
+        assertThat(setOpptResult[0]).isEqualTo(expectedResult);
     }
 
     protected void setPreferredOpptDataSubWithShellPermissions(

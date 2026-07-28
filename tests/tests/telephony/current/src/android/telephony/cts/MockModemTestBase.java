@@ -145,13 +145,13 @@ public class MockModemTestBase {
     }
 
     @Before
-    public void beforeTest() throws Exception {
+    public void beforeTest() throws Throwable {
         if (VDBG) Log.d(TAG, "beforeTest");
         assumeTrue("Device does not have TELEPHONY feature", hasTelephonyFeature());
     }
 
     @After
-    public void afterTest() throws Exception {
+    public void afterTest() throws Throwable {
         if (VDBG) Log.d(TAG, "afterTest");
     }
 
