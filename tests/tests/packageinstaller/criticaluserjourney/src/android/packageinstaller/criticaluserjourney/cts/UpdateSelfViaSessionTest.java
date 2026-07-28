@@ -38,9 +38,12 @@ public class UpdateSelfViaSessionTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         waitForPackageReplaced(INSTALLER_PACKAGE_NAME, () -> {
             try {
@@ -59,9 +62,12 @@ public class UpdateSelfViaSessionTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertInstallerUpdateSelfDialog();
 
@@ -77,9 +83,12 @@ public class UpdateSelfViaSessionTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertInstallerUpdateSelfDialog();
 
@@ -95,9 +104,12 @@ public class UpdateSelfViaSessionTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertInstallerUpdateSelfDialog();
 

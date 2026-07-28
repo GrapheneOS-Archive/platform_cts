@@ -78,9 +78,12 @@ public class DeveloperVerificationTestBase extends InstallationTestBase {
             boolean assertBypassAllowed, boolean isAppUpdating) throws Exception {
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         if (isAppUpdating) {
             assertTestAppUpdateDialog();
@@ -133,9 +136,12 @@ public class DeveloperVerificationTestBase extends InstallationTestBase {
             throws Exception {
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         if (isAppUpdating) {
             assertTestAppUpdateDialog();
