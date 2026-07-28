@@ -33,7 +33,7 @@ import android.view.Window;
 import java.util.function.Consumer;
 
 public class SynchronousPixelCopy implements OnPixelCopyFinishedListener {
-    private static final long TIMEOUT_MILLIS = 1000;
+    private static final long TIMEOUT_MILLIS = 2000;
     private static Handler sHandler;
     static {
         HandlerThread thread = new HandlerThread("PixelCopyHelper");

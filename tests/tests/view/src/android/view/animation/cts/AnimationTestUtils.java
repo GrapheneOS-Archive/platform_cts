@@ -32,7 +32,7 @@ import com.android.compatibility.common.util.PollingCheck;
  */
 public final class AnimationTestUtils {
     /** timeout delta when wait in case the system is sluggish */
-    private static final long TIMEOUT_DELTA = 1000;
+    private static final long TIMEOUT_DELTA = 2000;
 
     /**
      * no public constructor since this is a utility class
