@@ -1979,6 +1979,33 @@ public class NotificationAssistantServiceTest {
     @EnsureHasPermission(INTERACT_ACROSS_USERS)
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
     @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
+    public void testReceiveEnqueuedProfileNotification_flagOn() throws Exception {
+        setUpListeners();
+        UserReference profile = workProfile(sDeviceState);
+        assertThat(profile).isNotNull();
+        int profileId = profile.userHandle().getIdentifier();
+        try {
+            // Set up profile's notification manager & context to be able to send a notification for
+            // the profile user
+            setUpForProfile(profileId);
+
+            // Send one notification for profile & one notification for the parent user. We expect
+            // the assistant to see both.
+            CountDownLatch enqueuedLatch = mAssistant.setEnqueuedLatch(2);
+            sendNotificationAsProfile(1);
+            sendNotification(2, null, ICON_ID);
+            enqueuedLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
+
+            assertThat(mAssistant.mEnqueued).hasSize(2);
+        } finally {
+            tearDownForProfile(profileId);
+        }
+    }
+
+    @Test
+    @EnsureHasPermission(INTERACT_ACROSS_USERS)
+    @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
+    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
     public void testReceiveProfileNotification_flagOn() throws Exception {
         setUpListeners();
         UserReference profile = workProfile(sDeviceState);
