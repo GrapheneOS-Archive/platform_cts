@@ -287,6 +287,10 @@ public final class ImeSwitchingTest extends EndToEndImeTestBase {
                                                 .showSoftInput(editText, 0));
                         expectEvent(stream1, editorMatcher("onStartInput", marker), TIMEOUT);
                         expectEvent(stream1, editorMatcher("onStartInputView", marker), TIMEOUT);
+                        // TODO(537646403): this expectImeVisible acts as a bandaid for test
+                        //  flakiness observed in b/517437369 but a deeper race issue was
+                        //  identified. Consider reverting this line after addressing the race.
+                        expectImeVisible(TIMEOUT);
 
                         // Removing policy should reset back to original IME: MockIme2.
                         SystemUtil.runWithShellPermissionIdentity(

@@ -223,7 +223,7 @@ public class SimultaneousCallingRestrictionsTest extends MockModemTestBase {
     }
 
     @Before
-    public void beforeTest() throws Exception {
+    public void beforeTest() throws Throwable {
         if (!ImsUtils.shouldTestImsService() || !sIsMultiSimDevice || !sHasCallingFeature) {
             return;
         }
@@ -257,7 +257,7 @@ public class SimultaneousCallingRestrictionsTest extends MockModemTestBase {
     }
 
     @After
-    public void afterTest() throws Exception {
+    public void afterTest() throws Throwable {
         super.afterTest();
         if (!ImsUtils.shouldTestImsService() || !sIsMultiSimDevice || !sHasCallingFeature) {
             return;

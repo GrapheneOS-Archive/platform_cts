@@ -87,7 +87,7 @@ _PROPERTIES_TO_MATCH = (
 _TABLET_SCENES = (
     'scene0', 'scene1_1', 'scene1_2', 'scene1_3', 'scene2_a', 'scene2_b',
     'scene2_c', 'scene2_d', 'scene2_e', 'scene2_f', 'scene2_g', 'scene3',
-    'scene4', 'scene6', 'scene8', 'scene9', 'scene_wide_gamut',
+    'scene4', 'scene6', 'scene8', 'scene9',
     os.path.join('scene_extensions', 'scene_hdr'),
     os.path.join('scene_extensions', 'scene_low_light'),
     os.path.join('scene_tele', 'scene6_tele'),
@@ -106,7 +106,7 @@ _SENSOR_FUSION_RIG_SCENES = (
 )
 
 # Scenes that have to be run manually regardless of configuration
-_MANUAL_SCENES = ('scene5',)
+_MANUAL_SCENES = its_device_utils.MANUAL_SCENES
 
 # Scenes that uses wide gamut images
 _SCENES_WIDE_GAMUT = ('scene_wide_gamut',)
@@ -277,40 +277,43 @@ def report_result(device_id, camera_id, tablet_name, results):
   """
 
   results_sensor_fusion = {}
+  results_manual = {}
   results_other = {}
 
   for scene, result in results.items():
     # This must match the scene list in SensorFusionTestActivity.java
     if scene.startswith("feature_combination") or scene.startswith("sensor_fusion"):
       results_sensor_fusion[scene] = result
+    elif any(scene.startswith(s) for s in _MANUAL_SCENES):
+      results_manual[scene] = result
     else:
       results_other[scene] = result
 
-  has_executed_sensor_fusion = any(
-      r[RESULT_KEY] != RESULT_NOT_EXECUTED for r in results_sensor_fusion.values()
-  )
-  has_executed_other = any(
-      r[RESULT_KEY] != RESULT_NOT_EXECUTED for r in results_other.values()
-  )
+  activity_results = [
+      (results_other, its_device_utils.ITS_TEST_ACTIVITY),
+      (results_manual, its_device_utils.ITS_MANUAL_ACTIVITY),
+      (results_sensor_fusion, its_device_utils.ITS_SENSOR_FUSION_ACTIVITY),
+  ]
 
   # Process the activity that had no executed tests first, to ensure the
   # activity with executed tests remains visible at the end.
-  if has_executed_sensor_fusion and not has_executed_other:
-    if results_other:
-      report_result_subset(device_id, camera_id, tablet_name,
-                           results_other, its_device_utils.ITS_TEST_ACTIVITY)
-    if results_sensor_fusion:
-      report_result_subset(device_id, camera_id,
-                           tablet_name, results_sensor_fusion,
-                           its_device_utils.ITS_SENSOR_FUSION_ACTIVITY)
-  else:
-    if results_sensor_fusion:
-      report_result_subset(device_id, camera_id,
-                           tablet_name, results_sensor_fusion,
-                           its_device_utils.ITS_SENSOR_FUSION_ACTIVITY)
-    if results_other:
-      report_result_subset(device_id, camera_id, tablet_name,
-                           results_other, its_device_utils.ITS_TEST_ACTIVITY)
+  unexecuted_activities = []
+  executed_activities = []
+
+  for res, activity in activity_results:
+    if not res:
+      continue
+    has_executed = any(r[RESULT_KEY] != RESULT_NOT_EXECUTED for r in res.values())
+    if has_executed:
+      executed_activities.append((res, activity))
+    else:
+      unexecuted_activities.append((res, activity))
+
+  for res, activity in unexecuted_activities:
+    report_result_subset(device_id, camera_id, tablet_name, res, activity)
+
+  for res, activity in executed_activities:
+    report_result_subset(device_id, camera_id, tablet_name, res, activity)
 
 def report_result_subset(device_id, camera_id, tablet_name, results, activity_name):
   """Sends a pass/fail result to the device, via an intent.

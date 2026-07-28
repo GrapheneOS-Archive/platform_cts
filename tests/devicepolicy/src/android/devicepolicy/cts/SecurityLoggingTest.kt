@@ -173,6 +173,13 @@ class SecurityLoggingTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrieveSecurityLogs"])
     fun retrieveSecurityLogs_notPermitted_throwsException() {
+        if (android.app.admin.flags.Flags.policyStreamliningSecurityLoggingEnabled()) {
+            Assume.assumeFalse(
+                "Affiliated Profile Owner is permitted to retrieve security logs " +
+                    "under streamlining flag",
+                isAffiliatedProfileOwner(deviceState.dpc())
+            )
+        }
         ensureNoAdditionalFullUsers()
         assertThrows(SecurityException::class.java) {
             deviceState.dpc().devicePolicyManager().retrieveSecurityLogs(
@@ -809,6 +816,17 @@ class SecurityLoggingTest {
     private fun isProfileOwner(dpc: RemotePolicyManager): Boolean {
         return TestApis.devicePolicy()
             .getProfileOwner(dpc.user())?.componentName() == dpc.componentName()
+    }
+
+    private fun isAffiliatedProfileOwner(dpc: RemotePolicyManager): Boolean {
+        if (!isProfileOwner(dpc)) {
+            return false
+        }
+        try {
+            return dpc.devicePolicyManager().isAffiliatedUser()
+        } catch (e: SecurityException) {
+            return false
+        }
     }
 
     private fun SecurityEvent.stringAt(idx: Int): String {

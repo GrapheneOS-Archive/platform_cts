@@ -21,8 +21,13 @@ import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.ExecuteAppFunctionRequest
 import android.app.appfunctions.ExecuteAppFunctionResponse.PROPERTY_RETURN_VALUE
 import android.app.appfunctions.flags.Flags
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.MultiServicesHelperApp
+import com.android.bedstead.harrier.DeviceState
+import org.junit.ClassRule
 import android.app.appfunctions.testutils.AppFunctionUtils.clearInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.executeAppFunction
 import android.app.appfunctions.testutils.AppFunctionUtils.installPackage
@@ -52,8 +57,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-class ExecuteAppFunctionTest {
+class ExecuteMultiServiceAppFunctionTest {
     @get:Rule val setTemporaryCallerRule = SetTemporaryCallerRule()
+    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -64,7 +70,7 @@ class ExecuteAppFunctionTest {
     fun setup() = doBlocking {
         val manager = context.getSystemService(AppFunctionManager::class.java)
         assumeNotNull(manager)
-        this@ExecuteAppFunctionTest.manager = manager
+        this@ExecuteMultiServiceAppFunctionTest.manager = manager
         if (Flags.enableAppFunctionPermissionV2()) {
             setInteractionAllowlist(
                 CtsApp.TEST_ALLOWLIST_PACKAGE,
@@ -195,6 +201,7 @@ class ExecuteAppFunctionTest {
     }
 
     companion object {
+        @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
         private fun doBlocking(block: suspend CoroutineScope.() -> Unit) =
             runBlocking(block = block)
     }

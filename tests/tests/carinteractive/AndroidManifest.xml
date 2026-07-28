@@ -18,6 +18,8 @@
      package="android.car.interactive.cts">
      <uses-feature android:name="android.hardware.type.automotive" />
 
+    <uses-permission android:name="android.car.permission.CAR_POWERTRAIN" />
+
     <application>
         <uses-library android:name="android.test.runner"/>
 

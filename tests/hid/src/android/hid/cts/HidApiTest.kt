@@ -72,7 +72,7 @@ class HidApiTest {
     @Before
     fun setUp() {
         val packageManager = mContext.packageManager
-        // TODO: b/516106219 - Do not run on watch till wear sysui changes land.
+        // TODO(b/539418093): Do not run on watch till wear sysui changes land.
         assumeFalse(packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH))
         mHidManager = mContext.getSystemService(HidManager::class.java)
         mFakeButtonpad = FakeButtonpad(mInstrumentation, null)

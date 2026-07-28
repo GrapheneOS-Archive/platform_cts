@@ -29,6 +29,8 @@ class BaseTestClass(base_test.BaseTestClass):
             android_device, min_number=2)
 
         def _setup_device(device):
+            device.previous_hsum_boot_strategy = device.adb.getprop(
+                'persist.user.hsum_boot_strategy').strip()
             device.adb.shell('setprop persist.user.hsum_boot_strategy 0')
             device.load_snippet('cdm', CDM_SNIPPET_PACKAGE)
 
@@ -40,6 +42,16 @@ class BaseTestClass(base_test.BaseTestClass):
             device.cdm.disassociateAll()
 
         self._execute_on_devices(_setup_device)
+
+    def teardown_class(self):
+        def _teardown_device(device):
+            if hasattr(device, 'previous_hsum_boot_strategy'):
+                val = device.previous_hsum_boot_strategy
+                if not val:
+                    val = '-1'
+                device.adb.shell(f'setprop persist.user.hsum_boot_strategy {val}')
+
+        self._execute_on_devices(_teardown_device, raise_on_exception=False)
 
 
     def setup_test(self):

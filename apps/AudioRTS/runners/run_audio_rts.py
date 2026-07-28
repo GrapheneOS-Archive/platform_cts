@@ -47,6 +47,7 @@ class TestbedSequenceResult(NamedTuple):
   tb_name: str
   exit_code: int
   executed_tests: list[str]
+  duration_seconds: float
 
 
 class EventLogState(NamedTuple):
@@ -58,7 +59,9 @@ class EventLogState(NamedTuple):
   exit_code: int | None
 
 
-logger.add_console_handler(level=logging.INFO, stream=sys.stdout)
+console_handler: logger.RtsConsoleHandler = logger.add_console_handler(
+    level=logging.INFO, stream=sys.stdout
+)
 
 
 @functools.cache
@@ -302,13 +305,7 @@ def consolidate_reports(
       continue
 
     for test in tests:
-      test_shortname = _get_test_shortname(test)
-      summary_path = os.path.join(
-          log_dir,
-          tb_name,
-          test_shortname,
-          "test_summary.yaml",
-      )
+      summary_path = get_test_summary_path(log_dir, tb_name, test)
       if not os.path.exists(summary_path):
         logging.warning(
             "No summary report found for testbed %s (test %s)",
@@ -345,6 +342,36 @@ def consolidate_reports(
     logging.info("Consolidated test summary saved in: %s", consolidated_path)
   except Exception as e:
     logging.error("Failed to write consolidated summary: %s", e)
+
+
+def get_testbed_log_dir(log_dir: str, tb_name: str) -> str:
+  """Returns the standardized output directory path for a testbed."""
+  return os.path.join(log_dir, tb_name)
+
+
+def get_test_log_dir(
+    log_dir: str, tb_name: str, test_fqcn_or_shortname: str
+) -> str:
+  """Returns the standardized output directory path for an individual test run within a testbed."""
+  short_name = _get_test_shortname(test_fqcn_or_shortname)
+  return os.path.join(get_testbed_log_dir(log_dir, tb_name), short_name)
+
+
+def get_test_summary_path(
+    log_dir: str, tb_name: str, test_fqcn_or_shortname: str
+) -> str:
+  """Returns the standardized file path for an individual test run's Mobly test_summary.yaml."""
+  return os.path.join(
+      get_test_log_dir(log_dir, tb_name, test_fqcn_or_shortname),
+      "test_summary.yaml",
+  )
+
+
+def get_event_log_path(log_dir: str, tb_name: str) -> str:
+  """Returns the standardized file path for a testbed's execution event log."""
+  return os.path.join(
+      get_testbed_log_dir(log_dir, tb_name), "execution_event.jsonl"
+  )
 
 
 def parse_json_event_progress(event_log_path: str) -> EventLogState:
@@ -618,7 +645,7 @@ def _run_single_config(
     remaining_args: list[str],
 ) -> int:
   """Executes a single test run using the specified config and logs stdout/stderr."""
-  test_log_dir = os.path.join(log_dir, tb_name, run_name)
+  test_log_dir = get_test_log_dir(log_dir, tb_name, run_name)
   os.makedirs(test_log_dir, exist_ok=True)
   stdout_log_path = os.path.join(test_log_dir, "stdout.log")
   cmd = build_mobly_command(config_path, remaining_args)
@@ -658,7 +685,7 @@ def _discover_tests_for_testbed(
       tb_name,
   )
   try:
-    tb_log_dir = os.path.join(log_dir, tb_name)
+    tb_log_dir = get_testbed_log_dir(log_dir, tb_name)
     discovery_dir = os.path.join(tb_log_dir, "discovery")
     os.makedirs(discovery_dir, exist_ok=True)
     discovery_output_path = os.path.join(tb_log_dir, "discovered_tests.json")
@@ -756,7 +783,9 @@ def run_testbed_sequence(
     log_dir: str,
 ) -> TestbedSequenceResult:
   """Executes a list of tests sequentially in separate subprocesses for a single testbed."""
-  event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+  tb_start_time = time.monotonic()
+  event_log_path = get_event_log_path(log_dir, tb_name)
+  os.makedirs(os.path.dirname(event_log_path), exist_ok=True)
   event_logger = EventLogger(event_log_path)
 
   final_test_targets = _resolve_testbed_test_targets(
@@ -776,7 +805,9 @@ def run_testbed_sequence(
     event_logger.emit(
         SequenceCompletedEvent(exit_code=exit_code, executed_tests=[])
     )
-    return TestbedSequenceResult(tb_name, exit_code, [])
+    return TestbedSequenceResult(
+        tb_name, exit_code, [], time.monotonic() - tb_start_time
+    )
 
   event_logger.emit(ResolvedTargetsEvent(targets=final_test_targets))
 
@@ -814,7 +845,10 @@ def run_testbed_sequence(
           exit_code=overall_code, executed_tests=final_test_targets
       )
   )
-  return TestbedSequenceResult(tb_name, overall_code, final_test_targets)
+  tb_duration = time.monotonic() - tb_start_time
+  return TestbedSequenceResult(
+      tb_name, overall_code, final_test_targets, tb_duration
+  )
 
 
 def resolve_tests_for_testbeds(
@@ -902,7 +936,7 @@ def execute_parallel_pool(
     resolved_mapping: dict[str, list[str]],
     remaining_args: list[str],
     log_dir: str,
-) -> dict[str, int]:
+) -> tuple[dict[str, int], dict[str, float]]:
   """Runs multiple testbed subprocesses concurrently with a live dashboard.
 
   Args:
@@ -913,10 +947,11 @@ def execute_parallel_pool(
     log_dir: Log directory where testbed stdout files are written.
 
   Returns:
-    A dictionary mapping testbed names to their process exit codes.
+    A tuple of (exit_codes_dict, tb_durations_dict).
   """
   futures_mapping = {}
   exit_codes = {}
+  tb_durations = {}
 
   executor = concurrent.futures.ThreadPoolExecutor(
       max_workers=len(temp_configs)
@@ -947,6 +982,7 @@ def execute_parallel_pool(
     with LiveDashboard(
         header_lines=["Running tests. Live dashboard:", "=" * 40],
         footer_lines=["=" * 40],
+        buffered_stream_handler=console_handler,
     ) as dashboard:
       last_update_time = 0.0
       update_interval = 1.0 if dashboard.is_tty else 30.0
@@ -966,16 +1002,18 @@ def execute_parallel_pool(
             res = f.result()
             exit_codes[tb_name] = res.exit_code
             resolved_mapping[tb_name] = res.executed_tests
+            tb_durations[tb_name] = res.duration_seconds
           except Exception as e:
             logging.error("Testbed %s: Exception raised: %s", tb_name, e)
             exit_codes[tb_name] = -1
+            tb_durations[tb_name] = 0.0
 
-        now = time.time()
+        now = time.monotonic()
         if done_futures or (now - last_update_time) >= update_interval:
           last_update_time = now
           status_lines = []
           for _, tb_name in futures_mapping.items():
-            event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
+            event_log_path = get_event_log_path(log_dir, tb_name)
             log_state = parse_json_event_progress(event_log_path)
             status_lines.extend(
                 format_testbed_progress_lite(
@@ -987,7 +1025,7 @@ def execute_parallel_pool(
 
         time.sleep(1.0)
 
-    return exit_codes
+    return exit_codes, tb_durations
   except KeyboardInterrupt:
     logging.info(
         "Parallel execution cancelled by operator (Ctrl+C). Terminating..."
@@ -1032,61 +1070,181 @@ def _get_subprocess_env() -> dict[str, str]:
   return env
 
 
-def _print_execution_summary(
+def _get_test_duration_sec(summary_path: str, test_fqcn: str) -> float:
+  """Extracts test duration in seconds from Mobly's test_summary.yaml."""
+  if not os.path.exists(summary_path):
+    logging.debug("Summary path does not exist: %s", summary_path)
+    return 0.0
+  total_duration = 0.0
+  try:
+    with open(summary_path, "r") as f:
+      short_name = _get_test_shortname(test_fqcn)
+      for d in yaml.safe_load_all(f):
+        if (
+            isinstance(d, dict)
+            and d.get("Type") == "Record"
+            and (
+                test_fqcn in str(d.get("Test Name") or "")
+                or short_name in str(d.get("Test Name") or "")
+                or short_name in str(d.get("Test Class") or "")
+            )
+            and d.get("Begin Time") is not None
+            and d.get("End Time") is not None
+        ):
+          total_duration += (d["End Time"] - d["Begin Time"]) / 1000.0
+  except Exception as e:
+    logging.warning("Failed to extract duration from %s: %s", summary_path, e)
+  return total_duration
+
+
+def _write_and_log_testbed_summary(
+    log_dir: str,
+    tb_name: str,
+    tb_duration: float,
+    tests: list[str],
+) -> None:
+  """Builds, writes, and logs the execution summary for a single testbed."""
+  tb_log_dir = get_testbed_log_dir(log_dir, tb_name)
+  event_log_path = get_event_log_path(log_dir, tb_name)
+  tb_summary_lines: list[str] = []
+
+  def log(msg: str, level: int = logging.INFO) -> None:
+    tb_summary_lines.append(msg)
+    logging.log(level, msg)
+
+  header_line = f"{'=' * 16} Testbed Execution Summary ({tb_name}) {'=' * 16}"
+  log(header_line)
+  log(f"Testbed: {tb_name}")
+  log(f"Output Directory: {tb_log_dir}")
+  if os.path.exists(event_log_path):
+    log(f"Event Log: {event_log_path}")
+  else:
+    log(f"No event log found: {event_log_path}", level=logging.ERROR)
+  log_state = parse_json_event_progress(event_log_path)
+
+  if not tests:
+    if log_state.exit_code is None or log_state.exit_code != 0:
+      log(
+          f"Testbed execution failed (exit code: {log_state.exit_code})",
+          level=logging.ERROR,
+      )
+    else:
+      log("No tests are discovered or resolved")
+  else:
+    recorded_map = {
+        name: (status, detail)
+        for name, status, detail in log_state.test_statuses
+    }
+
+    summaries = []
+    for test_fqcn in tests:
+      short_name = _get_test_shortname(test_fqcn)
+      raw_status, detail = recorded_map.get(
+          short_name, (RtsTestStatus.PENDING.value, "")
+      )
+      if hasattr(raw_status, "value"):
+        raw_status = raw_status.value
+      summary_path = get_test_summary_path(log_dir, tb_name, test_fqcn)
+      duration_s = _get_test_duration_sec(summary_path, test_fqcn)
+      summaries.append({
+          "name": f"[{short_name}]",
+          "status": f"({raw_status})",
+          "runtime": f" [Runtime: {duration_s:.1f}s]",
+          "detail": detail,
+          "raw_status": raw_status,
+      })
+
+    max_name_len = max_status_len = max_runtime_len = 0
+    passed_count = failed_count = skipped_count = pending_count = 0
+    for s in summaries:
+      max_name_len = max(max_name_len, len(s["name"]))
+      max_status_len = max(max_status_len, len(s["status"]))
+      max_runtime_len = max(max_runtime_len, len(s["runtime"]))
+      status = s["raw_status"]
+      if status in (
+          RtsTestStatus.PASS.value,
+          RtsTestStatus.PASS_WARN.value,
+          RtsTestStatus.FAIL_WARN.value,
+      ):
+        passed_count += 1
+      elif status == RtsTestStatus.FAIL.value:
+        failed_count += 1
+      elif status == RtsTestStatus.SKIP.value:
+        skipped_count += 1
+      elif status == RtsTestStatus.PENDING.value:
+        pending_count += 1
+
+    log(f"Total Testbed Runtime: {tb_duration:.1f}s")
+    total_tests = len(summaries)
+    pass_ratio = (
+        (passed_count / total_tests * 100.0) if total_tests > 0 else 0.0
+    )
+
+    summary_level = (
+        logging.ERROR
+        if (failed_count > 0 or pending_count > 0)
+        else logging.INFO
+    )
+    pending_str = f", Pending: {pending_count}" if pending_count > 0 else ""
+    log(
+        f"Total: {total_tests}, Passed: {passed_count}, Failed: {failed_count},"
+        f" Skipped: {skipped_count}{pending_str}, Compatibility Score"
+        f" (Passed/Total): {pass_ratio:.1f}%",
+        level=summary_level,
+    )
+    log("Assigned Tests:")
+    for s in summaries:
+      padded_name = s["name"].ljust(max_name_len)
+      padded_status = s["status"].ljust(max_status_len)
+      padded_runtime = s["runtime"].ljust(max_runtime_len)
+      line_parts = [f"  - {padded_name} {padded_status}{padded_runtime}"]
+      if s["detail"]:
+        line_parts.append(f"Detail: {s['detail']}")
+
+      line_msg = " ".join(line_parts)
+      raw_status = s["raw_status"]
+      if raw_status in (RtsTestStatus.FAIL.value, RtsTestStatus.PENDING.value):
+        log(line_msg, level=logging.ERROR)
+      elif raw_status in (
+          RtsTestStatus.FAIL_WARN.value,
+          RtsTestStatus.PASS_WARN.value,
+      ):
+        log(line_msg, level=logging.WARNING)
+      else:
+        log(line_msg, level=logging.INFO)
+
+  log("=" * len(header_line))
+
+  # Write summary to file
+  summary_txt_path = os.path.join(tb_log_dir, "testbed_execution_summary.txt")
+  try:
+    os.makedirs(tb_log_dir, exist_ok=True)
+    with open(summary_txt_path, "w") as f_sum:
+      f_sum.write("\n".join(tb_summary_lines) + "\n")
+  except OSError as e:
+    logging.warning(
+        "Failed to write testbed summary to %s: %s", summary_txt_path, e
+    )
+
+
+def _write_and_log_execution_summary(
     log_dir: str,
     temp_configs: list[tuple[str, str]],
     resolved_mapping: dict[str, list[str]],
     start_run_time: float,
+    tb_durations: dict[str, float],
 ) -> None:
-  """Prints detailed location logs and execution summary for each testbed."""
-  logging.info("================ Execution Summary ================")
-  logging.info("Artifacts and Log Locations for each Testbed:")
+  """Builds, writes, and logs the execution summary for all testbeds."""
+  header_line = "=============== Execution Summary ==============="
+  logging.info(header_line)
   for tb_name, _ in temp_configs:
-    tb_log_dir = os.path.join(log_dir, tb_name)
-    logging.info("Testbed: %s output dir for each test: %s", tb_name, tb_log_dir)
-    event_log_path = os.path.join(log_dir, f"{tb_name}_events.jsonl")
-    logging.info("  - Event Log File: %s", event_log_path)
     tests = resolved_mapping.get(tb_name, [])
+    tb_duration = tb_durations.get(tb_name, 0.0)
+    _write_and_log_testbed_summary(log_dir, tb_name, tb_duration, tests)
 
-    if not tests:
-      logging.info("No tests are discovered or resolved")
-      continue
-
-    recorded_map = {}
-    if os.path.exists(event_log_path):
-      log_state = parse_json_event_progress(event_log_path)
-      recorded_map = {
-          name: (status, detail)
-          for name, status, detail in log_state.test_statuses
-      }
-
-    summary = []
-    for test_fqcn in tests:
-      short_name = _get_test_shortname(test_fqcn)
-      status, detail = recorded_map.get(
-          short_name, (RtsTestStatus.PENDING.value, "")
-      )
-      summary.append({
-          "name": f"[{short_name}]",
-          "status": f"({status})",
-          "detail": detail,
-      })
-
-    max_name_len = max((len(s["name"]) for s in summary), default=0)
-    max_status_len = max((len(s["status"]) for s in summary), default=0)
-
-    for s in summary:
-      line = (
-          f"  - {s['name'].ljust(max_name_len)}"
-          f" {s['status'].ljust(max_status_len)}"
-      )
-      if s["detail"]:
-        line += f" Detail: {s['detail']}"
-      logging.info(line)
-
-  total_elapsed = int(time.time() - start_run_time)
-  logging.info("Total execution time: %ds", total_elapsed)
-  logging.info("==================================================")
+  total_elapsed = int(time.monotonic() - start_run_time)
+  logging.info("Total suite execution time: %ds", total_elapsed)
+  logging.info("=" * len(header_line))
 
 
 def main() -> int:
@@ -1136,7 +1294,7 @@ def main() -> int:
 
   log_dir = _create_log_dir(args.log_dir)
 
-  start_run_time = time.time()
+  start_run_time = time.monotonic()
   try:
     resolved_mapping = resolve_tests_for_testbeds(temp_configs, args)
     logging.debug("Resolved tests for testbeds: %s", resolved_mapping)
@@ -1158,7 +1316,7 @@ def main() -> int:
       else:
         logging.info("    - (no tests assigned from config or CLI)")
 
-    exit_codes = execute_parallel_pool(
+    exit_codes, tb_durations = execute_parallel_pool(
         temp_configs,
         resolved_mapping,
         remaining_args,
@@ -1171,8 +1329,12 @@ def main() -> int:
         os.remove(path)
 
   consolidate_reports(log_dir, temp_configs, resolved_mapping)
-  _print_execution_summary(
-      log_dir, temp_configs, resolved_mapping, start_run_time
+  _write_and_log_execution_summary(
+      log_dir,
+      temp_configs,
+      resolved_mapping,
+      start_run_time,
+      tb_durations,
   )
 
   failures = [name for name, code in exit_codes.items() if code != 0]

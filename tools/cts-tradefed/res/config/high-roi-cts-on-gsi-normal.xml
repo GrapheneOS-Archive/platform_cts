@@ -52,32 +52,7 @@
     <option name="compatibility:include-filter" value="CtsAdoptableHostTestCases android.appsecurity.cts.AdoptableHostTest#testPackageInstaller"/>
     <option name="compatibility:include-filter" value="CtsAdoptableHostTestCases android.appsecurity.cts.AdoptableHostTest#testPrimaryStorage"/>
     <!-- CtsAgentTaskTestCases -->
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_copyConstructor_works"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_emptyIconLists_throwsIllegalArgumentException"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_emptyText_throwsIllegalArgumentException"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_leadingIconListWithNull_throwsNPE"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_leadingIcons_validArgs_succeeds"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_noTextOrIcon_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_nullIconLeadingIconsList_throwsNPE"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_nullIconTrailingIconsList_throwsNPE"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_nullText_throwsNPE"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_setText_work"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_settersEmpty_work"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_setters_work"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_text_validArgs_succeeds"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_tooManyLeadingIcons_truncatesList"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_tooManyTrailingIcons_truncatesList"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_trailingIconListWithNull_throwsNPE"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testBuilder_trailingIcons_validArgs_succeeds"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testMaxLeadingIcons_atLeastOne"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testMaxLeadingIcons_correctValue"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testMaxTrailingIcons_atLeastOne"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testMaxTrailingIcons_correctValue"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testParcelable_works"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testSetLeadingIcons_tooManyLeadingIcons_truncatesList"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventExtraContentTest#testSetTrailingIcons_tooManyTrailingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_copyConstructor_works"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_copyConstructor_works_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_emptyIconLists_throwsIllegalArgumentException"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_emptyText_throwsIllegalArgumentException"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_leadingIconListWithNull_throwsNPE"/>
@@ -89,21 +64,17 @@
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_setClickAction_invalidBroadcast_throwsException"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_setText_work"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_settersNullOrEmpty_work"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_settersNull_work_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_setters_work"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_setters_work_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_text_validArgs_succeeds"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_tooManyLeadingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_tooManyTrailingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_trailingIconListWithNull_throwsNPE"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_trailingIcons_validArgs_succeeds"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testBuilder_validArgs_succeeds_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testMaxLeadingIcons_atLeastOne"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testMaxLeadingIcons_correctValue"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testMaxTrailingIcons_atLeastOne"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testMaxTrailingIcons_correctValue"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testParcelable_works"/>
-    <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testParcelable_works_deprecated"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testSetLeadingIcons_tooManyLeadingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskEventTest#testSetTrailingIcons_tooManyTrailingIcons_truncatesList"/>
     <option name="compatibility:include-filter" value="CtsAgentTaskTestCases android.agenticon.cts.AgentTaskOutcomeTest#testBuilder_default_succeeds"/>
@@ -310,7 +281,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_notAllowlisted_throwsException"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_systemPermissionWithoutAllowlist_success"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.AppInteractionSessionExecutionTest#executeAppFunction_withoutPermission_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionTest#executeAppFunction_multipleServices_invokeCorrectService"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionState_dynamicRegistrationAfterRegister"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionState_dynamicRegistrationAfterRegisterThenUnregister"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionState_functionDoesNotExist_returnsEmptyOrNull"/>
@@ -2001,11 +1971,6 @@
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageManagerTest#testGetEnableAppLockIntentForPackage_lskfNotSet_showsLskfSetupUi"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageManagerTest#testGetEnableAppLockIntentForPackage_withPermission_returnsIntent"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageManagerTest#testGetNamesForUids_valid"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.RegisteredAppStoreTest#testGetRegisteredAppStoreInfo_withoutPermission"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.RegisteredAppStoreTest#testIsInstallingRegisteredAppStore_installInfo_withoutPermission"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.RegisteredAppStoreTest#testIsInstallingRegisteredAppStore_sessionId_withoutPermission"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.RegisteredAppStoreTest#testIsQualifiedRegisteredAppStore_withoutPermission"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.RegisteredAppStoreTest#testRegisteredAppStoreInfo_parceling"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.SaferIntentTest#testServiceIntentMismatch"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.allowcomponentaccess.AllowComponentAccessTest#testBindService_sourceBlockCertWrong_targetAllow_bindBlocked"/>
     <!-- CtsPackageSchemeTestsWithVisibility -->
@@ -2093,30 +2058,6 @@
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_InteractionRequestValidationTest#testCreatePeopleInteractionRequest_emptyQueryArgs_throwsException"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_InteractionRequestValidationTest#testCreatePeopleInteractionRequest_invalidTargetPackage_throwsException"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_InteractionRequestValidationTest#testCreatePeopleInteractionRequest_multipleQueries_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testContractEnforcement_deleteIsUnsupported"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testContractEnforcement_insertIsUnsupported"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testContractEnforcement_updateIsUnsupported"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_emptyQueryArgs_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_invalidTargetPackage_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_multipleQueries_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_routesToDirectoryActivity_email"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_routesToDirectoryActivity_groupLookupKey"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_routesToDirectoryActivity_lookupKey"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testCreatePeopleInteractionRequest_routesToDirectoryActivity_phone"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testDiscovery_systemRegistersCtsDirectory"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testNotifyChange_cacheEvictedAndRefreshedWithNotify"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testNotifyChange_groupsCacheEvictedAndRefreshed"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testNotifyChange_invalidQueryArgs_returnsFalse"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testObserver_crossProcessNotifyChange_triggersClientObserver"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_cacheHitReturnsOldDataWithoutInvalidation"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_nullQueryArgs_returnsEmptyCursor"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_routesAndPreservesComprehensiveColumns_email"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_routesAndPreservesComprehensiveColumns_groupLookupKey"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_routesAndPreservesComprehensiveColumns_lookupKey"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_routesAndPreservesComprehensiveColumns_phone"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_unknownUri_throwsIllegalArgumentException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testQuery_withoutManageContacts_throwsSecurityException"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_PeopleProviderTest#testRequestRefresh_prefetchWarmsCache"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_mixedValidAndEmptyQueries_firstValid_returnsValid"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_mixedValidAndEmptyQueries_secondValid_returnsValid"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_QueryTest#testQuery_multipleValidQueries_returnsAll"/>

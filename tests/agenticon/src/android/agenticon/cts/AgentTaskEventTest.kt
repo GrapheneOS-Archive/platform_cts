@@ -68,28 +68,6 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Builder#Builder",
-            "android.agenticon.AgentTaskEvent.Builder#build",
-            "android.agenticon.AgentTaskEvent#getText",
-            "android.agenticon.AgentTaskEvent#getClickAction",
-            "android.agenticon.AgentTaskEvent#getIcon",
-            "android.agenticon.AgentTaskEvent#getTextBackground"
-        ]
-    )
-    fun testBuilder_validArgs_succeeds_deprecated() {
-        val event = AgentTaskEvent.Builder(text)
-            .build()
-
-        assertThat(event).isNotNull()
-        assertThat(event.text).isEqualTo(text)
-        assertThat(event.clickAction).isNull()
-        assertThat(event.icon).isNull()
-        assertThat(event.textBackground).isNull()
-    }
-
-    @Test
-    @ApiTest(
-        apis = [
         "android.agenticon.AgentTaskEvent.Builder#Builder",
         "android.agenticon.AgentTaskEvent.Builder#build",
         "android.agenticon.AgentTaskEvent#getText",
@@ -310,27 +288,6 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Builder#setIcon",
-            "android.agenticon.AgentTaskEvent.Builder#setTextBackground",
-            "android.agenticon.AgentTaskEvent.Builder#setClickAction"
-        ]
-    )
-    fun testBuilder_setters_work_deprecated() {
-        val event = AgentTaskEvent.Builder(text)
-            .setClickAction(activityPendingIntent)
-            .setIcon(icon)
-            .setTextBackground(background)
-            .build()
-
-        assertThat(event.text).isEqualTo(text)
-        assertThat(event.clickAction).isEqualTo(activityPendingIntent)
-        assertThat(event.icon).isEqualTo(icon)
-        assertThat(event.textBackground).isEqualTo(background)
-    }
-
-    @Test
-    @ApiTest(
-        apis = [
         "android.agenticon.AgentTaskEvent.Builder#setBackground",
         "android.agenticon.AgentTaskEvent.Builder#setClickAction",
         "android.agenticon.AgentTaskEvent.Builder#setLeadingIcons",
@@ -374,29 +331,6 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Builder#setIcon",
-            "android.agenticon.AgentTaskEvent.Builder#setTextBackground",
-            "android.agenticon.AgentTaskEvent.Builder#setClickAction"
-        ]
-    )
-    fun testBuilder_settersNull_work_deprecated() {
-        val event = AgentTaskEvent.Builder(text)
-            .setClickAction(activityPendingIntent)
-            .setIcon(icon)
-            .setTextBackground(background)
-            .setIcon(null)
-            .setTextBackground(null)
-            .setClickAction(null)
-            .build()
-
-        assertThat(event.icon).isNull()
-        assertThat(event.textBackground).isNull()
-        assertThat(event.clickAction).isNull()
-    }
-
-    @Test
-    @ApiTest(
-        apis = [
         "android.agenticon.AgentTaskEvent.Builder#setLeadingIcons",
         "android.agenticon.AgentTaskEvent.Builder#setTrailingIcons",
         "android.agenticon.AgentTaskEvent.Builder#setBackground",
@@ -430,27 +364,6 @@ class AgentTaskEventTest {
     @Test
     @ApiTest(
         apis = [
-            "android.agenticon.AgentTaskEvent.Builder#Builder"
-        ]
-    )
-    fun testBuilder_copyConstructor_works_deprecated() {
-        val originalBuilder = AgentTaskEvent.Builder(text)
-            .setClickAction(activityPendingIntent)
-            .setIcon(icon)
-            .setTextBackground(background)
-
-        val copiedBuilder = AgentTaskEvent.Builder(originalBuilder)
-        val event = copiedBuilder.build()
-
-        assertThat(event.text).isEqualTo(text)
-        assertThat(event.clickAction).isEqualTo(activityPendingIntent)
-        assertThat(event.icon).isEqualTo(icon)
-        assertThat(event.textBackground).isEqualTo(background)
-    }
-
-    @Test
-    @ApiTest(
-        apis = [
         "android.agenticon.AgentTaskEvent.Builder#Builder"
     ]
     )
@@ -473,35 +386,6 @@ class AgentTaskEventTest {
         assertThat(event.trailingIcons).containsExactly(trailingIcon)
         assertThat(event.background).isEqualTo(background)
         assertThat(event.contentDescription).isEqualTo(contentDescription)
-    }
-
-    @Test
-    @ApiTest(
-        apis = [
-            "android.agenticon.AgentTaskEvent#writeToParcel",
-            "android.agenticon.AgentTaskEvent#describeContents",
-            "android.agenticon.AgentTaskEvent#CREATOR"
-        ]
-    )
-    fun testParcelable_works_deprecated() {
-        val event = AgentTaskEvent.Builder(text)
-            .setClickAction(activityPendingIntent)
-            .setIcon(icon)
-            .setTextBackground(background)
-            .build()
-
-        val parcel = Parcel.obtain()
-        event.writeToParcel(parcel, 0)
-        parcel.setDataPosition(0)
-
-        val createdEvent = AgentTaskEvent.CREATOR.createFromParcel(parcel)
-        parcel.recycle()
-
-        assertThat(createdEvent).isNotNull()
-        assertThat(createdEvent.text.toString()).isEqualTo(event.text.toString())
-        assertThat(createdEvent.clickAction).isEqualTo(event.clickAction)
-        assertThat(createdEvent.icon!!.resId).isEqualTo(event.icon!!.resId)
-        assertThat(createdEvent.textBackground!!.resId).isEqualTo(event.textBackground!!.resId)
     }
 
     @Test

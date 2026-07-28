@@ -22,6 +22,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Build;
@@ -31,6 +32,7 @@ import android.util.Log;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SdkSuppress;
 
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -38,6 +40,7 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameter;
 import org.junit.runners.Parameterized.Parameters;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -50,6 +53,9 @@ public class MediaStoreIntentsTest {
     private Uri mExternalAudio;
     private Uri mExternalVideo;
     private Uri mExternalImages;
+    private PackageManager mPackageManager;
+    private String[] mNonDesktopSchemes;
+    private String[] mDesktopSchemes;
 
     @Parameter(0)
     public String mVolumeName;
@@ -65,6 +71,10 @@ public class MediaStoreIntentsTest {
         mExternalAudio = MediaStore.Audio.Media.getContentUri(mVolumeName);
         mExternalVideo = MediaStore.Video.Media.getContentUri(mVolumeName);
         mExternalImages = MediaStore.Images.Media.getContentUri(mVolumeName);
+        mPackageManager =
+                InstrumentationRegistry.getInstrumentation().getContext().getPackageManager();
+        mNonDesktopSchemes = new String[] {"file", "http", "https", "content"};
+        mDesktopSchemes = new String[] {"file", "content"};
     }
 
     public void assertCanBeHandled(Intent intent) {
@@ -91,6 +101,8 @@ public class MediaStoreIntentsTest {
 
     @Test
     public void testPickAudioDir() {
+        // Disabled for PC
+        Assume.assumeFalse(mPackageManager.hasSystemFeature(PackageManager.FEATURE_PC));
         Intent intent = new Intent(Intent.ACTION_PICK);
         intent.setData(mExternalAudio);
         assertCanBeHandled(intent);
@@ -112,13 +124,28 @@ public class MediaStoreIntentsTest {
 
     @Test
     public void testViewImageFile() {
-        final String[] schemes = new String[] {
-                "file", "http", "https", "content" };
-        final String[] mimes = new String[] {
-                "image/bmp", "image/jpeg", "image/png", "image/gif", "image/webp",
-                "image/x-adobe-dng", "image/x-canon-cr2", "image/x-nikon-nef", "image/x-nikon-nrw",
-                "image/x-sony-arw", "image/x-panasonic-rw2", "image/x-olympus-orf",
-                "image/x-fuji-raf", "image/x-pentax-pef", "image/x-samsung-srw" };
+        final String[] schemes =
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_PC)
+                        ? mDesktopSchemes
+                        : mNonDesktopSchemes;
+        final String[] mimes =
+                new String[] {
+                    "image/bmp",
+                    "image/jpeg",
+                    "image/png",
+                    "image/gif",
+                    "image/webp",
+                    "image/x-adobe-dng",
+                    "image/x-canon-cr2",
+                    "image/x-nikon-nef",
+                    "image/x-nikon-nrw",
+                    "image/x-sony-arw",
+                    "image/x-panasonic-rw2",
+                    "image/x-olympus-orf",
+                    "image/x-fuji-raf",
+                    "image/x-pentax-pef",
+                    "image/x-samsung-srw"
+                };
 
         for (String scheme : schemes) {
             for (String mime : mimes) {
@@ -133,8 +160,10 @@ public class MediaStoreIntentsTest {
 
     @Test
     public void testViewVideoFile() {
-        final String[] schemes = new String[] {
-                "file", "http", "https", "content" };
+        final String[] schemes =
+                mPackageManager.hasSystemFeature(PackageManager.FEATURE_PC)
+                        ? mDesktopSchemes
+                        : mNonDesktopSchemes;
         final String[] mimes = new String[] {
                 "video/mpeg4", "video/mp4", "video/3gp", "video/3gpp", "video/3gpp2",
                 "video/webm" };
@@ -152,8 +181,14 @@ public class MediaStoreIntentsTest {
 
     @Test
     public void testViewAudioFile() {
-        final String[] schemes = new String[] {
-                "file", "http", "content" };
+        // Note that https is disabled for audio.
+        final String[] schemes =
+                Arrays.stream(
+                                mPackageManager.hasSystemFeature(PackageManager.FEATURE_PC)
+                                        ? mDesktopSchemes
+                                        : mNonDesktopSchemes)
+                        .filter(scheme -> !scheme.equals("https"))
+                        .toArray(String[]::new);
         final String[] mimes = new String[] {
                 "audio/mpeg", "audio/mp4", "audio/ogg", "audio/webm", "application/ogg",
                 "application/x-ogg" };

@@ -47,7 +47,7 @@ public class RtsHostConnection {
     private RtsHostBridgeService mHostBridgeService;
     private boolean mIsBound = false;
     private final Context mContext;
-    private final Listener mListener;
+    private volatile Listener mListener;
 
     private String mTargetHost;
     private int mTargetPort = -1;
@@ -58,8 +58,16 @@ public class RtsHostConnection {
         void onServiceDisconnected();
     }
 
+    public RtsHostConnection(Context context) {
+        this(context, null);
+    }
+
     public RtsHostConnection(Context context, Listener listener) {
         mContext = context.getApplicationContext();
+        mListener = listener;
+    }
+
+    public void setListener(Listener listener) {
         mListener = listener;
     }
 

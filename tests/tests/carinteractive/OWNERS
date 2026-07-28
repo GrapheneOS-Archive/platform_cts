@@ -4,3 +4,6 @@ include platform/packages/services/Car:/OWNERS
 # Compat related CTS files
 per-file src/android/car/compat/*=eschiang@google.com
 per-file src/android/car/compat/*=jainams@google.com
+
+# Property related CTS files
+per-file src/android/car/property/*=file:platform/hardware/interfaces:/automotive/vehicle/OWNERS

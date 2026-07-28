@@ -16,6 +16,8 @@
 
 package com.android.bedstead.enterprise.policies;
 
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER;
+import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_PROFILE_OWNER_PROFILE;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_TO_OWN_USER;
 import static com.android.bedstead.enterprise.annotations.EnterprisePolicy.CANNOT_BE_APPLIED_BY_ROLE_HOLDER;
@@ -24,12 +26,15 @@ import static com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DELEGATI
 
 import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
 
-/**
- * Policy for retrieving network logs.
- */
-@EnterprisePolicy(dpc = {APPLIED_BY_PROFILE_OWNER_PROFILE | APPLIES_TO_OWN_USER | CAN_BE_DELEGATED
-        | CANNOT_BE_APPLIED_BY_ROLE_HOLDER},
+/** Policy for retrieving network logs. */
+@EnterprisePolicy(
+        dpc = {
+            APPLIED_BY_DEVICE_OWNER
+                    | APPLIES_TO_OWN_USER
+                    | APPLIED_BY_PROFILE_OWNER_PROFILE
+                    | APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
+                    | CAN_BE_DELEGATED
+                    | CANNOT_BE_APPLIED_BY_ROLE_HOLDER
+        },
         delegatedScopes = DELEGATION_NETWORK_LOGGING)
-public final class NetworkLogging {
-
-}
+public final class NetworkLogging {}

@@ -86,7 +86,7 @@ public class CameraExtensionCharacteristicsTest {
                 CameraExtensionCharacteristics.EXTENSION_HDR,
                 CameraExtensionCharacteristics.EXTENSION_NIGHT));
         if (Flags.extensionGreenScreen()) {
-            mExtensionList.add(CameraExtensionCharacteristics.EXTENSION_SELFIE_SEGMENTATION);
+            mExtensionList.add(CameraExtensionCharacteristics.EXTENSION_SUBJECT_SEGMENTATION);
         }
         try {
             mOriginalFallbackValue = Settings.Secure.getInt(
@@ -362,7 +362,7 @@ public class CameraExtensionCharacteristicsTest {
         extensionResultKeys.add(CaptureResult.EXTENSION_STRENGTH);
         extensionResultKeys.add(CaptureResult.EXTENSION_CURRENT_TYPE);
         if (Flags.extensionGreenScreen()) {
-            extensionResultKeys.add(CaptureResult.EXTENSION_SELFIE_SEGMENTATION_PATH);
+            extensionResultKeys.add(CaptureResult.EXTENSION_SUBJECT_SEGMENTATION_PATH);
         }
 
         for (String id : mTestRule.getCameraIdsUnderTest()) {
@@ -511,6 +511,44 @@ public class CameraExtensionCharacteristicsTest {
                         CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
                 assertNull("StreamConfigurationMap must not be present in get", map);
             }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_EXTENSION_GREEN_SCREEN)
+    public void testSubjectSegmentationRequiresFrontAndBack() throws Exception {
+        boolean hasFront = false;
+        boolean hasBack = false;
+        for (String id : mTestRule.getCameraIdsUnderTest()) {
+            StaticMetadata staticMeta =
+                    new StaticMetadata(mTestRule.getCameraManager().getCameraCharacteristics(id));
+            if (!staticMeta.isColorOutputSupported()) {
+                continue;
+            }
+            Integer lensFacing = staticMeta.getCharacteristics().get(
+                    CameraCharacteristics.LENS_FACING);
+            CameraExtensionCharacteristics extensionChars =
+                    mTestRule.getCameraManager().getCameraExtensionCharacteristics(id);
+            List<Integer> supportedExtensions = extensionChars.getSupportedExtensions();
+            if (supportedExtensions != null && supportedExtensions.contains(
+                        CameraExtensionCharacteristics.EXTENSION_SUBJECT_SEGMENTATION)) {
+                if (lensFacing != null) {
+                    if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT &&
+                            CameraTestUtils.isPrimaryFrontFacingCamera(
+                                    mTestRule.getCameraManager(), id)) {
+                        hasFront = true;
+                    } else if (lensFacing == CameraCharacteristics.LENS_FACING_BACK &&
+                            CameraTestUtils.isPrimaryRearFacingCamera(
+                                    mTestRule.getCameraManager(), id)) {
+                        hasBack = true;
+                    }
+                }
+            }
+        }
+        if (hasFront || hasBack) {
+            assertTrue("If EXTENSION_SUBJECT_SEGMENTATION is supported, " +
+                       "it must be supported for both primary front and primary rear cameras",
+                    hasFront && hasBack);
         }
     }
 }

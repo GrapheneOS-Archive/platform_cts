@@ -22,10 +22,13 @@ from snippet_uiautomator import uiautomator
 
 
 ITS_TEST_ACTIVITY = 'com.android.cts.verifier/.camera.its.ItsDefaultTestActivity'
+ITS_MANUAL_ACTIVITY = 'com.android.cts.verifier/.camera.its.ItsManualTestActivity'
 ITS_SENSOR_FUSION_ACTIVITY = 'com.android.cts.verifier/.camera.its.SensorFusionTestActivity'
+CAMERA_ITS_MANUAL_TEST_TEXT = 'Camera ITS Manual Test'
 CAMERA_ITS_SENSOR_FUSION_TEST_TEXT = 'Camera ITS Sensor Fusion Rig Test'
 CTS_VERIFIER_PKG = 'com.android.cts.verifier'
 SYSTEM_USER = '0'
+MANUAL_SCENES = ('scene5', 'scene_wide_gamut')
 WAIT_TIME_SEC = 5
 CAMERA_ITS_TEST_TEXT = 'Camera ITS Test'
 NAVIGATE_UP_DESCRIPTION = 'Navigate up'
@@ -130,6 +133,9 @@ def click_on_app_icon(dut, log_path, scene_name):
   if scene_name == 'sensor_fusion' or scene_name == 'feature_combination':
     activity_name = ITS_SENSOR_FUSION_ACTIVITY
     text_name = CAMERA_ITS_SENSOR_FUSION_TEST_TEXT
+  elif scene_name in MANUAL_SCENES:
+    activity_name = ITS_MANUAL_ACTIVITY
+    text_name = CAMERA_ITS_MANUAL_TEST_TEXT
   else:
     activity_name = ITS_TEST_ACTIVITY
     text_name = CAMERA_ITS_TEST_TEXT

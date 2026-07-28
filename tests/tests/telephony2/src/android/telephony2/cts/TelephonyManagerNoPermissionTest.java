@@ -25,6 +25,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.OutcomeReceiver;
+import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -75,12 +76,22 @@ public class TelephonyManagerNoPermissionTest {
         TelephonyUtils.enableCompatCommand(InstrumentationRegistry.getInstrumentation(),
                 TelephonyUtils.CTS_APP_PACKAGE2,
                 TelephonyUtils.ENABLE_GET_CALL_STATE_PERMISSION_PROTECTION_STRING);
-        try {
-            mTelephonyManager.getCallState();
+
+        long timeoutMillis = 1000;
+        long startTime = SystemClock.elapsedRealtime();
+        boolean threwException = false;
+        while (SystemClock.elapsedRealtime() - startTime < timeoutMillis) {
+            try {
+                mTelephonyManager.getCallState();
+                SystemClock.sleep(100);
+            } catch (SecurityException e) {
+                threwException = true;
+                break;
+            }
+        }
+        if (!threwException) {
             fail("TelephonyManager#getCallState must require READ_PHONE_STATE if "
                     + "TelecomManager#ENABLE_GET_CALL_STATE_PERMISSION_PROTECTION is enabled.");
-        } catch (SecurityException e) {
-            // expected
         }
     }
 
@@ -91,13 +102,23 @@ public class TelephonyManagerNoPermissionTest {
         TelephonyUtils.enableCompatCommand(InstrumentationRegistry.getInstrumentation(),
                 TelephonyUtils.CTS_APP_PACKAGE2,
                 TelephonyUtils.ENABLE_GET_CALL_STATE_PERMISSION_PROTECTION_STRING);
-        try {
-            mTelephonyManager.getCallStateForSubscription();
+
+        long timeoutMillis = 1000;
+        long startTime = SystemClock.elapsedRealtime();
+        boolean threwException = false;
+        while (SystemClock.elapsedRealtime() - startTime < timeoutMillis) {
+            try {
+                mTelephonyManager.getCallStateForSubscription();
+                SystemClock.sleep(100);
+            } catch (SecurityException e) {
+                threwException = true;
+                break;
+            }
+        }
+        if (!threwException) {
             fail("TelephonyManager#getCallStateForSubscription must require READ_PHONE_STATE "
                     + "if TelecomManager#ENABLE_GET_CALL_STATE_PERMISSION_PROTECTION is "
                     + "enabled.");
-        } catch (SecurityException e) {
-            // expected
         }
     }
 

@@ -18,6 +18,7 @@ package android.telephony.cts;
 import static android.telephony.SubscriptionManager.DEFAULT_SUBSCRIPTION_ID;
 import static android.telephony.TelephonyManager.SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION;
 import static android.telephony.TelephonyManager.SET_OPPORTUNISTIC_SUB_SUCCESS;
+import static android.telephony.TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SUCCESS;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_FET;
 
@@ -29,11 +30,11 @@ import android.hardware.radio.V1_5.Domain;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.ParcelUuid;
+import android.telephony.AvailableNetworkInfo;
 import android.util.Log;
 
-import androidx.test.InstrumentationRegistry;
-
 import com.android.compatibility.common.util.CarrierPrivilegeUtils;
+import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.ThrowingRunnable;
 
 import org.junit.After;
@@ -48,9 +49,11 @@ import java.util.function.Consumer;
 
 // TODO(b/458347303): Generalize this test base to handle different SIM/profile configurations.
 public class OpportunisticMockModemTestBase extends MockModemTestBase {
+    private static final String MODIFY_PHONE_STATE = "android.permission.MODIFY_PHONE_STATE";
     protected static final int PRIMARY_SIM_SLOT_INDEX = 0;
     protected static final int OPPT_SIM_SLOT_INDEX = 1;
     protected static final long TIMEOUT_SET_PREFERRED_OPPT_SUB_SECONDS = 30;
+    protected static final long TIMEOUT_UPDATE_AVAILABLE_NETWORKS_SECONDS = 30;
     protected static int sPrimarySubId;
     protected static int sOpptSubId;
     protected static ParcelUuid sSubGroupUuid;
@@ -84,25 +87,7 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
         if (!shouldTestOpportunisticSubscription()) return;
 
         if (sShouldTearDownSims) {
-            // Get ICCID of subs before removing the SIM cards.
             setSubAsOpportunistic(sOpptSubId, false);
-            String primarySubIccid = "";
-            String opptSubIccid = "";
-            // TODO(b/457756111): Migrate to Bedstead.
-            InstrumentationRegistry.getInstrumentation()
-                    .getUiAutomation()
-                    .adoptShellPermissionIdentity();
-            try {
-                primarySubIccid =
-                    sSubscriptionManager.getActiveSubscriptionInfo(sPrimarySubId).getIccId();
-                opptSubIccid =
-                        sSubscriptionManager.getActiveSubscriptionInfo(sOpptSubId).getIccId();
-            } finally {
-                InstrumentationRegistry.getInstrumentation()
-                        .getUiAutomation()
-                        .dropShellPermissionIdentity();
-            }
-
             removeSimCard(OPPT_SIM_SLOT_INDEX);
             removeSimCard(PRIMARY_SIM_SLOT_INDEX);
         }
@@ -111,7 +96,7 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
     }
 
     @Before
-    public void beforeTest() throws Exception {
+    public void beforeTest() throws Throwable {
         super.beforeTest();
         assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip tests because SIM is not hot-swap capable", isSimHotSwapCapable());
@@ -119,14 +104,23 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
         mHandlerThread = new HandlerThread("PreferredOpptSubTest");
         mHandlerThread.start();
         mHandler = new Handler(mHandlerThread.getLooper());
-        // Reset the opportunistic sub to be the default.
+        enableOnsWithShellPermissions(true);
+        // Both system and carrier app configurations must be cleared.
+        updateAvailableNetworksWithShellPermissions(List.of(), UPDATE_AVAILABLE_NETWORKS_SUCCESS);
+        withCarrierPrivileges(
+                () -> updateAvailableNetworks(List.of(), UPDATE_AVAILABLE_NETWORKS_SUCCESS));
+        // Reset the opportunistic sub to be the default. This must come after resetting the
+        // available networks as the carrier app due to the sequence of config updates.
         setPreferredOpptDataSubWithShellPermissions(
                 DEFAULT_SUBSCRIPTION_ID, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
+        waitForActiveDataSub(sPrimarySubId);
     }
 
     @After
-    public void afterTest() throws Exception {
+    public void afterTest() throws Throwable {
         if (mHandlerThread != null) {
+            withCarrierPrivileges(
+                    () -> updateAvailableNetworks(List.of(), UPDATE_AVAILABLE_NETWORKS_SUCCESS));
             setPreferredOpptDataSubWithShellPermissions(
                     DEFAULT_SUBSCRIPTION_ID, false, SET_OPPORTUNISTIC_SUB_SUCCESS);
             mHandlerThread.quitSafely();
@@ -134,6 +128,13 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
             mHandler = null;
         }
         super.afterTest();
+    }
+
+    protected boolean enableOnsWithShellPermissions(boolean enable) {
+        return ShellIdentityUtils.invokeMethodWithShellPermissions(
+                sTelephonyManager,
+                (tm) -> tm.setOpportunisticNetworkState(enable),
+                MODIFY_PHONE_STATE);
     }
 
     protected void withCarrierPrivileges(ThrowingRunnable task) throws Throwable {
@@ -146,17 +147,10 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
     }
 
     protected int getPreferredOpptDataSubWithShellPermissions() {
-        // TODO(b/457756111): Migrate to Bedstead.
-        InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity();
-        try {
-            return sTelephonyManager.getPreferredOpportunisticDataSubscription();
-        } finally {
-            InstrumentationRegistry.getInstrumentation()
-                    .getUiAutomation()
-                    .dropShellPermissionIdentity();
-        }
+        return ShellIdentityUtils.invokeMethodWithShellPermissions(
+                sTelephonyManager,
+                (tm) -> tm.getPreferredOpportunisticDataSubscription(),
+                MODIFY_PHONE_STATE);
     }
 
     protected void enableOpptSubNetworkService(boolean inService) throws Exception {
@@ -174,41 +168,63 @@ public class OpportunisticMockModemTestBase extends MockModemTestBase {
             throws Exception {
         final int[] setOpptResult = new int[] {SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION};
         CountDownLatch latch = new CountDownLatch(1);
-            sTelephonyManager.setPreferredOpportunisticDataSubscription(
-                    subId,
-                    needsValidation,
-                    mHandler::post,
-                    new Consumer<Integer>() {
-                        @Override
-                        public void accept(Integer result) {
-                            Log.d(
-                                    TAG,
-                                    "setPreferredOpportunisticDataSubscription for sub "
-                                            + subId
-                                            + " and returns "
-                                            + result);
-                            setOpptResult[0] = result;
-                            latch.countDown();
-                        }
-                    });
-            assertThat(latch.await(TIMEOUT_SET_PREFERRED_OPPT_SUB_SECONDS, TimeUnit.SECONDS))
-                    .isTrue();
-            assertThat(setOpptResult[0]).isEqualTo(expectedResult);
+        sTelephonyManager.setPreferredOpportunisticDataSubscription(
+                subId,
+                needsValidation,
+                mHandler::post,
+                new Consumer<Integer>() {
+                    @Override
+                    public void accept(Integer result) {
+                        Log.d(
+                                TAG,
+                                "setPreferredOpportunisticDataSubscription for sub "
+                                        + subId
+                                        + " and returns "
+                                        + result);
+                        setOpptResult[0] = result;
+                        latch.countDown();
+                    }
+                });
+        assertThat(latch.await(TIMEOUT_SET_PREFERRED_OPPT_SUB_SECONDS, TimeUnit.SECONDS)).isTrue();
+        assertThat(setOpptResult[0]).isEqualTo(expectedResult);
     }
 
     protected void setPreferredOpptDataSubWithShellPermissions(
             int subId, boolean needsValidation, int expectedResult) throws Exception {
-        // TODO(b/457756111): Migrate to Bedstead.
-        InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity();
-        try {
-            setPreferredOpptDataSub(subId, needsValidation, expectedResult);
-        } finally {
-            InstrumentationRegistry.getInstrumentation()
-                    .getUiAutomation()
-                    .dropShellPermissionIdentity();
-        }
+        ShellIdentityUtils.invokeThrowableMethodWithShellPermissionsNoReturn(
+                this,
+                (ignored) -> setPreferredOpptDataSub(subId, needsValidation, expectedResult),
+                Exception.class,
+                MODIFY_PHONE_STATE);
+    }
+
+    protected void updateAvailableNetworks(
+            List<AvailableNetworkInfo> availableNetworks, int expectedResult)
+            throws InterruptedException {
+        final int[] updateResult = new int[] {-1};
+        CountDownLatch resultLatch = new CountDownLatch(1);
+        sTelephonyManager.updateAvailableNetworks(
+                availableNetworks,
+                mHandler::post,
+                new Consumer<Integer>() {
+                    @Override
+                    public void accept(Integer result) {
+                        updateResult[0] = result;
+                        resultLatch.countDown();
+                    }
+                });
+        assertThat(resultLatch.await(TIMEOUT_UPDATE_AVAILABLE_NETWORKS_SECONDS, TimeUnit.SECONDS))
+                .isTrue();
+        assertThat(updateResult[0]).isEqualTo(expectedResult);
+    }
+
+    protected void updateAvailableNetworksWithShellPermissions(
+            List<AvailableNetworkInfo> availableNetworks, int expectedResult) throws Throwable {
+        ShellIdentityUtils.invokeThrowableMethodWithShellPermissionsNoReturn(
+                this,
+                (ignored) -> updateAvailableNetworks(availableNetworks, expectedResult),
+                InterruptedException.class,
+                MODIFY_PHONE_STATE);
     }
 
     protected static boolean shouldTestOpportunisticSubscription() {

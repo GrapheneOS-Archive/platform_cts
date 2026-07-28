@@ -302,45 +302,54 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule =
             DeviceFlagsValueProvider.createCheckFlagsRule();
-    private static final BroadcastReceiver sReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            final String action = intent.getAction();
-            if (action.equals(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)) {
-                synchronized (sMySync) {
-                    if (intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false)) {
-                        sScanResults = sWifiManager.getScanResults();
-                    } else {
-                        sScanResults = null;
+
+    private static final BroadcastReceiver sReceiver =
+            new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    final String action = intent.getAction();
+                    if (action.equals(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)) {
+                        synchronized (sMySync) {
+                            if (intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false)) {
+                                sScanResults = sWifiManager.getScanResults();
+                            } else {
+                                sScanResults = null;
+                            }
+                            sMySync.expectedState = STATE_SCAN_DONE;
+                            sMySync.notifyAll();
+                        }
+                    } else if (action.equals(WifiManager.WIFI_STATE_CHANGED_ACTION)) {
+                        int newState =
+                                intent.getIntExtra(
+                                        WifiManager.EXTRA_WIFI_STATE,
+                                        WifiManager.WIFI_STATE_UNKNOWN);
+                        synchronized (sMySync) {
+                            if (newState == WIFI_STATE_ENABLED) {
+                                Log.d(TAG, "*** New WiFi state is ENABLED ***");
+                                sMySync.expectedState = STATE_WIFI_ENABLED;
+                                sMySync.notifyAll();
+                            } else if (newState == WIFI_STATE_DISABLED) {
+                                Log.d(TAG, "*** New WiFi state is DISABLED ***");
+                                sMySync.expectedState = STATE_WIFI_DISABLED;
+                                sMySync.notifyAll();
+                            }
+                        }
+                    } else if (action.equals(WifiManager.NETWORK_STATE_CHANGED_ACTION)) {
+                        synchronized (sMySync) {
+                            sNetworkInfo =
+                                    android.os.Build.VERSION.SDK_INT >= 33
+                                            ? intent.getParcelableExtra(
+                                                    WifiManager.EXTRA_NETWORK_INFO,
+                                                    NetworkInfo.class)
+                                            : intent.getParcelableExtra(
+                                                    WifiManager.EXTRA_NETWORK_INFO);
+                            if (sNetworkInfo.getState() == NetworkInfo.State.CONNECTED) {
+                                sMySync.notifyAll();
+                            }
+                        }
                     }
-                    sMySync.expectedState = STATE_SCAN_DONE;
-                    sMySync.notifyAll();
                 }
-            } else if (action.equals(WifiManager.WIFI_STATE_CHANGED_ACTION)) {
-                int newState = intent.getIntExtra(WifiManager.EXTRA_WIFI_STATE,
-                        WifiManager.WIFI_STATE_UNKNOWN);
-                synchronized (sMySync) {
-                    if (newState == WIFI_STATE_ENABLED) {
-                        Log.d(TAG, "*** New WiFi state is ENABLED ***");
-                        sMySync.expectedState = STATE_WIFI_ENABLED;
-                        sMySync.notifyAll();
-                    } else if (newState == WIFI_STATE_DISABLED) {
-                        Log.d(TAG, "*** New WiFi state is DISABLED ***");
-                        sMySync.expectedState = STATE_WIFI_DISABLED;
-                        sMySync.notifyAll();
-                    }
-                }
-            } else if (action.equals(WifiManager.NETWORK_STATE_CHANGED_ACTION)) {
-                synchronized (sMySync) {
-                    sNetworkInfo =
-                            (NetworkInfo) intent.getParcelableExtra(WifiManager.EXTRA_NETWORK_INFO);
-                    if (sNetworkInfo.getState() == NetworkInfo.State.CONNECTED) {
-                        sMySync.notifyAll();
-                    }
-                }
-            }
-        }
-    };
+            };
 
     private static class TestProvisioningCallback extends ProvisioningCallback {
         private final Object mObject;
@@ -4093,7 +4102,11 @@ public class WifiManagerTest extends WifiJUnit4TestBase {
             assertTrue(intent.getBooleanExtra(WifiManager.EXTRA_MULTIPLE_NETWORKS_CHANGED, false));
             assertEquals(WifiManager.CHANGE_REASON_REMOVED,
                     intent.getIntExtra(WifiManager.EXTRA_CHANGE_REASON, -1));
-            assertNull(intent.getParcelableExtra(WifiManager.EXTRA_WIFI_CONFIGURATION));
+            assertNull(
+                    android.os.Build.VERSION.SDK_INT >= 33
+                            ? intent.getParcelableExtra(
+                                    WifiManager.EXTRA_WIFI_CONFIGURATION, WifiConfiguration.class)
+                            : intent.getParcelableExtra(WifiManager.EXTRA_WIFI_CONFIGURATION));
 
             // Ensure that the new network has been successfully removed.
             assertEquals(savedNetworks.size(), sWifiManager.getConfiguredNetworks().size());

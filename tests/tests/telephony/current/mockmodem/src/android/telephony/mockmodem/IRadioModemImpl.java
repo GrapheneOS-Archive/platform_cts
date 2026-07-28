@@ -66,6 +66,7 @@ public class IRadioModemImpl extends IRadioModem.Stub {
     private String mMeid;
     private int mImeiType;
     private int mRadioState;
+    private boolean mEnabled = true;
     private final CountDownLatch mImeiLatch = new CountDownLatch(1);
 
     public IRadioModemImpl(
@@ -180,15 +181,20 @@ public class IRadioModemImpl extends IRadioModem.Stub {
 
     @Override
     public void enableModem(int serial, boolean on) {
-        Log.d(mTag, "getNumOfLiveModems " + on);
+        Log.d(mTag, "enableModem " + on);
 
-        // TODO: cache value
-        RadioResponseInfo rsp = mService.makeSolRsp(serial, RadioError.NONE);
+        synchronized (mCacheUpdateMutex) {
+            mEnabled = on;
+            updateRadioPower(on);
+        }
+
+        RadioResponseInfo rsp = mService.makeSolRsp(serial);
         try {
             mRadioModemResponse.enableModemResponse(rsp);
         } catch (RemoteException ex) {
             Log.e(mTag, "Failed to enableModem from AIDL. Exception" + ex);
         }
+        indicateRadioStateChanged(on);
     }
 
     @Override
@@ -289,11 +295,16 @@ public class IRadioModemImpl extends IRadioModem.Stub {
     public void getModemStackStatus(int serial) {
         Log.d(mTag, "getModemStackStatus");
 
-        boolean isEnabled = false;
+        // The modem stack is only enabled if both mEnabled and mRadioState indicate the modem is
+        // active per the AIDL documentation.
+        boolean modemStackStatus;
+        synchronized (mCacheUpdateMutex) {
+            modemStackStatus = mEnabled && mRadioState == MockModemConfigInterface.RADIO_STATE_ON;
+        }
 
-        RadioResponseInfo rsp = mService.makeSolRsp(serial, RadioError.REQUEST_NOT_SUPPORTED);
+        RadioResponseInfo rsp = mService.makeSolRsp(serial);
         try {
-            mRadioModemResponse.getModemStackStatusResponse(rsp, isEnabled);
+            mRadioModemResponse.getModemStackStatusResponse(rsp, modemStackStatus);
         } catch (RemoteException ex) {
             Log.e(mTag, "Failed to getModemStackStatus from AIDL. Exception" + ex);
         }
@@ -431,14 +442,7 @@ public class IRadioModemImpl extends IRadioModem.Stub {
         if (mForceRadioPowerError != -1) {
             rsp = mService.makeSolRsp(serial, mForceRadioPowerError);
         } else {
-            synchronized (mCacheUpdateMutex) {
-                if (powerOn) {
-                    mRadioState = MockModemConfigInterface.RADIO_STATE_ON;
-                } else {
-                    mRadioState = MockModemConfigInterface.RADIO_STATE_OFF;
-                }
-                mMockModemConfigInterface.setRadioState(mLogicalSlotIndex, mRadioState, mTag);
-            }
+            updateRadioPower(powerOn);
             rsp = mService.makeSolRsp(serial);
         }
 
@@ -449,12 +453,22 @@ public class IRadioModemImpl extends IRadioModem.Stub {
         }
 
         if (rsp.error == RadioError.NONE) {
-            if (powerOn) {
-                radioStateChanged(RadioState.ON);
-            } else {
-                radioStateChanged(RadioState.OFF);
-            }
+            indicateRadioStateChanged(powerOn);
         }
+    }
+
+    private void updateRadioPower(boolean powerOn) {
+        synchronized (mCacheUpdateMutex) {
+            mRadioState =
+                    powerOn
+                            ? MockModemConfigInterface.RADIO_STATE_ON
+                            : MockModemConfigInterface.RADIO_STATE_OFF;
+            mMockModemConfigInterface.setRadioState(mLogicalSlotIndex, mRadioState, mTag);
+        }
+    }
+
+    private void indicateRadioStateChanged(boolean powerOn) {
+        radioStateChanged(powerOn ? RadioState.ON : RadioState.OFF);
     }
 
     /**

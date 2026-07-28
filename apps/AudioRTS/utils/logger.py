@@ -59,6 +59,60 @@ class RtsLogFormatter(logging.Formatter):
     return f"{formatted_level} {message}"
 
 
+class RtsConsoleHandler(logging.StreamHandler):
+  """Custom StreamHandler for Audio RTS console logging that supports buffering during live dashboard updates."""
+
+  def __init__(self, stream: TextIO = sys.stdout):
+    super().__init__(stream)
+    self._is_buffering = False
+    self._buffer: list[str] = []
+
+  def start_buffering(self) -> None:
+    """Enables buffering of formatted log outputs."""
+    self.acquire()
+    try:
+      self._is_buffering = True
+    finally:
+      self.release()
+
+  def _flush_buffer(self) -> None:
+    """Flushes buffered log lines to stream (must be called with handler lock acquired)."""
+    if self._buffer:
+      self.stream.write("".join(self._buffer))
+      self.flush()
+      self._buffer.clear()
+
+  def flush_buffered_logs(self) -> None:
+    """Flushes pre-formatted buffered log lines directly to self.stream."""
+    self.acquire()
+    try:
+      self._flush_buffer()
+    finally:
+      self.release()
+
+  def stop_buffering(self) -> None:
+    """Disables log buffering, flushes remaining logs, and returns to direct streaming mode."""
+    self.acquire()
+    try:
+      self._flush_buffer()
+      self._is_buffering = False
+    finally:
+      self.release()
+
+  def emit(self, record: logging.LogRecord) -> None:
+    try:
+      msg = self.format(record)
+      if self._is_buffering:
+        self._buffer.append(msg + self.terminator)
+      else:
+        self.stream.write(msg + self.terminator)
+        self.flush()
+    except RecursionError:
+      raise
+    except Exception:
+      self.handleError(record)
+
+
 def _adjust_root_logger_level(level: int) -> None:
   """Widens the root logger's level if level is lower or NOTSET."""
   root_logger = logging.getLogger()
@@ -68,12 +122,13 @@ def _adjust_root_logger_level(level: int) -> None:
 
 def add_console_handler(
     level: int = logging.INFO, stream: TextIO = sys.stdout
-) -> logging.StreamHandler:
-  """Configures an RtsLogFormatter stream handler (without timestamps for console output) on the root logger."""
+) -> RtsConsoleHandler:
+  """Configures an RtsConsoleHandler on the root logger (no timestamps and adds color if stream is a TTY)."""
+
   _adjust_root_logger_level(level)
 
   use_color = hasattr(stream, "isatty") and stream.isatty()
-  handler = logging.StreamHandler(stream)
+  handler = RtsConsoleHandler(stream)
   handler.setLevel(level)
   handler.setFormatter(
       RtsLogFormatter(use_color=use_color, include_timestamp=False)
