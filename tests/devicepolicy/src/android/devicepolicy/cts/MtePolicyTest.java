@@ -29,10 +29,12 @@ import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 import static org.testng.Assert.assertThrows;
 
 import android.app.admin.RemoteDevicePolicyManager;
+import android.app.admin.UnsupportedHardwareException;
 import android.app.admin.flags.Flags;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
@@ -149,7 +151,7 @@ public final class MtePolicyTest {
     })
     public void test_setStreamlinedPolicy_getMtePolicy(
             @EnumTestParameter(StreamlinedToOldValuesMapping.class)
-            StreamlinedToOldValuesMapping testCase) {
+                    StreamlinedToOldValuesMapping testCase) {
         assumeMteSupported();
         if (testCase == StreamlinedToOldValuesMapping.DISABLED) {
             assumeTrue(
@@ -158,7 +160,7 @@ public final class MtePolicyTest {
         }
         try {
             dpm().setPolicy_integer(
-                    MEMORY_TAGGING_EXTENSION, POLICY_SCOPE_DEVICE, testCase.streamlined);
+                            MEMORY_TAGGING_EXTENSION, POLICY_SCOPE_DEVICE, testCase.streamlined);
             assertThat(dpm().getMtePolicy()).isEqualTo(testCase.old);
         } finally {
             dpm().setPolicy_integer(MEMORY_TAGGING_EXTENSION, POLICY_SCOPE_DEVICE, null);
@@ -180,9 +182,9 @@ public final class MtePolicyTest {
         assumeMteSupported();
         try {
             dpm().setPolicy_integer(
-                    MEMORY_TAGGING_EXTENSION,
-                    POLICY_SCOPE_DEVICE,
-                    MEMORY_TAGGING_EXTENSION_USER_CHOICE);
+                            MEMORY_TAGGING_EXTENSION,
+                            POLICY_SCOPE_DEVICE,
+                            MEMORY_TAGGING_EXTENSION_USER_CHOICE);
             assertThat(dpm().getMtePolicy()).isEqualTo(MTE_NOT_CONTROLLED_BY_POLICY);
         } finally {
             dpm().setPolicy_integer(MEMORY_TAGGING_EXTENSION, POLICY_SCOPE_DEVICE, null);
@@ -202,9 +204,9 @@ public final class MtePolicyTest {
                 SecurityException.class,
                 () ->
                         dpm().setPolicy_integer(
-                                MEMORY_TAGGING_EXTENSION,
-                                POLICY_SCOPE_DEVICE,
-                                MEMORY_TAGGING_EXTENSION_DISABLED));
+                                        MEMORY_TAGGING_EXTENSION,
+                                        POLICY_SCOPE_DEVICE,
+                                        MEMORY_TAGGING_EXTENSION_DISABLED));
     }
 
     @CanSetPolicyTest(policy = MemoryTaggingExtensionPolicyScopeDevice.class)
@@ -220,7 +222,7 @@ public final class MtePolicyTest {
     })
     public void test_setMtePolicy_getStreamlinedPolicy(
             @EnumTestParameter(StreamlinedToOldValuesMapping.class)
-            StreamlinedToOldValuesMapping testCase) {
+                    StreamlinedToOldValuesMapping testCase) {
         assumeMteSupported();
         if (testCase == StreamlinedToOldValuesMapping.DISABLED) {
             assumeTrue(
@@ -234,5 +236,26 @@ public final class MtePolicyTest {
         } finally {
             dpm().setMtePolicy(MTE_NOT_CONTROLLED_BY_POLICY);
         }
+    }
+
+    @CanSetPolicyTest(policy = MteForceOn.class)
+    @Postsubmit(reason = "new test")
+    @RequireFlagsEnabled({
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_MEMORY_TAGGING_EXTENSION
+    })
+    @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPolicy")
+    public void setPolicy_mte_notSupported_throwsUnsupportedHardwareException() {
+        assumeFalse(isMteSupported());
+
+        assertThrows(
+                UnsupportedHardwareException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPolicy_integer(
+                                        MEMORY_TAGGING_EXTENSION,
+                                        POLICY_SCOPE_DEVICE,
+                                        MTE_ENABLED));
     }
 }
