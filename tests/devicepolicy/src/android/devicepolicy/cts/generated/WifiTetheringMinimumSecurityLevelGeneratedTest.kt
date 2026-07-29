@@ -29,7 +29,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -61,16 +60,6 @@ public final class WifiTetheringMinimumSecurityLevelPolicyScopeDevice
     Flags.FLAG_POLICY_STREAMLINING_WIFI_TETHERING_MINIMUM_SECURITY_LEVEL,
 )
 @UsesEnterprisePolicies(scopeDevice = WifiTetheringMinimumSecurityLevelPolicyScopeDevice::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL",
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_ANY",
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_PERSONAL",
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA2_WPA3_PERSONAL",
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_TETHERING_MINIMUM_SECURITY_LEVEL_WPA3_PERSONAL",
-        ]
-)
 class WifiTetheringMinimumSecurityLevelGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { Wifi.WIFI_TETHERING_MINIMUM_SECURITY_LEVEL }

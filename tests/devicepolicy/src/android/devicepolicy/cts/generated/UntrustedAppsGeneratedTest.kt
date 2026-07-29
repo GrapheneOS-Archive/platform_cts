@@ -34,7 +34,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -92,14 +91,6 @@ public final class UntrustedAppsPolicyScopeDevice
 @UsesEnterprisePolicies(
     scopeUser = UntrustedAppsPolicyScopeUser::class,
     scopeDevice = UntrustedAppsPolicyScopeDevice::class,
-)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.AdvancedSecurityOverrides#UNTRUSTED_APPS",
-            "android.app.admin.policy.AdvancedSecurityOverrides#UNTRUSTED_APPS_ALLOWED",
-            "android.app.admin.policy.AdvancedSecurityOverrides#UNTRUSTED_APPS_DISALLOWED",
-        ]
 )
 class UntrustedAppsGeneratedTest : CommonPolicyTests<Int>() {
 

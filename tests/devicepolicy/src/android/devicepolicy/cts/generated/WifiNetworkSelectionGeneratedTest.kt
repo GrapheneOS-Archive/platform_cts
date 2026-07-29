@@ -28,7 +28,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -60,15 +59,6 @@ public final class WifiNetworkSelectionPolicyScopeDevice
     Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION,
 )
 @UsesEnterprisePolicies(scopeDevice = WifiNetworkSelectionPolicyScopeDevice::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_NETWORK_SELECTION",
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_NETWORK_SELECTION_MANAGED_ONLY",
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE",
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_NETWORK_SELECTION_NO_RESTRICTION",
-        ]
-)
 class WifiNetworkSelectionGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { Wifi.WIFI_NETWORK_SELECTION }

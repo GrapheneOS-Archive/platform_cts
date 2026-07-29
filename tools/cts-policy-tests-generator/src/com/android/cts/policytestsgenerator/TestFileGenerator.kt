@@ -43,7 +43,6 @@ class TestFileGenerator(val metadata: PolicyMetadata) {
             crossUserPermission = metadata.requiredCrossUserPermission,
             validValues = ValuesGenerator.generateValidValues(metadata),
             invalidValues = ValuesGenerator.generateInvalidValues(metadata),
-            apisUnderTest = ApisUnderTestGenerator.generateApiList(metadata),
             flags = FlagsGenerator.generateFlags(metadata),
         )
     }
@@ -64,7 +63,6 @@ private fun generateTestFile(
     crossUserPermission: String,
     validValues: List<String>,
     invalidValues: List<InvalidValueTestCase>,
-    apisUnderTest: List<String>,
     flags: List<String>,
 ): String {
     val year = java.time.LocalDate.now().year
@@ -185,9 +183,6 @@ private fun generateTestFile(
           ${if (scopeDeviceSupported) "scopeDevice = ${camelCasePolicyName}PolicyScopeDevice::class," else ""}
           ${if (scopeParentUserSupported) "scopeParentUser = ${camelCasePolicyName}PolicyScopeParentUser::class," else ""}
           ${if (scopeLoginScreenSupported) "scopeLoginScreen = ${camelCasePolicyName}PolicyScopeLoginScreen::class," else ""}
-      )
-      @ApiTest(
-          apis = ${formatArray(apisUnderTest.quoteAll().sorted(), indent="              ")}
       )
       class ${camelCasePolicyName}GeneratedTest : CommonPolicyTests<${valueType}>() {
 

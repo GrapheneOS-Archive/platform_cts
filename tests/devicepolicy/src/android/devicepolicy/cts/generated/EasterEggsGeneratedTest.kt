@@ -32,7 +32,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -83,14 +82,6 @@ public final class EasterEggsPolicyScopeDevice
 @UsesEnterprisePolicies(
     scopeUser = EasterEggsPolicyScopeUser::class,
     scopeDevice = EasterEggsPolicyScopeDevice::class,
-)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.SystemPolicies#EASTER_EGGS",
-            "android.app.admin.policy.SystemPolicies#EASTER_EGGS_ALLOWED",
-            "android.app.admin.policy.SystemPolicies#EASTER_EGGS_DISALLOWED",
-        ]
 )
 class EasterEggsGeneratedTest : CommonPolicyTests<Int>() {
 

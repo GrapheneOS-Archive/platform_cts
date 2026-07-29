@@ -33,7 +33,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -88,14 +87,6 @@ public final class UserConfiguredVpnPolicyScopeDevice
 @UsesEnterprisePolicies(
     scopeUser = UserConfiguredVpnPolicyScopeUser::class,
     scopeDevice = UserConfiguredVpnPolicyScopeDevice::class,
-)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.DeviceConnectivityManagement.Vpn#USER_CONFIGURED_VPN",
-            "android.app.admin.policy.DeviceConnectivityManagement.Vpn#USER_CONFIGURED_VPN_ALLOWED",
-            "android.app.admin.policy.DeviceConnectivityManagement.Vpn#USER_CONFIGURED_VPN_DISALLOWED",
-        ]
 )
 class UserConfiguredVpnGeneratedTest : CommonPolicyTests<Int>() {
 

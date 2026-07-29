@@ -32,7 +32,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -86,14 +85,6 @@ public final class UsbFileTransferPolicyScopeDevice
 @UsesEnterprisePolicies(
     scopeUser = UsbFileTransferPolicyScopeUser::class,
     scopeDevice = UsbFileTransferPolicyScopeDevice::class,
-)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.DeviceConnectivityManagement.Usb#USB_FILE_TRANSFER",
-            "android.app.admin.policy.DeviceConnectivityManagement.Usb#USB_FILE_TRANSFER_ALLOWED",
-            "android.app.admin.policy.DeviceConnectivityManagement.Usb#USB_FILE_TRANSFER_DISALLOWED",
-        ]
 )
 class UsbFileTransferGeneratedTest : CommonPolicyTests<Int>() {
 

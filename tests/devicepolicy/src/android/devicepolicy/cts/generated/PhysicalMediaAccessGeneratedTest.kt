@@ -32,7 +32,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -86,14 +85,6 @@ public final class PhysicalMediaAccessPolicyScopeDevice
 @UsesEnterprisePolicies(
     scopeUser = PhysicalMediaAccessPolicyScopeUser::class,
     scopeDevice = PhysicalMediaAccessPolicyScopeDevice::class,
-)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.DataLeakPrevention#PHYSICAL_MEDIA_ACCESS",
-            "android.app.admin.policy.DataLeakPrevention#PHYSICAL_MEDIA_ACCESS_ALLOWED",
-            "android.app.admin.policy.DataLeakPrevention#PHYSICAL_MEDIA_ACCESS_DISALLOWED",
-        ]
 )
 class PhysicalMediaAccessGeneratedTest : CommonPolicyTests<Int>() {
 

@@ -27,7 +27,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -51,7 +50,6 @@ public final class ContentSafetyAppsPolicyScopeUser
     android.app.contentsafety.flags.Flags.FLAG_CONTENT_RESTRICTION_API,
 )
 @UsesEnterprisePolicies(scopeUser = ContentSafetyAppsPolicyScopeUser::class)
-@ApiTest(apis = ["android.app.admin.policy.ApplicationManagement#CONTENT_SAFETY_APPS"])
 class ContentSafetyAppsGeneratedTest : CommonPolicyTests<List<PackageIdentifier>>() {
 
     override val policyIdentifier by lazy { ApplicationManagement.CONTENT_SAFETY_APPS }

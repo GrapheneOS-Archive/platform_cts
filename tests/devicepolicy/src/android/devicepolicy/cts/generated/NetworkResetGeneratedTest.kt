@@ -28,7 +28,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -57,14 +56,6 @@ public final class NetworkResetPolicyScopeDevice
 @RunWith(BedsteadJUnit4::class)
 @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_NETWORK_RESET)
 @UsesEnterprisePolicies(scopeDevice = NetworkResetPolicyScopeDevice::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.DeviceConnectivityManagement#NETWORK_RESET",
-            "android.app.admin.policy.DeviceConnectivityManagement#NETWORK_RESET_ALLOWED",
-            "android.app.admin.policy.DeviceConnectivityManagement#NETWORK_RESET_DISALLOWED",
-        ]
-)
 class NetworkResetGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { DeviceConnectivityManagement.NETWORK_RESET }

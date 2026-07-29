@@ -28,7 +28,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -57,17 +56,6 @@ public final class AutoTimePolicyScopeDevice
 @RunWith(BedsteadJUnit4::class)
 @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_AUTO_TIME)
 @UsesEnterprisePolicies(scopeDevice = AutoTimePolicyScopeDevice::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.DateTime#AUTO_TIME",
-            "android.app.admin.policy.DateTime#AUTO_TIME_DISABLED",
-            "android.app.admin.policy.DateTime#AUTO_TIME_DISABLED_UNENFORCED",
-            "android.app.admin.policy.DateTime#AUTO_TIME_ENABLED",
-            "android.app.admin.policy.DateTime#AUTO_TIME_ENABLED_UNENFORCED",
-            "android.app.admin.policy.DateTime#AUTO_TIME_USER_CHOICE",
-        ]
-)
 class AutoTimeGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { DateTime.AUTO_TIME }
