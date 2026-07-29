@@ -463,8 +463,11 @@ public class MediaScannerTest {
     }
 
     private static void pollForExternalStorageMountedState() throws Exception {
-        File target = Environment.getExternalStorageDirectory();
-        pollForCondition(() -> Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(target)),
+        pollForCondition(
+                () ->
+                        Environment.MEDIA_MOUNTED.equals(
+                                Environment.getExternalStorageState(
+                                        Environment.getExternalStorageDirectory())),
                 "Timed out while waiting for ExternalStorageState to be MEDIA_MOUNTED");
     }
 
