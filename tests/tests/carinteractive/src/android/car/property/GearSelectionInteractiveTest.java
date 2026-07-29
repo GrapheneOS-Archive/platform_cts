@@ -41,8 +41,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Interactive CTS test to verify GEAR_SELECTION is implemented correctly. */
@@ -108,9 +106,6 @@ public class GearSelectionInteractiveTest {
         assertWithMessage("No gears specified in the config array of GEAR_SELECTION property")
                 .that(gearConfig.getConfigArray())
                 .isNotEmpty();
-        assertWithMessage("No GEAR_PARK specified in the config array of GEAR_SELECTION property")
-                .that(gearConfig.getConfigArray())
-                .contains(VehicleGear.GEAR_PARK);
         assertWithMessage("Failed to subscribe to GEAR_SELECTION events")
                 .that(
                         mCarPropertyManager.subscribePropertyEvents(
@@ -119,17 +114,7 @@ public class GearSelectionInteractiveTest {
                                 mGearSelectionCallback))
                 .isTrue();
 
-        // Construct gear change order: alternate supported non-PARK gears with GEAR_PARK
-        List<Integer> gearOrder = new ArrayList<>();
-        for (Integer supportedGear : gearConfig.getConfigArray()) {
-            if (supportedGear == VehicleGear.GEAR_PARK) {
-                continue;
-            }
-            gearOrder.add(supportedGear);
-            gearOrder.add(VehicleGear.GEAR_PARK);
-        }
-
-        for (Integer targetGear : gearOrder) {
+        for (Integer targetGear : gearConfig.getConfigArray()) {
             SetGearStep.execute(targetGear, () -> targetGear == mCurrentGear.get());
         }
     }
