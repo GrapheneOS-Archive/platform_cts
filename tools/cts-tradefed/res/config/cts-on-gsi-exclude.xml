@@ -105,6 +105,9 @@
     <!-- b/259733096 Performance tests are disabled in GSI builds -->
     <option name="compatibility:exclude-filter" value="CtsVideoTestCases android.video.cts.CodecEncoderPerformanceTest" />
 
+    <!-- b/525154853 Performance tests are disabled in GSI builds -->
+    <option name="compatibility:exclude-filter" value="CtsVideoTestCases android.video.cts.CodecDecoderPerformanceTest" />
+
     <!-- b/279554698 Performance tests are disabled in GSI builds -->
     <option name="compatibility:exclude-filter" value="CtsVideoTestCases android.video.cts.VideoEncoderDecoderTest#testPerf" />
 
