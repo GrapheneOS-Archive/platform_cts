@@ -82,14 +82,14 @@ public class DisplayTests extends MultiDisplayTestBase {
 
     /**
      * Tests that config_remoteInsetsControllerControlsSystemBars is not set to true for
-     * non-automotive devices.
+     * non-automotive and non-wear devices.
      */
     @Test
-    public void testRemoteInsetsControllerNotControlSystemBarsForNonAutoDevies() {
-        assumeFalse(isCar());
+    public void testRemoteInsetsControllerNotControlSystemBarsForNonAutoOrWearDevices() {
+        assumeFalse(isCar() || isWatch());
 
         assertFalse(
-                "Non auto devices should not set config_remoteInsetsControllerControlsSystemBars",
+                "Non auto/wear devices should not set config_remoteInsetsControllerControlsSystemBars",
                 remoteInsetsControllerControlsSystemBars());
     }
 
