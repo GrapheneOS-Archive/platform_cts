@@ -27,12 +27,8 @@ public class DataPersistenceTest extends BaseBlobStoreHostTest {
     @Test
     public void testDataIsPersistedAcrossReboot() throws Exception {
         installPackage(TARGET_APK);
-        runDeviceTest(TARGET_PKG, TEST_CLASS, "testCreateSession");
+        runDeviceTest(TARGET_PKG, TEST_CLASS, "testStageSessionsAndLeases");
         rebootAndWaitUntilReady();
-        runDeviceTest(TARGET_PKG, TEST_CLASS, "testOpenSessionAndWrite");
-        rebootAndWaitUntilReady();
-        runDeviceTest(TARGET_PKG, TEST_CLASS, "testCommitSessionAndAcquireLease");
-        rebootAndWaitUntilReady();
-        runDeviceTest(TARGET_PKG, TEST_CLASS, "testOpenBlob");
+        runDeviceTest(TARGET_PKG, TEST_CLASS, "testVerifySessionsAndLeasesAcrossReboot");
     }
 }
