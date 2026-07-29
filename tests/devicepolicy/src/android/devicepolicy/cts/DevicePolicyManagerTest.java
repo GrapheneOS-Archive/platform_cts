@@ -64,14 +64,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/**
- * Tests should only be added to this class if there is nowhere else they could reasonably
- * go.
- */
+/** Tests should only be added to this class if there is nowhere else they could reasonably go. */
 @RunWith(BedsteadJUnit4.class)
 public final class DevicePolicyManagerTest {
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
     private static final DevicePolicyManager sDevicePolicyManager =
@@ -88,17 +84,20 @@ public final class DevicePolicyManagerTest {
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#removeActiveAdmin")
     public void removeActiveAdmin_adminPassedDoesNotBelongToCaller_throwsException() {
-        assertThrows(SecurityException.class, () -> sDevicePolicyManager.removeActiveAdmin(
-                deviceOwner(sDeviceState).componentName()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sDevicePolicyManager.removeActiveAdmin(
+                                deviceOwner(sDeviceState).componentName()));
     }
 
     @EnsureHasDeviceOwner
     @EnsureHasPermission(MANAGE_DEVICE_ADMINS)
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#removeActiveAdmin")
-    public void removeActiveAdmin_adminPassedDoesNotBelongToCaller_manageDeviceAdminsPermission_noException() {
-        sDevicePolicyManager.removeActiveAdmin(
-                deviceOwner(sDeviceState).componentName());
+    public void
+            removeActiveAdmin_adminPassedDoesNotBelongToCaller_manageDeviceAdminsPermission_noException() {
+        sDevicePolicyManager.removeActiveAdmin(deviceOwner(sDeviceState).componentName());
     }
 
     @Test
@@ -115,8 +114,10 @@ public final class DevicePolicyManagerTest {
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPolicyManagedProfiles")
     public void getPolicyManagedProfiles_noManagedProfiles_returnsEmptyList() {
-        assertThat(sDevicePolicyManager.getPolicyManagedProfiles(
-                TestApis.context().instrumentationContext().getUser())).isEmpty();
+        assertThat(
+                        sDevicePolicyManager.getPolicyManagedProfiles(
+                                TestApis.context().instrumentationContext().getUser()))
+                .isEmpty();
     }
 
     @Postsubmit(reason = "new test")
@@ -125,8 +126,9 @@ public final class DevicePolicyManagerTest {
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPolicyManagedProfiles")
     public void getPolicyManagedProfiles_hasWorkProfile_returnsWorkProfileUser() {
-        assertThat(sDevicePolicyManager.getPolicyManagedProfiles(
-                TestApis.context().instrumentationContext().getUser()))
+        assertThat(
+                        sDevicePolicyManager.getPolicyManagedProfiles(
+                                TestApis.context().instrumentationContext().getUser()))
                 .containsExactly(workProfile(sDeviceState).userHandle());
     }
 
@@ -137,10 +139,15 @@ public final class DevicePolicyManagerTest {
     @RequireFeature(FEATURE_MANAGED_USERS)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPolicyManagedProfiles")
     public void getPolicyManagedProfiles_hasManagedProfileNoProfileOwner_returnsEmptyList() {
-        try (UserReference user = TestApis.users().createUser().type(MANAGED_PROFILE_TYPE_NAME)
-                .parent(TestApis.users().instrumented()).create()) {
-            assertThat(sDevicePolicyManager.getPolicyManagedProfiles(
-                    TestApis.context().instrumentationContext().getUser()))
+        try (UserReference user =
+                TestApis.users()
+                        .createUser()
+                        .type(MANAGED_PROFILE_TYPE_NAME)
+                        .parent(TestApis.users().instrumented())
+                        .create()) {
+            assertThat(
+                            sDevicePolicyManager.getPolicyManagedProfiles(
+                                    TestApis.context().instrumentationContext().getUser()))
                     .isEmpty();
         }
     }
@@ -151,8 +158,11 @@ public final class DevicePolicyManagerTest {
     @EnsureDoesNotHavePermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPolicyManagedProfiles")
     public void getPolicyManagedProfiles_noPermission_returnsEmptyList() {
-        assertThrows(SecurityException.class, () -> sDevicePolicyManager.getPolicyManagedProfiles(
-                TestApis.context().instrumentationContext().getUser()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sDevicePolicyManager.getPolicyManagedProfiles(
+                                TestApis.context().instrumentationContext().getUser()));
     }
 
     @Postsubmit(reason = "new test")
@@ -174,13 +184,14 @@ public final class DevicePolicyManagerTest {
     @Postsubmit(reason = "new test")
     @Test
     @EnsureHasPermission({
-            CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
-            CommonPermissions.MANAGE_DEVICE_POLICY_STORAGE_LIMIT})
+        CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS,
+        CommonPermissions.MANAGE_DEVICE_POLICY_STORAGE_LIMIT
+    })
     @EnsureHasDeviceOwner
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setMaxPolicyStorageLimit")
     @CanSetPolicyTest(policy = DisallowAirplaneMode.class)
-    @RequireRootInstrumentation(reason = "Use of root only test API "
-            + "DPM#forceSetMaxPolicyStorageLimit")
+    @RequireRootInstrumentation(
+            reason = "Use of root only test API " + "DPM#forceSetMaxPolicyStorageLimit")
     public void setMaxPolicyStorageLimit_limitReached_doesNotSetPolicy() {
         int currentLimit = sDevicePolicyManager.getMaxPolicyStorageLimit();
         try {
@@ -195,27 +206,35 @@ public final class DevicePolicyManagerTest {
                                             dpc(sDeviceState).user().userHandle(),
                                             dpc(sDeviceState).componentName()));
             TestApis.devicePolicy().setMaxPolicySize(newLimit);
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
 
-           dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                   dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
 
-            PolicySetResultUtils.assertPolicySetResultReceived(sDeviceState,
+            PolicySetResultUtils.assertPolicySetResultReceived(
+                    sDeviceState,
                     getIdentifierForUserRestriction(DISALLOW_AIRPLANE_MODE),
-                    PolicyUpdateResult.RESULT_FAILURE_STORAGE_LIMIT_REACHED, GLOBAL_USER_ID,
+                    PolicyUpdateResult.RESULT_FAILURE_STORAGE_LIMIT_REACHED,
+                    GLOBAL_USER_ID,
                     new Bundle());
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new UserRestrictionPolicyKey(
-                            getIdentifierForUserRestriction(DISALLOW_AIRPLANE_MODE),
-                            DISALLOW_AIRPLANE_MODE),
-                    UserHandle.ALL);
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new UserRestrictionPolicyKey(
+                                    getIdentifierForUserRestriction(DISALLOW_AIRPLANE_MODE),
+                                    DISALLOW_AIRPLANE_MODE),
+                            UserHandle.ALL);
             assertThat(policyState == null || policyState.getCurrentResolvedPolicy() == null)
                     .isTrue();
 
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
             sDevicePolicyManager.setMaxPolicyStorageLimit(currentLimit);
         }
     }
@@ -226,28 +245,32 @@ public final class DevicePolicyManagerTest {
     @EnsureHasDeviceOwner
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setMaxPolicyStorageLimit")
     @CanSetPolicyTest(policy = DisallowAirplaneMode.class)
-    @RequireRootInstrumentation(reason = "Use of root only test API "
-            + "DPM#forceSetMaxPolicyStorageLimit")
+    @RequireRootInstrumentation(
+            reason = "Use of root only test API " + "DPM#forceSetMaxPolicyStorageLimit")
     public void setMaxPolicyStorageLimit_policySet_sizeIncreases() {
         int currentLimit = sDevicePolicyManager.getMaxPolicyStorageLimit();
         try {
-            EnforcingAdmin admin = new EnforcingAdmin(
-                    dpc(sDeviceState).packageName(),
-                    DpcAuthority.DPC_AUTHORITY,
-                    dpc(sDeviceState).user().userHandle(),
-                    dpc(sDeviceState).componentName());
+            EnforcingAdmin admin =
+                    new EnforcingAdmin(
+                            dpc(sDeviceState).packageName(),
+                            DpcAuthority.DPC_AUTHORITY,
+                            dpc(sDeviceState).user().userHandle(),
+                            dpc(sDeviceState).componentName());
             int currentSize = TestApis.devicePolicy().getPolicySizeForAdmin(admin);
             TestApis.devicePolicy().setMaxPolicySize(NO_LIMIT);
 
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
 
             assertThat(TestApis.devicePolicy().getPolicySizeForAdmin(admin))
                     .isGreaterThan(currentSize);
 
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
             sDevicePolicyManager.setMaxPolicyStorageLimit(currentLimit);
         }
     }
@@ -258,29 +281,35 @@ public final class DevicePolicyManagerTest {
     @EnsureHasDeviceOwner
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setMaxPolicyStorageLimit")
     @CanSetPolicyTest(policy = DisallowAirplaneMode.class)
-    @RequireRootInstrumentation(reason = "Use of root only test API "
-            + "DPM#forceSetMaxPolicyStorageLimit")
+    @RequireRootInstrumentation(
+            reason = "Use of root only test API " + "DPM#forceSetMaxPolicyStorageLimit")
     public void setMaxPolicyStorageLimit_policySetThenUnset_sizeResets() {
         int currentLimit = sDevicePolicyManager.getMaxPolicyStorageLimit();
         try {
-            EnforcingAdmin admin = new EnforcingAdmin(
-                    dpc(sDeviceState).packageName(),
-                    DpcAuthority.DPC_AUTHORITY,
-                    dpc(sDeviceState).user().userHandle(),
-                    dpc(sDeviceState).componentName());
+            EnforcingAdmin admin =
+                    new EnforcingAdmin(
+                            dpc(sDeviceState).packageName(),
+                            DpcAuthority.DPC_AUTHORITY,
+                            dpc(sDeviceState).user().userHandle(),
+                            dpc(sDeviceState).componentName());
             int currentSize = TestApis.devicePolicy().getPolicySizeForAdmin(admin);
             TestApis.devicePolicy().setMaxPolicySize(NO_LIMIT);
 
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
 
             assertThat(TestApis.devicePolicy().getPolicySizeForAdmin(admin)).isEqualTo(currentSize);
 
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
             sDevicePolicyManager.setMaxPolicyStorageLimit(currentLimit);
         }
     }
@@ -291,29 +320,34 @@ public final class DevicePolicyManagerTest {
     @EnsureHasDeviceOwner
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setMaxPolicyStorageLimit")
     @CanSetPolicyTest(policy = DisallowAirplaneMode.class)
-    @RequireRootInstrumentation(reason = "Use of root only test API "
-            + "DPM#forceSetMaxPolicyStorageLimit")
+    @RequireRootInstrumentation(
+            reason = "Use of root only test API " + "DPM#forceSetMaxPolicyStorageLimit")
     public void setMaxPolicyStorageLimit_setSamePolicyTwice_sizeDoesNotIncrease() {
         int currentLimit = sDevicePolicyManager.getMaxPolicyStorageLimit();
         try {
-            EnforcingAdmin admin = new EnforcingAdmin(
-                    dpc(sDeviceState).packageName(),
-                    DpcAuthority.DPC_AUTHORITY,
-                    dpc(sDeviceState).user().userHandle(),
-                    dpc(sDeviceState).componentName());
+            EnforcingAdmin admin =
+                    new EnforcingAdmin(
+                            dpc(sDeviceState).packageName(),
+                            DpcAuthority.DPC_AUTHORITY,
+                            dpc(sDeviceState).user().userHandle(),
+                            dpc(sDeviceState).componentName());
             TestApis.devicePolicy().setMaxPolicySize(NO_LIMIT);
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
             int currentSize = TestApis.devicePolicy().getPolicySizeForAdmin(admin);
 
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
 
             assertThat(TestApis.devicePolicy().getPolicySizeForAdmin(admin)).isEqualTo(currentSize);
 
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
             sDevicePolicyManager.setMaxPolicyStorageLimit(currentLimit);
         }
     }
@@ -339,8 +373,8 @@ public final class DevicePolicyManagerTest {
     @Postsubmit(reason = "new test")
     @Test
     @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
-    @RequireRootInstrumentation(reason = "Use of root only test API "
-            + "DPM#forceSetMaxPolicyStorageLimit")
+    @RequireRootInstrumentation(
+            reason = "Use of root only test API " + "DPM#forceSetMaxPolicyStorageLimit")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setMaxPolicyStorageLimit")
     public void getMaxPolicyStorageLimit_getsLimit() {
         int currentLimit = sDevicePolicyManager.getMaxPolicyStorageLimit();
@@ -354,5 +388,4 @@ public final class DevicePolicyManagerTest {
             sDevicePolicyManager.setMaxPolicyStorageLimit(currentLimit);
         }
     }
-
 }

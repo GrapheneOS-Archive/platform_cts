@@ -50,9 +50,7 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class SettingsAppTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Test
     @EnsureHasWorkProfile
@@ -67,7 +65,6 @@ public final class SettingsAppTest {
         // Confirm that personal accounts are visually separate from any work accounts
         assertThat(Step.execute(AreWorkAccountsSeparateToPersonalStep.class)).isTrue();
     }
-
 
     @Test
     @EnsureHasWorkProfile
@@ -87,9 +84,13 @@ public final class SettingsAppTest {
     @Interactive
     // TODO(b/221134166): Annotate correct Cdd requirement
     // Available Device Admin not in the managed profile
-    @EnsureTestAppInstalled(query = @Query(
-            packageName = @StringQuery(
-                    isEqualTo = "com.android.bedstead.testapp.DeviceAdminTestApp")))
+    @EnsureTestAppInstalled(
+            query =
+                    @Query(
+                            packageName =
+                                    @StringQuery(
+                                            isEqualTo =
+                                                    "com.android.bedstead.testapp.DeviceAdminTestApp")))
     public void deviceAdminSettings_correctlyListsManagedProfileAndNonManagedProfileAdmins()
             throws Exception {
         // Remove RemoteDPC from the primary user so only one entry is listed

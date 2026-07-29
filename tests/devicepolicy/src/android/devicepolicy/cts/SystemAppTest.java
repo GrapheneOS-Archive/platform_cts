@@ -44,9 +44,7 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class SystemAppTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final TestApp sTestApp = testApps(sDeviceState).any();
     private static TestAppInstance sTestAppInstance;
@@ -67,17 +65,25 @@ public final class SystemAppTest {
     @CanSetPolicyTest(policy = EnableSystemApp.class)
     @Postsubmit(reason = "new test")
     public void enableSystemApp_nonSystemApp_throwsException() {
-        assertThrows(IllegalArgumentException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().enableSystemApp(
-                        dpc(sDeviceState).componentName(), sTestApp.packageName()));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .enableSystemApp(
+                                        dpc(sDeviceState).componentName(), sTestApp.packageName()));
     }
 
     @CannotSetPolicyTest(policy = EnableSystemApp.class)
     @Postsubmit(reason = "new test")
     public void enableSystemApp_notAllowed_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().enableSystemApp(
-                        dpc(sDeviceState).componentName(), sTestApp.packageName()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .enableSystemApp(
+                                        dpc(sDeviceState).componentName(), sTestApp.packageName()));
     }
 
     @CanSetPolicyTest(policy = EnableSystemApp.class)

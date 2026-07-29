@@ -32,10 +32,10 @@ import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.DisallowAddPrivateProfile;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
-import com.android.bedstead.enterprise.policies.DisallowAddPrivateProfile;
 import com.android.bedstead.multiuser.annotations.EnsureHasNoPrivateProfile;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
 import com.android.bedstead.multiuser.annotations.RequirePrivateSpaceSupported;
@@ -53,45 +53,39 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 // TODO(b/297332594): Migrate this test class to private space test module once added.
 public final class PrivateProfileTest {
-    @ClassRule
-    @Rule
-    public static DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static DeviceState sDeviceState = new DeviceState();
 
-    /**
-     * Test creation of private profile should not be allowed when device owner is set.
-     */
+    /** Test creation of private profile should not be allowed when device owner is set. */
     @Test
     @EnsureHasDeviceOwner
     @RequireRunOnInitialUser
     @EnsureHasNoPrivateProfile
     public void hasDeviceOwner_disallowAddPrivateProfileIsSet() {
-        assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ADD_PRIVATE_PROFILE)).isTrue();
+        assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ADD_PRIVATE_PROFILE))
+                .isTrue();
     }
 
-    /**
-     * Test creation of private profile should be allowed on devices with a work profile.
-     */
+    /** Test creation of private profile should be allowed on devices with a work profile. */
     @Test
     @EnsureHasWorkProfile
     @EnsureHasNoDeviceOwner
     @EnsureHasNoPrivateProfile
     @RequireRunOnInitialUser
     public void hasWorkProfile_disallowAddPrivateProfileIsNotSet() {
-        assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ADD_PRIVATE_PROFILE)).isFalse();
+        assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ADD_PRIVATE_PROFILE))
+                .isFalse();
     }
 
-    /**
-     * Test creation of private profile should be allowed on organization-owned devices.
-     */
+    /** Test creation of private profile should be allowed on organization-owned devices. */
     @Test
     @EnsureHasWorkProfile(isOrganizationOwned = true)
     @EnsureHasNoDeviceOwner
     @EnsureHasNoPrivateProfile
     @RequireRunOnInitialUser
     public void hasOrganizationOwnedWorkProfile_disallowAddPrivateProfileIsNotSet() {
-        assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ADD_PRIVATE_PROFILE)).isFalse();
+        assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ADD_PRIVATE_PROFILE))
+                .isFalse();
     }
-
 
     @ApiTest(apis = "android.os.UserManager#DISALLOW_ADD_PRIVATE_PROFILE")
     @Test
@@ -99,20 +93,23 @@ public final class PrivateProfileTest {
     public void addUserRestriction_restrictionApplies() {
         ComponentName admin = dpc(sDeviceState).componentName();
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(admin,
-                    DISALLOW_ADD_PRIVATE_PROFILE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(admin, DISALLOW_ADD_PRIVATE_PROFILE);
 
-            assertThat(TestApis.devicePolicy().userRestrictions()
-                    .isSet(DISALLOW_ADD_PRIVATE_PROFILE)).isTrue();
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_ADD_PRIVATE_PROFILE))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(admin,
-                    DISALLOW_ADD_PRIVATE_PROFILE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(admin, DISALLOW_ADD_PRIVATE_PROFILE);
         }
     }
 
-    /**
-     * Test creation of private profile should be allowed when when the restriction is not set.
-     */
+    /** Test creation of private profile should be allowed when when the restriction is not set. */
     @Test
     @RequirePrivateSpaceSupported
     @EnsureHasNoDeviceOwner
@@ -125,9 +122,7 @@ public final class PrivateProfileTest {
         }
     }
 
-    /**
-     * Test creation of private profile should not be allowed when when the restriction is set.
-     */
+    /** Test creation of private profile should not be allowed when when the restriction is set. */
     @Test
     @RequirePrivateSpaceSupported
     @EnsureHasNoDeviceOwner
@@ -139,7 +134,8 @@ public final class PrivateProfileTest {
     }
 
     private UserReference createPrivateProfile() {
-        return TestApis.users().createUser()
+        return TestApis.users()
+                .createUser()
                 .parent(TestApis.users().instrumented())
                 .type(TestApis.users().supportedType(UserManager.USER_TYPE_PROFILE_PRIVATE))
                 .create();

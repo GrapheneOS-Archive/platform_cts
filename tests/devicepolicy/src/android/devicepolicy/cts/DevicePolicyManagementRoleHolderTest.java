@@ -20,8 +20,8 @@ import static android.Manifest.permission.MANAGE_MULTIUSER_DEVICE_PROVISIONING_S
 import static android.content.Intent.ACTION_MANAGED_PROFILE_AVAILABLE;
 import static android.content.Intent.ACTION_MANAGED_PROFILE_REMOVED;
 import static android.content.Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE;
-import static android.content.pm.PackageManager.FEATURE_MANAGED_USERS;
 import static android.content.pm.PackageManager.FEATURE_DEVICE_ADMIN;
+import static android.content.pm.PackageManager.FEATURE_MANAGED_USERS;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpmRoleHolder;
@@ -121,8 +121,7 @@ public class DevicePolicyManagementRoleHolderTest {
     private static final DevicePolicyManager sDevicePolicyManager =
             sContext.getSystemService(DevicePolicyManager.class);
 
-    private static final String FEATURE_ALLOW =
-            "android.account.DEVICE_OR_PROFILE_OWNER_ALLOWED";
+    private static final String FEATURE_ALLOW = "android.account.DEVICE_OR_PROFILE_OWNER_ALLOWED";
 
     private enum DmrhQualificationApi {
         SHOULD_ALLOW_BYPASSING_DEVICE_POLICY_MANAGEMENT_ROLE_QUALIFICATION,
@@ -138,15 +137,18 @@ public class DevicePolicyManagementRoleHolderTest {
     @CddTest(requirements = {"3.9.4/C-3-1"})
     public void createAndProvisionManagedProfile_roleHolderIsInWorkProfile()
             throws ProvisioningException {
-        try (UserReference profile = UserReference.of(
-                sDevicePolicyManager.createAndProvisionManagedProfile(
-                        MANAGED_PROFILE_PROVISIONING_PARAMS))) {
+        try (UserReference profile =
+                UserReference.of(
+                        sDevicePolicyManager.createAndProvisionManagedProfile(
+                                MANAGED_PROFILE_PROVISIONING_PARAMS))) {
             Poll.forValue(() -> TestApis.packages().installedForUser(profile))
-                    .toMeet(packages -> packages.contains(
-                            Package.of(dpmRoleHolder(sDeviceState).packageName())))
+                    .toMeet(
+                            packages ->
+                                    packages.contains(
+                                            Package.of(dpmRoleHolder(sDeviceState).packageName())))
                     .errorOnFail("Role holder package not installed on the managed profile.")
                     .await();
-            }
+        }
     }
 
     @Postsubmit(reason = "new test")
@@ -157,16 +159,21 @@ public class DevicePolicyManagementRoleHolderTest {
     @Test
     @CddTest(requirements = {"3.9.4/C-3-1"})
     public void createAndManageUser_roleHolderIsInManagedUser() {
-        try (UserReference userReference = UserReference.of(
-                dpc(sDeviceState).devicePolicyManager().createAndManageUser(
-                        dpc(sDeviceState).componentName(),
-                        MANAGED_USER_NAME,
-                        dpc(sDeviceState).componentName(),
-                        /* adminExtras= */ null,
-                        /* flags= */ 0))) {
+        try (UserReference userReference =
+                UserReference.of(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .createAndManageUser(
+                                        dpc(sDeviceState).componentName(),
+                                        MANAGED_USER_NAME,
+                                        dpc(sDeviceState).componentName(),
+                                        /* adminExtras= */ null,
+                                        /* flags= */ 0))) {
             Poll.forValue(() -> TestApis.packages().installedForUser(userReference))
-                    .toMeet(packages -> packages.contains(Package.of(
-                            dpmRoleHolder(sDeviceState).packageName())))
+                    .toMeet(
+                            packages ->
+                                    packages.contains(
+                                            Package.of(dpmRoleHolder(sDeviceState).packageName())))
                     .errorOnFail("Role holder package not installed on the managed user.")
                     .await();
         }
@@ -179,13 +186,19 @@ public class DevicePolicyManagementRoleHolderTest {
     @EnsureHasDevicePolicyManagerRoleHolder
     @Test
     public void profileRemoved_roleHolderReceivesBroadcast() throws Exception {
-        UserHandle profile = sDevicePolicyManager.createAndProvisionManagedProfile(
-                MANAGED_PROFILE_PROVISIONING_PARAMS);
+        UserHandle profile =
+                sDevicePolicyManager.createAndProvisionManagedProfile(
+                        MANAGED_PROFILE_PROVISIONING_PARAMS);
 
         TestApis.users().find(profile).remove();
 
-        EventLogsSubject.assertThat(dpmRoleHolder(sDeviceState).events().broadcastReceived()
-                        .whereIntent().action().isEqualTo(ACTION_MANAGED_PROFILE_REMOVED))
+        EventLogsSubject.assertThat(
+                        dpmRoleHolder(sDeviceState)
+                                .events()
+                                .broadcastReceived()
+                                .whereIntent()
+                                .action()
+                                .isEqualTo(ACTION_MANAGED_PROFILE_REMOVED))
                 .eventOccurred();
     }
 
@@ -196,13 +209,19 @@ public class DevicePolicyManagementRoleHolderTest {
     @EnsureHasDevicePolicyManagerRoleHolder
     @Test
     public void profileEntersQuietMode_roleHolderReceivesBroadcast() throws Exception {
-        try (UserReference profile = UserReference.of(
-                sDevicePolicyManager.createAndProvisionManagedProfile(
-                        MANAGED_PROFILE_PROVISIONING_PARAMS))) {
+        try (UserReference profile =
+                UserReference.of(
+                        sDevicePolicyManager.createAndProvisionManagedProfile(
+                                MANAGED_PROFILE_PROVISIONING_PARAMS))) {
             profile.setQuietMode(true);
 
-            EventLogsSubject.assertThat(dpmRoleHolder(sDeviceState).events().broadcastReceived()
-                            .whereIntent().action().isEqualTo(ACTION_MANAGED_PROFILE_UNAVAILABLE))
+            EventLogsSubject.assertThat(
+                            dpmRoleHolder(sDeviceState)
+                                    .events()
+                                    .broadcastReceived()
+                                    .whereIntent()
+                                    .action()
+                                    .isEqualTo(ACTION_MANAGED_PROFILE_UNAVAILABLE))
                     .eventOccurred();
         }
     }
@@ -214,15 +233,21 @@ public class DevicePolicyManagementRoleHolderTest {
     @EnsureHasDevicePolicyManagerRoleHolder
     @Test
     public void profileStarted_roleHolderReceivesBroadcast() throws Exception {
-        try (UserReference profile = UserReference.of(
-                sDevicePolicyManager.createAndProvisionManagedProfile(
-                        MANAGED_PROFILE_PROVISIONING_PARAMS))) {
+        try (UserReference profile =
+                UserReference.of(
+                        sDevicePolicyManager.createAndProvisionManagedProfile(
+                                MANAGED_PROFILE_PROVISIONING_PARAMS))) {
             profile.setQuietMode(true);
 
             profile.setQuietMode(false);
 
-            EventLogsSubject.assertThat(dpmRoleHolder(sDeviceState).events().broadcastReceived()
-                            .whereIntent().action().isEqualTo(ACTION_MANAGED_PROFILE_AVAILABLE))
+            EventLogsSubject.assertThat(
+                            dpmRoleHolder(sDeviceState)
+                                    .events()
+                                    .broadcastReceived()
+                                    .whereIntent()
+                                    .action()
+                                    .isEqualTo(ACTION_MANAGED_PROFILE_AVAILABLE))
                     .eventOccurred();
         }
     }
@@ -236,10 +261,15 @@ public class DevicePolicyManagementRoleHolderTest {
             shouldAllowBypassingDevicePolicyManagementRoleQualification_noUsersAndAccounts_returnsTrue()
                     throws Exception {
         // We don't want to reset the cache too early in case the account state hasn't been cached
-        Poll.forValue("shouldAllowBypassingDevicePolicyManagementRoleQualification", () -> {
-                    TestApis.devicePolicy().resetShouldAllowBypassingDevicePolicyManagementRoleQualificationState();
-                    return sDevicePolicyManager.shouldAllowBypassingDevicePolicyManagementRoleQualification();
-                }).toBeEqualTo(true)
+        Poll.forValue(
+                        "shouldAllowBypassingDevicePolicyManagementRoleQualification",
+                        () -> {
+                            TestApis.devicePolicy()
+                                    .resetShouldAllowBypassingDevicePolicyManagementRoleQualificationState();
+                            return sDevicePolicyManager
+                                    .shouldAllowBypassingDevicePolicyManagementRoleQualification();
+                        })
+                .toBeEqualTo(true)
                 .errorOnFail()
                 .await();
     }
@@ -263,8 +293,8 @@ public class DevicePolicyManagementRoleHolderTest {
                         .forTesting(false)
                         .create()) {
             assertThat(
-                    sDevicePolicyManager
-                            .shouldAllowBypassingDevicePolicyManagementRoleQualification())
+                            sDevicePolicyManager
+                                    .shouldAllowBypassingDevicePolicyManagementRoleQualification())
                     .isFalse();
         }
     }
@@ -275,15 +305,15 @@ public class DevicePolicyManagementRoleHolderTest {
     @EnsureHasNoDpc
     @EnsureHasNoAccounts(onUser = ANY)
     @EnsureCanAddSecondaryUser
-    public void shouldAllowBypassingDevicePolicyManagementRoleQualification_withTestUsers_returnsTrue()
-            throws Exception {
-        TestApis.devicePolicy().resetShouldAllowBypassingDevicePolicyManagementRoleQualificationState();
-        try (UserReference user = TestApis.users().createUser()
-                .forTesting(true)
-                .create()) {
+    public void
+            shouldAllowBypassingDevicePolicyManagementRoleQualification_withTestUsers_returnsTrue()
+                    throws Exception {
+        TestApis.devicePolicy()
+                .resetShouldAllowBypassingDevicePolicyManagementRoleQualificationState();
+        try (UserReference user = TestApis.users().createUser().forTesting(true).create()) {
             assertThat(
-                    sDevicePolicyManager
-                            .shouldAllowBypassingDevicePolicyManagementRoleQualification())
+                            sDevicePolicyManager
+                                    .shouldAllowBypassingDevicePolicyManagementRoleQualification())
                     .isTrue();
         }
     }
@@ -321,13 +351,19 @@ public class DevicePolicyManagementRoleHolderTest {
     @EnsureHasNoDpc
     @EnsureHasNoAccounts // TODO: Specify no accounts that don't match the account we actually want
     @EnsureHasAccount(onUser = ADDITIONAL_USER, features = FEATURE_ALLOW)
-    public void shouldAllowBypassingDevicePolicyManagementRoleQualification_withAllowedAccounts_returnsTrue()
-            throws Exception {
+    public void
+            shouldAllowBypassingDevicePolicyManagementRoleQualification_withAllowedAccounts_returnsTrue()
+                    throws Exception {
         // We don't want to reset the cache too early in case the account state hasn't been cached
-        Poll.forValue("shouldAllowBypassingDevicePolicyManagementRoleQualification", () -> {
-                    TestApis.devicePolicy().resetShouldAllowBypassingDevicePolicyManagementRoleQualificationState();
-                    return sDevicePolicyManager.shouldAllowBypassingDevicePolicyManagementRoleQualification();
-                }).toBeEqualTo(true)
+        Poll.forValue(
+                        "shouldAllowBypassingDevicePolicyManagementRoleQualification",
+                        () -> {
+                            TestApis.devicePolicy()
+                                    .resetShouldAllowBypassingDevicePolicyManagementRoleQualificationState();
+                            return sDevicePolicyManager
+                                    .shouldAllowBypassingDevicePolicyManagementRoleQualification();
+                        })
+                .toBeEqualTo(true)
                 .errorOnFail()
                 .await();
     }
@@ -335,11 +371,16 @@ public class DevicePolicyManagementRoleHolderTest {
     @Postsubmit(reason = "New test")
     @Test
     @EnsureDoesNotHavePermission(MANAGE_ROLE_HOLDERS)
-    public void shouldAllowBypassingDevicePolicyManagementRoleQualification_withoutRequiredPermission_throwsSecurityException() {
-        TestApis.devicePolicy().resetShouldAllowBypassingDevicePolicyManagementRoleQualificationState();
+    public void
+            shouldAllowBypassingDevicePolicyManagementRoleQualification_withoutRequiredPermission_throwsSecurityException() {
+        TestApis.devicePolicy()
+                .resetShouldAllowBypassingDevicePolicyManagementRoleQualificationState();
 
-        assertThrows(SecurityException.class, () ->
-                sDevicePolicyManager.shouldAllowBypassingDevicePolicyManagementRoleQualification());
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sDevicePolicyManager
+                                .shouldAllowBypassingDevicePolicyManagementRoleQualification());
     }
 
     @Postsubmit(reason = "New test")
@@ -377,8 +418,10 @@ public class DevicePolicyManagementRoleHolderTest {
                         .create()) {
             // The packageName is only used for checking if the application is marked as testOnly,
             // which is not relevant for this test case.
-            boolean qualified = sDevicePolicyManager
-                    .isPackageAllowedToBypassDevicePolicyManagementRoleQualification("package");
+            boolean qualified =
+                    sDevicePolicyManager
+                            .isPackageAllowedToBypassDevicePolicyManagementRoleQualification(
+                                    "package");
             assertThat(qualified).isFalse();
         }
     }
@@ -403,8 +446,10 @@ public class DevicePolicyManagementRoleHolderTest {
                         .forTesting(false)
                         .create()) {
             String packageName = dpmRoleHolder(sDeviceState).packageName();
-            boolean qualified = sDevicePolicyManager
-                    .isPackageAllowedToBypassDevicePolicyManagementRoleQualification(packageName);
+            boolean qualified =
+                    sDevicePolicyManager
+                            .isPackageAllowedToBypassDevicePolicyManagementRoleQualification(
+                                    packageName);
             assertThat(qualified).isTrue();
         }
     }
@@ -477,9 +522,7 @@ public class DevicePolicyManagementRoleHolderTest {
                 DEVICE_ADMIN_COMPONENT_NAME, PROFILE_OWNER_NAME);
     }
 
-    /**
-     * Verify that a non-preinstalled DMRH can be uninstalled when there is no management.
-     */
+    /** Verify that a non-preinstalled DMRH can be uninstalled when there is no management. */
     @Postsubmit(reason = "new test")
     @EnsureHasNoDpc
     @EnsureHasDevicePolicyManagerRoleHolder
@@ -489,25 +532,23 @@ public class DevicePolicyManagementRoleHolderTest {
         assertThat(dpmRoleHolder(sDeviceState).pkg().installedOnUser()).isFalse();
     }
 
-    /**
-     * Verify that DMRH can't be uninstalled from managed user.
-     */
+    /** Verify that DMRH can't be uninstalled from managed user. */
     @Postsubmit(reason = "new test")
     @EnsureHasDeviceOwner
     @EnsureHasDevicePolicyManagerRoleHolder
     @Test
     public void uninstallNotAllowedForNonPreinstalledDmrhWhenManaged() {
-        assertThrows(NeneException.class, () ->
-                dpmRoleHolder(sDeviceState).pkg().uninstall(TestApis.users().instrumented()));
+        assertThrows(
+                NeneException.class,
+                () -> dpmRoleHolder(sDeviceState).pkg().uninstall(TestApis.users().instrumented()));
         assertThat(dpmRoleHolder(sDeviceState).pkg().installedOnUser()).isTrue();
     }
 
     /**
      * Verifies that a non-preinstalled DMRH on the work profile can be uninstalled from the
-     * personal user.
-     * If the DMRH is preinstalled, the behaviour will be different that the ability for the
-     * personal side to "uninstall updates" is blocked. Ideally we want to test this scenario as
-     * well but getting a preinstalled DMRH in CTS is not possible right now.
+     * personal user. If the DMRH is preinstalled, the behaviour will be different that the ability
+     * for the personal side to "uninstall updates" is blocked. Ideally we want to test this
+     * scenario as well but getting a preinstalled DMRH in CTS is not possible right now.
      */
     @Postsubmit(reason = "new test")
     @EnsureHasWorkProfile
@@ -602,7 +643,8 @@ public class DevicePolicyManagementRoleHolderTest {
         String defaultDmrh =
                 DevicePolicyManagementRoleUtils.getDefaultRoleHolderPackageName(sContext);
         assumeNotNull(defaultDmrh);
-        assumeTrue("Default DMRH package must be installed",
+        assumeTrue(
+                "Default DMRH package must be installed",
                 TestApis.packages().find(defaultDmrh).installedOnUser());
         TestApp dpc = getDeviceAdminTestApp(/* isTestOnly */ false);
         ComponentName adminComponent = getDeviceAdminComponentName(dpc);
@@ -741,10 +783,10 @@ public class DevicePolicyManagementRoleHolderTest {
      * Verifies that the checks for adding a DMRH cannot be bypassed when a non test-only DMRH
      * exists on a multi-user managed device.
      *
-     * <p> The test manually sets a non testOnly DMRH on the initial user (most often user 10),
-     * then provisions the device using a testOnly DMRH set on system user (user 0).
-     * It is necessary sing two different DMRHs as using a non testOnly test app for MUM
-     * provisioning will throw an error during cleanup.
+     * <p>The test manually sets a non testOnly DMRH on the initial user (most often user 10), then
+     * provisions the device using a testOnly DMRH set on system user (user 0). It is necessary sing
+     * two different DMRHs as using a non testOnly test app for MUM provisioning will throw an error
+     * during cleanup.
      */
     @Test
     @Postsubmit(reason = "new test")
@@ -777,8 +819,10 @@ public class DevicePolicyManagementRoleHolderTest {
         var dmrhPackageName = dpmRoleHolder(sDeviceState).packageName();
 
         try (var ignored1 = nonTestOnlyTestApp.install(TestApis.users().initial());
-                var ignored2 = TestApis.devicePolicy().setDevicePolicyManagementRoleHolder(
-                        nonTestOnlyTestApp.pkg(), TestApis.users().initial())) {
+                var ignored2 =
+                        TestApis.devicePolicy()
+                                .setDevicePolicyManagementRoleHolder(
+                                        nonTestOnlyTestApp.pkg(), TestApis.users().initial())) {
             try {
                 provisionMultiuserManagedDevice(dmrhPackageName);
                 assertThat(callDmrhQualificationApi(api)).isFalse();
@@ -791,7 +835,9 @@ public class DevicePolicyManagementRoleHolderTest {
     private static void provisionMultiuserManagedDevice(String dmrhPackageName) {
         withIncompleteSetupOnAllUsers(
                 () -> {
-                    var params = new MultiuserManagedDeviceProvisioningParams.Builder(dmrhPackageName).build();
+                    var params =
+                            new MultiuserManagedDeviceProvisioningParams.Builder(dmrhPackageName)
+                                    .build();
                     try {
                         sDevicePolicyManager.provisionMultiuserManagedDevice(params);
                     } catch (ProvisioningException e) {

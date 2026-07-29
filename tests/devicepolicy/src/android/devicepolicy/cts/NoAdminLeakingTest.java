@@ -30,13 +30,13 @@ import android.app.admin.RemoteDevicePolicyManager;
 import android.content.ComponentName;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
+import com.android.bedstead.enterprise.policies.LockscreenPolicyWithUnifiedChallenge;
+import com.android.bedstead.enterprise.policies.ScreenCaptureDisabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireDoesNotHaveFeature;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.enterprise.policies.LockscreenPolicyWithUnifiedChallenge;
-import com.android.bedstead.enterprise.policies.ScreenCaptureDisabled;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppInstance;
 
@@ -59,9 +59,7 @@ import java.util.function.BiConsumer;
 @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
 @RunWith(BedsteadJUnit4.class)
 public class NoAdminLeakingTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final TestApp sTestApp = testApps(sDeviceState).any();
 
@@ -69,8 +67,7 @@ public class NoAdminLeakingTest {
     @CanSetPolicyTest(policy = LockscreenPolicyWithUnifiedChallenge.class)
     @Test
     public void testPasswordQuality_adminPolicyNotAvailableToNonAdmin() {
-        assertOnlyAggregatePolicyAvailableToNonAdmin(
-                (dpm, who) -> dpm.getPasswordQuality(who));
+        assertOnlyAggregatePolicyAvailableToNonAdmin((dpm, who) -> dpm.getPasswordQuality(who));
     }
 
     @Postsubmit(reason = "new test")
@@ -141,8 +138,7 @@ public class NoAdminLeakingTest {
     @CanSetPolicyTest(policy = LockscreenPolicyWithUnifiedChallenge.class)
     @Test
     public void testPasswordExpiration_adminPolicyNotAvailableToNonAdmin() {
-        assertOnlyAggregatePolicyAvailableToNonAdmin(
-                (dpm, who) -> dpm.getPasswordExpiration(who));
+        assertOnlyAggregatePolicyAvailableToNonAdmin((dpm, who) -> dpm.getPasswordExpiration(who));
     }
 
     @Postsubmit(reason = "new test")
@@ -165,8 +161,7 @@ public class NoAdminLeakingTest {
     @CanSetPolicyTest(policy = LockscreenPolicyWithUnifiedChallenge.class)
     @Test
     public void testMaximumTimeToLock_adminPolicyNotAvailableToNonAdmin() {
-        assertOnlyAggregatePolicyAvailableToNonAdmin(
-                (dpm, who) -> dpm.getMaximumTimeToLock(who));
+        assertOnlyAggregatePolicyAvailableToNonAdmin((dpm, who) -> dpm.getMaximumTimeToLock(who));
     }
 
     @Postsubmit(reason = "new test")
@@ -181,7 +176,8 @@ public class NoAdminLeakingTest {
     @CanSetPolicyTest(policy = ScreenCaptureDisabled.class)
     @Test
     public void testScreenCaptureDisabled_adminPolicyNotAvailableToNonAdmin() {
-        Assume.assumeFalse("Test not suitable for non-deviceadmins",
+        Assume.assumeFalse(
+                "Test not suitable for non-deviceadmins",
                 dpc(sDeviceState).componentName() == null);
         assertOnlyAggregatePolicyAvailableToNonAdmin(
                 (dpm, who) -> dpm.getScreenCaptureDisabled(who));
@@ -192,9 +188,10 @@ public class NoAdminLeakingTest {
     @Test
     public void testTrustAgentConfiguration_adminPolicyNotAvailableToNonAdmin() {
         assertOnlyAggregatePolicyAvailableToNonAdmin(
-                (dpm, who) -> dpm.getTrustAgentConfiguration(who,
-                        dpc(sDeviceState).componentName()
-                        /* agent component, need to be non-null */));
+                (dpm, who) ->
+                        dpm.getTrustAgentConfiguration(
+                                who, dpc(sDeviceState).componentName()
+                                /* agent component, need to be non-null */ ));
     }
 
     // TODO(b/210996030): replace this with test method parametrization and separate "null" case.
@@ -207,8 +204,7 @@ public class NoAdminLeakingTest {
             SecurityException adminPackageEx = null;
             try {
                 // Requesting policy for an admin from a different app should throw.
-                accessor.accept(testApp.devicePolicyManager(),
-                        dpc(sDeviceState).componentName());
+                accessor.accept(testApp.devicePolicyManager(), dpc(sDeviceState).componentName());
                 fail("Checking particular admin policy shouldn't be allowed for non admin");
             } catch (SecurityException e) {
                 adminPackageEx = e;
@@ -226,10 +222,12 @@ public class NoAdminLeakingTest {
 
             // Both exceptions should have the same message (except package name) to avoid revealing
             // admin existence.
-            String adminMessage = adminPackageEx.getMessage()
-                    .replace(dpc(sDeviceState).componentName().toString(), "");
-            String nonexistentMessage = nonexistentPackageEx.getMessage()
-                    .replace(nonexistentComponent.toString(), "");
+            String adminMessage =
+                    adminPackageEx
+                            .getMessage()
+                            .replace(dpc(sDeviceState).componentName().toString(), "");
+            String nonexistentMessage =
+                    nonexistentPackageEx.getMessage().replace(nonexistentComponent.toString(), "");
             assertThat(adminMessage).isEqualTo(nonexistentMessage);
         }
     }

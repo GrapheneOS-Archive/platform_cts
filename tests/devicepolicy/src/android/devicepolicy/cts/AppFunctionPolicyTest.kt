@@ -25,9 +25,9 @@ import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
 import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.policies.AppFunctionsPolicy
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.bedstead.enterprise.policies.AppFunctionsPolicy
 import com.android.compatibility.common.util.ApiTest
 import com.google.common.truth.Truth.assertThat
 import org.junit.ClassRule
@@ -58,9 +58,7 @@ class AppFunctionPolicyTest {
     fun getAppFunctionPolicy_notAllowed_throwsException() {
         val remoteDpm = deviceState.dpc().devicePolicyManager()
 
-        assertThrows(SecurityException::class.java) {
-            remoteDpm.getAppFunctionsPolicy()
-        }
+        assertThrows(SecurityException::class.java) { remoteDpm.getAppFunctionsPolicy() }
     }
 
     @Test

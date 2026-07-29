@@ -51,8 +51,7 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class PackageSuspensionTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
     private static final String sNonexistentPackage = "android.devicepolicy.cts.non-existentapp";
 
     private ComponentName mAdmin;
@@ -70,15 +69,16 @@ public final class PackageSuspensionTest {
         skipRoleHolderTestIfFlagNotEnabled();
         String testApp = testApp(sDeviceState).packageName();
         try {
-            dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                    mAdmin, new String[] {testApp}, /* suspended */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPackagesSuspended(mAdmin, new String[] {testApp}, /* suspended */ true);
 
-            assertThat(
-                    dpc(sDeviceState).devicePolicyManager().isPackageSuspended(mAdmin, testApp)
-            ).isTrue();
+            assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(mAdmin, testApp))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                    mAdmin, new String[] {testApp},  /* suspended */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPackagesSuspended(mAdmin, new String[] {testApp}, /* suspended */ false);
         }
     }
 
@@ -89,8 +89,9 @@ public final class PackageSuspensionTest {
     public void isPackageSuspended_packageIsNotSuspended_returnFalse() throws Exception {
         String testApp = testApp(sDeviceState).packageName();
         skipRoleHolderTestIfFlagNotEnabled();
-        dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                mAdmin, new String[] {testApp},  /* suspended */ false);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPackagesSuspended(mAdmin, new String[] {testApp}, /* suspended */ false);
 
         assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(mAdmin, testApp))
                 .isFalse();
@@ -104,15 +105,18 @@ public final class PackageSuspensionTest {
         skipRoleHolderTestIfFlagNotEnabled();
         String testApp = testApp(sDeviceState).packageName();
         try {
-            assertThat(dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                    mAdmin, new String[] {testApp},  /* suspended */ true)
-            ).isEmpty();
-            assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                    mAdmin, testApp)
-            ).isTrue();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .setPackagesSuspended(
+                                            mAdmin, new String[] {testApp}, /* suspended */ true))
+                    .isEmpty();
+            assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(mAdmin, testApp))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                    mAdmin, new String[] {testApp},  /* suspended */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPackagesSuspended(mAdmin, new String[] {testApp}, /* suspended */ false);
         }
     }
 
@@ -126,15 +130,30 @@ public final class PackageSuspensionTest {
         try (TestAppInstance anotherApp = testApps(sDeviceState).any().install()) {
             String anotherTestApp = anotherApp.packageName();
             try {
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        mAdmin, new String[]{testApp, anotherTestApp},  /* suspended */ true);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                mAdmin,
+                                new String[] {testApp, anotherTestApp}, /* suspended */
+                                true);
 
-                assertThat(dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        mAdmin, new String[]{testApp, anotherTestApp},  /* suspended */ true)
-                ).isEmpty();
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .setPackagesSuspended(
+                                                mAdmin,
+                                                new String[] {
+                                                    testApp, anotherTestApp
+                                                }, /* suspended */
+                                                true))
+                        .isEmpty();
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        mAdmin, new String[]{testApp, anotherTestApp},  /* suspended */ false);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                mAdmin,
+                                new String[] {testApp, anotherTestApp}, /* suspended */
+                                false);
             }
         }
     }
@@ -144,9 +163,14 @@ public final class PackageSuspensionTest {
     @Postsubmit(reason = "new test")
     public void setPackagesSuspended_suspendUninstalledPackage_notSuspended() throws Exception {
         skipRoleHolderTestIfFlagNotEnabled();
-        assertThat(dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                mAdmin, new String[] {sNonexistentPackage},  /* suspended */ true)
-        ).isEqualTo(new String[] {sNonexistentPackage});
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPackagesSuspended(
+                                        mAdmin,
+                                        new String[] {sNonexistentPackage}, /* suspended */
+                                        true))
+                .isEqualTo(new String[] {sNonexistentPackage});
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
@@ -158,18 +182,22 @@ public final class PackageSuspensionTest {
         String testApp = testApp(sDeviceState).packageName();
         try {
             // Start with suspended package
-            dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                    mAdmin, new String[] {testApp},  /* suspended */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPackagesSuspended(mAdmin, new String[] {testApp}, /* suspended */ true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                    mAdmin, new String[] {testApp},  /* suspended */ false)
-            ).isEmpty();
-            assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                    mAdmin, testApp)
-            ).isFalse();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .setPackagesSuspended(
+                                            mAdmin, new String[] {testApp}, /* suspended */ false))
+                    .isEmpty();
+            assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(mAdmin, testApp))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                    mAdmin, new String[] {testApp},  /* suspended */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPackagesSuspended(mAdmin, new String[] {testApp}, /* suspended */ false);
         }
     }
 
@@ -179,11 +207,14 @@ public final class PackageSuspensionTest {
     @EnsureTestAppInstalled
     public void setPackagesSuspended_unsuspendAlreadyUnsuspendedPackage_returnsEmpty() {
         skipRoleHolderTestIfFlagNotEnabled();
-        assertThat(dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                mAdmin,
-                new String[] {testApp(sDeviceState).packageName()},
-                /* suspended */ false)
-        ).isEmpty();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPackagesSuspended(
+                                        mAdmin,
+                                        new String[] {testApp(sDeviceState).packageName()},
+                                        /* suspended */ false))
+                .isEmpty();
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
@@ -191,10 +222,14 @@ public final class PackageSuspensionTest {
     @Postsubmit(reason = "new test")
     public void setPackagesSuspended_unsuspendNonexistentPackage_remainUnuspended() {
         skipRoleHolderTestIfFlagNotEnabled();
-        assertThat(dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                mAdmin,
-                new String[] {sNonexistentPackage},
-                /* suspended */ false)).isEqualTo(new String[] {sNonexistentPackage});
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPackagesSuspended(
+                                        mAdmin,
+                                        new String[] {sNonexistentPackage},
+                                        /* suspended */ false))
+                .isEqualTo(new String[] {sNonexistentPackage});
     }
 
     @CanSetPolicyTest(policy = SuspendPackage.class)
@@ -208,18 +243,33 @@ public final class PackageSuspensionTest {
             String anotherTestApp = anotherApp.packageName();
             try {
                 // Suspend both packages in two calls
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        mAdmin, new String[] {testApp},  /* suspended */ true);
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        mAdmin, new String[] {testApp, anotherTestApp}, /* suspended */ true);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(mAdmin, new String[] {testApp}, /* suspended */ true);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                mAdmin,
+                                new String[] {testApp, anotherTestApp}, /* suspended */
+                                true);
                 // Assert suspension state
-                assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                        mAdmin, testApp)).isTrue();
-                assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                        mAdmin, anotherTestApp)).isTrue();
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .isPackageSuspended(mAdmin, testApp))
+                        .isTrue();
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .isPackageSuspended(mAdmin, anotherTestApp))
+                        .isTrue();
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        mAdmin, new String[]{testApp, anotherTestApp}, /* suspended */ false);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                mAdmin,
+                                new String[] {testApp, anotherTestApp}, /* suspended */
+                                false);
             }
         }
     }
@@ -236,22 +286,42 @@ public final class PackageSuspensionTest {
             String anotherTestApp = anotherApp.packageName();
             try {
                 // Start with packages suspended
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        mAdmin, new String[]{testApp, anotherTestApp}, /* suspended */ true);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                mAdmin,
+                                new String[] {testApp, anotherTestApp}, /* suspended */
+                                true);
                 // Unsuspend packages in two calls
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        mAdmin, new String[]{anotherTestApp},  /* suspended */ false);
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        mAdmin, new String[]{testApp, anotherTestApp},  /* suspended */ false);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                mAdmin, new String[] {anotherTestApp}, /* suspended */ false);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                mAdmin,
+                                new String[] {testApp, anotherTestApp}, /* suspended */
+                                false);
                 // Assert suspension state
-                assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                        mAdmin, testApp)).isFalse();
-                assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                        mAdmin, anotherTestApp)).isFalse();
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .isPackageSuspended(mAdmin, testApp))
+                        .isFalse();
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .isPackageSuspended(mAdmin, anotherTestApp))
+                        .isFalse();
 
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        mAdmin, new String[]{testApp, anotherTestApp},  /* suspended */ false);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                mAdmin,
+                                new String[] {testApp, anotherTestApp}, /* suspended */
+                                false);
             }
         }
     }
@@ -265,15 +335,26 @@ public final class PackageSuspensionTest {
         skipRoleHolderTestIfFlagNotEnabled();
         try {
             // Suspend both packages
-            assertThat(dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                    mAdmin, new String[] {testApp, sNonexistentPackage}, /* suspended */ true))
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .setPackagesSuspended(
+                                            mAdmin,
+                                            new String[] {
+                                                testApp, sNonexistentPackage
+                                            }, /* suspended */
+                                            true))
                     .isEqualTo(new String[] {sNonexistentPackage});
             // Assert suspension state
-            assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                    mAdmin, testApp)).isTrue();
+            assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(mAdmin, testApp))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                    mAdmin, new String[] {testApp, sNonexistentPackage},  /* suspended */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPackagesSuspended(
+                            mAdmin,
+                            new String[] {testApp, sNonexistentPackage}, /* suspended */
+                            false);
         }
     }
 
@@ -291,25 +372,48 @@ public final class PackageSuspensionTest {
             String anotherTestApp = anotherApp.packageName();
             try {
                 // Suspend packages from different admins
-                assertThat(dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        dpc(sDeviceState).componentName(), new String[]{testApp},
-                        /* suspended */ true)
-                ).isEmpty();
-                assertThat(dpmRoleHolder(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        null, new String[]{testApp, anotherTestApp},  /* suspended */ true)
-                ).isEmpty();
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .setPackagesSuspended(
+                                                dpc(sDeviceState).componentName(),
+                                                new String[] {testApp},
+                                                /* suspended */ true))
+                        .isEmpty();
+                assertThat(
+                                dpmRoleHolder(sDeviceState)
+                                        .devicePolicyManager()
+                                        .setPackagesSuspended(
+                                                null,
+                                                new String[] {
+                                                    testApp, anotherTestApp
+                                                }, /* suspended */
+                                                true))
+                        .isEmpty();
                 // Assert package state
-                assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                        mAdmin, testApp)).isTrue();
-                assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                        mAdmin, anotherTestApp)).isTrue();
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .isPackageSuspended(mAdmin, testApp))
+                        .isTrue();
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .isPackageSuspended(mAdmin, anotherTestApp))
+                        .isTrue();
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        dpc(sDeviceState).componentName(), new String[]{testApp},
-                        /* suspended */ false);
-                dpmRoleHolder(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        null, new String[]{testApp, anotherTestApp},
-                        /* suspended */ false);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                dpc(sDeviceState).componentName(),
+                                new String[] {testApp},
+                                /* suspended */ false);
+                dpmRoleHolder(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                null,
+                                new String[] {testApp, anotherTestApp},
+                                /* suspended */ false);
             }
         }
     }
@@ -325,27 +429,47 @@ public final class PackageSuspensionTest {
         try (TestAppInstance anotherApp = testApps(sDeviceState).any().install()) {
             String anotherTestApp = anotherApp.packageName();
             try {
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        dpc(sDeviceState).componentName(), new String[]{testApp},
-                        /* suspended */ true);
-                dpmRoleHolder(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        null, new String[]{anotherTestApp},  /* suspended */ true);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                dpc(sDeviceState).componentName(),
+                                new String[] {testApp},
+                                /* suspended */ true);
+                dpmRoleHolder(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                null, new String[] {anotherTestApp}, /* suspended */ true);
 
-                assertThat(dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        dpc(sDeviceState).componentName(), new String[]{testApp, anotherTestApp},
-                        /* suspended */ false)
-                ).isEqualTo(new String[]{anotherTestApp});
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .setPackagesSuspended(
+                                                dpc(sDeviceState).componentName(),
+                                                new String[] {testApp, anotherTestApp},
+                                                /* suspended */ false))
+                        .isEqualTo(new String[] {anotherTestApp});
 
-                assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                        mAdmin, testApp)).isFalse();
-                assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                        mAdmin, anotherTestApp)).isTrue();
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .isPackageSuspended(mAdmin, testApp))
+                        .isFalse();
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .isPackageSuspended(mAdmin, anotherTestApp))
+                        .isTrue();
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        dpc(sDeviceState).componentName(), new String[]{testApp},
-                        /* suspended */ false);
-                dpmRoleHolder(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        null, new String[]{anotherTestApp},  /* suspended */ false);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                dpc(sDeviceState).componentName(),
+                                new String[] {testApp},
+                                /* suspended */ false);
+                dpmRoleHolder(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                null, new String[] {anotherTestApp}, /* suspended */ false);
             }
         }
     }
@@ -356,8 +480,9 @@ public final class PackageSuspensionTest {
     public void isPackageSuspended_notAllowed_throwsException() {
         skipRoleHolderTestIfFlagNotEnabled();
         String testApp = testApp(sDeviceState).packageName();
-        assertThrows(SecurityException.class, () ->
-                dpc(sDeviceState).devicePolicyManager().isPackageSuspended(mAdmin, testApp));
+        assertThrows(
+                SecurityException.class,
+                () -> dpc(sDeviceState).devicePolicyManager().isPackageSuspended(mAdmin, testApp));
     }
 
     @CannotSetPolicyTest(policy = SuspendPackage.class)
@@ -367,13 +492,19 @@ public final class PackageSuspensionTest {
         skipRoleHolderTestIfFlagNotEnabled();
         String testApp = testApp(sDeviceState).packageName();
         try {
-            assertThrows(SecurityException.class, () ->
-                    dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                                    mAdmin, new String[] {testApp},  /* suspended */ true));
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .setPackagesSuspended(
+                                            mAdmin, new String[] {testApp}, /* suspended */ true));
         } finally {
             try {
-                dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                        mAdmin, new String[] {testApp},  /* suspended */ false);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPackagesSuspended(
+                                mAdmin, new String[] {testApp}, /* suspended */ false);
             } catch (SecurityException ex) {
                 // Expected
             }
@@ -383,9 +514,11 @@ public final class PackageSuspensionTest {
     private void skipRoleHolderTestIfFlagNotEnabled() {
         try {
             if (dpc(sDeviceState) == dpmRoleHolder(sDeviceState)) {
-                assumeTrue("This test only runs with flag "
-                        + Flags.FLAG_SUSPEND_PACKAGES_COEXISTENCE
-                        + " is enabled", Flags.suspendPackagesCoexistence());
+                assumeTrue(
+                        "This test only runs with flag "
+                                + Flags.FLAG_SUSPEND_PACKAGES_COEXISTENCE
+                                + " is enabled",
+                        Flags.suspendPackagesCoexistence());
             }
         } catch (IllegalStateException e) {
             // Fine - DMRH is not set

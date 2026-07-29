@@ -103,15 +103,15 @@ import java.lang.annotation.RetentionPolicy;
 @RunWith(BedsteadJUnit4.class)
 public final class PermissionGrantTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     // From PermissionController ADMIN_AUTO_GRANTED_PERMISSIONS_ALERTING_NOTIFICATION_CHANNEL_ID
     private static final String AUTO_GRANTED_PERMISSIONS_CHANNEL_ID =
             "alerting auto granted permissions";
     private static final String PERMISSION_CONTROLLER_PACKAGE_NAME =
-            TestApis.context().instrumentedContext().getPackageManager()
+            TestApis.context()
+                    .instrumentedContext()
+                    .getPackageManager()
                     .getPermissionControllerPackageName();
 
     private static final String GRANTABLE_PERMISSION = READ_CALENDAR;
@@ -120,65 +120,67 @@ public final class PermissionGrantTest {
     private static final String PERMISSION_B = WRITE_CALENDAR;
 
     @StringTestParameter({
-            ACCESS_FINE_LOCATION,
-            ACCESS_BACKGROUND_LOCATION,
-            ACCESS_COARSE_LOCATION,
-            CAMERA,
-            ACTIVITY_RECOGNITION,
-            BODY_SENSORS})
-    @Retention(RetentionPolicy.RUNTIME)
-    private @interface SensorPermissionTestParameter {
-    }
-
-    @StringTestParameter({
-            ACCESS_FINE_LOCATION,
-            ACCESS_BACKGROUND_LOCATION,
-            ACCESS_COARSE_LOCATION})
-    @Retention(RetentionPolicy.RUNTIME)
-    private @interface LocationPermissionTestParameter {
-    }
-
-    @StringTestParameter({
-            // Grantable permission
-            READ_CALENDAR,
-            READ_SMS, // All DPCs can deny sms permission
-            // All DPCs can deny sensor permissions
-            ACCESS_FINE_LOCATION,
-            ACCESS_BACKGROUND_LOCATION,
-            ACCESS_COARSE_LOCATION,
-            CAMERA,
-            ACTIVITY_RECOGNITION,
-            BODY_SENSORS
+        ACCESS_FINE_LOCATION,
+        ACCESS_BACKGROUND_LOCATION,
+        ACCESS_COARSE_LOCATION,
+        CAMERA,
+        ACTIVITY_RECOGNITION,
+        BODY_SENSORS
     })
     @Retention(RetentionPolicy.RUNTIME)
-    private @interface DeniablePermissionTestParameter {
-    }
+    private @interface SensorPermissionTestParameter {}
+
+    @StringTestParameter({ACCESS_FINE_LOCATION, ACCESS_BACKGROUND_LOCATION, ACCESS_COARSE_LOCATION})
+    @Retention(RetentionPolicy.RUNTIME)
+    private @interface LocationPermissionTestParameter {}
+
+    @StringTestParameter({
+        // Grantable permission
+        READ_CALENDAR,
+        READ_SMS, // All DPCs can deny sms permission
+        // All DPCs can deny sensor permissions
+        ACCESS_FINE_LOCATION,
+        ACCESS_BACKGROUND_LOCATION,
+        ACCESS_COARSE_LOCATION,
+        CAMERA,
+        ACTIVITY_RECOGNITION,
+        BODY_SENSORS
+    })
+    @Retention(RetentionPolicy.RUNTIME)
+    private @interface DeniablePermissionTestParameter {}
 
     private static final String NON_EXISTING_PACKAGE_NAME = "non.existing.package";
     private static final String NOT_DECLARED_PERMISSION = "not.declared.permission";
 
-    private static final TestApp sTestApp = testApps(sDeviceState).query()
-            .wherePermissions().contains(
-                    READ_SMS,
-                    CAMERA,
-                    ACTIVITY_RECOGNITION,
-                    BODY_SENSORS,
-                    READ_CONTACTS,
-                    ACCESS_FINE_LOCATION,
-                    ACCESS_BACKGROUND_LOCATION,
-                    ACCESS_COARSE_LOCATION
-            ).wherePermissions().doesNotContain(
-                    NOT_DECLARED_PERMISSION
-            ).get();
-    private static final TestApp sNotInstalledTestApp = testApps(sDeviceState).query()
-            .wherePermissions().contains(GRANTABLE_PERMISSION)
-            .whereActivities().isNotEmpty().get();
+    private static final TestApp sTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .wherePermissions()
+                    .contains(
+                            READ_SMS,
+                            CAMERA,
+                            ACTIVITY_RECOGNITION,
+                            BODY_SENSORS,
+                            READ_CONTACTS,
+                            ACCESS_FINE_LOCATION,
+                            ACCESS_BACKGROUND_LOCATION,
+                            ACCESS_COARSE_LOCATION)
+                    .wherePermissions()
+                    .doesNotContain(NOT_DECLARED_PERMISSION)
+                    .get();
+    private static final TestApp sNotInstalledTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .wherePermissions()
+                    .contains(GRANTABLE_PERMISSION)
+                    .whereActivities()
+                    .isNotEmpty()
+                    .get();
     private static TestAppInstance sTestAppInstance;
 
     @BeforeClass
     public static void setupClass() {
-        sTestAppInstance =
-                sTestApp.install(TestApis.users().instrumented());
+        sTestAppInstance = sTestApp.install(TestApis.users().instrumented());
     }
 
     @AfterClass
@@ -186,34 +188,49 @@ public final class PermissionGrantTest {
         sTestAppInstance.uninstall();
     }
 
-  @CanSetPolicyTest(policy = SetPermissionGrantState.class)
-  @Ignore("b/290932414")
-  public void denyPermission_setsGrantState(@DeniablePermissionTestParameter String permission) {
+    @CanSetPolicyTest(policy = SetPermissionGrantState.class)
+    @Ignore("b/290932414")
+    public void denyPermission_setsGrantState(@DeniablePermissionTestParameter String permission) {
         // TODO(b/409348309): Remove assumption after flag rollout.
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), permission);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                permission);
         try {
-            boolean wasSet = dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            permission, PERMISSION_GRANT_STATE_DENIED);
+            boolean wasSet =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    permission,
+                                    PERMISSION_GRANT_STATE_DENIED);
 
-            assertWithMessage("setPermissionGrantState did not return true")
-                    .that(wasSet).isTrue();
+            assertWithMessage("setPermissionGrantState did not return true").that(wasSet).isTrue();
             assertWithMessage("Permission grant state should be set to denied but was not")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            permission))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName(),
+                                            permission))
                     .isEqualTo(PERMISSION_GRANT_STATE_DENIED);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            existingGrantState);
         }
     }
 
@@ -224,56 +241,84 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), GRANTABLE_PERMISSION);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                GRANTABLE_PERMISSION);
 
         try {
-            boolean wasSet = dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_GRANTED);
+            boolean wasSet =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    GRANTABLE_PERMISSION,
+                                    PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("setPermissionGrantState did not return true")
-                    .that(wasSet).isTrue();
+            assertWithMessage("setPermissionGrantState did not return true").that(wasSet).isTrue();
             assertWithMessage("Permission grant state should be set to granted but was not")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName(),
+                                            GRANTABLE_PERMISSION))
                     .isEqualTo(PERMISSION_GRANT_STATE_GRANTED);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    GRANTABLE_PERMISSION, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            existingGrantState);
         }
     }
 
-  @PolicyAppliesTest(policy = SetPermissionGrantState.class)
-  @Ignore("b/290932414")
-  public void denyPermission_permissionIsDenied(
-      @DeniablePermissionTestParameter String permission) {
+    @PolicyAppliesTest(policy = SetPermissionGrantState.class)
+    @Ignore("b/290932414")
+    public void denyPermission_permissionIsDenied(
+            @DeniablePermissionTestParameter String permission) {
         // TODO(b/409348309): Remove assumption after flag rollout.
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), permission);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                permission);
         try {
             sTestApp.pkg().grantPermission(TestApis.users().instrumented(), permission);
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, PERMISSION_GRANT_STATE_DENIED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            PERMISSION_GRANT_STATE_DENIED);
 
-            assertWithMessage("Permission should not be granted but was").that(
-                    sTestApp.pkg().hasPermission(permission)).isFalse();
+            assertWithMessage("Permission should not be granted but was")
+                    .that(sTestApp.pkg().hasPermission(permission))
+                    .isFalse();
 
             // TODO(b/204041462): Test that the app cannot request the permission
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            existingGrantState);
             sTestApp.pkg().denyPermission(TestApis.users().instrumented(), permission);
         }
     }
@@ -285,31 +330,42 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), GRANTABLE_PERMISSION);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                GRANTABLE_PERMISSION);
         try {
-            sTestApp.pkg().denyPermission(TestApis.users().instrumented(),
-                    GRANTABLE_PERMISSION);
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_GRANTED);
+            sTestApp.pkg().denyPermission(TestApis.users().instrumented(), GRANTABLE_PERMISSION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("Permission should be granted but was not").that(
-                    sTestApp.pkg().hasPermission(GRANTABLE_PERMISSION)).isTrue();
+            assertWithMessage("Permission should be granted but was not")
+                    .that(sTestApp.pkg().hasPermission(GRANTABLE_PERMISSION))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    GRANTABLE_PERMISSION, existingGrantState);
-            sTestApp.pkg().denyPermission(TestApis.users().instrumented(),
-                    GRANTABLE_PERMISSION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            existingGrantState);
+            sTestApp.pkg().denyPermission(TestApis.users().instrumented(), GRANTABLE_PERMISSION);
         }
     }
 
-  @PolicyDoesNotApplyTest(policy = SetPermissionGrantState.class)
-  @Ignore("b/290932414")
-  public void denyPermission_doesNotApply_permissionIsNotDenied(
-      @DeniablePermissionTestParameter String permission) {
+    @PolicyDoesNotApplyTest(policy = SetPermissionGrantState.class)
+    @Ignore("b/290932414")
+    public void denyPermission_doesNotApply_permissionIsNotDenied(
+            @DeniablePermissionTestParameter String permission) {
         // TODO(b/409348309): Remove assumption after flag rollout.
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
@@ -317,24 +373,29 @@ public final class PermissionGrantTest {
         try {
             sTestApp.pkg().grantPermission(TestApis.users().instrumented(), permission);
 
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, PERMISSION_GRANT_STATE_DENIED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            PERMISSION_GRANT_STATE_DENIED);
 
-            assertWithMessage("Permission should not be denied but was").that(
-                    sTestApp.pkg().hasPermission(permission)).isTrue();
+            assertWithMessage("Permission should not be denied but was")
+                    .that(sTestApp.pkg().hasPermission(permission))
+                    .isTrue();
         } finally {
             sTestApp.pkg().denyPermission(TestApis.users().instrumented(), permission);
         }
     }
 
-  @PolicyDoesNotApplyTest(policy = SetPermissionGrantState.class)
-  @AdditionalQueryParameters(
-      forTestApp = "dpc",
-      query = @Query(targetSdkVersion = @IntegerQuery(isLessThan = U)))
-  @Ignore("b/290932414")
-  public void grantPermission_doesNotApply_permissionIsNotGranted(
-      @DeniablePermissionTestParameter String permission) {
+    @PolicyDoesNotApplyTest(policy = SetPermissionGrantState.class)
+    @AdditionalQueryParameters(
+            forTestApp = "dpc",
+            query = @Query(targetSdkVersion = @IntegerQuery(isLessThan = U)))
+    @Ignore("b/290932414")
+    public void grantPermission_doesNotApply_permissionIsNotGranted(
+            @DeniablePermissionTestParameter String permission) {
         // TODO(b/409348309): Remove assumption after flag rollout.
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
@@ -342,12 +403,17 @@ public final class PermissionGrantTest {
         try {
             sTestApp.pkg().denyPermission(TestApis.users().instrumented(), permission);
 
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, PERMISSION_GRANT_STATE_GRANTED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("Permission should not be granted but was").that(
-                    sTestApp.pkg().hasPermission(permission)).isFalse();
+            assertWithMessage("Permission should not be granted but was")
+                    .that(sTestApp.pkg().hasPermission(permission))
+                    .isFalse();
         } finally {
             sTestApp.pkg().denyPermission(TestApis.users().instrumented(), permission);
         }
@@ -361,9 +427,16 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState).devicePolicyManager()
-                .setPermissionGrantState(dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                        permission, PERMISSION_GRANT_STATE_GRANTED));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPermissionGrantState(
+                                        dpc(sDeviceState).componentName(),
+                                        sTestApp.packageName(),
+                                        permission,
+                                        PERMISSION_GRANT_STATE_GRANTED));
     }
 
     // TODO(b/204041462): Add test that the user can manually grant sensor permissions
@@ -375,29 +448,46 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), DEVELOPMENT_PERMISSION);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                DEVELOPMENT_PERMISSION);
         try {
             boolean wasSet =
-                    dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            DEVELOPMENT_PERMISSION, PERMISSION_GRANT_STATE_GRANTED);
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    DEVELOPMENT_PERMISSION,
+                                    PERMISSION_GRANT_STATE_GRANTED);
 
             assertWithMessage("setPermissionGrantState did not return false")
-                    .that(wasSet).isFalse();
+                    .that(wasSet)
+                    .isFalse();
             assertWithMessage("Permission grant state should not be set to granted but was")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            DEVELOPMENT_PERMISSION))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName(),
+                                            DEVELOPMENT_PERMISSION))
                     .isNotEqualTo(PERMISSION_GRANT_STATE_GRANTED);
             assertWithMessage("Permission should not be granted but was")
-                    .that(sTestApp.pkg().hasPermission(
-                    DEVELOPMENT_PERMISSION)).isFalse();
+                    .that(sTestApp.pkg().hasPermission(DEVELOPMENT_PERMISSION))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    DEVELOPMENT_PERMISSION, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            DEVELOPMENT_PERMISSION,
+                            existingGrantState);
         }
     }
 
@@ -408,26 +498,43 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), DEVELOPMENT_PERMISSION);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                DEVELOPMENT_PERMISSION);
         try {
             boolean wasSet =
-                    dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            DEVELOPMENT_PERMISSION, PERMISSION_GRANT_STATE_DENIED);
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    DEVELOPMENT_PERMISSION,
+                                    PERMISSION_GRANT_STATE_DENIED);
 
             assertWithMessage("setPermissionGrantState did not return false")
-                    .that(wasSet).isFalse();
+                    .that(wasSet)
+                    .isFalse();
             assertWithMessage("Permission grant state should not be set to granted but was")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            DEVELOPMENT_PERMISSION))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName(),
+                                            DEVELOPMENT_PERMISSION))
                     .isNotEqualTo(PERMISSION_GRANT_STATE_DENIED);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    DEVELOPMENT_PERMISSION, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            DEVELOPMENT_PERMISSION,
+                            existingGrantState);
         }
     }
 
@@ -438,21 +545,34 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), DEVELOPMENT_PERMISSION);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                DEVELOPMENT_PERMISSION);
         try {
             boolean wasSet =
-                    dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            DEVELOPMENT_PERMISSION, PERMISSION_GRANT_STATE_DEFAULT);
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    DEVELOPMENT_PERMISSION,
+                                    PERMISSION_GRANT_STATE_DEFAULT);
 
             assertWithMessage("setPermissionGrantState did not return false")
-                    .that(wasSet).isFalse();
+                    .that(wasSet)
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    DEVELOPMENT_PERMISSION, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            DEVELOPMENT_PERMISSION,
+                            existingGrantState);
         }
     }
 
@@ -463,26 +583,41 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), READ_SMS);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                READ_SMS);
         try {
             boolean wasSet =
-                    dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            READ_SMS, PERMISSION_GRANT_STATE_GRANTED);
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    READ_SMS,
+                                    PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("setPermissionGrantState did not return true")
-                    .that(wasSet).isTrue();
+            assertWithMessage("setPermissionGrantState did not return true").that(wasSet).isTrue();
             assertWithMessage("Permission grant state should be set to granted but was not")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            READ_SMS))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName(),
+                                            READ_SMS))
                     .isEqualTo(PERMISSION_GRANT_STATE_GRANTED);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    READ_SMS, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            READ_SMS,
+                            existingGrantState);
         }
     }
 
@@ -495,26 +630,41 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), permission);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                permission);
         try {
             boolean wasSet =
-                    dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            permission, PERMISSION_GRANT_STATE_GRANTED);
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    permission,
+                                    PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("setPermissionGrantState did not return true")
-                    .that(wasSet).isTrue();
+            assertWithMessage("setPermissionGrantState did not return true").that(wasSet).isTrue();
             assertWithMessage("Permission grant state should be set to granted but was not")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            permission))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName(),
+                                            permission))
                     .isEqualTo(PERMISSION_GRANT_STATE_GRANTED);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            existingGrantState);
         }
     }
 
@@ -525,20 +675,33 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), READ_SMS);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                READ_SMS);
         try {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    READ_SMS, PERMISSION_GRANT_STATE_GRANTED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            READ_SMS,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("Permission should be granted but was not").that(
-                    sTestApp.pkg().hasPermission(READ_SMS)).isTrue();
+            assertWithMessage("Permission should be granted but was not")
+                    .that(sTestApp.pkg().hasPermission(READ_SMS))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    READ_SMS, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            READ_SMS,
+                            existingGrantState);
         }
     }
 
@@ -550,20 +713,33 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), permission);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                permission);
         try {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, PERMISSION_GRANT_STATE_GRANTED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("Permission should be granted but was not").that(
-                    sTestApp.pkg().hasPermission(permission)).isTrue();
+            assertWithMessage("Permission should be granted but was not")
+                    .that(sTestApp.pkg().hasPermission(permission))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            existingGrantState);
         }
     }
 
@@ -574,22 +750,35 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), READ_SMS);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                READ_SMS);
         sTestApp.pkg().denyPermission(READ_SMS);
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    READ_SMS, PERMISSION_GRANT_STATE_GRANTED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            READ_SMS,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("Permission should not be granted but was").that(
-                    sTestApp.pkg().hasPermission(READ_SMS)).isFalse();
+            assertWithMessage("Permission should not be granted but was")
+                    .that(sTestApp.pkg().hasPermission(READ_SMS))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    READ_SMS, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            READ_SMS,
+                            existingGrantState);
         }
     }
 
@@ -602,24 +791,39 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), permission);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                permission);
         try {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, PERMISSION_GRANT_STATE_GRANTED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("Permission should not be granted but was").that(
-                    sTestApp.pkg().hasPermission(permission)).isFalse();
+            assertWithMessage("Permission should not be granted but was")
+                    .that(sTestApp.pkg().hasPermission(permission))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            existingGrantState);
         }
     }
 
-    @CannotSetPolicyTest(policy = SetSmsPermissionGranted.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = SetSmsPermissionGranted.class,
+            includeNonDeviceAdminStates = false)
     public void grantSmsPermission_cannotBeApplied_returnsTrueButDoesNotSetGrantState() {
         skipTestForFinancedDevice();
         Assume.assumeFalse("Parent throws exception", dpc(sDeviceState).isParentInstance());
@@ -628,34 +832,47 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), READ_SMS);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                READ_SMS);
         try {
             boolean wasSet =
-                    dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            READ_SMS, PERMISSION_GRANT_STATE_GRANTED);
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    READ_SMS,
+                                    PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("setPermissionGrantState did not return true")
-                    .that(wasSet).isTrue();
+            assertWithMessage("setPermissionGrantState did not return true").that(wasSet).isTrue();
             assertWithMessage("Permission grant state should not be set to granted but was")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            READ_SMS))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName(),
+                                            READ_SMS))
                     .isNotEqualTo(PERMISSION_GRANT_STATE_GRANTED);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    READ_SMS, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            READ_SMS,
+                            existingGrantState);
         }
     }
 
     @AdditionalQueryParameters(
             forTestApp = "dpc",
-            query = @Query(targetSdkVersion =
-            @IntegerQuery(isLessThan = U))
-    )
+            query = @Query(targetSdkVersion = @IntegerQuery(isLessThan = U)))
     @CannotSetPolicyTest(policy = SetSensorPermissionGranted.class)
     public void grantSensorPermission_cannotBeApplied_returnsTrueButDoesNotSetGrantState(
             @SensorPermissionTestParameter String permission) {
@@ -666,36 +883,49 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), permission);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                permission);
         assumeFalse(existingGrantState == PERMISSION_GRANT_STATE_GRANTED);
 
         try {
             boolean wasSet =
-                    dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            permission, PERMISSION_GRANT_STATE_GRANTED);
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    permission,
+                                    PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("setPermissionGrantState did not return true")
-                    .that(wasSet).isTrue();
+            assertWithMessage("setPermissionGrantState did not return true").that(wasSet).isTrue();
             assertWithMessage("Permission grant state should not be set to granted but was")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            permission))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName(),
+                                            permission))
                     .isNotEqualTo(PERMISSION_GRANT_STATE_GRANTED);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            existingGrantState);
         }
     }
 
     @AdditionalQueryParameters(
             forTestApp = "dpc",
-            query = @Query(targetSdkVersion =
-            @IntegerQuery(isGreaterThanOrEqualTo = U))
-    )
+            query = @Query(targetSdkVersion = @IntegerQuery(isGreaterThanOrEqualTo = U)))
     @Ignore("b/273496614 - Reenable once the unicorn APIs are unflagged.")
     @CannotSetPolicyTest(policy = SetSensorPermissionGranted.class)
     public void grantSensorPermission_cannotBeApplied_throwsSecurityException(
@@ -704,12 +934,16 @@ public final class PermissionGrantTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
-        assertThrows(SecurityException.class, () ->
-                dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, PERMISSION_GRANT_STATE_GRANTED
-                )
-        );
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPermissionGrantState(
+                                        dpc(sDeviceState).componentName(),
+                                        sTestApp.packageName(),
+                                        permission,
+                                        PERMISSION_GRANT_STATE_GRANTED));
     }
 
     @CannotSetPolicyTest(policy = SetPermissionGrantState.class)
@@ -718,33 +952,50 @@ public final class PermissionGrantTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
-        assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    GRANTABLE_PERMISSION);
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .getPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    GRANTABLE_PERMISSION);
+                });
     }
 
     @CannotSetPolicyTest(policy = SetPermissionPolicy.class)
     public void setPermissionPolicy_notAllowed_throwsException() {
-        assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_GRANT);
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionPolicy(
+                                    dpc(sDeviceState).componentName(),
+                                    PERMISSION_POLICY_AUTO_GRANT);
+                });
     }
 
     @CanSetPolicyTest(policy = SetPermissionPolicy.class)
-    public void setPermissionPolicy_setsPolicy(@IntTestParameter(
-            {PERMISSION_POLICY_AUTO_GRANT, PERMISSION_POLICY_AUTO_DENY}) int policy) {
+    public void setPermissionPolicy_setsPolicy(
+            @IntTestParameter({PERMISSION_POLICY_AUTO_GRANT, PERMISSION_POLICY_AUTO_DENY})
+                    int policy) {
         try {
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), policy);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(dpc(sDeviceState).componentName(), policy);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().getPermissionPolicy(
-                            dpc(sDeviceState).componentName())).isEqualTo(policy);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionPolicy(dpc(sDeviceState).componentName()))
+                    .isEqualTo(policy);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
         }
     }
 
@@ -752,24 +1003,30 @@ public final class PermissionGrantTest {
     @EnsureScreenIsOn
     @EnsureUnlocked
     public void setPermissionPolicy_grant_automaticallyGrantsPermissions() {
-        assumeTrue("Test requires showing activities",
+        assumeTrue(
+                "Test requires showing activities",
                 TestApis.users().instrumented().canShowActivities());
         try (TestAppInstance testApp = sNotInstalledTestApp.install()) {
             // We install fresh so the permissions are not granted
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_GRANT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_GRANT);
 
             TestAppActivity activity = testApp.activities().any().start().activity();
-            activity.requestPermissions(new String[]{GRANTABLE_PERMISSION}, /* requestCode= */ 0);
+            activity.requestPermissions(new String[] {GRANTABLE_PERMISSION}, /* requestCode= */ 0);
 
-            Poll.forValue("Permission granted",
-                    () -> sNotInstalledTestApp.pkg().hasPermission(GRANTABLE_PERMISSION))
+            Poll.forValue(
+                            "Permission granted",
+                            () -> sNotInstalledTestApp.pkg().hasPermission(GRANTABLE_PERMISSION))
                     .toBeEqualTo(true)
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
         }
     }
 
@@ -777,24 +1034,30 @@ public final class PermissionGrantTest {
     @EnsureScreenIsOn
     @EnsureUnlocked
     public void setPermissionPolicy_deny_automaticallyDeniesPermissions() {
-        assumeTrue("Test requires showing activities",
+        assumeTrue(
+                "Test requires showing activities",
                 TestApis.users().instrumented().canShowActivities());
         try (TestAppInstance testApp = sNotInstalledTestApp.install()) {
             // We install fresh so the permissions are not granted
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_DENY);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_DENY);
 
             TestAppActivity activity = testApp.activities().any().start().activity();
-            activity.requestPermissions(new String[]{GRANTABLE_PERMISSION}, /* requestCode= */ 0);
+            activity.requestPermissions(new String[] {GRANTABLE_PERMISSION}, /* requestCode= */ 0);
 
-            Poll.forValue("Permission not granted",
-                    () -> sNotInstalledTestApp.pkg().hasPermission(GRANTABLE_PERMISSION))
+            Poll.forValue(
+                            "Permission not granted",
+                            () -> sNotInstalledTestApp.pkg().hasPermission(GRANTABLE_PERMISSION))
                     .toBeEqualTo(false)
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
         }
     }
 
@@ -806,26 +1069,46 @@ public final class PermissionGrantTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), permission);
-        dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                permission, PERMISSION_GRANT_STATE_DEFAULT);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                permission);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPermissionGrantState(
+                        dpc(sDeviceState).componentName(),
+                        sTestApp.packageName(),
+                        permission,
+                        PERMISSION_GRANT_STATE_DEFAULT);
         try (NotificationListener notifications = TestApis.notifications().createListener()) {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, PERMISSION_GRANT_STATE_GRANTED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
-            NotificationListenerQuerySubject.assertThat(notifications.query()
-                    .wherePackageName().isEqualTo(PERMISSION_CONTROLLER_PACKAGE_NAME)
-                    .whereNotification().channelId().isEqualTo(
-                            AUTO_GRANTED_PERMISSIONS_CHANNEL_ID)
-            ).wasPosted();
+            NotificationListenerQuerySubject.assertThat(
+                            notifications
+                                    .query()
+                                    .wherePackageName()
+                                    .isEqualTo(PERMISSION_CONTROLLER_PACKAGE_NAME)
+                                    .whereNotification()
+                                    .channelId()
+                                    .isEqualTo(AUTO_GRANTED_PERMISSIONS_CHANNEL_ID))
+                    .wasPosted();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    permission, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            permission,
+                            existingGrantState);
         }
     }
 
@@ -836,22 +1119,35 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
         try {
-            boolean wasSet = dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(dpc(sDeviceState).componentName(),
-                            sTestApp.packageName(),
-                            NOT_DECLARED_PERMISSION, PERMISSION_GRANT_STATE_DENIED);
+            boolean wasSet =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    NOT_DECLARED_PERMISSION,
+                                    PERMISSION_GRANT_STATE_DENIED);
 
             assertWithMessage("setPermissionGrantState did not return false")
-                    .that(wasSet).isFalse();
+                    .that(wasSet)
+                    .isFalse();
             assertWithMessage("Permission grant state should not be changed but was")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            NOT_DECLARED_PERMISSION))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName(),
+                                            NOT_DECLARED_PERMISSION))
                     .isEqualTo(PERMISSION_GRANT_STATE_DEFAULT);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    NOT_DECLARED_PERMISSION, PERMISSION_GRANT_STATE_DEFAULT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            NOT_DECLARED_PERMISSION,
+                            PERMISSION_GRANT_STATE_DEFAULT);
         }
     }
 
@@ -862,31 +1158,44 @@ public final class PermissionGrantTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
-        assumeTrue("Test requires showing activities",
+        assumeTrue(
+                "Test requires showing activities",
                 TestApis.users().instrumented().canShowActivities());
         try (TestAppInstance testApp = sNotInstalledTestApp.install()) {
             // We install fresh so the permissions are not granted
-            dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(dpc(sDeviceState).componentName(),
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
                             sNotInstalledTestApp.packageName(),
-                            permission, PERMISSION_GRANT_STATE_DENIED);
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_GRANT);
+                            permission,
+                            PERMISSION_GRANT_STATE_DENIED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_GRANT);
 
             TestAppActivity activity = testApp.activities().any().start().activity();
-            activity.requestPermissions(new String[]{ permission }, /* requestCode= */ 0);
+            activity.requestPermissions(new String[] {permission}, /* requestCode= */ 0);
 
-            Poll.forValue("Permission not granted",
-                    () -> sNotInstalledTestApp.pkg().hasPermission(permission))
+            Poll.forValue(
+                            "Permission not granted",
+                            () -> sNotInstalledTestApp.pkg().hasPermission(permission))
                     .toBeEqualTo(false)
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sNotInstalledTestApp.packageName(),
-                    permission, PERMISSION_GRANT_STATE_DEFAULT);
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sNotInstalledTestApp.packageName(),
+                            permission,
+                            PERMISSION_GRANT_STATE_DEFAULT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
         }
     }
 
@@ -895,25 +1204,31 @@ public final class PermissionGrantTest {
     @PolicyAppliesTest(policy = SetPermissionPolicy.class)
     public void setPermissionPolicy_sensorPermissions_autoGrantPermission_denies(
             @SensorPermissionTestParameter String permission) {
-        assumeTrue("Test requires showing activities",
+        assumeTrue(
+                "Test requires showing activities",
                 TestApis.users().instrumented().canShowActivities());
         // The IT admin cannot grant sensor permissions on work profile devices (PO).
         try (TestAppInstance testApp = sNotInstalledTestApp.install()) {
             // We install fresh so the permissions are not granted
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_GRANT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_GRANT);
 
             TestAppActivity activity = testApp.activities().any().start().activity();
-            activity.requestPermissions(new String[]{ permission }, /* requestCode= */ 0);
+            activity.requestPermissions(new String[] {permission}, /* requestCode= */ 0);
 
-            Poll.forValue("Permission not granted",
+            Poll.forValue(
+                            "Permission not granted",
                             () -> sNotInstalledTestApp.pkg().hasPermission(permission))
                     .toBeEqualTo(false)
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
         }
     }
 
@@ -921,25 +1236,31 @@ public final class PermissionGrantTest {
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = SetPermissionPolicy.class)
     public void setPermissionPolicy_smsPermission_autoGrantPermission_denies() {
-        assumeTrue("Test requires showing activities",
+        assumeTrue(
+                "Test requires showing activities",
                 TestApis.users().instrumented().canShowActivities());
         // The IT admin cannot grant sms permission on work profile devices (PO).
         try (TestAppInstance testApp = sNotInstalledTestApp.install()) {
             // We install fresh so the permissions are not granted
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_GRANT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_GRANT);
 
             TestAppActivity activity = testApp.activities().any().start().activity();
-            activity.requestPermissions(new String[]{ READ_SMS }, /* requestCode= */ 0);
+            activity.requestPermissions(new String[] {READ_SMS}, /* requestCode= */ 0);
 
-            Poll.forValue("Permission not granted",
+            Poll.forValue(
+                            "Permission not granted",
                             () -> sNotInstalledTestApp.pkg().hasPermission(READ_SMS))
                     .toBeEqualTo(false)
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
         }
     }
 
@@ -950,31 +1271,44 @@ public final class PermissionGrantTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
-        assumeTrue("Test requires showing activities",
+        assumeTrue(
+                "Test requires showing activities",
                 TestApis.users().instrumented().canShowActivities());
         try (TestAppInstance testApp = sNotInstalledTestApp.install()) {
             // We install fresh so the permissions are not granted
-            dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(dpc(sDeviceState).componentName(),
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
                             sNotInstalledTestApp.packageName(),
-                            permission, PERMISSION_GRANT_STATE_DENIED);
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_DENY);
+                            permission,
+                            PERMISSION_GRANT_STATE_DENIED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_DENY);
 
             TestAppActivity activity = testApp.activities().any().start().activity();
-            activity.requestPermissions(new String[]{ permission }, /* requestCode= */ 0);
+            activity.requestPermissions(new String[] {permission}, /* requestCode= */ 0);
 
-            Poll.forValue("Permission granted",
-                    () -> sNotInstalledTestApp.pkg().hasPermission(permission))
+            Poll.forValue(
+                            "Permission granted",
+                            () -> sNotInstalledTestApp.pkg().hasPermission(permission))
                     .toBeEqualTo(false)
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sNotInstalledTestApp.packageName(),
-                    permission, PERMISSION_GRANT_STATE_DEFAULT);
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sNotInstalledTestApp.packageName(),
+                            permission,
+                            PERMISSION_GRANT_STATE_DEFAULT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
         }
     }
 
@@ -986,30 +1320,40 @@ public final class PermissionGrantTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
-        assumeTrue("Test requires showing activities",
+        assumeTrue(
+                "Test requires showing activities",
                 TestApis.users().instrumented().canShowActivities());
         try (TestAppInstance testApp = sNotInstalledTestApp.install()) {
             // We install fresh so the permissions are not granted
-            dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(dpc(sDeviceState).componentName(),
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
                             sNotInstalledTestApp.packageName(),
-                            ACCESS_FINE_LOCATION, PERMISSION_GRANT_STATE_DENIED);
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
+                            ACCESS_FINE_LOCATION,
+                            PERMISSION_GRANT_STATE_DENIED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
 
             TestAppActivity activity = testApp.activities().any().start().activity();
-            activity.requestPermissions(
-                    new String[]{ ACCESS_FINE_LOCATION }, /* requestCode= */ 0);
+            activity.requestPermissions(new String[] {ACCESS_FINE_LOCATION}, /* requestCode= */ 0);
 
-            Poll.forValue("Permission granted",
-                    () -> sNotInstalledTestApp.pkg().hasPermission(ACCESS_FINE_LOCATION))
+            Poll.forValue(
+                            "Permission granted",
+                            () -> sNotInstalledTestApp.pkg().hasPermission(ACCESS_FINE_LOCATION))
                     .toBeEqualTo(false)
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sNotInstalledTestApp.packageName(),
-                    ACCESS_FINE_LOCATION, PERMISSION_GRANT_STATE_DEFAULT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sNotInstalledTestApp.packageName(),
+                            ACCESS_FINE_LOCATION,
+                            PERMISSION_GRANT_STATE_DEFAULT);
         }
     }
 
@@ -1019,32 +1363,44 @@ public final class PermissionGrantTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
-        assumeTrue("Test requires showing activities",
+        assumeTrue(
+                "Test requires showing activities",
                 TestApis.users().instrumented().canShowActivities());
         try (TestAppInstance testApp = sNotInstalledTestApp.install()) {
             // We install fresh so the permissions are not granted
-            dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(dpc(sDeviceState).componentName(),
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
                             testApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_GRANTED);
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_DENY);
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_GRANTED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_DENY);
 
             TestAppActivity activity = testApp.activities().any().start().activity();
-            activity.requestPermissions(
-                    new String[]{ GRANTABLE_PERMISSION }, /* requestCode= */ 0);
+            activity.requestPermissions(new String[] {GRANTABLE_PERMISSION}, /* requestCode= */ 0);
 
-            Poll.forValue("Permission granted",
+            Poll.forValue(
+                            "Permission granted",
                             () -> sNotInstalledTestApp.pkg().hasPermission(GRANTABLE_PERMISSION))
                     .toBeEqualTo(true)
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sNotInstalledTestApp.packageName(),
-                    GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_DEFAULT);
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sNotInstalledTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_DEFAULT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
         }
     }
 
@@ -1056,69 +1412,89 @@ public final class PermissionGrantTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
-        assumeTrue("Test requires showing activities",
+        assumeTrue(
+                "Test requires showing activities",
                 TestApis.users().instrumented().canShowActivities());
         try (TestAppInstance testApp = sNotInstalledTestApp.install()) {
             // We install fresh so the permissions are not granted
-            dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(dpc(sDeviceState).componentName(),
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
                             sNotInstalledTestApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_GRANTED);
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_GRANTED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
 
             TestAppActivity activity = testApp.activities().any().start().activity();
-            activity.requestPermissions(
-                    new String[]{ GRANTABLE_PERMISSION },  /* requestCode= */ 0);
+            activity.requestPermissions(new String[] {GRANTABLE_PERMISSION}, /* requestCode= */ 0);
 
-            Poll.forValue("Permission granted",
+            Poll.forValue(
+                            "Permission granted",
                             () -> sNotInstalledTestApp.pkg().hasPermission(GRANTABLE_PERMISSION))
                     .toBeEqualTo(true)
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sNotInstalledTestApp.packageName(),
-                    GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_DEFAULT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sNotInstalledTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_DEFAULT);
         }
     }
 
     @AdditionalQueryParameters(
             forTestApp = "dpc",
-            query = @Query(targetSdkVersion =
-            @IntegerQuery(isLessThan = U))
-    )
+            query = @Query(targetSdkVersion = @IntegerQuery(isLessThan = U)))
     @PolicyAppliesTest(
             policy = SetSensorPermissionPolicyPromptForOrganizationOwnedWorkProfile.class)
-    public void setSensorPermissionStateGranted_promptPermission_denyAsPermissionCantBeGrantedAutomatically(
-            @SensorPermissionTestParameter String permission) {
+    public void
+            setSensorPermissionStateGranted_promptPermission_denyAsPermissionCantBeGrantedAutomatically(
+                    @SensorPermissionTestParameter String permission) {
         // TODO(b/409348309): Remove assumption after flag rollout.
         assumeTrue(
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
-        assumeTrue("Test requires showing activities",
+        assumeTrue(
+                "Test requires showing activities",
                 TestApis.users().instrumented().canShowActivities());
         try (TestAppInstance testApp = sNotInstalledTestApp.install()) {
             // We install fresh so the permissions are not granted
-            dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(dpc(sDeviceState).componentName(),
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
                             sNotInstalledTestApp.packageName(),
-                            permission, PERMISSION_GRANT_STATE_GRANTED);
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
+                            permission,
+                            PERMISSION_GRANT_STATE_GRANTED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_PROMPT);
 
             TestAppActivity activity = testApp.activities().any().start().activity();
-            activity.requestPermissions(new String[]{ permission },  /* requestCode= */ 0);
+            activity.requestPermissions(new String[] {permission}, /* requestCode= */ 0);
 
-            Poll.forValue("Permission granted",
+            Poll.forValue(
+                            "Permission granted",
                             () -> sNotInstalledTestApp.pkg().hasPermission(permission))
                     .toBeEqualTo(false)
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sNotInstalledTestApp.packageName(),
-                    permission, PERMISSION_GRANT_STATE_DEFAULT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sNotInstalledTestApp.packageName(),
+                            permission,
+                            PERMISSION_GRANT_STATE_DEFAULT);
         }
     }
 
@@ -1130,22 +1506,35 @@ public final class PermissionGrantTest {
                         || Flags.setPermissionGrantStateCoexistence());
 
         try {
-            boolean wasSet = dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), NON_EXISTING_PACKAGE_NAME,
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_DENIED);
+            boolean wasSet =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    NON_EXISTING_PACKAGE_NAME,
+                                    GRANTABLE_PERMISSION,
+                                    PERMISSION_GRANT_STATE_DENIED);
 
             assertWithMessage("setPermissionGrantState did not return false")
-                    .that(wasSet).isFalse();
+                    .that(wasSet)
+                    .isFalse();
             assertWithMessage("Permission grant state should not be changed but was")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), NON_EXISTING_PACKAGE_NAME,
-                            GRANTABLE_PERMISSION))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            NON_EXISTING_PACKAGE_NAME,
+                                            GRANTABLE_PERMISSION))
                     .isEqualTo(PERMISSION_GRANT_STATE_DEFAULT);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), NON_EXISTING_PACKAGE_NAME,
-                    GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_DEFAULT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            NON_EXISTING_PACKAGE_NAME,
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_DEFAULT);
         }
     }
 
@@ -1156,33 +1545,52 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), GRANTABLE_PERMISSION);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                GRANTABLE_PERMISSION);
 
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_GRANTED);
-            boolean wasSet = dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_DEFAULT);
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_GRANTED);
+            boolean wasSet =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    GRANTABLE_PERMISSION,
+                                    PERMISSION_GRANT_STATE_DEFAULT);
 
-            assertWithMessage("setPermissionGrantState did not return true")
-                    .that(wasSet).isTrue();
+            assertWithMessage("setPermissionGrantState did not return true").that(wasSet).isTrue();
             assertWithMessage("Permission grant state should be set to default but was not")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName(),
+                                            GRANTABLE_PERMISSION))
                     .isEqualTo(PERMISSION_GRANT_STATE_DEFAULT);
-            assertWithMessage("Permission should be granted but was not").that(
-                    sTestApp.pkg().hasPermission(GRANTABLE_PERMISSION)).isTrue();
+            assertWithMessage("Permission should be granted but was not")
+                    .that(sTestApp.pkg().hasPermission(GRANTABLE_PERMISSION))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    GRANTABLE_PERMISSION, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            existingGrantState);
         }
     }
 
@@ -1193,33 +1601,52 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), GRANTABLE_PERMISSION);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                GRANTABLE_PERMISSION);
 
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_DENIED);
-            boolean wasSet = dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_DEFAULT);
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_DENIED);
+            boolean wasSet =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    GRANTABLE_PERMISSION,
+                                    PERMISSION_GRANT_STATE_DEFAULT);
 
-            assertWithMessage("setPermissionGrantState did not return true")
-                    .that(wasSet).isTrue();
+            assertWithMessage("setPermissionGrantState did not return true").that(wasSet).isTrue();
             assertWithMessage("Permission grant state should be set to default but was not")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName(),
+                                            GRANTABLE_PERMISSION))
                     .isEqualTo(PERMISSION_GRANT_STATE_DEFAULT);
-            assertWithMessage("Permission should be denied but was not").that(
-                    sTestApp.pkg().hasPermission(GRANTABLE_PERMISSION)).isFalse();
+            assertWithMessage("Permission should be denied but was not")
+                    .that(sTestApp.pkg().hasPermission(GRANTABLE_PERMISSION))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    GRANTABLE_PERMISSION, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            existingGrantState);
         }
     }
 
@@ -1231,32 +1658,48 @@ public final class PermissionGrantTest {
                 dpc(sDeviceState).componentName() != null
                         || Flags.setPermissionGrantStateCoexistence());
 
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        dpc(sDeviceState).packageName(), READ_PHONE_STATE);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                dpc(sDeviceState).packageName(),
+                                READ_PHONE_STATE);
 
         try {
-            boolean wasSet = dpc(sDeviceState).devicePolicyManager()
-                    .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), dpc(sDeviceState).packageName(),
-                            READ_PHONE_STATE, PERMISSION_GRANT_STATE_GRANTED);
+            boolean wasSet =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermissionGrantState(
+                                    dpc(sDeviceState).componentName(),
+                                    dpc(sDeviceState).packageName(),
+                                    READ_PHONE_STATE,
+                                    PERMISSION_GRANT_STATE_GRANTED);
 
-            assertWithMessage("setPermissionGrantState did not return true")
-                    .that(wasSet).isTrue();
+            assertWithMessage("setPermissionGrantState did not return true").that(wasSet).isTrue();
             assertWithMessage("Permission grant state should be set to granted but was not")
-                    .that(dpc(sDeviceState).devicePolicyManager().getPermissionGrantState(
-                            dpc(sDeviceState).componentName(), dpc(sDeviceState).packageName(),
-                            READ_PHONE_STATE))
+                    .that(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermissionGrantState(
+                                            dpc(sDeviceState).componentName(),
+                                            dpc(sDeviceState).packageName(),
+                                            READ_PHONE_STATE))
                     .isEqualTo(PERMISSION_GRANT_STATE_GRANTED);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), dpc(sDeviceState).packageName(),
-                    READ_PHONE_STATE, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            dpc(sDeviceState).packageName(),
+                            READ_PHONE_STATE,
+                            existingGrantState);
         }
     }
 
-    @EnsureGlobalSettingSet(key =
-            Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS, value = "1")
+    @EnsureGlobalSettingSet(
+            key = Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS,
+            value = "1")
     @RequireRunOnWorkProfile(isOrganizationOwned = true)
     @Test
     @Ignore("b/300397938")
@@ -1269,56 +1712,73 @@ public final class PermissionGrantTest {
         RemoteDevicePolicyManager devicePolicyManager =
                 profileOwner(sDeviceState, WORK_PROFILE).devicePolicyManager();
         ComponentName componentName = profileOwner(sDeviceState, WORK_PROFILE).componentName();
-        int existingGrantState = devicePolicyManager.getPermissionGrantState(componentName,
-                sTestApp.packageName(), READ_SMS);
+        int existingGrantState =
+                devicePolicyManager.getPermissionGrantState(
+                        componentName, sTestApp.packageName(), READ_SMS);
         try {
-            devicePolicyManager.setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
-                    ManagedSubscriptionsPolicy.TYPE_ALL_MANAGED_SUBSCRIPTIONS));
+            devicePolicyManager.setManagedSubscriptionsPolicy(
+                    new ManagedSubscriptionsPolicy(
+                            ManagedSubscriptionsPolicy.TYPE_ALL_MANAGED_SUBSCRIPTIONS));
 
-            boolean wasSet = devicePolicyManager.setPermissionGrantState(componentName,
-                    sTestApp.packageName(), READ_SMS, PERMISSION_GRANT_STATE_GRANTED);
+            boolean wasSet =
+                    devicePolicyManager.setPermissionGrantState(
+                            componentName,
+                            sTestApp.packageName(),
+                            READ_SMS,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
             assertWithMessage("setPermissionGrantState did not return true").that(wasSet).isTrue();
             assertWithMessage("Permission should be granted but was not")
-                    .that(sTestApp.pkg().hasPermission(READ_SMS)).isTrue();
+                    .that(sTestApp.pkg().hasPermission(READ_SMS))
+                    .isTrue();
         } finally {
-            devicePolicyManager.setPermissionGrantState(componentName, sTestApp.packageName(),
-                    READ_SMS, existingGrantState);
-            devicePolicyManager.setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
-                    ManagedSubscriptionsPolicy.TYPE_ALL_PERSONAL_SUBSCRIPTIONS));
+            devicePolicyManager.setPermissionGrantState(
+                    componentName, sTestApp.packageName(), READ_SMS, existingGrantState);
+            devicePolicyManager.setManagedSubscriptionsPolicy(
+                    new ManagedSubscriptionsPolicy(
+                            ManagedSubscriptionsPolicy.TYPE_ALL_PERSONAL_SUBSCRIPTIONS));
         }
     }
 
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPermissionPolicy")
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = SetPermissionPolicy.class)
-    public void setPermissionPolicy_autoGrant_checkMultiplePermissionsInGroup_allPermissionsGranted() {
-        assumeTrue("Test requires showing activities",
+    public void
+            setPermissionPolicy_autoGrant_checkMultiplePermissionsInGroup_allPermissionsGranted() {
+        assumeTrue(
+                "Test requires showing activities",
                 TestApis.users().instrumented().canShowActivities());
         int existingPermissionPolicy =
-                dpc(sDeviceState).devicePolicyManager().getPermissionPolicy(
-                        dpc(sDeviceState).componentName());
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionPolicy(dpc(sDeviceState).componentName());
 
         try (TestAppInstance testAppInstance = sNotInstalledTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_GRANT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), PERMISSION_POLICY_AUTO_GRANT);
             TestAppActivity activity = testAppInstance.activities().any().start().activity();
             activity.requestPermissions(
-                    new String[]{ PERMISSION_A, PERMISSION_B }, /* requestCode= */ 0);
+                    new String[] {PERMISSION_A, PERMISSION_B}, /* requestCode= */ 0);
 
-            Poll.forValue("Granted permission: " + PERMISSION_A, () ->
-                            sNotInstalledTestApp.pkg().hasPermission(PERMISSION_A))
+            Poll.forValue(
+                            "Granted permission: " + PERMISSION_A,
+                            () -> sNotInstalledTestApp.pkg().hasPermission(PERMISSION_A))
                     .toBeEqualTo(true)
                     .errorOnFail()
                     .await();
-            Poll.forValue("Granted permission: " + PERMISSION_B, () ->
-                            sNotInstalledTestApp.pkg().hasPermission(PERMISSION_B))
+            Poll.forValue(
+                            "Granted permission: " + PERMISSION_B,
+                            () -> sNotInstalledTestApp.pkg().hasPermission(PERMISSION_B))
                     .toBeEqualTo(true)
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionPolicy(
-                    dpc(sDeviceState).componentName(), existingPermissionPolicy);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionPolicy(
+                            dpc(sDeviceState).componentName(), existingPermissionPolicy);
         }
     }
 

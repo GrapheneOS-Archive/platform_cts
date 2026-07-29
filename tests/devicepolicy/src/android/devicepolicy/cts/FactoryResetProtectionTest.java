@@ -50,14 +50,13 @@ import java.util.List;
 @RequireFactoryResetProtectionPolicySupported
 public final class FactoryResetProtectionTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final FactoryResetProtectionPolicy FACTORY_RESET_PROTECTION_POLICY =
             new FactoryResetProtectionPolicy.Builder()
                     .setFactoryResetProtectionEnabled(true)
-                    .setFactoryResetProtectionAccounts(List.of("test@account.com")).build();
+                    .setFactoryResetProtectionAccounts(List.of("test@account.com"))
+                    .build();
     private static final String TAG_FACTORY_RESET_PROTECTION_POLICY =
             "factory_reset_protection_policy";
     private static final String KEY_FACTORY_RESET_PROTECTION_ACCOUNT =
@@ -67,84 +66,105 @@ public final class FactoryResetProtectionTest {
     @Postsubmit(reason = "New test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setFactoryResetProtectionPolicy")
     public void setFactoryResetProtectionPolicy_notPermitted_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setFactoryResetProtectionPolicy(
-                                dpc(sDeviceState).componentName(),
-                                FACTORY_RESET_PROTECTION_POLICY));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setFactoryResetProtectionPolicy(
+                                        dpc(sDeviceState).componentName(),
+                                        FACTORY_RESET_PROTECTION_POLICY));
     }
 
     @CannotSetPolicyTest(policy = FactoryResetProtection.class)
     @Postsubmit(reason = "New test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getFactoryResetProtectionPolicy")
     public void getFactoryResetProtectionPolicy_notPermitted_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .getFactoryResetProtectionPolicy(
-                                dpc(sDeviceState).componentName()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getFactoryResetProtectionPolicy(
+                                        dpc(sDeviceState).componentName()));
     }
 
     @CanSetPolicyTest(policy = FactoryResetProtection.class)
     @Postsubmit(reason = "New test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setFactoryResetProtectionPolicy")
     public void setFactoryResetProtectionPolicy_setsFactoryResetProtectionPolicy() {
-        FactoryResetProtectionPolicy originalFrpPolicy = dpc(sDeviceState).devicePolicyManager()
-                .getFactoryResetProtectionPolicy(dpc(sDeviceState).componentName());
+        FactoryResetProtectionPolicy originalFrpPolicy =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getFactoryResetProtectionPolicy(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setFactoryResetProtectionPolicy(dpc(sDeviceState).componentName(),
-                            FACTORY_RESET_PROTECTION_POLICY);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setFactoryResetProtectionPolicy(
+                            dpc(sDeviceState).componentName(), FACTORY_RESET_PROTECTION_POLICY);
 
-            assertThat(isEqualToFactoryResetProtectionPolicy(
-                    dpc(sDeviceState).devicePolicyManager().getFactoryResetProtectionPolicy(
-                            dpc(sDeviceState).componentName()))).isTrue();
+            assertThat(
+                            isEqualToFactoryResetProtectionPolicy(
+                                    dpc(sDeviceState)
+                                            .devicePolicyManager()
+                                            .getFactoryResetProtectionPolicy(
+                                                    dpc(sDeviceState).componentName())))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setFactoryResetProtectionPolicy(
-                    dpc(sDeviceState).componentName(), originalFrpPolicy);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setFactoryResetProtectionPolicy(
+                            dpc(sDeviceState).componentName(), originalFrpPolicy);
         }
     }
-
-
 
     @Test
     @Postsubmit(reason = "New test")
     @ApiTest(apis = "android.app.admin.FactoryResetProtectionPolicy#readFromXml")
-    public void factoryResetProtectionPolicy_readFromXml_parserThrowsXmlParserException_doesNotDeserialize() {
+    public void
+            factoryResetProtectionPolicy_readFromXml_parserThrowsXmlParserException_doesNotDeserialize() {
         assertThat(FactoryResetProtectionPolicy.readFromXml(Xml.newFastPullParser())).isNull();
     }
 
     @Test
     @Postsubmit(reason = "New test")
     public void factoryResetProtectionPolicy_validXml_correctSerializationAndDeserialization() {
-        List<String> factoryResetProtectionAccounts = XmlTest.serializeAndDeserialize(
-                TAG_FACTORY_RESET_PROTECTION_POLICY,
-                KEY_FACTORY_RESET_PROTECTION_ACCOUNT,
-                FACTORY_RESET_PROTECTION_POLICY.getFactoryResetProtectionAccounts());
+        List<String> factoryResetProtectionAccounts =
+                XmlTest.serializeAndDeserialize(
+                        TAG_FACTORY_RESET_PROTECTION_POLICY,
+                        KEY_FACTORY_RESET_PROTECTION_ACCOUNT,
+                        FACTORY_RESET_PROTECTION_POLICY.getFactoryResetProtectionAccounts());
 
-        FactoryResetProtectionPolicy policy = new FactoryResetProtectionPolicy.Builder()
-                .setFactoryResetProtectionAccounts(factoryResetProtectionAccounts)
-                .setFactoryResetProtectionEnabled(true)
-                .build();
+        FactoryResetProtectionPolicy policy =
+                new FactoryResetProtectionPolicy.Builder()
+                        .setFactoryResetProtectionAccounts(factoryResetProtectionAccounts)
+                        .setFactoryResetProtectionEnabled(true)
+                        .build();
         assertThat(isEqualToFactoryResetProtectionPolicy(policy)).isTrue();
     }
 
     @Test
     @Postsubmit(reason = "New test")
     public void factoryResetProtectionPolicy_correctParcelingAndUnparceling() {
-        FactoryResetProtectionPolicy actualPolicy = ParcelTest.parcelAndUnparcel(
-                FactoryResetProtectionPolicy.class, FACTORY_RESET_PROTECTION_POLICY);
+        FactoryResetProtectionPolicy actualPolicy =
+                ParcelTest.parcelAndUnparcel(
+                        FactoryResetProtectionPolicy.class, FACTORY_RESET_PROTECTION_POLICY);
 
         assertThat(isEqualToFactoryResetProtectionPolicy(actualPolicy)).isTrue();
     }
-    
+
     private boolean isEqualToFactoryResetProtectionPolicy(FactoryResetProtectionPolicy policy) {
         assertThat(policy.isFactoryResetProtectionEnabled())
                 .isEqualTo(FACTORY_RESET_PROTECTION_POLICY.isFactoryResetProtectionEnabled());
         assertThat(policy.getFactoryResetProtectionAccounts())
-                .hasSize(FACTORY_RESET_PROTECTION_POLICY.getFactoryResetProtectionAccounts().size());
-        assertThat(policy.getFactoryResetProtectionAccounts()
-                .containsAll(FACTORY_RESET_PROTECTION_POLICY.getFactoryResetProtectionAccounts()))
+                .hasSize(
+                        FACTORY_RESET_PROTECTION_POLICY.getFactoryResetProtectionAccounts().size());
+        assertThat(
+                        policy.getFactoryResetProtectionAccounts()
+                                .containsAll(
+                                        FACTORY_RESET_PROTECTION_POLICY
+                                                .getFactoryResetProtectionAccounts()))
                 .isTrue();
         return true; // TODO: Fix this test
     }

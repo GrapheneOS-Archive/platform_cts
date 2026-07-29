@@ -34,12 +34,6 @@ import static org.testng.Assert.assertThrows;
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.RemoteDevicePolicyManager;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser;
-import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.multiuser.annotations.RequireRunOnPrimaryUser;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
@@ -48,6 +42,12 @@ import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPro
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUser;
 import com.android.bedstead.enterprise.policies.GetNearbyNotificationStreamingPolicy;
 import com.android.bedstead.enterprise.policies.SetNearbyNotificationStreamingPolicy;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
+import com.android.bedstead.harrier.annotations.RequireFeature;
+import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser;
+import com.android.bedstead.multiuser.annotations.RequireRunOnPrimaryUser;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.devicepolicy.DevicePolicy;
 import com.android.bedstead.permissions.PermissionContext;
@@ -64,25 +64,30 @@ import org.junit.runner.RunWith;
 @RequireFeature(FEATURE_DEVICE_ADMIN)
 public class NearbyNotificationStreamingPolicyTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @IncludeRunOnProfileOwnerProfileWithNoDeviceOwner
     @IncludeRunOnSystemDeviceOwnerUser
     public void getNearbyNotificationStreamingPolicy_defaultToSameManagedAccountOnly() {
-        assertThat(TestApis.devicePolicy().getNearbyNotificationStreamingPolicy()).isEqualTo(SameManagedAccountOnly);
+        assertThat(TestApis.devicePolicy().getNearbyNotificationStreamingPolicy())
+                .isEqualTo(SameManagedAccountOnly);
     }
 
     @EnsureHasNoDpc
     public void getNearbyNotificationStreamingPolicy_defaultToUnmanaged() {
-        assertThat(TestApis.devicePolicy().getNearbyNotificationStreamingPolicy()).isEqualTo(NotManaged);
+        assertThat(TestApis.devicePolicy().getNearbyNotificationStreamingPolicy())
+                .isEqualTo(NotManaged);
     }
 
     @CannotSetPolicyTest(policy = GetNearbyNotificationStreamingPolicy.class)
     @RequireRootInstrumentation(reason = "removal of permission from testapp")
     public void getNearbyNotificationStreamingPolicy_policyIsNotAllowedToBeSet_throwsException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState).devicePolicyManager().getNearbyNotificationStreamingPolicy());
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getNearbyNotificationStreamingPolicy());
     }
 
     @PolicyAppliesTest(policy = SetNearbyNotificationStreamingPolicy.class)
@@ -121,9 +126,11 @@ public class NearbyNotificationStreamingPolicyTest {
     public void setNearbyNotificationStreamingPolicy_policyIsNotAllowedToBeSet_throwsException() {
         RemoteDevicePolicyManager dpm = dpc(sDeviceState).devicePolicyManager();
 
-        assertThrows(SecurityException.class, () ->
-                dpm.setNearbyNotificationStreamingPolicy(
-                        DevicePolicyManager.NEARBY_STREAMING_DISABLED));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpm.setNearbyNotificationStreamingPolicy(
+                                DevicePolicyManager.NEARBY_STREAMING_DISABLED));
     }
 
     @Postsubmit(reason = "new test")
@@ -136,9 +143,8 @@ public class NearbyNotificationStreamingPolicyTest {
         dpm.setNearbyNotificationStreamingPolicy(DevicePolicyManager.NEARBY_STREAMING_ENABLED);
 
         try {
-            assertThat(
-                    TestApis.devicePolicy().getNearbyNotificationStreamingPolicy()).isNotEqualTo(
-                    DevicePolicy.NearbyNotificationStreamingPolicy.Enabled);
+            assertThat(TestApis.devicePolicy().getNearbyNotificationStreamingPolicy())
+                    .isNotEqualTo(DevicePolicy.NearbyNotificationStreamingPolicy.Enabled);
         } finally {
             dpm.setNearbyNotificationStreamingPolicy(originalPolicy);
         }
@@ -150,11 +156,12 @@ public class NearbyNotificationStreamingPolicyTest {
     @EnsureHasPermission(READ_NEARBY_STREAMING_POLICY)
     @EnsureDoesNotHavePermission({INTERACT_ACROSS_USERS, INTERACT_ACROSS_USERS_FULL})
     public void getNearbyNotificationStreamingPolicy_calledAcrossUsers_throwsException() {
-        try (PermissionContext p = TestApis.permissions()
-                .withPermission(INTERACT_ACROSS_USERS_FULL)) {
-            DevicePolicyManager dpm = TestApis.context()
-                    .instrumentedContextAsUser(secondaryUser(sDeviceState))
-                    .getSystemService(DevicePolicyManager.class);
+        try (PermissionContext p =
+                TestApis.permissions().withPermission(INTERACT_ACROSS_USERS_FULL)) {
+            DevicePolicyManager dpm =
+                    TestApis.context()
+                            .instrumentedContextAsUser(secondaryUser(sDeviceState))
+                            .getSystemService(DevicePolicyManager.class);
 
             assertThrows(SecurityException.class, () -> dpm.getNearbyNotificationStreamingPolicy());
         }

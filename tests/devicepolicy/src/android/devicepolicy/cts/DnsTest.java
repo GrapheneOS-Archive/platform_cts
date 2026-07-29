@@ -28,10 +28,10 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DisallowConfigPrivateDns;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.DisallowConfigPrivateDns;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.interactive.Step;
@@ -47,16 +47,22 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class DnsTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    @CannotSetPolicyTest(policy = DisallowConfigPrivateDns.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = DisallowConfigPrivateDns.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_PRIVATE_DNS")
     public void setUserRestriction_disallowConfigPrivateDns_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CONFIG_PRIVATE_DNS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_CONFIG_PRIVATE_DNS));
     }
 
     @PolicyAppliesTest(policy = DisallowConfigPrivateDns.class)
@@ -64,14 +70,21 @@ public final class DnsTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_PRIVATE_DNS")
     public void setUserRestriction_disallowConfigPrivateDns_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_PRIVATE_DNS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_PRIVATE_DNS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_PRIVATE_DNS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONFIG_PRIVATE_DNS))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_PRIVATE_DNS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_PRIVATE_DNS);
         }
     }
 
@@ -80,15 +93,22 @@ public final class DnsTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_PRIVATE_DNS")
     public void setUserRestriction_disallowConfigPrivateDns_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_PRIVATE_DNS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_PRIVATE_DNS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_PRIVATE_DNS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONFIG_PRIVATE_DNS))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_PRIVATE_DNS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_PRIVATE_DNS);
         }
     }
 

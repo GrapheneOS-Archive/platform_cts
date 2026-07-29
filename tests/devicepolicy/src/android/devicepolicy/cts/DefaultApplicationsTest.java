@@ -29,10 +29,10 @@ import android.app.role.RoleManager;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.DisallowConfigDefaultApps;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.DisallowConfigDefaultApps;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -44,17 +44,22 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class DefaultApplicationsTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    @CannotSetPolicyTest(policy = DisallowConfigDefaultApps.class,
+    @CannotSetPolicyTest(
+            policy = DisallowConfigDefaultApps.class,
             includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_DEFAULT_APPS")
     public void addUserRestriction_disallowConfigDefaultApps_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_CONFIG_DEFAULT_APPS));
     }
 
     @PolicyAppliesTest(policy = DisallowConfigDefaultApps.class)
@@ -65,15 +70,21 @@ public final class DefaultApplicationsTest {
         assumeFalse(dpc(sDeviceState).pkg().isRoleHolder(RoleManager.ROLE_SYSTEM_SUPERVISION));
 
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions()
-                    .isSet(DISALLOW_CONFIG_DEFAULT_APPS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONFIG_DEFAULT_APPS))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
         }
     }
 
@@ -85,18 +96,26 @@ public final class DefaultApplicationsTest {
         assumeFalse(dpc(sDeviceState).pkg().isRoleHolder(RoleManager.ROLE_SYSTEM_SUPERVISION));
 
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(),
-                    DISALLOW_CONFIG_DEFAULT_APPS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_DEFAULT_APPS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONFIG_DEFAULT_APPS))
                     .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
         }
     }
 
@@ -109,15 +128,20 @@ public final class DefaultApplicationsTest {
     @Ignore
     public void addUserRestrictionGlobally_disallowConfigDefaultApps_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    DISALLOW_CONFIG_DEFAULT_APPS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestrictionGlobally(DISALLOW_CONFIG_DEFAULT_APPS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions()
-                    .isSet(DISALLOW_CONFIG_DEFAULT_APPS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONFIG_DEFAULT_APPS))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
         }
     }
 
@@ -130,20 +154,27 @@ public final class DefaultApplicationsTest {
     @Ignore
     public void clearGlobalUserRestriction_disallowConfigDefaultApps_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    DISALLOW_CONFIG_DEFAULT_APPS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestrictionGlobally(DISALLOW_CONFIG_DEFAULT_APPS);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions()
-                    .isSet(DISALLOW_CONFIG_DEFAULT_APPS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONFIG_DEFAULT_APPS))
                     .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DEFAULT_APPS);
         }
     }
 
-    //TODO(b/279416312): Add interactive tests
+    // TODO(b/279416312): Add interactive tests
 }

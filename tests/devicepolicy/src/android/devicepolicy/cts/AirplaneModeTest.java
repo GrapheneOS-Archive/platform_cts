@@ -56,16 +56,19 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class AirplaneModeTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @CannotSetPolicyTest(policy = DisallowAirplaneMode.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_AIRPLANE_MODE")
     public void addUserRestriction_disallowAirplaneMode_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE));
     }
 
     @PolicyAppliesTest(policy = DisallowAirplaneMode.class)
@@ -73,8 +76,9 @@ public final class AirplaneModeTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_AIRPLANE_MODE")
     public void addUserRestriction_disallowAirplaneMode_isSet() throws Exception {
         try (UserRestrictionResource rs = new UserRestrictionResource()) {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_AIRPLANE_MODE))
                     .isTrue();
@@ -87,14 +91,20 @@ public final class AirplaneModeTest {
     // TODO: Add restriction for permission based targeting U+
     @AdditionalQueryParameters(
             forTestApp = "dpc",
-            query = @Query(targetSdkVersion =
-            @IntegerQuery(isGreaterThanOrEqualTo = UPSIDE_DOWN_CAKE))
-    )
-    public void addUserRestriction_disallowAirplaneMode_targetAtLeastU_throwsIllegalArgumentException() {
-        assertThrows(IllegalArgumentException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
-        });
+            query =
+                    @Query(
+                            targetSdkVersion =
+                                    @IntegerQuery(isGreaterThanOrEqualTo = UPSIDE_DOWN_CAKE)))
+    public void
+            addUserRestriction_disallowAirplaneMode_targetAtLeastU_throwsIllegalArgumentException() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .addUserRestriction(
+                                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+                });
     }
 
     @CanSetPolicyTest(policy = DisallowAirplaneModePermissionBased.class)
@@ -116,11 +126,14 @@ public final class AirplaneModeTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_AIRPLANE_MODE")
     public void clearUserRestriction_disallowAirplaneMode_isNotSet() throws Exception {
         try (UserRestrictionResource rs = new UserRestrictionResource()) {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_AIRPLANE_MODE);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_AIRPLANE_MODE))
                     .isFalse();
@@ -164,7 +177,6 @@ public final class AirplaneModeTest {
             assertThat(TestApis.settings().global().getInt(AIRPLANE_MODE_ON)).isEqualTo(0);
         } finally {
             TestApis.settings().global().putInt(AIRPLANE_MODE_ON, 0);
-
         }
     }
 
@@ -179,7 +191,9 @@ public final class AirplaneModeTest {
 
         assertThat(Step.execute(CanYouTurnOnAirplaneModeStep.class)).isFalse();
         assertThat(
-                Step.execute(IsThereTextExplainingThatAnITAdminHasLimitedThisFunctionalityStep.class))
+                        Step.execute(
+                                IsThereTextExplainingThatAnITAdminHasLimitedThisFunctionalityStep
+                                        .class))
                 .isTrue();
     }
 

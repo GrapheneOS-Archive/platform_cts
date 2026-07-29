@@ -64,23 +64,32 @@ public final class LauncherAppsTest {
     private static final String SYNTHETIC_APP_DETAILS_ACTIVITY = "android.app.AppDetailsActivity";
     private static final PackageManager sPackageManager = sContext.getPackageManager();
 
-
-    @ClassRule @Rule
-    public static DeviceState sDeviceState = new DeviceState();
-
+    @ClassRule @Rule public static DeviceState sDeviceState = new DeviceState();
 
     private static final Query<ActivityInfo> MAIN_ACTIVITY_QUERY =
             activity()
-                    .where().exported().isTrue()
-                    .where().intentFilters().contains(
+                    .where()
+                    .exported()
+                    .isTrue()
+                    .where()
+                    .intentFilters()
+                    .contains(
                             intentFilter()
-                                    .where().actions().contains(Intent.ACTION_MAIN)
-                                    .where().categories().contains(Intent.CATEGORY_LAUNCHER)
-                    );
+                                    .where()
+                                    .actions()
+                                    .contains(Intent.ACTION_MAIN)
+                                    .where()
+                                    .categories()
+                                    .contains(Intent.CATEGORY_LAUNCHER));
 
-    private static final TestApp sTestApp = testApps(sDeviceState).query()
-            .whereActivities().contains(MAIN_ACTIVITY_QUERY)
-            .whereTestOnly().isTrue().get();
+    private static final TestApp sTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(MAIN_ACTIVITY_QUERY)
+                    .whereTestOnly()
+                    .isTrue()
+                    .get();
 
     // TODO(257215214): Unrelated to device policy - move to PackageManager module
     @Test
@@ -101,24 +110,24 @@ public final class LauncherAppsTest {
         try (TestAppInstance app = sTestApp.install(dpc(sDeviceState).user())) {
             disableMainActivity(app);
 
-            List<LauncherActivityInfo> launcherActivities = sLauncherApps.getActivityList(
-                    app.packageName(), app.user().userHandle());
+            List<LauncherActivityInfo> launcherActivities =
+                    sLauncherApps.getActivityList(app.packageName(), app.user().userHandle());
 
             assertThat(launcherActivities).isEmpty();
         }
     }
 
-
     @Test
     @IncludeRunOnPrimaryUserWithNoDpc // Synthetic activities should be injected in general
-    @IncludeRunOnParentOfProfileOwnerWithNoDeviceOwner // Should be injected for personal users with a work profile
+    @IncludeRunOnParentOfProfileOwnerWithNoDeviceOwner // Should be injected for personal users with
+    // a work profile
     @RequireNotHeadlessSystemUserMode(reason = "b/257217938 functionality is broken on headless")
     public void getActivityList_launcherActivityIsDisabled_syntheticActivityIsIncluded() {
         try (TestAppInstance app = sTestApp.install()) {
             disableMainActivity(app);
 
-            List<LauncherActivityInfo> activities = sLauncherApps.getActivityList(
-                    app.packageName(), app.user().userHandle());
+            List<LauncherActivityInfo> activities =
+                    sLauncherApps.getActivityList(app.packageName(), app.user().userHandle());
 
             assertSyntheticActivityIsIncluded(activities);
         }
@@ -129,9 +138,11 @@ public final class LauncherAppsTest {
     @EnsureDoesNotHavePermission(CHANGE_COMPONENT_ENABLED_STATE)
     public void setSyntheticAppDetailsActivityEnabled_noPermission_throwsException() {
         try (TestAppInstance app = sTestApp.install()) {
-            assertThrows(SecurityException.class, () ->
-                    sPackageManager.setSyntheticAppDetailsActivityEnabled(
-                            app.packageName(), /* enabled= */ false));
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            sPackageManager.setSyntheticAppDetailsActivityEnabled(
+                                    app.packageName(), /* enabled= */ false));
         }
     }
 
@@ -160,8 +171,8 @@ public final class LauncherAppsTest {
             sPackageManager.setSyntheticAppDetailsActivityEnabled(
                     app.packageName(), /* enabled= */ true);
 
-            List<LauncherActivityInfo> activities = sLauncherApps.getActivityList(
-                    app.packageName(), app.user().userHandle());
+            List<LauncherActivityInfo> activities =
+                    sLauncherApps.getActivityList(app.packageName(), app.user().userHandle());
             assertSyntheticActivityIsIncluded(activities);
         }
     }
@@ -187,7 +198,8 @@ public final class LauncherAppsTest {
     // TODO(257215214): Unrelated to device policy - move to PackageManager module
     @Test
     @EnsureHasPermission(CHANGE_COMPONENT_ENABLED_STATE)
-    public void setSyntheticAppDetailsActivityEnabled_false_activityListDoesNotIncludeSyntheticActivity() {
+    public void
+            setSyntheticAppDetailsActivityEnabled_false_activityListDoesNotIncludeSyntheticActivity() {
         try (TestAppInstance app = sTestApp.install()) {
             try {
                 disableMainActivity(app);
@@ -195,8 +207,8 @@ public final class LauncherAppsTest {
                 sPackageManager.setSyntheticAppDetailsActivityEnabled(
                         app.packageName(), /* enabled= */ false);
 
-                List<LauncherActivityInfo> activities = sLauncherApps.getActivityList(
-                        app.packageName(), app.user().userHandle());
+                List<LauncherActivityInfo> activities =
+                        sLauncherApps.getActivityList(app.packageName(), app.user().userHandle());
                 assertThat(activities).isEmpty();
             } finally {
                 app.testApp().pkg().setSyntheticAppDetailsActivityEnabled(true);
@@ -205,13 +217,23 @@ public final class LauncherAppsTest {
     }
 
     private void disableMainActivity(TestAppInstance testApp) {
-        TestAppActivityReference activity = testApp.activities().query()
-                .whereActivity().exported().isTrue()
-                .whereActivity().intentFilters().contains(
-                        intentFilter()
-                                .where().actions().contains(Intent.ACTION_MAIN)
-                                .where().categories().contains(Intent.CATEGORY_LAUNCHER)
-                ).get();
+        TestAppActivityReference activity =
+                testApp.activities()
+                        .query()
+                        .whereActivity()
+                        .exported()
+                        .isTrue()
+                        .whereActivity()
+                        .intentFilters()
+                        .contains(
+                                intentFilter()
+                                        .where()
+                                        .actions()
+                                        .contains(Intent.ACTION_MAIN)
+                                        .where()
+                                        .categories()
+                                        .contains(Intent.CATEGORY_LAUNCHER))
+                        .get();
         activity.component().disable();
     }
 
@@ -219,10 +241,8 @@ public final class LauncherAppsTest {
         assertThat(activities).isNotEmpty();
         for (LauncherActivityInfo info : activities) {
             assertThat(info.getName()).isEqualTo(SYNTHETIC_APP_DETAILS_ACTIVITY);
-            assertThat(TestApis.packages().activity(info.getComponentName()).isEnabled())
-                    .isTrue();
-            assertThat(TestApis.packages().activity(info.getComponentName()).isExported())
-                    .isTrue();
+            assertThat(TestApis.packages().activity(info.getComponentName()).isEnabled()).isTrue();
+            assertThat(TestApis.packages().activity(info.getComponentName()).isExported()).isTrue();
         }
     }
 }

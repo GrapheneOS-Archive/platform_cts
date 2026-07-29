@@ -39,10 +39,6 @@ import android.devicepolicy.cts.utils.PolicySetResultUtils;
 import android.os.Bundle;
 import android.util.Log;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.permissions.annotations.EnsureHasPermission;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
@@ -50,9 +46,13 @@ import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
 import com.android.bedstead.enterprise.policies.PermittedInputMethods;
 import com.android.bedstead.enterprise.policies.PermittedSystemInputMethods;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.inputmethods.InputMethod;
 import com.android.bedstead.nene.packages.Package;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.After;
@@ -70,14 +70,12 @@ import java.util.stream.Collectors;
 @RunWith(BedsteadJUnit4.class)
 public final class PermitInputMethodsTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String TAG = PermitInputMethodsTest.class.getSimpleName();
 
-    private static final DevicePolicyManager sLocalDevicePolicyManager = TestApis.context()
-            .instrumentedContext().getSystemService(DevicePolicyManager.class);
+    private static final DevicePolicyManager sLocalDevicePolicyManager =
+            TestApis.context().instrumentedContext().getSystemService(DevicePolicyManager.class);
 
     private static final Set<String> SYSTEM_INPUT_METHODS_PACKAGES =
             TestApis.inputMethods().installedInputMethods().stream()
@@ -96,8 +94,10 @@ public final class PermitInputMethodsTest {
     @After
     public void teardown() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), /* packageNames= */ null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedInputMethods(
+                            dpc(sDeviceState).componentName(), /* packageNames= */ null);
         } catch (Exception e) {
             // Required for tests with invalid admins.
             Log.w(TAG, "Failed to clean up the permitted input methods", e);
@@ -108,11 +108,19 @@ public final class PermitInputMethodsTest {
     @PolicyAppliesTest(policy = {PermittedInputMethods.class, PermittedSystemInputMethods.class})
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, QUERY_ADMIN_POLICY})
     public void setPermittedInputMethods_allPermitted() {
-        assertThat(dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                dpc(sDeviceState).componentName(), /* packageNames= */ null)).isTrue();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPermittedInputMethods(
+                                        dpc(sDeviceState).componentName(),
+                                        /* packageNames= */ null))
+                .isTrue();
 
-        assertThat(dpc(sDeviceState).devicePolicyManager()
-                .getPermittedInputMethods(dpc(sDeviceState).componentName())).isNull();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPermittedInputMethods(dpc(sDeviceState).componentName()))
+                .isNull();
         assertThat(sLocalDevicePolicyManager.getPermittedInputMethods()).isNull();
         assertThat(sLocalDevicePolicyManager.getPermittedInputMethodsForCurrentUser()).isNull();
     }
@@ -121,45 +129,62 @@ public final class PermitInputMethodsTest {
     @CanSetPolicyTest(policy = {PermittedInputMethods.class, PermittedSystemInputMethods.class})
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, QUERY_ADMIN_POLICY})
     public void setPermittedInputMethods_doesNotThrowException() {
-        dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                dpc(sDeviceState).componentName(), /* packageNames= */ null);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPermittedInputMethods(
+                        dpc(sDeviceState).componentName(), /* packageNames= */ null);
     }
 
     @Postsubmit(reason = "New test")
-    @CannotSetPolicyTest(policy = {PermittedInputMethods.class, PermittedSystemInputMethods.class},
+    @CannotSetPolicyTest(
+            policy = {PermittedInputMethods.class, PermittedSystemInputMethods.class},
             includeNonDeviceAdminStates = false)
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, QUERY_ADMIN_POLICY})
     public void setPermittedInputMethods_canNotSet_throwsException() {
-        assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), /* packageNames= */ null);
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermittedInputMethods(
+                                    dpc(sDeviceState).componentName(), /* packageNames= */ null);
+                });
     }
 
     @Postsubmit(reason = "New test")
     @CanSetPolicyTest(policy = PermittedSystemInputMethods.class)
     public void setPermittedInputMethods_nonEmptyList_throwsException() {
-        assertThrows(IllegalArgumentException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), /* packageNames= */ List.of("package"));
-        });
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPermittedInputMethods(
+                                    dpc(sDeviceState).componentName(),
+                                    /* packageNames= */ List.of("package"));
+                });
     }
 
     @Postsubmit(reason = "New test")
     @PolicyDoesNotApplyTest(policy = PermittedInputMethods.class)
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, QUERY_ADMIN_POLICY})
     public void setPermittedInputMethods_policyDoesNotApply_isNotSet() {
-        assumeFalse("A system input method is required",
-                SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
+        assumeFalse("A system input method is required", SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
 
         List<String> enabledNonSystemImes = NON_SYSTEM_INPUT_METHOD_PACKAGES;
 
-        assertThat(dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                dpc(sDeviceState).componentName(), /* packageNames= */ enabledNonSystemImes)
-        ).isTrue();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPermittedInputMethods(
+                                        dpc(sDeviceState).componentName(),
+                                        /* packageNames= */ enabledNonSystemImes))
+                .isTrue();
 
-        assertThat(dpc(sDeviceState).devicePolicyManager()
-                .getPermittedInputMethods(dpc(sDeviceState).componentName()))
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPermittedInputMethods(dpc(sDeviceState).componentName()))
                 .containsExactlyElementsIn(enabledNonSystemImes);
         assertThat(sLocalDevicePolicyManager.getPermittedInputMethods()).isNull();
         assertThat(sLocalDevicePolicyManager.getPermittedInputMethodsForCurrentUser()).isNull();
@@ -169,20 +194,25 @@ public final class PermitInputMethodsTest {
     @PolicyAppliesTest(policy = PermittedInputMethods.class)
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, QUERY_ADMIN_POLICY})
     public void setPermittedInputMethods_includesSetPlusSystem() {
-        assumeFalse("A system input method is required",
-                SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
+        assumeFalse("A system input method is required", SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
 
         List<String> enabledNonSystemImes = NON_SYSTEM_INPUT_METHOD_PACKAGES;
         Set<String> permittedPlusSystem = new HashSet<>();
         permittedPlusSystem.addAll(SYSTEM_INPUT_METHODS_PACKAGES);
         permittedPlusSystem.addAll(enabledNonSystemImes);
 
-        assertThat(dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                dpc(sDeviceState).componentName(), /* packageNames= */ enabledNonSystemImes)
-        ).isTrue();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPermittedInputMethods(
+                                        dpc(sDeviceState).componentName(),
+                                        /* packageNames= */ enabledNonSystemImes))
+                .isTrue();
 
-        assertThat(dpc(sDeviceState).devicePolicyManager()
-                .getPermittedInputMethods(dpc(sDeviceState).componentName()))
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPermittedInputMethods(dpc(sDeviceState).componentName()))
                 .containsExactlyElementsIn(enabledNonSystemImes);
         assertThat(sLocalDevicePolicyManager.getPermittedInputMethods())
                 .containsExactlyElementsIn(permittedPlusSystem);
@@ -195,36 +225,47 @@ public final class PermitInputMethodsTest {
     public void setPermittedInputMethods_packageNameTooLong_throwsException() {
         // Invalid package name - too long
         List<String> badMethods = List.of(new String(new char[1000]).replace('\0', 'A'));
-        assertThrows(IllegalArgumentException.class, () ->
-                dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                        dpc(sDeviceState).componentName(), badMethods));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPermittedInputMethods(
+                                        dpc(sDeviceState).componentName(), badMethods));
     }
 
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setPermittedInputMethods",
-            "android.app.admin.DevicePolicyManager#getPermittedInputMethods",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setPermittedInputMethods",
+                "android.app.admin.DevicePolicyManager#getPermittedInputMethods",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @PolicyAppliesTest(policy = PermittedInputMethods.class)
     public void getDevicePolicyState_setPermittedInputMethods_returnsPolicy() {
-        assumeFalse("A system input method is required",
-                SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
+        assumeFalse("A system input method is required", SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
 
         try {
             Set<String> permittedPlusSystem = new HashSet<>();
             permittedPlusSystem.addAll(SYSTEM_INPUT_METHODS_PACKAGES);
             permittedPlusSystem.addAll(NON_SYSTEM_INPUT_METHOD_PACKAGES);
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), NON_SYSTEM_INPUT_METHOD_PACKAGES);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedInputMethods(
+                            dpc(sDeviceState).componentName(), NON_SYSTEM_INPUT_METHOD_PACKAGES);
 
-            PolicyState<Set<String>> policyState = PolicyEngineUtils.getStringSetPolicyState(
-                    new NoArgsPolicyKey(PERMITTED_INPUT_METHODS_POLICY),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Set<String>> policyState =
+                    PolicyEngineUtils.getStringSetPolicyState(
+                            new NoArgsPolicyKey(PERMITTED_INPUT_METHODS_POLICY),
+                            TestApis.users().instrumented().userHandle());
 
-            assertThat(policyState.getCurrentResolvedPolicy()).containsExactlyElementsIn(
-                    NON_SYSTEM_INPUT_METHOD_PACKAGES);
+            assertThat(policyState.getCurrentResolvedPolicy())
+                    .containsExactlyElementsIn(NON_SYSTEM_INPUT_METHOD_PACKAGES);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), /* packageNames= */ null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedInputMethods(
+                            dpc(sDeviceState).componentName(), /* packageNames= */ null);
         }
     }
 
@@ -232,85 +273,111 @@ public final class PermitInputMethodsTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setPermittedInputMethods"})
     // TODO: enable after adding the broadcast receiver to relevant test apps.
-//    @PolicyAppliesTest(policy = PermittedInputMethods.class)
+    //    @PolicyAppliesTest(policy = PermittedInputMethods.class)
     @EnsureHasDeviceOwner(isPrimary = true)
     public void policyUpdateReceiver_setPermittedInputMethods_receivedPolicySetBroadcast() {
-        assumeFalse("A system input method is required",
-                SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
+        assumeFalse("A system input method is required", SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), NON_SYSTEM_INPUT_METHOD_PACKAGES);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedInputMethods(
+                            dpc(sDeviceState).componentName(), NON_SYSTEM_INPUT_METHOD_PACKAGES);
 
             PolicySetResultUtils.assertPolicySetResultReceived(
                     sDeviceState,
                     PERMITTED_INPUT_METHODS_POLICY,
-                    PolicyUpdateResult.RESULT_POLICY_SET, LOCAL_USER_ID, new Bundle());
+                    PolicyUpdateResult.RESULT_POLICY_SET,
+                    LOCAL_USER_ID,
+                    new Bundle());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), /* packageNames= */ null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedInputMethods(
+                            dpc(sDeviceState).componentName(), /* packageNames= */ null);
         }
     }
 
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setPermittedInputMethods",
-            "android.app.admin.DevicePolicyManager#getPermittedInputMethods",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setPermittedInputMethods",
+                "android.app.admin.DevicePolicyManager#getPermittedInputMethods",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @CanSetPolicyTest(policy = PermittedInputMethods.class, singleTestOnly = true)
     @Ignore("Replace the test with a new one that checks the actual resolution outcome")
     public void getDevicePolicyState_setPermittedInputMethods_returnsCorrectResolutionMechanism() {
-        assumeFalse("A system input method is required",
-                SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
+        assumeFalse("A system input method is required", SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
 
         try {
             Set<String> permittedPlusSystem = new HashSet<>();
             permittedPlusSystem.addAll(SYSTEM_INPUT_METHODS_PACKAGES);
             permittedPlusSystem.addAll(NON_SYSTEM_INPUT_METHOD_PACKAGES);
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), NON_SYSTEM_INPUT_METHOD_PACKAGES);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedInputMethods(
+                            dpc(sDeviceState).componentName(), NON_SYSTEM_INPUT_METHOD_PACKAGES);
 
-            PolicyState<Set<String>> policyState = PolicyEngineUtils.getStringSetPolicyState(
-                    new NoArgsPolicyKey(PERMITTED_INPUT_METHODS_POLICY),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Set<String>> policyState =
+                    PolicyEngineUtils.getStringSetPolicyState(
+                            new NoArgsPolicyKey(PERMITTED_INPUT_METHODS_POLICY),
+                            TestApis.users().instrumented().userHandle());
 
             assertThat(PolicyEngineUtils.getMostRecentStringSetMechanism(policyState))
                     .isEqualTo(MostRecent.MOST_RECENT);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), /* packageNames= */ null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedInputMethods(
+                            dpc(sDeviceState).componentName(), /* packageNames= */ null);
         }
     }
 
     @PolicyAppliesTest(policy = PermittedInputMethods.class)
     @Postsubmit(reason = "new test")
-    @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, QUERY_ADMIN_POLICY,
-            MANAGE_PROFILE_AND_DEVICE_OWNERS})
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setPermittedInputMethods",
-            "android.app.admin.DevicePolicyManager#getPermittedInputMethods"})
+    @EnsureHasPermission({
+        INTERACT_ACROSS_USERS_FULL,
+        QUERY_ADMIN_POLICY,
+        MANAGE_PROFILE_AND_DEVICE_OWNERS
+    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setPermittedInputMethods",
+                "android.app.admin.DevicePolicyManager#getPermittedInputMethods"
+            })
     @Ignore // need to restore with some root-only capability to force migration
     public void setPermittedInputMethods_policyMigration_works() {
         try {
-            assumeFalse("A system input method is required",
-                    SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
+            assumeFalse(
+                    "A system input method is required", SYSTEM_INPUT_METHODS_PACKAGES.isEmpty());
 
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, "false");
+            //            TestApis.flags().set(
+            //                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG,
+            // "false");
             List<String> enabledNonSystemImes = NON_SYSTEM_INPUT_METHOD_PACKAGES;
             Set<String> permittedPlusSystem = new HashSet<>();
             permittedPlusSystem.addAll(SYSTEM_INPUT_METHODS_PACKAGES);
             permittedPlusSystem.addAll(enabledNonSystemImes);
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), /* packageNames= */ enabledNonSystemImes);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedInputMethods(
+                            dpc(sDeviceState).componentName(),
+                            /* packageNames= */ enabledNonSystemImes);
 
             sLocalDevicePolicyManager.triggerDevicePolicyEngineMigration(true);
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, "true");
+            //            TestApis.flags().set(
+            //                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG,
+            // "true");
 
-            PolicyState<Set<String>> policyState = PolicyEngineUtils.getStringSetPolicyState(
-                    new NoArgsPolicyKey(PERMITTED_INPUT_METHODS_POLICY),
-                    TestApis.users().instrumented().userHandle());
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getPermittedInputMethods(dpc(sDeviceState).componentName()))
+            PolicyState<Set<String>> policyState =
+                    PolicyEngineUtils.getStringSetPolicyState(
+                            new NoArgsPolicyKey(PERMITTED_INPUT_METHODS_POLICY),
+                            TestApis.users().instrumented().userHandle());
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPermittedInputMethods(dpc(sDeviceState).componentName()))
                     .containsExactlyElementsIn(enabledNonSystemImes);
             assertThat(sLocalDevicePolicyManager.getPermittedInputMethods())
                     .containsExactlyElementsIn(permittedPlusSystem);
@@ -319,10 +386,13 @@ public final class PermitInputMethodsTest {
             assertThat(policyState.getCurrentResolvedPolicy())
                     .containsExactlyElementsIn(enabledNonSystemImes);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), /* packageNames= */ null);
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedInputMethods(
+                            dpc(sDeviceState).componentName(), /* packageNames= */ null);
+            //            TestApis.flags().set(
+            //                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG,
+            // null);
         }
     }
 }

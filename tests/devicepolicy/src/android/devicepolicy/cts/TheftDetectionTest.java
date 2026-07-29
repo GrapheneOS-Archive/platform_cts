@@ -24,11 +24,11 @@ import android.app.admin.flags.Flags;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
+import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
+import com.android.bedstead.enterprise.policies.TheftDetection;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
-import com.android.bedstead.enterprise.policies.TheftDetection;
 import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.ClassRule;
@@ -40,17 +40,14 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class TheftDetectionTest {
 
-    @ClassRule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
-    public final TestRule mCheckFlagsRule = RuleChain
-            .outerRule(DeviceFlagsValueProvider.createCheckFlagsRule())
-            .around(sDeviceState);
+    public final TestRule mCheckFlagsRule =
+            RuleChain.outerRule(DeviceFlagsValueProvider.createCheckFlagsRule())
+                    .around(sDeviceState);
 
-    /**
-     * Test the default value for theft detection state
-     */
+    /** Test the default value for theft detection state */
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = TheftDetection.class)
     @RequiresFlagsEnabled(Flags.FLAG_DEVICE_THEFT_IMPL_ENABLED)

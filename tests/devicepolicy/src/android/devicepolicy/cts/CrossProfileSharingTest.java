@@ -77,9 +77,7 @@ import java.util.stream.Collectors;
 
 @RunWith(BedsteadJUnit4.class)
 public final class CrossProfileSharingTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final TestApp sTestApp =
             testApps(sDeviceState)
@@ -110,29 +108,31 @@ public final class CrossProfileSharingTest {
 
     // These are the data sharing intents which can be forwarded to the primary profile.
     private static final Intent[] OPENING_INTENTS = {
-            new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(
-                    Intent.CATEGORY_OPENABLE),
-            new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(
-                    Intent.CATEGORY_OPENABLE),
-            new Intent(Intent.ACTION_PICK).setType("*/*").addCategory(
-                    Intent.CATEGORY_DEFAULT),
-            new Intent(Intent.ACTION_PICK).addCategory(Intent.CATEGORY_DEFAULT)
+        new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),
+        new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .setType("*/*")
+                .addCategory(Intent.CATEGORY_OPENABLE),
+        new Intent(Intent.ACTION_PICK).setType("*/*").addCategory(Intent.CATEGORY_DEFAULT),
+        new Intent(Intent.ACTION_PICK).addCategory(Intent.CATEGORY_DEFAULT)
     };
 
     // These are the data sharing intents which can be forwarded to the managed profile.
     private static final Intent[] SHARING_INTENTS = {
-            new Intent(ACTION_SEND).setType("*/*"),
-            new Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*")
+        new Intent(ACTION_SEND).setType("*/*"),
+        new Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*")
     };
 
     private static final IntentFilter SEND_INTENT_FILTER =
             IntentFilter.create(ACTION_SEND, /* dataType= */ "*/*");
+
     static {
         SEND_INTENT_FILTER.addCategory(CATEGORY_DEFAULT);
     }
 
     private static final Intent SEND_INTENT =
-            new Intent(ACTION_SEND).setType("text/plain").addCategory(CATEGORY_DEFAULT)
+            new Intent(ACTION_SEND)
+                    .setType("text/plain")
+                    .addCategory(CATEGORY_DEFAULT)
                     .putExtra(EXTRA_TEXT, "example");
     private static final Intent CHOOSER_INTENT =
             Intent.createChooser(SEND_INTENT, /* title= */ null);
@@ -153,8 +153,8 @@ public final class CrossProfileSharingTest {
         // Test app handles android.intent.action.PICK just in case no other app does.
         try (TestAppInstance testAppParent = sTestApp.install(workProfile(sDeviceState).parent())) {
             // Verify that the intents don't resolve into cross-profile forwarder.
-            assertCrossProfileIntentsResolvability(OPENING_INTENTS,
-                    toPersonalForwarderInfo, /* expectForwardable */ false);
+            assertCrossProfileIntentsResolvability(
+                    OPENING_INTENTS, toPersonalForwarderInfo, /* expectForwardable */ false);
         } finally {
             // Restore default state.
             setSharingIntoProfileEnabled(true);
@@ -201,7 +201,6 @@ public final class CrossProfileSharingTest {
         } finally {
             setSharingIntoProfileEnabled(true);
         }
-
     }
 
     @Test
@@ -230,60 +229,71 @@ public final class CrossProfileSharingTest {
         try {
             IntentFilter sendIntentFilter = IntentFilter.create(ACTION_SEND, /* dataType= */ "*/*");
             sendIntentFilter.addCategory(CATEGORY_DEFAULT);
-            dpc(sDeviceState).devicePolicyManager().addCrossProfileIntentFilter(
-                    dpc(sDeviceState).componentName(), sendIntentFilter,
-                    FLAG_MANAGED_CAN_ACCESS_PARENT | FLAG_PARENT_CAN_ACCESS_MANAGED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addCrossProfileIntentFilter(
+                            dpc(sDeviceState).componentName(),
+                            sendIntentFilter,
+                            FLAG_MANAGED_CAN_ACCESS_PARENT | FLAG_PARENT_CAN_ACCESS_MANAGED);
             Intent switchToOtherProfileIntent = getSwitchToOtherProfileIntent();
 
             TestApis.context().instrumentedContext().startActivity(switchToOtherProfileIntent);
 
-            ComponentReference chooserActivityComponentReference = TestApis.activities()
-                    .getResolvedActivityOfIntent(CHOOSER_INTENT,
-                            PackageManager.MATCH_DEFAULT_ONLY);
+            ComponentReference chooserActivityComponentReference =
+                    TestApis.activities()
+                            .getResolvedActivityOfIntent(
+                                    CHOOSER_INTENT, PackageManager.MATCH_DEFAULT_ONLY);
 
             if (chooserActivityComponentReference == null) {
                 throw new NeneException("Unable to resolve activity of Intent: " + CHOOSER_INTENT);
             }
 
-            Poll.forValue("Chooser activity launched",
+            Poll.forValue(
+                            "Chooser activity launched",
                             () -> TestApis.activities().foregroundActivity().componentName())
                     .toBeEqualTo(chooserActivityComponentReference.componentName())
                     .errorOnFail()
                     .await();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearCrossProfileIntentFilters(
-                    dpc(sDeviceState).componentName());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearCrossProfileIntentFilters(dpc(sDeviceState).componentName());
         }
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#createAdminSupportIntent",
-            "android.os.UserManager#DISALLOW_CROSS_PROFILE_COPY_PASTE"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#createAdminSupportIntent",
+                "android.os.UserManager#DISALLOW_CROSS_PROFILE_COPY_PASTE"
+            })
     @Postsubmit(reason = "new test")
     @EnsureHasUserRestriction(DISALLOW_CROSS_PROFILE_COPY_PASTE)
     @Test
     public void createAdminSupportIntent_disallowCrossProfileCopyPaste_createsIntent() {
-        Intent intent = TestApis.devicePolicy().createAdminSupportIntent(
-                DISALLOW_CROSS_PROFILE_COPY_PASTE);
+        Intent intent =
+                TestApis.devicePolicy().createAdminSupportIntent(DISALLOW_CROSS_PROFILE_COPY_PASTE);
 
         assertThat(intent.getStringExtra(EXTRA_RESTRICTION))
                 .isEqualTo(DISALLOW_CROSS_PROFILE_COPY_PASTE);
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#createAdminSupportIntent",
-            "android.os.UserManager#DISALLOW_CROSS_PROFILE_COPY_PASTE"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#createAdminSupportIntent",
+                "android.os.UserManager#DISALLOW_CROSS_PROFILE_COPY_PASTE"
+            })
     @Postsubmit(reason = "new test")
     @EnsureDoesNotHaveUserRestriction(DISALLOW_CROSS_PROFILE_COPY_PASTE)
     @Test
     public void createAdminSupportIntent_allowCrossProfileCopyPaste_doesNotCreate() {
-        Intent intent = TestApis.devicePolicy().createAdminSupportIntent(
-                DISALLOW_CROSS_PROFILE_COPY_PASTE);
+        Intent intent =
+                TestApis.devicePolicy().createAdminSupportIntent(DISALLOW_CROSS_PROFILE_COPY_PASTE);
 
         assertThat(intent).isNull();
     }
 
     private Intent getSwitchToOtherProfileIntent() {
-        ResolveInfoWrapper switchToOtherProfileResolveInfo = getSwitchToOtherProfileResolveInfo(
-        );
+        ResolveInfoWrapper switchToOtherProfileResolveInfo = getSwitchToOtherProfileResolveInfo();
         assertWithMessage("Could not retrieve the switch to other profile resolve info.")
                 .that(switchToOtherProfileResolveInfo)
                 .isNotNull();
@@ -304,7 +314,9 @@ public final class CrossProfileSharingTest {
         // match == 0 means that this intent actually doesn't match to any activity on this profile,
         // that means it should be on the other profile.
 
-        return TestApis.packages().queryIntentActivities(CrossProfileSharingTest.SEND_INTENT,
+        return TestApis.packages()
+                .queryIntentActivities(
+                        CrossProfileSharingTest.SEND_INTENT,
                         android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
                 .stream()
                 .filter(r -> r.match() == 0)
@@ -322,22 +334,25 @@ public final class CrossProfileSharingTest {
 
     /**
      * Finds ResolveInfo for a system activity that forwards cross-profile intent by resolving an
-     * intent that it handled in one profile from the other profile.
-     * TODO(b/198759180): replace it with a @TestApi
+     * intent that it handled in one profile from the other profile. TODO(b/198759180): replace it
+     * with a @TestApi
      */
     private ResolveInfo getResolveInfo(UserReference targetProfile, int direction) {
         ResolveInfo forwarderInfo;
         try (TestAppInstance testApp = sTestApp.install(targetProfile)) {
             // Set up cross profile intent filters so we can resolve these to find out framework's
             // intent forwarder activity as ground truth
-            profileOwner(sDeviceState, WORK_PROFILE).devicePolicyManager()
-                    .addCrossProfileIntentFilter(profileOwner(sDeviceState, WORK_PROFILE)
-                                    .componentName(),
-                            new IntentFilter(CROSS_PROFILE_ACTION), direction);
+            profileOwner(sDeviceState, WORK_PROFILE)
+                    .devicePolicyManager()
+                    .addCrossProfileIntentFilter(
+                            profileOwner(sDeviceState, WORK_PROFILE).componentName(),
+                            new IntentFilter(CROSS_PROFILE_ACTION),
+                            direction);
             try {
                 forwarderInfo = getCrossProfileIntentForwarder(new Intent(CROSS_PROFILE_ACTION));
             } finally {
-                profileOwner(sDeviceState, WORK_PROFILE).devicePolicyManager()
+                profileOwner(sDeviceState, WORK_PROFILE)
+                        .devicePolicyManager()
                         .clearCrossProfileIntentFilters(
                                 profileOwner(sDeviceState, WORK_PROFILE).componentName());
             }
@@ -346,13 +361,18 @@ public final class CrossProfileSharingTest {
     }
 
     private ResolveInfo getCrossProfileIntentForwarder(Intent intent) {
-        List<ResolveInfo> result = TestApis.context().instrumentedContext().getPackageManager()
-                .queryIntentActivities(intent, MATCH_DEFAULT_ONLY)
-                .stream().filter(ResolveInfo::isCrossProfileIntentForwarderActivity)
-                .collect(Collectors.toList());
+        List<ResolveInfo> result =
+                TestApis.context()
+                        .instrumentedContext()
+                        .getPackageManager()
+                        .queryIntentActivities(intent, MATCH_DEFAULT_ONLY)
+                        .stream()
+                        .filter(ResolveInfo::isCrossProfileIntentForwarderActivity)
+                        .collect(Collectors.toList());
 
         assertWithMessage("Failed to get intent forwarder component")
-                .that(result.size()).isEqualTo(1);
+                .that(result.size())
+                .isEqualTo(1);
 
         return result.get(0);
     }
@@ -362,13 +382,17 @@ public final class CrossProfileSharingTest {
         IntentFilter filter = new IntentFilter(ACTION_DATA_SHARING_RESTRICTION_APPLIED);
         Context remoteCtx = TestApis.context().androidContextAsUser(remoteDpc.user());
         try (BlockingBroadcastReceiver receiver =
-                     BlockingBroadcastReceiver.create(remoteCtx, filter).register()) {
+                BlockingBroadcastReceiver.create(remoteCtx, filter).register()) {
             if (enabled) {
-                remoteDpc.devicePolicyManager().clearUserRestriction(
-                        remoteDpc.componentName(), DISALLOW_SHARE_INTO_MANAGED_PROFILE);
+                remoteDpc
+                        .devicePolicyManager()
+                        .clearUserRestriction(
+                                remoteDpc.componentName(), DISALLOW_SHARE_INTO_MANAGED_PROFILE);
             } else {
-                remoteDpc.devicePolicyManager().addUserRestriction(
-                        remoteDpc.componentName(), DISALLOW_SHARE_INTO_MANAGED_PROFILE);
+                remoteDpc
+                        .devicePolicyManager()
+                        .addUserRestriction(
+                                remoteDpc.componentName(), DISALLOW_SHARE_INTO_MANAGED_PROFILE);
             }
         }
     }
@@ -376,18 +400,27 @@ public final class CrossProfileSharingTest {
     private void assertCrossProfileIntentsResolvability(
             Intent[] intents, ResolveInfo expectedForwarder, boolean expectForwardable) {
         for (Intent intent : intents) {
-            List<ResolveInfo> resolveInfoList = TestApis.context().instrumentedContext()
-                    .getPackageManager().queryIntentActivities(intent, MATCH_DEFAULT_ONLY);
+            List<ResolveInfo> resolveInfoList =
+                    TestApis.context()
+                            .instrumentedContext()
+                            .getPackageManager()
+                            .queryIntentActivities(intent, MATCH_DEFAULT_ONLY);
             if (expectForwardable) {
-                assertWithMessage(String.format(
-                        "Expect %s to be forwardable, but resolve list does not contain expected "
-                                + "intent forwarder %s", intent, expectedForwarder))
-                        .that(containsResolveInfo(resolveInfoList, expectedForwarder)).isTrue();
+                assertWithMessage(
+                                String.format(
+                                        "Expect %s to be forwardable, but resolve list does not"
+                                                + " contain expected intent forwarder %s",
+                                        intent, expectedForwarder))
+                        .that(containsResolveInfo(resolveInfoList, expectedForwarder))
+                        .isTrue();
             } else {
-                assertWithMessage(String.format(
-                        "Expect %s not to be forwardable, but resolve list contains intent "
-                                + "forwarder %s", intent, expectedForwarder))
-                        .that(containsResolveInfo(resolveInfoList, expectedForwarder)).isFalse();
+                assertWithMessage(
+                                String.format(
+                                        "Expect %s not to be forwardable, but resolve list contains"
+                                                + " intent forwarder %s",
+                                        intent, expectedForwarder))
+                        .that(containsResolveInfo(resolveInfoList, expectedForwarder))
+                        .isFalse();
             }
         }
     }

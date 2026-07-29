@@ -62,19 +62,20 @@ public final class EnrollmentSpecificIdTest {
     private static final String ORGANIZATION_ID = "abcxyz123";
     private static final String DIFFERENT_ORGANIZATION_ID = "xyz";
 
-    @ClassRule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
-    public final TestRule mCheckFlagsRule = RuleChain
-            .outerRule(DeviceFlagsValueProvider.createCheckFlagsRule())
-            .around(sDeviceState);
+    public final TestRule mCheckFlagsRule =
+            RuleChain.outerRule(DeviceFlagsValueProvider.createCheckFlagsRule())
+                    .around(sDeviceState);
+
     private static final Context sContext = TestApis.context().instrumentedContext();
 
     @Postsubmit(reason = "New test")
     @PolicyAppliesTest(policy = EnrollmentSpecificId.class)
     public void emptyOrganizationId_throws() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(
+                IllegalArgumentException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().setOrganizationId(""));
     }
 
@@ -84,17 +85,20 @@ public final class EnrollmentSpecificIdTest {
         try {
             dpc(sDeviceState).devicePolicyManager().setOrganizationId(ORGANIZATION_ID);
 
-            assertThrows(IllegalStateException.class,
-                    () -> dpc(sDeviceState).devicePolicyManager()
-                            .setOrganizationId(DIFFERENT_ORGANIZATION_ID));
+            assertThrows(
+                    IllegalStateException.class,
+                    () ->
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .setOrganizationId(DIFFERENT_ORGANIZATION_ID));
         } finally {
             TestApis.devicePolicy().clearOrganizationId(dpc(sDeviceState).user());
         }
     }
 
     /**
-     * This test tests that the platform calculates the ESID according to the specification and
-     * does not, for example, return the same ESID regardless of the managing package.
+     * This test tests that the platform calculates the ESID according to the specification and does
+     * not, for example, return the same ESID regardless of the managing package.
      */
     @Postsubmit(reason = "New test")
     @PolicyAppliesTest(policy = EnrollmentSpecificId.class)
@@ -102,11 +106,11 @@ public final class EnrollmentSpecificIdTest {
     public void enrollmentSpecificId_CorrectlyCalculated() {
         try {
             dpc(sDeviceState).devicePolicyManager().setOrganizationId(ORGANIZATION_ID);
-            final String esidFromDpm = dpc(sDeviceState).devicePolicyManager()
-                    .getEnrollmentSpecificId();
-            final String calculatedEsid = calculateEsid(
-                    dpc(sDeviceState).componentName().getPackageName(),
-                    ORGANIZATION_ID);
+            final String esidFromDpm =
+                    dpc(sDeviceState).devicePolicyManager().getEnrollmentSpecificId();
+            final String calculatedEsid =
+                    calculateEsid(
+                            dpc(sDeviceState).componentName().getPackageName(), ORGANIZATION_ID);
 
             assertThat(esidFromDpm).isEqualTo(calculatedEsid);
         } finally {
@@ -114,9 +118,7 @@ public final class EnrollmentSpecificIdTest {
         }
     }
 
-    /**
-     * New role holder test
-     */
+    /** New role holder test */
     @Postsubmit(reason = "New test")
     @PolicyAppliesTest(policy = EnrollmentSpecificId.class)
     @EnsureHasPermission({READ_PRIVILEGED_PHONE_STATE, NETWORK_SETTINGS, LOCAL_MAC_ADDRESS})
@@ -124,10 +126,9 @@ public final class EnrollmentSpecificIdTest {
     public void enrollmentSpecificId_RoleHolderCanAccess() {
         try {
             dpc(sDeviceState).devicePolicyManager().setOrganizationId(ORGANIZATION_ID);
-            String esidFromDpm = dpc(sDeviceState).devicePolicyManager()
-                    .getEnrollmentSpecificId();
-            String esidFromRoleHolder = dpmRoleHolder(sDeviceState).devicePolicyManager()
-                    .getEnrollmentSpecificId();
+            String esidFromDpm = dpc(sDeviceState).devicePolicyManager().getEnrollmentSpecificId();
+            String esidFromRoleHolder =
+                    dpmRoleHolder(sDeviceState).devicePolicyManager().getEnrollmentSpecificId();
 
             assertThat(esidFromDpm).isEqualTo(esidFromRoleHolder);
         } finally {
@@ -154,8 +155,8 @@ public final class EnrollmentSpecificIdTest {
             macAddress = macAddresses[0].getBytes();
         }
 
-        final int totalIdentifiersLength = serialNumber.length + imei.length + meid.length
-                + macAddress.length;
+        final int totalIdentifiersLength =
+                serialNumber.length + imei.length + meid.length + macAddress.length;
         final ByteBuffer fixedIdentifiers = ByteBuffer.allocate(totalIdentifiersLength);
         fixedIdentifiers.put(serialNumber);
         fixedIdentifiers.put(imei);
@@ -167,8 +168,8 @@ public final class EnrollmentSpecificIdTest {
         final ByteBuffer info = ByteBuffer.allocate(dpcPackage.length + enterpriseId.length);
         info.put(dpcPackage);
         info.put(enterpriseId);
-        final byte[] esidBytes = computeHkdf("HMACSHA256", fixedIdentifiers.array(), null,
-                info.array(), 16);
+        final byte[] esidBytes =
+                computeHkdf("HMACSHA256", fixedIdentifiers.array(), null, info.array(), 16);
         ByteBuffer esidByteBuffer = ByteBuffer.wrap(esidBytes);
 
         return encodeBase32(esidByteBuffer.getLong()) + encodeBase32(esidByteBuffer.getLong());
@@ -204,8 +205,11 @@ public final class EnrollmentSpecificIdTest {
     // calculated according to spec.
     @NonNull
     private static byte[] computeHkdf(
-            @NonNull String macAlgorithm, @NonNull final byte[] ikm, @NonNull final byte[] salt,
-            @NonNull final byte[] info, int size) {
+            @NonNull String macAlgorithm,
+            @NonNull final byte[] ikm,
+            @NonNull final byte[] salt,
+            @NonNull final byte[] info,
+            int size) {
         Mac mac = null;
         try {
             mac = Mac.getInstance(macAlgorithm);
@@ -251,10 +255,10 @@ public final class EnrollmentSpecificIdTest {
     }
 
     private static final char[] ENCODE = {
-            'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
-            'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P',
-            'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X',
-            'Y', 'Z', '2', '3', '4', '5', '6', '7',
+        'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
+        'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P',
+        'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X',
+        'Y', 'Z', '2', '3', '4', '5', '6', '7',
     };
 
     private static final char SEPARATOR = '-';

@@ -23,13 +23,13 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.testng.Assert.assertThrows;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.policies.DisallowFun;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -41,16 +41,19 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class FunTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @CannotSetPolicyTest(policy = DisallowFun.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_FUN")
     public void addUserRestriction_disallowFun_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_FUN));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(), DISALLOW_FUN));
     }
 
     @PolicyAppliesTest(policy = DisallowFun.class)
@@ -58,14 +61,15 @@ public final class FunTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_FUN")
     public void addUserRestriction_disallowFun_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FUN);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_FUN);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FUN))
-                    .isTrue();
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FUN)).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FUN);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_FUN);
         }
     }
 
@@ -74,18 +78,19 @@ public final class FunTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_FUN")
     public void clearUserRestriction_disallowFun_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(),
-                    DISALLOW_FUN);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_FUN);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FUN);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_FUN);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FUN))
-                    .isFalse();
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FUN)).isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FUN);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_FUN);
         }
     }
 
@@ -98,14 +103,13 @@ public final class FunTest {
     @Ignore
     public void addUserRestrictionGlobally_disallowFun_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    DISALLOW_FUN);
+            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(DISALLOW_FUN);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FUN))
-                    .isTrue();
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FUN)).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FUN);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_FUN);
         }
     }
 
@@ -118,19 +122,19 @@ public final class FunTest {
     @Ignore
     public void clearGlobalUserRestriction_disallowFun_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    DISALLOW_FUN);
+            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(DISALLOW_FUN);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FUN);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_FUN);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FUN))
-                    .isFalse();
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FUN)).isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FUN);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_FUN);
         }
     }
 
-    //TODO(b/279417217): Add interactive tests to test that the restriction is applied in UX.
+    // TODO(b/279417217): Add interactive tests to test that the restriction is applied in UX.
 }

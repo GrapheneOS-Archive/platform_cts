@@ -30,14 +30,14 @@ import android.content.ComponentName;
 import android.os.Bundle;
 import android.os.PersistableBundle;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
 import com.android.bedstead.enterprise.policies.TrustAgentInfo;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -51,9 +51,7 @@ import java.util.Set;
 @RunWith(BedsteadJUnit4.class)
 public final class TrustAgentInfoTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final ComponentName TRUST_AGENT_COMPONENT =
             new ComponentName("com.trustagent", "com.trustagent.xxx");
@@ -62,179 +60,238 @@ public final class TrustAgentInfoTest {
     private static final String BUNDLE_KEY = "testing";
     private static final String BUNDLE_VALUE = "value";
 
-    private static final PersistableBundle sConfig = new PersistableBundle(
-            Bundle.forPair(BUNDLE_KEY, BUNDLE_VALUE));
+    private static final PersistableBundle sConfig =
+            new PersistableBundle(Bundle.forPair(BUNDLE_KEY, BUNDLE_VALUE));
 
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
-            "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
+                "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"
+            })
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = TrustAgentInfo.class)
     public void setTrustAgentConfiguration_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, sConfig);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, sConfig);
 
             List<PersistableBundle> configs =
-                    dpc(sDeviceState).devicePolicyManager().getTrustAgentConfiguration(
-                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT);
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .getTrustAgentConfiguration(
+                                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT);
 
             assertThat(configs).hasSize(1);
             PersistableBundle actual = configs.get(0);
             assertThat(actual.getString(BUNDLE_KEY)).isEqualTo(BUNDLE_VALUE);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
         }
     }
 
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
-            "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
+                "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"
+            })
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @PolicyAppliesTest(policy = TrustAgentInfo.class)
     public void setTrustAgentConfiguration_componentNotConfigured_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT,
-                    sConfig);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, sConfig);
 
-            assertThat(TestApis.devicePolicy().getTrustAgentConfiguration(
-                    NOT_CONFIGURED_TRUST_AGENT_COMPONENT)).isEmpty();
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .getTrustAgentConfiguration(
+                                            NOT_CONFIGURED_TRUST_AGENT_COMPONENT))
+                    .isEmpty();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
         }
     }
 
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
-            "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
+                "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"
+            })
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @PolicyAppliesTest(policy = TrustAgentInfo.class)
     public void setTrustAgentConfiguration_trustAgentIsEnabled_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT,
-                    sConfig);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, sConfig);
 
             Set<PersistableBundle> configs =
                     TestApis.devicePolicy().getTrustAgentConfiguration(TRUST_AGENT_COMPONENT);
-            assertThat(configs.stream().noneMatch(
-                    c -> c.getString(BUNDLE_KEY).equals(BUNDLE_VALUE))).isTrue();
+            assertThat(
+                            configs.stream()
+                                    .noneMatch(c -> c.getString(BUNDLE_KEY).equals(BUNDLE_VALUE)))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
         }
     }
 
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
-            "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
+                "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"
+            })
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @PolicyAppliesTest(policy = TrustAgentInfo.class)
     public void setTrustAgentConfiguration_trustAgentIsDisabled_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT,
-                    sConfig);
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_TRUST_AGENTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, sConfig);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_TRUST_AGENTS);
 
             Set<PersistableBundle> configs =
                     TestApis.devicePolicy().getTrustAgentConfiguration(TRUST_AGENT_COMPONENT);
-            assertThat(configs.stream().anyMatch(
-                    c -> c.getString(BUNDLE_KEY).equals(BUNDLE_VALUE))).isTrue();
+            assertThat(configs.stream().anyMatch(c -> c.getString(BUNDLE_KEY).equals(BUNDLE_VALUE)))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
 
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
         }
     }
 
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
-            "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
+                "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"
+            })
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @PolicyAppliesTest(policy = TrustAgentInfo.class)
     public void setTrustAgentConfiguration_trustAgentIsConfigured_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT,
-                    sConfig);
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_TRUST_AGENTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, sConfig);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_TRUST_AGENTS);
 
             Set<PersistableBundle> configs =
                     TestApis.devicePolicy().getTrustAgentConfiguration(TRUST_AGENT_COMPONENT);
-            assertThat(configs.stream().anyMatch(
-                    c -> c.getString(BUNDLE_KEY).equals(BUNDLE_VALUE))).isTrue();
+            assertThat(configs.stream().anyMatch(c -> c.getString(BUNDLE_KEY).equals(BUNDLE_VALUE)))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
 
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
         }
     }
 
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
-            "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
+                "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"
+            })
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @PolicyDoesNotApplyTest(policy = TrustAgentInfo.class)
     public void setTrustAgentConfiguration_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT,
-                    sConfig);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, sConfig);
 
             assertThat(TestApis.devicePolicy().getTrustAgentConfiguration(TRUST_AGENT_COMPONENT))
                     .isEmpty();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
         }
     }
 
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
-            "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
+                "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"
+            })
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @PolicyDoesNotApplyTest(policy = TrustAgentInfo.class)
     public void setTrustAgentConfiguration_doesNotApply_trustAgentIsConfigured_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT,
-                    sConfig);
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_TRUST_AGENTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, sConfig);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_TRUST_AGENTS);
 
             Set<PersistableBundle> configs =
                     TestApis.devicePolicy().getTrustAgentConfiguration(TRUST_AGENT_COMPONENT);
-            assertThat(configs.stream().noneMatch(
-                    c -> c.getString(BUNDLE_KEY).equals(BUNDLE_VALUE))).isTrue();
+            assertThat(
+                            configs.stream()
+                                    .noneMatch(c -> c.getString(BUNDLE_KEY).equals(BUNDLE_VALUE)))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
 
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT, null);
         }
     }
 
-
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration"})
+    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setTrustAgentConfiguration"})
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CannotSetPolicyTest(policy = TrustAgentInfo.class, includeNonDeviceAdminStates = false)
     public void setTrustAgentConfiguration_cannotSet_throwsException() {
-        assertThrows(SecurityException.class, () ->
-                dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                        dpc(sDeviceState).componentName(), TRUST_AGENT_COMPONENT,
-                        sConfig));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setTrustAgentConfiguration(
+                                        dpc(sDeviceState).componentName(),
+                                        TRUST_AGENT_COMPONENT,
+                                        sConfig));
     }
-
 }

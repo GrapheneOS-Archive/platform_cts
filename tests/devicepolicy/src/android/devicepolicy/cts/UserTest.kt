@@ -35,7 +35,6 @@ import com.android.bedstead.multiuser.additionalUser
 import com.android.bedstead.multiuser.annotations.EnsureCanAddSecondaryUser
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnAdditionalUser
-import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.types.OptionalBoolean.ANY
 import com.android.bedstead.nene.types.OptionalBoolean.FALSE
@@ -59,10 +58,10 @@ class UserTest {
     @ApiTest(apis = ["android.os.UserManager#DISALLOW_REMOVE_USER"])
     fun setUserRestriction_disallowRemoveUser_cannotSet_throwsException() {
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager().addUserRestriction(
-                deviceState.dpc().componentName(),
-                DISALLOW_REMOVE_USER
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .addUserRestriction(deviceState.dpc().componentName(), DISALLOW_REMOVE_USER)
         }
     }
 
@@ -71,20 +70,18 @@ class UserTest {
     @ApiTest(apis = ["android.os.UserManager#DISALLOW_REMOVE_USER"])
     fun setUserRestriction_disallowRemoveUser_isSet() {
         try {
-            deviceState.dpc().devicePolicyManager().addUserRestriction(
-                deviceState.dpc().componentName(),
-                DISALLOW_REMOVE_USER
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .addUserRestriction(deviceState.dpc().componentName(), DISALLOW_REMOVE_USER)
 
-            assertThat(
-                TestApis.devicePolicy().userRestrictions()
-                    .isSet(DISALLOW_REMOVE_USER)
-            ).isTrue()
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_REMOVE_USER))
+                .isTrue()
         } finally {
-            deviceState.dpc().devicePolicyManager().clearUserRestriction(
-                deviceState.dpc().componentName(),
-                DISALLOW_REMOVE_USER
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .clearUserRestriction(deviceState.dpc().componentName(), DISALLOW_REMOVE_USER)
         }
     }
 
@@ -93,28 +90,23 @@ class UserTest {
     @ApiTest(apis = ["android.os.UserManager#DISALLOW_REMOVE_USER"])
     fun setUserRestriction_disallowRemoveUser_isNotSet() {
         try {
-            deviceState.dpc().devicePolicyManager().addUserRestriction(
-                deviceState.dpc().componentName(),
-                DISALLOW_REMOVE_USER
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .addUserRestriction(deviceState.dpc().componentName(), DISALLOW_REMOVE_USER)
 
-            assertThat(
-                TestApis.devicePolicy().userRestrictions()
-                    .isSet(DISALLOW_REMOVE_USER)
-            ).isFalse()
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_REMOVE_USER))
+                .isFalse()
         } finally {
-            deviceState.dpc().devicePolicyManager().clearUserRestriction(
-                deviceState.dpc().componentName(),
-                DISALLOW_REMOVE_USER
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .clearUserRestriction(deviceState.dpc().componentName(), DISALLOW_REMOVE_USER)
         }
     }
 
     @EnsureHasAdditionalUser(switchedToUser = FALSE)
-    @EnsureDoesNotHaveUserRestriction(
-        value = DISALLOW_REMOVE_USER,
-        onUser = UserType.ADMIN_USER
-    )
+    @EnsureDoesNotHaveUserRestriction(value = DISALLOW_REMOVE_USER, onUser = UserType.ADMIN_USER)
     @Test
     @Postsubmit(reason = "new test")
     @ApiTest(apis = ["android.os.UserManager#DISALLOW_REMOVE_USER"])
@@ -134,10 +126,7 @@ class UserTest {
     }
 
     @EnsureHasAdditionalUser
-    @EnsureHasUserRestriction(
-        value = DISALLOW_REMOVE_USER,
-        onUser = UserType.ADMIN_USER
-    )
+    @EnsureHasUserRestriction(value = DISALLOW_REMOVE_USER, onUser = UserType.ADMIN_USER)
     @Test
     @Postsubmit(reason = "new test")
     @ApiTest(apis = ["android.os.UserManager#DISALLOW_REMOVE_USER"])
@@ -172,10 +161,10 @@ class UserTest {
     @ApiTest(apis = ["android.os.UserManager#DISALLOW_USER_SWITCH"])
     fun setUserRestriction_disallowUserSwitch_cannotSet_throwsException() {
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager().addUserRestriction(
-                deviceState.dpc().componentName(),
-                DISALLOW_USER_SWITCH
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .addUserRestriction(deviceState.dpc().componentName(), DISALLOW_USER_SWITCH)
         }
     }
 
@@ -184,20 +173,18 @@ class UserTest {
     @ApiTest(apis = ["android.os.UserManager#DISALLOW_USER_SWITCH"])
     fun setUserRestriction_disallowUserSwitch_isSet() {
         try {
-            deviceState.dpc().devicePolicyManager().addUserRestriction(
-                deviceState.dpc().componentName(),
-                DISALLOW_USER_SWITCH
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .addUserRestriction(deviceState.dpc().componentName(), DISALLOW_USER_SWITCH)
 
-            assertThat(
-                TestApis.devicePolicy().userRestrictions()
-                    .isSet(DISALLOW_USER_SWITCH)
-            ).isTrue()
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_USER_SWITCH))
+                .isTrue()
         } finally {
-            deviceState.dpc().devicePolicyManager().clearUserRestriction(
-                deviceState.dpc().componentName(),
-                DISALLOW_USER_SWITCH
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .clearUserRestriction(deviceState.dpc().componentName(), DISALLOW_USER_SWITCH)
         }
     }
 
@@ -206,20 +193,18 @@ class UserTest {
     @ApiTest(apis = ["android.os.UserManager#DISALLOW_USER_SWITCH"])
     fun setUserRestriction_disallowUserSwitch_isNotSet() {
         try {
-            deviceState.dpc().devicePolicyManager().addUserRestriction(
-                deviceState.dpc().componentName(),
-                DISALLOW_USER_SWITCH
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .addUserRestriction(deviceState.dpc().componentName(), DISALLOW_USER_SWITCH)
 
-            assertThat(
-                TestApis.devicePolicy().userRestrictions()
-                    .isSet(DISALLOW_USER_SWITCH)
-            ).isFalse()
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_USER_SWITCH))
+                .isFalse()
         } finally {
-            deviceState.dpc().devicePolicyManager().clearUserRestriction(
-                deviceState.dpc().componentName(),
-                DISALLOW_USER_SWITCH
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .clearUserRestriction(deviceState.dpc().componentName(), DISALLOW_USER_SWITCH)
         }
     }
 
@@ -231,10 +216,7 @@ class UserTest {
     @ApiTest(apis = ["android.os.UserManager#DISALLOW_USER_SWITCH"])
     @Postsubmit(reason = "new test")
     @Test
-    @EnsureDoesNotHaveUserRestriction(
-        value = DISALLOW_USER_SWITCH,
-        onUser = UserType.ADMIN_USER
-    )
+    @EnsureDoesNotHaveUserRestriction(value = DISALLOW_USER_SWITCH, onUser = UserType.ADMIN_USER)
     fun getUserSwitchability_disallowUserSwitchIsNotSet_isNotDisallowed() {
         assertThat(localUserManager.userSwitchability)
             .isNotEqualTo(UserManager.SWITCHABILITY_STATUS_USER_SWITCH_DISALLOWED)
@@ -248,10 +230,7 @@ class UserTest {
     @ApiTest(apis = ["android.os.UserManager#DISALLOW_USER_SWITCH"])
     @Postsubmit(reason = "new test")
     @Test
-    @EnsureHasUserRestriction(
-        value = DISALLOW_USER_SWITCH,
-        onUser = UserType.ADMIN_USER
-    )
+    @EnsureHasUserRestriction(value = DISALLOW_USER_SWITCH, onUser = UserType.ADMIN_USER)
     fun getUserSwitchability_disallowUserSwitchIsSet_isDisallowed() {
         assertThat(localUserManager.userSwitchability)
             .isEqualTo(UserManager.SWITCHABILITY_STATUS_USER_SWITCH_DISALLOWED)
@@ -264,11 +243,15 @@ class UserTest {
     @ApiTest(apis = ["android.app.admin.DeviceAdminReceiver#onUserAdded"])
     fun addUser_userAddedCallbackIsReceived() {
         TestApis.users().createUser().create().use { user ->
-
             assertThat(
-                deviceState.dpc().events().userAdded()
-                    .whereAddedUser().id().isEqualTo(user.id())
-            )
+                    deviceState
+                        .dpc()
+                        .events()
+                        .userAdded()
+                        .whereAddedUser()
+                        .id()
+                        .isEqualTo(user.id())
+                )
                 .eventOccurred()
         }
     }
@@ -280,9 +263,14 @@ class UserTest {
         deviceState.additionalUser().remove()
 
         assertThat(
-            deviceState.dpc().events().userRemoved()
-                .whereRemovedUser().id().isEqualTo(deviceState.additionalUser().id())
-        )
+                deviceState
+                    .dpc()
+                    .events()
+                    .userRemoved()
+                    .whereRemovedUser()
+                    .id()
+                    .isEqualTo(deviceState.additionalUser().id())
+            )
             .eventOccurred()
     }
 
@@ -295,9 +283,14 @@ class UserTest {
         deviceState.additionalUser().start()
 
         assertThat(
-            deviceState.dpc().events().userStarted()
-                .whereStartedUser().id().isEqualTo(deviceState.additionalUser().id())
-        )
+                deviceState
+                    .dpc()
+                    .events()
+                    .userStarted()
+                    .whereStartedUser()
+                    .id()
+                    .isEqualTo(deviceState.additionalUser().id())
+            )
             .eventOccurred()
     }
 
@@ -310,9 +303,14 @@ class UserTest {
         deviceState.additionalUser().stop()
 
         assertThat(
-            deviceState.dpc().events().userStopped()
-                .whereStoppedUser().id().isEqualTo(deviceState.additionalUser().id())
-        )
+                deviceState
+                    .dpc()
+                    .events()
+                    .userStopped()
+                    .whereStoppedUser()
+                    .id()
+                    .isEqualTo(deviceState.additionalUser().id())
+            )
             .eventOccurred()
     }
 
@@ -325,9 +323,15 @@ class UserTest {
             deviceState.additionalUser().switchTo()
 
             assertThat(
-                deviceState.dpc().events().userSwitched()
-                    .whereSwitchedUser().id().isEqualTo(deviceState.additionalUser().id())
-            ).eventOccurred()
+                    deviceState
+                        .dpc()
+                        .events()
+                        .userSwitched()
+                        .whereSwitchedUser()
+                        .id()
+                        .isEqualTo(deviceState.additionalUser().id())
+                )
+                .eventOccurred()
         } finally {
             // Prevent test isolation bugs by switching back to the initial user as this is what the
             // other tests expect.
@@ -336,13 +340,9 @@ class UserTest {
     }
 
     companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
-        private val localUserManager = TestApis.context().instrumentedContext().getSystemService(
-            UserManager::class.java
-        )!!
+        private val localUserManager =
+            TestApis.context().instrumentedContext().getSystemService(UserManager::class.java)!!
     }
 }

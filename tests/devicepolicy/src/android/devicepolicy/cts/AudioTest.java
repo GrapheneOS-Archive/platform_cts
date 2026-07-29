@@ -35,11 +35,11 @@ import com.android.bedstead.enterprise.annotations.EnsureHasUserController;
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DisallowUnmuteMicrophone;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.DisallowUnmuteMicrophone;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser;
 import com.android.bedstead.nene.TestApis;
@@ -59,19 +59,25 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class AudioTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    private static final AudioManager sAudioManager = TestApis.context().instrumentedContext()
-            .getSystemService(AudioManager.class);
+    private static final AudioManager sAudioManager =
+            TestApis.context().instrumentedContext().getSystemService(AudioManager.class);
 
-    @CannotSetPolicyTest(policy = DisallowUnmuteMicrophone.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = DisallowUnmuteMicrophone.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_UNMUTE_MICROPHONE")
     public void setUserRestriction_disallowUnmuteMicrophone_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_UNMUTE_MICROPHONE));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_UNMUTE_MICROPHONE));
     }
 
     @PolicyAppliesTest(policy = DisallowUnmuteMicrophone.class)
@@ -79,14 +85,18 @@ public final class AudioTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_UNMUTE_MICROPHONE")
     public void setUserRestriction_disallowUnmuteMicrophone_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_UNMUTE_MICROPHONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_UNMUTE_MICROPHONE);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_UNMUTE_MICROPHONE))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_UNMUTE_MICROPHONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_UNMUTE_MICROPHONE);
         }
     }
 
@@ -95,15 +105,19 @@ public final class AudioTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_UNMUTE_MICROPHONE")
     public void setUserRestriction_disallowUnmuteMicrophone_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_UNMUTE_MICROPHONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_UNMUTE_MICROPHONE);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_UNMUTE_MICROPHONE))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_UNMUTE_MICROPHONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_UNMUTE_MICROPHONE);
         }
     }
 
@@ -140,8 +154,9 @@ public final class AudioTest {
     }
 
     @Test
-    @Ignore("b/461439459 Re-enable once either the feature flag is added or tests are moved to"
-            + "a different suite.")
+    @Ignore(
+            "b/461439459 Re-enable once either the feature flag is added or tests are moved to"
+                    + "a different suite.")
     @RequireRunOnInitialUser(switchedToUser = OptionalBoolean.FALSE)
     @EnsureHasAdditionalUser(switchedToUser = OptionalBoolean.TRUE)
     @EnsureHasUserController(onUser = UserType.INITIAL_USER)
@@ -149,15 +164,18 @@ public final class AudioTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_ADJUST_VOLUME")
     public void disallowAdjustVolume_userSwitch_policyCorrectlyResets() {
         RemoteDpc userControllerInitialUser = userController(sDeviceState, UserType.INITIAL_USER);
-        RemoteDpc userControllerAdditionalUser = userController(sDeviceState,
-                UserType.ADDITIONAL_USER);
+        RemoteDpc userControllerAdditionalUser =
+                userController(sDeviceState, UserType.ADDITIONAL_USER);
         try (var clearDisallowAdjustVolumeMultiUser =
-                     new ClearDisallowAdjustVolumeMultiUser(
-                             userControllerInitialUser)) {
-            userControllerInitialUser.devicePolicyManager().addUserRestriction(
-                    userControllerInitialUser.componentName(), DISALLOW_ADJUST_VOLUME);
-            userControllerAdditionalUser.devicePolicyManager().clearUserRestriction(
-                    userControllerAdditionalUser.componentName(), DISALLOW_ADJUST_VOLUME);
+                new ClearDisallowAdjustVolumeMultiUser(userControllerInitialUser)) {
+            userControllerInitialUser
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            userControllerInitialUser.componentName(), DISALLOW_ADJUST_VOLUME);
+            userControllerAdditionalUser
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            userControllerAdditionalUser.componentName(), DISALLOW_ADJUST_VOLUME);
             Poll.forValue("Global mute state", () -> sAudioManager.isMasterMute())
                     .toBeEqualTo(false)
                     .errorOnFail()
@@ -175,12 +193,13 @@ public final class AudioTest {
 
     // TODO: Figure out where policy transparency for this control appears and add a test
 
-    private record ClearDisallowAdjustVolumeMultiUser(RemoteDpc userController) implements
-            AutoCloseable {
+    private record ClearDisallowAdjustVolumeMultiUser(RemoteDpc userController)
+            implements AutoCloseable {
         @Override
         public void close() {
-            userController.devicePolicyManager().clearUserRestriction(
-                    userController.componentName(), DISALLOW_ADJUST_VOLUME);
+            userController
+                    .devicePolicyManager()
+                    .clearUserRestriction(userController.componentName(), DISALLOW_ADJUST_VOLUME);
         }
     }
 }

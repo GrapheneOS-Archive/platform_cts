@@ -24,12 +24,12 @@ import static com.google.common.truth.Truth.assertThat;
 
 import android.os.UserManager;
 
+import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.permissions.annotations.EnsureHasPermission;
-import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
 import com.android.bedstead.multiuser.annotations.RequireRunOnAdditionalUser;
 import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -38,15 +38,18 @@ import org.junit.runner.RunWith;
 
 @RunWith(BedsteadJUnit4.class)
 public final class OrganizationOwnedProfileOwnerTest {
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @EnsureHasWorkProfile(isOrganizationOwned = true)
     @EnsureHasPermission({CREATE_USERS, INTERACT_ACROSS_USERS})
     @Test
     public void organizationOwnedProfileOwner_userCannotBeRemoved() {
-        assertThat(TestApis.context().instrumentedContext().getSystemService(UserManager.class)
-                    .removeUser(workProfile(sDeviceState).userHandle())).isFalse();
+        assertThat(
+                        TestApis.context()
+                                .instrumentedContext()
+                                .getSystemService(UserManager.class)
+                                .removeUser(workProfile(sDeviceState).userHandle()))
+                .isFalse();
         assertThat(workProfile(sDeviceState).exists()).isTrue();
     }
 
@@ -56,8 +59,12 @@ public final class OrganizationOwnedProfileOwnerTest {
     @EnsureHasPermission({CREATE_USERS, INTERACT_ACROSS_USERS})
     @Test
     public void organizationOwnedProfileOwner_parentCannotBeRemoved() {
-        assertThat(TestApis.context().instrumentedContext().getSystemService(UserManager.class)
-                .removeUser(workProfile(sDeviceState).parent().userHandle())).isFalse();
+        assertThat(
+                        TestApis.context()
+                                .instrumentedContext()
+                                .getSystemService(UserManager.class)
+                                .removeUser(workProfile(sDeviceState).parent().userHandle()))
+                .isFalse();
         assertThat(workProfile(sDeviceState).parent().exists()).isTrue();
     }
 }

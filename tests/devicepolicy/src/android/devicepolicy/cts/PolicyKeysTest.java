@@ -38,10 +38,7 @@ import org.junit.runner.RunWith;
 
 @RunWith(BedsteadJUnit4.class)
 public final class PolicyKeysTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
-
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String POLICY_KEY = "policyKey";
 
@@ -78,8 +75,8 @@ public final class PolicyKeysTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.PackagePermissionPolicyKey#getPackageName")
     public void packagePermissionPolicyKey_getPackageName_returnsCorrectPackageName() {
-        PackagePermissionPolicyKey key = new PackagePermissionPolicyKey(
-                POLICY_KEY, PACKAGE_NAME, PERMISSION_NAME);
+        PackagePermissionPolicyKey key =
+                new PackagePermissionPolicyKey(POLICY_KEY, PACKAGE_NAME, PERMISSION_NAME);
 
         assertThat(key.getPackageName()).isEqualTo(PACKAGE_NAME);
     }
@@ -88,8 +85,8 @@ public final class PolicyKeysTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.PackagePermissionPolicyKey#getPermissionName")
     public void packagePermissionPolicyKey_getPermissionName_returnsCorrectPermissionName() {
-        PackagePermissionPolicyKey key = new PackagePermissionPolicyKey(
-                POLICY_KEY, PACKAGE_NAME, PERMISSION_NAME);
+        PackagePermissionPolicyKey key =
+                new PackagePermissionPolicyKey(POLICY_KEY, PACKAGE_NAME, PERMISSION_NAME);
 
         assertThat(key.getPermissionName()).isEqualTo(PERMISSION_NAME);
     }

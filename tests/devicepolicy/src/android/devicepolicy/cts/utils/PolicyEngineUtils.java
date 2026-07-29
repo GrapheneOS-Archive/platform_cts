@@ -49,16 +49,18 @@ public final class PolicyEngineUtils {
             "android.app.role.SYSTEM_FINANCED_DEVICE_CONTROLLER";
 
     public static PolicyState<Boolean> getBooleanPolicyState(PolicyKey policyKey, UserHandle user) {
-        try (PermissionContext p = TestApis.permissions().withPermission(
-                MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
-            DevicePolicyManager dpm = TestApis.context().instrumentedContext().getSystemService(
-                    DevicePolicyManager.class);
+        try (PermissionContext p =
+                TestApis.permissions().withPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
+            DevicePolicyManager dpm =
+                    TestApis.context()
+                            .instrumentedContext()
+                            .getSystemService(DevicePolicyManager.class);
             DevicePolicyState state = dpm.getDevicePolicyState();
             if (state.getPoliciesForUser(user).get(policyKey) != null) {
                 return (PolicyState<Boolean>) state.getPoliciesForUser(user).get(policyKey);
             } else {
-                return (PolicyState<Boolean>) state.getPoliciesForUser(UserHandle.ALL)
-                                .get(policyKey);
+                return (PolicyState<Boolean>)
+                        state.getPoliciesForUser(UserHandle.ALL).get(policyKey);
             }
         } catch (ClassCastException e) {
             fail("Returned policy is not of type Boolean: " + e);
@@ -68,16 +70,18 @@ public final class PolicyEngineUtils {
 
     public static PolicyState<Set<String>> getStringSetPolicyState(
             PolicyKey policyKey, UserHandle user) {
-        try (PermissionContext p = TestApis.permissions().withPermission(
-                MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
-            DevicePolicyManager dpm = TestApis.context().instrumentedContext().getSystemService(
-                    DevicePolicyManager.class);
+        try (PermissionContext p =
+                TestApis.permissions().withPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
+            DevicePolicyManager dpm =
+                    TestApis.context()
+                            .instrumentedContext()
+                            .getSystemService(DevicePolicyManager.class);
             DevicePolicyState state = dpm.getDevicePolicyState();
             if (state.getPoliciesForUser(user).get(policyKey) != null) {
                 return (PolicyState<Set<String>>) state.getPoliciesForUser(user).get(policyKey);
             } else {
-                return (PolicyState<Set<String>>) state.getPoliciesForUser(UserHandle.ALL)
-                                .get(policyKey);
+                return (PolicyState<Set<String>>)
+                        state.getPoliciesForUser(UserHandle.ALL).get(policyKey);
             }
         } catch (ClassCastException e) {
             fail("Returned policy is not of type Set<String>: " + e);
@@ -87,10 +91,12 @@ public final class PolicyEngineUtils {
 
     public static PolicyState<LockTaskPolicy> getLockTaskPolicyState(
             PolicyKey policyKey, UserHandle user) {
-        try (PermissionContext p = TestApis.permissions().withPermission(
-                MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
-            DevicePolicyManager dpm = TestApis.context().instrumentedContext().getSystemService(
-                    DevicePolicyManager.class);
+        try (PermissionContext p =
+                TestApis.permissions().withPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
+            DevicePolicyManager dpm =
+                    TestApis.context()
+                            .instrumentedContext()
+                            .getSystemService(DevicePolicyManager.class);
             DevicePolicyState state = dpm.getDevicePolicyState();
             return (PolicyState<LockTaskPolicy>) state.getPoliciesForUser(user).get(policyKey);
         } catch (ClassCastException e) {
@@ -101,16 +107,18 @@ public final class PolicyEngineUtils {
 
     public static PolicyState<ComponentName> getComponentNamePolicyState(
             PolicyKey policyKey, UserHandle user) {
-        try (PermissionContext p = TestApis.permissions().withPermission(
-                MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
-            DevicePolicyManager dpm = TestApis.context().instrumentedContext().getSystemService(
-                    DevicePolicyManager.class);
+        try (PermissionContext p =
+                TestApis.permissions().withPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
+            DevicePolicyManager dpm =
+                    TestApis.context()
+                            .instrumentedContext()
+                            .getSystemService(DevicePolicyManager.class);
             DevicePolicyState state = dpm.getDevicePolicyState();
             if (state.getPoliciesForUser(user).get(policyKey) != null) {
                 return (PolicyState<ComponentName>) state.getPoliciesForUser(user).get(policyKey);
             } else {
-                return (PolicyState<ComponentName>) state.getPoliciesForUser(UserHandle.ALL)
-                        .get(policyKey);
+                return (PolicyState<ComponentName>)
+                        state.getPoliciesForUser(UserHandle.ALL).get(policyKey);
             }
         } catch (ClassCastException e) {
             fail("Returned policy is not of type ComponentName: " + e);

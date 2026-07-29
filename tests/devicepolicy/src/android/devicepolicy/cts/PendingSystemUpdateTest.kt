@@ -8,10 +8,10 @@ import android.content.pm.PackageManager.FEATURE_MANAGED_USERS
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
 import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.policies.ReceiveSystemUpdateCallback
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.RequireFeature
-import com.android.bedstead.enterprise.policies.ReceiveSystemUpdateCallback
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.utils.Assert.assertThrows
 import com.android.compatibility.common.util.ApiTest
@@ -21,7 +21,6 @@ import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
 
-
 @RunWith(BedsteadJUnit4::class)
 @RequireFeature(FEATURE_DEVICE_ADMIN)
 @RequireFeature(FEATURE_MANAGED_USERS)
@@ -29,8 +28,11 @@ import org.junit.runner.RunWith
 // update service triggers the callback on the device.
 class PendingSystemUpdateTest {
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
-            "android.app.admin.DeviceAdminReceiver#onSystemUpdatePending"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
+                "android.app.admin.DeviceAdminReceiver#onSystemUpdatePending",
+            ]
     )
     @CanSetPolicyTest(policy = [ReceiveSystemUpdateCallback::class])
     fun notifyPendingSystemUpdate_unknownIfSecurityPatch_dpcReceivesCallback() {
@@ -39,94 +41,134 @@ class PendingSystemUpdateTest {
         TestApis.devicePolicy().notifyPendingSystemUpdate(receivedTime)
 
         assertThat(
-            deviceState.dpc().events().systemUpdatePending()
-                .whereReceivedTime().isEqualTo(receivedTime)
-        ).eventOccurred()
+                deviceState
+                    .dpc()
+                    .events()
+                    .systemUpdatePending()
+                    .whereReceivedTime()
+                    .isEqualTo(receivedTime)
+            )
+            .eventOccurred()
     }
 
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
-            "android.app.admin.DeviceAdminReceiver#onSystemUpdatePending"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
+                "android.app.admin.DeviceAdminReceiver#onSystemUpdatePending",
+            ]
     )
     @CanSetPolicyTest(policy = [ReceiveSystemUpdateCallback::class])
     fun notifyPendingSystemUpdate_forSecurityPatch_dpcReceivesCallback() {
         val receivedTime = System.currentTimeMillis()
 
-        TestApis.devicePolicy().notifyPendingSystemUpdate(receivedTime,  /* isSecurityPatch= */true)
+        TestApis.devicePolicy().notifyPendingSystemUpdate(receivedTime, /* isSecurityPatch= */ true)
 
         assertThat(
-            deviceState.dpc().events().systemUpdatePending()
-                .whereReceivedTime().isEqualTo(receivedTime)
-        ).eventOccurred()
+                deviceState
+                    .dpc()
+                    .events()
+                    .systemUpdatePending()
+                    .whereReceivedTime()
+                    .isEqualTo(receivedTime)
+            )
+            .eventOccurred()
     }
 
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
-            "android.app.admin.DeviceAdminReceiver#onSystemUpdatePending"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
+                "android.app.admin.DeviceAdminReceiver#onSystemUpdatePending",
+            ]
     )
     @CanSetPolicyTest(policy = [ReceiveSystemUpdateCallback::class])
     fun notifyPendingSystemUpdate_forNonSecurityPatch_dpcReceivesCallback() {
         val receivedTime = System.currentTimeMillis()
 
         TestApis.devicePolicy()
-            .notifyPendingSystemUpdate(receivedTime,  /* isSecurityPatch= */false)
+            .notifyPendingSystemUpdate(receivedTime, /* isSecurityPatch= */ false)
 
         assertThat(
-            deviceState.dpc().events().systemUpdatePending()
-                .whereReceivedTime().isEqualTo(receivedTime)
-        ).eventOccurred()
+                deviceState
+                    .dpc()
+                    .events()
+                    .systemUpdatePending()
+                    .whereReceivedTime()
+                    .isEqualTo(receivedTime)
+            )
+            .eventOccurred()
     }
 
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
-            "android.app.admin.DevicePolicyManager#getPendingSystemUpdate"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
+                "android.app.admin.DevicePolicyManager#getPendingSystemUpdate",
+            ]
     )
     @CanSetPolicyTest(policy = [ReceiveSystemUpdateCallback::class])
     fun getPendingSystemUpdate_unknownIfSecurityPatch() {
         TestApis.devicePolicy().notifyPendingSystemUpdate(System.currentTimeMillis())
-        val securityPatchState = deviceState.dpc().devicePolicyManager()
-            .getPendingSystemUpdate(deviceState.dpc().componentName())
-            .securityPatchState
+        val securityPatchState =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPendingSystemUpdate(deviceState.dpc().componentName())
+                .securityPatchState
         assertThat(securityPatchState).isEqualTo(SECURITY_PATCH_STATE_UNKNOWN)
     }
 
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
-            "android.app.admin.DevicePolicyManager#getPendingSystemUpdate"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
+                "android.app.admin.DevicePolicyManager#getPendingSystemUpdate",
+            ]
     )
     @CanSetPolicyTest(policy = [ReceiveSystemUpdateCallback::class])
     fun getPendingSystemUpdate_forSecurityPatch() {
-        TestApis.devicePolicy().notifyPendingSystemUpdate(
-            System.currentTimeMillis(),  /* isSecurityPatch= */true
-        )
+        TestApis.devicePolicy()
+            .notifyPendingSystemUpdate(System.currentTimeMillis(), /* isSecurityPatch= */ true)
 
-        val securityPatchState = deviceState.dpc().devicePolicyManager()
-            .getPendingSystemUpdate(deviceState.dpc().componentName())
-            .securityPatchState
+        val securityPatchState =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPendingSystemUpdate(deviceState.dpc().componentName())
+                .securityPatchState
 
         assertThat(securityPatchState).isEqualTo(SECURITY_PATCH_STATE_TRUE)
     }
 
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
-            "android.app.admin.DevicePolicyManager#getPendingSystemUpdate"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
+                "android.app.admin.DevicePolicyManager#getPendingSystemUpdate",
+            ]
     )
     @CanSetPolicyTest(policy = [ReceiveSystemUpdateCallback::class])
     fun getPendingSystemUpdate_forNonSecurityPatch() {
-        TestApis.devicePolicy().notifyPendingSystemUpdate(
-            System.currentTimeMillis(),  /* isSecurityPatch= */false
-        )
+        TestApis.devicePolicy()
+            .notifyPendingSystemUpdate(System.currentTimeMillis(), /* isSecurityPatch= */ false)
 
-        val securityPatchState = deviceState.dpc().devicePolicyManager()
-            .getPendingSystemUpdate(deviceState.dpc().componentName())
-            .securityPatchState
+        val securityPatchState =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPendingSystemUpdate(deviceState.dpc().componentName())
+                .securityPatchState
 
         assertThat(securityPatchState).isEqualTo(SECURITY_PATCH_STATE_FALSE)
     }
 
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
-            "android.app.admin.DevicePolicyManager#getPendingSystemUpdate"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
+                "android.app.admin.DevicePolicyManager#getPendingSystemUpdate",
+            ]
     )
     @CanSetPolicyTest(policy = [ReceiveSystemUpdateCallback::class])
     fun getPendingSystemUpdate_withReceivedTime() {
@@ -135,45 +177,49 @@ class PendingSystemUpdateTest {
         TestApis.devicePolicy().notifyPendingSystemUpdate(receivedTime)
 
         val actualReceivedTime: Long =
-            deviceState.dpc().devicePolicyManager().getPendingSystemUpdate(
-                deviceState.dpc().componentName()
-            ).receivedTime
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPendingSystemUpdate(deviceState.dpc().componentName())
+                .receivedTime
         assertThat(actualReceivedTime).isEqualTo(receivedTime)
     }
 
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
-            "android.app.admin.DevicePolicyManager#getPendingSystemUpdate"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#notifyPendingSystemUpdate",
+                "android.app.admin.DevicePolicyManager#getPendingSystemUpdate",
+            ]
     )
     @CanSetPolicyTest(policy = [ReceiveSystemUpdateCallback::class])
     fun getPendingSystemUpdate_doesNotExistYet() {
         TestApis.devicePolicy().notifyPendingSystemUpdate(-1)
 
         assertThat(
-            deviceState.dpc().devicePolicyManager().getPendingSystemUpdate(
-                deviceState.dpc().componentName()
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .getPendingSystemUpdate(deviceState.dpc().componentName())
             )
-        ).isNull()
+            .isNull()
     }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#getPendingSystemUpdate"])
     @CannotSetPolicyTest(
         policy = [ReceiveSystemUpdateCallback::class],
-        includeNonDeviceAdminStates = false
+        includeNonDeviceAdminStates = false,
     )
     fun getPendingSystemUpdate_notAllowed_throwsException() {
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager().getPendingSystemUpdate(
-                deviceState.dpc().componentName()
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPendingSystemUpdate(deviceState.dpc().componentName())
         }
     }
 
     companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
     }
-
 }

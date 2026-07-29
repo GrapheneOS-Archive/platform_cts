@@ -21,11 +21,11 @@ import static com.android.bedstead.nene.userrestrictions.CommonUserRestrictions.
 
 import static org.testng.Assert.assertThrows;
 
+import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
+import com.android.bedstead.enterprise.policies.DisallowDebuggingFeatures;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
-import com.android.bedstead.enterprise.policies.DisallowDebuggingFeatures;
 import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.ClassRule;
@@ -36,70 +36,81 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class DebuggingTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Ignore
-    @CannotSetPolicyTest(policy = DisallowDebuggingFeatures.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = DisallowDebuggingFeatures.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_DEBUGGING_FEATURES")
     public void setUserRestriction_disallowDebuggingFeatures_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_DEBUGGING_FEATURES));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_DEBUGGING_FEATURES));
     }
 
-//    @PolicyAppliesTest(policy = DisallowDebuggingFeatures.class)
-//    @Postsubmit(reason = "new test")
-//    @ApiTest(apis = "android.os.UserManager#DISALLOW_DEBUGGING_FEATURES")
-//    @Ignore // We can't add positive tests because the adb connection will break and the test will crash
-//    public void setUserRestriction_disallowDebuggingFeatures_isSet() {
-//        try {
-//            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-//                    dpc(sDeviceState).componentName(), DISALLOW_DEBUGGING_FEATURES);
-//
-//            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_DEBUGGING_FEATURES))
-//                    .isTrue();
-//        } finally {
-//            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-//                    dpc(sDeviceState).componentName(), DISALLOW_DEBUGGING_FEATURES);
-//        }
-//    }
-//
-//    @PolicyDoesNotApplyTest(policy = DisallowDebuggingFeatures.class)
-//    @Postsubmit(reason = "new test")
-//    @ApiTest(apis = "android.os.UserManager#DISALLOW_DEBUGGING_FEATURES")
-//    @Ignore // We can't add positive tests because the adb connection will break and the test will crash
-//    public void setUserRestriction_disallowDebuggingFeatures_isNotSet() {
-//        try {
-//            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-//                    dpc(sDeviceState).componentName(), DISALLOW_DEBUGGING_FEATURES);
-//
-//            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_DEBUGGING_FEATURES))
-//                    .isFalse();
-//        } finally {
-//
-//            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-//                    dpc(sDeviceState).componentName(), DISALLOW_DEBUGGING_FEATURES);
-//        }
-//    }
-//
-//    @EnsureDoesNotHaveUserRestriction(DISALLOW_DEBUGGING_FEATURES)
-//    @Test
-//    @Postsubmit(reason = "new test")
-//    @Interactive
-//    @ApiTest(apis = "android.os.UserManager#DISALLOW_DEBUGGING_FEATURES")
-//    public void disallowDebuggingFeaturesIsNotSet_todo() throws Exception {
-//        // TODO: Add Test
-//    }
-//
-////    @EnsureHasUserRestriction(DISALLOW_DEBUGGING_FEATURES)
-//    @Test
-//    @Postsubmit(reason = "new test")
-//    @Interactive
-//    @ApiTest(apis = "android.os.UserManager#DISALLOW_DEBUGGING_FEATURES")
-//    @Ignore // We can't add positive tests because the adb connection will break and the test will crash
-//    public void disallowDebuggingFeaturesIsSet_todo() throws Exception {
-//        // TODO: Add Test
-//    }
+    //    @PolicyAppliesTest(policy = DisallowDebuggingFeatures.class)
+    //    @Postsubmit(reason = "new test")
+    //    @ApiTest(apis = "android.os.UserManager#DISALLOW_DEBUGGING_FEATURES")
+    //    @Ignore // We can't add positive tests because the adb connection will break and the test
+    // will crash
+    //    public void setUserRestriction_disallowDebuggingFeatures_isSet() {
+    //        try {
+    //            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
+    //                    dpc(sDeviceState).componentName(), DISALLOW_DEBUGGING_FEATURES);
+    //
+    //
+    // assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_DEBUGGING_FEATURES))
+    //                    .isTrue();
+    //        } finally {
+    //            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
+    //                    dpc(sDeviceState).componentName(), DISALLOW_DEBUGGING_FEATURES);
+    //        }
+    //    }
+    //
+    //    @PolicyDoesNotApplyTest(policy = DisallowDebuggingFeatures.class)
+    //    @Postsubmit(reason = "new test")
+    //    @ApiTest(apis = "android.os.UserManager#DISALLOW_DEBUGGING_FEATURES")
+    //    @Ignore // We can't add positive tests because the adb connection will break and the test
+    // will crash
+    //    public void setUserRestriction_disallowDebuggingFeatures_isNotSet() {
+    //        try {
+    //            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
+    //                    dpc(sDeviceState).componentName(), DISALLOW_DEBUGGING_FEATURES);
+    //
+    //
+    // assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_DEBUGGING_FEATURES))
+    //                    .isFalse();
+    //        } finally {
+    //
+    //            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
+    //                    dpc(sDeviceState).componentName(), DISALLOW_DEBUGGING_FEATURES);
+    //        }
+    //    }
+    //
+    //    @EnsureDoesNotHaveUserRestriction(DISALLOW_DEBUGGING_FEATURES)
+    //    @Test
+    //    @Postsubmit(reason = "new test")
+    //    @Interactive
+    //    @ApiTest(apis = "android.os.UserManager#DISALLOW_DEBUGGING_FEATURES")
+    //    public void disallowDebuggingFeaturesIsNotSet_todo() throws Exception {
+    //        // TODO: Add Test
+    //    }
+    //
+    ////    @EnsureHasUserRestriction(DISALLOW_DEBUGGING_FEATURES)
+    //    @Test
+    //    @Postsubmit(reason = "new test")
+    //    @Interactive
+    //    @ApiTest(apis = "android.os.UserManager#DISALLOW_DEBUGGING_FEATURES")
+    //    @Ignore // We can't add positive tests because the adb connection will break and the test
+    // will crash
+    //    public void disallowDebuggingFeaturesIsSet_todo() throws Exception {
+    //        // TODO: Add Test
+    //    }
 }

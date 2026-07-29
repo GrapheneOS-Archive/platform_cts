@@ -71,9 +71,7 @@ import java.util.List;
 @RunWith(BedsteadJUnit4.class)
 public final class ApplicationRestrictionsTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String TAG = ApplicationRestrictionsTest.class.getSimpleName();
 
@@ -86,29 +84,33 @@ public final class ApplicationRestrictionsTest {
     @IncludeRunOnBackgroundDeviceOwnerUser
     public void setApplicationRestrictions_applicationRestrictionsAreSet() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .getApplicationRestrictions(
                                 dpc(sDeviceState).componentName(), sTestApp.packageName());
-        Bundle bundle = BundleUtils.createBundle(
-                "setApplicationRestrictions_applicationRestrictionsAreSet");
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "setApplicationRestrictions_applicationRestrictionsAreSet");
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
             BundleUtils.assertEqualToBundle(
                     "setApplicationRestrictions_applicationRestrictionsAreSet",
                     testApp.userManager().getApplicationRestrictions(sTestApp.packageName()));
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            originalApplicationRestrictions);
         }
     }
 
@@ -118,32 +120,38 @@ public final class ApplicationRestrictionsTest {
     @Ignore("b/290932414")
     public void setApplicationRestrictions_applicationRestrictionsAlreadySet_setsNewRestrictions() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-              Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
         Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .getApplicationRestrictions(
                                 dpc(sDeviceState).componentName(), sTestApp.packageName());
-        Bundle bundle = BundleUtils.createBundle(
-                "setApplicationRestrictions_applicationRestrictionsAlreadySet_setsNewRestrictions");
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "setApplicationRestrictions_applicationRestrictionsAlreadySet_setsNewRestrictions");
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
                             new Bundle());
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
             BundleUtils.assertEqualToBundle(
                     "setApplicationRestrictions_applicationRestrictionsAlreadySet_setsNewRestrictions",
                     testApp.userManager().getApplicationRestrictions(sTestApp.packageName()));
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            originalApplicationRestrictions);
         }
     }
 
@@ -156,11 +164,11 @@ public final class ApplicationRestrictionsTest {
     public void
             getApplicationRestrictions_applicationRestrictionsAreSet_returnsApplicationRestrictions() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .getApplicationRestrictions(
                                 dpc(sDeviceState).componentName(), sTestApp.packageName());
         Bundle bundle =
@@ -168,21 +176,24 @@ public final class ApplicationRestrictionsTest {
                         "getApplicationRestrictions_applicationRestrictionsAreSet_returnsApplicationRestrictions");
 
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
-      BundleUtils.assertEqualToBundle(
-          "getApplicationRestrictions_applicationRestrictionsAreSet_returnsApplicationRestrictions",
-          dpc(sDeviceState)
-              .devicePolicyManager()
-              .getApplicationRestrictions(
-                  dpc(sDeviceState).componentName(), sTestApp.packageName()));
+            BundleUtils.assertEqualToBundle(
+                    "getApplicationRestrictions_applicationRestrictionsAreSet_returnsApplicationRestrictions",
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .getApplicationRestrictions(
+                                    dpc(sDeviceState).componentName(), sTestApp.packageName()));
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            originalApplicationRestrictions);
         }
     }
 
@@ -191,29 +202,36 @@ public final class ApplicationRestrictionsTest {
     @IncludeRunOnBackgroundDeviceOwnerUser
     public void getApplicationRestrictions_differentPackage_throwsException() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .getApplicationRestrictions(
                                 dpc(sDeviceState).componentName(), sTestApp.packageName());
-        Bundle bundle = BundleUtils.createBundle(
-                "getApplicationRestrictions_differentPackage_throwsException");
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "getApplicationRestrictions_differentPackage_throwsException");
 
         try (TestAppInstance differentTestApp = sDifferentTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
-            assertThrows(SecurityException.class,
-                    () -> differentTestApp.userManager().getApplicationRestrictions(
-                            sTestApp.packageName()));
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            differentTestApp
+                                    .userManager()
+                                    .getApplicationRestrictions(sTestApp.packageName()));
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            originalApplicationRestrictions);
         }
     }
 
@@ -222,30 +240,35 @@ public final class ApplicationRestrictionsTest {
     @IncludeRunOnBackgroundDeviceOwnerUser
     public void getApplicationRestrictions_setForOtherPackage_returnsNull() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .getApplicationRestrictions(
                                 dpc(sDeviceState).componentName(), sTestApp.packageName());
-        Bundle bundle = BundleUtils.createBundle(
-                "getApplicationRestrictions_setForOtherPackage_returnsNull");
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "getApplicationRestrictions_setForOtherPackage_returnsNull");
 
         try (TestAppInstance differentTestApp = sDifferentTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
             BundleUtils.assertNotEqualToBundle(
                     "getApplicationRestrictions_setForOtherPackage_returnsNull",
-                    differentTestApp.userManager().getApplicationRestrictions(
-                    sDifferentTestApp.packageName()));
+                    differentTestApp
+                            .userManager()
+                            .getApplicationRestrictions(sDifferentTestApp.packageName()));
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            originalApplicationRestrictions);
         }
     }
 
@@ -253,28 +276,33 @@ public final class ApplicationRestrictionsTest {
     @PolicyDoesNotApplyTest(policy = ApplicationRestrictions.class)
     public void setApplicationRestrictions_policyDoesNotApply_applicationRestrictionsAreNotSet() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager().getApplicationRestrictions(
-                        dpc(sDeviceState).componentName(), sTestApp.packageName());
-        Bundle bundle = BundleUtils.createBundle(
-                "setApplicationRestrictions_policyDoesNotApply_applicationRestrictionsAreNotSet");
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getApplicationRestrictions(
+                                dpc(sDeviceState).componentName(), sTestApp.packageName());
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "setApplicationRestrictions_policyDoesNotApply_applicationRestrictionsAreNotSet");
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
-      BundleUtils.assertNotEqualToBundle(
-          "setApplicationRestrictions_policyDoesNotApply_applicationRestrictionsAreNotSet",
-          testApp.userManager().getApplicationRestrictions(sTestApp.packageName()));
+            BundleUtils.assertNotEqualToBundle(
+                    "setApplicationRestrictions_policyDoesNotApply_applicationRestrictionsAreNotSet",
+                    testApp.userManager().getApplicationRestrictions(sTestApp.packageName()));
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            originalApplicationRestrictions);
         }
     }
 
@@ -282,31 +310,37 @@ public final class ApplicationRestrictionsTest {
     @CannotSetPolicyTest(policy = ApplicationRestrictions.class)
     public void setApplicationRestrictions_cannotSetPolicy_throwsException() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
-        Bundle bundle = BundleUtils.createBundle(
-                "setApplicationRestrictions_cannotSetPolicy_throwsException");
-        assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
-        });
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "setApplicationRestrictions_cannotSetPolicy_throwsException");
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setApplicationRestrictions(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    bundle);
+                });
     }
 
     @Postsubmit(reason = "New test")
     @CannotSetPolicyTest(policy = ApplicationRestrictions.class)
     public void getApplicationRestrictions_cannotSetPolicy_throwsException() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
-        assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager()
-                    .getApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName());
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .getApplicationRestrictions(
+                                    dpc(sDeviceState).componentName(), sTestApp.packageName());
+                });
     }
 
     @Postsubmit(reason = "New test")
@@ -315,11 +349,15 @@ public final class ApplicationRestrictionsTest {
         // TODO(b/371032678): Remove test after rollout.
         assumeFalse(Flags.appRestrictionsCoexistence());
 
-        Bundle bundle = BundleUtils.createBundle(
-                "setApplicationRestrictions_nullComponent_throwsException");
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(null,
-                        sTestApp.packageName(), bundle));
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "setApplicationRestrictions_nullComponent_throwsException");
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setApplicationRestrictions(null, sTestApp.packageName(), bundle));
     }
 
     @Postsubmit(reason = "New test")
@@ -328,31 +366,40 @@ public final class ApplicationRestrictionsTest {
     @IncludeRunOnBackgroundDeviceOwnerUser
     public void setApplicationRestrictions_restrictionsChangedBroadcastIsReceived() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .getApplicationRestrictions(
                                 dpc(sDeviceState).componentName(), sTestApp.packageName());
-        Bundle bundle = BundleUtils.createBundle(
-                "setApplicationRestrictions_restrictionsChangedBroadcastIsReceived");
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "setApplicationRestrictions_restrictionsChangedBroadcastIsReceived");
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            testApp.registerReceiver(new IntentFilter(ACTION_APPLICATION_RESTRICTIONS_CHANGED),
-                    RECEIVER_EXPORTED);
+            testApp.registerReceiver(
+                    new IntentFilter(ACTION_APPLICATION_RESTRICTIONS_CHANGED), RECEIVER_EXPORTED);
 
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
-            assertThat(testApp.events().broadcastReceived().whereIntent().action().isEqualTo(
-                    ACTION_APPLICATION_RESTRICTIONS_CHANGED)).eventOccurred();
+            assertThat(
+                            testApp.events()
+                                    .broadcastReceived()
+                                    .whereIntent()
+                                    .action()
+                                    .isEqualTo(ACTION_APPLICATION_RESTRICTIONS_CHANGED))
+                    .eventOccurred();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            originalApplicationRestrictions);
         }
     }
 
@@ -363,24 +410,32 @@ public final class ApplicationRestrictionsTest {
             setApplicationRestrictionsManagingPackage_applicationRestrictionsManagingPackageIsSet()
                     throws Exception {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         final String originalApplicationRestrictionsManagingPackage =
-                dpc(sDeviceState).devicePolicyManager().getApplicationRestrictionsManagingPackage(
-                        dpc(sDeviceState).componentName());
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getApplicationRestrictionsManagingPackage(
+                                dpc(sDeviceState).componentName());
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictionsManagingPackage(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictionsManagingPackage(
+                            dpc(sDeviceState).componentName(), sTestApp.packageName());
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getApplicationRestrictionsManagingPackage(dpc(sDeviceState).componentName()))
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getApplicationRestrictionsManagingPackage(
+                                            dpc(sDeviceState).componentName()))
                     .isEqualTo(sTestApp.packageName());
         } finally {
             try {
-                dpc(sDeviceState).devicePolicyManager().setApplicationRestrictionsManagingPackage(
-                        dpc(sDeviceState).componentName(),
-                        originalApplicationRestrictionsManagingPackage);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setApplicationRestrictionsManagingPackage(
+                                dpc(sDeviceState).componentName(),
+                                originalApplicationRestrictionsManagingPackage);
             } catch (Throwable expected) {
                 // If the original has been removed this can throw
             }
@@ -392,20 +447,19 @@ public final class ApplicationRestrictionsTest {
     @IncludeRunOnBackgroundDeviceOwnerUser
     public void setApplicationRestrictionsManagingPackage_appNotInstalled_throwsException() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         sDifferentTestApp.uninstall();
 
-        assertThrows(PackageManager.NameNotFoundException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setApplicationRestrictionsManagingPackage(
-                                dpc(sDeviceState).componentName(),
-                                sDifferentTestApp.packageName()));
+        assertThrows(
+                PackageManager.NameNotFoundException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setApplicationRestrictionsManagingPackage(
+                                        dpc(sDeviceState).componentName(),
+                                        sDifferentTestApp.packageName()));
     }
-
-
-
 
     @Postsubmit(reason = "New test")
     @CanSetPolicyTest(policy = ApplicationRestrictions.class)
@@ -413,15 +467,18 @@ public final class ApplicationRestrictionsTest {
     @IncludeRunOnBackgroundDeviceOwnerUser
     public void setApplicationRestrictions_invalidPackageName_throwsException() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         Bundle bundle =
                 BundleUtils.createBundle(
                         "setApplicationRestrictions_invalidPackageName_throwsException");
-        assertThrows(IllegalArgumentException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                        dpc(sDeviceState).componentName(), "/../blah", bundle));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setApplicationRestrictions(
+                                        dpc(sDeviceState).componentName(), "/../blah", bundle));
     }
 
     /**
@@ -455,34 +512,39 @@ public final class ApplicationRestrictionsTest {
     public void
             getApplicationRestrictionsPerAdmin_restrictionsSetForOneAdmin_returnsApplicationRestrictions() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .getApplicationRestrictions(
                                 dpc(sDeviceState).componentName(), sTestApp.packageName());
-        Bundle bundle = BundleUtils.createBundle(
-                "getApplicationRestrictionsPerAdmin_applicationRestrictionsAreSetForOneAdmin"
-                        + "_returnsApplicationRestrictions");
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "getApplicationRestrictionsPerAdmin_applicationRestrictionsAreSetForOneAdmin"
+                            + "_returnsApplicationRestrictions");
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
-            List<Bundle> restrictions = testApp.restrictionsManager()
-                    .getApplicationRestrictionsPerAdmin();
+            List<Bundle> restrictions =
+                    testApp.restrictionsManager().getApplicationRestrictionsPerAdmin();
             assertThat(restrictions.size()).isEqualTo(1);
-            BundleUtils.assertEqualToBundle("getApplicationRestrictionsPerAdmin"
+            BundleUtils.assertEqualToBundle(
+                    "getApplicationRestrictionsPerAdmin"
                             + "_applicationRestrictionsAreSetForOneAdmin"
                             + "_returnsApplicationRestrictions",
                     restrictions.get(0));
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            originalApplicationRestrictions);
         }
     }
 
@@ -492,24 +554,28 @@ public final class ApplicationRestrictionsTest {
     @RequireFlagsEnabled(Flags.FLAG_APP_RESTRICTIONS_COEXISTENCE)
     public void roleHolderSetApplicationRestrictions_UserManagerReturnsSameValue() {
         Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .getApplicationRestrictions(
                                 dpc(sDeviceState).componentName(), sTestApp.packageName());
         String id = "roleHolderSetApplicationRestrictions_UserManagerReturnsThisValue";
         Bundle bundle = BundleUtils.createBundle(id);
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
             BundleUtils.assertEqualToBundle(
-                id, testApp.userManager().getApplicationRestrictions(testApp.packageName()));
+                    id, testApp.userManager().getApplicationRestrictions(testApp.packageName()));
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            originalApplicationRestrictions);
         }
     }
 
@@ -521,24 +587,32 @@ public final class ApplicationRestrictionsTest {
         assumeTrue(dpc(sDeviceState).componentName() != null);
 
         Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .getApplicationRestrictions(
                                 dpc(sDeviceState).componentName(), sTestApp.packageName());
-        Bundle bundle = BundleUtils.createBundle(
-                "roleHolderSetApplicationRestrictions_UserManagerReturnsNull");
+        Bundle bundle =
+                BundleUtils.createBundle(
+                        "roleHolderSetApplicationRestrictions_UserManagerReturnsNull");
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
-            assertThat(testApp.userManager()
-                    .getApplicationRestrictions(testApp.packageName()).isEmpty()).isTrue();
+            assertThat(
+                            testApp.userManager()
+                                    .getApplicationRestrictions(testApp.packageName())
+                                    .isEmpty())
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            originalApplicationRestrictions);
         }
     }
 
@@ -548,8 +622,7 @@ public final class ApplicationRestrictionsTest {
     @Test
     public void roleHolderSetApplicationRestrictionsOnParent_successWithBroadcastSent() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         ComponentName admin = dpc(sDeviceState).componentName();
         Bundle originalApplicationRestrictions =
@@ -561,21 +634,27 @@ public final class ApplicationRestrictionsTest {
         String bundleName = "parentUserBundle";
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            testApp.registerReceiver(new IntentFilter(ACTION_APPLICATION_RESTRICTIONS_CHANGED),
-                    RECEIVER_EXPORTED);
+            testApp.registerReceiver(
+                    new IntentFilter(ACTION_APPLICATION_RESTRICTIONS_CHANGED), RECEIVER_EXPORTED);
 
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .getParentProfileInstance(admin)
                     .setApplicationRestrictions(
-                    admin, sTestApp.packageName(), BundleUtils.createBundle(bundleName));
+                            admin, sTestApp.packageName(), BundleUtils.createBundle(bundleName));
 
-            List<Bundle> restrictions = testApp.restrictionsManager()
-                    .getApplicationRestrictionsPerAdmin();
+            List<Bundle> restrictions =
+                    testApp.restrictionsManager().getApplicationRestrictionsPerAdmin();
             assertThat(restrictions.size()).isEqualTo(1);
             BundleUtils.assertEqualToBundle(bundleName, restrictions.get(0));
 
-            assertThat(testApp.events().broadcastReceived().whereIntent().action().isEqualTo(
-                    ACTION_APPLICATION_RESTRICTIONS_CHANGED)).eventOccurred();
+            assertThat(
+                            testApp.events()
+                                    .broadcastReceived()
+                                    .whereIntent()
+                                    .action()
+                                    .isEqualTo(ACTION_APPLICATION_RESTRICTIONS_CHANGED))
+                    .eventOccurred();
         } finally {
             dpc(sDeviceState)
                     .devicePolicyManager()
@@ -591,22 +670,26 @@ public final class ApplicationRestrictionsTest {
     @Test
     public void roleHolderSetApplicationRestrictionsOnParent_throwExceptionIfNotCope() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
-        assertThrows(IllegalStateException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().getParentProfileInstance(null)
-                    .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            new Bundle());
-        });
+        assertThrows(
+                IllegalStateException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .getParentProfileInstance(null)
+                            .setApplicationRestrictions(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    new Bundle());
+                });
     }
 
     /**
      * Verifies that DMRH and DPC can both set application restrictions without overwriting each
      * other.
      *
-     * To ensure this works correctly on HSUM, make sure DMRH, DPC and the TestApp all run on the
+     * <p>To ensure this works correctly on HSUM, make sure DMRH, DPC and the TestApp all run on the
      * instrumented user, using test annotations.
      */
     @Postsubmit(reason = "New test")
@@ -616,35 +699,47 @@ public final class ApplicationRestrictionsTest {
     @Test
     public void dpcAndRoleHolderSetApplicationRestrictions_doesNotOverlap() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null ||
-                Flags.appRestrictionsCoexistence());
+        assumeTrue(dpc(sDeviceState).componentName() != null || Flags.appRestrictionsCoexistence());
 
         ComponentName dpcAdmin = dpc(sDeviceState).componentName();
         ComponentName dmrhAdmin = dpmRoleHolder(sDeviceState).componentName();
-        Bundle originalDpcAppRestrictions = dpc(sDeviceState).devicePolicyManager()
-                .getApplicationRestrictions(dpcAdmin, sTestApp.packageName());
+        Bundle originalDpcAppRestrictions =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getApplicationRestrictions(dpcAdmin, sTestApp.packageName());
         Bundle originalRoleHolderAppRestrictions =
                 dpmRoleHolder(sDeviceState)
                         .devicePolicyManager()
                         .getApplicationRestrictions(dmrhAdmin, sTestApp.packageName());
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpcAdmin, sTestApp.packageName(), BundleUtils.createBundle("dpcBundle"));
-            dpmRoleHolder(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    null, sTestApp.packageName(), BundleUtils.createBundle("dmrhBundle"));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpcAdmin,
+                            sTestApp.packageName(),
+                            BundleUtils.createBundle("dpcBundle"));
+            dpmRoleHolder(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            null, sTestApp.packageName(), BundleUtils.createBundle("dmrhBundle"));
 
-            BundleUtils.assertEqualToBundle("dpcBundle",
+            BundleUtils.assertEqualToBundle(
+                    "dpcBundle",
                     testApp.userManager().getApplicationRestrictions(sTestApp.packageName()));
 
-            List<Bundle> restrictions = testApp.restrictionsManager()
-                    .getApplicationRestrictionsPerAdmin();
+            List<Bundle> restrictions =
+                    testApp.restrictionsManager().getApplicationRestrictionsPerAdmin();
             BundleUtils.assertEqualToBundleList(restrictions, "dpcBundle", "dmrhBundle");
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpcAdmin, sTestApp.packageName(), originalDpcAppRestrictions);
-            dpmRoleHolder(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dmrhAdmin, sTestApp.packageName(), originalRoleHolderAppRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpcAdmin, sTestApp.packageName(), originalDpcAppRestrictions);
+            dpmRoleHolder(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dmrhAdmin, sTestApp.packageName(), originalRoleHolderAppRestrictions);
         }
     }
 }

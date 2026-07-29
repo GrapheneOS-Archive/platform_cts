@@ -24,20 +24,20 @@ import static org.junit.Assert.assertThrows;
 
 import android.os.UserManager;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.multiuser.annotations.EnsureCanAddUser;
-import com.android.bedstead.multiuser.annotations.EnsureHasNoCloneProfile;
-import com.android.bedstead.nene.users.UserType;
-import com.android.bedstead.permissions.annotations.EnsureHasPermission;
-import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
-import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
-import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner;
+import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
+import com.android.bedstead.multiuser.annotations.EnsureCanAddUser;
+import com.android.bedstead.multiuser.annotations.EnsureHasNoCloneProfile;
+import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.exceptions.NeneException;
 import com.android.bedstead.nene.users.UserReference;
+import com.android.bedstead.nene.users.UserType;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -48,13 +48,9 @@ import org.junit.runner.RunWith;
 @EnsureCanAddUser(UserType.CLONE_PROFILE_TYPE_NAME)
 @RunWith(BedsteadJUnit4.class)
 public final class CloneProfileTest {
-    @ClassRule
-    @Rule
-    public static DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static DeviceState sDeviceState = new DeviceState();
 
-    /**
-     * Test creation of clone profile should not be allowed when device owner is set.
-     */
+    /** Test creation of clone profile should not be allowed when device owner is set. */
     @Test
     @EnsureHasDeviceOwner
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
@@ -64,9 +60,7 @@ public final class CloneProfileTest {
         assertThrows(NeneException.class, () -> createCloneProfile());
     }
 
-    /**
-     * Test creation of clone profile should be allowed when device owner is not set.
-     */
+    /** Test creation of clone profile should be allowed when device owner is not set. */
     @Test
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
@@ -101,7 +95,8 @@ public final class CloneProfileTest {
     }
 
     private UserReference createCloneProfile() {
-        return TestApis.users().createUser()
+        return TestApis.users()
+                .createUser()
                 .parent(TestApis.users().instrumented())
                 .type(TestApis.users().supportedType(UserManager.USER_TYPE_PROFILE_CLONE))
                 .create();

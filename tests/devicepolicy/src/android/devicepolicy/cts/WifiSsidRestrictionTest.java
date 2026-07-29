@@ -28,12 +28,12 @@ import android.app.admin.WifiSsidPolicy;
 import android.net.wifi.WifiSsid;
 import android.util.ArraySet;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.policies.WifiSsidRestriction;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.remotedpc.RemotePolicyManager;
 
 import org.junit.Before;
@@ -48,9 +48,7 @@ import java.util.Set;
 
 @RunWith(BedsteadJUnit4.class)
 public class WifiSsidRestrictionTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private RemoteDevicePolicyManager mDevicePolicyManager;
 
@@ -64,40 +62,43 @@ public class WifiSsidRestrictionTest {
     @Postsubmit(reason = "new test")
     public void setWifiSsidPolicy_validAllowlist_works() {
         try {
-            final Set<WifiSsid> ssids = new ArraySet<>(
-                    Arrays.asList(WifiSsid.fromBytes("ssid1".getBytes(StandardCharsets.UTF_8)),
-                            WifiSsid.fromBytes("ssid2".getBytes(StandardCharsets.UTF_8)),
-                            WifiSsid.fromBytes("ssid3".getBytes(StandardCharsets.UTF_8))));
-            WifiSsidPolicy policy = new WifiSsidPolicy(
-                    WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_ALLOWLIST, ssids);
+            final Set<WifiSsid> ssids =
+                    new ArraySet<>(
+                            Arrays.asList(
+                                    WifiSsid.fromBytes("ssid1".getBytes(StandardCharsets.UTF_8)),
+                                    WifiSsid.fromBytes("ssid2".getBytes(StandardCharsets.UTF_8)),
+                                    WifiSsid.fromBytes("ssid3".getBytes(StandardCharsets.UTF_8))));
+            WifiSsidPolicy policy =
+                    new WifiSsidPolicy(WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_ALLOWLIST, ssids);
 
             mDevicePolicyManager.setWifiSsidPolicy(policy);
 
             assertThat(mDevicePolicyManager.getWifiSsidPolicy().getSsids()).isEqualTo(ssids);
-            assertThat(mDevicePolicyManager.getWifiSsidPolicy().getPolicyType()).isEqualTo(
-                    WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_ALLOWLIST);
+            assertThat(mDevicePolicyManager.getWifiSsidPolicy().getPolicyType())
+                    .isEqualTo(WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_ALLOWLIST);
         } finally {
             mDevicePolicyManager.setWifiSsidPolicy(null);
         }
-
     }
 
     @CanSetPolicyTest(policy = WifiSsidRestriction.class)
     @Postsubmit(reason = "new test")
     public void setWifiSsidPolicy_validDenylist_works() {
         try {
-            final Set<WifiSsid> ssids = new ArraySet<>(
-                    Arrays.asList(WifiSsid.fromBytes("ssid1".getBytes(StandardCharsets.UTF_8)),
-                            WifiSsid.fromBytes("ssid2".getBytes(StandardCharsets.UTF_8)),
-                            WifiSsid.fromBytes("ssid3".getBytes(StandardCharsets.UTF_8))));
-            WifiSsidPolicy policy = new WifiSsidPolicy(
-                    WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST, ssids);
+            final Set<WifiSsid> ssids =
+                    new ArraySet<>(
+                            Arrays.asList(
+                                    WifiSsid.fromBytes("ssid1".getBytes(StandardCharsets.UTF_8)),
+                                    WifiSsid.fromBytes("ssid2".getBytes(StandardCharsets.UTF_8)),
+                                    WifiSsid.fromBytes("ssid3".getBytes(StandardCharsets.UTF_8))));
+            WifiSsidPolicy policy =
+                    new WifiSsidPolicy(WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST, ssids);
 
             mDevicePolicyManager.setWifiSsidPolicy(policy);
 
             assertThat(mDevicePolicyManager.getWifiSsidPolicy().getSsids()).isEqualTo(ssids);
-            assertThat(mDevicePolicyManager.getWifiSsidPolicy().getPolicyType()).isEqualTo(
-                    WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST);
+            assertThat(mDevicePolicyManager.getWifiSsidPolicy().getPolicyType())
+                    .isEqualTo(WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST);
         } finally {
             mDevicePolicyManager.setWifiSsidPolicy(null);
         }
@@ -107,16 +108,18 @@ public class WifiSsidRestrictionTest {
     @Postsubmit(reason = "new test")
     public void setWifiSsidPolicy_validRemoveRestriction_works() {
         try {
-            final Set<WifiSsid> ssids = new ArraySet<>(
-                    Arrays.asList(WifiSsid.fromBytes("ssid1".getBytes(StandardCharsets.UTF_8))));
-            WifiSsidPolicy policy = new WifiSsidPolicy(
-                    WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST, ssids);
+            final Set<WifiSsid> ssids =
+                    new ArraySet<>(
+                            Arrays.asList(
+                                    WifiSsid.fromBytes("ssid1".getBytes(StandardCharsets.UTF_8))));
+            WifiSsidPolicy policy =
+                    new WifiSsidPolicy(WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST, ssids);
 
             mDevicePolicyManager.setWifiSsidPolicy(policy);
 
             assertThat(mDevicePolicyManager.getWifiSsidPolicy().getSsids()).isEqualTo(ssids);
-            assertThat(mDevicePolicyManager.getWifiSsidPolicy().getPolicyType()).isEqualTo(
-                    WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST);
+            assertThat(mDevicePolicyManager.getWifiSsidPolicy().getPolicyType())
+                    .isEqualTo(WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST);
 
             mDevicePolicyManager.setWifiSsidPolicy(null);
 
@@ -130,7 +133,8 @@ public class WifiSsidRestrictionTest {
     @Postsubmit(reason = "new test")
     public void setWifiSsidPolicy_invalidPolicy_fails() {
         final Set<WifiSsid> ssids = new ArraySet<>();
-        Assert.assertThrows(IllegalArgumentException.class,
+        Assert.assertThrows(
+                IllegalArgumentException.class,
                 () -> new WifiSsidPolicy(WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_ALLOWLIST, ssids));
     }
 
@@ -138,10 +142,12 @@ public class WifiSsidRestrictionTest {
     @CannotSetPolicyTest(policy = WifiSsidRestriction.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void setWifiSsidPolicy_invalidAdmin_fails() {
-        final Set<WifiSsid> ssids = new ArraySet<>(
-                Arrays.asList(WifiSsid.fromBytes("ssid1".getBytes(StandardCharsets.UTF_8))));
-        WifiSsidPolicy policy = new WifiSsidPolicy(
-                WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST, ssids);
+        final Set<WifiSsid> ssids =
+                new ArraySet<>(
+                        Arrays.asList(
+                                WifiSsid.fromBytes("ssid1".getBytes(StandardCharsets.UTF_8))));
+        WifiSsidPolicy policy =
+                new WifiSsidPolicy(WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST, ssids);
 
         assertThrows(SecurityException.class, () -> mDevicePolicyManager.setWifiSsidPolicy(policy));
     }
