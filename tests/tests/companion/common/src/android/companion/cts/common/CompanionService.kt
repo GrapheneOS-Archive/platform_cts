@@ -135,6 +135,7 @@ sealed class CompanionService<T : CompanionService<T>>(
     }
 
     val receivedTrustPairingPending: Queue<Int> = ConcurrentLinkedQueue()
+    val receivedTrustPairingCanceledFromRemote: Queue<Int> = ConcurrentLinkedQueue()
     val receivedDeviceTrusted: Queue<Int> = ConcurrentLinkedQueue()
     val receivedDeviceTrustFailure: Queue<Pair<Int, Int>> = ConcurrentLinkedQueue()
 
@@ -150,6 +151,15 @@ sealed class CompanionService<T : CompanionService<T>>(
         } catch (e: Exception) {
             Log.e(TAG, "Failed to launch trust pairing response: ${e.message}")
         }
+    }
+
+    override fun onTrustPairingCanceledFromRemote(
+        associationInfo: AssociationInfo,
+        cancelIntentSender: android.content.IntentSender
+    ) {
+        super.onTrustPairingCanceledFromRemote(associationInfo, cancelIntentSender)
+        Log.i(TAG, "$this.onTrustPairingCanceledFromRemote() associationId=${associationInfo.id}")
+        receivedTrustPairingCanceledFromRemote.offer(associationInfo.id)
     }
 
     override fun onDeviceTrusted(associationInfo: AssociationInfo) {
@@ -364,6 +374,22 @@ sealed class InstanceHolder<T : CompanionService<T>> {
             )
         }
         instance?.receivedTrustPairingPending?.remove(expectedAssociationId)
+    }
+
+    fun waitToTrustPairingCanceledFromRemote(
+        expectedAssociationId: Int,
+        timeout: Duration = 1.seconds
+    ) {
+        val found = waitFor(timeout) {
+            instance?.receivedTrustPairingCanceledFromRemote?.contains(expectedAssociationId) == true
+        }
+
+        if (!found) {
+            throw AssertionError(
+                "onTrustPairingCanceledFromRemote with id=$expectedAssociationId has not been received."
+            )
+        }
+        instance?.receivedTrustPairingCanceledFromRemote?.remove(expectedAssociationId)
     }
 
     fun waitToDeviceTrusted(
