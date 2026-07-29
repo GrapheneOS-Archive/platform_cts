@@ -30,11 +30,16 @@ import android.app.role.RoleManager;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
+import android.content.pm.PackageInstaller.InstallInfo;
 import android.content.pm.PackageInstaller.RegisteredAppStoreInfo;
 import android.content.pm.PackageInstaller.SessionInfo;
+import android.content.pm.PackageManager;
 import android.content.pm.SigningInfo;
 import android.net.Uri;
 import android.os.Parcel;
+import android.os.ParcelFileDescriptor;
+import android.os.Process;
+import android.os.UserHandle;
 import android.os.allowlist.AllowlistManager;
 import android.permission.flags.Flags;
 import android.platform.test.annotations.AppModeFull;
@@ -53,6 +58,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.File;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -231,6 +237,34 @@ public class RegisteredAppStoreTest {
     }
 
     @Test
+    public void testIsInstallingRegisteredAppStore_installInfo_returnsTrue() throws Exception {
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+
+        File apkFile = new File(TEST_APK_PATH);
+        try (ParcelFileDescriptor pfd =
+                ParcelFileDescriptor.open(apkFile, ParcelFileDescriptor.MODE_READ_ONLY)) {
+            InstallInfo installInfo =
+                    runWithShellPermissionIdentity(
+                            () ->
+                                    mPackageInstaller.readInstallInfo(
+                                            pfd,
+                                            "CtsInstallerCujTestRegisteredAppStoreApp",
+                                            PackageManager.GET_SIGNING_CERTIFICATES),
+                            android.Manifest.permission.READ_INSTALL_SESSIONS);
+
+            boolean isInstalling =
+                    runWithShellPermissionIdentity(
+                            () -> mPackageInstaller.isInstallingRegisteredAppStore(installInfo),
+                            android.Manifest.permission.GET_REGISTERED_APP_STORE_INFO);
+
+            assertThat(isInstalling).isTrue();
+        }
+    }
+
+    @Test
     public void testInstallRegisteredAppStore_withAllowlist_butMissingPermission_roleNotGranted() {
         allowlistPackageWithMetadata(
                 REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
@@ -338,7 +372,7 @@ public class RegisteredAppStoreTest {
                             };
 
                     mRoleManager.addOnRoleHoldersChangedListenerAsUser(
-                            mContext.getMainExecutor(), listener, mContext.getUser());
+                            mContext.getMainExecutor(), listener, Process.myUserHandle());
 
                     try {
                         // 5. Disallowlist the package
@@ -350,7 +384,7 @@ public class RegisteredAppStoreTest {
                         throw new RuntimeException(e);
                     } finally {
                         mRoleManager.removeOnRoleHoldersChangedListenerAsUser(
-                                listener, mContext.getUser());
+                                listener, Process.myUserHandle());
                     }
                 },
                 android.Manifest.permission.OBSERVE_ROLE_HOLDERS);
@@ -379,7 +413,7 @@ public class RegisteredAppStoreTest {
                             };
 
                     mRoleManager.addOnRoleHoldersChangedListenerAsUser(
-                            mContext.getMainExecutor(), listener, mContext.getUser());
+                            mContext.getMainExecutor(), listener, Process.myUserHandle());
 
                     try {
                         // 4. Allowlist the package
@@ -394,7 +428,7 @@ public class RegisteredAppStoreTest {
                         throw new RuntimeException(e);
                     } finally {
                         mRoleManager.removeOnRoleHoldersChangedListenerAsUser(
-                                listener, mContext.getUser());
+                                listener, Process.myUserHandle());
                     }
                 },
                 android.Manifest.permission.OBSERVE_ROLE_HOLDERS);
@@ -437,7 +471,7 @@ public class RegisteredAppStoreTest {
                 () -> {
                     List<String> holders =
                             mRoleManager.getRoleHoldersAsUser(
-                                    ROLE_REGISTERED_APP_STORE, mContext.getUser());
+                                    ROLE_REGISTERED_APP_STORE, Process.myUserHandle());
                     return holders != null && holders.contains(packageName);
                 },
                 android.Manifest.permission.MANAGE_ROLE_HOLDERS);
@@ -445,11 +479,19 @@ public class RegisteredAppStoreTest {
 
     private void installPackage(String apkPath) {
         String installResult =
-                runShellCommand("pm install --user " + mContext.getUserId() + " -t " + apkPath);
+                runShellCommand(
+                        "pm install --user "
+                                + Process.myUserHandle().getIdentifier()
+                                + " -t "
+                                + apkPath);
         assertThat(installResult).contains("Success");
     }
 
     private void uninstallPackage(String packageName) {
-        runShellCommand("pm uninstall --user " + mContext.getUserId() + " " + packageName);
+        runShellCommand(
+                "pm uninstall --user "
+                        + Process.myUserHandle().getIdentifier()
+                        + " "
+                        + packageName);
     }
 }
