@@ -173,6 +173,7 @@ public final class MixedDeviceOwnerTest extends DeviceAndProfileOwnerTest {
             // Reboot to ensure ro.device_owner is set to true in logd and logging is on.
             rebootAndWaitUntilReady();
             waitForUserUnlock(mUserId);
+            waitForBroadcastIdle();
 
             // Generate various types of events on device side and check that they are logged.
             executeDeviceTestMethod(".SecurityLoggingTest", "testGenerateLogs");
@@ -181,6 +182,7 @@ public final class MixedDeviceOwnerTest extends DeviceAndProfileOwnerTest {
 
             // Reboot the device, so the security event ids are reset.
             rebootAndWaitUntilReady();
+            waitForBroadcastIdle();
 
             // Verify event ids are consistent across a consecutive batch.
             for (int batchNumber = 0; batchNumber < 3; batchNumber++) {
@@ -292,6 +294,7 @@ public final class MixedDeviceOwnerTest extends DeviceAndProfileOwnerTest {
             // Reboot to ensure ro.organization_owned is set to true in logd and logging is on.
             rebootAndWaitUntilReady();
             waitForUserUnlock(userId);
+            waitForBroadcastIdle();
 
             // Generate various types of events on device side and check that they are logged.
             runDeviceTestsAsUser(packageName, testClassName, "testGenerateLogs", userId);
