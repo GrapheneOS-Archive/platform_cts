@@ -53,7 +53,7 @@ class TestbedSequenceResult(NamedTuple):
 class EventLogState(NamedTuple):
   """State of the event log for a testbed sequence."""
 
-  test_statuses: list[tuple[str, RtsTestStatus | str, str]]
+  test_statuses: dict[str, tuple[RtsTestStatus | str, str]]
   has_resolved_targets: bool
   is_completed: bool
   exit_code: int | None
@@ -385,15 +385,13 @@ def parse_json_event_progress(event_log_path: str) -> EventLogState:
   """
   if not os.path.exists(event_log_path):
     return EventLogState(
-        test_statuses=[],
+        test_statuses={},
         has_resolved_targets=False,
         is_completed=False,
         exit_code=None,
     )
 
-  test_states = {}
-  ordered_tests = []
-  test_details = {}
+  test_statuses: dict[str, tuple[RtsTestStatus | str, str]] = {}
   is_completed = False
   exit_code = None
   has_resolved_targets = False
@@ -411,9 +409,8 @@ def parse_json_event_progress(event_log_path: str) -> EventLogState:
             has_resolved_targets = True
             for t in data.get("targets", []):
               short_name = _get_test_shortname(t)
-              if short_name not in ordered_tests:
-                ordered_tests.append(short_name)
-                test_states[short_name] = RtsTestStatus.PENDING
+              if short_name not in test_statuses:
+                test_statuses[short_name] = (RtsTestStatus.PENDING, "")
           elif event == RtsEventType.TEST_STATUS_CHANGE.value:
             test_shortname = _get_test_shortname(data.get("test"))
             status_str = data.get("status")
@@ -422,8 +419,7 @@ def parse_json_event_progress(event_log_path: str) -> EventLogState:
               status = RtsTestStatus(status_str)
             except ValueError:
               status = status_str
-            test_states[test_shortname] = status
-            test_details[test_shortname] = detail_str
+            test_statuses[test_shortname] = (status, detail_str)
           elif event == RtsEventType.SEQUENCE_COMPLETED.value:
             is_completed = True
             exit_code = data.get("exit_code", 0)
@@ -434,15 +430,8 @@ def parse_json_event_progress(event_log_path: str) -> EventLogState:
   except Exception:
     logging.exception("Failed to read event log file: %s", event_log_path)
 
-  results = []
-  for test_shortname in ordered_tests:
-    results.append((
-        test_shortname,
-        test_states.get(test_shortname, RtsTestStatus.PENDING),
-        test_details.get(test_shortname, ""),
-    ))
   return EventLogState(
-      test_statuses=results,
+      test_statuses=test_statuses,
       has_resolved_targets=has_resolved_targets,
       is_completed=is_completed,
       exit_code=exit_code,
@@ -899,7 +888,7 @@ def format_testbed_progress_lite(
 
   if test_statuses:
     unfinished = (RtsTestStatus.PENDING, RtsTestStatus.IN_PROGRESS)
-    done_count = sum(1 for _, s, _ in test_statuses if s not in unfinished)
+    done_count = sum(1 for s, _ in test_statuses.values() if s not in unfinished)
     header = f"{tb_name} ({done_count}/{len(test_statuses)}):"
   else:
     header = f"{tb_name}:"
@@ -914,7 +903,7 @@ def format_testbed_progress_lite(
   elif not log_state.has_resolved_targets:
     lines.append(" - Initializing...")
   elif is_tty:
-    for tname, tstatus, _ in test_statuses:
+    for tname, (tstatus, _) in test_statuses.items():
       lines.append(f" - {tname}: {tstatus}")
   else:
     if log_state.is_completed:
@@ -922,7 +911,7 @@ def format_testbed_progress_lite(
     else:
       running = [
           tname
-          for tname, s, _ in test_statuses
+          for tname, (s, _) in test_statuses.items()
           if s == RtsTestStatus.IN_PROGRESS
       ]
       status_msg = f"{running[0]} in progress" if running else "Pending"
@@ -1131,10 +1120,7 @@ def _write_and_log_testbed_summary(
     else:
       log("No tests are discovered or resolved")
   else:
-    recorded_map = {
-        name: (status, detail)
-        for name, status, detail in log_state.test_statuses
-    }
+    recorded_map = log_state.test_statuses
 
     summaries = []
     for test_fqcn in tests:
