@@ -45,6 +45,7 @@ android_test {
         "CtsVirtualDeviceCommonLib",
         "NeneInternal",
         "android.companion.virtualdevice.flags-aconfig-java",
+        "android.permission.flags-aconfig-java",
         "androidx.test.ext.junit",
         "androidx.test.rules",
         "bedstead-enterprise",
