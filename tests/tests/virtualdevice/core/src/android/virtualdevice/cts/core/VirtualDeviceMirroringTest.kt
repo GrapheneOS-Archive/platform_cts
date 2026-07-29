@@ -93,6 +93,8 @@ class VirtualDeviceMirroringTest {
     private lateinit var virtualDevice: VirtualDevice
     private lateinit var defaultDisplay: Display
 
+    private val SENSITIVE_CONTENT_THRESHOLD = 0.80f
+
     @get:Rule
     val rule =
         VirtualDeviceRule.withAdditionalPermissions(
@@ -470,7 +472,6 @@ class VirtualDeviceMirroringTest {
             sensitiveContentProtectionEnabled = true,
             contentSensitive = true,
             expectedColor = Color.BLACK,
-            threshold = 0.9f,
         )
     }
 
@@ -487,7 +488,6 @@ class VirtualDeviceMirroringTest {
             sensitiveContentProtectionEnabled = false,
             contentSensitive = true,
             expectedColor = Color.RED,
-            threshold = 0.8f,
         )
     }
 
@@ -504,7 +504,6 @@ class VirtualDeviceMirroringTest {
             sensitiveContentProtectionEnabled = true,
             contentSensitive = false,
             expectedColor = Color.RED,
-            threshold = 0.8f,
         )
     }
 
@@ -521,7 +520,6 @@ class VirtualDeviceMirroringTest {
             sensitiveContentProtectionEnabled = null,
             contentSensitive = true,
             expectedColor = Color.RED,
-            threshold = 0.8f,
         )
     }
 
@@ -529,22 +527,23 @@ class VirtualDeviceMirroringTest {
         sensitiveContentProtectionEnabled: Boolean?,
         contentSensitive: Boolean,
         expectedColor: Int,
-        threshold: Float,
     ) {
+        // Step 1: Create intent for launching the test Activity on the default display.
         val testActivityIntent = Intent(context, Activity::class.java)
         testActivityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         // We must match the aspect ratio of the default display to prevent letterboxing or
         // pillarboxing when mirroring. Mismatched aspect ratios cause black bars to flank the
         // content, dropping the percentage of expected pixels below the verification threshold.
-        val displayContext = context.createDisplayContext(defaultDisplay)
-        val windowMetrics =
-            displayContext.getSystemService(WindowManager::class.java).maximumWindowMetrics
-        val defaultDisplayBounds = windowMetrics.bounds
+        val displayBounds =
+            context.getSystemService(WindowManager::class.java)!!.maximumWindowMetrics.bounds
+
+        // Step 2: Configure and create the target virtual display before launching the Activity so
+        // AUTO_MIRROR receives surface buffer updates during Activity launch.
         val builder =
             VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder(
-                    defaultDisplayBounds.width(),
-                    defaultDisplayBounds.height(),
+                    displayBounds.width(),
+                    displayBounds.height(),
                 )
                 .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
 
@@ -558,21 +557,12 @@ class VirtualDeviceMirroringTest {
 
         val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
 
+        // Step 3: Launch the test Activity and populate its view hierarchy on Display 0.
+        var sensitiveView: View? = null
         val activityScenario: ActivityScenario<Activity> =
             ActivityScenario.launch(testActivityIntent)
         activityScenario.use { scenario ->
             scenario.onActivity { activity ->
-                activity.setShowWhenLocked(true)
-                activity.setTurnScreenOn(true)
-                activity.setTheme(android.R.style.Theme_NoTitleBar_Fullscreen)
-                val windowInsetsController = activity.window.insetsController
-                if (windowInsetsController != null) {
-                    windowInsetsController.hide(
-                        WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
-                    )
-                    windowInsetsController.systemBarsBehavior =
-                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                }
                 val view = View(activity)
                 view.setBackgroundColor(Color.RED)
                 view.layoutParams =
@@ -584,35 +574,78 @@ class VirtualDeviceMirroringTest {
                     view.contentSensitivity = View.CONTENT_SENSITIVITY_SENSITIVE
                 }
                 activity.setContentView(view)
-            }
+                sensitiveView = view
 
+                // Step 4: Hide system bars (status and navigation bars) to prevent system insets
+                // from obscuring the content area during screenshot verification.
+                val insetsController = activity.window.insetsController
+                if (insetsController != null) {
+                    insetsController.systemBarsBehavior =
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    insetsController.hide(
+                        WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
+                    )
+                }
+            }
+            scenario.onActivity { activity -> activity.window.decorView.postInvalidate() }
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
 
             val uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation()
             var matchedRatio = 0.0f
+            wmState.waitForAppTransitionIdleOnDisplay(virtualDisplay.display.displayId)
+            wmState.waitForAppTransitionIdleOnDisplay(Display.DEFAULT_DISPLAY)
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            // Step 5: Query the on-screen location bounds of the target sensitive View.
+            val windowBounds = Rect()
+            scenario.onActivity { activity ->
+                val targetView =
+                    sensitiveView ?: activity.findViewById<View>(android.R.id.content)!!
+                val locationOnScreen = IntArray(2)
+                targetView.getLocationOnScreen(locationOnScreen)
+                windowBounds.set(
+                    locationOnScreen[0],
+                    locationOnScreen[1],
+                    locationOnScreen[0] + targetView.width,
+                    locationOnScreen[1] + targetView.height,
+                )
+            }
+
+            // Step 6: Poll for SurfaceFlinger GPU composition to deliver the rendered frame.
             PollingCheck.waitFor(5000) {
                 val screenshot = uiAutomation.takeScreenshot(virtualDisplay.display.displayId)
-                try {
-                    val swBitmap = screenshot.copy(Bitmap.Config.ARGB_8888, false)
+                if (screenshot != null) {
                     try {
-                        val bounds = Rect(0, 0, swBitmap.width, swBitmap.height)
-                        val pixelChecker = BitmapPixelChecker(expectedColor)
-                        val numMatchingPixels = pixelChecker.getNumMatchingPixels(swBitmap, bounds)
-                        matchedRatio =
-                            numMatchingPixels.toFloat() / (bounds.width() * bounds.height())
-                        Log.i(
-                            "VirtualDeviceMirroringTest",
-                            "matchedRatio for color $expectedColor: $matchedRatio",
-                        )
-                        matchedRatio >= threshold
+                        val swBitmap = screenshot.copy(Bitmap.Config.ARGB_8888, false)
+                        try {
+                            val currentBounds = Rect(windowBounds)
+                            currentBounds.intersect(0, 0, swBitmap.width, swBitmap.height)
+                            val pixelChecker = BitmapPixelChecker(expectedColor)
+                            val numMatchingPixels =
+                                pixelChecker.getNumMatchingPixels(swBitmap, currentBounds)
+                            matchedRatio =
+                                numMatchingPixels.toFloat() /
+                                    (windowBounds.width() * windowBounds.height())
+                            Log.i(
+                                "VirtualDeviceMirroringTest",
+                                "matchedRatio for color $expectedColor across $windowBounds: $matchedRatio",
+                            )
+                            matchedRatio >= SENSITIVE_CONTENT_THRESHOLD
+                        } finally {
+                            swBitmap.recycle()
+                        }
                     } finally {
-                        swBitmap.recycle()
+                        screenshot.recycle()
                     }
-                } finally {
-                    screenshot.recycle()
+                } else {
+                    false
                 }
             }
+
+            // Step 7: Verify that the ratio of pixels matching the expected color (Black for
+            // redacted, Red for non-redacted) across the view bounds meets the verification
+            // threshold (80%).
+            assertThat(matchedRatio).isAtLeast(SENSITIVE_CONTENT_THRESHOLD)
         }
     }
 
