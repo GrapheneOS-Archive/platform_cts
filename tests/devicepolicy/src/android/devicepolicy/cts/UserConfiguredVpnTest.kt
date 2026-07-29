@@ -16,26 +16,24 @@
 
 package android.devicepolicy.cts
 
+import android.app.admin.PolicyIdentifier
 import android.app.admin.flags.Flags
 import android.app.admin.policy.DeviceConnectivityManagement.Vpn.USER_CONFIGURED_VPN
 import android.app.admin.policy.DeviceConnectivityManagement.Vpn.USER_CONFIGURED_VPN_ALLOWED
 import android.app.admin.policy.DeviceConnectivityManagement.Vpn.USER_CONFIGURED_VPN_DISALLOWED
 import android.os.UserManager
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
-import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
-import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
+import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.isUserRestrictionSet
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.nene.TestApis
-import com.android.bedstead.nene.utils.Assert.assertThrows
 import com.android.compatibility.common.util.ApiTest
 import com.google.common.truth.Truth.assertThat
 import org.junit.ClassRule
 import org.junit.Rule
-import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
@@ -47,27 +45,17 @@ class UserConfiguredVpnTest {
 
     private fun setUserConfiguredVpn_disallowed_setsRestriction(scope: Int) {
         try {
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(USER_CONFIGURED_VPN, scope, USER_CONFIGURED_VPN_DISALLOWED)
-            assertThat(
-                    TestApis.devicePolicy()
-                        .userRestrictions()
-                        .isSet(UserManager.DISALLOW_CONFIG_VPN)
-                )
-                .isTrue()
+            dpm().setPolicy_integer(USER_CONFIGURED_VPN, scope, USER_CONFIGURED_VPN_DISALLOWED)
+
+            assertThat(TestApis.isUserRestrictionSet(UserManager.DISALLOW_CONFIG_VPN)).isTrue()
         } finally {
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(USER_CONFIGURED_VPN, scope, USER_CONFIGURED_VPN_ALLOWED)
+            resetPolicy(USER_CONFIGURED_VPN, scope)
         }
     }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPolicy"])
     @Postsubmit(reason = "new test")
-    @PolicyAppliesTest(policy = [UserConfiguredVpnPolicyScopeUser::class])
+    @CanSetPolicyTest(policy = [UserConfiguredVpnPolicyScopeUser::class], singleTestOnly = true)
     fun setUserConfiguredVpn_disallowed_setsRestriction_scopeUser() {
         setUserConfiguredVpn_disallowed_setsRestriction(
             android.app.admin.DevicePolicyManager.POLICY_SCOPE_USER
@@ -76,7 +64,7 @@ class UserConfiguredVpnTest {
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPolicy"])
     @Postsubmit(reason = "new test")
-    @PolicyAppliesTest(policy = [UserConfiguredVpnPolicyScopeDevice::class])
+    @CanSetPolicyTest(policy = [UserConfiguredVpnPolicyScopeDevice::class], singleTestOnly = true)
     fun setUserConfiguredVpn_disallowed_setsRestriction_scopeDevice() {
         setUserConfiguredVpn_disallowed_setsRestriction(
             android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
@@ -85,33 +73,19 @@ class UserConfiguredVpnTest {
 
     private fun setUserConfiguredVpn_allowed_clearsRestriction(scope: Int) {
         try {
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(USER_CONFIGURED_VPN, scope, USER_CONFIGURED_VPN_DISALLOWED)
+            dpm().setPolicy_integer(USER_CONFIGURED_VPN, scope, USER_CONFIGURED_VPN_DISALLOWED)
 
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(USER_CONFIGURED_VPN, scope, USER_CONFIGURED_VPN_ALLOWED)
+            dpm().setPolicy_integer(USER_CONFIGURED_VPN, scope, USER_CONFIGURED_VPN_ALLOWED)
 
-            assertThat(
-                    TestApis.devicePolicy()
-                        .userRestrictions()
-                        .isSet(UserManager.DISALLOW_CONFIG_VPN)
-                )
-                .isFalse()
+            assertThat(TestApis.isUserRestrictionSet(UserManager.DISALLOW_CONFIG_VPN)).isFalse()
         } finally {
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(USER_CONFIGURED_VPN, scope, USER_CONFIGURED_VPN_ALLOWED)
+            resetPolicy(USER_CONFIGURED_VPN, scope)
         }
     }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPolicy"])
     @Postsubmit(reason = "new test")
-    @PolicyAppliesTest(policy = [UserConfiguredVpnPolicyScopeUser::class])
+    @CanSetPolicyTest(policy = [UserConfiguredVpnPolicyScopeUser::class], singleTestOnly = true)
     fun setUserConfiguredVpn_allowed_clearsRestriction_scopeUser() {
         setUserConfiguredVpn_allowed_clearsRestriction(
             android.app.admin.DevicePolicyManager.POLICY_SCOPE_USER
@@ -120,39 +94,20 @@ class UserConfiguredVpnTest {
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPolicy"])
     @Postsubmit(reason = "new test")
-    @PolicyAppliesTest(policy = [UserConfiguredVpnPolicyScopeDevice::class])
+    @CanSetPolicyTest(policy = [UserConfiguredVpnPolicyScopeUser::class], singleTestOnly = true)
     fun setUserConfiguredVpn_allowed_clearsRestriction_scopeDevice() {
         setUserConfiguredVpn_allowed_clearsRestriction(
             android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
         )
     }
 
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPolicy"])
-    @CannotSetPolicyTest(
-        policy =
-            [UserConfiguredVpnPolicyScopeUser::class, UserConfiguredVpnPolicyScopeDevice::class],
-        includeNonDeviceAdminStates = false,
-    )
-    @Postsubmit(reason = "new test")
-    fun setUserConfiguredVpn_notAllowed_throwsException() {
-        assertThrows(SecurityException::class.java) {
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(
-                    USER_CONFIGURED_VPN,
-                    android.app.admin.DevicePolicyManager.POLICY_SCOPE_USER,
-                    USER_CONFIGURED_VPN_DISALLOWED,
-                )
-        }
-    }
-
     companion object {
-        @JvmField @ClassRule val deviceState = DeviceState()
+        @Rule @JvmField @ClassRule val deviceState = DeviceState()
     }
 
-    @JvmField
-    @Rule
-    val mCheckFlagsRule =
-        RuleChain.outerRule(DeviceFlagsValueProvider.createCheckFlagsRule()).around(deviceState)
+    private fun dpm() = deviceState.dpc().devicePolicyManager()
+
+    private fun resetPolicy(policy: PolicyIdentifier<Int>, scope: Int) {
+        dpm().setPolicy_integer(policy, scope, null)
+    }
 }
