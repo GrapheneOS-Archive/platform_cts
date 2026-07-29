@@ -12,4 +12,125 @@
             column="51"/>
     </issue>
 
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.contentsafety.ClassifiableContent.Builder()`"
+        errorLine1="            val builder = ClassifiableContent.Builder(LocusId(locus), mime)"
+        errorLine2="                                              ~~~~~~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/events/contentrestrictionappservice/ContentRestrictionAppServiceOnClassifyContentEvent.kt"
+            line="57"
+            column="47"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.contentsafety.ClassifiableContent.Builder#setUri`"
+        errorLine1="            uri?.let { builder.setUri(Uri.parse(it)) }"
+        errorLine2="                               ~~~~~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/events/contentrestrictionappservice/ContentRestrictionAppServiceOnClassifyContentEvent.kt"
+            line="58"
+            column="32"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.contentsafety.ClassifiableContent.Builder#build`"
+        errorLine1="            return builder.build()"
+        errorLine2="                           ~~~~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/events/contentrestrictionappservice/ContentRestrictionAppServiceOnClassifyContentEvent.kt"
+            line="59"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.contentsafety.ClassifiableContent#getId`"
+        errorLine1="            mEvent.locusId = classifiableContent.id?.id"
+        errorLine2="                                                 ~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/events/contentrestrictionappservice/ContentRestrictionAppServiceOnClassifyContentEvent.kt"
+            line="180"
+            column="50"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.contentsafety.ClassifiableContent#getMimeType`"
+        errorLine1="            mEvent.mimeType = classifiableContent.mimeType"
+        errorLine2="                                                  ~~~~~~~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/events/contentrestrictionappservice/ContentRestrictionAppServiceOnClassifyContentEvent.kt"
+            line="181"
+            column="51"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.contentsafety.ClassifiableContent#getUri`"
+        errorLine1="            mEvent.uri = classifiableContent.uri?.toString()"
+        errorLine2="                                             ~~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/events/contentrestrictionappservice/ContentRestrictionAppServiceOnClassifyContentEvent.kt"
+            line="182"
+            column="46"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.contentsafety.ClassifiableContent#getOriginatingPackageName`"
+        errorLine1="            mEvent.originatingPackageName = classifiableContent.originatingPackageName"
+        errorLine2="                                                                ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/events/contentrestrictionappservice/ContentRestrictionAppServiceOnClassifyContentEvent.kt"
+            line="183"
+            column="65"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.service.contentsafety.ContentSafetyAppService()`"
+        errorLine1="open class EventLibContentRestrictionAppService : ContentSafetyAppService() {"
+        errorLine2="                                                  ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/premade/EventLibContentRestrictionAppService.kt"
+            line="40"
+            column="51"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.contentsafety.ClassifiableContent#getData`"
+        errorLine1="        content.data?.let { pfd -&gt;"
+        errorLine2="                ~~~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/premade/EventLibContentRestrictionAppService.kt"
+            line="61"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.contentsafety.ContentClassificationResult()`"
+        errorLine1="        return ContentClassificationResult("
+        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/premade/EventLibContentRestrictionAppService.kt"
+            line="98"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.contentsafety.ClassifiableContent#getId`"
+        errorLine1="            content.id,"
+        errorLine2="                    ~~">
+        <location
+            file="cts/common/device-side/bedstead/eventlib/src/main/java/com/android/eventlib/premade/EventLibContentRestrictionAppService.kt"
+            line="99"
+            column="21"/>
+    </issue>
+
 </issues>

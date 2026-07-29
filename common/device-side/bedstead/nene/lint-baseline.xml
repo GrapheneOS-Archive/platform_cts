@@ -298,4 +298,15 @@
             column="27"/>
     </issue>
 
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.TaskInfo#getDisplayId`"
+        errorLine1="            return task.getDisplayId();"
+        errorLine2="                        ~~~~~~~~~~~~">
+        <location
+            file="cts/common/device-side/bedstead/nene/src/main/java/com/android/bedstead/nene/activities/Activities.java"
+            line="121"
+            column="25"/>
+    </issue>
+
 </issues>
