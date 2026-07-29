@@ -1662,6 +1662,54 @@ public class MediaQualityTest {
         }
     }
 
+    @Test
+    public void testNotifyPictureProfileHandleSelection_requiresPermission() throws Exception {
+        java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        int[] receivedError = new int[] {-1};
+
+        MediaQualityManager.PictureProfileCallback callback =
+                new MediaQualityManager.PictureProfileCallback() {
+                    @Override
+                    public void onError(String profileId, int err) {
+                        if (err == PictureProfile.ERROR_NO_PERMISSION) {
+                            receivedError[0] = err;
+                            latch.countDown();
+                        }
+                    }
+                };
+
+        mManager.registerPictureProfileCallback(Executors.newSingleThreadExecutor(), callback);
+
+        // Use reflection to get the IMediaQualityManager service
+        java.lang.reflect.Field serviceField =
+                MediaQualityManager.class.getDeclaredField("mService");
+        serviceField.setAccessible(true);
+        Object iMediaQualityManager = serviceField.get(mManager);
+
+        java.lang.reflect.Method notifyMethod =
+                iMediaQualityManager
+                        .getClass()
+                        .getMethod("notifyPictureProfileHandleSelection", long.class, int.class);
+
+        // Use Bedstead API to drop the permission for the security boundary test
+        try (com.android.bedstead.permissions.PermissionContext p =
+                com.android.bedstead.nene.TestApis.permissions()
+                        .withoutPermission(
+                                android.Manifest.permission
+                                        .MANAGE_GLOBAL_PICTURE_QUALITY_SERVICE)) {
+
+            notifyMethod.invoke(iMediaQualityManager, 12345L, 0);
+
+            // Wait for the callback
+            boolean received =
+                    latch.await(POLLING_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            Assert.assertTrue("Did not receive ERROR_NO_PERMISSION callback", received);
+            Assert.assertEquals(PictureProfile.ERROR_NO_PERMISSION, receivedError[0]);
+        } finally {
+            mManager.unregisterPictureProfileCallback(callback);
+        }
+    }
+
     /** Helper to verify Builder logic even if device hardware doesn't support EQ. */
     private void verifyBuilderStandalone() {
         EqualizerBand dummyBand = new EqualizerBand(1000, 0, 1.0f);

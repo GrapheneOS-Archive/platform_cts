@@ -37,6 +37,7 @@ android_library {
         "compatibility-device-util-axt",
         "ctstestrunner-axt",
         "testng",
+        "Nene",
     ],
 
     // sdk_version: "test_current",
