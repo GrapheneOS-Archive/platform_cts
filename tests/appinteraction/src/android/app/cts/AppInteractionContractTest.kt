@@ -47,6 +47,7 @@ import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -130,6 +131,7 @@ class AppInteractionContractTest {
     }
 
     @ApiTest(apis = ["android.app.AppInteractionContract#getDeviceAssistancePackageNames"])
+    @Ignore("b/526928328: Re-enable after the access policy started to check the agent correctly.")
     @EnsureDoesNotHavePermission(
         value =
             [

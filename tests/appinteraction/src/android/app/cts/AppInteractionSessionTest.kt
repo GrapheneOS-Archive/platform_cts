@@ -18,6 +18,8 @@ package android.app.cts
 
 import android.app.AppInteractionException
 import android.app.AppInteractionManager
+import android.app.AppInteractionManager.ACCESS_FLAG_MASK_ALL
+import android.app.AppInteractionManager.ACCESS_FLAG_USER_GRANTED
 import android.app.AppInteractionSession
 import android.content.Context
 import android.os.Bundle
@@ -29,6 +31,7 @@ import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.SystemUtil
+import com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -37,6 +40,7 @@ import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +55,20 @@ class AppInteractionSessionTest {
     fun setUp() {
         context = InstrumentationRegistry.getInstrumentation().context
         manager = context.getSystemService(AppInteractionManager::class.java)!!
+        manager.setAppInteractionFlags(
+            ACCESS_FLAG_USER_GRANTED,
+            context.packageName,
+            TARGET_PKG_NAME,
+        )
+    }
+
+    @After
+    fun tearDown() {
+        manager.setAppInteractionFlags(
+            0,
+            context.packageName,
+            TARGET_PKG_NAME,
+        )
     }
 
     @Test
@@ -98,7 +116,7 @@ class AppInteractionSessionTest {
             .createSession(
                 AppInteractionSession.CreateParams.Builder()
                     .setOnStartIntentSenderCallback({ it.run() }, {})
-                    .setTargetPackages(listOf("com.example.app"))
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
                     .build()
             )
             .use { session ->
@@ -138,7 +156,7 @@ class AppInteractionSessionTest {
             .createSession(
                 AppInteractionSession.CreateParams.Builder()
                     .setOnStartIntentSenderCallback({ it.run() }, {})
-                    .setTargetPackages(listOf("com.example.app"))
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
                     .build()
             )
             .use { session ->
@@ -169,7 +187,7 @@ class AppInteractionSessionTest {
             .createSession(
                 AppInteractionSession.CreateParams.Builder()
                     .setOnStartIntentSenderCallback({ it.run() }, {})
-                    .setTargetPackages(listOf("com.example.app"))
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
                     .build()
             )
             .use { session ->
@@ -220,7 +238,7 @@ class AppInteractionSessionTest {
             manager.createSession(
                 AppInteractionSession.CreateParams.Builder()
                     .setOnStartIntentSenderCallback({ it.run() }, {})
-                    .setTargetPackages(listOf("com.example.app"))
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
                     .build()
             )
         session.close()
@@ -258,7 +276,7 @@ class AppInteractionSessionTest {
             manager.createSession(
                 AppInteractionSession.CreateParams.Builder()
                     .setOnStartIntentSenderCallback({ it.run() }, {})
-                    .setTargetPackages(listOf("com.example.app"))
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
                     .build()
             )
         val listener =
@@ -292,7 +310,7 @@ class AppInteractionSessionTest {
                 manager.createSession(
                     AppInteractionSession.CreateParams.Builder()
                         .setOnStartIntentSenderCallback({ it.run() }, {})
-                        .setTargetPackages(listOf("com.example.app"))
+                        .setTargetPackages(listOf(TARGET_PKG_NAME))
                         .build()
                 )
             var capturedReason = -1
@@ -324,7 +342,7 @@ class AppInteractionSessionTest {
             .createSession(
                 AppInteractionSession.CreateParams.Builder()
                     .setOnStartIntentSenderCallback({ it.run() }, {})
-                    .setTargetPackages(listOf("com.example.app"))
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
                     .build()
             )
             .use { session ->
@@ -347,7 +365,7 @@ class AppInteractionSessionTest {
             .createSession(
                 AppInteractionSession.CreateParams.Builder()
                     .setOnStartIntentSenderCallback({ it.run() }, {})
-                    .setTargetPackages(listOf("com.example.app"))
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
                     .build()
             )
             .use { session ->
@@ -355,7 +373,7 @@ class AppInteractionSessionTest {
                 val updateParams =
                     AppInteractionSession.UpdateParams.Builder()
                         .setOnStartIntentSenderCallback({ it.run() }, {})
-                        .setAdditionalTargetPackages(listOf("com.example.app2"))
+                        .setAdditionalTargetPackages(listOf(TARGET_PKG_NAME))
                         .build()
 
                 val result = session.update(updateParams)
@@ -393,9 +411,21 @@ class AppInteractionSessionTest {
         }
     }
 
+    private fun AppInteractionManager.setAppInteractionFlags(
+        flags: Int,
+        agentPackageName: String,
+        targetPackageName: String,
+    ) {
+        callWithShellPermissionIdentity {
+            updateAccessFlags(agentPackageName, targetPackageName, ACCESS_FLAG_MASK_ALL, flags)
+        }
+    }
+
     private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
 
-    companion object {
+    private companion object {
+        const val TARGET_PKG_NAME = "android.app.appfunctions.cts.helper"
+
         const val SHORT_TIMEOUT_SECOND = 2L
         const val LONG_TIMEOUT_SECOND = 5L
     }
