@@ -989,6 +989,20 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
 
     @MediumTest
     @Test
+    @ApiTest(apis = {"android.view.accessibility.AccessibilityNodeInfo#performAction"})
+    public void testShowTooltipActionWithoutTooltipDoesNotCrash() throws Exception {
+        final AccessibilityNodeInfo buttonNode =
+                sUiAutomation
+                        .getRootInActiveWindow()
+                        .findAccessibilityNodeInfosByViewId(
+                                "android.accessibilityservice.cts:id/text")
+                        .get(0);
+        boolean result = buttonNode.performAction(ACTION_SHOW_TOOLTIP.getId());
+        assertFalse(result);
+    }
+
+    @MediumTest
+    @Test
     @ApiTest(apis = {"android.view.accessibility.AccessibilityNodeInfo#getTraversalBefore"})
     public void testTraversalBeforeReportedToAccessibility() throws Exception {
         final AccessibilityNodeInfo buttonNode = sUiAutomation.getRootInActiveWindow()
