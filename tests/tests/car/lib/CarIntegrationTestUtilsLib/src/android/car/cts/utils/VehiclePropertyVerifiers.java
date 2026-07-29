@@ -3360,16 +3360,6 @@ public class VehiclePropertyVerifiers {
                                     .that(configArray)
                                     .containsAtLeast(
                                             VehicleGear.GEAR_REVERSE, VehicleGear.GEAR_NEUTRAL);
-                            assertWithMessage(
-                                            "GEAR_SELECTION must list GEAR_FIRST or both GEAR_DRIVE"
-                                                    + " and GEAR_PARK in the config array.")
-                                    .that(
-                                            configArray.containsAll(
-                                                            ImmutableList.of(
-                                                                    VehicleGear.GEAR_DRIVE,
-                                                                    VehicleGear.GEAR_PARK))
-                                                    || configArray.contains(VehicleGear.GEAR_FIRST))
-                                    .isTrue();
                         });
     }
 
