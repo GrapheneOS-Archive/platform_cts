@@ -31,13 +31,11 @@ public class MainInteractionService extends VoiceInteractionService {
     static final String TAG = "MainInteractionService";
     private Intent mIntent;
     private boolean mReady = false;
-    public static final String ACTION_READY = "android.voiceinteraction.service.ACTION_READY";
-
     @Override
     public void onReady() {
         super.onReady();
         mReady = true;
-        sendBroadcast(new Intent(ACTION_READY).setPackage("android.voiceinteraction.cts"));
+        sendBroadcast(new Intent(Utils.ACTION_READY).setPackage("android.voiceinteraction.cts"));
     }
 
     @Override

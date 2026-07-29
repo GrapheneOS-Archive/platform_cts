@@ -123,6 +123,7 @@ public class Utils {
     public static final String TESTCASE_TYPE = "testcase_type";
     public static final String TESTINFO = "testinfo";
     public static final String BROADCAST_INTENT = "android.intent.action.VOICE_TESTAPP";
+    public static final String ACTION_READY = "android.voiceinteraction.service.ACTION_READY";
     public static final String TEST_PROMPT = "testprompt";
     public static final String PICKOPTON_1 = "one";
     public static final String PICKOPTON_2 = "two";
