@@ -118,7 +118,8 @@ class FinancedDeviceOwnerWithDelegationPolicy
     permissions =
         [
             EnterprisePolicy.Permission(
-                appliedWith = ["test.permission.SOME_PERMISSION"],
+                appliedWith =
+                    ["android.permission.SOME_PERMISSION", "android.permission.OTHER_PERMISSION"],
                 appliesTo = APPLIES_TO_OWN_USER,
             )
         ]
@@ -423,6 +424,19 @@ class BedsteadJUnit4AnnotationTest {
         assertThat(parameterizedAnnotations).hasSize(1)
         assertThat(parameterizedAnnotations.filterIsInstance<DynamicParameterizedAnnotation>())
             .hasSize(1)
+    }
+
+    @Test
+    fun canSetPolicyTest_permissionOnlyPolicy_returnsPermissionTest() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(canSetPolicyTest(policy = arrayOf(PermissionOnlyPolicy::class.java))),
+                classAnnotations = listOf(),
+            )
+
+        parameterizedAnnotations.assertContainsExactlyAnnotations(
+            dynamicNames = listOf("Permission_SOME_PERMISSION,Permission_OTHER_PERMISSION")
+        )
     }
 
     @Test
