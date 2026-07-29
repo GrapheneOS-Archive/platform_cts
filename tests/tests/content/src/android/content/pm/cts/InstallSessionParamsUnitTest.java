@@ -94,8 +94,6 @@ public class InstallSessionParamsUnitTest {
     @Parameterized.Parameter(11)
     public Optional<Integer> packageSource;
     @Parameterized.Parameter(12)
-    public Optional<Boolean> enableAutoDependencyInstall;
-    @Parameterized.Parameter(13)
     public boolean expectFailure;
 
     private PackageInstaller mInstaller = InstrumentationRegistry.getInstrumentation()
@@ -177,9 +175,7 @@ public class InstallSessionParamsUnitTest {
                         PackageInstaller.PACKAGE_SOURCE_OTHER,
                         PackageInstaller.PACKAGE_SOURCE_STORE,
                         PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE,
-                        PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE}, {}},
-         /*enableAutoDependencyInstall*/
-                {{true, false}, {}}
+                        PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE}, {}}
         };
 
         ArrayList<Object[]> allTestParams = new ArrayList<>();
