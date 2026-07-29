@@ -16,6 +16,7 @@
 
 package android.telephony.cts;
 
+
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
@@ -39,6 +40,7 @@ import androidx.test.InstrumentationRegistry;
 import com.android.compatibility.common.util.RequiredFeatureRule;
 
 import org.junit.After;
+import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -61,7 +63,7 @@ public class CallComposerTest {
     private static final String TEST_FILE_CONTENT_TYPE = "image/png";
     private static final long TEST_TIMEOUT_MILLIS = 5000;
 
-    private String mPreviousDefaultDialer;
+    private static String sPreviousDefaultDialer;
     private Context mContext;
     private boolean mPreviousTestMode;
 
@@ -88,7 +90,6 @@ public class CallComposerTest {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
-        restoreDefaultDialer();
         TelephonyUtils.executeShellCommand(InstrumentationRegistry.getInstrumentation(),
                 "cmd phone callcomposer test-mode "
                         + (mPreviousTestMode ? "enable" : "disable"));
@@ -254,16 +255,50 @@ public class CallComposerTest {
     }
 
     private void overrideDefaultDialer() throws Exception {
-        mPreviousDefaultDialer = TelephonyUtils.executeShellCommand(
-                InstrumentationRegistry.getInstrumentation(), "telecom get-default-dialer");
-        TelephonyUtils.executeShellCommand(InstrumentationRegistry.getInstrumentation(),
-                "cmd role add-role-holder --user " + UserHandle.myUserId()
-                        + " android.app.role.DIALER " + mContext.getPackageName());
+        if (sPreviousDefaultDialer == null) {
+            sPreviousDefaultDialer =
+                    TelephonyUtils.executeShellCommand(
+                                    InstrumentationRegistry.getInstrumentation(),
+                                    "telecom get-default-dialer")
+                            .trim();
+        }
+        TelephonyUtils.executeShellCommand(
+                InstrumentationRegistry.getInstrumentation(),
+                "cmd role add-role-holder --user "
+                        + UserHandle.myUserId()
+                        + " android.app.role.DIALER "
+                        + mContext.getPackageName()
+                        + " 1");
     }
 
-    private void restoreDefaultDialer() throws Exception {
-        TelephonyUtils.executeShellCommand(InstrumentationRegistry.getInstrumentation(),
-                "cmd role add-role-holder --user " + UserHandle.myUserId()
-                        + " android.app.role.DIALER " + mPreviousDefaultDialer);
+    @AfterClass
+    public static void tearDownClass() throws Exception {
+        restoreDefaultDialer();
+    }
+
+    private static void restoreDefaultDialer() throws Exception {
+        Context context = InstrumentationRegistry.getContext();
+        if (sPreviousDefaultDialer == null
+                || sPreviousDefaultDialer.isEmpty()
+                || sPreviousDefaultDialer.equals(context.getPackageName())) {
+            return;
+        }
+        if ("null".equals(sPreviousDefaultDialer)
+                || sPreviousDefaultDialer.contains("No default dialer")
+                || sPreviousDefaultDialer.contains(" ")) {
+            TelephonyUtils.executeShellCommand(
+                    InstrumentationRegistry.getInstrumentation(),
+                    "cmd role clear-role-holders --user "
+                            + UserHandle.myUserId()
+                            + " android.app.role.DIALER 1");
+        } else {
+            TelephonyUtils.executeShellCommand(
+                    InstrumentationRegistry.getInstrumentation(),
+                    "cmd role add-role-holder --user "
+                            + UserHandle.myUserId()
+                            + " android.app.role.DIALER "
+                            + sPreviousDefaultDialer
+                            + " 1");
+        }
     }
 }
