@@ -70,6 +70,10 @@ public class TestNotificationAssistant extends NotificationAssistantService {
     public ArrayList<StatusBarNotification> mPosted = new ArrayList<>();
     private CountDownLatch mPostedLatch = null;
 
+    // List of all StatusBarNotifications enqueued
+    public ArrayList<StatusBarNotification> mEnqueued = new ArrayList<>();
+    private CountDownLatch mEnqueuedLatch = null;
+
     /**
      * This controls whether there is a listener connected or not. Depending on the method, if the
      * caller tries to use a listener after it has disconnected, NMS can throw a SecurityException.
@@ -104,6 +108,8 @@ public class TestNotificationAssistant extends NotificationAssistantService {
         mNotificationRulesLatch = null;
         mPosted.clear();
         mPostedLatch = null;
+        mEnqueued.clear();
+        mEnqueuedLatch = null;
     }
 
     @Override
@@ -146,6 +152,9 @@ public class TestNotificationAssistant extends NotificationAssistantService {
     @Override
     public Adjustment onNotificationEnqueued(StatusBarNotification sbn, NotificationChannel channel,
             RankingMap rankingMap) {
+        Log.d(TAG, "onNotificationEnqueued: sbn=" + sbn);
+        mEnqueued.add(sbn);
+        maybeUpdateLatch(mEnqueuedLatch);
         Bundle signals = new Bundle();
         Ranking ranking = new Ranking();
         rankingMap.getRanking(sbn.getKey(), ranking);
@@ -276,6 +285,11 @@ public class TestNotificationAssistant extends NotificationAssistantService {
     public CountDownLatch setNotificationRulesLatch(int count) {
         mNotificationRulesLatch = new CountDownLatch(count);
         return mNotificationRulesLatch;
+    }
+
+    public CountDownLatch setEnqueuedLatch(int count) {
+        mEnqueuedLatch = new CountDownLatch(count);
+        return mEnqueuedLatch;
     }
 
     public CountDownLatch setPostedLatch(int count) {
