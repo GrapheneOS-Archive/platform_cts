@@ -78,7 +78,7 @@ class AssociationInfoBuilderTest : CoreTestBase() {
             assertTrue(newAssociationInfo.isRemoteAiAgentSupported)
         }
         if (Flags.trustPairing()) {
-            assertTrue(newAssociationInfo.trustTypes!!.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_PROACTIVE_ASSISTANCE, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
+            assertTrue(newAssociationInfo.trustTypes.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_PROACTIVE_ASSISTANCE, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
             assertEquals(actual = newAssociationInfo.obfuscatedId, expected = OBFUSCATED_ID)
         }
     }
