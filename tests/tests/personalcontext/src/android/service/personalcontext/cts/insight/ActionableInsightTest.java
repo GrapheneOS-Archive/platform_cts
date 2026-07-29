@@ -77,7 +77,8 @@ public class ActionableInsightTest {
                                                 new Intent(),
                                                 PendingIntent.FLAG_IMMUTABLE))
                                 .build(),
-                        new InsightDisplayDetails.Builder("test").build());
+                        new InsightDisplayDetails.Builder("test").build(),
+                        /* branding= */ null);
 
         final ActionableInsight outputInsight =
                 ContextInsightTestUtils.assertParcelUnparcel(originalInsight);
