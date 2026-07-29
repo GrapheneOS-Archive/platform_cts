@@ -22,8 +22,6 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import android.cts.statsdatom.lib.AtomTestUtils;
 import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.ReportUtils;
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
@@ -33,7 +31,6 @@ import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.junit4.BaseHostJUnit4Test;
 import com.android.tradefed.util.RunUtil;
-import com.android.window.flags.Flags;
 
 import org.junit.After;
 import org.junit.Assume;
@@ -115,31 +112,7 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
         mSharedApp2.deleteStateFile();
     }
 
-    /**
-     * Verifies that when the 'wait_for_kill_on_package_update' flag is disabled, the app's instance
-     * state is NOT saved during an update.
-     */
     @Test
-    @RequiresFlagsDisabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
-    public void testUpdate_flagDisabled_doesNotStopAppOnPackageUpdate() throws Exception {
-        mApp1.installPackage();
-        launchActivityAndAssertResumed(mApp1.persistableActivity);
-
-        // Activity shouldn't have been stopped before we update
-        mApp1.assertStateFileCreatedOnStop(/* shouldExist= */ false);
-
-        mApp1.installPackage("-r");
-
-        // Assert that the state file does NOT exist after update when flag is disabled.
-        mApp1.assertStateFileCreatedOnStop(/* shouldExist= */ false);
-    }
-
-    /**
-     * Verifies that when the 'wait_for_kill_on_package_update' flag is enabled, the app's instance
-     * state is saved during an update and restored in the new version.
-     */
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
     public void testUpdate_flagEnabled_stopsAppOnPackageUpdate() throws Exception {
         mApp1.installPackage();
         launchActivityAndAssertResumed(mApp1.persistableActivity);
@@ -158,7 +131,6 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
      * its state.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
     public void testUpdate_timeout_updateSuccess() throws Exception {
         mApp1.installPackage();
         launchActivityAndAssertResumed(mApp1.persistableTimeoutActivity);
@@ -185,7 +157,6 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
 
     /** Verifies that a multi-package install stops both apps to save their state. */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
     public void testUpdate_multiplePackages_stopsBothApps() throws Exception {
         // We need to have both apps in foreground for this test
         Assume.assumeTrue(
@@ -216,7 +187,6 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
 
     /** Verifies that when we install multiple packages, we wait in parallel */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
     public void testUpdate_multiplePackages_waitsInParallel() throws Exception {
         // We need to have all apps in foreground for this test
         Assume.assumeTrue(
@@ -261,7 +231,6 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
      * state is saved during an update and restored in the new version.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
     public void testUpdate_flagEnabled_emitsStopAndKillMetric() throws Exception {
         PackageInstallMetrics.setup(getDevice(), mApp1.pkg);
 
@@ -281,25 +250,7 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
         assertThat(report.getUid()).isEqualTo(getAppUid(mApp1.pkg));
     }
 
-    /**
-     * Verifies that when the 'wait_for_kill_on_package_update' flag is enabled, the app's instance
-     * state is saved during an update and restored in the new version.
-     */
-    @Test
-    @RequiresFlagsDisabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
-    public void testUpdate_flagDisabled_doesNotEmitStopAndKillMetric() throws Exception {
-        PackageInstallMetrics.setup(getDevice(), mApp1.pkg);
 
-        mApp1.installPackage();
-
-        PackageInstallMetrics metrics =
-                PackageInstallMetrics.collect(getDevice(), getAppUid(mApp1.pkg));
-        long duration = metrics.getStopAndKillDurationMs();
-
-        assertWithMessage("Emitted STOP_AND_KILL step when flag disabled")
-                .that(duration)
-                .isEqualTo(-1);
-    }
 
     /** Verifies that the app's importance is captured and reported in the installation metrics. */
     @Test
@@ -334,7 +285,6 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
     public void testUpdate_sharedUid_waitsOnlyThreeSeconds() throws Exception {
         mSharedApp1.installPackage();
         mSharedApp2.installPackage();
@@ -358,7 +308,6 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
     public void testUpdate_sharedUid_forceKillsUpdatingPackage() throws Exception {
         mSharedApp1.installPackage();
         mSharedApp2.installPackage();
@@ -386,7 +335,6 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
     public void testUpdate_sharedUid_noSiblingRunning_waitsFullTimeout() throws Exception {
         mSharedApp1.installPackage();
         mSharedApp2.installPackage();
@@ -417,7 +365,6 @@ public class CtsStopAndKillHostTest extends BaseHostJUnit4Test {
      * state is saved during an update and restored in the new version.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_APP_RESTART_AFTER_UPDATE)
     public void testUpdate_activityAlias_stopsAppOnPackageUpdate() throws Exception {
         mApp1.installPackage();
         launchActivityAndAssertResumed(mApp1.aliasActivity);
