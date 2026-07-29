@@ -87,6 +87,16 @@ public class EventCapturingMotionEventListener
                 expected.add(MotionEvent.actionToString(e));
             }
             ev = mEvents.poll(WAIT_TIME_SECONDS, SECONDS);
+            if (ev != null
+                    && ev.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT
+                    && !expected.isEmpty()
+                    && !expected.get(0)
+                            .equals(MotionEvent.actionToString(MotionEvent.ACTION_HOVER_EXIT))) {
+                // If there's a hovering virtual mouse in the test environment (e.g. Cuttlefish),
+                // the Android framework synthesizes an ACTION_HOVER_EXIT before the touch.
+                // Ignore it to avoid test flakiness.
+                ev = mEvents.poll(WAIT_TIME_SECONDS, SECONDS);
+            }
             assertWithMessage(
                             "Expected "
                                     + expected
