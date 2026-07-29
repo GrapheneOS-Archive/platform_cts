@@ -17,15 +17,18 @@
 package android.app.cts
 
 import android.Manifest
+import android.app.AppInteractionDeniedException
 import android.app.AppInteractionException
 import android.app.AppInteractionManager
 import android.app.AppInteractionManager.ACCESS_FLAG_MASK_ALL
 import android.app.AppInteractionManager.ACCESS_FLAG_MASK_USER
 import android.app.AppInteractionManager.ACCESS_FLAG_PREGRANTED
+import android.app.AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE
 import android.app.AppInteractionManager.ACCESS_FLAG_USER_GRANTED
 import android.app.AppInteractionSession
 import android.app.OnAppInteractionAccessChangedListener
 import android.content.Context
+import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.OutcomeReceiver
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
@@ -363,21 +366,86 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
-    fun createSession_inCurrentUser_success() = doBlocking {
+    fun createSession_userAlreadyGranted_success() = doBlocking {
+        setAppInteractionFlags(ACCESS_FLAG_USER_GRANTED, context.packageName, TARGET_PKG_NAME)
+        try {
+            val params =
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback(Runnable::run, {})
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
+                    .build()
+
+            val result = appInteractionManager.createSession(params)
+
+            assertThat(result.isSuccess).isTrue()
+            val session = result.getOrNull()
+            assertThat(session).isNotNull()
+            checkNotNull(session).close()
+        } finally {
+            setAppInteractionFlags(0, context.packageName, TARGET_PKG_NAME)
+        }
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @Test
+    @IncludeRunOnPrimaryUser
+    @IncludeRunOnSecondaryUser
+    fun createSession_unrequestable_failWithAutoDenied() = doBlocking {
+        setAppInteractionFlags(ACCESS_FLAG_UNREQUESTABLE, context.packageName, TARGET_PKG_NAME)
+        try {
+            val params =
+                AppInteractionSession.CreateParams.Builder()
+                    .setOnStartIntentSenderCallback(Runnable::run, {})
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
+                    .build()
+
+            val result = appInteractionManager.createSession(params)
+
+            assertThat(result.isSuccess).isFalse()
+            val error = result.exceptionOrNull()
+            assertThat(error).isNotNull()
+            assertThat(error!!).isInstanceOf(AppInteractionDeniedException::class.java)
+            assertThat((error as AppInteractionDeniedException).reason)
+                .isEqualTo(AppInteractionDeniedException.REASON_AUTO_DENIED)
+        } finally {
+            setAppInteractionFlags(0, context.packageName, TARGET_PKG_NAME)
+        }
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
+    @Test
+    @IncludeRunOnPrimaryUser
+    @IncludeRunOnSecondaryUser
+    fun createSession_requiresUserConsent_receiveIntentSender() {
+        setAppInteractionFlags(0, context.packageName, TARGET_PKG_NAME)
+        val latch = CountDownLatch(1)
+        var receivedIntentSender: IntentSender? = null
         val params =
             AppInteractionSession.CreateParams.Builder()
-                .setOnStartIntentSenderCallback(Runnable::run, {})
-                .setTargetPackages(listOf(context.packageName))
-                .build()
+                .setOnStartIntentSenderCallback(
+                    Runnable::run,
+                    { intentSender ->
+                        latch.countDown()
+                        receivedIntentSender = intentSender
+                    },
+                )
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
+                    .build()
 
-        val result = appInteractionManager.createSession(params)
+        appInteractionManager.createSession(
+            params,
+            Runnable::run,
+            object : OutcomeReceiver<AppInteractionSession, AppInteractionException> {
+                override fun onResult(result: AppInteractionSession) {}
+                override fun onError(e: AppInteractionException) {}
+            },
+        )
 
-        assertThat(result.isSuccess).isTrue()
-        val session = result.getOrNull()
-        assertThat(session).isNotNull()
-        checkNotNull(session).close()
+        assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+        assertThat(receivedIntentSender).isNotNull()
     }
 
     @Test
