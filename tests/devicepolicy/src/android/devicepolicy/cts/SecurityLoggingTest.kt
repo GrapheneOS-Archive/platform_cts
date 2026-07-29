@@ -19,6 +19,7 @@ import android.app.admin.DevicePolicyManager
 import android.app.admin.SecurityLog
 import android.app.admin.SecurityLog.SecurityEvent
 import android.os.SystemClock
+import android.os.UserHandle
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -252,6 +253,71 @@ class SecurityLoggingTest {
             assertThrows(ClassCastException::class.java) {
                 log.getData(String::class.java)
             }
+        } finally {
+            dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), false)
+        }
+    }
+
+    @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
+    @Postsubmit(reason = "new test")
+    @ApiTest(
+        apis = [
+            "android.app.admin.DevicePolicyManager#reportUserLoginAttempt",
+            "android.app.admin.DevicePolicyManager#retrieveSecurityLogs"
+        ]
+    )
+    @RequireFlagsEnabled(
+        android.app.admin.flags.Flags.FLAG_USER_LOGIN_ATTEMPT_SECURITY_LOGGING_ENABLED
+    )
+    @EnsureHasPermission(CommonPermissions.BIND_DEVICE_ADMIN)
+    fun reportUserLoginAttempt_logsSecurityEvents() {
+        ensureNoAdditionalFullUsers()
+
+        val dpc = deviceState.dpc()
+        val userId = TestApis.users().instrumented().id()
+
+        try {
+            dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), true)
+
+            localDpm.reportUserLoginAttempt(
+                userId,
+                DevicePolicyManager.LOGIN_ATTEMPT_STATUS_SUCCESS
+            )
+            localDpm.reportUserLoginAttempt(
+                userId,
+                DevicePolicyManager.LOGIN_ATTEMPT_STATUS_FAILED
+            )
+
+            TestApis.devicePolicy().forceSecurityLogs()
+            assertThat(dpc.events().securityLogsAvailable()).eventOccurred()
+
+            val logs = dpc.devicePolicyManager().retrieveSecurityLogs(dpc.componentName())
+            assertThat(logs).isNotNull()
+
+            val loginEvents = logs.stream()
+                .filter { e -> e.tag == SecurityLog.TAG_USER_LOGIN_ATTEMPT }
+                .toList()
+            assertThat(loginEvents.size).isEqualTo(2)
+
+            for (event in loginEvents) {
+                assertThat(event.data).isInstanceOf(Array::class.java)
+                val dataArray = event.data as Array<*>
+                assertThat(dataArray.size).isEqualTo(2)
+                assertThat(dataArray[0]).isInstanceOf(UserHandle::class.java)
+                assertThat(dataArray[1]).isInstanceOf(java.lang.Integer::class.java)
+            }
+
+            val firstEventData = loginEvents[0].data as Array<*>
+            assertThat(firstEventData[0]).isEqualTo(UserHandle.of(userId))
+            assertThat(
+                firstEventData[1]
+            ).isEqualTo(DevicePolicyManager.LOGIN_ATTEMPT_STATUS_SUCCESS)
+
+            val secondEventData = loginEvents[1].data as Array<*>
+            assertThat(secondEventData[0]).isEqualTo(UserHandle.of(userId))
+            assertThat(
+                secondEventData[1]
+            ).isEqualTo(DevicePolicyManager.LOGIN_ATTEMPT_STATUS_FAILED)
         } finally {
             dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), false)
         }
