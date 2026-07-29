@@ -614,6 +614,7 @@ object Components : ComponentsProvider() {
     object PresentationActivity {
         const val KEY_DISPLAY_ID = "display_id"
         const val HIDE_PRESENTATION = "hide_presentation"
+        const val SHOW_PRESENTATION = "show_presentation"
     }
 
     object LaunchingActivity {

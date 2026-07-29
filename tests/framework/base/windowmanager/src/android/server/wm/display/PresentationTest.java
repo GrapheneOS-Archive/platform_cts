@@ -18,25 +18,38 @@ package android.server.wm.display;
 
 import static android.app.WindowConfiguration.WINDOWING_MODE_UNDEFINED;
 import static android.server.wm.WindowManagerState.STATE_STOPPED;
+import static android.server.wm.second.Components.SECOND_ACTIVITY;
+import static android.server.wm.second.Components.SECOND_TRANSLUCENT_FLOATING_ACTIVITY;
 import static android.view.Display.DEFAULT_DISPLAY;
+import static android.view.Display.INVALID_DISPLAY;
 import static android.view.WindowManager.LayoutParams.TYPE_PRIVATE_PRESENTATION;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.app.ActivityOptions;
+import android.app.Presentation;
 import android.content.Intent;
 import android.content.res.Resources;
+import android.graphics.Color;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.platform.test.annotations.AsbSecurityTest;
 import android.platform.test.annotations.Presubmit;
 import android.server.wm.MultiDisplayTestBase;
 import android.server.wm.WindowManagerState;
 import android.server.wm.app.Components;
+import android.util.Log;
 import android.view.Display;
+import android.view.Gravity;
+import android.widget.TextView;
 
 import com.android.compatibility.common.util.ApiTest;
 
@@ -44,6 +57,8 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Build/Install/Run:
@@ -55,7 +70,7 @@ import java.util.List;
  */
 @Presubmit
 public class PresentationTest extends MultiDisplayTestBase {
-
+    private static final String TAG = "PresentationTest";
 
     private VirtualDisplaySession mVirtualDisplaySession;
 
@@ -199,6 +214,99 @@ public class PresentationTest extends MultiDisplayTestBase {
         waitAndAssertPesentationOnDisplayAndMatchesDisplayMetrics(privatePresentationDisplay.mId);
     }
 
+    @ApiTest(apis = {"android.app.Presentation#show"})
+    @AsbSecurityTest(cveBugId = 527038421)
+    @Test
+    public void testPresentationDisallowedWithoutGlobalFocus_noActivity() throws Exception {
+        final WindowManagerState.DisplayContent presentationDisplayContent =
+                createPresentationDisplayForActivity();
+        final Display presentationDisplay =
+                mContext.getSystemService(DisplayManager.class)
+                        .getDisplay(presentationDisplayContent.mId);
+        assertNotNull(presentationDisplay);
+
+        final Handler handler = new Handler(Looper.getMainLooper());
+        final CountDownLatch latch = new CountDownLatch(1);
+
+        final boolean[] success = new boolean[1];
+        handler.post(
+                () -> {
+                    final TextView view = new TextView(mContext);
+                    view.setText("I'm a presentation");
+                    view.setGravity(Gravity.CENTER);
+                    view.setBackgroundColor(Color.RED);
+                    final Presentation presentation =
+                            new Presentation(mContext, presentationDisplay);
+                    presentation.setContentView(view);
+                    presentation.setTitle(mContext.getPackageName());
+                    try {
+                        presentation.show();
+                        success[0] = true;
+                    } catch (Exception e) {
+                        Log.i(TAG, "Got the exception.", e);
+                        success[0] = false;
+                    } finally {
+                        latch.countDown();
+                    }
+                });
+        assertTrue(latch.await(5, TimeUnit.SECONDS));
+
+        assertFalse(
+                "The test doesn't have any activity, but the presentation is shown.", success[0]);
+    }
+
+    @ApiTest(apis = {"android.app.Presentation#show"})
+    @AsbSecurityTest(cveBugId = 527038421)
+    @Test
+    public void testPresentationDisallowedWithoutGlobalFocus_unfocusedActivity() throws Exception {
+        final WindowManagerState.DisplayContent displayForActivity = createDisplayForActivity();
+        final WindowManagerState.DisplayContent presentationDisplay = createPresentationDisplay();
+
+        launchPresentationActivity(displayForActivity.mId, INVALID_DISPLAY);
+
+        launchActivityOnDisplay(SECOND_ACTIVITY, WINDOWING_MODE_UNDEFINED, DEFAULT_DISPLAY);
+
+        mWmState.assertVisibility(Components.PRESENTATION_ACTIVITY, true);
+        mWmState.assertFocusedActivity("Second activity must be focused", SECOND_ACTIVITY);
+
+        Intent showIntent = new Intent(Components.PresentationActivity.SHOW_PRESENTATION);
+        showIntent.setPackage(Components.PRESENTATION_ACTIVITY.getPackageName());
+        showIntent.putExtra(
+                Components.PresentationActivity.KEY_DISPLAY_ID, presentationDisplay.mId);
+        mContext.sendBroadcast(showIntent);
+
+        waitAndAssertNoPresentationDisplayed();
+    }
+
+    @ApiTest(apis = {"android.app.Presentation#show"})
+    @AsbSecurityTest(cveBugId = 527038421)
+    @Test
+    public void testPresentationDisallowedWithoutGlobalFocus_unfocusedActivityOnSameDisplay()
+            throws Exception {
+        final WindowManagerState.DisplayContent displayForActivity = createDisplayForActivity();
+        final WindowManagerState.DisplayContent presentationDisplay = createPresentationDisplay();
+
+        launchPresentationActivity(displayForActivity.mId, INVALID_DISPLAY);
+
+        launchActivityOnDisplay(
+                SECOND_TRANSLUCENT_FLOATING_ACTIVITY,
+                WINDOWING_MODE_UNDEFINED,
+                displayForActivity.mId);
+
+        mWmState.assertVisibility(Components.PRESENTATION_ACTIVITY, true);
+        mWmState.assertFocusedActivity(
+                "Second translucent activity must be focused",
+                SECOND_TRANSLUCENT_FLOATING_ACTIVITY);
+
+        Intent showIntent = new Intent(Components.PresentationActivity.SHOW_PRESENTATION);
+        showIntent.setPackage(Components.PRESENTATION_ACTIVITY.getPackageName());
+        showIntent.putExtra(
+                Components.PresentationActivity.KEY_DISPLAY_ID, presentationDisplay.mId);
+        mContext.sendBroadcast(showIntent);
+
+        waitAndAssertNoPresentationDisplayed();
+    }
+
     private boolean isPresentationOnDisplay(WindowManagerState windowManagerState, int displayId) {
         final List<WindowManagerState.WindowState> states =
                 windowManagerState.getMatchingWindowType(TYPE_PRESENTATION);
@@ -209,16 +317,16 @@ public class PresentationTest extends MultiDisplayTestBase {
     }
 
     private void waitAndAssertNoPresentationDisplayed() {
-        waitForOrFail(
-                "Presentation window exists",
-                () -> {
-                    mWmState.computeState();
-                    final List<WindowManagerState.WindowState> presentationWindows =
-                            mWmState.getWindowsByPackageName(
-                                    Components.PRESENTATION_ACTIVITY.getPackageName(),
-                                    PRESENTATION_WINDOW_TYPES);
-                    return presentationWindows.isEmpty();
-                });
+        mWmState.computeState();
+        assertFalse(
+                "Presentation window must not be displayed",
+                mWmState.waitForWithAmState(
+                        state ->
+                                !mWmState.getWindowsByPackageName(
+                                                Components.PRESENTATION_ACTIVITY.getPackageName(),
+                                                PRESENTATION_WINDOW_TYPES)
+                                        .isEmpty(),
+                        "Presentation window displayed"));
     }
 
     private void waitAndAssertPesentationOnDisplayAndMatchesDisplayMetrics(int displayId) {
