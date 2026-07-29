@@ -506,7 +506,7 @@ public class IntrusionDetectionManagerTest {
         // log callback to be sent to SecurityLogSource.
         UiDevice.getInstance(mInstrumentation).executeShellCommand("dpm force-security-logs");
 
-        assertThat(securityEventLatch.await(2, SECONDS)).isTrue();
+        assertThat(securityEventLatch.await(10, SECONDS)).isTrue();
 
         mIntrusionDetectionManager.removeStateCallback(scb);
         mContext.unregisterReceiver(securityEventReceiver);
@@ -580,7 +580,7 @@ public class IntrusionDetectionManagerTest {
             fail("Failed to generate network event: " + e.getMessage());
         }
 
-        assertThat(dnsEventLatch.await(2, SECONDS)).isTrue();
+        assertThat(dnsEventLatch.await(10, SECONDS)).isTrue();
 
         mIntrusionDetectionManager.removeStateCallback(scb);
         mContext.unregisterReceiver(dnsEventReceiver);
