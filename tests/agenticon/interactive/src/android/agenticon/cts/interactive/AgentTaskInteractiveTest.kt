@@ -53,6 +53,7 @@ import com.android.interactive.steps.agenticon.GetCanSetTaskAgentStep
 import com.android.interactive.steps.agenticon.GetSettingValueStep
 import com.android.interactive.steps.agenticon.GoToSettingsAndToggleOffStep
 import com.android.interactive.steps.agenticon.GoToSettingsAndToggleOnStep
+import com.android.interactive.steps.agenticon.VerifyAnimatedIconLoopsStep
 import com.android.interactive.steps.agenticon.VerifyAnimatedIconStep
 import com.android.interactive.steps.agenticon.VerifyBoxSurroundsIconStep
 import com.android.interactive.steps.agenticon.VerifyIconAndTextVisibleStep
@@ -68,6 +69,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.ClassRule
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -212,6 +214,39 @@ class AgentTaskInteractiveTest {
 
         val passed = Step.execute(VerifyAnimatedIconStep::class.java)
         assertTrue("Tester verified that the animated icon is spinning", passed)
+
+        latch.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+        assertThat(receiver.result!!.isStateChanged).isTrue()
+        assertThat(receiver.result!!.isEventShown).isFalse()
+        assertThat(receiver.error).isNull()
+    }
+
+    @Test
+    @Ignore("b/535146596")
+    @Interactive
+    @ApiTest(
+        apis = [
+            "android.agenticon.AgentTaskState#shouldLoopAnimation",
+            "android.app.StatusBarManager#setAgentTask"
+        ]
+    )
+    fun testSetAgentTaskState_displaysLoopingAnimatedIcon() {
+        Step.execute(EnableSettingStep::class.java)
+        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
+
+        val icon = Icon.createWithResource(context, R.drawable.ic_test_spinning_fast)
+        val state = AgentTaskState.Builder(icon, "Looping Animated Icon State")
+            .setShouldLoopAnimation(true)
+            .build()
+        assertThat(state.shouldLoopAnimation()).isTrue()
+        val update = AgentTaskUpdate.Builder().setAgentTaskState(state).build()
+
+        val (latch, receiver) = createLatchAndReceiver()
+
+        statusBarManager.setAgentTask(update, executor, receiver)
+
+        val passed = Step.execute(VerifyAnimatedIconLoopsStep::class.java)
+        assertTrue("Tester verified that the animated icon is continuously looping", passed)
 
         latch.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
         assertThat(receiver.result!!.isStateChanged).isTrue()
