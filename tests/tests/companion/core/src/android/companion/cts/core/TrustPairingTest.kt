@@ -243,6 +243,63 @@ class TrustPairingTest : CoreTestBase() {
         assertNotNull(oobReqMessage)
         assertEquals(0x04.toByte(), oobReqMessage!!.payload[0])
     }
+
+    @Test
+    fun test_requestDeviceTrustPairing_remoteCancel_triggersOnTrustPairingCanceledFromRemote() {
+        targetApp.associate(MAC_ADDRESS_A)
+        val associationId = cdm.myAssociations[0].id
+        val input = MessageFeeder()
+        val output = MessageDemuxer {}
+        cdm.attachSystemDataTransport(associationId, input, output)
+
+        val callback = RecordingTrustPairingCallback()
+
+        withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
+            cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION), context.mainExecutor, callback)
+        }
+
+        // 1. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
+        val initMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
+        assertNotNull(initMessage)
+        assertEquals(0x01.toByte(), initMessage!!.payload[0])
+
+        // Simulate remote device replying with MESSAGE_RESPONSE_SUCCESS for INIT
+        input.feedMessage(initMessage!!.success())
+
+        // 2. Verify callback.onTrustPairingPending was invoked
+        assertTrue(waitFor { callback.pendingIntentSender != null })
+
+        // 3. Simulate remote device sending TRUST_PAIRING_MSG_CANCEL (0x03)
+        val remoteCancel = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x03))
+        input.feedMessage(remoteCancel)
+
+        // 4. Verify callback.onTrustPairingCanceledFromRemote was invoked with cancelIntentSender
+        assertTrue(waitFor { callback.cancelIntentSender != null })
+        assertNotNull(callback.cancelIntentSender)
+    }
+
+    @Test
+    fun test_requestDeviceTrustPairing_responderFlow_remoteCancel_triggersCompanionServiceOnTrustPairingCanceledFromRemote() {
+        targetApp.associate(MAC_ADDRESS_A)
+        val associationId = cdm.myAssociations[0].id
+        val input = MessageFeeder()
+        val output = MessageDemuxer {}
+        cdm.attachSystemDataTransport(associationId, input, output)
+
+        // 1. Simulate remote initiator sending MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
+        val remoteInit = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2))
+        input.feedMessage(remoteInit)
+
+        // 2. Verify responder companion app service receives onTrustPairingResponsePending
+        PrimaryCompanionService.waitToTrustPairingResponsePending(expectedAssociationId = associationId)
+
+        // 3. Simulate remote initiator sending TRUST_PAIRING_MSG_CANCEL (0x03)
+        val remoteCancel = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 2, byteArrayOf(0x03))
+        input.feedMessage(remoteCancel)
+
+        // 4. Verify responder companion app service receives CompanionDeviceService.onTrustPairingCanceledFromRemote
+        PrimaryCompanionService.waitToTrustPairingCanceledFromRemote(expectedAssociationId = associationId)
+    }
 }
 
 class RecordingTrustPairingCallback : CompanionDeviceManager.TrustPairingCallback() {
