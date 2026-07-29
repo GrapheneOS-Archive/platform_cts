@@ -24,11 +24,12 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
-import androidx.test.filters.SdkSuppress;
 import androidx.test.filters.SmallTest;
 
 import com.android.compatibility.common.util.CddTest;
 
+import org.junit.Assume;
+import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -48,8 +49,6 @@ import java.util.Map;
  * in the output format. It does not exist in the video bitstream.
  */
 @RunWith(Parameterized.class)
-// ST2094-50 support is targeted for Android 16 (Baklava) and above
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
 @RequiresFlagsEnabled(Flags.FLAG_AGTM_METADATA)
 public class DecoderSmpte209450Test extends HDRDecoderTestBase {
     private static final String LOG_TAG = DecoderSmpte209450Test.class.getSimpleName();
@@ -87,6 +86,13 @@ public class DecoderSmpte209450Test extends HDRDecoderTestBase {
         super(codecName, mediaType, MEDIA_DIR + testFile, allTestParams);
         mHDRDynamicInfoContainer = hdrDynamicInfoContainer;
         mHDRDynamicInfoKey = hdrDynamicInfoKey;
+    }
+
+    @Before
+    public void setUp() {
+        Assume.assumeTrue(
+                "Test requires release after 26Q3.", // ag/40467612 released in 26Q4
+                Build.VERSION.SDK_INT_FULL > Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
     }
 
     @Parameterized.Parameters(name = "{index}_{0}_{1}_{4}")
