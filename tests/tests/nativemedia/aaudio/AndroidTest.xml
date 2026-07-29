@@ -28,7 +28,5 @@
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="android.nativemedia.aaudio" />
         <option name="runtime-hint" value="2m0s" />
-        <!-- Ensure native coverage info is dumped at end of the test -->
-        <option name="device-listeners" value="com.android.modules.utils.testing.NativeCoverageHackInstrumentationListener" />
     </test>
 </configuration>
