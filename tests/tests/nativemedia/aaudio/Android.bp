@@ -32,6 +32,7 @@ android_test {
         "com.android.media.audioserver-aconfig-java",
         "compatibility-device-util-axt",
         "ctstestrunner-axt",
+        "modules-utils-native-coverage-listener",
         "nativetesthelper",
         "MediaPerformanceClassCommon",
         "mediapc-requirements",
