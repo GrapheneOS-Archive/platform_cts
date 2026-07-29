@@ -26,7 +26,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * dalvik.vm.*, media.* and pm.dexopt.* system property collector.
+ * dalvik.vm.*, media.*, pm.dexopt.*, setupwizard.feature.* and setupwizard.theme system property collector.
  */
 public class RuntimeDeviceInfo extends DeviceInfo {
 
@@ -56,7 +56,8 @@ public class RuntimeDeviceInfo extends DeviceInfo {
     }
 
     private void parseProps(String stdout, HostInfoStore store) throws Exception {
-        Pattern pattern = Pattern.compile("\\[((?:dalvik.vm|media|pm.dexopt)\\..+)\\]: \\[(.+)\\]");
+        Pattern pattern =
+                Pattern.compile("\\[((?:dalvik\\.vm|media|pm\\.dexopt|setupwizard\\.feature)\\..+|setupwizard\\.theme)\\]: \\[(.+)\\]");
         if (stdout == null) stdout = "";
         boolean hasMatched = false;
         try (Scanner scanner = new Scanner(stdout)) {
@@ -64,7 +65,9 @@ public class RuntimeDeviceInfo extends DeviceInfo {
                 String line = scanner.nextLine();
                 if (!line.startsWith("[dalvik.vm.")
                         && !line.startsWith("[media.")
-                        && !line.startsWith("[pm.dexopt.")) {
+                        && !line.startsWith("[pm.dexopt.")
+                        && !line.startsWith("[setupwizard.feature.")
+                        && !line.startsWith("[setupwizard.theme]")) {
                     continue;
                 }
                 Matcher matcher = pattern.matcher(line);

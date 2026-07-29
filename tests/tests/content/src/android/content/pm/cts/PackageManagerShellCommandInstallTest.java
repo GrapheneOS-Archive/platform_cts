@@ -16,11 +16,9 @@
 
 package android.content.pm.cts;
 
-import static android.app.role.RoleManager.ROLE_SYSTEM_DEPENDENCY_INSTALLER;
 import static android.content.Context.RECEIVER_EXPORTED;
 import static android.content.pm.Checksum.TYPE_PARTIAL_MERKLE_ROOT_1M_SHA256;
 import static android.content.pm.Checksum.TYPE_WHOLE_MERKLE_ROOT_4K_SHA256;
-import static android.content.pm.Flags.FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION;
 import static android.content.pm.Flags.FLAG_SDK_LIB_INDEPENDENCE;
 import static android.content.pm.PackageInstaller.DATA_LOADER_TYPE_INCREMENTAL;
 import static android.content.pm.PackageInstaller.DATA_LOADER_TYPE_NONE;
@@ -246,9 +244,7 @@ public class PackageManagerShellCommandInstallTest {
     private boolean mIncremental = false;
     private boolean mVerifierTimeoutTest = false;
     private String mInstall = "";
-    private String mDisableDependencyInstall = "";
     private RoleManager mRoleManager;
-    private String mPreviousDependencyInstallerRoleHolder;
     private UserHelper mUserHelper;
     private UserManager mUserManager;
 
@@ -353,10 +349,6 @@ public class PackageManagerShellCommandInstallTest {
         mInstall = mDataLoaderType == DATA_LOADER_TYPE_NONE ? " install " :
                 mDataLoaderType == DATA_LOADER_TYPE_STREAMING ? " install-streaming " :
                         " install-incremental ";
-
-        if (!Flags.sdkDependencyInstallerDeprecation()) {
-            mDisableDependencyInstall += "--disable-auto-install-dependencies ";
-        }
 
         mUserHelper = new UserHelper(getContext());
 
@@ -1426,7 +1418,7 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsEnabled({FLAG_SDK_LIB_INDEPENDENCE, FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION})
+    @RequiresFlagsEnabled({FLAG_SDK_LIB_INDEPENDENCE})
     public void testAppUsingSdkOptionalInstallInstall_allowAppInstallWithoutSDK() throws Exception {
         onBeforeSdkTests();
 
@@ -1442,7 +1434,7 @@ public class PackageManagerShellCommandInstallTest {
 
         // Try to install without required SDK1.
         installPackage(
-                TEST_USING_SDK1_OPTIONAL, /*disableAutoInstallDependencies=*/true,
+                TEST_USING_SDK1_OPTIONAL,
                 "Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
         assertFalse(isAppInstalled(TEST_SDK_USER_PACKAGE));
     }
@@ -1452,379 +1444,12 @@ public class PackageManagerShellCommandInstallTest {
         return PreferenceManager.getDefaultSharedPreferences(appContext);
     }
 
-    private void setDependencyInstallerRunMethod(String methodName) {
-        getDefaultSharedPreferences().edit().putString(
-                TestDependencyInstallerService.METHOD_NAME, methodName).commit();
-    }
-
-    private void assertNoErrorInDependencyInstallerService() throws Exception {
-        String msg = getDefaultSharedPreferences().getString(
-                TestDependencyInstallerService.ERROR_MESSAGE, "");
-
-        assertWithMessage("Expected no error in DependencyInstallerService").that(msg).isEmpty();
-    }
-
-    private void assertErrorInDependencyInstallerService(String expected) throws Exception {
-        String msg = getDefaultSharedPreferences().getString(
-                TestDependencyInstallerService.ERROR_MESSAGE, "");
-
-        assertWithMessage("Expected error in DependencyInstallerService")
-                .that(msg).contains(expected);
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testAppWithMissingDependency_dependencyInstallerDisabledShellCommand()
-            throws Exception {
-        onBeforeSdkTests();
-
-        String errorMsg = installPackage(TEST_USING_SDK1, /*disableAutoInstallDependencies*/true);
-        assertThat(errorMsg).contains("Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
-        assertThat(errorMsg).contains("Reconcile failed");
-        assertNoErrorInDependencyInstallerService();
-    }
-
-    @Test
-    @EnsureCanAddSecondaryUser
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testAppWithMissingDependency_dependencyInstallerRoleHolderMissing()
-            throws Exception {
-        onBeforeSdkTests();
-
-        // The system might have bound to the Dependency Installer Service (DIS) previously for the
-        // existing user from a previous test. Create a new user to ensure that no DIS is bound.
-        try (UserReference secondaryUser = TestApis.users().createUser().createAndStart()) {
-            TestApis.packages().instrumented().installExisting(secondaryUser);
-            try {
-                clearCurrentDependencyInstallerRoleHolder(secondaryUser.userHandle());
-                String errorMsg =
-                        installPackageAsUser(
-                                TEST_USING_SDK1,
-                                secondaryUser.id(), /*disableAutoInstallDependencies*/
-                                false);
-                assertThat(errorMsg).contains("Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
-                assertThat(errorMsg).contains("Dependency Installer Service not found");
-            } finally {
-                resetDependencyInstallerRoleHolder(secondaryUser.userHandle());
-            }
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testAppWithMissingDependency_failDependencyResolution() throws Exception {
-        onBeforeSdkTests();
-
-        setDependencyInstallerRoleHolder();
-        try {
-            // Dependency Installer Service cannot resolve SDK3
-            setDependencyInstallerRunMethod(TestDependencyInstallerService.METHOD_INSTALL_SYNC);
-            String errorMsg = installPackageAsUser(TEST_USING_SDK3, mUserHelper.getUserId());
-            assertThat(errorMsg).contains("Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
-            assertThat(errorMsg).contains("Failed to resolve all dependencies automatically");
-            assertErrorInDependencyInstallerService("Unsupported SDK found: " + TEST_SDK3_NAME);
-        } finally {
-            resetDependencyInstallerRoleHolder();
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testAppWithMissingDependency_resolveSdk1_sync() throws Exception {
-        onBeforeSdkTests();
-
-        installPackage(TEST_SDK1);
-        overrideUsesSdkLibraryCertificateDigest(getPackageCertDigest(TEST_SDK1_PACKAGE));
-        uninstallPackageSilently(TEST_SDK1_PACKAGE);
-
-        setDependencyInstallerRoleHolder();
-        try {
-            // Dependency Installer Service should resolve missing SDK1
-            setDependencyInstallerRunMethod(TestDependencyInstallerService.METHOD_INSTALL_SYNC);
-            installPackageAsUser(TEST_USING_SDK1, mUserHelper.getUserId());
-            assertNoErrorInDependencyInstallerService();
-        } finally {
-            resetDependencyInstallerRoleHolder();
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testAppWithMissingDependency_resolveSdk1_wrongCertDigest() throws Exception {
-        onBeforeSdkTests();
-
-        overrideUsesSdkLibraryCertificateDigest("RANDOMCERT");
-
-        setDependencyInstallerRoleHolder();
-        try {
-            // Dependency Installer Service should try to resolve dependency but fail
-            setDependencyInstallerRunMethod(TestDependencyInstallerService.METHOD_INSTALL_SYNC);
-            String errorMsg = installPackageAsUser(TEST_USING_SDK1, mUserHelper.getUserId());
-            assertThat(errorMsg).contains("Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
-            assertThat(errorMsg).contains("Failed to resolve all dependencies automatically");
-            assertErrorInDependencyInstallerService("Unsupported SDK found: " + TEST_SDK1_NAME);
-        } finally {
-            resetDependencyInstallerRoleHolder();
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testAppWithMissingDependency_resolveSdk2_async() throws Exception {
-        onBeforeSdkTests();
-
-        installPackage(TEST_SDK2);
-        overrideUsesSdkLibraryCertificateDigest(getPackageCertDigest(TEST_SDK2_PACKAGE));
-        uninstallPackageSilently(TEST_SDK2_PACKAGE);
-
-        setDependencyInstallerRoleHolder();
-        try {
-            setDependencyInstallerRunMethod(TestDependencyInstallerService.METHOD_INSTALL_ASYNC);
-            installPackageAsUser(TEST_USING_SDK1_AND_SDK2, mUserHelper.getUserId(), "Success");
-            assertNoErrorInDependencyInstallerService();
-        } finally {
-            resetDependencyInstallerRoleHolder();
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testDependencyInstallerService_sendsInvalidSessionId() throws Exception {
-        onBeforeSdkTests();
-
-        installPackage(TEST_SDK1);
-        overrideUsesSdkLibraryCertificateDigest(getPackageCertDigest(TEST_SDK1_PACKAGE));
-        uninstallPackageSilently(TEST_SDK1_PACKAGE);
-
-        setDependencyInstallerRoleHolder();
-        try {
-            setDependencyInstallerRunMethod(
-                    TestDependencyInstallerService.METHOD_INVALID_SESSION_ID);
-            String msg = installPackageAsUser(TEST_USING_SDK1, mUserHelper.getUserId());
-            assertThat(msg).contains("Failed to resolve all dependencies automatically");
-            assertNoErrorInDependencyInstallerService();
-        } finally {
-            resetDependencyInstallerRoleHolder();
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testDependencyInstallerService_sendsAbandonedSessionId() throws Exception {
-        onBeforeSdkTests();
-
-        installPackage(TEST_SDK1);
-        overrideUsesSdkLibraryCertificateDigest(getPackageCertDigest(TEST_SDK1_PACKAGE));
-        uninstallPackageSilently(TEST_SDK1_PACKAGE);
-
-        setDependencyInstallerRoleHolder();
-        try {
-            setDependencyInstallerRunMethod(
-                    TestDependencyInstallerService.METHOD_ABANDONED_SESSION_ID);
-            String msg = installPackageAsUser(TEST_USING_SDK1, mUserHelper.getUserId());
-            assertThat(msg).contains("Failed to resolve all dependencies automatically");
-            assertNoErrorInDependencyInstallerService();
-        } finally {
-            resetDependencyInstallerRoleHolder();
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testDependencyInstallerService_abandonSession_resumeOnFailure() throws Exception {
-        onBeforeSdkTests();
-
-        installPackage(TEST_SDK1);
-        overrideUsesSdkLibraryCertificateDigest(getPackageCertDigest(TEST_SDK1_PACKAGE));
-        uninstallPackageSilently(TEST_SDK1_PACKAGE);
-
-        setDependencyInstallerRoleHolder();
-        try {
-            setDependencyInstallerRunMethod(
-                    TestDependencyInstallerService.METHOD_ABANDON_SESSION_DURING_INSTALL);
-            installPackageAsUser(TEST_USING_SDK1, mUserHelper.getUserId(), "Success");
-            assertNoErrorInDependencyInstallerService();
-        } finally {
-            resetDependencyInstallerRoleHolder();
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testDependencyInstallerService_resumeOnFailure_failsInstall() throws Exception {
-        onBeforeSdkTests();
-
-        installPackage(TEST_SDK1);
-        overrideUsesSdkLibraryCertificateDigest(getPackageCertDigest(TEST_SDK1_PACKAGE));
-        uninstallPackageSilently(TEST_SDK1_PACKAGE);
-
-        setDependencyInstallerRoleHolder();
-        try {
-            setDependencyInstallerRunMethod(
-                    TestDependencyInstallerService.METHOD_RESUME_ON_FAILURE_FAIL_INSTALL);
-            String errorMsg = installPackageAsUser(TEST_USING_SDK1, mUserHelper.getUserId());
-            assertThat(errorMsg).contains("Reconcile failed");
-            assertNoErrorInDependencyInstallerService();
-        } finally {
-            resetDependencyInstallerRoleHolder();
-        }
-    }
-
-    @Test
-    @EnsureCanAddSecondaryUser
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testDependencyInstallerService_multiUser() throws Exception {
-        onBeforeSdkTests();
-
-        installPackage(TEST_SDK1);
-        overrideUsesSdkLibraryCertificateDigest(getPackageCertDigest(TEST_SDK1_PACKAGE));
-        uninstallPackageSilently(TEST_SDK1_PACKAGE);
-
-        // Verify we bind to current user's DIS and packages get installed on current user.
-        try {
-            setDependencyInstallerRoleHolder();
-            setDependencyInstallerRunMethod(
-                    TestDependencyInstallerService.METHOD_VERIFY_USER_ID);
-            installPackageAsUser(TEST_USING_SDK1, mUserHelper.getUserId(), "Success");
-            assertThat(isPackageInstalledForUser(
-                        TEST_SDK_USER_PACKAGE, mUserHelper.getUserId())).isTrue();
-            assertThat(isPackageInstalledForUser(
-                        TEST_SDK1_PACKAGE, mUserHelper.getUserId())).isTrue();
-        } finally {
-            resetDependencyInstallerRoleHolder();
-        }
-
-        // Uninstall package for current user
-        uninstallPackageSilently(TEST_SDK_USER_PACKAGE);
-        uninstallPackageSilently(TEST_SDK1_PACKAGE);
-        assertThat(isPackageInstalledForUser(
-                    TEST_SDK_USER_PACKAGE, mUserHelper.getUserId())).isFalse();
-        assertThat(isPackageInstalledForUser(
-                    TEST_SDK1_PACKAGE, mUserHelper.getUserId())).isFalse();
-
-        // Now install the package again for another user
-        try (UserReference secondaryUser = TestApis.users().createUser().createAndStart()) {
-            // Install the test app on the new user first, otherwise system won't be able to bind
-            // to DIS for new user.
-            TestApis.packages().instrumented().installExisting(secondaryUser);
-
-            setDependencyInstallerRoleHolder(secondaryUser.id());
-            try {
-                setDependencyInstallerRunMethod(
-                        TestDependencyInstallerService.METHOD_VERIFY_USER_ID);
-                installPackageAsUser(TEST_USING_SDK1, secondaryUser.id(), "Success");
-                // Verify that package is installed on secondary user only
-                assertThat(isPackageInstalledForUser(
-                            TEST_SDK_USER_PACKAGE, secondaryUser.id())).isTrue();
-                assertThat(isPackageInstalledForUser(
-                            TEST_SDK1_PACKAGE, secondaryUser.id())).isTrue();
-                assertThat(isPackageInstalledForUser(
-                            TEST_SDK_USER_PACKAGE, mUserHelper.getUserId())).isFalse();
-                assertThat(isPackageInstalledForUser(
-                            TEST_SDK1_PACKAGE, mUserHelper.getUserId())).isFalse();
-            } finally {
-                resetDependencyInstallerRoleHolder(secondaryUser.userHandle());
-            }
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testAppWithMissingDependency_multiSessionFailsLater() throws Exception {
-        onBeforeSdkTests();
-
-        // Create a multi session without all the dependencies
-        // Parent session
-        String parentSessionId = createSession("--multi-package");
-
-        // Required SDK1.
-        String sdkSessionId = createSession("");
-        addSplits(sdkSessionId, new String[] { createApkPath(TEST_SDK1) });
-
-        // The app.
-        String appSessionId = createSession("");
-        addSplits(appSessionId, new String[] { createApkPath(TEST_USING_SDK1_AND_SDK2) });
-
-        // Add both child sessions to the primary session and commit.
-        assertEquals("Success\n", executeShellCommand(
-                "pm install-add-session " + parentSessionId + " " + sdkSessionId + " "
-                        + appSessionId));
-
-        // Installation should fail.
-        String msg = executeShellCommand("pm install-commit " + parentSessionId);
-        assertThat(msg).contains("Reconcile failed");
-        assertNoErrorInDependencyInstallerService();
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testInstallAppWithDependantSdk_dependencyInstallerDisabled_succeeds()
-            throws Exception {
-        onBeforeSdkTests();
-
-        installPackage(TEST_SDK1);
-        overrideUsesSdkLibraryCertificateDigest(getPackageCertDigest(TEST_SDK1_PACKAGE));
-
-        getUiAutomation().adoptShellPermissionIdentity();
-        try {
-            commitApk(
-                    TEST_SDK_USER_PACKAGE,
-                    TEST_USING_SDK1,
-                    /*enableAutoInstallDependencies=*/false,
-                    /*expectedStatus=*/PackageInstaller.STATUS_SUCCESS,
-                    "INSTALL_SUCCEEDED");
-        } finally {
-            getUiAutomation().dropShellPermissionIdentity();
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testInstallAppWithoutDependantSdk_dependencyInstallerDisabled_failsLater()
-            throws Exception {
-        onBeforeSdkTests();
-
-        getUiAutomation().adoptShellPermissionIdentity();
-        try {
-            commitApk(
-                    TEST_SDK_USER_PACKAGE,
-                    TEST_USING_SDK1,
-                    /*enableAutoInstallDependencies=*/false,
-                    /*expectedStatus=*/null,
-                    "Reconcile failed");
-        } finally {
-            getUiAutomation().dropShellPermissionIdentity();
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testInstallAppWithoutDependantSdk_dependencyInstallerEnabled_succeeds()
-            throws Exception {
-        onBeforeSdkTests();
-
-        installPackage(TEST_SDK1);
-        overrideUsesSdkLibraryCertificateDigest(getPackageCertDigest(TEST_SDK1_PACKAGE));
-
-        getUiAutomation().adoptShellPermissionIdentity(Manifest.permission.INSTALL_PACKAGES);
-        try {
-            commitApk(
-                    TEST_SDK_USER_PACKAGE,
-                    TEST_USING_SDK1,
-                    /*enableAutoInstallDependencies=*/true,
-                    /*expectedStatus=*/PackageInstaller.STATUS_SUCCESS,
-                    "INSTALL_SUCCEEDED");
-        } finally {
-            getUiAutomation().dropShellPermissionIdentity();
-        }
-    }
-
     @Test
     public void testAppUsingSdkRequiredInstallAndUpdate() throws Exception {
         onBeforeSdkTests();
         // Try to install without required SDK1.
         installPackage(
-                TEST_USING_SDK1, /*disableAutoInstallDependencies=*/true,
+                TEST_USING_SDK1,
                 "Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
         assertFalse(isAppInstalled(TEST_SDK_USER_PACKAGE));
 
@@ -1858,7 +1483,8 @@ public class PackageManagerShellCommandInstallTest {
         }
 
         // Try to install without required SDK2.
-        installPackage(TEST_USING_SDK1_AND_SDK2, /*disableAutoInstallDependencies=*/true,
+        installPackage(
+                TEST_USING_SDK1_AND_SDK2,
                 "Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
 
         // Now install the required SDK2.
@@ -1906,7 +1532,7 @@ public class PackageManagerShellCommandInstallTest {
 
         // Try to install without required SDK1.
         installPackage(
-                TEST_USING_SDK1, /*disableAutoInstallDependencies=*/true,
+                TEST_USING_SDK1,
                 "Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
         assertFalse(isAppInstalled(TEST_SDK_USER_PACKAGE));
 
@@ -1956,7 +1582,7 @@ public class PackageManagerShellCommandInstallTest {
 
         // Try to install the package with empty digest.
         installPackage(
-                TEST_USING_SDK1, /*disableAutoInstallDependencies=*/true,
+                TEST_USING_SDK1,
                 "Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
     }
 
@@ -2226,13 +1852,13 @@ public class PackageManagerShellCommandInstallTest {
 
         // Try to install without required SDK1.
         installPackage(
-                TEST_USING_SDK3, /*disableAutoInstallDependencies=*/true,
+                TEST_USING_SDK3,
                 "Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
         assertFalse(isAppInstalled(TEST_SDK_USER_PACKAGE));
 
         // Try to install SDK3 without required SDK1.
         installPackage(
-                TEST_SDK3_USING_SDK1, /*disableAutoInstallDependencies=*/true,
+                TEST_SDK3_USING_SDK1,
                 "Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
         assertFalse(isSdkInstalled(TEST_SDK3_NAME, 3));
 
@@ -2270,7 +1896,7 @@ public class PackageManagerShellCommandInstallTest {
         }
 
         // Try to install updated SDK3 without required SDK2.
-        installPackage(TEST_SDK3_USING_SDK1_AND_SDK2, /*disableAutoInstallDependencies=*/true,
+        installPackage(TEST_SDK3_USING_SDK1_AND_SDK2,
                 "Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
 
         // Now install the required SDK2.
@@ -2313,7 +1939,7 @@ public class PackageManagerShellCommandInstallTest {
 
         // Try to install without required SDK1.
         installPackage(
-                TEST_SDK3_USING_SDK1, /*disableAutoInstallDependencies=*/true,
+                TEST_SDK3_USING_SDK1,
                 "Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
         assertFalse(isSdkInstalled(TEST_SDK3_NAME, 3));
 
@@ -2346,7 +1972,7 @@ public class PackageManagerShellCommandInstallTest {
         }
 
         // Try to install without required SDK2.
-        installPackage(TEST_SDK3_USING_SDK1_AND_SDK2, /*disableAutoInstallDependencies=*/true,
+        installPackage(TEST_SDK3_USING_SDK1_AND_SDK2,
                 "Failure [INSTALL_FAILED_MISSING_SHARED_LIBRARY");
 
         // Now install the required SDK2.
@@ -3209,60 +2835,6 @@ public class PackageManagerShellCommandInstallTest {
     }
 
     @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testInstallSdk_withoutInstallDependencyPackagePermission() throws Exception {
-        onBeforeSdkTests();
-
-        commitApk(
-                TEST_SDK1_PACKAGE,
-                TEST_SDK1,
-                /*enableAutoInstallDependencies=*/false,
-                PackageInstaller.STATUS_PENDING_USER_ACTION,
-                /*expectedMsg=*/null);
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testInstallSdk_withInstallDependencyPackagePermission() throws Exception {
-        onBeforeSdkTests();
-
-        getUiAutomation().adoptShellPermissionIdentity(
-                Manifest.permission.INSTALL_DEPENDENCY_SHARED_LIBRARIES);
-        try {
-            commitApk(
-                    TEST_SDK1_PACKAGE,
-                    TEST_SDK1,
-                    /*enableAutoInstallDependencies=*/false,
-                    PackageInstaller.STATUS_SUCCESS,
-                    /*expectedMsg=*/null);
-        } finally {
-            getUiAutomation().dropShellPermissionIdentity();
-        }
-    }
-
-    @Test
-    @RequiresFlagsDisabled(FLAG_SDK_DEPENDENCY_INSTALLER_DEPRECATION)
-    public void testInstallNonDependency_withInstallDependencyPackagePermission_fails()
-            throws Exception {
-        onBeforeSdkTests();
-        installPackage(TEST_SDK1);
-        overrideUsesSdkLibraryCertificateDigest(getPackageCertDigest(TEST_SDK1_PACKAGE));
-
-        getUiAutomation().adoptShellPermissionIdentity(
-                Manifest.permission.INSTALL_DEPENDENCY_SHARED_LIBRARIES);
-        try {
-            commitApk(
-                    TEST_SDK_USER_PACKAGE,
-                    TEST_USING_SDK1,
-                    /*enableAutoInstallDependencies=*/false,
-                    PackageInstaller.STATUS_PENDING_USER_ACTION,
-                    /*expectedMsg=*/null);
-        } finally {
-            getUiAutomation().dropShellPermissionIdentity();
-        }
-    }
-
-    @Test
     public void testSessionCreationWithManagedUserOrProfileFlag_notFromManagedProfile()
             throws Exception {
         getUiAutomation().adoptShellPermissionIdentity();
@@ -3490,27 +3062,8 @@ public class PackageManagerShellCommandInstallTest {
 
     private void installPackage(String baseName, String expectedResultStartsWith)
             throws IOException {
-        installPackage(
-                baseName, /*disableAutoInstallDependencies=*/false, expectedResultStartsWith);
-    }
-
-    private String installPackage(String baseName, boolean disableAutoInstallDependencies)
-            throws IOException {
         File file = new File(createApkPath(baseName));
-        String disableDependencyInstall = "";
-        if (disableAutoInstallDependencies) {
-            disableDependencyInstall = mDisableDependencyInstall;
-        }
-        String result = executeShellCommand(
-                "pm " + mInstall + " -t -g " + disableDependencyInstall + file.getPath());
-        return result;
-    }
-
-    private void installPackage(
-            String baseName, boolean disableAutoInstallDependencies,
-            String expectedResultStartsWith)
-            throws IOException {
-        String result = installPackage(baseName, disableAutoInstallDependencies);
+        String result = executeShellCommand("pm " + mInstall + " -t -g " + file.getPath());
         assertThat(result).startsWith(expectedResultStartsWith);
     }
 
@@ -3520,23 +3073,12 @@ public class PackageManagerShellCommandInstallTest {
         assertThat(result).startsWith(expectedResultStartsWith);
     }
 
-    private String installPackageAsUser(String baseName, int userId) throws IOException {
-        return installPackageAsUser(baseName, userId,
-                /*disableAutoInstallDependencies=*/false);
-    }
-
-    private String installPackageAsUser(
-            String baseName, int userId,
-            boolean disableAutoInstallDependencies)
+    private String installPackageAsUser(String baseName, int userId)
             throws IOException {
         File file = new File(createApkPath(baseName));
-        String disableDependencyInstall = "";
-        if (disableAutoInstallDependencies) {
-            disableDependencyInstall = mDisableDependencyInstall;
-        }
         String result = executeShellCommand(
                 "pm " + mInstall + " -t -g " + " --user " + userId + " "
-                + disableDependencyInstall + file.getPath());
+                + file.getPath());
         return result;
     }
 
@@ -3705,147 +3247,6 @@ public class PackageManagerShellCommandInstallTest {
                         .getTargetContext()
                         .createContextAsUser(userHandle, 0);
         return userContext.getSystemService(RoleManager.class);
-    }
-
-    private void clearCurrentDependencyInstallerRoleHolder(UserHandle userHandle) throws Exception {
-        int userId = userHandle.getIdentifier();
-        RoleManager rm = getRoleManagerAsUser(userHandle);
-        CountDownLatch latch = new CountDownLatch(1);
-
-        getUiAutomation()
-                .adoptShellPermissionIdentity(
-                        Manifest.permission.INTERACT_ACROSS_USERS_FULL,
-                        Manifest.permission.MANAGE_ROLE_HOLDERS,
-                        Manifest.permission.BYPASS_ROLE_QUALIFICATION);
-        try {
-            assertThat(mPreviousDependencyInstallerRoleHolder).isNull();
-            mPreviousDependencyInstallerRoleHolder = getDependencyInstallerRoleHolder(userId);
-
-            rm.setBypassingRoleQualification(true);
-            rm.setRoleFallbackEnabled(ROLE_SYSTEM_DEPENDENCY_INSTALLER, false);
-            rm.clearRoleHoldersAsUser(
-                    ROLE_SYSTEM_DEPENDENCY_INSTALLER,
-                    RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
-                    UserHandle.of(userId),
-                    getContext().getMainExecutor(),
-                    success -> {
-                        if (success) {
-                            latch.countDown();
-                        }
-                    });
-
-            assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
-            assertWithMessage("Failed to clear dependency installer role holder")
-                    .that(getDependencyInstallerRoleHolder(userId))
-                    .isNull();
-        } finally {
-            getUiAutomation().dropShellPermissionIdentity();
-        }
-    }
-
-    private String getDependencyInstallerRoleHolder() throws Exception {
-        return getDependencyInstallerRoleHolder(mUserHelper.getUserId());
-    }
-
-    private String getDependencyInstallerRoleHolder(int userId) throws Exception {
-        return mRoleManager
-            .getRoleHoldersAsUser(
-                    ROLE_SYSTEM_DEPENDENCY_INSTALLER, UserHandle.of(userId))
-            .stream().findFirst().orElse(null);
-    }
-
-    private void setDependencyInstallerRoleHolder() throws Exception {
-        setDependencyInstallerRoleHolder(mUserHelper.getUserId());
-    }
-
-    private void setDependencyInstallerRoleHolder(int userId) throws Exception {
-        CountDownLatch latch = new CountDownLatch(1);
-
-        getUiAutomation().adoptShellPermissionIdentity(
-                Manifest.permission.INTERACT_ACROSS_USERS_FULL,
-                Manifest.permission.MANAGE_ROLE_HOLDERS,
-                Manifest.permission.BYPASS_ROLE_QUALIFICATION
-        );
-        try {
-            assertThat(mPreviousDependencyInstallerRoleHolder).isNull();
-            mPreviousDependencyInstallerRoleHolder = getDependencyInstallerRoleHolder();
-            mRoleManager.setBypassingRoleQualification(true);
-            mRoleManager.addRoleHolderAsUser(
-                    ROLE_SYSTEM_DEPENDENCY_INSTALLER, CTS_PACKAGE_NAME,
-                    RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP, UserHandle.of(userId),
-                    getContext().getMainExecutor(),
-                    success -> {
-                        if (success) {
-                            latch.countDown();
-                        }
-                    });
-
-            assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
-            assertWithMessage("Failed to set dependency installer role holder")
-                    .that(getDependencyInstallerRoleHolder(userId)).isEqualTo(CTS_PACKAGE_NAME);
-            Log.d(TAG, "Dependency Installer Role updated to " + CTS_PACKAGE_NAME + " for user: "
-                    + userId);
-        } finally {
-            getUiAutomation().dropShellPermissionIdentity();
-        }
-    }
-
-    private void resetDependencyInstallerRoleHolder() throws Exception {
-        resetDependencyInstallerRoleHolder(mUserHelper.getUser());
-    }
-
-    private void resetDependencyInstallerRoleHolder(UserHandle userHandle) throws Exception {
-        int userId = userHandle.getIdentifier();
-        RoleManager rm = getRoleManagerAsUser(userHandle);
-
-        getUiAutomation().adoptShellPermissionIdentity(
-                Manifest.permission.INTERACT_ACROSS_USERS_FULL,
-                Manifest.permission.MANAGE_ROLE_HOLDERS,
-                Manifest.permission.BYPASS_ROLE_QUALIFICATION
-        );
-        CountDownLatch removeLatch = new CountDownLatch(1);
-        CountDownLatch addLatch = new CountDownLatch(1);
-        try {
-            rm.setBypassingRoleQualification(true);
-            rm.setRoleFallbackEnabled(ROLE_SYSTEM_DEPENDENCY_INSTALLER, true);
-
-            mRoleManager.removeRoleHolderAsUser(
-                    ROLE_SYSTEM_DEPENDENCY_INSTALLER,
-                    CTS_PACKAGE_NAME,
-                    RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
-                    UserHandle.of(userId),
-                    getContext().getMainExecutor(),
-                    success -> {
-                        if (success) {
-                            removeLatch.countDown();
-                        }
-                    });
-            assertThat(removeLatch.await(5, TimeUnit.SECONDS)).isTrue();
-
-            if (mPreviousDependencyInstallerRoleHolder != null) {
-                mRoleManager.addRoleHolderAsUser(
-                        ROLE_SYSTEM_DEPENDENCY_INSTALLER,
-                        mPreviousDependencyInstallerRoleHolder,
-                        RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
-                        UserHandle.of(userId),
-                        getContext().getMainExecutor(),
-                        success -> {
-                            if (success) {
-                                addLatch.countDown();
-                            }
-                        });
-                assertThat(addLatch.await(5, TimeUnit.SECONDS)).isTrue();
-                assertWithMessage("Failed to set dependency installer role holder")
-                        .that(getDependencyInstallerRoleHolder(userId))
-                        .isEqualTo(mPreviousDependencyInstallerRoleHolder);
-                Log.d(TAG, "Dependency Installer Role updated to "
-                        + mPreviousDependencyInstallerRoleHolder + " for user: " + userId);
-                mPreviousDependencyInstallerRoleHolder = null;
-            }
-        } finally {
-            rm.setBypassingRoleQualification(false);
-            getUiAutomation().dropShellPermissionIdentity();
-        }
     }
 
     static class PackageBroadcastReceiver extends BroadcastReceiver {

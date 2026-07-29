@@ -44,9 +44,6 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.FileUtils;
 import android.os.ParcelFileDescriptor;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.util.Log;
@@ -64,7 +61,6 @@ import androidx.test.uiautomator.UiSelector;
 import com.android.bedstead.multiuser.annotations.RequireRunNotOnVisibleBackgroundNonProfileUser;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.SystemUtil;
-import com.android.providers.downloads.flags.Flags;
 
 import org.junit.Assume;
 import org.junit.Rule;
@@ -95,9 +91,6 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
     private static final String CONTENT_TYPE = "text/plain";
     private static final boolean SHOW_NOTIFICATION = true;
     private static final String ANDROID_SHELL = "com.android.shell";
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @FlakyTest
     @Test
@@ -908,7 +901,6 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SET_VISIBLE_DOWNLOADS_AS_UIDT)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, codeName = "UpsideDownCake")
     @Test
     public void testVisibleDownloadJobsAreMarkedAsUidt() throws Exception {
@@ -1101,7 +1093,6 @@ public final class DownloadManagerTest extends DownloadManagerTestBase {
         }
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_SET_VISIBLE_DOWNLOADS_AS_UIDT)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, codeName = "UpsideDownCake")
     @Test
     public void testVisibleDownloadJobsWithIdleConstraintAreNotMarkedAsUidt() throws Exception {

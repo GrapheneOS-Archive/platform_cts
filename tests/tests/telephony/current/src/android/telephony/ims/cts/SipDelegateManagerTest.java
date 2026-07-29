@@ -243,11 +243,10 @@ public class SipDelegateManagerTest {
         }
         sServiceConnector = null;
 
-        // Ensure there are no CarrierConfig overrides as well as reset the ImsResolver in case the
-        // ImsService override changed in CarrierConfig while we were overriding it.
-        overrideCarrierConfig(null);
-
         if (sReceiver != null) {
+            // Ensure there are no CarrierConfig overrides as well as reset the ImsResolver in
+            // case the ImsService override changed in CarrierConfig while we were overriding it.
+            overrideCarrierConfig(null);
             InstrumentationRegistry.getInstrumentation().getContext().unregisterReceiver(sReceiver);
             sReceiver = null;
         }

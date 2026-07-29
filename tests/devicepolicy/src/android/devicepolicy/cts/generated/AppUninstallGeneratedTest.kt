@@ -33,7 +33,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -63,14 +62,6 @@ public final class AppUninstallPolicyScopeUser
 @RunWith(BedsteadJUnit4::class)
 @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_APP_UNINSTALL)
 @UsesEnterprisePolicies(scopeUser = AppUninstallPolicyScopeUser::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.ApplicationManagement#APP_UNINSTALL",
-            "android.app.admin.policy.ApplicationManagement#APP_UNINSTALL_ALLOWED",
-            "android.app.admin.policy.ApplicationManagement#APP_UNINSTALL_DISALLOWED",
-        ]
-)
 class AppUninstallGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { ApplicationManagement.APP_UNINSTALL }

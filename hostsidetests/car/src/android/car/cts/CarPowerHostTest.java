@@ -49,10 +49,16 @@ public final class CarPowerHostTest extends CarHostJUnit4TestCase {
     private static final String CMD_DUMPSYS_POWER =
             "dumpsys car_service --services CarPowerManagementService --proto";
     private static final String ANDROID_CLIENT_SERVICE = "android.car.cts.app/.CarPowerTestService";
-    private static final String TEST_COMMAND_HEADER =
-            "am start-foreground-service -n " + ANDROID_CLIENT_SERVICE + " --es power ";
     private static final String LISTENER_DUMP_HEADER = "mListener set";
     private static final String RESULT_DUMP_HEADER = "mResultBuf";
+
+    private String getTestCommandHeader() throws Exception {
+        return "am start-foreground-service --user "
+                + getTestRunningUserId()
+                + " -n "
+                + ANDROID_CLIENT_SERVICE
+                + " --es power ";
+    }
 
     @Before
     public void setUp() throws Exception {
@@ -246,20 +252,21 @@ public final class CarPowerHostTest extends CarHostJUnit4TestCase {
     }
 
     private void setPowerStateListener(String completionType, String suspendType) throws Exception {
-        executeCommand("%s set-listener,%s,%s", TEST_COMMAND_HEADER, completionType,
-                suspendType);
+        executeCommand(
+                "%s set-listener,%s,%s", getTestCommandHeader(), completionType, suspendType);
         waitForPowerListenerState(/* expectIsSet= */ true); // setting listener
     }
 
     private void clearListener() throws Exception {
-        executeCommand("%s clear-listener", TEST_COMMAND_HEADER);
+        executeCommand("%s clear-listener", getTestCommandHeader());
         waitForPowerListenerState(/* expectIsSet= */ false); // clearing listener
     }
 
     private boolean listenerStatesMatchExpected(String completionType, String suspendType)
             throws Exception {
-        executeCommand("%s get-listener-states-results,%s,%s", TEST_COMMAND_HEADER,
-                completionType, suspendType);
+        executeCommand(
+                "%s get-listener-states-results,%s,%s",
+                getTestCommandHeader(), completionType, suspendType);
         String[] lines = fetchServiceDumpsys().split("\n");
         for (String line : lines) {
             if (line.contains(RESULT_DUMP_HEADER)) {

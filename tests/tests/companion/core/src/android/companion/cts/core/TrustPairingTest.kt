@@ -190,7 +190,7 @@ class TrustPairingTest : CoreTestBase() {
 
         val callback = RecordingTrustPairingCallback()
         val oobRequest = OutOfBandPairingRequest.Builder()
-            .setBluetooth(true)
+            .setBluetoothLe(true)
             .build()
 
         withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {

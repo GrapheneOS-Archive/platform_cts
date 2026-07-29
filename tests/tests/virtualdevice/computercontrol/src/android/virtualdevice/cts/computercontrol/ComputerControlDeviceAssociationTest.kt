@@ -67,9 +67,12 @@ class ComputerControlDeviceAssociationTest {
                 assertThat(virtualDeviceId).isEqualTo(Context.DEVICE_ID_DEFAULT)
 
                 // 6. Cannot explicitly create context for the VD
-                assertThrows(IllegalArgumentException::class.java) {
-                    context.createDeviceContext(virtualDeviceId)
-                }
+                // We cannot test that Context.createDeviceContext throws for the virtual device id
+                // because we cannot get the virtual device id for the this device in the test. The
+                // main intention is to make sure that no client process can access it.
+
+                // TODO(b/526974377): Consider making ACCESS_ALL_VIRTUAL_DEVICES permission a role
+                // permission and give it to Shell, so we can get the actual ID and test this.
             }
         }
     }

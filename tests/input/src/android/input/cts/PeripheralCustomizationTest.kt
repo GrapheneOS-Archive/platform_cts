@@ -317,7 +317,7 @@ class PeripheralCustomizationTest {
             val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_FORWARD)
 
             inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
-            verifyKeyPress(keyboard, KEY_F13, KeyEvent.KEYCODE_FORWARD)
+            verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_FORWARD)
 
             // TODO(b/494450385): Make removePeripheralCustomization synchronous
             inputManager.removePeripheralCustomization(vendorId, productId, trigger)
@@ -358,14 +358,14 @@ class PeripheralCustomizationTest {
             inputManager.addPeripheralCustomization(vendorId, productId, trigger1, action1)
             inputManager.addPeripheralCustomization(vendorId, productId, trigger2, action2)
 
-            verifyKeyPress(keyboard, KEY_F13, KeyEvent.KEYCODE_FORWARD)
-            verifyKeyPress(keyboard, KEY_F14, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_FORWARD)
+            verifyKeyPressWithPolling(keyboard, KEY_F14, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
 
             // TODO(b/494450385): Make removeAllPeripheralCustomizations synchronous
             inputManager.removeAllPeripheralCustomizations(vendorId, productId)
 
             verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_F13)
-            verifyKeyPress(keyboard, KEY_F14, KeyEvent.KEYCODE_F14)
+            verifyKeyPressWithPolling(keyboard, KEY_F14, KeyEvent.KEYCODE_F14)
         }
     }
 

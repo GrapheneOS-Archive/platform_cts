@@ -658,11 +658,9 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
      * Verifies that when only the PendingIntent creator (App B) holds SAW privileges and opts in,
      * executing the PendingIntent from a non-privileged background sender (App A) allows the
      * activity to start, but because the sender did not opt in, the sender's background task is NOT
-     * brought to the foreground (under {@link
-     * Flags#FLAG_BAL_DONT_BRING_EXISTING_BACKGROUND_TASK_STACK_TO_FG}).
+     * brought to the foreground.
      */
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BAL_DONT_BRING_EXISTING_BACKGROUND_TASK_STACK_TO_FG)
     public void testPI_onlyCreatorAllowsBALInSameTask_isBlocked() throws Exception {
         // Revoke SAW permission from sender (App A) and grant to creator (App B).
         grantSystemAlertWindow(APP_A_PACKAGE_NAME, false);
@@ -690,56 +688,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @RequiresFlagsDisabled(Flags.FLAG_BAL_DONT_BRING_EXISTING_BACKGROUND_TASK_STACK_TO_FG)
-    public void testPI_onlyCreatorAllowsBALwithOptIn_isNotBlocked() throws Exception {
-        // sender (appa) is not privileged
-        grantSystemAlertWindow(APP_A_PACKAGE_NAME, false);
-        // creator (appb) is privileged, and grants
-        grantSystemAlertWindow(APP_B_PACKAGE_NAME);
-
-        startActivity(APP_A_FOREGROUND_ACTIVITY);
-
-        pressHomeAndWaitHomeResumed();
-
-        TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
-        PendingIntent pi =
-                serviceB.generatePendingIntent(APP_B_BACKGROUND_ACTIVITY, CREATE_OPTIONS_ALLOW_BAL);
-        TestServiceClient serviceA = getTestService(APP_A_TEST_SERVICE);
-        serviceA.sendPendingIntentWithActivity(pi, Bundle.EMPTY);
-
-        assertActivityFocused(APP_B_BACKGROUND_ACTIVITY);
-        assertTaskStackHasComponents(
-                APP_A_FOREGROUND_ACTIVITY, APP_B_BACKGROUND_ACTIVITY, APP_A_FOREGROUND_ACTIVITY);
-        assertActivityStartAllowedByBal(APP_B_BACKGROUND_ACTIVITY, "BAL_ALLOW_SAW_PERMISSION");
-    }
-
-    @Test
-    @RequiresFlagsDisabled(Flags.FLAG_BAL_DONT_BRING_EXISTING_BACKGROUND_TASK_STACK_TO_FG)
-    public void testPI_onlyCreatorAllowsBALwithoutOptInSdk33_isNotBlocked() throws Exception {
-        // A (privileged) creates PI, B (non-privileged) sends PI from BG, C is started
-        grantSystemAlertWindow(APP_A_33_PACKAGE_NAME);
-        grantSystemAlertWindow(APP_B_PACKAGE_NAME, false);
-
-        startActivity(APP_B_FOREGROUND_ACTIVITY);
-
-        pressHomeAndWaitHomeResumed();
-
-        TestServiceClient servicePiCreator = getTestService(APP_A_33_TEST_SERVICE);
-        PendingIntent pi =
-                servicePiCreator.generatePendingIntent(
-                        APP_C_BACKGROUND_ACTIVITY, CREATE_OPTIONS_ALLOW_BAL);
-        TestServiceClient servicePiSender = getTestService(APP_B_TEST_SERVICE);
-        servicePiSender.sendPendingIntentWithActivity(pi, Bundle.EMPTY);
-
-        assertActivityFocused(APP_C_BACKGROUND_ACTIVITY);
-        assertTaskStackHasComponents(
-                APP_B_FOREGROUND_ACTIVITY, APP_C_BACKGROUND_ACTIVITY, APP_B_FOREGROUND_ACTIVITY);
-        // Note: Targets SDK <= 33 permit implicit creator BAL grants without explicit opt-in.
-        assertActivityStartAllowedByBal(APP_C_BACKGROUND_ACTIVITY, "BAL_ALLOW_SAW_PERMISSION");
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_BAL_DONT_BRING_EXISTING_BACKGROUND_TASK_STACK_TO_FG)
     public void testPI_onlyCreatorAllowsBALwithOptIn_isStartedInBackground() throws Exception {
         // sender (appa) is not privileged
         grantSystemAlertWindow(APP_A_PACKAGE_NAME, false);

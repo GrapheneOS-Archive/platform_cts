@@ -34,6 +34,7 @@ import com.android.bedstead.nene.TestApis
 import com.android.compatibility.common.util.ApiTest
 import com.android.interactive.Step
 import com.android.interactive.annotations.Interactive
+import com.android.interactive.steps.agenticon.ClickOnIconStep
 import com.android.interactive.steps.agenticon.EnableSettingStep
 import com.android.interactive.steps.agenticon.GetSettingValueStep
 import com.android.interactive.steps.agenticon.VerifyAliasActivityAfterIconClickStep
@@ -45,6 +46,7 @@ import com.android.interactive.steps.agenticon.VerifyDefaultEventTextVisibleAndC
 import com.android.interactive.steps.agenticon.VerifyEventTextVisibleAndClickStep
 import com.android.interactive.steps.agenticon.VerifyExampleActivityAfterIconClickStep
 import com.android.interactive.steps.agenticon.VerifyIconVisibleStep
+import com.android.interactive.steps.agenticon.VerifyNoAppOpenOnClick
 import com.android.interactive.steps.agenticon.VerifySettingsOpenedStep
 import com.android.interactive.steps.agenticon.eventicons.ConfirmReadyToObserveEventStep
 import com.google.common.truth.Truth.assertThat
@@ -200,7 +202,7 @@ class AgentTaskClickableInteractiveTest {
         "android.app.StatusBarManager#isAgentTaskLaunchSupported"
     ]
     )
-    fun testSetAgentTaskState_nullPendingIntent_clickOpensDefault() {
+    fun testSetAgentTaskState_nullPendingIntent_noActivityOpenOnClick() {
         Step.execute(EnableSettingStep::class.java)
         assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
 
@@ -214,8 +216,10 @@ class AgentTaskClickableInteractiveTest {
         val iconVisible = Step.execute(VerifyAnimatedIconStep::class.java)
         assertTrue("Tester verified that the icon is visible", iconVisible)
 
-        val clickedAndOpened = Step.execute(VerifyAliasActivityAfterIconClickStep::class.java)
-        assertTrue("Tester verified clicking icon opened ExampleActivity", clickedAndOpened)
+        Step.execute(ClickOnIconStep::class.java)
+
+        val appNotOpened = Step.execute(VerifyNoAppOpenOnClick::class.java)
+        assertTrue("Tester verified that no app was opened", appNotOpened)
     }
 
     @Test

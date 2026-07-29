@@ -57,6 +57,7 @@ import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricManager.Authenticators;
 import android.hardware.biometrics.BiometricPrompt;
 import android.hardware.biometrics.BiometricTestSession;
+import android.hardware.biometrics.EmbeddedBiometricPrompt;
 import android.hardware.biometrics.PromptContentView;
 import android.hardware.biometrics.PromptVerticalListContentView;
 import android.hardware.biometrics.SensorProperties;
@@ -377,6 +378,21 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
                 ArgumentCaptor.forClass(BiometricPrompt.AuthenticationResult.class);
         verify(callback).onAuthenticationSucceeded(resultCaptor.capture());
         assertEquals("Must be TYPE_BIOMETRIC",
+                BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC,
+                resultCaptor.getValue().getAuthenticationType());
+    }
+
+    protected void successfullyAuthenticate(
+            @NonNull BiometricTestSession session,
+            int userId,
+            EmbeddedBiometricPrompt.AuthenticationCallback callback)
+            throws Exception {
+        successfullyAuthenticate(session, userId);
+        ArgumentCaptor<BiometricPrompt.AuthenticationResult> resultCaptor =
+                ArgumentCaptor.forClass(BiometricPrompt.AuthenticationResult.class);
+        verify(callback).onAuthenticationSucceeded(resultCaptor.capture());
+        assertEquals(
+                "Must be TYPE_BIOMETRIC",
                 BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC,
                 resultCaptor.getValue().getAuthenticationType());
     }

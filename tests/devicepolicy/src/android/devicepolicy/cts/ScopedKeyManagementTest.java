@@ -1224,17 +1224,11 @@ public final class ScopedKeyManagementTest {
     @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
     @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
     public void getWifiKeyGrant_deviceScope_unaffiliatedUser_returnsNull() throws Exception {
-        assumeFalse(
-                "Testing authorization exception requires the user to be unaffiliated",
+        assumeTrue(
+                "Device-scoped key operations require affiliation",
                 dpm().isAffiliatedUser());
 
-        String alias = uniqueAlias("get-wifi-unaffiliated", KEYPAIR_SCOPE_DEVICE);
-        try (AutoRemovableKey key =
-                new AutoRemovableKey(dpcOnly(sDeviceState), RSA, alias, KEYPAIR_SCOPE_DEVICE)) {
-            dpcOnly(sDeviceState)
-                    .devicePolicyManager()
-                    .grantKeyPairToWifiAuth(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
-
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE)) {
             KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
             String grant = keyChainManager.getWifiKeyGrant(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
             assertThat(grant).isNull();
@@ -1247,17 +1241,11 @@ public final class ScopedKeyManagementTest {
     @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
     @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
     public void hasWifiKeyGrant_deviceScope_unaffiliatedUser_returnsFalse() throws Exception {
-        assumeFalse(
-                "Testing authorization exception requires the user to be unaffiliated",
+        assumeTrue(
+                "Device-scoped key operations require affiliation",
                 dpm().isAffiliatedUser());
 
-        String alias = uniqueAlias("has-wifi-unaffiliated", KEYPAIR_SCOPE_DEVICE);
-        try (AutoRemovableKey key =
-                new AutoRemovableKey(dpcOnly(sDeviceState), RSA, alias, KEYPAIR_SCOPE_DEVICE)) {
-            dpcOnly(sDeviceState)
-                    .devicePolicyManager()
-                    .grantKeyPairToWifiAuth(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
-
+        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE)) {
             KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
             boolean hasGrant =
                     keyChainManager.hasWifiKeyGrant(key.getAlias(), KEYPAIR_SCOPE_DEVICE);

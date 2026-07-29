@@ -20,7 +20,7 @@ package {
 android_test {
     name: "CtsRegisteredAppStoreTestCases",
     defaults: ["cts_content_defaults"],
-    sdk_version: "test_current",
+    sdk_version: "system_current",
     test_suites: [
         "cts",
         "general-tests",

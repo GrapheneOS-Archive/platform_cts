@@ -16,21 +16,22 @@
 
 package android.security.cts;
 
+import static org.hamcrest.core.Is.is;
+import static org.junit.Assert.assertThat;
+import static org.junit.Assume.assumeTrue;
+
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AsbSecurityTest;
-import android.platform.test.annotations.RequiresDevice;
+
+import com.android.sts.common.tradefed.testtype.NonRootSecurityTestCase;
 import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
-import com.android.sts.common.tradefed.testtype.NonRootSecurityTestCase;
-import java.util.regex.Pattern;
-import org.junit.Assert;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import static org.hamcrest.core.Is.is;
-import static org.junit.Assert.assertThat;
-import static org.junit.Assume.assumeTrue;
+import java.util.regex.Pattern;
 
 @RunWith(DeviceJUnit4ClassRunner.class)
 public class CVE_2021_0591 extends NonRootSecurityTestCase {
@@ -78,6 +79,6 @@ public class CVE_2021_0591 extends NonRootSecurityTestCase {
     }
 
     private void installPackage() throws Exception {
-        installPackage(TEST_APP, new String[0]);
+        installPackage(TEST_APP, new String[] {"-g"});
     }
 }

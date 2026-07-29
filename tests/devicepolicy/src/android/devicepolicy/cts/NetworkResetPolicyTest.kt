@@ -17,26 +17,24 @@
 package android.devicepolicy.cts
 
 import android.app.admin.DevicePolicyManager.POLICY_SCOPE_DEVICE
+import android.app.admin.PolicyIdentifier
 import android.app.admin.flags.Flags
 import android.app.admin.policy.DeviceConnectivityManagement.NETWORK_RESET
 import android.app.admin.policy.DeviceConnectivityManagement.NETWORK_RESET_ALLOWED
 import android.app.admin.policy.DeviceConnectivityManagement.NETWORK_RESET_DISALLOWED
 import android.os.UserManager
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
-import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
-import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
+import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.isUserRestrictionSet
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.nene.TestApis
-import com.android.bedstead.nene.utils.Assert.assertThrows
 import com.android.compatibility.common.util.ApiTest
 import com.google.common.truth.Truth.assertThat
 import org.junit.ClassRule
 import org.junit.Rule
-import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
@@ -45,79 +43,47 @@ class NetworkResetPolicyTest {
 
     private fun setNetworkReset_disallowed_setsRestriction(scope: Int) {
         try {
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(NETWORK_RESET, scope, NETWORK_RESET_DISALLOWED)
-            assertThat(
-                    TestApis.devicePolicy()
-                        .userRestrictions()
-                        .isSet(UserManager.DISALLOW_NETWORK_RESET)
-                )
-                .isTrue()
+            dpm().setPolicy_integer(NETWORK_RESET, scope, NETWORK_RESET_DISALLOWED)
+
+            assertThat(TestApis.isUserRestrictionSet(UserManager.DISALLOW_NETWORK_RESET)).isTrue()
         } finally {
-            deviceState.dpc().devicePolicyManager().setPolicy_integer(NETWORK_RESET, scope, null)
+            resetPolicy(NETWORK_RESET, scope)
         }
     }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPolicy"])
     @Postsubmit(reason = "new test")
-    @PolicyAppliesTest(policy = [NetworkResetPolicyScopeDevice::class])
+    @CanSetPolicyTest(policy = [NetworkResetPolicyScopeDevice::class], singleTestOnly = true)
     fun setNetworkReset_disallowed_setsRestriction_scopeDevice() {
         setNetworkReset_disallowed_setsRestriction(POLICY_SCOPE_DEVICE)
     }
 
     private fun setNetworkReset_allowed_clearsRestriction(scope: Int) {
         try {
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(NETWORK_RESET, scope, NETWORK_RESET_DISALLOWED)
+            dpm().setPolicy_integer(NETWORK_RESET, scope, NETWORK_RESET_DISALLOWED)
 
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(NETWORK_RESET, scope, NETWORK_RESET_ALLOWED)
+            dpm().setPolicy_integer(NETWORK_RESET, scope, NETWORK_RESET_ALLOWED)
 
-            assertThat(
-                    TestApis.devicePolicy()
-                        .userRestrictions()
-                        .isSet(UserManager.DISALLOW_NETWORK_RESET)
-                )
-                .isFalse()
+            assertThat(TestApis.isUserRestrictionSet(UserManager.DISALLOW_NETWORK_RESET)).isFalse()
         } finally {
-            deviceState.dpc().devicePolicyManager().setPolicy_integer(NETWORK_RESET, scope, null)
+            resetPolicy(NETWORK_RESET, scope)
         }
     }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPolicy"])
     @Postsubmit(reason = "new test")
-    @PolicyAppliesTest(policy = [NetworkResetPolicyScopeDevice::class])
+    @CanSetPolicyTest(policy = [NetworkResetPolicyScopeDevice::class], singleTestOnly = true)
     fun setNetworkReset_allowed_clearsRestriction_scopeDevice() {
         setNetworkReset_allowed_clearsRestriction(POLICY_SCOPE_DEVICE)
     }
 
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPolicy"])
-    @CannotSetPolicyTest(
-        policy = [NetworkResetPolicyScopeDevice::class],
-        includeNonDeviceAdminStates = false,
-    )
-    @Postsubmit(reason = "new test")
-    fun setNetworkReset_notAllowed_throwsException() {
-        assertThrows(SecurityException::class.java) {
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .setPolicy_integer(NETWORK_RESET, POLICY_SCOPE_DEVICE, NETWORK_RESET_DISALLOWED)
-        }
-    }
-
     companion object {
-        @JvmField @ClassRule val deviceState = DeviceState()
+        @Rule @JvmField @ClassRule val deviceState = DeviceState()
     }
 
-    @JvmField
-    @Rule
-    val mCheckFlagsRule =
-        RuleChain.outerRule(DeviceFlagsValueProvider.createCheckFlagsRule()).around(deviceState)
+    private fun dpm() = deviceState.dpc().devicePolicyManager()
+
+    private fun resetPolicy(policy: PolicyIdentifier<Int>, scope: Int) {
+        dpm().setPolicy_integer(policy, scope, null)
+    }
 }

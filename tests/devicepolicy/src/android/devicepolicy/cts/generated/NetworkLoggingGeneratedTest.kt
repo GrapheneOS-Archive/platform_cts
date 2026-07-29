@@ -32,7 +32,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -64,14 +63,6 @@ public final class NetworkLoggingPolicyScopeUser
     Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED,
 )
 @UsesEnterprisePolicies(scopeUser = NetworkLoggingPolicyScopeUser::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.Reporting#NETWORK_LOGGING",
-            "android.app.admin.policy.Reporting#NETWORK_LOGGING_DISABLED",
-            "android.app.admin.policy.Reporting#NETWORK_LOGGING_ENABLED",
-        ]
-)
 class NetworkLoggingGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { Reporting.NETWORK_LOGGING }

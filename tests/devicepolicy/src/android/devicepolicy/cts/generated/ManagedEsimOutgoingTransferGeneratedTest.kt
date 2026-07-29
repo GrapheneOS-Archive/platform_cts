@@ -32,7 +32,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -64,14 +63,6 @@ public final class ManagedEsimOutgoingTransferPolicyScopeDevice
     Flags.FLAG_MANAGED_ESIM_OUTGOING_TRANSFER_POLICY,
 )
 @UsesEnterprisePolicies(scopeDevice = ManagedEsimOutgoingTransferPolicyScopeDevice::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.DeviceRadioState#MANAGED_ESIM_OUTGOING_TRANSFER",
-            "android.app.admin.policy.DeviceRadioState#MANAGED_ESIM_OUTGOING_TRANSFER_ALLOWED",
-            "android.app.admin.policy.DeviceRadioState#MANAGED_ESIM_OUTGOING_TRANSFER_DISALLOWED",
-        ]
-)
 class ManagedEsimOutgoingTransferGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { DeviceRadioState.MANAGED_ESIM_OUTGOING_TRANSFER }

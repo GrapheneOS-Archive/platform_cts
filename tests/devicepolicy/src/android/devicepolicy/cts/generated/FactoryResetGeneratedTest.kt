@@ -32,7 +32,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -87,14 +86,6 @@ public final class FactoryResetPolicyScopeDevice
 @UsesEnterprisePolicies(
     scopeUser = FactoryResetPolicyScopeUser::class,
     scopeDevice = FactoryResetPolicyScopeDevice::class,
-)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.Security#FACTORY_RESET",
-            "android.app.admin.policy.Security#FACTORY_RESET_ALLOWED",
-            "android.app.admin.policy.Security#FACTORY_RESET_DISALLOWED",
-        ]
 )
 class FactoryResetGeneratedTest : CommonPolicyTests<Int>() {
 

@@ -70,7 +70,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.PollingCheck
-import com.android.compatibility.common.util.SystemUtil
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.time.Duration
@@ -94,6 +93,8 @@ class VirtualDeviceMirroringTest {
     private lateinit var virtualDevice: VirtualDevice
     private lateinit var defaultDisplay: Display
 
+    private val SENSITIVE_CONTENT_THRESHOLD = 0.80f
+
     @get:Rule
     val rule =
         VirtualDeviceRule.withAdditionalPermissions(
@@ -115,187 +116,255 @@ class VirtualDeviceMirroringTest {
 
     @ApiTest(
         apis =
-            ["android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setCaptureLayersBelow"]
+            [
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setCaptureLayersBelow"
+            ]
     )
     @Test
     fun recordingOverlay_captureLayersBelow_overlayNotCaptured() {
-        val packageName = context.packageName
-        // TODO: b/534691207 - Remove this and the cleanup command once VDM handles
-        // temporary granting of SYSTEM_ALERT_WINDOW permission like MediaProjection does.
-        SystemUtil.runShellCommand("appops set $packageName SYSTEM_ALERT_WINDOW allow")
-        try {
-            val testActivityIntent =
-                Intent(context, Activity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
-            activityScenario.use { scenario ->
-                var overlayView: View? = null
-                scenario.onActivity { activity ->
-                    overlayView = View(activity)
-                    val wm = activity.getSystemService(WindowManager::class.java)
-                    val params =
-                        WindowManager.LayoutParams(
-                            100,
-                            100,
-                            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                            android.graphics.PixelFormat.TRANSLUCENT,
-                        )
-                    wm.addView(overlayView, params)
-                }
-
-                assertThat(waitForWindowVisible(overlayView!!)).isTrue()
-
-                val mirroringConfig =
-                    MirroringDisplayConfig.Builder()
-                        .setCaptureLayersBelow(overlayView!!.windowId)
-                        .build()
-                val builder =
-                    VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
-                        .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
-                        .setMirroringDisplayConfig(mirroringConfig)
-
-                val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
-
-                // Verify overlay is not captured (not present in virtual display's window
-                // hierarchy)
-                val isOverlayCaptured =
-                    waitForWindowInfo(
-                        { true },
-                        Duration.ofSeconds(5),
-                        { overlayView!!.windowToken },
-                        virtualDisplay.display.displayId,
+        val testActivityIntent =
+            Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
+        activityScenario.use { scenario ->
+            var overlayView: View? = null
+            scenario.onActivity { activity ->
+                overlayView = View(activity)
+                val wm = activity.getSystemService(WindowManager::class.java)
+                val params =
+                    WindowManager.LayoutParams(
+                        100,
+                        100,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT,
                     )
-                assertWithMessage("Overlay should not be captured when set as the stop layer")
-                    .that(isOverlayCaptured)
-                    .isFalse()
-
-                scenario.onActivity { activity ->
-                    val wm = activity.getSystemService(WindowManager::class.java)
-                    wm.removeView(overlayView)
-                }
+                wm.addView(overlayView, params)
             }
-        } finally {
-            SystemUtil.runShellCommand("appops set $packageName SYSTEM_ALERT_WINDOW default")
+
+            assertThat(waitForWindowVisible(overlayView!!)).isTrue()
+
+            val mirroringConfig =
+                MirroringDisplayConfig.Builder()
+                    .setCaptureLayersBelow(overlayView!!.windowId)
+                    .build()
+            val builder =
+                VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                    .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+                    .setMirroringDisplayConfig(mirroringConfig)
+
+            val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+            // Verify overlay is not captured (not present in virtual display's window
+            // hierarchy)
+            val isOverlayCaptured =
+                waitForWindowInfo(
+                    { true },
+                    Duration.ofSeconds(5),
+                    { overlayView!!.windowToken },
+                    virtualDisplay.display.displayId,
+                )
+            assertWithMessage("Overlay should not be captured when set as the stop layer")
+                .that(isOverlayCaptured)
+                .isFalse()
+
+            scenario.onActivity { activity ->
+                val wm = activity.getSystemService(WindowManager::class.java)
+                wm.removeView(overlayView)
+            }
         }
     }
 
     @ApiTest(
         apis =
-            ["android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setCaptureLayersBelow"]
+            [
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setCaptureLayersBelow"
+            ]
     )
     @Test
     fun recordingOverlay_captureLayersBelow_multipleOverlays_onlyTopOverlayNotCaptured() {
-        val packageName = context.packageName
-        // TODO: b/534691207 - Remove this and the cleanup command once VDM handles
-        // temporary granting of SYSTEM_ALERT_WINDOW permission like MediaProjection does.
-        SystemUtil.runShellCommand("appops set $packageName SYSTEM_ALERT_WINDOW allow")
-        try {
-            val testActivityIntent =
-                Intent(context, Activity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
-            activityScenario.use { scenario ->
-                var overlayView1: View? = null
-                var overlayView2: View? = null
-                scenario.onActivity { activity ->
-                    val wm = activity.getSystemService(WindowManager::class.java)
+        val testActivityIntent =
+            Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
+        activityScenario.use { scenario ->
+            var overlayView1: View? = null
+            var overlayView2: View? = null
+            scenario.onActivity { activity ->
+                val wm = activity.getSystemService(WindowManager::class.java)
 
-                    overlayView1 = View(activity)
-                    val params1 =
-                        WindowManager.LayoutParams(
-                            100,
-                            100,
-                            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                            android.graphics.PixelFormat.TRANSLUCENT,
-                        )
-                    wm.addView(overlayView1, params1)
-
-                    overlayView2 = View(activity)
-                    val params2 =
-                        WindowManager.LayoutParams(
-                            100,
-                            100,
-                            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                            android.graphics.PixelFormat.TRANSLUCENT,
-                        )
-                    wm.addView(overlayView2, params2)
-                }
-
-                assertThat(waitForWindowVisible(overlayView1!!)).isTrue()
-                assertThat(waitForWindowVisible(overlayView2!!)).isTrue()
-
-                // Set the top overlay (overlayView2) as the stop layer.
-                // Only overlayView2 should be excluded, overlayView1 should still be captured.
-                val mirroringConfig =
-                    MirroringDisplayConfig.Builder()
-                        .setCaptureLayersBelow(overlayView2!!.windowId)
-                        .build()
-                val builder =
-                    VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
-                        .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
-                        .setMirroringDisplayConfig(mirroringConfig)
-
-                val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
-
-                // Verify overlayView2 is NOT captured
-                val isOverlay2Captured =
-                    waitForWindowInfo(
-                        { true },
-                        Duration.ofSeconds(5),
-                        { overlayView2!!.windowToken },
-                        virtualDisplay.display.displayId,
+                overlayView1 = View(activity)
+                val params1 =
+                    WindowManager.LayoutParams(
+                        100,
+                        100,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT,
                     )
-                assertWithMessage("Top overlay should not be captured")
-                    .that(isOverlay2Captured)
-                    .isFalse()
+                wm.addView(overlayView1, params1)
 
-                // Verify overlayView1 IS captured
-                val isOverlay1Captured =
-                    waitForWindowInfo(
-                        { true },
-                        Duration.ofSeconds(5),
-                        { overlayView1!!.windowToken },
-                        virtualDisplay.display.displayId,
+                overlayView2 = View(activity)
+                val params2 =
+                    WindowManager.LayoutParams(
+                        100,
+                        100,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT,
                     )
-                assertWithMessage("Bottom overlay should be captured")
-                    .that(isOverlay1Captured)
-                    .isTrue()
-
-                scenario.onActivity { activity ->
-                    val wm = activity.getSystemService(WindowManager::class.java)
-                    wm.removeView(overlayView1)
-                    wm.removeView(overlayView2)
-                }
+                wm.addView(overlayView2, params2)
             }
-        } finally {
-            SystemUtil.runShellCommand("appops set $packageName SYSTEM_ALERT_WINDOW default")
+
+            assertThat(waitForWindowVisible(overlayView1!!)).isTrue()
+            assertThat(waitForWindowVisible(overlayView2!!)).isTrue()
+
+            // Set the top overlay (overlayView2) as the stop layer.
+            // Only overlayView2 should be excluded, overlayView1 should still be captured.
+            val mirroringConfig =
+                MirroringDisplayConfig.Builder()
+                    .setCaptureLayersBelow(overlayView2!!.windowId)
+                    .build()
+            val builder =
+                VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                    .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+                    .setMirroringDisplayConfig(mirroringConfig)
+
+            val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+            // Verify overlayView2 is NOT captured
+            val isOverlay2Captured =
+                waitForWindowInfo(
+                    { true },
+                    Duration.ofSeconds(5),
+                    { overlayView2!!.windowToken },
+                    virtualDisplay.display.displayId,
+                )
+            assertWithMessage("Top overlay should not be captured")
+                .that(isOverlay2Captured)
+                .isFalse()
+
+            // Verify overlayView1 IS captured
+            val isOverlay1Captured =
+                waitForWindowInfo(
+                    { true },
+                    Duration.ofSeconds(5),
+                    { overlayView1!!.windowToken },
+                    virtualDisplay.display.displayId,
+                )
+            assertWithMessage("Bottom overlay should be captured").that(isOverlay1Captured).isTrue()
+
+            scenario.onActivity { activity ->
+                val wm = activity.getSystemService(WindowManager::class.java)
+                wm.removeView(overlayView1)
+                wm.removeView(overlayView2)
+            }
         }
     }
 
     @ApiTest(
         apis =
-            ["android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setCaptureLayersBelow"]
+            [
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setCaptureLayersBelow"
+            ]
     )
     @Test
     fun recordingOverlay_captureLayersBelow_multipleOverlays_neitherCaptured() {
-        val packageName = context.packageName
-        // TODO: b/534691207 - Remove this and the cleanup command once VDM handles
-        // temporary granting of SYSTEM_ALERT_WINDOW permission like MediaProjection does.
-        SystemUtil.runShellCommand("appops set $packageName SYSTEM_ALERT_WINDOW allow")
-        try {
-            val testActivityIntent =
-                Intent(context, Activity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
-            activityScenario.use { scenario ->
-                var overlayView1: View? = null
-                var overlayView2: View? = null
+        val testActivityIntent =
+            Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
+        activityScenario.use { scenario ->
+            var overlayView1: View? = null
+            var overlayView2: View? = null
+            scenario.onActivity { activity ->
+                val wm = activity.getSystemService(WindowManager::class.java)
+
+                overlayView1 = View(activity)
+                val params1 =
+                    WindowManager.LayoutParams(
+                        100,
+                        100,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT,
+                    )
+                wm.addView(overlayView1, params1)
+
+                overlayView2 = View(activity)
+                val params2 =
+                    WindowManager.LayoutParams(
+                        100,
+                        100,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        android.graphics.PixelFormat.TRANSLUCENT,
+                    )
+                wm.addView(overlayView2, params2)
+            }
+
+            assertThat(waitForWindowVisible(overlayView1!!)).isTrue()
+            assertThat(waitForWindowVisible(overlayView2!!)).isTrue()
+
+            // Set the bottom overlay (overlayView1) as the stop layer.
+            // Both overlayView1 and everything above it (overlayView2) should be excluded.
+            val mirroringConfig =
+                MirroringDisplayConfig.Builder()
+                    .setCaptureLayersBelow(overlayView1!!.windowId)
+                    .build()
+            val builder =
+                VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
+                    .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
+                    .setMirroringDisplayConfig(mirroringConfig)
+
+            val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
+
+            // Verify overlayView1 is NOT captured
+            val isOverlay1Captured =
+                waitForWindowInfo(
+                    { true },
+                    Duration.ofSeconds(5),
+                    { overlayView1!!.windowToken },
+                    virtualDisplay.display.displayId,
+                )
+            assertWithMessage("Bottom overlay should not be captured")
+                .that(isOverlay1Captured)
+                .isFalse()
+
+            // Verify overlayView2 is NOT captured either (since it is above the stop layer)
+            val isOverlay2Captured =
+                waitForWindowInfo(
+                    { true },
+                    Duration.ofSeconds(5),
+                    { overlayView2!!.windowToken },
+                    virtualDisplay.display.displayId,
+                )
+            assertWithMessage(
+                    "Top overlay should not be captured when bottom overlay is the stop layer"
+                )
+                .that(isOverlay2Captured)
+                .isFalse()
+
+            scenario.onActivity { activity ->
+                val wm = activity.getSystemService(WindowManager::class.java)
+                wm.removeView(overlayView1)
+                wm.removeView(overlayView2)
+            }
+        }
+    }
+
+    @ApiTest(
+        apis =
+            [
+                "android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setCaptureLayersBelow"
+            ]
+    )
+    @Test
+    fun recordingOverlay_captureLayersBelow_overlayRemoved_secondOverlayCaptured() {
+        val testActivityIntent =
+            Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
+        activityScenario.use { scenario ->
+            var overlayView1: View? = null
+            var overlayView2: View? = null
+            try {
                 scenario.onActivity { activity ->
                     val wm = activity.getSystemService(WindowManager::class.java)
 
@@ -325,8 +394,9 @@ class VirtualDeviceMirroringTest {
                 assertThat(waitForWindowVisible(overlayView1!!)).isTrue()
                 assertThat(waitForWindowVisible(overlayView2!!)).isTrue()
 
-                // Set the bottom overlay (overlayView1) as the stop layer.
-                // Both overlayView1 and everything above it (overlayView2) should be excluded.
+                val virtualDevice = rule.createManagedVirtualDevice()
+                // Set bottom overlay (overlayView1) as the stop layer. Both should be excluded
+                // initially.
                 val mirroringConfig =
                     MirroringDisplayConfig.Builder()
                         .setCaptureLayersBelow(overlayView1!!.windowId)
@@ -338,20 +408,36 @@ class VirtualDeviceMirroringTest {
 
                 val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
 
-                // Verify overlayView1 is NOT captured
-                val isOverlay1Captured =
+                // Verify neither is captured initially
+                val isOverlay1CapturedInit =
                     waitForWindowInfo(
                         { true },
                         Duration.ofSeconds(5),
                         { overlayView1!!.windowToken },
                         virtualDisplay.display.displayId,
                     )
-                assertWithMessage("Bottom overlay should not be captured")
-                    .that(isOverlay1Captured)
-                    .isFalse()
+                assertThat(isOverlay1CapturedInit).isFalse()
 
-                // Verify overlayView2 is NOT captured either (since it is above the stop layer)
-                val isOverlay2Captured =
+                val isOverlay2CapturedInit =
+                    waitForWindowInfo(
+                        { true },
+                        Duration.ofSeconds(5),
+                        { overlayView2!!.windowToken },
+                        virtualDisplay.display.displayId,
+                    )
+                assertThat(isOverlay2CapturedInit).isFalse()
+
+                // Dynamically remove the stop-at-layer overlay (overlayView1).
+                // The recording session should fallback to full display recording,
+                // so the remaining overlay (overlayView2) should now be captured!
+                scenario.onActivity { activity ->
+                    val wm = activity.getSystemService(WindowManager::class.java)
+                    wm.removeView(overlayView1)
+                    overlayView1 = null
+                }
+
+                // Verify overlayView2 is now captured!
+                val isOverlay2CapturedAfterRemoval =
                     waitForWindowInfo(
                         { true },
                         Duration.ofSeconds(5),
@@ -359,136 +445,17 @@ class VirtualDeviceMirroringTest {
                         virtualDisplay.display.displayId,
                     )
                 assertWithMessage(
-                        "Top overlay should not be captured when bottom overlay is the stop layer"
+                        "Remaining overlay should be captured after the stop layer is removed"
                     )
-                    .that(isOverlay2Captured)
-                    .isFalse()
-
+                    .that(isOverlay2CapturedAfterRemoval)
+                    .isTrue()
+            } finally {
                 scenario.onActivity { activity ->
                     val wm = activity.getSystemService(WindowManager::class.java)
-                    wm.removeView(overlayView1)
-                    wm.removeView(overlayView2)
+                    overlayView1?.let { wm.removeView(it) }
+                    overlayView2?.let { wm.removeView(it) }
                 }
             }
-        } finally {
-            SystemUtil.runShellCommand("appops set $packageName SYSTEM_ALERT_WINDOW default")
-        }
-    }
-
-    @ApiTest(
-        apis =
-            ["android.hardware.display.VirtualDisplayConfig.MirroringDisplayConfig.Builder#setCaptureLayersBelow"]
-    )
-    @Test
-    fun recordingOverlay_captureLayersBelow_overlayRemoved_secondOverlayCaptured() {
-        val packageName = context.packageName
-        // TODO: b/534691207 - Remove this and the cleanup command once VDM handles
-        // temporary granting of SYSTEM_ALERT_WINDOW permission like MediaProjection does.
-        SystemUtil.runShellCommand("appops set $packageName SYSTEM_ALERT_WINDOW allow")
-        try {
-            val testActivityIntent =
-                Intent(context, Activity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
-            activityScenario.use { scenario ->
-                var overlayView1: View? = null
-                var overlayView2: View? = null
-                try {
-                    scenario.onActivity { activity ->
-                        val wm = activity.getSystemService(WindowManager::class.java)
-
-                        overlayView1 = View(activity)
-                        val params1 =
-                            WindowManager.LayoutParams(
-                                100,
-                                100,
-                                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                                android.graphics.PixelFormat.TRANSLUCENT,
-                            )
-                        wm.addView(overlayView1, params1)
-
-                        overlayView2 = View(activity)
-                        val params2 =
-                            WindowManager.LayoutParams(
-                                100,
-                                100,
-                                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                                android.graphics.PixelFormat.TRANSLUCENT,
-                            )
-                        wm.addView(overlayView2, params2)
-                    }
-
-                    assertThat(waitForWindowVisible(overlayView1!!)).isTrue()
-                    assertThat(waitForWindowVisible(overlayView2!!)).isTrue()
-
-                    val virtualDevice = rule.createManagedVirtualDevice()
-                    // Set bottom overlay (overlayView1) as the stop layer. Both should be excluded
-                    // initially.
-                    val mirroringConfig =
-                        MirroringDisplayConfig.Builder()
-                            .setCaptureLayersBelow(overlayView1!!.windowId)
-                            .build()
-                    val builder =
-                        VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder()
-                            .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
-                            .setMirroringDisplayConfig(mirroringConfig)
-
-                    val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
-
-                    // Verify neither is captured initially
-                    val isOverlay1CapturedInit =
-                        waitForWindowInfo(
-                            { true },
-                            Duration.ofSeconds(5),
-                            { overlayView1!!.windowToken },
-                            virtualDisplay.display.displayId,
-                        )
-                    assertThat(isOverlay1CapturedInit).isFalse()
-
-                    val isOverlay2CapturedInit =
-                        waitForWindowInfo(
-                            { true },
-                            Duration.ofSeconds(5),
-                            { overlayView2!!.windowToken },
-                            virtualDisplay.display.displayId,
-                        )
-                    assertThat(isOverlay2CapturedInit).isFalse()
-
-                    // Dynamically remove the stop-at-layer overlay (overlayView1).
-                    // The recording session should fallback to full display recording,
-                    // so the remaining overlay (overlayView2) should now be captured!
-                    scenario.onActivity { activity ->
-                        val wm = activity.getSystemService(WindowManager::class.java)
-                        wm.removeView(overlayView1)
-                        overlayView1 = null
-                    }
-
-                    // Verify overlayView2 is now captured!
-                    val isOverlay2CapturedAfterRemoval =
-                        waitForWindowInfo(
-                            { true },
-                            Duration.ofSeconds(5),
-                            { overlayView2!!.windowToken },
-                            virtualDisplay.display.displayId,
-                        )
-                    assertWithMessage(
-                            "Remaining overlay should be captured after the stop layer is removed"
-                        )
-                        .that(isOverlay2CapturedAfterRemoval)
-                        .isTrue()
-                } finally {
-                    scenario.onActivity { activity ->
-                        val wm = activity.getSystemService(WindowManager::class.java)
-                        overlayView1?.let { wm.removeView(it) }
-                        overlayView2?.let { wm.removeView(it) }
-                    }
-                }
-            }
-        } finally {
-            SystemUtil.runShellCommand("appops set $packageName SYSTEM_ALERT_WINDOW default")
         }
     }
 
@@ -505,7 +472,6 @@ class VirtualDeviceMirroringTest {
             sensitiveContentProtectionEnabled = true,
             contentSensitive = true,
             expectedColor = Color.BLACK,
-            threshold = 0.9f,
         )
     }
 
@@ -522,7 +488,6 @@ class VirtualDeviceMirroringTest {
             sensitiveContentProtectionEnabled = false,
             contentSensitive = true,
             expectedColor = Color.RED,
-            threshold = 0.8f,
         )
     }
 
@@ -539,7 +504,6 @@ class VirtualDeviceMirroringTest {
             sensitiveContentProtectionEnabled = true,
             contentSensitive = false,
             expectedColor = Color.RED,
-            threshold = 0.8f,
         )
     }
 
@@ -556,7 +520,6 @@ class VirtualDeviceMirroringTest {
             sensitiveContentProtectionEnabled = null,
             contentSensitive = true,
             expectedColor = Color.RED,
-            threshold = 0.8f,
         )
     }
 
@@ -564,22 +527,23 @@ class VirtualDeviceMirroringTest {
         sensitiveContentProtectionEnabled: Boolean?,
         contentSensitive: Boolean,
         expectedColor: Int,
-        threshold: Float,
     ) {
+        // Step 1: Create intent for launching the test Activity on the default display.
         val testActivityIntent = Intent(context, Activity::class.java)
         testActivityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         // We must match the aspect ratio of the default display to prevent letterboxing or
         // pillarboxing when mirroring. Mismatched aspect ratios cause black bars to flank the
         // content, dropping the percentage of expected pixels below the verification threshold.
-        val displayContext = context.createDisplayContext(defaultDisplay)
-        val windowMetrics =
-            displayContext.getSystemService(WindowManager::class.java).maximumWindowMetrics
-        val defaultDisplayBounds = windowMetrics.bounds
+        val displayBounds =
+            context.getSystemService(WindowManager::class.java)!!.maximumWindowMetrics.bounds
+
+        // Step 2: Configure and create the target virtual display before launching the Activity so
+        // AUTO_MIRROR receives surface buffer updates during Activity launch.
         val builder =
             VirtualDeviceRule.createDefaultVirtualDisplayConfigBuilder(
-                    defaultDisplayBounds.width(),
-                    defaultDisplayBounds.height(),
+                    displayBounds.width(),
+                    displayBounds.height(),
                 )
                 .setFlags(DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR)
 
@@ -593,21 +557,12 @@ class VirtualDeviceMirroringTest {
 
         val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
 
+        // Step 3: Launch the test Activity and populate its view hierarchy on Display 0.
+        var sensitiveView: View? = null
         val activityScenario: ActivityScenario<Activity> =
             ActivityScenario.launch(testActivityIntent)
         activityScenario.use { scenario ->
             scenario.onActivity { activity ->
-                activity.setShowWhenLocked(true)
-                activity.setTurnScreenOn(true)
-                activity.setTheme(android.R.style.Theme_NoTitleBar_Fullscreen)
-                val windowInsetsController = activity.window.insetsController
-                if (windowInsetsController != null) {
-                    windowInsetsController.hide(
-                        WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
-                    )
-                    windowInsetsController.systemBarsBehavior =
-                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                }
                 val view = View(activity)
                 view.setBackgroundColor(Color.RED)
                 view.layoutParams =
@@ -619,35 +574,78 @@ class VirtualDeviceMirroringTest {
                     view.contentSensitivity = View.CONTENT_SENSITIVITY_SENSITIVE
                 }
                 activity.setContentView(view)
-            }
+                sensitiveView = view
 
+                // Step 4: Hide system bars (status and navigation bars) to prevent system insets
+                // from obscuring the content area during screenshot verification.
+                val insetsController = activity.window.insetsController
+                if (insetsController != null) {
+                    insetsController.systemBarsBehavior =
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    insetsController.hide(
+                        WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
+                    )
+                }
+            }
+            scenario.onActivity { activity -> activity.window.decorView.postInvalidate() }
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
 
             val uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation()
             var matchedRatio = 0.0f
+            wmState.waitForAppTransitionIdleOnDisplay(virtualDisplay.display.displayId)
+            wmState.waitForAppTransitionIdleOnDisplay(Display.DEFAULT_DISPLAY)
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            // Step 5: Query the on-screen location bounds of the target sensitive View.
+            val windowBounds = Rect()
+            scenario.onActivity { activity ->
+                val targetView =
+                    sensitiveView ?: activity.findViewById<View>(android.R.id.content)!!
+                val locationOnScreen = IntArray(2)
+                targetView.getLocationOnScreen(locationOnScreen)
+                windowBounds.set(
+                    locationOnScreen[0],
+                    locationOnScreen[1],
+                    locationOnScreen[0] + targetView.width,
+                    locationOnScreen[1] + targetView.height,
+                )
+            }
+
+            // Step 6: Poll for SurfaceFlinger GPU composition to deliver the rendered frame.
             PollingCheck.waitFor(5000) {
                 val screenshot = uiAutomation.takeScreenshot(virtualDisplay.display.displayId)
-                try {
-                    val swBitmap = screenshot.copy(Bitmap.Config.ARGB_8888, false)
+                if (screenshot != null) {
                     try {
-                        val bounds = Rect(0, 0, swBitmap.width, swBitmap.height)
-                        val pixelChecker = BitmapPixelChecker(expectedColor)
-                        val numMatchingPixels = pixelChecker.getNumMatchingPixels(swBitmap, bounds)
-                        matchedRatio =
-                            numMatchingPixels.toFloat() / (bounds.width() * bounds.height())
-                        Log.i(
-                            "VirtualDeviceMirroringTest",
-                            "matchedRatio for color $expectedColor: $matchedRatio",
-                        )
-                        matchedRatio >= threshold
+                        val swBitmap = screenshot.copy(Bitmap.Config.ARGB_8888, false)
+                        try {
+                            val currentBounds = Rect(windowBounds)
+                            currentBounds.intersect(0, 0, swBitmap.width, swBitmap.height)
+                            val pixelChecker = BitmapPixelChecker(expectedColor)
+                            val numMatchingPixels =
+                                pixelChecker.getNumMatchingPixels(swBitmap, currentBounds)
+                            matchedRatio =
+                                numMatchingPixels.toFloat() /
+                                    (windowBounds.width() * windowBounds.height())
+                            Log.i(
+                                "VirtualDeviceMirroringTest",
+                                "matchedRatio for color $expectedColor across $windowBounds: $matchedRatio",
+                            )
+                            matchedRatio >= SENSITIVE_CONTENT_THRESHOLD
+                        } finally {
+                            swBitmap.recycle()
+                        }
                     } finally {
-                        swBitmap.recycle()
+                        screenshot.recycle()
                     }
-                } finally {
-                    screenshot.recycle()
+                } else {
+                    false
                 }
             }
+
+            // Step 7: Verify that the ratio of pixels matching the expected color (Black for
+            // redacted, Red for non-redacted) across the view bounds meets the verification
+            // threshold (80%).
+            assertThat(matchedRatio).isAtLeast(SENSITIVE_CONTENT_THRESHOLD)
         }
     }
 

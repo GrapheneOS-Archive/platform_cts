@@ -393,15 +393,18 @@ filegroup {
 android_ravenwood_test {
     name: "CtsVerifierAudioRtsRavenwoodTest",
     srcs: [
-        "src/com/android/cts/verifier/audio/rts/utils/RtsTestUtils.java",
-        "src/com/android/cts/verifier/audio/rts/base/AudioRTS.java",
-        "src/com/android/cts/verifier/audio/rts/base/RigCapability.java",
-        "test/src/com/android/cts/verifier/audio/rts/utils/RtsTestUtilsTest.java",
+        "src/com/android/cts/verifier/audio/rts/base/*.java",
+        "src/com/android/cts/verifier/audio/rts/utils/*.java",
+        "src/com/android/cts/verifier/audio/rts/services/RtsHostBridgeService.java",
+        "test/src/com/android/cts/verifier/audio/rts/**/*.java",
     ],
     static_libs: [
         "androidx.test.rules",
         "androidx.test.ext.junit",
         "mockito-target-minus-junit4",
+        "audio_rts_api_proto_java",
+        "schema_test_metrics_all_test_metrics_java_proto",
+        "CtsVerifierLibT",
     ],
     auto_gen_config: true,
 }

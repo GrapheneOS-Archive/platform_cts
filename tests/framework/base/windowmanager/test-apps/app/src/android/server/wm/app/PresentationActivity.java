@@ -17,6 +17,7 @@
 package android.server.wm.app;
 
 import static android.server.wm.app.Components.PresentationActivity.HIDE_PRESENTATION;
+import static android.server.wm.app.Components.PresentationActivity.SHOW_PRESENTATION;
 
 import android.app.Activity;
 import android.app.Presentation;
@@ -43,6 +44,9 @@ public class PresentationActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mLastIntent = getIntent();
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(HIDE_PRESENTATION);
+        filter.addAction(SHOW_PRESENTATION);
         registerReceiver(
                 new BroadcastReceiver() {
                     @Override
@@ -52,10 +56,17 @@ public class PresentationActivity extends Activity {
                                 mPresentation.hide();
                                 mPresentation = null;
                             }
+                        } else if (SHOW_PRESENTATION.equals(intent.getAction())) {
+                            if (mPresentation != null) {
+                                mPresentation.dismiss();
+                                mPresentation = null;
+                            }
+                            mLastIntent = intent;
+                            createPresentationWindow();
                         }
                     }
                 },
-                new IntentFilter(HIDE_PRESENTATION),
+                filter,
                 Context.RECEIVER_EXPORTED);
     }
 
@@ -89,7 +100,10 @@ public class PresentationActivity extends Activity {
         if (mLastIntent == null) return;
 
         final int displayId =
-                mLastIntent.getExtras().getInt(Components.PresentationActivity.KEY_DISPLAY_ID);
+                mLastIntent.getIntExtra(
+                        Components.PresentationActivity.KEY_DISPLAY_ID, Display.INVALID_DISPLAY);
+        if (displayId == Display.INVALID_DISPLAY) return;
+
         final Display presentationDisplay =
                 getSystemService(DisplayManager.class).getDisplay(displayId);
         if (presentationDisplay == null) {

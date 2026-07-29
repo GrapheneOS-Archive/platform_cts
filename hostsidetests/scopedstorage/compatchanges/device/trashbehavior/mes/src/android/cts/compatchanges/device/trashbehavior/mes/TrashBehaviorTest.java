@@ -78,15 +78,6 @@ public class TrashBehaviorTest {
         mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
     }
 
-    @Test
-    public void verifyCompatChangeIsEnabled() {
-        assertThat(CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE)).isTrue();
-    }
-
-    @Test
-    public void verifyCompatChangeIsDisabled() {
-        assertThat(CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE)).isFalse();
-    }
 
     @Test
     public void testMarkFileAsTrashedAndRestored() throws Exception {

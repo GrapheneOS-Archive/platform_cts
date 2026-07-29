@@ -20,9 +20,14 @@ import static com.android.cts.verifier.TestListActivity.getDisplayMode;
 import static com.android.cts.verifier.TestListAdapter.setTestNameSuffix;
 
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.res.Resources;
 import android.graphics.Color;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -37,11 +42,25 @@ import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioT
 public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivity {
     private static final String TAG = "USBAudioPeripheralButtonsActivity";
 
+    private static final String ACTION_VOLUME_CHANGED =
+            "android.media.VOLUME_CHANGED_ACTION";
+    private static final String EXTRA_VOLUME_STREAM_TYPE =
+            "android.media.EXTRA_VOLUME_STREAM_TYPE";
+    private static final String EXTRA_VOLUME_STREAM_VALUE =
+            "android.media.EXTRA_VOLUME_STREAM_VALUE";
+    private static final String EXTRA_PREV_VOLUME_STREAM_VALUE =
+            "android.media.EXTRA_PREV_VOLUME_STREAM_VALUE";
+
     // State
     private boolean mHasBtnA;
     private boolean mHasBtnB;
     private boolean mHasBtnC;
-    private boolean mInterceptedVolume;
+    private boolean mIsVolumeFixed;
+
+    private int mOriginalVolume = -1;
+    private boolean mVolumeChanged = false;
+    private boolean mExpectInitialVolumeChange = false;
+    private BroadcastReceiver mVolumeReceiver;
 
     // Widgets
     private TextView mBtnALabelTxt;
@@ -76,6 +95,8 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
 
         mRequireReportLogToPass = true;
 
+        mIsVolumeFixed = getAudioManager().isVolumeFixed();
+
         connectPeripheralStatusWidgets();
 
         mBtnALabelTxt = (TextView)findViewById(R.id.uap_buttonsBtnALabelTx);
@@ -86,12 +107,9 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
         mBtnBStatusTxt = (TextView)findViewById(R.id.uap_buttonsBtnBStatusTx);
         mBtnCStatusTxt = (TextView)findViewById(R.id.uap_buttonsBtnCStatusTx);
 
-        int resourceId = Resources.getSystem().getIdentifier("config_handleVolumeKeysInWindowManager",
-                                                       "bool",
-                                                       "android");
-        mInterceptedVolume = (resourceId != 0 && Resources.getSystem().getBoolean(resourceId));
-
-        if (mInterceptedVolume) {
+        if (mIsVolumeFixed) {
+            mBtnALabelTxt.setVisibility(View.GONE);
+            mBtnAStatusTxt.setVisibility(View.GONE);
             mBtnBLabelTxt.setVisibility(View.GONE);
             mBtnBStatusTxt.setVisibility(View.GONE);
             mBtnCLabelTxt.setVisibility(View.GONE);
@@ -109,16 +127,77 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
         updateTestState();
     }
 
+    @Override
+    public void onStart() {
+        super.onStart();
+        if (!mIsVolumeFixed) {
+            mVolumeReceiver =
+                    new BroadcastReceiver() {
+                        @Override
+                        public void onReceive(Context context, Intent intent) {
+                            if (ACTION_VOLUME_CHANGED.equals(intent.getAction())) {
+                                int streamType =
+                                        intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, -1);
+                                if (streamType == AudioManager.STREAM_MUSIC) {
+                                    int newVol =
+                                            intent.getIntExtra(EXTRA_VOLUME_STREAM_VALUE, -1);
+                                    int prevVol =
+                                            intent.getIntExtra(
+                                                    EXTRA_PREV_VOLUME_STREAM_VALUE, -1);
+
+                                    // Ignore initial VOLUME_CHANGED_ACTION broadcast generated
+                                    // by setup setStreamVolume calls.
+                                    if (mExpectInitialVolumeChange) {
+                                        mExpectInitialVolumeChange = false;
+                                        return;
+                                    }
+
+                                    if (mIsPeripheralAttached) {
+                                        // If volume level increased, Volume UP key was pressed
+                                        if (newVol > prevVol) {
+                                            mHasBtnB = true;
+                                        // If volume level decreased, Volume DOWN key was pressed
+                                        } else if (newVol < prevVol) {
+                                            mHasBtnC = true;
+                                        }
+                                        showButtonsState();
+                                        updateTestState();
+                                    }
+                                }
+                            }
+                        }
+                    };
+            IntentFilter filter = new IntentFilter(ACTION_VOLUME_CHANGED);
+            registerReceiver(mVolumeReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        }
+    }
+
+    @Override
+    public void onStop() {
+        if (!mIsVolumeFixed && mVolumeChanged && mIsPeripheralAttached) {
+            getAudioManager().setStreamVolume(AudioManager.STREAM_MUSIC, mOriginalVolume, 0);
+            mOriginalVolume = -1;
+            mVolumeChanged = false;
+        }
+        if (mVolumeReceiver != null) {
+            try {
+                unregisterReceiver(mVolumeReceiver);
+            } catch (IllegalArgumentException e) {
+                Log.w(TAG, "Error unregistering mVolumeReceiver", e);
+            }
+            mVolumeReceiver = null;
+        }
+        super.onStop();
+    }
+
     private void showButtonsState() {
         int ctrlColor = mIsPeripheralAttached ? Color.WHITE : Color.GRAY;
         mBtnALabelTxt.setTextColor(ctrlColor);
         mBtnAStatusTxt.setTextColor(ctrlColor);
-        if (!mInterceptedVolume) {
-            mBtnBLabelTxt.setTextColor(ctrlColor);
-            mBtnBStatusTxt.setTextColor(ctrlColor);
-            mBtnCLabelTxt.setTextColor(ctrlColor);
-            mBtnCStatusTxt.setTextColor(ctrlColor);
-        }
+        mBtnBLabelTxt.setTextColor(ctrlColor);
+        mBtnBStatusTxt.setTextColor(ctrlColor);
+        mBtnCLabelTxt.setTextColor(ctrlColor);
+        mBtnCStatusTxt.setTextColor(ctrlColor);
 
         mBtnAStatusTxt.setText(getString(
             mHasBtnA ? R.string.uapButtonsRecognized : R.string.uapButtonsNotRecognized));
@@ -136,8 +215,8 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
             return;
         }
         if (hasRun()) {
-            boolean hasPassedTest = mInterceptedVolume ? mHasBtnA : mHasBtnA && mHasBtnB && mHasBtnC;
-            Log.i(TAG, "match:" + hasPassedTest + " interceptedVolume:" + mInterceptedVolume);
+            boolean hasPassedTest = mIsVolumeFixed || (mHasBtnA && mHasBtnB && mHasBtnC);
+            Log.i(TAG, "match:" + hasPassedTest + " isVolumeFixed:" + mIsVolumeFixed);
             if (hasPassedTest) {
                 markAsPassed(null);
             } else {
@@ -148,6 +227,11 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
         }
     }
 
+    // Note: Volume key events may not reach onKeyDown() if they are
+    // intercepted by PhoneWindowManager (e.g., on devices where
+    // config_handleVolumeKeysInWindowManager is true). In such cases,
+    // volume changes are instead detected via mVolumeReceiver's
+    // VOLUME_CHANGED_ACTION broadcast listener.
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         // Log.i(TAG, "onKeyDown(" + keyCode + ")");
@@ -180,6 +264,16 @@ public class USBAudioPeripheralButtonsActivity extends USBAudioPeripheralActivit
     @Override
     public void updateConnectStatus() {
         mHasBtnA = mHasBtnB = mHasBtnC = false;
+        if (!mIsVolumeFixed && mIsPeripheralAttached && !mVolumeChanged) {
+            mOriginalVolume = getAudioManager().getStreamVolume(AudioManager.STREAM_MUSIC);
+            int minVol = getAudioManager().getStreamMinVolume(AudioManager.STREAM_MUSIC);
+            int targetVol = minVol + 1;
+            if (mOriginalVolume != targetVol) {
+                mExpectInitialVolumeChange = true;
+                getAudioManager().setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0);
+                mVolumeChanged = true;
+            }
+        }
         showButtonsState();
         updateTestState();
     }

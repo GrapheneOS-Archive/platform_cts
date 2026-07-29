@@ -656,11 +656,14 @@ public class PccSandboxManagerTest {
                         | PackageManager.MATCH_DIRECT_BOOT_AWARE
                         | PackageManager.MATCH_DIRECT_BOOT_UNAWARE
                         | PackageManager.MATCH_SYSTEM_ONLY;
-        ResolveInfo resolveInfo = pm.resolveActivity(new Intent(Settings.ACTION_SETTINGS), flags);
-        String settingsPackageName =
-                (resolveInfo != null && resolveInfo.activityInfo != null)
-                        ? resolveInfo.activityInfo.packageName
-                        : "com.android.settings";
+        List<ResolveInfo> settingsApps =
+                pm.queryIntentActivities(new Intent(Settings.ACTION_SETTINGS), flags);
+        Set<Integer> allowedAppIds = new HashSet<>();
+        for (ResolveInfo info : settingsApps) {
+            if (info.activityInfo != null && info.activityInfo.applicationInfo != null) {
+                allowedAppIds.add(UserHandle.getAppId(info.activityInfo.applicationInfo.uid));
+            }
+        }
         List<PackageInfo> packages =
                 pm.getPackagesHoldingPermissions(
                         new String[] {
@@ -669,16 +672,16 @@ public class PccSandboxManagerTest {
                         PackageManager.GET_PERMISSIONS);
 
         for (PackageInfo pkg : packages) {
+            boolean isAllowedAppId =
+                    allowedAppIds.contains(UserHandle.getAppId(pkg.applicationInfo.uid));
             assertWithMessage(
                             "Package "
                                     + pkg.packageName
                                     + " MUST NOT hold ACCESS_PRIVATE_COMPUTE_AUDIT_DATA or"
-                                    + " MODIFY_PRIVATE_COMPUTE_AUDIT_STATE permission. Only the"
-                                    + " Settings ("
-                                    + settingsPackageName
-                                    + ") is allowed.")
-                    .that(pkg.packageName)
-                    .isEqualTo(settingsPackageName);
+                                    + " MODIFY_PRIVATE_COMPUTE_AUDIT_STATE permission. Only"
+                                    + " packages sharing Settings UID are allowed.")
+                    .that(isAllowedAppId)
+                    .isTrue();
         }
     }
 

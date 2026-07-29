@@ -286,19 +286,6 @@
         4. Open CtsCarWatchdogCompanionApp from the launcher.\n\n
         Pass the test only if the companion app opened successfully.</string>
     <string name="car_launcher_test_button_label">Open Launcher</string>
-    <string name="gear_selection_test">Gear Selection Test</string>
-    <string name="gear_selection_test_desc">This test ensures that the
-      GEAR_SELECTION property is implemented correctly.\n\nShift the car\'s
-      gear to the expected gear value. If it is able to shift to all the
-      implemented gears then the pass button will be enabled.</string>
-    <string name="expected_gear_selection_title">Expected Gear Selection</string>
-    <string name="current_gear_selection_title">Current Gear Selection</string>
-    <string name="parking_brake_on_test">PARKING_BRAKE_ON Test</string>
-    <string name="parking_brake_on_test_desc">This test ensures that the
-      PARKING_BRAKE_ON property is implemented correctly.\n\nFollow the
-      instructions on the screen to engage and disengage the parking brake. When
-      the instructions are completed, the pass button will be enabled.</string>
-    <string name="current_parking_brake_on_value_title">Current PARKING_BRAKE_ON Value:</string>
     <string name="da_no_policy">1. Press the \"Generate Policy\" to create a random device
         policy\n\n2. Press \"Apply Policy\" to put the policy into effect.\n\n3. Reboot your
         device and return to this test in the CTS Verifier.

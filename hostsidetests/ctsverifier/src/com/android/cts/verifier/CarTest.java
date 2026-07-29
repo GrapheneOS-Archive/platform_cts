@@ -56,26 +56,6 @@ public final class CarTest extends CtsVerifierTest {
     @Test
     @SupportMultiDisplayMode
     // MultiDisplayMode
-    public void GearSelectionTest() throws Exception {
-        requireFeatures("android.hardware.type.automotive");
-
-        runTest(".car.GearSelectionTestActivity");
-    }
-
-    @Interactive
-    @Test
-    @SupportMultiDisplayMode
-    // MultiDisplayMode
-    public void ParkingBrakeOnTest() throws Exception {
-        requireFeatures("android.hardware.type.automotive");
-
-        runTest(".car.ParkingBrakeOnTestActivity");
-    }
-
-    @Interactive
-    @Test
-    @SupportMultiDisplayMode
-    // MultiDisplayMode
     @ApiTest(
             apis =
                     "android.car.settings.CarSettings.Secure#"
@@ -90,7 +70,7 @@ public final class CarTest extends CtsVerifierTest {
     @Test
     @SupportMultiDisplayMode
     // MultiDisplayMode
-    @CddTest(requirements = "8.3/A-1-3|8.3/A-1-4")
+    @CddTest(requirements = {"8.3/A-1-3", "8.3/A-1-4"})
     public void GarageModeTest() throws Exception {
         requireFeatures("android.hardware.type.automotive");
 

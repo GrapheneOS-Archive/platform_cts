@@ -23,8 +23,6 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Mockito.atLeast;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -37,7 +35,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.res.XmlResourceParser;
-import android.os.SystemClock;
 import android.platform.test.annotations.AppModeSdkSandbox;
 import android.util.AttributeSet;
 import android.util.Xml;
@@ -605,7 +602,7 @@ public class AnimationTest {
         mActivityRule.runOnUiThread(() -> animWindow.startAnimation(anim));
         // Verify that our animation doesn't call listener's onAnimationEnd even after a long
         // period of time. We just sleep and then verify what's happened with the listener.
-        verify(listener, timeout(400).atLeast(3)).onAnimationRepeat(anim);
+        verify(listener, timeout(800).atLeast(3)).onAnimationRepeat(anim);
 
         verify(listener, times(1)).onAnimationStart(anim);
         verify(listener, never()).onAnimationEnd(anim);

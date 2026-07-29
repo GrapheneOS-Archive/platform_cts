@@ -65,6 +65,7 @@
         <option name="test-file-name" value="CtsPropertyCameraCompatEnableRefreshViaPauseOptOutApp.apk"/>
         <option name="test-file-name" value="CtsPropertyCompatAllowExcludeCaptionInsetsOptOutApp.apk"/>
         <option name="test-file-name" value="CtsDeviceServicesTestApp.apk" />
+        <option name="test-file-name" value="CtsDeviceServicesTestSecondApp.apk" />
         <option name="test-file-name" value="CtsMockInputMethod.apk" />
         <option name="test-file-name" value="CtsMockInputMethod2.apk" />
         <option name="test-file-name" value="CtsWindowManagerExternalApp.apk" />

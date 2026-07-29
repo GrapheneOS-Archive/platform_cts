@@ -18,6 +18,7 @@ package android.car.cts.utils;
 
 import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY;
 import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC;
+import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_TRUSTED;
 import static android.view.Display.DEFAULT_DISPLAY;
 
 import android.content.Context;
@@ -55,14 +56,44 @@ public class DisplayUtils {
          */
         public Display createDisplay(Context context, int width, int height, int density,
                                      boolean isPrivate) {
+            return createDisplay(
+                    context, width, height, density, isPrivate, /* isTrusted= */ false);
+        }
+
+        /**
+         * Creates a virtual display with the given parameters, optionally creating a trusted
+         * display.
+         *
+         * @param context
+         * @param width
+         * @param height
+         * @param density
+         * @param isPrivate true if this display is a private display.
+         * @param isTrusted true if this display is a trusted display.
+         * @return a virtual display
+         * @throws IllegalStateException if tries to create multiple virtual displays within a
+         *     session.
+         */
+        public Display createDisplay(
+                Context context,
+                int width,
+                int height,
+                int density,
+                boolean isPrivate,
+                boolean isTrusted) {
             if (mReader != null) {
                 throw new IllegalStateException(
                         "Only one display can be created during this session.");
             }
             mReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888,
                     1 /* maxImages */);
-            int flags = isPrivate ? 0
-                    : (VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY | VIRTUAL_DISPLAY_FLAG_PUBLIC);
+            int flags =
+                    isPrivate
+                            ? 0
+                            : (VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY | VIRTUAL_DISPLAY_FLAG_PUBLIC);
+            if (isTrusted) {
+                flags |= VIRTUAL_DISPLAY_FLAG_TRUSTED;
+            }
             DisplayManager displayManager = context.getSystemService(DisplayManager.class);
             mVirtualDisplay = displayManager.createVirtualDisplay(CONTEXT_HELPER_CTS_DISPLAY_NAME,
                     width, height, density, mReader.getSurface(), flags);

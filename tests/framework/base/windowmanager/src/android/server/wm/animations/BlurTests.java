@@ -55,7 +55,6 @@ import androidx.core.view.WindowCompat;
 import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
-import androidx.test.filters.FlakyTest;
 import androidx.test.uiautomator.UiDevice;
 
 import com.android.compatibility.common.util.ApiTest;
@@ -315,7 +314,6 @@ public class BlurTests extends WindowManagerTestBase {
         });
     }
 
-    @FlakyTest(bugId = 382609163)
     @Test
     @ApiTest(
             apis = {

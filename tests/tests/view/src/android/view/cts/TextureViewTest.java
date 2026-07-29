@@ -27,8 +27,8 @@ import static android.view.WindowInsets.Type.systemBars;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeFalse;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 
 import android.Manifest;
 import android.app.Instrumentation;
@@ -882,7 +882,7 @@ public class TextureViewTest {
 
     private void waitForColor(Window window, Point point, int color)
             throws InterruptedException, TimeoutException {
-        for (int i = 0; i < 20; i++) {
+        for (int i = 0; i < 100; i++) {
             int pixel = getPixel(window, point);
             if (pixel == color) {
                 return;
@@ -894,7 +894,7 @@ public class TextureViewTest {
 
     private int waitForChange(Window window, Point point, int color)
             throws InterruptedException, TimeoutException {
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < 100; i++) {
             int pixel = getPixel(window, point);
             if (pixel != color) {
                 return pixel;

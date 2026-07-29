@@ -42,6 +42,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.flagging.AconfigPackage
+import android.platform.test.annotations.RequiresFlagsEnabled
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnPrimaryUser
@@ -213,9 +214,7 @@ class SearchAppFunctionsTest {
             val functionsGroupByPackage = results.groupBy { it.packageMetadata.packageName }
 
             assertThat(functionsGroupByPackage.keys).containsAnyIn(getVisiblePackages())
-            assertThat(
-                    functionsGroupByPackage[HelperApp.PACKAGE_NAME]!!.map { it.name }
-                )
+            assertThat(functionsGroupByPackage[HelperApp.PACKAGE_NAME]!!.map { it.name })
                 .containsExactlyElementsIn(HelperApp.FunctionNames.ALL_FUNCTIONS)
             assertThat(
                     functionsGroupByPackage[DynamicSchemaHelperApp.PACKAGE_NAME]!!.map { it.name }
@@ -231,36 +230,23 @@ class SearchAppFunctionsTest {
     @EnsureHasNoDeviceOwner
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctions_appLevelAppFunctionsWithV1Xml_shouldSeeAllPlatformFields() = doBlocking {
-        installPackage(
-            HelperApp.APK_PATH,
-            HelperApp.PACKAGE_NAME,
-            context,
-            checkIndexation = true,
-        )
+        installPackage(HelperApp.APK_PATH, HelperApp.PACKAGE_NAME, context, checkIndexation = true)
 
         val searchSpec =
-            AppFunctionSearchSpec.Builder()
-                .setPackageNames(setOf(HelperApp.PACKAGE_NAME))
-                .build()
+            AppFunctionSearchSpec.Builder().setPackageNames(setOf(HelperApp.PACKAGE_NAME)).build()
         val results: List<AppFunctionMetadata> = manager.searchAppFunctions(searchSpec)
 
         assertThat(results.map { it.name })
             .containsExactlyElementsIn(HelperApp.FunctionNames.ALL_FUNCTIONS)
         assertThat(
                 results
-                    .single {
-                        it.name ==
-                            HelperApp.FunctionNames.CONTEXT_CONCAT_STRINGS_FUNCTION
-                    }
+                    .single { it.name == HelperApp.FunctionNames.CONTEXT_CONCAT_STRINGS_FUNCTION }
                     .getScope()
             )
             .isEqualTo(AppFunctionMetadata.SCOPE_ACTIVITY)
         assertThat(
                 results
-                    .single {
-                        it.name ==
-                            HelperApp.FunctionNames.CONTEXT_CONCAT_STRINGS_FUNCTION
-                    }
+                    .single { it.name == HelperApp.FunctionNames.CONTEXT_CONCAT_STRINGS_FUNCTION }
                     .getMetadataDocument()
                     .getPropertyBoolean(AppFunctionMetadata.PROPERTY_ENABLED_BY_DEFAULT)
             )
@@ -320,11 +306,7 @@ class SearchAppFunctionsTest {
                 val functionsGroupByPackage = results.groupBy { it.packageMetadata.packageName }
 
                 assertThat(functionsGroupByPackage.keys).containsAnyIn(getVisiblePackages())
-                assertThat(
-                        functionsGroupByPackage[HelperApp.PACKAGE_NAME]!!.map {
-                            it.name
-                        }
-                    )
+                assertThat(functionsGroupByPackage[HelperApp.PACKAGE_NAME]!!.map { it.name })
                     .containsExactlyElementsIn(HelperApp.FunctionNames.ALL_FUNCTIONS)
                 assertThat(
                         functionsGroupByPackage[DynamicSchemaHelperApp.PACKAGE_NAME]!!.map {
@@ -372,9 +354,7 @@ class SearchAppFunctionsTest {
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun searchAppFunctionsFromLegacySchema_shouldSucceedWithPermission() = doBlocking {
         val searchSpec =
-            AppFunctionSearchSpec.Builder()
-                .setPackageNames(setOf(HelperApp.PACKAGE_NAME))
-                .build()
+            AppFunctionSearchSpec.Builder().setPackageNames(setOf(HelperApp.PACKAGE_NAME)).build()
 
         val resultAppFunctionsByName: Map<AppFunctionName, AppFunctionMetadata> =
             manager.searchAppFunctions(searchSpec).associateBy { it.name }
@@ -469,6 +449,25 @@ class SearchAppFunctionsTest {
             resultAppFunctionsByName[DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT]!!,
             DynamicSchemaHelperApp.FunctionMetadata.ENABLED_BY_DEFAULT,
         )
+    }
+
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionMetadata#getAccessLevel"])
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    @RequiresFlagsEnabled(
+        android.app.appfunctions.flags.Flags.FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS
+    )
+    fun searchAppFunctions_defaultAccessLevel_isAndroidTrusted() = doBlocking {
+        val searchSpec =
+            AppFunctionSearchSpec.Builder()
+                .setFunctionNames(setOf(DynamicSchemaHelperApp.FunctionNames.ENABLED_BY_DEFAULT))
+                .build()
+
+        val resultAppFunctionsByName: Map<AppFunctionName, AppFunctionMetadata> =
+            manager.searchAppFunctions(searchSpec).associateBy { it.name }
+
+        assertThat(resultAppFunctionsByName.values.first().getAccessLevel())
+            .isEqualTo(AppFunctionMetadata.ACCESS_LEVEL_ANDROID_TRUSTED)
     }
 
     @Test
@@ -807,8 +806,7 @@ class SearchAppFunctionsTest {
                         MultiServicesHelperApp.Service2.TEST_SERVICE_NAME,
                     ),
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    /* flags= */
-                    0,
+                    /* flags= */ 0,
                 )
 
             retryAssert {

@@ -18,6 +18,7 @@ package {
 
 java_test_host {
     name: "CtsMediaBitstreamsTestCases",
+    team: "trendy_team_android_media_codec_framework",
     srcs: [
         "src/**/*.java",
         "common/src/**/*.java",

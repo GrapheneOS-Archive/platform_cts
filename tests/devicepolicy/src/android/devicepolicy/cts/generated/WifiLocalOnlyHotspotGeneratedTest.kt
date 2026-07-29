@@ -28,7 +28,6 @@ import com.android.bedstead.enterprise.annotations.UsesEnterprisePolicies
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
-import com.android.compatibility.common.util.ApiTest
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -60,14 +59,6 @@ public final class WifiLocalOnlyHotspotPolicyScopeDevice
     Flags.FLAG_POLICY_STREAMLINING_WIFI_LOCAL_ONLY_HOTSPOT,
 )
 @UsesEnterprisePolicies(scopeDevice = WifiLocalOnlyHotspotPolicyScopeDevice::class)
-@ApiTest(
-    apis =
-        [
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_LOCAL_ONLY_HOTSPOT",
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_LOCAL_ONLY_HOTSPOT_DISABLED",
-            "android.app.admin.policy.DeviceConnectivityManagement.Wifi#WIFI_LOCAL_ONLY_HOTSPOT_ENABLED",
-        ]
-)
 class WifiLocalOnlyHotspotGeneratedTest : CommonPolicyTests<Int>() {
 
     override val policyIdentifier by lazy { Wifi.WIFI_LOCAL_ONLY_HOTSPOT }

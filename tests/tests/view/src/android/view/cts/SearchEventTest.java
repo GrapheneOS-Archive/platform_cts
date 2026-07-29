@@ -34,6 +34,7 @@ import androidx.test.filters.MediumTest;
 import androidx.test.rule.ActivityTestRule;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.bedstead.harrier.annotations.RequireResourcesIntegerValue;
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 import com.android.compatibility.common.util.PollingCheck;
 
@@ -84,6 +85,7 @@ public class SearchEventTest {
     }
 
     @Test
+    @RequireResourcesIntegerValue(configName = "config_searchKeyBehavior", requiredValue = 0)
     public void testBasics() {
         // Only run for non-watch devices
         if (mActivity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH)
