@@ -31,6 +31,7 @@ import android.service.personalcontext.RenderToken;
 import android.service.personalcontext.hint.BundleHint;
 import android.service.personalcontext.hint.ContextHint;
 import android.service.personalcontext.hint.PublishedContextHint;
+import android.view.autofill.AutofillId;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -85,6 +86,21 @@ public class PersonalContextManagerTest {
     @After
     public void tearDown() throws Exception {
         mMockCloseable.close();
+    }
+
+    @ApiTest(
+            apis = {
+                "android.service.personalcontext.PersonalContextManager#publishRemoteAutofillHint",
+            })
+    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_BASED_WORKFLOWS)
+    @Test
+    public void testPublishRemoteAutofillHint() {
+        final ContextHint hint = new BundleHint.Builder().build();
+        final AutofillId autofillId = new AutofillId(1);
+        final android.app.assist.ActivityId activityId =
+                new android.app.assist.ActivityId(1, new android.os.Binder());
+
+        mPersonalContextManager.publishRemoteAutofillHint(hint, autofillId, activityId);
     }
 
     @ApiTest(
