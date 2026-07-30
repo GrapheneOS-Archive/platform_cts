@@ -86,15 +86,15 @@ class NetworkLoggingTest {
     // If a preceding test deletes a user, the user is immediately removed from UserManager but
     // may still linger in DPMS's internal memory map (mUserData) for a short time.
     // This rule blocks execution of @EnsureHasDeviceController tests until DPMS finishes cleaning
-    // up those deleted users (precondition check returns STATUS_OK), preventing qualification failure.
+    // up those deleted users (precondition check returns STATUS_OK), preventing qualification
+    // failure.
     @Rule(order = 0)
     @JvmField
     val dpmsCleanupRule = TestRule { base, description ->
         object : Statement() {
             override fun evaluate() {
-                val hasDeviceController = description.getAnnotation(
-                    EnsureHasDeviceController::class.java
-                ) != null
+                val hasDeviceController =
+                    description.getAnnotation(EnsureHasDeviceController::class.java) != null
 
                 if (hasDeviceController) {
                     waitForDpmsCleanup()
@@ -128,7 +128,7 @@ class NetworkLoggingTest {
         if (isProfileOwnerOnUser(deviceState.dpc())) {
             Assume.assumeTrue(
                 "Profile Owner on user is only allowed under streamlining flag",
-                Flags.policyStreamliningNetworkLoggingEnabled()
+                Flags.policyStreamliningNetworkLoggingEnabled(),
             )
         }
         removeUnaffiliatedUsersIfLoggingDeviceWide()
@@ -155,7 +155,7 @@ class NetworkLoggingTest {
         if (isProfileOwnerOnUser(deviceState.dpc())) {
             Assume.assumeTrue(
                 "Profile Owner on user is only allowed under streamlining flag",
-                Flags.policyStreamliningNetworkLoggingEnabled()
+                Flags.policyStreamliningNetworkLoggingEnabled(),
             )
         }
         removeUnaffiliatedUsersIfLoggingDeviceWide()
@@ -176,7 +176,7 @@ class NetworkLoggingTest {
         if (isProfileOwnerOnUser(deviceState.dpc())) {
             Assume.assumeTrue(
                 "Profile Owner on user is only allowed under streamlining flag",
-                Flags.policyStreamliningNetworkLoggingEnabled()
+                Flags.policyStreamliningNetworkLoggingEnabled(),
             )
         }
         removeUnaffiliatedUsersIfLoggingDeviceWide()
@@ -226,7 +226,7 @@ class NetworkLoggingTest {
     @RequireRunOnSystemUser
     @RequireFlagsEnabled(
         Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED,
-        Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING
+        Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING,
     )
     fun networkLogging_dpeEnabled_recordsDnsEvents() {
         val dcRoleHolder = deviceState.deviceController()
@@ -234,11 +234,9 @@ class NetworkLoggingTest {
         removeUnaffiliatedUsersIfLoggingDeviceWide()
 
         try {
-            dcRoleHolder.devicePolicyManager().setPolicy_integer(
-                policyIdentifier,
-                POLICY_SCOPE_USER,
-                NETWORK_LOGGING_ENABLED
-            )
+            dcRoleHolder
+                .devicePolicyManager()
+                .setPolicy_integer(policyIdentifier, POLICY_SCOPE_USER, NETWORK_LOGGING_ENABLED)
 
             val hostList = uniqueHostList(10)
             testApp.install(TestApis.users().instrumented()).use { primaryApp ->
@@ -382,7 +380,7 @@ class NetworkLoggingTest {
         if (isProfileOwnerOnUser(deviceState.dpc())) {
             Assume.assumeTrue(
                 "Profile Owner on user is only allowed under streamlining flag",
-                Flags.policyStreamliningNetworkLoggingEnabled()
+                Flags.policyStreamliningNetworkLoggingEnabled(),
             )
         }
         TestApis.users().ensureNoOtherUsersExcept { u: UserReference ->
@@ -510,8 +508,7 @@ class NetworkLoggingTest {
         }
     }
 
-    private fun getLogs(): List<NetworkEvent> =
-        getLogs(deviceState.dpc())
+    private fun getLogs(): List<NetworkEvent> = getLogs(deviceState.dpc())
 
     private fun getLogs(caller: RemotePolicyManager): List<NetworkEvent> {
         // Generate a unique network event to be used as a marker meaning that all the previous
@@ -525,11 +522,12 @@ class NetworkLoggingTest {
         // delegate. The modern Device Controller (DC) role holder must poll for logs using
         // retrieveNetworkLogs. Fall back to getLogsWithBroadcast once DPMS supports sending
         // notifications to the Device Controller.
-        val isDeviceController = try {
-            deviceState.deviceController().packageName() == caller.packageName()
-        } catch (e: IllegalStateException) {
-            false
-        }
+        val isDeviceController =
+            try {
+                deviceState.deviceController().packageName() == caller.packageName()
+            } catch (e: IllegalStateException) {
+                false
+            }
 
         if (isDeviceController) {
             return retrieveLogsPolled(caller, markerHost)
@@ -541,7 +539,7 @@ class NetworkLoggingTest {
     private fun getLogsCommon(
         markerHost: String,
         sleepMillis: Long,
-        batchProvider: () -> List<NetworkEvent>?
+        batchProvider: () -> List<NetworkEvent>?,
     ): List<NetworkEvent> {
         val result = ArrayList<NetworkEvent>()
         val deadline = SystemClock.elapsedRealtime() + Duration.ofMinutes(2).toMillis()
@@ -591,7 +589,7 @@ class NetworkLoggingTest {
 
     private fun retrieveLogsPolled(
         caller: RemotePolicyManager,
-        markerHost: String
+        markerHost: String,
     ): List<NetworkEvent> {
         var currentToken = 1L
         return getLogsCommon(markerHost, sleepMillis = 1000) {
@@ -671,12 +669,13 @@ class NetworkLoggingTest {
         // In Device Controller (DC) tests, no DPC is set up, so deviceState.dpcOnly()
         // will throw IllegalStateException. We catch it to safely assume the caller
         // is not a Profile Owner (PO) and proceed with cleanup.
-        val isProfileOwner = try {
-            val dpc = deviceState.dpcOnly()
-            dpc.devicePolicyManager().isProfileOwnerApp(dpc.packageName())
-        } catch (e: IllegalStateException) {
-            false
-        }
+        val isProfileOwner =
+            try {
+                val dpc = deviceState.dpcOnly()
+                dpc.devicePolicyManager().isProfileOwnerApp(dpc.packageName())
+            } catch (e: IllegalStateException) {
+                false
+            }
 
         if (!isProfileOwner) {
             ensureNoUnaffiliatedAdditionalUsers()
@@ -701,28 +700,30 @@ class NetworkLoggingTest {
 
     private fun waitForDpmsCleanup() {
         Log.d(TAG, "DeviceController test detected. Waiting for DPMS state to clear...")
-        val dpm = TestApis.context().instrumentedContext()
-            .getSystemService(DevicePolicyManager::class.java)!!
+        val dpm =
+            TestApis.context()
+                .instrumentedContext()
+                .getSystemService(DevicePolicyManager::class.java)!!
 
         val originalStates = TestApis.users().all().associateWith { it.setupComplete }
         originalStates.keys.forEach { it.setupComplete = false }
         try {
             Poll.forValue("provisioningPrecondition") {
-                TestApis.permissions().withPermission(
-                    "android.permission.MANAGE_PROFILE_AND_DEVICE_OWNERS"
-                ).use {
-                    dpm.checkProvisioningPrecondition(
-                        DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
-                        "com.android.DevicePolicyManagerRoleHolder"
-                    )
+                    TestApis.permissions()
+                        .withPermission("android.permission.MANAGE_PROFILE_AND_DEVICE_OWNERS")
+                        .use {
+                            dpm.checkProvisioningPrecondition(
+                                DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                                "com.android.DevicePolicyManagerRoleHolder",
+                            )
+                        }
                 }
-            }
-            .toBeEqualTo(DevicePolicyManager.STATUS_OK)
-            .timeout(Duration.ofSeconds(10))
-            .errorOnFail(
-                "Device Controller qualification failed: DPMS did not clean up state in time"
-            )
-            .await()
+                .toBeEqualTo(DevicePolicyManager.STATUS_OK)
+                .timeout(Duration.ofSeconds(10))
+                .errorOnFail(
+                    "Device Controller qualification failed: DPMS did not clean up state in time"
+                )
+                .await()
         } finally {
             originalStates.forEach { (u, state) -> u.setupComplete = state }
         }
@@ -745,7 +746,7 @@ class NetworkLoggingTest {
     @Postsubmit(reason = "new test case for DPE resolution")
     @RequireFlagsEnabled(
         Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED,
-        Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING
+        Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING,
     )
     fun setPolicy_enabled_isNetworkLoggingEnabled_returnsTrue() {
         val dpm = deviceState.deviceController().devicePolicyManager()
@@ -773,7 +774,7 @@ class NetworkLoggingTest {
     @Postsubmit(reason = "new test case for DPE resolution")
     @RequireFlagsEnabled(
         Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED,
-        Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING
+        Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING,
     )
     fun setPolicy_disabled_isNetworkLoggingEnabled_returnsFalse() {
         val dpm = deviceState.deviceController().devicePolicyManager()
@@ -789,8 +790,8 @@ class NetworkLoggingTest {
     }
 
     private fun isProfileOwner(dpc: RemotePolicyManager): Boolean {
-        return TestApis.devicePolicy()
-            .getProfileOwner(dpc.user())?.componentName() == dpc.componentName()
+        return TestApis.devicePolicy().getProfileOwner(dpc.user())?.componentName() ==
+            dpc.componentName()
     }
 
     private fun isProfileOwnerOnUser(dpc: RemotePolicyManager): Boolean {
