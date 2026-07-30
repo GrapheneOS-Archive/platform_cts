@@ -25,6 +25,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import android.annotation.Nullable;
+import android.app.admin.DevicePolicyManager;
 import android.app.admin.flags.Flags;
 import android.app.admin.policy.DeviceRadioState;
 
@@ -33,6 +34,9 @@ import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
+import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -131,5 +135,24 @@ public final class ManagedEsimOutgoingTransferTest {
                 .devicePolicyManager()
                 .getPolicy_integer(
                         DeviceRadioState.MANAGED_ESIM_OUTGOING_TRANSFER, POLICY_SCOPE_DEVICE);
+    }
+
+    @Test
+    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#isOutgoingEsimTransferAllowed"})
+    @EnsureDoesNotHavePermission({
+        android.Manifest.permission.WRITE_EMBEDDED_SUBSCRIPTIONS,
+        android.Manifest.permission.MANAGE_DEVICE_POLICY_MANAGED_SUBSCRIPTIONS
+    })
+    @Postsubmit(reason = "new test")
+    public void isOutgoingEsimTransferAllowed_noPermission_throwsSecurityException() {
+        int unknownSubId = 12345;
+
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        TestApis.context()
+                                .instrumentedContext()
+                                .getSystemService(DevicePolicyManager.class)
+                                .isOutgoingEsimTransferAllowed(unknownSubId));
     }
 }
