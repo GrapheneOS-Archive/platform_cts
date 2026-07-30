@@ -16,35 +16,26 @@
 package android.devicepolicy.cts
 
 import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
-import android.os.Build
-import android.os.UserManager
 import android.app.admin.flags.Flags
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.annotations.RequiresFlagsDisabled
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.android.bedstead.harrier.BedsteadJUnit4
-import com.android.bedstead.harrier.DeviceState
-import org.junit.ClassRule
-import org.junit.Rule
-import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
-import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
-import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
-import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_DEVICE_OWNER
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIED_BY_ORGANIZATION_OWNED_PROFILE_OWNER_PROFILE
-import com.android.bedstead.enterprise.annotations.EnterprisePolicy.APPLIES_GLOBALLY
-import com.android.bedstead.nene.TestApis
-import com.android.bedstead.nene.settings.GlobalSettings
-import com.android.bedstead.enterprise.policies.GlobalPrivateDnsByDeviceOwner
-import com.android.bedstead.enterprise.policies.GlobalPrivateDnsByCopeProfileOwner
-import com.android.bedstead.enterprise.dpc
-import com.google.common.truth.Truth.assertThat
-import kotlin.test.assertFailsWith
+import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
-import org.junit.Test
+import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
+import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
+import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.policies.GlobalPrivateDnsByCopeProfileOwner
+import com.android.bedstead.enterprise.policies.GlobalPrivateDnsByDeviceOwner
+import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.bedstead.harrier.DeviceState
+import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
+import com.android.bedstead.multiuser.annotations.EnsureHasNoAdditionalUser
+import com.android.bedstead.nene.TestApis
+import com.android.bedstead.nene.settings.GlobalSettings
+import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
+import org.junit.ClassRule
+import org.junit.Rule
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
@@ -57,14 +48,11 @@ class PrivateDnsPolicyTest {
     @EnsureHasNoAdditionalUser
     fun setOpportunistic_deviceOwner_success() {
         val admin = dpc().componentName()
-        val result = dpc().devicePolicyManager()
-            .setGlobalPrivateDnsModeOpportunistic(admin)
-        assertThat(result).isEqualTo(DevicePolicyManager.
-            PRIVATE_DNS_SET_NO_ERROR)
+        val result = dpc().devicePolicyManager().setGlobalPrivateDnsModeOpportunistic(admin)
+        assertThat(result).isEqualTo(DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR)
         assertThat(dpc().devicePolicyManager().getGlobalPrivateDnsMode(admin))
             .isEqualTo(DevicePolicyManager.PRIVATE_DNS_MODE_OPPORTUNISTIC)
-        assertThat(dpc().devicePolicyManager().getGlobalPrivateDnsHost(admin))
-            .isNull()
+        assertThat(dpc().devicePolicyManager().getGlobalPrivateDnsHost(admin)).isNull()
     }
 
     @CanSetPolicyTest(policy = [GlobalPrivateDnsByDeviceOwner::class])
@@ -72,8 +60,7 @@ class PrivateDnsPolicyTest {
     fun setOpportunistic_deviceOwner_withUnaffiliatedUser_throwsException() {
         val admin = dpc().componentName()
         assertFailsWith<SecurityException> {
-            dpc().devicePolicyManager()
-                .setGlobalPrivateDnsModeOpportunistic(admin)
+            dpc().devicePolicyManager().setGlobalPrivateDnsModeOpportunistic(admin)
         }
     }
 
@@ -81,11 +68,10 @@ class PrivateDnsPolicyTest {
     @EnsureHasNoAdditionalUser
     fun setSpecificHost_deviceOwner_success() {
         val admin = dpc().componentName()
-        val result = dpc().devicePolicyManager()
-            .setGlobalPrivateDnsModeSpecifiedHost(admin, VALID_HOSTNAME)
+        val result =
+            dpc().devicePolicyManager().setGlobalPrivateDnsModeSpecifiedHost(admin, VALID_HOSTNAME)
 
-        assertThat(result).isEqualTo(DevicePolicyManager.
-            PRIVATE_DNS_SET_NO_ERROR)
+        assertThat(result).isEqualTo(DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR)
         assertThat(dpc().devicePolicyManager().getGlobalPrivateDnsMode(admin))
             .isEqualTo(DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME)
         assertThat(dpc().devicePolicyManager().getGlobalPrivateDnsHost(admin))
@@ -97,22 +83,25 @@ class PrivateDnsPolicyTest {
     @RequiresFlagsEnabled(Flags.FLAG_GLOBAL_PRIVATE_DNS_PROFILE_OWNER)
     fun setOpportunistic_cope_success() {
         val admin = dpc().componentName()
-        val result = dpc().devicePolicyManager()
-            .setGlobalPrivateDnsModeOpportunistic(admin)
-        assertThat(result).isEqualTo(DevicePolicyManager.
-            PRIVATE_DNS_SET_NO_ERROR)
+        val result = dpc().devicePolicyManager().setGlobalPrivateDnsModeOpportunistic(admin)
+        assertThat(result).isEqualTo(DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR)
     }
 
     @PolicyAppliesTest(policy = [GlobalPrivateDnsByCopeProfileOwner::class])
     @RequiresFlagsEnabled(Flags.FLAG_GLOBAL_PRIVATE_DNS_PROFILE_OWNER)
     fun setSpecificHost_cope_fails() {
         val admin = dpc().componentName()
-        val result = dpc().devicePolicyManager()
-            .setGlobalPrivateDnsModeSpecifiedHost(admin, "dns.example.com")
-        assertThat(result).isIn(listOf(
-            DevicePolicyManager.PRIVATE_DNS_SET_ERROR_FAILURE_SETTING,
-            DevicePolicyManager.PRIVATE_DNS_SET_ERROR_HOST_NOT_SERVING
-        ))
+        val result =
+            dpc()
+                .devicePolicyManager()
+                .setGlobalPrivateDnsModeSpecifiedHost(admin, "dns.example.com")
+        assertThat(result)
+            .isIn(
+                listOf(
+                    DevicePolicyManager.PRIVATE_DNS_SET_ERROR_FAILURE_SETTING,
+                    DevicePolicyManager.PRIVATE_DNS_SET_ERROR_HOST_NOT_SERVING,
+                )
+            )
     }
 
     @PolicyAppliesTest(policy = [GlobalPrivateDnsByCopeProfileOwner::class])
@@ -123,6 +112,7 @@ class PrivateDnsPolicyTest {
             dpc().devicePolicyManager().getGlobalPrivateDnsHost(admin)
         }
     }
+
     @PolicyAppliesTest(policy = [GlobalPrivateDnsByCopeProfileOwner::class])
     @RequiresFlagsEnabled(Flags.FLAG_GLOBAL_PRIVATE_DNS_PROFILE_OWNER)
     fun getMode_cope_opportunistic_success() {
@@ -133,8 +123,9 @@ class PrivateDnsPolicyTest {
         }
     }
 
-    @PolicyAppliesTest(policy = [GlobalPrivateDnsByCopeProfileOwner::class,
-        GlobalPrivateDnsByDeviceOwner::class])
+    @PolicyAppliesTest(
+        policy = [GlobalPrivateDnsByCopeProfileOwner::class, GlobalPrivateDnsByDeviceOwner::class]
+    )
     @RequiresFlagsEnabled(Flags.FLAG_GLOBAL_PRIVATE_DNS_PROFILE_OWNER)
     fun getMode_off_success() {
         val admin = dpc().componentName()
@@ -168,12 +159,10 @@ class PrivateDnsPolicyTest {
     }
 
     companion object {
-        @JvmField @ClassRule @Rule
-        val sDeviceState: DeviceState = DeviceState()
+        @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
 
         private const val VALID_HOSTNAME = "dns.google"
-        private val mGlobalSettings: GlobalSettings = TestApis.settings()
-            .global()
+        private val mGlobalSettings: GlobalSettings = TestApis.settings().global()
 
         private const val PRIVATE_DNS_MODE_OFF = "off"
         private const val PRIVATE_DNS_MODE_OPPORTUNISTIC = "opportunistic"
@@ -182,5 +171,4 @@ class PrivateDnsPolicyTest {
         // Helper to get the DPC for the current state
         private fun dpc() = sDeviceState.dpc()
     }
-
 }
