@@ -129,7 +129,8 @@ public class DataServiceTestOnMockModem {
         TimeUnit.MILLISECONDS.sleep(WAIT_UPDATE_TIMEOUT_MS);
         assertTrue(
                 "Failed to change network service",
-                mMockModemManager.changeNetworkService(TEST_SLOT, 310260, true));
+                mMockModemManager.changeNetworkService(
+                        TEST_SLOT, MOCK_SIM_PROFILE_ID_TWN_CHT, true));
 
         mInitialIsUserDataEnabled =
                 mTelephonyManager.isDataEnabledForReason(TelephonyManager.DATA_ENABLED_REASON_USER);
@@ -216,7 +217,8 @@ public class DataServiceTestOnMockModem {
         if (mMockModemManager != null) {
             assertTrue(
                     "Failed to change network service",
-                    mMockModemManager.changeNetworkService(TEST_SLOT, 310260, false));
+                    mMockModemManager.changeNetworkService(
+                            TEST_SLOT, MOCK_SIM_PROFILE_ID_TWN_CHT, false));
             mMockModemManager.removeSimCard(TEST_SLOT);
             assertTrue(
                     "Failed to disconnect MockModemService",
