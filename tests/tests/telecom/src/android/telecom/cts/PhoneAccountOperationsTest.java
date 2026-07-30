@@ -29,7 +29,6 @@ import android.telecom.TelecomManager;
 import android.test.InstrumentationTestCase;
 
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.internal.telephony.flags.Flags;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -79,12 +78,10 @@ public class PhoneAccountOperationsTest extends InstrumentationTestCase {
         if (setCallFiltering) {
             testBundle.putBoolean(PhoneAccount.EXTRA_SKIP_CALL_FILTERING, true);
         }
-        if (Flags.supportLowBatteryAlert()) {
-            testBundle.putInt(
-                    PhoneAccount.EXTRA_LOW_BATTERY_ALERT_INTERVAL_SECONDS, TEST_ALERT_INTERVAL);
-            testBundle.putInt(
-                    PhoneAccount.EXTRA_LOW_BATTERY_ALERT_LEVEL_THRESHOLD, TEST_ALERT_THRESHOLD);
-        }
+        testBundle.putInt(
+                PhoneAccount.EXTRA_LOW_BATTERY_ALERT_INTERVAL_SECONDS, TEST_ALERT_INTERVAL);
+        testBundle.putInt(
+                PhoneAccount.EXTRA_LOW_BATTERY_ALERT_LEVEL_THRESHOLD, TEST_ALERT_THRESHOLD);
         return testBundle;
     }
 
@@ -426,14 +423,12 @@ public class PhoneAccountOperationsTest extends InstrumentationTestCase {
                 extras.getString(PhoneAccount.EXTRA_CALL_SUBJECT_CHARACTER_ENCODING));
         assertTrue(extras.containsKey(PhoneAccount.EXTRA_CALL_SUBJECT_MAX_LENGTH));
         assertEquals(TEST_LENGTH, extras.getInt(PhoneAccount.EXTRA_CALL_SUBJECT_MAX_LENGTH));
-        if (Flags.supportLowBatteryAlert()) {
-            assertEquals(
-                    TEST_ALERT_THRESHOLD,
-                    extras.getInt(PhoneAccount.EXTRA_LOW_BATTERY_ALERT_LEVEL_THRESHOLD));
-            assertEquals(
-                    TEST_ALERT_INTERVAL,
-                    extras.getInt(PhoneAccount.EXTRA_LOW_BATTERY_ALERT_INTERVAL_SECONDS));
-        }
+        assertEquals(
+                TEST_ALERT_THRESHOLD,
+                extras.getInt(PhoneAccount.EXTRA_LOW_BATTERY_ALERT_LEVEL_THRESHOLD));
+        assertEquals(
+                TEST_ALERT_INTERVAL,
+                extras.getInt(PhoneAccount.EXTRA_LOW_BATTERY_ALERT_INTERVAL_SECONDS));
     }
 
     public void testRegisterPhoneAccount_CheckURISchemeSupported() throws Exception {
