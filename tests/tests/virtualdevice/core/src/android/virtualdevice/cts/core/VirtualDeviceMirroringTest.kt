@@ -28,6 +28,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Point
+import android.graphics.PointF
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -36,8 +37,10 @@ import android.hardware.input.VirtualKeyEvent
 import android.hardware.input.VirtualKeyboardConfig
 import android.hardware.input.VirtualMouseButtonEvent
 import android.hardware.input.VirtualMouseConfig
+import android.hardware.input.VirtualMouseRelativeEvent
 import android.hardware.input.VirtualTouchEvent
 import android.hardware.input.VirtualTouchscreenConfig
+import android.os.IBinder
 import android.platform.test.annotations.AppModeFull
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.server.wm.CtsWindowInfoUtils.tapOnWindowCenter
@@ -873,6 +876,10 @@ class VirtualDeviceMirroringTest {
             activityScenario.onActivity { activity ->
                 // Set up touch listener on the activity's decor view
                 activity.window.decorView.setOnTouchListener { _, event ->
+                    Log.d(
+                        TAG,
+                        "singleAppMirror touchscreen setOnTouchListener received event: $event",
+                    )
                     events.add(MotionEvent.obtain(event))
                     true
                 }
@@ -892,19 +899,38 @@ class VirtualDeviceMirroringTest {
                     .build()
             val touchscreen = virtualDevice.createVirtualTouchscreen(touchscreenConfig)
 
-            // Wait for window to be visible and laid out
-            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
+            // Stage 1: Wait for WMS mirroring projection to establish on the virtual display.
+            val mirrored =
+                waitForWindowInfo(
+                    { true },
+                    Duration.ofSeconds(5),
+                    {
+                        var token: IBinder? = null
+                        activityScenario.onActivity { activity ->
+                            token = activity.window.decorView.windowToken
+                        }
+                        token!!
+                    },
+                    virtualDisplay.display.displayId,
+                )
+            assertThat(mirrored).isTrue()
 
-            val injectX = VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_WIDTH * 0.5f
-            val injectY = VirtualDeviceRule.DEFAULT_VIRTUAL_DISPLAY_HEIGHT * 0.5f
+            // Stage 2: Synchronize window bounds changes down to the InputDispatcher routing
+            // tables.
+            InstrumentationRegistry.getInstrumentation().uiAutomation.syncInputTransactions()
+
+            // Stage 3: Wait for the main thread activity view layout pass to stabilize on Display
+            // 0.
+            assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
+            val center = getMirroredWindowCenter(virtualDisplay, activityScenario)
 
             // Inject DOWN event at center
             touchscreen.sendTouchEvent(
                 VirtualTouchEvent.Builder()
                     .setAction(VirtualTouchEvent.ACTION_DOWN)
                     .setPointerId(1)
-                    .setX(injectX)
-                    .setY(injectY)
+                    .setX(center.x)
+                    .setY(center.y)
                     .setPressure(255f)
                     .setToolType(VirtualTouchEvent.TOOL_TYPE_FINGER)
                     .build()
@@ -915,8 +941,8 @@ class VirtualDeviceMirroringTest {
                 VirtualTouchEvent.Builder()
                     .setAction(VirtualTouchEvent.ACTION_UP)
                     .setPointerId(1)
-                    .setX(injectX)
-                    .setY(injectY)
+                    .setX(center.x)
+                    .setY(center.y)
                     .setToolType(VirtualTouchEvent.TOOL_TYPE_FINGER)
                     .build()
             )
@@ -1046,8 +1072,43 @@ class VirtualDeviceMirroringTest {
                 )
             assertThat(mouse).isNotNull()
 
+            // Stage 1: Wait for WMS mirroring projection to establish on the virtual display.
+            val mirrored =
+                waitForWindowInfo(
+                    { true },
+                    Duration.ofSeconds(5),
+                    {
+                        var token: IBinder? = null
+                        scenario.onActivity { activity ->
+                            token = activity.window.decorView.windowToken
+                        }
+                        token!!
+                    },
+                    virtualDisplay.display.displayId,
+                )
+            assertThat(mirrored).isTrue()
+
+            // Stage 2: Synchronize window bounds changes down to the InputDispatcher routing
+            // tables.
+            InstrumentationRegistry.getInstrumentation().uiAutomation.syncInputTransactions()
+
+            // Stage 3: Wait for the main thread activity view layout pass to stabilize on Display
+            // 0.
             assertThat(waitForStableWindowGeometry(Duration.ofSeconds(5))).isTrue()
             motionEvents.clear()
+
+            // Mouse pointer events depend on absolute spatial targeting coordinates. Since
+            // the mirrored window is scaled, we query its dynamic center coordinates and
+            // inject a relative movement event to align the mouse cursor over it.
+            val center = getMirroredWindowCenter(virtualDisplay, scenario)
+            val currentPos = mouse.cursorPosition
+            val dx = center.x - currentPos.x
+            val dy = center.y - currentPos.y
+            if (dx != 0f || dy != 0f) {
+                mouse.sendRelativeEvent(
+                    VirtualMouseRelativeEvent.Builder().setRelativeX(dx).setRelativeY(dy).build()
+                )
+            }
 
             mouse.sendButtonEvent(
                 VirtualMouseButtonEvent.Builder()
@@ -1064,7 +1125,7 @@ class VirtualDeviceMirroringTest {
 
             // Pointer devices rely on spatial display coordinates and must remain targeted to the
             // virtual display
-            val receivedEvent = motionEvents.poll(1, TimeUnit.SECONDS)
+            val receivedEvent = motionEvents.poll(5, TimeUnit.SECONDS)
             assertThat(receivedEvent).isNotNull()
             assertThat(receivedEvent!!.displayId).isEqualTo(virtualDisplay.display.displayId)
         }
@@ -1626,6 +1687,43 @@ class VirtualDeviceMirroringTest {
     }
 
     class TestRotationActivity : Activity()
+
+    /**
+     * Resolves the center coordinates of the mirrored activity window surface on the virtual
+     * display directly from WindowManagerService WindowInfo bounds.
+     */
+    private fun getMirroredWindowCenter(
+        virtualDisplay: VirtualDisplay,
+        activityScenario: ActivityScenario<*>,
+    ): PointF {
+        val center = PointF()
+        var windowToken: IBinder? = null
+        activityScenario.onActivity { activity ->
+            windowToken = activity.window.decorView.windowToken
+        }
+        checkNotNull(windowToken) { "Window token is null" }
+
+        val bounds = Rect()
+        val found =
+            waitForWindowInfo(
+                { windowInfo ->
+                    bounds.set(windowInfo.bounds)
+                    !bounds.isEmpty
+                },
+                Duration.ofSeconds(5),
+                { windowToken!! },
+                virtualDisplay.display.displayId,
+            )
+        check(found && !bounds.isEmpty) {
+            "Failed to resolve WindowInfo bounds for mirrored activity"
+        }
+        center.set(bounds.exactCenterX(), bounds.exactCenterY())
+        Log.d(
+            TAG,
+            "getMirroredWindowCenter resolved bounds=$bounds, center=$center for display=${virtualDisplay.display.displayId}",
+        )
+        return center
+    }
 
     companion object {
         private const val TAG = "VirtualDeviceMirroringTest"
