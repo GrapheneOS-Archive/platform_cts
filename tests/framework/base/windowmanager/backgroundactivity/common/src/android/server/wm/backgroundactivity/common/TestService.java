@@ -53,10 +53,16 @@ public class TestService extends Service {
     static final String TAG = TestService.class.getName();
     private final ITestService mBinder = new TestServiceBinder(this);
 
-    // The latest ForegroundActivity created. It is stored to start a PendingIntent.
     private static final ConcurrentHashMap<Integer, Activity> sForegroundActivities =
             new ConcurrentHashMap<>();
     private static volatile Context sBroadcastReceiverContext = null;
+    // Must be volatile: written on UI thread in StartNextMatchingActivity, read on Binder IPC
+    // thread.
+    private static volatile Runnable sStartNextMatchingRunnable;
+
+    public static void setStartNextMatchingRunnable(Runnable runnable) {
+        sStartNextMatchingRunnable = runnable;
+    }
 
     /** Notify that a broadcast has been received. */
     public static void onBroadcastReceived(Context broadcastReceiverContext) {
@@ -97,6 +103,16 @@ public class TestService extends Service {
 
         public TestServiceBinder(Context context) {
             mContext = context;
+        }
+
+        @Override
+        public void triggerStartNextMatchingActivity() {
+            Runnable runnable = sStartNextMatchingRunnable;
+            if (runnable == null) {
+                throw new IllegalStateException(
+                        "StartNextMatchingActivity is not running or has been destroyed.");
+            }
+            runnable.run();
         }
 
         @Override
