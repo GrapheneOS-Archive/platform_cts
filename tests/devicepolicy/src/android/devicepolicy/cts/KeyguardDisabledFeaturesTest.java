@@ -30,8 +30,6 @@ import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.
 
 import static com.google.common.truth.Truth.assertThat;
 
-import static org.junit.Assume.assumeTrue;
-
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.RemoteDevicePolicyManager;
 
@@ -53,24 +51,22 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 @RequireFeature(FEATURE_DEVICE_ADMIN)
 public final class KeyguardDisabledFeaturesTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @PolicyAppliesTest(policy = KeyguardDisabledFeatures.class)
     @Postsubmit(reason = "new test")
     public void setKeyguardDisabledFeature_isSet(
             @IntTestParameter({
-                    KEYGUARD_DISABLE_SECURE_CAMERA,
-                    KEYGUARD_DISABLE_SECURE_NOTIFICATIONS,
-                    KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS,
-                    KEYGUARD_DISABLE_TRUST_AGENTS,
-                    KEYGUARD_DISABLE_FINGERPRINT,
-                    KEYGUARD_DISABLE_REMOTE_INPUT,
-                    KEYGUARD_DISABLE_FACE,
-                    KEYGUARD_DISABLE_IRIS
-            })
-            int flag) {
+                        KEYGUARD_DISABLE_SECURE_CAMERA,
+                        KEYGUARD_DISABLE_SECURE_NOTIFICATIONS,
+                        KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS,
+                        KEYGUARD_DISABLE_TRUST_AGENTS,
+                        KEYGUARD_DISABLE_FINGERPRINT,
+                        KEYGUARD_DISABLE_REMOTE_INPUT,
+                        KEYGUARD_DISABLE_FACE,
+                        KEYGUARD_DISABLE_IRIS
+                    })
+                    int flag) {
         try {
             dpm().setKeyguardDisabledFeatures(dpc(sDeviceState).componentName(), flag);
 
@@ -97,16 +93,16 @@ public final class KeyguardDisabledFeaturesTest {
     @Postsubmit(reason = "new test")
     public void setKeyguardDisabledFeature_cannotSet_isNotSet(
             @IntTestParameter({
-                    KEYGUARD_DISABLE_SECURE_CAMERA,
-                    KEYGUARD_DISABLE_SECURE_NOTIFICATIONS,
-                    KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS,
-                    KEYGUARD_DISABLE_TRUST_AGENTS,
-                    KEYGUARD_DISABLE_FINGERPRINT,
-                    KEYGUARD_DISABLE_REMOTE_INPUT,
-                    KEYGUARD_DISABLE_FACE,
-                    KEYGUARD_DISABLE_IRIS
-            })
-            int flag) {
+                        KEYGUARD_DISABLE_SECURE_CAMERA,
+                        KEYGUARD_DISABLE_SECURE_NOTIFICATIONS,
+                        KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS,
+                        KEYGUARD_DISABLE_TRUST_AGENTS,
+                        KEYGUARD_DISABLE_FINGERPRINT,
+                        KEYGUARD_DISABLE_REMOTE_INPUT,
+                        KEYGUARD_DISABLE_FACE,
+                        KEYGUARD_DISABLE_IRIS
+                    })
+                    int flag) {
         try {
             dpm().setKeyguardDisabledFeatures(dpc(sDeviceState).componentName(), flag);
 
@@ -131,9 +127,8 @@ public final class KeyguardDisabledFeaturesTest {
 
     private static void cleanUp() {
         dpm().setKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName(),
-                DevicePolicyManager.KEYGUARD_DISABLE_FEATURES_NONE
-        );
+                        dpc(sDeviceState).componentName(),
+                        DevicePolicyManager.KEYGUARD_DISABLE_FEATURES_NONE);
     }
 
     private static RemoteDevicePolicyManager dpm() {

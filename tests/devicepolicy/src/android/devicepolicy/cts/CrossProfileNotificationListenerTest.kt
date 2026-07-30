@@ -45,8 +45,11 @@ typealias BedsteadNotification = com.android.bedstead.nene.notifications.Notific
 @RunWith(BedsteadJUnit4::class)
 @NotificationsTest
 @ApiTest(
-    apis = ["android.app.admin.DevicePolicyManager#setPermittedCrossProfileNotificationListeners",
-        "android.app.admin.DevicePolicyManager#getPermittedCrossProfileNotificationListeners"]
+    apis =
+        [
+            "android.app.admin.DevicePolicyManager#setPermittedCrossProfileNotificationListeners",
+            "android.app.admin.DevicePolicyManager#getPermittedCrossProfileNotificationListeners",
+        ]
 )
 class CrossProfileNotificationListenerTest {
 
@@ -92,9 +95,7 @@ class CrossProfileNotificationListenerTest {
 
         val notification = tryReceiveWorkNotification()
 
-        assertWithMessage("Wasn't ablet to retrieve work notification")
-            .that(notification)
-            .isNull()
+        assertWithMessage("Wasn't ablet to retrieve work notification").that(notification).isNull()
     }
 
     @Test
@@ -103,10 +104,11 @@ class CrossProfileNotificationListenerTest {
     @EnsureHasProfileOwner(onUser = UserType.WORK_PROFILE, isPrimary = true)
     @RequireRunOnPrimaryUser
     fun testCrossProfileNotificationListeners_PresentInAllowlist_canReceiveNotification() {
-        workProfileDpm().setPermittedCrossProfileNotificationListeners(
-            who(),
-            listOf(TestApis.context().instrumentedContext().packageName)
-        )
+        workProfileDpm()
+            .setPermittedCrossProfileNotificationListeners(
+                who(),
+                listOf(TestApis.context().instrumentedContext().packageName),
+            )
 
         val notification = tryReceiveWorkNotification()
 
@@ -116,17 +118,14 @@ class CrossProfileNotificationListenerTest {
     }
 
     companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
         fun who() = deviceState.dpc().componentName()
+
         fun workProfileDpm() = deviceState.dpc().devicePolicyManager()!!
 
-        private val testApp = deviceState.testApps().query()
-            .wherePermissions().contains(POST_NOTIFICATIONS)
-            .get()
+        private val testApp =
+            deviceState.testApps().query().wherePermissions().contains(POST_NOTIFICATIONS).get()
 
         private const val NOTIFICATION_ID: Int = 12345
         private const val CHANNEL_ID: String = "NotificationTest"
@@ -154,9 +153,8 @@ class CrossProfileNotificationListenerTest {
                 profileApp.permissions().withPermission(POST_NOTIFICATIONS).use {
                     profileApp.showNotification()
                     TestApis.notifications().createListener().use {
-                        notification = it.query()
-                            .whereNotification().channelId().isEqualTo(CHANNEL_ID)
-                            .poll()
+                        notification =
+                            it.query().whereNotification().channelId().isEqualTo(CHANNEL_ID).poll()
 
                         notification?.cancel()
                     }
