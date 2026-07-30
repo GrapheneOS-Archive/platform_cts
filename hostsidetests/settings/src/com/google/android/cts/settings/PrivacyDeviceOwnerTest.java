@@ -187,6 +187,13 @@ public class PrivacyDeviceOwnerTest extends DeviceTestCase implements IBuildRece
         testRunner.addInstrumentationArg(
                 TEST_TIMEOUT_INST_ARGS_KEY, Long.toString(DEFAULT_TEST_TIMEOUT_MILLIS));
 
+        String output =
+                getDevice()
+                        .executeShellCommand("device_config get privacy safety_center_is_enabled");
+        boolean isSafetyCenterEnabled = Boolean.parseBoolean(output.trim());
+        testRunner.addInstrumentationArg(
+                "safety_center_is_enabled", String.valueOf(isSafetyCenterEnabled));
+
         if (testClassName != null && testMethodName != null) {
             testRunner.setMethodName(testClassName, testMethodName);
         } else if (testClassName != null) {
