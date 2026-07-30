@@ -24,21 +24,27 @@ import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.graphics.Bitmap;
 import android.os.SystemClock;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.cts.mockime.Watermark;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
  * Provides utility methods to test whether test IMEs are visible to the user or not.
  */
 public final class InputMethodVisibilityVerifier {
+
+    private static final String TAG = InputMethodVisibilityVerifier.class.getSimpleName();
 
     private static final long SCREENSHOT_DELAY = 100;  // msec
     private static final long SCREENSHOT_TIME_SLICE = 500;  // msec
@@ -57,8 +63,20 @@ public final class InputMethodVisibilityVerifier {
         return !containsWatermark(screenshot);
     }
 
+    @Nullable
+    private static Bitmap takeScreenshot(@NonNull UiAutomation uiAutomation, int displayId) {
+        try {
+            return uiAutomation.takeScreenshot(displayId);
+        } catch (IOException e) {
+            Log.w(TAG, "Failed to take screenshot on display " + displayId, e);
+            return null;
+        }
+    }
+
     private static boolean waitUntil(
-            @NonNull Duration timeout, @NonNull Predicate<Bitmap> condition) {
+            @NonNull Duration timeout,
+            @NonNull Function<UiAutomation, Bitmap> screenshotProvider,
+            @NonNull Predicate<Bitmap> condition) {
         final Duration startTime = Duration.ofMillis(SystemClock.elapsedRealtime());
         final Duration endTime = startTime.plus(timeout);
         SystemClock.sleep(SCREENSHOT_DELAY);
@@ -83,7 +101,7 @@ public final class InputMethodVisibilityVerifier {
         boolean retrievedScreenshot = false;
 
         do {
-            screenshot = uiAutomation.takeScreenshot();
+            screenshot = screenshotProvider.apply(uiAutomation);
             retrievedScreenshot = retrievedScreenshot || screenshot != null;
 
             if (screenshot != null && condition.test(screenshot)) {
@@ -92,7 +110,7 @@ public final class InputMethodVisibilityVerifier {
             SystemClock.sleep(SCREENSHOT_TIME_SLICE);
         } while (Duration.ofMillis(SystemClock.elapsedRealtime()).compareTo(endTime) < 0);
 
-        screenshot = uiAutomation.takeScreenshot();
+        screenshot = screenshotProvider.apply(uiAutomation);
 
         if (!retrievedScreenshot && screenshot == null) {
             fail("Failed to retrieve any screenshot.");
@@ -115,7 +133,8 @@ public final class InputMethodVisibilityVerifier {
     }
 
     /**
-     * Asserts that {@link com.android.cts.mockime.MockIme} is visible to the user.
+     * Asserts that {@link com.android.cts.mockime.MockIme} is visible to the user on the current
+     * display.
      *
      * <p>This never succeeds when {@link
      * com.android.cts.mockime.ImeSettings.Builder#setWatermarkEnabled(boolean)} is explicitly
@@ -124,10 +143,25 @@ public final class InputMethodVisibilityVerifier {
      * @param timeout timeout duration
      */
     public static void expectImeVisible(@NonNull Duration timeout) {
-        assertNotNull("Timeout provided to expectImeVisible is null", timeout);
-        assertTrue(
-                "MockIme did not become visible within " + timeout.toMillis() + " ms.",
-                waitUntil(timeout, InputMethodVisibilityVerifier::containsWatermark));
+        expectImeVisible(
+                timeout, "MockIme did not become visible within " + timeout.toMillis() + " ms.");
+    }
+
+    /**
+     * Asserts that {@link com.android.cts.mockime.MockIme} is visible to the user on specified
+     * display.
+     *
+     * @param timeout timeout duration
+     * @param displayId display ID to check
+     */
+    public static void expectImeVisible(@NonNull Duration timeout, int displayId) {
+        expectImeVisible(
+                timeout,
+                "MockIme did not become visible within "
+                        + timeout.toMillis()
+                        + " ms on display "
+                        + displayId,
+                displayId);
     }
 
     /**
@@ -142,7 +176,8 @@ public final class InputMethodVisibilityVerifier {
     }
 
     /**
-     * Asserts that {@link com.android.cts.mockime.MockIme} is visible to the user.
+     * Asserts that {@link com.android.cts.mockime.MockIme} is visible to the user on the current
+     * display.
      *
      * @param timeout timeout duration
      * @param message error message shown on failure
@@ -150,7 +185,30 @@ public final class InputMethodVisibilityVerifier {
      */
     public static void expectImeVisible(@NonNull Duration timeout, String message) {
         assertNotNull("Timeout provided to expectImeVisible is null", timeout);
-        assertTrue(message, waitUntil(timeout, InputMethodVisibilityVerifier::containsWatermark));
+        assertTrue(
+                message,
+                waitUntil(
+                        timeout,
+                        UiAutomation::takeScreenshot,
+                        InputMethodVisibilityVerifier::containsWatermark));
+    }
+
+    /**
+     * Asserts that {@link com.android.cts.mockime.MockIme} is visible to the user on specified
+     * display.
+     *
+     * @param timeout timeout duration
+     * @param message error message shown on failure
+     * @param displayId display ID to check
+     */
+    public static void expectImeVisible(@NonNull Duration timeout, String message, int displayId) {
+        assertNotNull("Timeout provided to expectImeVisible is null", timeout);
+        assertTrue(
+                message,
+                waitUntil(
+                        timeout,
+                        uiAutomation -> takeScreenshot(uiAutomation, displayId),
+                        InputMethodVisibilityVerifier::containsWatermark));
     }
 
     /**
@@ -167,7 +225,8 @@ public final class InputMethodVisibilityVerifier {
     }
 
     /**
-     * Asserts that {@link com.android.cts.mockime.MockIme} is not visible to the user.
+     * Asserts that {@link com.android.cts.mockime.MockIme} is not visible to the user on the
+     * current display.
      *
      * <p>This always succeeds when {@link
      * com.android.cts.mockime.ImeSettings.Builder#setWatermarkEnabled(boolean)} is explicitly
@@ -176,9 +235,61 @@ public final class InputMethodVisibilityVerifier {
      * @param timeout timeout duration
      */
     public static void expectImeInvisible(@NonNull Duration timeout) {
+        expectImeInvisible(
+                timeout, "MockIme did not become invisible within " + timeout.toMillis() + " ms.");
+    }
+
+    /**
+     * Asserts that {@link com.android.cts.mockime.MockIme} is not visible to the user on specified
+     * display.
+     *
+     * @param timeout timeout duration
+     * @param displayId display ID to check
+     */
+    public static void expectImeInvisible(@NonNull Duration timeout, int displayId) {
+        expectImeInvisible(
+                timeout,
+                "MockIme did not become invisible within "
+                        + timeout.toMillis()
+                        + " ms on display "
+                        + displayId,
+                displayId);
+    }
+
+    /**
+     * Asserts that {@link com.android.cts.mockime.MockIme} is not visible to the user on the
+     * current display.
+     *
+     * @param timeout timeout duration
+     * @param message error message shown on failure
+     * @see #expectImeInvisible(long)
+     */
+    public static void expectImeInvisible(@NonNull Duration timeout, String message) {
         assertNotNull("Timeout provided to expectImeInvisible is null", timeout);
         assertTrue(
-                "MockIme did not become invisible within " + timeout.toMillis() + " ms.",
-                waitUntil(timeout, InputMethodVisibilityVerifier::notContainsWatermark));
+                message,
+                waitUntil(
+                        timeout,
+                        UiAutomation::takeScreenshot,
+                        InputMethodVisibilityVerifier::notContainsWatermark));
+    }
+
+    /**
+     * Asserts that {@link com.android.cts.mockime.MockIme} is not visible to the user on specified
+     * display.
+     *
+     * @param timeout timeout duration
+     * @param message error message shown on failure
+     * @param displayId display ID to check
+     */
+    public static void expectImeInvisible(
+            @NonNull Duration timeout, String message, int displayId) {
+        assertNotNull("Timeout provided to expectImeInvisible is null", timeout);
+        assertTrue(
+                message,
+                waitUntil(
+                        timeout,
+                        uiAutomation -> takeScreenshot(uiAutomation, displayId),
+                        InputMethodVisibilityVerifier::notContainsWatermark));
     }
 }
