@@ -26,7 +26,7 @@ import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeNoException;
 
 import android.Manifest;
-import android.annotation.NonNull;
+import androidx.annotation.NonNull;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -37,8 +37,6 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
-
-import com.android.internal.R;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -113,7 +111,7 @@ public class OnDeviceIntelligenceServiceTest {
                 Manifest.permission.BIND_ON_DEVICE_SANDBOXED_INFERENCE_SERVICE;
         assertEquals(String.format(
                 "Service %s requires %s permission. Found %s permission",
-                serviceInfo.getComponentName(),
+                serviceInfo.name,
                 requiredPermission,
                 serviceInfo.permission), permission, requiredPermission);
         assertTrue("Configuration required an isolated service, but the configured "

@@ -1,0 +1,9 @@
+# WORKAROUND: Rename flag package to prevent runtime classpath collision.
+#
+# The framework jar (a bootclasspath jar, e.g., framework-ondeviceintelligence)
+# and CTS both include the same flag library. Without renaming, the framework's
+# version is always loaded. However, the flag API in the framework is @hide,
+# causing a NoSuchMethodError when CTS attempts to access it. Renaming creates
+# distinct classes, avoiding the collision and error.
+rule android.app.ondeviceintelligence.flags.** android.app.ondeviceintelligence.cts.flags.@1
+rule android.app.privatecompute.flags.** android.app.privatecompute.cts.flags.@1
