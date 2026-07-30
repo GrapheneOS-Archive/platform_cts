@@ -153,10 +153,16 @@ public final class MtePolicyTest {
             @EnumTestParameter(StreamlinedToOldValuesMapping.class)
                     StreamlinedToOldValuesMapping testCase) {
         assumeMteSupported();
-        if (testCase == StreamlinedToOldValuesMapping.DISABLED) {
-            assumeTrue(
-                    "MEMORY_TAGGING_EXTENSION_DISABLED is restricted to Device Owner only",
-                    dpm().isDeviceOwnerApp(dpc(sDeviceState).packageName()));
+        if (testCase == StreamlinedToOldValuesMapping.DISABLED
+                && !dpm().isDeviceOwnerApp(dpc(sDeviceState).packageName())) {
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            dpm().setPolicy_integer(
+                                            MEMORY_TAGGING_EXTENSION,
+                                            POLICY_SCOPE_DEVICE,
+                                            testCase.streamlined));
+            return;
         }
         try {
             dpm().setPolicy_integer(
@@ -209,7 +215,7 @@ public final class MtePolicyTest {
                                         MEMORY_TAGGING_EXTENSION_DISABLED));
     }
 
-    @CanSetPolicyTest(policy = MemoryTaggingExtensionPolicyScopeDevice.class)
+    @CanSetPolicyTest(policy = MteForceOn.class)
     @Postsubmit(reason = "new test")
     @ApiTest(
             apis = {
@@ -220,22 +226,75 @@ public final class MtePolicyTest {
         Flags.FLAG_POLICY_STREAMLINING,
         Flags.FLAG_POLICY_STREAMLINING_MEMORY_TAGGING_EXTENSION
     })
-    public void test_setMtePolicy_getStreamlinedPolicy(
-            @EnumTestParameter(StreamlinedToOldValuesMapping.class)
-                    StreamlinedToOldValuesMapping testCase) {
+    public void test_setMtePolicy_ENABLED_getStreamlinedPolicy() {
         assumeMteSupported();
-        if (testCase == StreamlinedToOldValuesMapping.DISABLED) {
-            assumeTrue(
-                    "MTE_DISABLED is restricted to Device Owner only",
-                    dpm().isDeviceOwnerApp(dpc(sDeviceState).packageName()));
-        }
         try {
-            dpm().setMtePolicy(testCase.old);
+            dpm().setMtePolicy(MTE_ENABLED);
             assertThat(dpm().getPolicy_integer(MEMORY_TAGGING_EXTENSION, POLICY_SCOPE_DEVICE))
-                    .isEqualTo(testCase.streamlined);
+                    .isEqualTo(MEMORY_TAGGING_EXTENSION_ENABLED);
         } finally {
             dpm().setMtePolicy(MTE_NOT_CONTROLLED_BY_POLICY);
         }
+    }
+
+    @CanSetPolicyTest(policy = MteForceOn.class)
+    @Postsubmit(reason = "new test")
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setMtePolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy"
+            })
+    @RequireFlagsEnabled({
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_MEMORY_TAGGING_EXTENSION
+    })
+    public void test_setMtePolicy_USER_CHOICE_getStreamlinedPolicy() {
+        assumeMteSupported();
+        try {
+            dpm().setMtePolicy(MTE_NOT_CONTROLLED_BY_POLICY);
+            assertThat(dpm().getPolicy_integer(MEMORY_TAGGING_EXTENSION, POLICY_SCOPE_DEVICE))
+                    .isEqualTo(null);
+        } finally {
+            dpm().setMtePolicy(MTE_NOT_CONTROLLED_BY_POLICY);
+        }
+    }
+
+    @CanSetPolicyTest(policy = MteForceOff.class)
+    @Postsubmit(reason = "new test")
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setMtePolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy"
+            })
+    @RequireFlagsEnabled({
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_MEMORY_TAGGING_EXTENSION
+    })
+    public void test_setMtePolicy_DISABLED_getStreamlinedPolicy() {
+        assumeMteSupported();
+        try {
+            dpm().setMtePolicy(MTE_DISABLED);
+            assertThat(dpm().getPolicy_integer(MEMORY_TAGGING_EXTENSION, POLICY_SCOPE_DEVICE))
+                    .isEqualTo(MEMORY_TAGGING_EXTENSION_DISABLED);
+        } finally {
+            dpm().setMtePolicy(MTE_NOT_CONTROLLED_BY_POLICY);
+        }
+    }
+
+    @CannotSetPolicyTest(policy = MteForceOff.class)
+    @Postsubmit(reason = "new test")
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setMtePolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy"
+            })
+    @RequireFlagsEnabled({
+        Flags.FLAG_POLICY_STREAMLINING,
+        Flags.FLAG_POLICY_STREAMLINING_MEMORY_TAGGING_EXTENSION
+    })
+    public void test_setMtePolicy_DISABLED_throwsException() {
+        assumeMteSupported();
+        assertThrows(SecurityException.class, () -> dpm().setMtePolicy(MTE_DISABLED));
     }
 
     @CanSetPolicyTest(policy = MteForceOn.class)
