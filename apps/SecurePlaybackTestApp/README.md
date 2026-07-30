@@ -1,10 +1,11 @@
 # Secure Playback Test
 
 This test verifies secure video playback on an Android device using a host-side script and a Playback Analysis Tool (PAT).
+More details can be found at https://source.android.com/docs/compatibility/cts/media-tests.
 
 ## Prerequisites
 
-1.  **patctl and dependencies** Set up patctl according to the README. TODO: b/462781250 - add PAT README here.
+1.  **patctl and dependencies** Set up patctl according to https://source.android.com/docs/compatibility/cts/media-tests#host-setup.
 After creating the venv, please install [mobly](https://github.com/google/mobly) using pip.
     ```bash
     pip install mobly
