@@ -72,64 +72,86 @@ class SecurityLoggingTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setSecurityLoggingEnabled"])
     fun setSecurityLoggingEnabled_notPermitted_throwsException() {
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                true
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), true)
         }
     }
 
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#setSecurityLoggingEnabled",
-            "android.app.admin.DevicePolicyManager#isSecurityLoggingEnabled"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setSecurityLoggingEnabled",
+                "android.app.admin.DevicePolicyManager#isSecurityLoggingEnabled",
+            ]
     )
     fun setSecurityLoggingEnabled_true_securityLoggingIsEnabled() {
-        val originalSecurityLoggingEnabled = deviceState.dpc()
-            .devicePolicyManager().isSecurityLoggingEnabled(deviceState.dpc().componentName())
+        val originalSecurityLoggingEnabled =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .isSecurityLoggingEnabled(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                true
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), true)
             assertThat(
-                deviceState.dpc().devicePolicyManager().isSecurityLoggingEnabled(
-                    deviceState.dpc().componentName()
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .isSecurityLoggingEnabled(deviceState.dpc().componentName())
                 )
-            ).isTrue()
+                .isTrue()
         } finally {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                originalSecurityLoggingEnabled
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(
+                    deviceState.dpc().componentName(),
+                    originalSecurityLoggingEnabled,
+                )
         }
     }
 
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#setSecurityLoggingEnabled",
-            "android.app.admin.DevicePolicyManager#isSecurityLoggingEnabled"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setSecurityLoggingEnabled",
+                "android.app.admin.DevicePolicyManager#isSecurityLoggingEnabled",
+            ]
     )
     fun setSecurityLoggingEnabled_false_securityLoggingIsNotEnabled() {
-        val originalSecurityLoggingEnabled = deviceState.dpc()
-            .devicePolicyManager().isSecurityLoggingEnabled(deviceState.dpc().componentName())
+        val originalSecurityLoggingEnabled =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .isSecurityLoggingEnabled(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                false
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), false)
             assertThat(
-                deviceState.dpc().devicePolicyManager().isSecurityLoggingEnabled(
-                    deviceState.dpc().componentName()
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .isSecurityLoggingEnabled(deviceState.dpc().componentName())
                 )
-            ).isFalse()
+                .isFalse()
         } finally {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                originalSecurityLoggingEnabled
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(
+                    deviceState.dpc().componentName(),
+                    originalSecurityLoggingEnabled,
+                )
         }
     }
 
@@ -143,14 +165,15 @@ class SecurityLoggingTest {
         if (android.app.admin.flags.Flags.policyStreamliningSecurityLoggingEnabled()) {
             Assume.assumeFalse(
                 "Profile Owner is permitted for this getter under streamlining flag",
-                isProfileOwner(deviceState.dpc())
+                isProfileOwner(deviceState.dpc()),
             )
         }
 
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager().isSecurityLoggingEnabled(
-                deviceState.dpc().componentName()
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .isSecurityLoggingEnabled(deviceState.dpc().componentName())
         }
     }
 
@@ -178,22 +201,26 @@ class SecurityLoggingTest {
             Assume.assumeFalse(
                 "Affiliated Profile Owner is permitted to retrieve security logs " +
                     "under streamlining flag",
-                isAffiliatedProfileOwner(deviceState.dpc())
+                isAffiliatedProfileOwner(deviceState.dpc()),
             )
         }
         ensureNoAdditionalFullUsers()
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager().retrieveSecurityLogs(
-                deviceState.dpc().componentName()
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .retrieveSecurityLogs(deviceState.dpc().componentName())
         }
     }
 
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-        apis = ["android.app.admin.DeviceAdminReceiver#onSecurityLogsAvailable",
-        "android.app.admin.DevicePolicyManager#retrieveSecurityLogs"]
+        apis =
+            [
+                "android.app.admin.DeviceAdminReceiver#onSecurityLogsAvailable",
+                "android.app.admin.DevicePolicyManager#retrieveSecurityLogs",
+            ]
     )
     fun retrieveSecurityLogs_logsCanBeFetchedAfterOnSecurityLogsAvailableCallback() {
         ensureNoAdditionalFullUsers()
@@ -209,7 +236,7 @@ class SecurityLoggingTest {
             val logs = dpc.devicePolicyManager().retrieveSecurityLogs(dpc.componentName())
             assertThat(logs).isNotNull()
             assertThat(logs.stream().filter { e -> e.tag == SecurityLog.TAG_LOGGING_STARTED })
-                    .isNotNull()
+                .isNotNull()
         } finally {
             dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), false)
         }
@@ -217,9 +244,7 @@ class SecurityLoggingTest {
 
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
-    @ApiTest(
-            apis = ["android.app.admin.SecurityLog.SecurityEvent#getData"]
-    )
+    @ApiTest(apis = ["android.app.admin.SecurityLog.SecurityEvent#getData"])
     @RequireFlagsEnabled(
         android.app.dataleakprevention.flags.Flags.FLAG_ENABLE_DATA_LEAK_PREVENTION
     )
@@ -250,9 +275,7 @@ class SecurityLoggingTest {
             assertThat(dataArray.size).isGreaterThan(0) // Has a result, alias, etc
 
             // NEGATIVE testing path: fails elegantly with a ClassCastException on mismatch
-            assertThrows(ClassCastException::class.java) {
-                log.getData(String::class.java)
-            }
+            assertThrows(ClassCastException::class.java) { log.getData(String::class.java) }
         } finally {
             dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), false)
         }
@@ -261,10 +284,11 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-        apis = [
-            "android.app.admin.DevicePolicyManager#reportUserLoginAttempt",
-            "android.app.admin.DevicePolicyManager#retrieveSecurityLogs"
-        ]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#reportUserLoginAttempt",
+                "android.app.admin.DevicePolicyManager#retrieveSecurityLogs",
+            ]
     )
     @RequireFlagsEnabled(
         android.app.admin.flags.Flags.FLAG_USER_LOGIN_ATTEMPT_SECURITY_LOGGING_ENABLED
@@ -281,12 +305,9 @@ class SecurityLoggingTest {
 
             localDpm.reportUserLoginAttempt(
                 userId,
-                DevicePolicyManager.LOGIN_ATTEMPT_STATUS_SUCCESS
+                DevicePolicyManager.LOGIN_ATTEMPT_STATUS_SUCCESS,
             )
-            localDpm.reportUserLoginAttempt(
-                userId,
-                DevicePolicyManager.LOGIN_ATTEMPT_STATUS_FAILED
-            )
+            localDpm.reportUserLoginAttempt(userId, DevicePolicyManager.LOGIN_ATTEMPT_STATUS_FAILED)
 
             TestApis.devicePolicy().forceSecurityLogs()
             assertThat(dpc.events().securityLogsAvailable()).eventOccurred()
@@ -294,9 +315,8 @@ class SecurityLoggingTest {
             val logs = dpc.devicePolicyManager().retrieveSecurityLogs(dpc.componentName())
             assertThat(logs).isNotNull()
 
-            val loginEvents = logs.stream()
-                .filter { e -> e.tag == SecurityLog.TAG_USER_LOGIN_ATTEMPT }
-                .toList()
+            val loginEvents =
+                logs.stream().filter { e -> e.tag == SecurityLog.TAG_USER_LOGIN_ATTEMPT }.toList()
             assertThat(loginEvents.size).isEqualTo(2)
 
             for (event in loginEvents) {
@@ -309,15 +329,13 @@ class SecurityLoggingTest {
 
             val firstEventData = loginEvents[0].data as Array<*>
             assertThat(firstEventData[0]).isEqualTo(UserHandle.of(userId))
-            assertThat(
-                firstEventData[1]
-            ).isEqualTo(DevicePolicyManager.LOGIN_ATTEMPT_STATUS_SUCCESS)
+            assertThat(firstEventData[1])
+                .isEqualTo(DevicePolicyManager.LOGIN_ATTEMPT_STATUS_SUCCESS)
 
             val secondEventData = loginEvents[1].data as Array<*>
             assertThat(secondEventData[0]).isEqualTo(UserHandle.of(userId))
-            assertThat(
-                secondEventData[1]
-            ).isEqualTo(DevicePolicyManager.LOGIN_ATTEMPT_STATUS_FAILED)
+            assertThat(secondEventData[1])
+                .isEqualTo(DevicePolicyManager.LOGIN_ATTEMPT_STATUS_FAILED)
         } finally {
             dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), false)
         }
@@ -333,9 +351,10 @@ class SecurityLoggingTest {
         ensureNoAdditionalFullUsers()
 
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager().retrievePreRebootSecurityLogs(
-                deviceState.dpc().componentName()
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .retrievePreRebootSecurityLogs(deviceState.dpc().componentName())
         }
     }
 
@@ -344,23 +363,30 @@ class SecurityLoggingTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrievePreRebootSecurityLogs"])
     fun retrievePreRebootSecurityLogs_doesNotThrow() {
         ensureNoAdditionalFullUsers()
-        val originalSecurityLoggingEnabled = deviceState.dpc().devicePolicyManager()
-            .isSecurityLoggingEnabled(deviceState.dpc().componentName())
+        val originalSecurityLoggingEnabled =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .isSecurityLoggingEnabled(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                true
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), true)
 
             // Nothing to assert as this can be null on some devices
-            deviceState.dpc().devicePolicyManager().retrievePreRebootSecurityLogs(
-                deviceState.dpc().componentName()
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .retrievePreRebootSecurityLogs(deviceState.dpc().componentName())
         } finally {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                originalSecurityLoggingEnabled
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(
+                    deviceState.dpc().componentName(),
+                    originalSecurityLoggingEnabled,
+                )
         }
     }
 
@@ -369,20 +395,21 @@ class SecurityLoggingTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrieveSecurityLogs"])
     fun retrieveSecurityLogs_unaffiliatedAdditionalUser_throwsException() {
         try {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                true
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), true)
             assertThrows(SecurityException::class.java) {
-                deviceState.dpc().devicePolicyManager().retrieveSecurityLogs(
-                    deviceState.dpc().componentName()
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .retrieveSecurityLogs(deviceState.dpc().componentName())
             }
         } finally {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                false
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), false)
         }
     }
 
@@ -394,29 +421,33 @@ class SecurityLoggingTest {
         TestApis.users().ensureNoOtherUsersExcept { u: UserReference ->
             u == deviceState.additionalUser() || u.isMain
         }
-        val affiliationIds: MutableSet<String> = HashSet(
-            deviceState.dpcOnly().devicePolicyManager()
-                .getAffiliationIds(deviceState.dpcOnly().componentName())
-        )
+        val affiliationIds: MutableSet<String> =
+            HashSet(
+                deviceState
+                    .dpcOnly()
+                    .devicePolicyManager()
+                    .getAffiliationIds(deviceState.dpcOnly().componentName())
+            )
         affiliationIds.add("affiliated")
-        deviceState.dpcOnly().devicePolicyManager().setAffiliationIds(
-            deviceState.dpc().componentName(),
-            affiliationIds
-        )
+        deviceState
+            .dpcOnly()
+            .devicePolicyManager()
+            .setAffiliationIds(deviceState.dpc().componentName(), affiliationIds)
 
         try {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                true
-            )
-            deviceState.dpc().devicePolicyManager().retrieveSecurityLogs(
-                deviceState.dpc().componentName()
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), true)
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .retrieveSecurityLogs(deviceState.dpc().componentName())
         } finally {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                false
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), false)
         }
     }
 
@@ -427,18 +458,19 @@ class SecurityLoggingTest {
         ensureNoAdditionalFullUsers()
 
         try {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                true
-            )
-            deviceState.dpc().devicePolicyManager().retrieveSecurityLogs(
-                deviceState.dpc().componentName()
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), true)
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .retrieveSecurityLogs(deviceState.dpc().componentName())
         } finally {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                false
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), false)
         }
     }
 
@@ -447,20 +479,21 @@ class SecurityLoggingTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrievePreRebootSecurityLogs"])
     fun retrievePreRebootSecurityLogs_unaffiliatedAdditionalUser_throwsException() {
         try {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                true
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), true)
             assertThrows(SecurityException::class.java) {
-                deviceState.dpc().devicePolicyManager().retrievePreRebootSecurityLogs(
-                    deviceState.dpc().componentName()
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .retrievePreRebootSecurityLogs(deviceState.dpc().componentName())
             }
         } finally {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                false
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), false)
         }
     }
 
@@ -472,29 +505,33 @@ class SecurityLoggingTest {
         TestApis.users().ensureNoOtherUsersExcept { u: UserReference ->
             u == deviceState.additionalUser()
         }
-        val affiliationIds: MutableSet<String> = HashSet(
-            deviceState.dpcOnly().devicePolicyManager()
-                .getAffiliationIds(deviceState.dpcOnly().componentName())
-        )
+        val affiliationIds: MutableSet<String> =
+            HashSet(
+                deviceState
+                    .dpcOnly()
+                    .devicePolicyManager()
+                    .getAffiliationIds(deviceState.dpcOnly().componentName())
+            )
         affiliationIds.add("affiliated")
-        deviceState.dpcOnly().devicePolicyManager().setAffiliationIds(
-            deviceState.dpc().componentName(),
-            affiliationIds
-        )
+        deviceState
+            .dpcOnly()
+            .devicePolicyManager()
+            .setAffiliationIds(deviceState.dpc().componentName(), affiliationIds)
 
         try {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                true
-            )
-            deviceState.dpc().devicePolicyManager().retrievePreRebootSecurityLogs(
-                deviceState.dpc().componentName()
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), true)
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .retrievePreRebootSecurityLogs(deviceState.dpc().componentName())
         } finally {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                false
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), false)
         }
     }
 
@@ -505,18 +542,19 @@ class SecurityLoggingTest {
         ensureNoAdditionalFullUsers()
 
         try {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                true
-            )
-            deviceState.dpc().devicePolicyManager().retrievePreRebootSecurityLogs(
-                deviceState.dpc().componentName()
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), true)
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .retrievePreRebootSecurityLogs(deviceState.dpc().componentName())
         } finally {
-            deviceState.dpc().devicePolicyManager().setSecurityLoggingEnabled(
-                deviceState.dpc().componentName(),
-                false
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setSecurityLoggingEnabled(deviceState.dpc().componentName(), false)
         }
     }
 
@@ -527,8 +565,11 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-            apis = ["android.app.admin.DevicePolicyManager#setAuditLogEnabled",
-                "android.app.admin.DevicePolicyManager#isAuditLogEnabled"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
+                "android.app.admin.DevicePolicyManager#isAuditLogEnabled",
+            ]
     )
     @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun setAuditLogEnabled_withPermission_works() {
@@ -545,8 +586,11 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-            apis = ["android.app.admin.DevicePolicyManager#setAuditLogEnabled",
-                "android.app.admin.DevicePolicyManager#isAuditLogEnabled"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
+                "android.app.admin.DevicePolicyManager#isAuditLogEnabled",
+            ]
     )
     @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun setAuditLogEnabled_true_false_isFalse() {
@@ -560,17 +604,13 @@ class SecurityLoggingTest {
 
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
-    @ApiTest(
-            apis = ["android.app.admin.DevicePolicyManager#setAuditLogEnabled"]
-    )
+    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setAuditLogEnabled"])
     @EnsureDoesNotHavePermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun setAuditLogEnabled_withoutPermission_throws() {
         ensureNoAdditionalFullUsers()
 
         try {
-            assertThrows(SecurityException::class.java) {
-                localDpm.setAuditLogEnabled(true)
-            }
+            assertThrows(SecurityException::class.java) { localDpm.setAuditLogEnabled(true) }
         } finally {
             try {
                 localDpm.setAuditLogEnabled(false)
@@ -583,8 +623,11 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-            apis = ["android.app.admin.DevicePolicyManager#setAuditLogEnabled",
-                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
+                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback",
+            ]
     )
     @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun setAuditLogEventCallback_callbackInvokedInitially() {
@@ -596,9 +639,8 @@ class SecurityLoggingTest {
             localDpm.setAuditLogEventCallback(executor, callback)
 
             val events = callback.await()
-            assertThat(events.stream().filter { e ->
-                e.tag == SecurityLog.TAG_LOGGING_STARTED
-            }).isNotNull()
+            assertThat(events.stream().filter { e -> e.tag == SecurityLog.TAG_LOGGING_STARTED })
+                .isNotNull()
         } finally {
             localDpm.setAuditLogEnabled(false)
         }
@@ -607,8 +649,11 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-            apis = ["android.app.admin.DevicePolicyManager#setAuditLogEnabled",
-                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
+                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback",
+            ]
     )
     @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun setAuditLogEventCallback_callbackInvokedFurther() {
@@ -622,7 +667,7 @@ class SecurityLoggingTest {
             TestApis.devicePolicy().forceSecurityLogs()
 
             // Wait for any events.
-            assertThat(callback.poll({true})).isNotNull()
+            assertThat(callback.poll({ true })).isNotNull()
 
             val eventPredicate = makeUniqueEvent()
 
@@ -636,8 +681,11 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-            apis = ["android.app.admin.DevicePolicyManager#setAuditLogEnabled",
-                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
+                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback",
+            ]
     )
     @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun setAuditLogEventCallback_auditLoggingDisabled_notInvoked() {
@@ -665,8 +713,11 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#setAuditLogEnabled",
-            "android.app.admin.DevicePolicyManager#setAuditLogEventCallback"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
+                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback",
+            ]
     )
     @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun setAuditLogEventCallback_auditLoggingDisabled_withSecurityLoggingEnabled_notInvoked() {
@@ -701,8 +752,11 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#setAuditLogEnabled",
-            "android.app.admin.DevicePolicyManager#setAuditLogEventCallback"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
+                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback",
+            ]
     )
     @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun setAuditLogEventCallback_callbackCleared_notInvoked() {
@@ -728,8 +782,11 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-            apis = ["android.app.admin.DevicePolicyManager#setAuditLogEnabled",
-                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
+                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback",
+            ]
     )
     @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun setAuditLogEventCallback_callbackReplaced_onlyNewCallbackInvoked() {
@@ -757,10 +814,13 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-        apis = ["android.app.admin.DevicePolicyManager#setSecurityLoggingEnabled",
-            "android.app.admin.DevicePolicyManager#retrieveSecurityLogs",
-            "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
-            "android.app.admin.DevicePolicyManager#setAuditLogEventCallback"]
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setSecurityLoggingEnabled",
+                "android.app.admin.DevicePolicyManager#retrieveSecurityLogs",
+                "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
+                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback",
+            ]
     )
     @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun mixedLogging_securityAndAuditLoggingWorkTogether() {
@@ -798,9 +858,12 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-            apis = ["android.app.admin.DevicePolicyManager#setSecurityLoggingEnabled",
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setSecurityLoggingEnabled",
                 "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
-                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback"]
+                "android.app.admin.DevicePolicyManager#setAuditLogEventCallback",
+            ]
     )
     @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun mixedLogging_auditLoggingWorksAfterSecurityLoggingDisabled() {
@@ -820,7 +883,7 @@ class SecurityLoggingTest {
             TestApis.devicePolicy().forceSecurityLogs()
 
             // Ensure we get the first callback:
-            assertThat(callback.poll({it.tag == SecurityLog.TAG_LOGGING_STARTED})).isNotNull()
+            assertThat(callback.poll({ it.tag == SecurityLog.TAG_LOGGING_STARTED })).isNotNull()
 
             // Disable security logging
             remoteDpm.setSecurityLoggingEnabled(who, false)
@@ -840,9 +903,12 @@ class SecurityLoggingTest {
     @CanSetPolicyTest(policy = [GlobalSecurityLogging::class, SecurityLogging::class])
     @Postsubmit(reason = "new test")
     @ApiTest(
-            apis = ["android.app.admin.DevicePolicyManager#setSecurityLoggingEnabled",
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setSecurityLoggingEnabled",
                 "android.app.admin.DevicePolicyManager#retrieveSecurityLogs",
-                "android.app.admin.DevicePolicyManager#setAuditLogEnabled"]
+                "android.app.admin.DevicePolicyManager#setAuditLogEnabled",
+            ]
     )
     @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_POLICY_AUDIT_LOGGING)
     fun mixedLogging_securityLoggingWorksAfterAuditLoggingDisabled() {
@@ -880,8 +946,8 @@ class SecurityLoggingTest {
     }
 
     private fun isProfileOwner(dpc: RemotePolicyManager): Boolean {
-        return TestApis.devicePolicy()
-            .getProfileOwner(dpc.user())?.componentName() == dpc.componentName()
+        return TestApis.devicePolicy().getProfileOwner(dpc.user())?.componentName() ==
+            dpc.componentName()
     }
 
     private fun isAffiliatedProfileOwner(dpc: RemotePolicyManager): Boolean {
@@ -900,19 +966,18 @@ class SecurityLoggingTest {
         return dataArray[idx] as String
     }
 
-    /**
-     * Emits a unique event into security log (if enabled) and returns a predicate to match it.
-     */
+    /** Emits a unique event into security log (if enabled) and returns a predicate to match it. */
     private fun makeUniqueEvent(): (SecurityEvent) -> Boolean {
         // Unique alias for a keystore key.
         val alias = "${this::class.qualifiedName}.key_${System.nanoTime()}"
 
         // Key generation emits TAG_KEY_GENERATED event.
         val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN).build()
-        val keyPair = with(KeyPairGenerator.getInstance("RSA", "AndroidKeyStore")) {
-            initialize(spec)
-            generateKeyPair()
-        }
+        val keyPair =
+            with(KeyPairGenerator.getInstance("RSA", "AndroidKeyStore")) {
+                initialize(spec)
+                generateKeyPair()
+            }
         assertThat(keyPair).isNotNull()
 
         // Remove key pair from keystore.
@@ -921,20 +986,16 @@ class SecurityLoggingTest {
             deleteEntry(alias)
         }
 
-        return {
-            it.tag == SecurityLog.TAG_KEY_GENERATED && it.stringAt(KEY_ALIAS_INDEX) == alias
-        }
+        return { it.tag == SecurityLog.TAG_KEY_GENERATED && it.stringAt(KEY_ALIAS_INDEX) == alias }
     }
 
     private fun ensureNoAdditionalFullUsers() {
         TestApis.users().ensureNoOtherUsersExcept { u: UserReference -> u.isProfile }
     }
 
-    /**
-     * Callback that stores the list of events with which it is invoked.
-     */
-    private class SecurityEventCallback : BlockingCallback<List<SecurityEvent>>(),
-            Consumer<List<SecurityEvent>> {
+    /** Callback that stores the list of events with which it is invoked. */
+    private class SecurityEventCallback :
+        BlockingCallback<List<SecurityEvent>>(), Consumer<List<SecurityEvent>> {
         override fun accept(events: List<SecurityEvent>) {
             callbackTriggered(events)
         }
@@ -942,6 +1003,7 @@ class SecurityLoggingTest {
 
     /**
      * Callback that flattens all events it gets into a queue and allows querying.
+     *
      * TODO(b/328738574): replace with BlockingCallback.
      */
     private class QueueingEventCallback : Consumer<List<SecurityEvent>> {
@@ -949,19 +1011,17 @@ class SecurityLoggingTest {
         private val queue: BlockingQueue<SecurityEvent> = LinkedBlockingQueue()
 
         override fun accept(items: List<SecurityEvent>) {
-            items.forEach{ queue.offer(it) }
+            items.forEach { queue.offer(it) }
         }
 
         fun poll(
-                predicate: (SecurityEvent) -> Boolean,
-                timeoutMs: Long = TimeUnit.MINUTES.toMillis(1)
+            predicate: (SecurityEvent) -> Boolean,
+            timeoutMs: Long = TimeUnit.MINUTES.toMillis(1),
         ): SecurityEvent? {
             val deadline = SystemClock.elapsedRealtime() + timeoutMs
             while (SystemClock.elapsedRealtime() < deadline) {
-                queue.poll(
-                    deadline - SystemClock.elapsedRealtime(),
-                    TimeUnit.MILLISECONDS
-                )?.let { event ->
+                queue.poll(deadline - SystemClock.elapsedRealtime(), TimeUnit.MILLISECONDS)?.let {
+                    event ->
                     if (predicate(event)) {
                         return event
                     }
@@ -973,9 +1033,7 @@ class SecurityLoggingTest {
     }
 
     companion object {
-        @JvmField
-        @ClassRule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule val deviceState = DeviceState()
 
         val context = TestApis.context().instrumentedContext()
         val executor = Executors.newSingleThreadExecutor()
@@ -986,7 +1044,6 @@ class SecurityLoggingTest {
 
     @JvmField
     @Rule
-    val mCheckFlagsRule = RuleChain
-            .outerRule(DeviceFlagsValueProvider.createCheckFlagsRule())
-            .around(deviceState)
+    val mCheckFlagsRule =
+        RuleChain.outerRule(DeviceFlagsValueProvider.createCheckFlagsRule()).around(deviceState)
 }

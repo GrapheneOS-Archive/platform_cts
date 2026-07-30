@@ -94,14 +94,12 @@ import java.util.Set;
 @RunWith(BedsteadJUnit4.class)
 public final class WifiTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
-
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final int WIFI_SECURITY_LEVEL = WIFI_SECURITY_PERSONAL;
     private static final WifiSsidPolicy WIFI_SSID_POLICY =
-            new WifiSsidPolicy(WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_ALLOWLIST,
+            new WifiSsidPolicy(
+                    WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_ALLOWLIST,
                     Set.of(WifiSsid.fromBytes(null)));
 
     private static final DevicePolicyManager sLocalDevicePolicyManager =
@@ -113,23 +111,28 @@ public final class WifiTest {
             TestApis.certificates().generateRSAPrivateKey(FakeKeys.FAKE_RSA_1.privateKey);
     private static final Certificate CERTIFICATE =
             TestApis.certificates().generateCertificate(FakeKeys.FAKE_RSA_1.caCertificate);
-    private static final Certificate[] CERTIFICATES = new Certificate[]{CERTIFICATE};
+    private static final Certificate[] CERTIFICATES = new Certificate[] {CERTIFICATE};
 
     private static final WifiEnterpriseConfig sWifiEnterpriseConfig = enterpriseWifiConfiguration();
     private static final WifiConfiguration sWifiConfiguration = wifiConfiguration();
     private static final List<WifiNetworkSuggestion> sWifiNetworkSuggestions =
-            Collections.singletonList(new WifiNetworkSuggestion.Builder()
-                    .setSsid(TEST_SSID)
-                    .setWpa2EnterpriseConfig(sWifiEnterpriseConfig)
-                    .build());
+            Collections.singletonList(
+                    new WifiNetworkSuggestion.Builder()
+                            .setSsid(TEST_SSID)
+                            .setWpa2EnterpriseConfig(sWifiEnterpriseConfig)
+                            .build());
 
     @CannotSetPolicyTest(policy = DisallowConfigWifi.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_WIFI")
     public void setUserRestriction_disallowConfigWifi_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CONFIG_WIFI));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(), DISALLOW_CONFIG_WIFI));
     }
 
     @PolicyAppliesTest(policy = DisallowConfigWifi.class)
@@ -137,15 +140,17 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_WIFI")
     public void setUserRestriction_disallowConfigWifi_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_WIFI);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CONFIG_WIFI);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_WIFI))
                     .isTrue();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_WIFI);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CONFIG_WIFI);
         }
     }
 
@@ -154,15 +159,17 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_WIFI")
     public void setUserRestriction_disallowConfigWifi_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_WIFI);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CONFIG_WIFI);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_WIFI))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_WIFI);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CONFIG_WIFI);
         }
     }
 
@@ -187,19 +194,26 @@ public final class WifiTest {
 
         assertThat(Step.execute(CanYouChangeWifiSettingsStep.class)).isFalse();
         assertThat(
-                Step.execute(
-                        IsThereTextExplainingThatAnITAdminHasLimitedThisFunctionalityStep.class))
+                        Step.execute(
+                                IsThereTextExplainingThatAnITAdminHasLimitedThisFunctionalityStep
+                                        .class))
                 .isTrue();
     }
 
     @CannotSetPolicyTest(
-            policy = DisallowChangeWifiState.class, includeNonDeviceAdminStates = false)
+            policy = DisallowChangeWifiState.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CHANGE_WIFI_STATE")
     public void setUserRestriction_disallowChangeWifiState_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CHANGE_WIFI_STATE));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_CHANGE_WIFI_STATE));
     }
 
     @PolicyAppliesTest(policy = DisallowChangeWifiState.class)
@@ -207,14 +221,18 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CHANGE_WIFI_STATE")
     public void setUserRestriction_disallowChangeWifiState_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CHANGE_WIFI_STATE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CHANGE_WIFI_STATE);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CHANGE_WIFI_STATE))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CHANGE_WIFI_STATE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CHANGE_WIFI_STATE);
         }
     }
 
@@ -223,15 +241,19 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CHANGE_WIFI_STATE")
     public void setUserRestriction_disallowChangeWifiState_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CHANGE_WIFI_STATE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CHANGE_WIFI_STATE);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CHANGE_WIFI_STATE))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CHANGE_WIFI_STATE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CHANGE_WIFI_STATE);
         }
     }
 
@@ -259,8 +281,9 @@ public final class WifiTest {
 
         assertThat(Step.execute(CanYouSwitchWifiOffStep.class)).isFalse();
         assertThat(
-                Step.execute(
-                        IsThereTextExplainingThatAnITAdminHasLimitedThisFunctionalityStep.class))
+                        Step.execute(
+                                IsThereTextExplainingThatAnITAdminHasLimitedThisFunctionalityStep
+                                        .class))
                 .isTrue();
     }
 
@@ -268,9 +291,14 @@ public final class WifiTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_WIFI_TETHERING")
     public void setUserRestriction_disallowWifiTethering_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_WIFI_TETHERING));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_WIFI_TETHERING));
     }
 
     @PolicyAppliesTest(policy = DisallowWifiTethering.class)
@@ -278,15 +306,18 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_WIFI_TETHERING")
     public void setUserRestriction_disallowWifiTethering_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_WIFI_TETHERING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_WIFI_TETHERING);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_WIFI_TETHERING))
                     .isTrue();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_WIFI_TETHERING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_WIFI_TETHERING);
         }
     }
 
@@ -295,15 +326,18 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_WIFI_TETHERING")
     public void setUserRestriction_disallowWifiTethering_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_WIFI_TETHERING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_WIFI_TETHERING);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_WIFI_TETHERING))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_WIFI_TETHERING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_WIFI_TETHERING);
         }
     }
 
@@ -316,9 +350,7 @@ public final class WifiTest {
     public void disallowWifiTetheringIsNotSet_canEnableWifiTethering() throws Exception {
         Step.execute(NavigateToPersonalTetheringSettingsStep.class);
 
-        assertThat(
-                Step.execute(CanYouEnableWifiTetheringStep.class))
-                .isTrue();
+        assertThat(Step.execute(CanYouEnableWifiTetheringStep.class)).isTrue();
     }
 
     @EnsureDoesNotHaveUserRestriction(DISALLOW_CONFIG_WIFI)
@@ -331,23 +363,28 @@ public final class WifiTest {
     public void disallowWifiTetheringIsSet_canNotEnableWifiTethering() throws Exception {
         Step.execute(NavigateToPersonalTetheringSettingsStep.class);
 
+        assertThat(Step.execute(CanYouEnableWifiTetheringStep.class)).isFalse();
         assertThat(
-                Step.execute(CanYouEnableWifiTetheringStep.class))
-                .isFalse();
-        assertThat(
-                Step.execute(
-                        IsThereTextExplainingThatAnITAdminHasLimitedThisFunctionalityStep.class))
+                        Step.execute(
+                                IsThereTextExplainingThatAnITAdminHasLimitedThisFunctionalityStep
+                                        .class))
                 .isTrue();
     }
 
     @CannotSetPolicyTest(
-            policy = DisallowConfigTethering.class, includeNonDeviceAdminStates = false)
+            policy = DisallowConfigTethering.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_TETHERING")
     public void setUserRestriction_disallowConfigTethering_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CONFIG_TETHERING));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_CONFIG_TETHERING));
     }
 
     @PolicyAppliesTest(policy = DisallowConfigTethering.class)
@@ -355,15 +392,19 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_TETHERING")
     public void setUserRestriction_disallowConfigTethering_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_TETHERING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_TETHERING);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_TETHERING))
                     .isTrue();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_TETHERING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_TETHERING);
         }
     }
 
@@ -372,15 +413,19 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_TETHERING")
     public void setUserRestriction_disallowConfigTethering_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_TETHERING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_TETHERING);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_TETHERING))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_TETHERING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_TETHERING);
         }
     }
 
@@ -408,9 +453,13 @@ public final class WifiTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_WIFI_DIRECT")
     public void setUserRestriction_disallowWifiDirect_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_WIFI_DIRECT));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(), DISALLOW_WIFI_DIRECT));
     }
 
     @PolicyAppliesTest(policy = DisallowWifiDirect.class)
@@ -418,15 +467,17 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_WIFI_DIRECT")
     public void setUserRestriction_disallowWifiDirect_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_WIFI_DIRECT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_WIFI_DIRECT);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_WIFI_DIRECT))
                     .isTrue();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_WIFI_DIRECT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_WIFI_DIRECT);
         }
     }
 
@@ -435,15 +486,17 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_WIFI_DIRECT")
     public void setUserRestriction_disallowWifiDirect_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_WIFI_DIRECT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_WIFI_DIRECT);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_WIFI_DIRECT))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_WIFI_DIRECT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_WIFI_DIRECT);
         }
     }
 
@@ -471,8 +524,9 @@ public final class WifiTest {
 
         assertThat(Step.execute(CanYouUseWifiDirectStep.class)).isFalse();
         assertThat(
-                Step.execute(
-                        IsThereTextExplainingThatAnITAdminHasLimitedThisFunctionalityStep.class))
+                        Step.execute(
+                                IsThereTextExplainingThatAnITAdminHasLimitedThisFunctionalityStep
+                                        .class))
                 .isTrue();
     }
 
@@ -480,9 +534,14 @@ public final class WifiTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_ADD_WIFI_CONFIG")
     public void setUserRestriction_disallowAddWifiConfig_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_ADD_WIFI_CONFIG));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_ADD_WIFI_CONFIG));
     }
 
     @PolicyAppliesTest(policy = DisallowAddWifiConfig.class)
@@ -490,15 +549,19 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_ADD_WIFI_CONFIG")
     public void setUserRestriction_disallowAddWifiConfig_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ADD_WIFI_CONFIG);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_ADD_WIFI_CONFIG);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ADD_WIFI_CONFIG))
                     .isTrue();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ADD_WIFI_CONFIG);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_ADD_WIFI_CONFIG);
         }
     }
 
@@ -507,15 +570,19 @@ public final class WifiTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_ADD_WIFI_CONFIG")
     public void setUserRestriction_disallowAddWifiConfig_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ADD_WIFI_CONFIG);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_ADD_WIFI_CONFIG);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ADD_WIFI_CONFIG))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ADD_WIFI_CONFIG);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_ADD_WIFI_CONFIG);
         }
     }
 
@@ -550,9 +617,12 @@ public final class WifiTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getWifiMacAddress")
     @RequireFlagsDisabled(android.app.admin.flags.Flags.FLAG_MULTI_USER_MANAGEMENT_REPORTING)
     public void getWifiMacAddress_notPermitted_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .getWifiMacAddress(dpc(sDeviceState).componentName()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getWifiMacAddress(dpc(sDeviceState).componentName()));
     }
 
     @CanSetPolicyTest(policy = Wifi.class)
@@ -561,8 +631,11 @@ public final class WifiTest {
     @RequireFlagsDisabled(android.app.admin.flags.Flags.FLAG_MULTI_USER_MANAGEMENT_REPORTING)
     @EnsureWifiEnabled
     public void getWifiMacAddress_doesNotThrow() {
-        assertThat(dpc(sDeviceState).devicePolicyManager()
-                .getWifiMacAddress(dpc(sDeviceState).componentName())).isNotNull();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getWifiMacAddress(dpc(sDeviceState).componentName()))
+                .isNotNull();
     }
 
     /** Tests that getWifiMacAddress throws SecurityException when not permitted. */
@@ -607,38 +680,49 @@ public final class WifiTest {
 
     @PolicyAppliesTest(policy = Wifi.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setMinimumRequiredWifiSecurityLevel",
-            "android.app.admin.DevicePolicyManager#getMinimumRequiredWifiSecurityLevel"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setMinimumRequiredWifiSecurityLevel",
+                "android.app.admin.DevicePolicyManager#getMinimumRequiredWifiSecurityLevel"
+            })
     public void setMinimumRequiredWifiSecurityLevel_minimumRequiredWifiSecurityLevelIsSet() {
-        int originalWifiSecurityLevel = dpc(sDeviceState).devicePolicyManager()
-                .getMinimumRequiredWifiSecurityLevel();
+        int originalWifiSecurityLevel =
+                dpc(sDeviceState).devicePolicyManager().getMinimumRequiredWifiSecurityLevel();
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setMinimumRequiredWifiSecurityLevel(WIFI_SECURITY_LEVEL);
 
             assertThat(sLocalDevicePolicyManager.getMinimumRequiredWifiSecurityLevel())
                     .isEqualTo(WIFI_SECURITY_LEVEL);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setMinimumRequiredWifiSecurityLevel(originalWifiSecurityLevel);
         }
     }
 
     @PolicyDoesNotApplyTest(policy = Wifi.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setMinimumRequiredWifiSecurityLevel",
-            "android.app.admin.DevicePolicyManager#getMinimumRequiredWifiSecurityLevel"})
-    public void setMinimumRequiredWifiSecurityLevel_doesNotApply_minimumRequiredWifiSecurityLevelIsNotSet() {
-        int originalWifiSecurityLevel = dpc(sDeviceState).devicePolicyManager()
-                .getMinimumRequiredWifiSecurityLevel();
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setMinimumRequiredWifiSecurityLevel",
+                "android.app.admin.DevicePolicyManager#getMinimumRequiredWifiSecurityLevel"
+            })
+    public void
+            setMinimumRequiredWifiSecurityLevel_doesNotApply_minimumRequiredWifiSecurityLevelIsNotSet() {
+        int originalWifiSecurityLevel =
+                dpc(sDeviceState).devicePolicyManager().getMinimumRequiredWifiSecurityLevel();
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setMinimumRequiredWifiSecurityLevel(WIFI_SECURITY_LEVEL);
 
             assertThat(sLocalDevicePolicyManager.getMinimumRequiredWifiSecurityLevel())
                     .isNotEqualTo(WIFI_SECURITY_LEVEL);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setMinimumRequiredWifiSecurityLevel(originalWifiSecurityLevel);
         }
     }
@@ -647,18 +731,21 @@ public final class WifiTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setWifiSsidPolicy")
     public void setWifiSsidPolicy_notPermitted_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setWifiSsidPolicy(WIFI_SSID_POLICY));
+        assertThrows(
+                SecurityException.class,
+                () -> dpc(sDeviceState).devicePolicyManager().setWifiSsidPolicy(WIFI_SSID_POLICY));
     }
 
     @CanSetPolicyTest(policy = Wifi.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setWifiSsidPolicy",
-            "android.app.admin.DevicePolicyManager#getWifiSsidPolicy"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setWifiSsidPolicy",
+                "android.app.admin.DevicePolicyManager#getWifiSsidPolicy"
+            })
     public void setWifiSsidPolicy_wifiSsidPolicyIsSet() {
-        WifiSsidPolicy originalWifiSsidPolicy = dpc(sDeviceState).devicePolicyManager()
-                .getWifiSsidPolicy();
+        WifiSsidPolicy originalWifiSsidPolicy =
+                dpc(sDeviceState).devicePolicyManager().getWifiSsidPolicy();
         try {
             dpc(sDeviceState).devicePolicyManager().setWifiSsidPolicy(WIFI_SSID_POLICY);
 
@@ -673,9 +760,13 @@ public final class WifiTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setConfiguredNetworksLockdownState")
     public void setConfiguredNetworksLockdownState_notPermitted_throwsException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setConfiguredNetworksLockdownState(
-                        dpc(sDeviceState).componentName(), /* lockdown= */ true));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setConfiguredNetworksLockdownState(
+                                        dpc(sDeviceState).componentName(), /* lockdown= */ true));
     }
 
     // We can't have a simple policyappliestest + policydoesnotapplytest because we can't fetch the
@@ -683,22 +774,31 @@ public final class WifiTest {
     // tests
     @CanSetPolicyTest(policy = Wifi.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setConfiguredNetworksLockdownState",
-            "android.app.admin.DevicePolicyManager#hasLockdownAdminConfiguredNetworks"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setConfiguredNetworksLockdownState",
+                "android.app.admin.DevicePolicyManager#hasLockdownAdminConfiguredNetworks"
+            })
     public void setConfiguredNetworksLockdownState_true_isSet() {
-        boolean originalLockdown = dpc(sDeviceState).devicePolicyManager()
-                .hasLockdownAdminConfiguredNetworks(dpc(sDeviceState).componentName());
+        boolean originalLockdown =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .hasLockdownAdminConfiguredNetworks(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setConfiguredNetworksLockdownState(
                             dpc(sDeviceState).componentName(), /* lockdown= */ true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().hasLockdownAdminConfiguredNetworks(
-                    dpc(sDeviceState).componentName())).isTrue();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .hasLockdownAdminConfiguredNetworks(
+                                            dpc(sDeviceState).componentName()))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setConfiguredNetworksLockdownState(
                             dpc(sDeviceState).componentName(), originalLockdown);
         }
@@ -706,48 +806,61 @@ public final class WifiTest {
 
     @CanSetPolicyTest(policy = Wifi.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setConfiguredNetworksLockdownState",
-            "android.app.admin.DevicePolicyManager#hasLockdownAdminConfiguredNetworks"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setConfiguredNetworksLockdownState",
+                "android.app.admin.DevicePolicyManager#hasLockdownAdminConfiguredNetworks"
+            })
     public void setConfiguredNetworksLockdownState_false_isSet() {
-        boolean originalLockdown = dpc(sDeviceState).devicePolicyManager()
-                .hasLockdownAdminConfiguredNetworks(dpc(sDeviceState).componentName());
+        boolean originalLockdown =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .hasLockdownAdminConfiguredNetworks(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setConfiguredNetworksLockdownState(
                             dpc(sDeviceState).componentName(), /* lockdown= */ false);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().hasLockdownAdminConfiguredNetworks(
-                    dpc(sDeviceState).componentName())).isFalse();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .hasLockdownAdminConfiguredNetworks(
+                                            dpc(sDeviceState).componentName()))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setConfiguredNetworksLockdownState(
                             dpc(sDeviceState).componentName(), originalLockdown);
         }
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#createAdminSupportIntent",
-            "android.os.UserManager#DISALLOW_CONFIG_WIFI"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#createAdminSupportIntent",
+                "android.os.UserManager#DISALLOW_CONFIG_WIFI"
+            })
     @Postsubmit(reason = "new test")
     @EnsureHasUserRestriction(DISALLOW_CONFIG_WIFI)
     @Test
     public void createAdminSupportIntent_disallowConfigWifi_createsIntent() {
-        Intent intent = TestApis.devicePolicy().createAdminSupportIntent(
-                DISALLOW_CONFIG_WIFI);
+        Intent intent = TestApis.devicePolicy().createAdminSupportIntent(DISALLOW_CONFIG_WIFI);
 
         assertThat(intent).isNotNull();
         assertThat(intent.getStringExtra(EXTRA_RESTRICTION)).isEqualTo(DISALLOW_CONFIG_WIFI);
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#createAdminSupportIntent",
-            "android.os.UserManager#DISALLOW_CONFIG_WIFI"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#createAdminSupportIntent",
+                "android.os.UserManager#DISALLOW_CONFIG_WIFI"
+            })
     @Postsubmit(reason = "new test")
     @EnsureDoesNotHaveUserRestriction(DISALLOW_CONFIG_WIFI)
     @Test
     public void createAdminSupportIntent_allowConfigWifi_doesNotCreate() {
-        Intent intent = TestApis.devicePolicy().createAdminSupportIntent(
-                DISALLOW_CONFIG_WIFI);
+        Intent intent = TestApis.devicePolicy().createAdminSupportIntent(DISALLOW_CONFIG_WIFI);
 
         assertThat(intent).isNull();
     }
@@ -758,9 +871,14 @@ public final class WifiTest {
     public void addNetwork_keychainKeyGranted_success() {
         int networkId = -1;
         try {
-            dpc(sDeviceState).devicePolicyManager().installKeyPair(
-                    dpc(sDeviceState).componentName(), PRIVATE_KEY, CERTIFICATES,
-                    TEST_ALIAS, /* requestAccess= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .installKeyPair(
+                            dpc(sDeviceState).componentName(),
+                            PRIVATE_KEY,
+                            CERTIFICATES,
+                            TEST_ALIAS,
+                            /* requestAccess= */ false);
             dpc(sDeviceState).devicePolicyManager().grantKeyPairToWifiAuth(TEST_ALIAS);
 
             networkId = dpc(sDeviceState).wifiManager().addNetwork(sWifiConfiguration);
@@ -768,8 +886,9 @@ public final class WifiTest {
             assertThat(networkId).isNotEqualTo(-1);
         } finally {
             dpc(sDeviceState).wifiManager().removeNetwork(networkId);
-            dpc(sDeviceState).devicePolicyManager().removeKeyPair(
-                    dpc(sDeviceState).componentName(), TEST_ALIAS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), TEST_ALIAS);
         }
     }
 
@@ -778,15 +897,21 @@ public final class WifiTest {
     @Postsubmit(reason = "new test")
     public void addNetwork_keychainKeyNotGranted_failure() {
         try {
-            dpc(sDeviceState).devicePolicyManager().installKeyPair(
-                    dpc(sDeviceState).componentName(), PRIVATE_KEY, CERTIFICATES,
-                    TEST_ALIAS, /* requestAccess= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .installKeyPair(
+                            dpc(sDeviceState).componentName(),
+                            PRIVATE_KEY,
+                            CERTIFICATES,
+                            TEST_ALIAS,
+                            /* requestAccess= */ false);
 
             assertThat(dpc(sDeviceState).wifiManager().addNetwork(sWifiConfiguration))
                     .isEqualTo(-1);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().removeKeyPair(
-                    dpc(sDeviceState).componentName(), TEST_ALIAS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), TEST_ALIAS);
         }
     }
 
@@ -795,18 +920,26 @@ public final class WifiTest {
     @Postsubmit(reason = "new test")
     public void addNetworkSuggestions_keychainKeyGranted_success() {
         try {
-            dpc(sDeviceState).devicePolicyManager().installKeyPair(
-                    dpc(sDeviceState).componentName(), PRIVATE_KEY, CERTIFICATES,
-                    TEST_ALIAS, /* requestAccess= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .installKeyPair(
+                            dpc(sDeviceState).componentName(),
+                            PRIVATE_KEY,
+                            CERTIFICATES,
+                            TEST_ALIAS,
+                            /* requestAccess= */ false);
             dpc(sDeviceState).devicePolicyManager().grantKeyPairToWifiAuth(TEST_ALIAS);
 
-            assertThat(dpc(sDeviceState).wifiManager().addNetworkSuggestions(
-                    sWifiNetworkSuggestions))
+            assertThat(
+                            dpc(sDeviceState)
+                                    .wifiManager()
+                                    .addNetworkSuggestions(sWifiNetworkSuggestions))
                     .isEqualTo(STATUS_NETWORK_SUGGESTIONS_SUCCESS);
         } finally {
             dpc(sDeviceState).wifiManager().removeNetworkSuggestions(sWifiNetworkSuggestions);
-            dpc(sDeviceState).devicePolicyManager().removeKeyPair(
-                    dpc(sDeviceState).componentName(), TEST_ALIAS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), TEST_ALIAS);
         }
     }
 
@@ -815,17 +948,25 @@ public final class WifiTest {
     @Postsubmit(reason = "new test")
     public void addNetworkSuggestions_keychainKeyNotGranted_invalid() {
         try {
-            dpc(sDeviceState).devicePolicyManager().installKeyPair(
-                    dpc(sDeviceState).componentName(), PRIVATE_KEY, CERTIFICATES,
-                    TEST_ALIAS, /* requestAccess= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .installKeyPair(
+                            dpc(sDeviceState).componentName(),
+                            PRIVATE_KEY,
+                            CERTIFICATES,
+                            TEST_ALIAS,
+                            /* requestAccess= */ false);
 
-            assertThat(dpc(sDeviceState).wifiManager().addNetworkSuggestions(
-                    sWifiNetworkSuggestions))
+            assertThat(
+                            dpc(sDeviceState)
+                                    .wifiManager()
+                                    .addNetworkSuggestions(sWifiNetworkSuggestions))
                     .isEqualTo(STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_INVALID);
         } finally {
             dpc(sDeviceState).wifiManager().removeNetworkSuggestions(sWifiNetworkSuggestions);
-            dpc(sDeviceState).devicePolicyManager().removeKeyPair(
-                    dpc(sDeviceState).componentName(), TEST_ALIAS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .removeKeyPair(dpc(sDeviceState).componentName(), TEST_ALIAS);
         }
     }
 

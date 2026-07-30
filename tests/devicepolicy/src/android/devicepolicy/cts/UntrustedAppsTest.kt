@@ -38,10 +38,7 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(
-    Flags.FLAG_POLICY_STREAMLINING,
-    Flags.FLAG_POLICY_STREAMLINING_UNTRUSTED_APPS,
-)
+@RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING, Flags.FLAG_POLICY_STREAMLINING_UNTRUSTED_APPS)
 class UntrustedAppsTest {
 
     private fun dpm() = deviceState.dpc().devicePolicyManager()
@@ -71,18 +68,8 @@ class UntrustedAppsTest {
         val otherRestriction = getOtherRestrictionForScope(scope)
         try {
             dpm().setPolicy_integer(UNTRUSTED_APPS, scope, UNTRUSTED_APPS_DISALLOWED)
-            assertThat(
-                    TestApis.devicePolicy()
-                        .userRestrictions()
-                        .isSet(restriction)
-                )
-                .isTrue()
-            assertThat(
-                    TestApis.devicePolicy()
-                        .userRestrictions()
-                        .isSet(otherRestriction)
-                )
-                .isFalse()
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(restriction)).isTrue()
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(otherRestriction)).isFalse()
         } finally {
             resetPolicy(scope)
         }
@@ -109,18 +96,8 @@ class UntrustedAppsTest {
             dpm().setPolicy_integer(UNTRUSTED_APPS, scope, UNTRUSTED_APPS_DISALLOWED)
             dpm().setPolicy_integer(UNTRUSTED_APPS, scope, UNTRUSTED_APPS_ALLOWED)
 
-            assertThat(
-                    TestApis.devicePolicy()
-                        .userRestrictions()
-                        .isSet(restriction)
-                )
-                .isFalse()
-            assertThat(
-                    TestApis.devicePolicy()
-                        .userRestrictions()
-                        .isSet(otherRestriction)
-                )
-                .isFalse()
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(restriction)).isFalse()
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(otherRestriction)).isFalse()
         } finally {
             resetPolicy(scope)
         }
@@ -141,12 +118,8 @@ class UntrustedAppsTest {
     }
 
     companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
     }
 
-    @get:Rule
-    val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 }

@@ -34,10 +34,11 @@ public final class UnsupportedHardwareExceptionTest {
 
     private static final String MESSAGE = "Unsupported hardware feature";
 
-    @ApiTest(apis = {
-            "android.app.admin.UnsupportedHardwareException#UnsupportedHardwareException(String)",
-            "android.app.admin.UnsupportedHardwareException#UnsupportedHardwareException"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.UnsupportedHardwareException#UnsupportedHardwareException(String)",
+                "android.app.admin.UnsupportedHardwareException#UnsupportedHardwareException"
+            })
     @Test
     public void constructor_setsMessage() {
         UnsupportedHardwareException exception = new UnsupportedHardwareException(MESSAGE);
@@ -45,10 +46,11 @@ public final class UnsupportedHardwareExceptionTest {
         assertThat(exception.getMessage()).isEqualTo(MESSAGE);
     }
 
-    @ApiTest(apis = {
-            "android.app.admin.UnsupportedHardwareException#UnsupportedHardwareException(String)",
-            "android.app.admin.UnsupportedHardwareException#UnsupportedHardwareException"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.UnsupportedHardwareException#UnsupportedHardwareException(String)",
+                "android.app.admin.UnsupportedHardwareException#UnsupportedHardwareException"
+            })
     @Test
     public void isInstanceOfIllegalStateException() {
         UnsupportedHardwareException exception = new UnsupportedHardwareException(MESSAGE);
