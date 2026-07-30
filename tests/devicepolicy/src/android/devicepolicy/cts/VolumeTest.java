@@ -27,10 +27,10 @@ import android.content.Intent;
 import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestriction;
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.DisallowAdjustVolume;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.DisallowAdjustVolume;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -41,30 +41,33 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class VolumeTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#createAdminSupportIntent",
-            "android.os.UserManager#DISALLOW_ADJUST_VOLUME"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#createAdminSupportIntent",
+                "android.os.UserManager#DISALLOW_ADJUST_VOLUME"
+            })
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = DisallowAdjustVolume.class)
     @EnsureHasUserRestriction(DISALLOW_ADJUST_VOLUME)
     public void createAdminSupportIntent_disallowAdjustVolumeRestriction_createsIntent() {
-        Intent intent = TestApis.devicePolicy().createAdminSupportIntent(
-                DISALLOW_ADJUST_VOLUME);
+        Intent intent = TestApis.devicePolicy().createAdminSupportIntent(DISALLOW_ADJUST_VOLUME);
 
         assertThat(intent).isNotNull();
         assertThat(intent.getStringExtra(EXTRA_RESTRICTION)).isEqualTo(DISALLOW_ADJUST_VOLUME);
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#createAdminSupportIntent",
-            "android.os.UserManager#DISALLOW_ADJUST_VOLUME"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#createAdminSupportIntent",
+                "android.os.UserManager#DISALLOW_ADJUST_VOLUME"
+            })
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = DisallowAdjustVolume.class)
     @EnsureDoesNotHaveUserRestriction(DISALLOW_ADJUST_VOLUME)
     public void createAdminSupportIntent_allowAdjustVolumeRestriction_doesNotCreate() {
-        Intent intent = TestApis.devicePolicy().createAdminSupportIntent(
-                DISALLOW_ADJUST_VOLUME);
+        Intent intent = TestApis.devicePolicy().createAdminSupportIntent(DISALLOW_ADJUST_VOLUME);
 
         assertThat(intent).isNull();
     }

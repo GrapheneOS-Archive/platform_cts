@@ -32,15 +32,15 @@ import android.net.ConnectivitySettingsManager;
 import android.os.UserManager;
 import android.provider.Settings;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.permissions.annotations.EnsureHasPermission;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.policies.DisallowNetworkReset;
 import com.android.bedstead.enterprise.policies.DisallowPrivateDnsConfig;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 
 import org.junit.After;
 import org.junit.Before;
@@ -51,8 +51,7 @@ import org.junit.runner.RunWith;
 // TODO(b/189280629): Move this test to to net test folder to live with other network reset tests.
 @RunWith(BedsteadJUnit4.class)
 public final class NetworkResetTest {
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
     private static final UserManager sUserManager = sContext.getSystemService(UserManager.class);
@@ -84,8 +83,9 @@ public final class NetworkResetTest {
                 sUserManager.hasUserRestriction(DISALLOW_NETWORK_RESET);
         try {
             sConnectivityManager.setAirplaneMode(true);
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_NETWORK_RESET);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_NETWORK_RESET);
 
             sConnectivityManager.factoryReset();
 
@@ -104,9 +104,10 @@ public final class NetworkResetTest {
         final boolean originalUserRestriction =
                 sUserManager.hasUserRestriction(DISALLOW_CONFIG_PRIVATE_DNS);
         try {
-            ConnectivitySettingsManager.setPrivateDnsMode(sContext,
-                    ConnectivitySettingsManager.PRIVATE_DNS_MODE_OFF);
-            dpc(sDeviceState).devicePolicyManager()
+            ConnectivitySettingsManager.setPrivateDnsMode(
+                    sContext, ConnectivitySettingsManager.PRIVATE_DNS_MODE_OFF);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .addUserRestriction(
                             dpc(sDeviceState).componentName(), DISALLOW_CONFIG_PRIVATE_DNS);
 
@@ -114,14 +115,14 @@ public final class NetworkResetTest {
 
             // As setting private dns should be rejected, it's expected that private dns mode
             // should not be changed.
-            assertThat(getPrivateDnsMode()).isEqualTo(
-                    ConnectivitySettingsManager.PRIVATE_DNS_MODE_OFF);
+            assertThat(getPrivateDnsMode())
+                    .isEqualTo(ConnectivitySettingsManager.PRIVATE_DNS_MODE_OFF);
         } finally {
             restoreUserRestriction(originalUserRestriction, DISALLOW_CONFIG_PRIVATE_DNS);
         }
     }
 
-    //TODO(b/264642433): Restore to PolicyAppliesTest once Nene can set/unset user restrictions.
+    // TODO(b/264642433): Restore to PolicyAppliesTest once Nene can set/unset user restrictions.
     @EnsureHasDeviceOwner
     @EnsureHasPermission({NETWORK_SETTINGS, WRITE_SECURE_SETTINGS})
     @Postsubmit(reason = "b/181993922 automatically marked flaky")
@@ -132,22 +133,24 @@ public final class NetworkResetTest {
                 sUserManager.hasUserRestriction(DISALLOW_NETWORK_RESET);
         try {
             sConnectivityManager.setAirplaneMode(true);
-            ConnectivitySettingsManager.setPrivateDnsMode(sContext,
-                    ConnectivitySettingsManager.PRIVATE_DNS_MODE_OFF);
+            ConnectivitySettingsManager.setPrivateDnsMode(
+                    sContext, ConnectivitySettingsManager.PRIVATE_DNS_MODE_OFF);
             // Ensure no policy set.
-            //TODO(b/264642433): Use Nene API once available.
-            deviceOwner(sDeviceState).devicePolicyManager()
+            // TODO(b/264642433): Use Nene API once available.
+            deviceOwner(sDeviceState)
+                    .devicePolicyManager()
                     .clearUserRestriction(
                             dpc(sDeviceState).componentName(), DISALLOW_CONFIG_PRIVATE_DNS);
-            deviceOwner(sDeviceState).devicePolicyManager()
+            deviceOwner(sDeviceState)
+                    .devicePolicyManager()
                     .clearUserRestriction(
                             dpc(sDeviceState).componentName(), DISALLOW_NETWORK_RESET);
 
             sConnectivityManager.factoryReset();
 
             // Verify settings reset to default setting.
-            assertThat(getPrivateDnsMode()).isEqualTo(
-                    ConnectivitySettingsManager.PRIVATE_DNS_MODE_OPPORTUNISTIC);
+            assertThat(getPrivateDnsMode())
+                    .isEqualTo(ConnectivitySettingsManager.PRIVATE_DNS_MODE_OPPORTUNISTIC);
             assertThat(getAirplaneMode()).isFalse();
         } finally {
             restoreUserRestriction(originalPrivateDnsUserRestriction, DISALLOW_CONFIG_PRIVATE_DNS);
@@ -157,7 +160,8 @@ public final class NetworkResetTest {
 
     private boolean getAirplaneMode() throws Exception {
         return Settings.Global.getInt(
-                sContext.getContentResolver(), Settings.Global.AIRPLANE_MODE_ON) != 0;
+                        sContext.getContentResolver(), Settings.Global.AIRPLANE_MODE_ON)
+                != 0;
     }
 
     private int getPrivateDnsMode() {
@@ -176,11 +180,13 @@ public final class NetworkResetTest {
 
     private void restoreUserRestriction(boolean originalUserRestriction, String policy) {
         if (originalUserRestriction) {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), policy);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), policy);
         } else {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), policy);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), policy);
         }
     }
 }

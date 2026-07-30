@@ -79,8 +79,7 @@ import java.util.Set;
 public final class UserControlDisabledPackagesTest {
     private static final String TAG = "UserControlDisabledPackagesTest";
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final TestApp sTestApp =
             testApps(sDeviceState).query().whereActivities().isNotEmpty().get();
@@ -89,51 +88,66 @@ public final class UserControlDisabledPackagesTest {
             TestApis.context().instrumentedContext().getSystemService(ActivityManager.class);
 
     private static final DevicePolicyManager sLocalDevicePolicyManager =
-            TestApis.context().instrumentedContext()
-                    .getSystemService(DevicePolicyManager.class);
+            TestApis.context().instrumentedContext().getSystemService(DevicePolicyManager.class);
 
     private static final String PACKAGE_NAME = "com.android.foo.bar.baz";
 
-    @CannotSetPolicyTest(policy = UserControlDisabledPackages.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = UserControlDisabledPackages.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "New test")
     public void setUserControlDisabledPackages_notPermitted_throwsException() {
-        assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setUserControlDisabledPackages(dpc(sDeviceState).componentName(),
-                            List.of(PACKAGE_NAME));
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setUserControlDisabledPackages(
+                                    dpc(sDeviceState).componentName(), List.of(PACKAGE_NAME));
+                });
     }
-
-
 
     @CanSetPolicyTest(policy = UserControlDisabledPackages.class)
     @Postsubmit(reason = "b/181993922 automatically marked flaky")
     public void setUserControlDisabledPackages_toOneProtectedPackage() {
-        dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                dpc(sDeviceState).componentName(), List.of(PACKAGE_NAME));
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setUserControlDisabledPackages(
+                        dpc(sDeviceState).componentName(), List.of(PACKAGE_NAME));
         try {
-            assertThat(dpc(sDeviceState).devicePolicyManager().getUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName()))
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getUserControlDisabledPackages(
+                                            dpc(sDeviceState).componentName()))
                     .contains(PACKAGE_NAME);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(), List.of());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(dpc(sDeviceState).componentName(), List.of());
         }
     }
 
     @CannotSetPolicyTest(policy = UserControlDisabledPackages.class)
     public void setUserControlDisabledPackages_notAllowedToSetProtectedPackages_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName(), List.of()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setUserControlDisabledPackages(
+                                        dpc(sDeviceState).componentName(), List.of()));
     }
 
     @CannotSetPolicyTest(policy = UserControlDisabledPackages.class)
     public void
-    getUserControlDisabledPackages_notAllowedToRetrieveProtectedPackages_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().getUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName()));
+            getUserControlDisabledPackages_notAllowedToRetrieveProtectedPackages_throwsException() {
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getUserControlDisabledPackages(dpc(sDeviceState).componentName()));
     }
 
     @EnsureHasPermission(value = permission.FORCE_STOP_PACKAGES)
@@ -141,13 +155,15 @@ public final class UserControlDisabledPackagesTest {
     @Postsubmit(reason = "b/181993922 automatically marked flaky")
     public void setUserControlDisabledPackages_launchActivity_verifyPackageNotStopped()
             throws Exception {
-        Assume.assumeTrue("Needs to launch activity",
-                TestApis.users().instrumented().canShowActivities());
+        Assume.assumeTrue(
+                "Needs to launch activity", TestApis.users().instrumented().canShowActivities());
         String testAppPackageName = sTestApp.packageName();
 
         try (TestAppInstance instance = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(), List.of(testAppPackageName));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(
+                            dpc(sDeviceState).componentName(), List.of(testAppPackageName));
             try {
 
                 instance.activities().any().start();
@@ -157,8 +173,10 @@ public final class UserControlDisabledPackagesTest {
 
                 assertPackageNotStopped(sTestApp.pkg(), processIdBeforeStopping);
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName(), List.of());
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setUserControlDisabledPackages(
+                                dpc(sDeviceState).componentName(), List.of());
             }
         }
     }
@@ -168,13 +186,15 @@ public final class UserControlDisabledPackagesTest {
     @Postsubmit(reason = "new test")
     public void setUserControlDisabledPackages_launchActivity_verifyPackageStopped()
             throws Exception {
-        Assume.assumeTrue("Needs to launch activity",
-                TestApis.users().instrumented().canShowActivities());
+        Assume.assumeTrue(
+                "Needs to launch activity", TestApis.users().instrumented().canShowActivities());
         String testAppPackageName = sTestApp.packageName();
 
         try (TestAppInstance instance = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(), List.of(testAppPackageName));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(
+                            dpc(sDeviceState).componentName(), List.of(testAppPackageName));
             try {
                 instance.activities().any().start();
                 int processIdBeforeStopping = instance.process().pid();
@@ -183,8 +203,10 @@ public final class UserControlDisabledPackagesTest {
 
                 assertPackageStopped(sTestApp.pkg(), processIdBeforeStopping);
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName(), List.of());
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setUserControlDisabledPackages(
+                                dpc(sDeviceState).componentName(), List.of());
             }
         }
     }
@@ -197,16 +219,20 @@ public final class UserControlDisabledPackagesTest {
             // Take away background usage app op.
             testApp.appOps().set(OPSTR_RUN_ANY_IN_BACKGROUND, IGNORED);
 
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(), List.of(sTestApp.packageName()));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(
+                            dpc(sDeviceState).componentName(), List.of(sTestApp.packageName()));
 
             try {
                 // Background usage should be allowed again.
                 assertThat(sTestApp.pkg().appOps().get(OPSTR_RUN_ANY_IN_BACKGROUND))
                         .isEqualTo(ALLOWED);
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName(), List.of());
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setUserControlDisabledPackages(
+                                dpc(sDeviceState).componentName(), List.of());
             }
         }
     }
@@ -219,8 +245,10 @@ public final class UserControlDisabledPackagesTest {
             // Put the app into a very restrictive bucket.
             testApp.pkg().setAppStandbyBucket(STANDBY_BUCKET_NEVER);
 
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(), List.of(sTestApp.packageName()));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(
+                            dpc(sDeviceState).componentName(), List.of(sTestApp.packageName()));
 
             try {
                 // The app should soon be in exempted bucket
@@ -229,15 +257,15 @@ public final class UserControlDisabledPackagesTest {
                         .errorOnFail("The app wasn't put into exempt bucket.")
                         .await();
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName(), List.of());
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setUserControlDisabledPackages(
+                                dpc(sDeviceState).componentName(), List.of());
             }
         }
     }
 
-    /**
-     * Ensures that if the app was force stopped or never started, FLAG_STOPPED gets cleared.
-     */
+    /** Ensures that if the app was force stopped or never started, FLAG_STOPPED gets cleared. */
     @PolicyAppliesTest(policy = UserControlDisabledPackages.class)
     @RequireFlagsEnabled(Flags.FLAG_DISALLOW_USER_CONTROL_STOPPED_STATE_FIX)
     public void setUserControlDisabledPackages_clearsStoppedState() throws Exception {
@@ -259,26 +287,33 @@ public final class UserControlDisabledPackagesTest {
     }
 
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUserControlDisabledPackages",
-            "android.app.admin.DevicePolicyManager#setUserControlDisabledPackages",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setUserControlDisabledPackages",
+                "android.app.admin.DevicePolicyManager#setUserControlDisabledPackages",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @PolicyAppliesTest(policy = UserControlDisabledPackages.class)
     public void getDevicePolicyState_setUserControlDisabledPackages_returnsPolicy() {
         String testAppPackageName = sTestApp.packageName();
         try (TestAppInstance instance = sTestApp.install()) {
             try {
-                dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName(), List.of(testAppPackageName));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setUserControlDisabledPackages(
+                                dpc(sDeviceState).componentName(), List.of(testAppPackageName));
 
-                PolicyState<Set<String>> policyState = PolicyEngineUtils.getStringSetPolicyState(
-                        new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
-                        TestApis.users().instrumented().userHandle());
+                PolicyState<Set<String>> policyState =
+                        PolicyEngineUtils.getStringSetPolicyState(
+                                new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
+                                TestApis.users().instrumented().userHandle());
 
-                assertThat(policyState.getCurrentResolvedPolicy()).contains(
-                        sTestApp.packageName());
+                assertThat(policyState.getCurrentResolvedPolicy()).contains(sTestApp.packageName());
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName(), List.of());
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setUserControlDisabledPackages(
+                                dpc(sDeviceState).componentName(), List.of());
             }
         }
     }
@@ -287,47 +322,62 @@ public final class UserControlDisabledPackagesTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUserControlDisabledPackages"})
     // TODO: enable after adding the broadcast receiver to relevant test apps.
-//    @PolicyAppliesTest(policy = UserControlDisabledPackages.class)
+    //    @PolicyAppliesTest(policy = UserControlDisabledPackages.class)
     @EnsureHasDeviceOwner(isPrimary = true)
     public void policyUpdateReceiver_setUserControlDisabledPackages_receivedPolicySetBroadcast() {
         String testAppPackageName = sTestApp.packageName();
         try (TestAppInstance instance = sTestApp.install()) {
             try {
-                dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName(), List.of(testAppPackageName));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setUserControlDisabledPackages(
+                                dpc(sDeviceState).componentName(), List.of(testAppPackageName));
 
                 PolicySetResultUtils.assertPolicySetResultReceived(
                         sDeviceState,
                         USER_CONTROL_DISABLED_PACKAGES_POLICY,
-                        PolicyUpdateResult.RESULT_POLICY_SET, GLOBAL_USER_ID, new Bundle());
+                        PolicyUpdateResult.RESULT_POLICY_SET,
+                        GLOBAL_USER_ID,
+                        new Bundle());
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName(), List.of());
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setUserControlDisabledPackages(
+                                dpc(sDeviceState).componentName(), List.of());
             }
         }
     }
 
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUserControlDisabledPackages",
-            "android.app.admin.DevicePolicyManager#setUserControlDisabledPackages",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setUserControlDisabledPackages",
+                "android.app.admin.DevicePolicyManager#setUserControlDisabledPackages",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @CanSetPolicyTest(policy = UserControlDisabledPackages.class, singleTestOnly = true)
-    public void getDevicePolicyState_setUserControlDisabledPackages_returnsCorrectResolutionMechanism() {
+    public void
+            getDevicePolicyState_setUserControlDisabledPackages_returnsCorrectResolutionMechanism() {
         String testAppPackageName = sTestApp.packageName();
         try (TestAppInstance instance = sTestApp.install()) {
             try {
-                dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName(), List.of(testAppPackageName));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setUserControlDisabledPackages(
+                                dpc(sDeviceState).componentName(), List.of(testAppPackageName));
 
-                PolicyState<Set<String>> policyState = PolicyEngineUtils.getStringSetPolicyState(
-                        new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
-                        TestApis.users().instrumented().userHandle());
+                PolicyState<Set<String>> policyState =
+                        PolicyEngineUtils.getStringSetPolicyState(
+                                new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
+                                TestApis.users().instrumented().userHandle());
 
-                assertThat(policyState.getResolutionMechanism()).isEqualTo(
-                        StringSetUnion.STRING_SET_UNION);
+                assertThat(policyState.getResolutionMechanism())
+                        .isEqualTo(StringSetUnion.STRING_SET_UNION);
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                        dpc(sDeviceState).componentName(), List.of());
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setUserControlDisabledPackages(
+                                dpc(sDeviceState).componentName(), List.of());
             }
         }
     }
@@ -335,39 +385,51 @@ public final class UserControlDisabledPackagesTest {
     @PolicyAppliesTest(policy = UserControlDisabledPackages.class)
     @Postsubmit(reason = "b/181993922 automatically marked flaky")
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUserControlDisabledPackages",
-            "android.app.admin.DevicePolicyManager#getUserControlDisabledPackages"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setUserControlDisabledPackages",
+                "android.app.admin.DevicePolicyManager#getUserControlDisabledPackages"
+            })
     @Ignore // need to restore with some root-only capability to force migration
     public void setUserControlDisabledPackages_policyMigration_works() {
-//        TestApis.flags().set(
-//                NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, "false");
+        //        TestApis.flags().set(
+        //                NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG,
+        // "false");
         try {
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(), List.of(PACKAGE_NAME));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(
+                            dpc(sDeviceState).componentName(), List.of(PACKAGE_NAME));
 
             sLocalDevicePolicyManager.triggerDevicePolicyEngineMigration(true);
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, "true");
+            //            TestApis.flags().set(
+            //                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG,
+            // "true");
 
-            PolicyState<Set<String>> policyState = PolicyEngineUtils.getStringSetPolicyState(
-                    new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
-                    TestApis.users().instrumented().userHandle());
-            assertThat(policyState.getCurrentResolvedPolicy()).contains(
-                    PACKAGE_NAME);
-            assertThat(dpc(sDeviceState).devicePolicyManager().getUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName()))
+            PolicyState<Set<String>> policyState =
+                    PolicyEngineUtils.getStringSetPolicyState(
+                            new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
+                            TestApis.users().instrumented().userHandle());
+            assertThat(policyState.getCurrentResolvedPolicy()).contains(PACKAGE_NAME);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getUserControlDisabledPackages(
+                                            dpc(sDeviceState).componentName()))
                     .contains(PACKAGE_NAME);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(), List.of());
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(dpc(sDeviceState).componentName(), List.of());
+            //            TestApis.flags().set(
+            //                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG,
+            // null);
         }
     }
 
-    private void assertPackageStopped(Package pkg, int processIdBeforeStopping)
-            throws Exception {
-        Poll.forValue("Package " + pkg + " stopped",
+    private void assertPackageStopped(Package pkg, int processIdBeforeStopping) throws Exception {
+        Poll.forValue(
+                        "Package " + pkg + " stopped",
                         () -> isProcessRunning(pkg, processIdBeforeStopping))
                 .toBeEqualTo(false)
                 .errorOnFail()
@@ -377,7 +439,8 @@ public final class UserControlDisabledPackagesTest {
     private void assertPackageNotStopped(Package pkg, int processIdBeforeStopping)
             throws Exception {
         assertWithMessage("Package %s stopped", pkg)
-                .that(isProcessRunning(pkg, processIdBeforeStopping)).isTrue();
+                .that(isProcessRunning(pkg, processIdBeforeStopping))
+                .isTrue();
     }
 
     private boolean isProcessRunning(Package pkg, int processIdBeforeStopping) throws Exception {

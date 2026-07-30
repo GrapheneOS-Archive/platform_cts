@@ -32,32 +32,28 @@ class DevicePolicyManagementRoleUtils {
             val defaultRoleHolder = getDefaultRoleHolderPackageName(context)
 
             users.forEach { userReference ->
-                TestApis
-                    .roles()
+                TestApis.roles()
                     .getRoleHoldersAsUser(userReference, RoleManager.ROLE_DEVICE_POLICY_MANAGEMENT)
                     .filterNot { it == defaultRoleHolder }
                     .forEach { packageName ->
                         val pkg = TestApis.packages().find(packageName)
-                        TestApis
-                            .devicePolicy()
+                        TestApis.devicePolicy()
                             .unsetDevicePolicyManagementRoleHolder(pkg, userReference)
                     }
             }
         }
 
         /**
-         * Returns the [packageName] of the default Device Policy Management Role Holder,
-         * as set in the device's configs.
+         * Returns the [packageName] of the default Device Policy Management Role Holder, as set in
+         * the device's configs.
          *
          * @return The package name, or `null` if no default DMRH is set.
          */
         @JvmStatic
         public fun getDefaultRoleHolderPackageName(context: Context): String? {
-            val resId = Resources.getSystem().getIdentifier(
-                "config_devicePolicyManagement",
-                "string",
-                "android"
-            )
+            val resId =
+                Resources.getSystem()
+                    .getIdentifier("config_devicePolicyManagement", "string", "android")
             if (resId == 0) return null
             val packageNameAndSignature = context.getString(R.string.config_devicePolicyManagement)
             if (TextUtils.isEmpty(packageNameAndSignature)) {

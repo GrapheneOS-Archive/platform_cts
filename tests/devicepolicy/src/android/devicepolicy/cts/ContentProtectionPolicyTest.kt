@@ -77,10 +77,11 @@ class ContentProtectionPolicyTest {
 
     @Test
     @ApiTest(
-        apis = [
-            "android.app.admin.DevicePolicyManager#setContentProtectionPolicy",
-            "android.app.admin.DevicePolicyManager#getContentProtectionPolicy",
-        ],
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setContentProtectionPolicy",
+                "android.app.admin.DevicePolicyManager#getContentProtectionPolicy",
+            ]
     )
     @PolicyAppliesTest(policy = [ContentProtectionPolicy::class])
     @Postsubmit(reason = "new test")
@@ -102,10 +103,11 @@ class ContentProtectionPolicyTest {
 
     @Test
     @ApiTest(
-        apis = [
-            "android.app.admin.DevicePolicyManager#setContentProtectionPolicy",
-            "android.app.admin.DevicePolicyManager#getContentProtectionPolicy",
-        ],
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setContentProtectionPolicy",
+                "android.app.admin.DevicePolicyManager#getContentProtectionPolicy",
+            ]
     )
     @PolicyAppliesTest(policy = [ContentProtectionPolicy::class])
     @Postsubmit(reason = "new test")
@@ -140,10 +142,11 @@ class ContentProtectionPolicyTest {
 
     @Test
     @ApiTest(
-        apis = [
-            "android.app.admin.DevicePolicyManager#setPolicy",
-            "android.app.admin.DevicePolicyManager#getContentProtectionPolicy",
-        ],
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getContentProtectionPolicy",
+            ]
     )
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = [ContentProtectionPolicyScopeDevice::class])
@@ -164,20 +167,17 @@ class ContentProtectionPolicyTest {
             assertThat(remoteDpm.getContentProtectionPolicy(componentName))
                 .isEqualTo(CONTENT_PROTECTION_ENABLED)
         } finally {
-            remoteDpm.setPolicy_integer(
-                CONTENT_PROTECTION,
-                POLICY_SCOPE_DEVICE,
-                null,
-            )
+            remoteDpm.setPolicy_integer(CONTENT_PROTECTION, POLICY_SCOPE_DEVICE, null)
         }
     }
 
     @Test
     @ApiTest(
-        apis = [
-            "android.app.admin.DevicePolicyManager#setPolicy",
-            "android.app.admin.DevicePolicyManager#getContentProtectionPolicy",
-        ],
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getContentProtectionPolicy",
+            ]
     )
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = [ContentProtectionPolicyScopeUser::class])
@@ -198,20 +198,17 @@ class ContentProtectionPolicyTest {
             assertThat(remoteDpm.getContentProtectionPolicy(componentName))
                 .isEqualTo(CONTENT_PROTECTION_ENABLED)
         } finally {
-            remoteDpm.setPolicy_integer(
-                CONTENT_PROTECTION,
-                POLICY_SCOPE_USER,
-                null,
-            )
+            remoteDpm.setPolicy_integer(CONTENT_PROTECTION, POLICY_SCOPE_USER, null)
         }
     }
 
     @Test
     @ApiTest(
-        apis = [
-            "android.app.admin.DevicePolicyManager#setContentProtectionPolicy",
-            "android.app.admin.DevicePolicyManager#getPolicy",
-        ],
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setContentProtectionPolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy",
+            ]
     )
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = [ContentProtectionPolicyScopeUser::class])
@@ -271,12 +268,13 @@ class ContentProtectionPolicyTest {
 
         // Unprivileged POs do not throw SecurityException in the backend when setting device scope.
         val packageName = deviceState.dpc().packageName()
-        val isUnprivilegedPo = try {
-            remoteDpm.isProfileOwnerApp(packageName) &&
-                !remoteDpm.isOrganizationOwnedDeviceWithManagedProfile()
-        } catch (e: SecurityException) {
-            false
-        }
+        val isUnprivilegedPo =
+            try {
+                remoteDpm.isProfileOwnerApp(packageName) &&
+                    !remoteDpm.isOrganizationOwnedDeviceWithManagedProfile()
+            } catch (e: SecurityException) {
+                false
+            }
         assumeFalse(isUnprivilegedPo)
 
         assertThrows(SecurityException::class.java) {
@@ -290,10 +288,11 @@ class ContentProtectionPolicyTest {
 
     @Test
     @ApiTest(
-        apis = [
-            "android.app.admin.DevicePolicyManager#setPolicy",
-            "android.app.admin.DevicePolicyManager#getContentProtectionPolicy",
-        ],
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getContentProtectionPolicy",
+            ]
     )
     @EnsureHasUserController
     @Postsubmit(reason = "new test")
@@ -314,20 +313,17 @@ class ContentProtectionPolicyTest {
             assertThat(remoteDpm.getContentProtectionPolicy(componentName))
                 .isEqualTo(CONTENT_PROTECTION_ENABLED)
         } finally {
-            remoteDpm.setPolicy_integer(
-                CONTENT_PROTECTION,
-                POLICY_SCOPE_USER,
-                null,
-            )
+            remoteDpm.setPolicy_integer(CONTENT_PROTECTION, POLICY_SCOPE_USER, null)
         }
     }
 
     @Test
     @ApiTest(
-        apis = [
-            "android.app.admin.DevicePolicyManager#setContentProtectionPolicy",
-            "android.app.admin.DevicePolicyManager#getPolicy",
-        ],
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setContentProtectionPolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy",
+            ]
     )
     @EnsureHasUserController
     @Postsubmit(reason = "new test")
@@ -351,10 +347,11 @@ class ContentProtectionPolicyTest {
 
     @Test
     @ApiTest(
-        apis = [
-            "android.app.admin.DevicePolicyManager#setPolicy",
-            "android.app.admin.DevicePolicyManager#getPolicy",
-        ],
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy",
+            ]
     )
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = [ContentProtectionPolicyScopeDevice::class])
@@ -374,20 +371,17 @@ class ContentProtectionPolicyTest {
             assertThat(remoteDpm.getPolicy_integer(CONTENT_PROTECTION, POLICY_SCOPE_DEVICE))
                 .isEqualTo(CONTENT_PROTECTION_ENABLED)
         } finally {
-            remoteDpm.setPolicy_integer(
-                CONTENT_PROTECTION,
-                POLICY_SCOPE_DEVICE,
-                null,
-            )
+            remoteDpm.setPolicy_integer(CONTENT_PROTECTION, POLICY_SCOPE_DEVICE, null)
         }
     }
 
     @Test
     @ApiTest(
-        apis = [
-            "android.app.admin.DevicePolicyManager#setPolicy",
-            "android.app.admin.DevicePolicyManager#getPolicy",
-        ],
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy",
+            ]
     )
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = [ContentProtectionPolicyScopeUser::class])
@@ -407,20 +401,17 @@ class ContentProtectionPolicyTest {
             assertThat(remoteDpm.getPolicy_integer(CONTENT_PROTECTION, POLICY_SCOPE_USER))
                 .isEqualTo(CONTENT_PROTECTION_ENABLED)
         } finally {
-            remoteDpm.setPolicy_integer(
-                CONTENT_PROTECTION,
-                POLICY_SCOPE_USER,
-                null,
-            )
+            remoteDpm.setPolicy_integer(CONTENT_PROTECTION, POLICY_SCOPE_USER, null)
         }
     }
 
     @Test
     @ApiTest(
-        apis = [
-            "android.app.admin.DevicePolicyManager#setPolicy",
-            "android.app.admin.DevicePolicyManager#getPolicy",
-        ],
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setPolicy",
+                "android.app.admin.DevicePolicyManager#getPolicy",
+            ]
     )
     @EnsureHasUserController
     @Postsubmit(reason = "new test")
@@ -440,19 +431,12 @@ class ContentProtectionPolicyTest {
             assertThat(remoteDpm.getPolicy_integer(CONTENT_PROTECTION, POLICY_SCOPE_USER))
                 .isEqualTo(CONTENT_PROTECTION_ENABLED)
         } finally {
-            remoteDpm.setPolicy_integer(
-                CONTENT_PROTECTION,
-                POLICY_SCOPE_USER,
-                null,
-            )
+            remoteDpm.setPolicy_integer(CONTENT_PROTECTION, POLICY_SCOPE_USER, null)
         }
     }
 
     companion object {
 
-        @Rule
-        @ClassRule
-        @JvmField
-        val deviceState = DeviceState()
+        @Rule @ClassRule @JvmField val deviceState = DeviceState()
     }
 }

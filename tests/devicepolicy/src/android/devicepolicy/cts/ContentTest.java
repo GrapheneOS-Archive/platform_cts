@@ -36,12 +36,12 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DisallowContentCapture;
+import com.android.bedstead.enterprise.policies.DisallowContentSuggestions;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireSystemServiceAvailable;
-import com.android.bedstead.enterprise.policies.DisallowContentCapture;
-import com.android.bedstead.enterprise.policies.DisallowContentSuggestions;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
@@ -55,21 +55,25 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class ContentTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
 
-    private static final ContentSuggestionsManager sContentSuggestionsManager
-            = sContext.getSystemService(ContentSuggestionsManager.class);
+    private static final ContentSuggestionsManager sContentSuggestionsManager =
+            sContext.getSystemService(ContentSuggestionsManager.class);
 
     @CannotSetPolicyTest(policy = DisallowContentCapture.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONTENT_CAPTURE")
     public void setUserRestriction_disallowContentCapture_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CONTENT_CAPTURE));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_CONTENT_CAPTURE));
     }
 
     @PolicyAppliesTest(policy = DisallowContentCapture.class)
@@ -78,14 +82,18 @@ public final class ContentTest {
     @Test
     public void setUserRestriction_disallowContentCapture_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONTENT_CAPTURE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONTENT_CAPTURE);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONTENT_CAPTURE))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONTENT_CAPTURE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONTENT_CAPTURE);
         }
     }
 
@@ -94,15 +102,19 @@ public final class ContentTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONTENT_CAPTURE")
     public void setUserRestriction_disallowContentCapture_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONTENT_CAPTURE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONTENT_CAPTURE);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONTENT_CAPTURE))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONTENT_CAPTURE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONTENT_CAPTURE);
         }
     }
 
@@ -126,13 +138,20 @@ public final class ContentTest {
         assertThat(sContext.getSystemService(ContentCaptureManager.class)).isNull();
     }
 
-    @CannotSetPolicyTest(policy = DisallowContentSuggestions.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = DisallowContentSuggestions.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONTNET_SUGGESTIONS")
     public void setUserRestriction_disallowContentSuggestions_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CONTENT_SUGGESTIONS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_CONTENT_SUGGESTIONS));
     }
 
     @PolicyAppliesTest(policy = DisallowContentSuggestions.class)
@@ -140,14 +159,21 @@ public final class ContentTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONTENT_SUGGESTIONS")
     public void setUserRestriction_disallowContentSuggestions_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONTENT_SUGGESTIONS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONTENT_SUGGESTIONS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONTENT_SUGGESTIONS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONTENT_SUGGESTIONS))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONTENT_SUGGESTIONS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONTENT_SUGGESTIONS);
         }
     }
 
@@ -156,14 +182,21 @@ public final class ContentTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONTENT_SUGGESTIONS")
     public void setUserRestriction_disallowContentSuggestions_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONTENT_SUGGESTIONS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONTENT_SUGGESTIONS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONTENT_SUGGESTIONS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONTENT_SUGGESTIONS))
                     .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONTENT_SUGGESTIONS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONTENT_SUGGESTIONS);
         }
     }
 

@@ -29,11 +29,11 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DisallowConfigLocation;
+import com.android.bedstead.enterprise.policies.DisallowShareLocation;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.DisallowConfigLocation;
-import com.android.bedstead.enterprise.policies.DisallowShareLocation;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.interactive.Step;
@@ -49,16 +49,20 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class LocationTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @CannotSetPolicyTest(policy = DisallowShareLocation.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_SHARE_LOCATION")
     public void setUserRestriction_disallowShareLocation_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_SHARE_LOCATION));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_SHARE_LOCATION));
     }
 
     @PolicyAppliesTest(policy = DisallowShareLocation.class)
@@ -66,14 +70,17 @@ public final class LocationTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_SHARE_LOCATION")
     public void setUserRestriction_disallowShareLocation_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SHARE_LOCATION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SHARE_LOCATION);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SHARE_LOCATION))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SHARE_LOCATION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_SHARE_LOCATION);
         }
     }
 
@@ -82,15 +89,18 @@ public final class LocationTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_SHARE_LOCATION")
     public void setUserRestriction_disallowShareLocation_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SHARE_LOCATION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SHARE_LOCATION);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SHARE_LOCATION))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SHARE_LOCATION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_SHARE_LOCATION);
         }
     }
 
@@ -122,9 +132,14 @@ public final class LocationTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_LOCATION")
     public void setUserRestriction_disallowConfigLocation_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CONFIG_LOCATION));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_CONFIG_LOCATION));
     }
 
     @PolicyAppliesTest(policy = DisallowConfigLocation.class)
@@ -132,14 +147,18 @@ public final class LocationTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_LOCATION")
     public void setUserRestriction_disallowConfigLocation_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_LOCATION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_LOCATION);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_LOCATION))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_LOCATION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_LOCATION);
         }
     }
 
@@ -148,15 +167,19 @@ public final class LocationTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_LOCATION")
     public void setUserRestriction_disallowConfigLocation_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_LOCATION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_LOCATION);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_LOCATION))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_LOCATION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_LOCATION);
         }
     }
 

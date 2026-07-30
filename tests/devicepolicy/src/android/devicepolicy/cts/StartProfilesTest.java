@@ -37,20 +37,20 @@ import android.os.UserManager;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
-import com.android.bedstead.permissions.annotations.EnsureHasPermission;
-import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser;
-import com.android.bedstead.multiuser.annotations.EnsureHasTvProfile;
-import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.harrier.annotations.RequireRunOnInitialUser;
 import com.android.bedstead.harrier.annotations.SlowApiTest;
+import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser;
+import com.android.bedstead.multiuser.annotations.EnsureHasTvProfile;
 import com.android.bedstead.nene.users.UserReference;
-import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.nene.utils.BlockingBroadcastReceiver;
+import com.android.bedstead.nene.utils.Poll;
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -68,9 +68,7 @@ public final class StartProfilesTest {
 
     private static final int START_PROFILE_BROADCAST_TIMEOUT = 480_000; // 8 minutes
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private Function<Intent, Boolean> userIsEqual(UserReference user) {
         return (intent) -> user.userHandle().equals(intent.getParcelableExtra(Intent.EXTRA_USER));
@@ -94,14 +92,19 @@ public final class StartProfilesTest {
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, INTERACT_ACROSS_USERS, CREATE_USERS})
     @SlowApiTest("Start profile broadcasts can take a long time")
     public void startProfile_broadcastIsReceived_profileIsStarted() {
-        try (BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                Intent.ACTION_PROFILE_INACCESSIBLE, userIsEqual(workProfile(sDeviceState)))) {
+        try (BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState,
+                        Intent.ACTION_PROFILE_INACCESSIBLE,
+                        userIsEqual(workProfile(sDeviceState)))) {
             workProfile(sDeviceState).stop();
         }
 
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                Intent.ACTION_PROFILE_ACCESSIBLE,
-                userIsEqual(workProfile(sDeviceState)));
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState,
+                        Intent.ACTION_PROFILE_ACCESSIBLE,
+                        userIsEqual(workProfile(sDeviceState)));
         sActivityManager.startProfile(workProfile(sDeviceState).userHandle());
 
         broadcastReceiver.awaitForBroadcastOrFail(START_PROFILE_BROADCAST_TIMEOUT);
@@ -126,14 +129,16 @@ public final class StartProfilesTest {
     @Postsubmit(reason = "b/181207615 flaky")
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, INTERACT_ACROSS_USERS, CREATE_USERS})
     public void stopProfile_profileIsStopped() {
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                Intent.ACTION_PROFILE_INACCESSIBLE, userIsEqual(workProfile(sDeviceState)));
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState,
+                        Intent.ACTION_PROFILE_INACCESSIBLE,
+                        userIsEqual(workProfile(sDeviceState)));
 
         sActivityManager.stopProfile(workProfile(sDeviceState).userHandle());
         broadcastReceiver.awaitForBroadcastOrFail();
 
-        assertThat(
-                sUserManager.isUserRunning(workProfile(sDeviceState).userHandle())).isFalse();
+        assertThat(sUserManager.isUserRunning(workProfile(sDeviceState).userHandle())).isFalse();
     }
 
     @Test
@@ -143,22 +148,28 @@ public final class StartProfilesTest {
     @Postsubmit(reason = "b/181207615 flaky")
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, INTERACT_ACROSS_USERS, CREATE_USERS})
     public void startUser_immediatelyAfterStopped_profileIsStarted() {
-        try (BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                Intent.ACTION_PROFILE_INACCESSIBLE, userIsEqual(workProfile(sDeviceState)))) {
+        try (BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState,
+                        Intent.ACTION_PROFILE_INACCESSIBLE,
+                        userIsEqual(workProfile(sDeviceState)))) {
             sActivityManager.stopProfile(workProfile(sDeviceState).userHandle());
         }
 
         // start profile as soon as ACTION_PROFILE_INACCESSIBLE is received
         // verify that ACTION_PROFILE_ACCESSIBLE is received if profile is re-started
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                Intent.ACTION_PROFILE_ACCESSIBLE, userIsEqual(workProfile(sDeviceState)));
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState,
+                        Intent.ACTION_PROFILE_ACCESSIBLE,
+                        userIsEqual(workProfile(sDeviceState)));
         sActivityManager.startProfile(workProfile(sDeviceState).userHandle());
         Intent broadcast = broadcastReceiver.awaitForBroadcast();
 
-        assertWithMessage("Expected to receive ACTION_PROFILE_ACCESSIBLE broadcast").that(
-                broadcast).isNotNull();
-        assertThat(
-                sUserManager.isUserRunning(workProfile(sDeviceState).userHandle())).isTrue();
+        assertWithMessage("Expected to receive ACTION_PROFILE_ACCESSIBLE broadcast")
+                .that(broadcast)
+                .isNotNull();
+        assertThat(sUserManager.isUserRunning(workProfile(sDeviceState).userHandle())).isTrue();
     }
 
     @Test
@@ -174,7 +185,8 @@ public final class StartProfilesTest {
         sActivityManager.stopProfile(workProfile(sDeviceState).userHandle());
         sActivityManager.startProfile(workProfile(sDeviceState).userHandle());
 
-        Poll.forValue("user running",
+        Poll.forValue(
+                        "user running",
                         () -> sUserManager.isUserRunning(workProfile(sDeviceState).userHandle()))
                 .toBeEqualTo(true)
                 .errorOnFail()
@@ -188,7 +200,8 @@ public final class StartProfilesTest {
     @EnsureDoesNotHavePermission({INTERACT_ACROSS_USERS_FULL, INTERACT_ACROSS_USERS, CREATE_USERS})
     @Postsubmit(reason = "b/181207615 flaky")
     public void startProfile_withoutPermission_throwsException() {
-        assertThrows(SecurityException.class,
+        assertThrows(
+                SecurityException.class,
                 () -> sActivityManager.startProfile(workProfile(sDeviceState).userHandle()));
     }
 
@@ -199,7 +212,8 @@ public final class StartProfilesTest {
     @EnsureDoesNotHavePermission({INTERACT_ACROSS_USERS_FULL, INTERACT_ACROSS_USERS, CREATE_USERS})
     @Postsubmit(reason = "b/181207615 flaky")
     public void stopProfile_withoutPermission_throwsException() {
-        assertThrows(SecurityException.class,
+        assertThrows(
+                SecurityException.class,
                 () -> sActivityManager.stopProfile(workProfile(sDeviceState).userHandle()));
     }
 
@@ -209,7 +223,8 @@ public final class StartProfilesTest {
     @Postsubmit(reason = "b/181207615 flaky")
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, INTERACT_ACROSS_USERS, CREATE_USERS})
     public void startProfile_startingFullUser_throwsException() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(
+                IllegalArgumentException.class,
                 () -> sActivityManager.startProfile(secondaryUser(sDeviceState).userHandle()));
     }
 
@@ -219,7 +234,8 @@ public final class StartProfilesTest {
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, INTERACT_ACROSS_USERS, CREATE_USERS})
     @Postsubmit(reason = "b/181207615 flaky")
     public void stopProfile_stoppingFullUser_throwsException() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(
+                IllegalArgumentException.class,
                 () -> sActivityManager.stopProfile(secondaryUser(sDeviceState).userHandle()));
     }
 
@@ -229,15 +245,21 @@ public final class StartProfilesTest {
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, INTERACT_ACROSS_USERS, CREATE_USERS})
     @Postsubmit(reason = "b/181207615 flaky")
     public void startProfile_tvProfile_profileIsStarted() {
-        try (BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                Intent.ACTION_PROFILE_INACCESSIBLE, userIsEqual(tvProfile(sDeviceState)))) {
+        try (BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState,
+                        Intent.ACTION_PROFILE_INACCESSIBLE,
+                        userIsEqual(tvProfile(sDeviceState)))) {
             tvProfile(sDeviceState).stop();
         }
 
-        try (BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                Intent.ACTION_PROFILE_ACCESSIBLE, userIsEqual(tvProfile(sDeviceState)))) {
-            assertThat(
-                    sActivityManager.startProfile(tvProfile(sDeviceState).userHandle())).isTrue();
+        try (BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState,
+                        Intent.ACTION_PROFILE_ACCESSIBLE,
+                        userIsEqual(tvProfile(sDeviceState)))) {
+            assertThat(sActivityManager.startProfile(tvProfile(sDeviceState).userHandle()))
+                    .isTrue();
         }
 
         assertThat(sUserManager.isUserRunning(tvProfile(sDeviceState).userHandle())).isTrue();
@@ -249,11 +271,13 @@ public final class StartProfilesTest {
     @EnsureHasPermission({INTERACT_ACROSS_USERS_FULL, INTERACT_ACROSS_USERS, CREATE_USERS})
     @Postsubmit(reason = "b/181207615 flaky")
     public void stopProfile_tvProfile_profileIsStopped() {
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                Intent.ACTION_PROFILE_INACCESSIBLE, userIsEqual(tvProfile(sDeviceState)));
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState,
+                        Intent.ACTION_PROFILE_INACCESSIBLE,
+                        userIsEqual(tvProfile(sDeviceState)));
 
-        assertThat(
-                sActivityManager.stopProfile(tvProfile(sDeviceState).userHandle())).isTrue();
+        assertThat(sActivityManager.stopProfile(tvProfile(sDeviceState).userHandle())).isTrue();
         broadcastReceiver.awaitForBroadcast();
 
         assertThat(sUserManager.isUserRunning(tvProfile(sDeviceState).userHandle())).isFalse();

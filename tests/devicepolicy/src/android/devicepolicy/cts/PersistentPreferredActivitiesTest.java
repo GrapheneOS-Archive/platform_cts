@@ -71,32 +71,46 @@ import java.util.Set;
 
 @RunWith(BedsteadJUnit4.class)
 public final class PersistentPreferredActivitiesTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String TEST_ACTION = "com.android.cts.deviceandprofileowner.CONFIRM";
 
     private static final TestApp sTestAppWithMultipleActivities =
-            testApps(sDeviceState).query()
-                    .whereActivities().contains(
-                            activity().where().intentFilters().contains(
-                                    intentFilter()
-                                            .where().categories().contains(
-                                                    Intent.CATEGORY_DEFAULT)
-                                            .where().actions().contains(TEST_ACTION)))
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(
+                            activity()
+                                    .where()
+                                    .intentFilters()
+                                    .contains(
+                                            intentFilter()
+                                                    .where()
+                                                    .categories()
+                                                    .contains(Intent.CATEGORY_DEFAULT)
+                                                    .where()
+                                                    .actions()
+                                                    .contains(TEST_ACTION)))
                     .get();
 
     private static final ActivityInfo PREFERRED_ACTIVITY =
-            sTestAppWithMultipleActivities.activities().query()
-                    .where().intentFilters().contains(
-                            intentFilter().where().actions().contains(TEST_ACTION))
+            sTestAppWithMultipleActivities
+                    .activities()
+                    .query()
+                    .where()
+                    .intentFilters()
+                    .contains(intentFilter().where().actions().contains(TEST_ACTION))
                     .get();
     private static final ActivityInfo UNPREFERRED_ACTIVITY =
-            sTestAppWithMultipleActivities.activities().query()
-                    .where().intentFilters().contains(
-                            intentFilter().where().actions().contains(TEST_ACTION))
-                    .where().activityClass().className()
+            sTestAppWithMultipleActivities
+                    .activities()
+                    .query()
+                    .where()
+                    .intentFilters()
+                    .contains(intentFilter().where().actions().contains(TEST_ACTION))
+                    .where()
+                    .activityClass()
+                    .className()
                     .isNotEqualTo(PREFERRED_ACTIVITY.className())
                     .get();
 
@@ -107,31 +121,40 @@ public final class PersistentPreferredActivitiesTest {
         try (TestAppInstance testAppInstance = sTestAppWithMultipleActivities.install()) {
             IntentFilter intentFilter = new IntentFilter(TEST_ACTION);
             intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
-            Assert.assertThrows(SecurityException.class, () -> {
-                dpc(sDeviceState).devicePolicyManager()
-                        .addPersistentPreferredActivity(
-                                dpc(sDeviceState).componentName(),
-                                intentFilter,
-                                new ComponentName(testAppInstance.packageName(),
-                                        PREFERRED_ACTIVITY.className()));
-            });
+            Assert.assertThrows(
+                    SecurityException.class,
+                    () -> {
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addPersistentPreferredActivity(
+                                        dpc(sDeviceState).componentName(),
+                                        intentFilter,
+                                        new ComponentName(
+                                                testAppInstance.packageName(),
+                                                PREFERRED_ACTIVITY.className()));
+                    });
         }
     }
 
     @CannotSetPolicyTest(policy = PersistentPreferredActivities.class)
-    @ApiTest(apis = "android.admin.app"
-            + ".DevicePolicyManager#clearPackagePersistentPreferredActivities")
+    @ApiTest(
+            apis =
+                    "android.admin.app"
+                            + ".DevicePolicyManager#clearPackagePersistentPreferredActivities")
     @Postsubmit(reason = "new test")
     public void clearPackagePersistentPreferredActivities_notPermitted_throwsException() {
         try (TestAppInstance testAppInstance = sTestAppWithMultipleActivities.install()) {
             IntentFilter intentFilter = new IntentFilter(TEST_ACTION);
             intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
-            Assert.assertThrows(SecurityException.class, () -> {
-                dpc(sDeviceState).devicePolicyManager()
-                        .clearPackagePersistentPreferredActivities(
-                                dpc(sDeviceState).componentName(),
-                                testAppInstance.packageName());
-            });
+            Assert.assertThrows(
+                    SecurityException.class,
+                    () -> {
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .clearPackagePersistentPreferredActivities(
+                                        dpc(sDeviceState).componentName(),
+                                        testAppInstance.packageName());
+                    });
         }
     }
 
@@ -139,13 +162,16 @@ public final class PersistentPreferredActivitiesTest {
     @Postsubmit(reason = "new test")
     public void sendIntent_hasMultipleDefaultReceivers_launchesResolverActivity() {
         try (TestAppInstance testAppInstance = sTestAppWithMultipleActivities.install()) {
-            ActivityOptions options = ActivityOptions.makeBasic()
-                    .setLaunchDisplayId(Display.DEFAULT_DISPLAY);
-            TestApis.context().instrumentedContext().startActivity(
-                    new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    options.toBundle());
+            ActivityOptions options =
+                    ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+            TestApis.context()
+                    .instrumentedContext()
+                    .startActivity(
+                            new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            options.toBundle());
 
-            Poll.forValue("Recent Activities contain resolver",
+            Poll.forValue(
+                            "Recent Activities contain resolver",
                             this::checkRecentActivitiesContainResolver)
                     .toBeEqualTo(true)
                     .errorOnFail()
@@ -161,68 +187,80 @@ public final class PersistentPreferredActivitiesTest {
             try {
                 IntentFilter intentFilter = new IntentFilter(TEST_ACTION);
                 intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .addPersistentPreferredActivity(
                                 dpc(sDeviceState).componentName(),
                                 intentFilter,
-                                new ComponentName(testAppInstance.packageName(),
+                                new ComponentName(
+                                        testAppInstance.packageName(),
                                         PREFERRED_ACTIVITY.className()));
 
-                ActivityOptions options = ActivityOptions.makeBasic()
-                        .setLaunchDisplayId(Display.DEFAULT_DISPLAY);
-                TestApis.context().instrumentedContext().startActivity(
-                        new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        options.toBundle());
+                ActivityOptions options =
+                        ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+                TestApis.context()
+                        .instrumentedContext()
+                        .startActivity(
+                                new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                options.toBundle());
 
-                Poll.forValue("Recent activities contain preferred activity",
-                                () -> recentActivitiesContainsActivity(
-                                        PREFERRED_ACTIVITY.className()))
+                Poll.forValue(
+                                "Recent activities contain preferred activity",
+                                () ->
+                                        recentActivitiesContainsActivity(
+                                                PREFERRED_ACTIVITY.className()))
                         .toBeEqualTo(true)
                         .errorOnFail()
                         .await();
-                Poll.forValue("Recent activities does not contain unpreferred activity",
-                                () -> recentActivitiesContainsActivity(
-                                        UNPREFERRED_ACTIVITY.className()))
+                Poll.forValue(
+                                "Recent activities does not contain unpreferred activity",
+                                () ->
+                                        recentActivitiesContainsActivity(
+                                                UNPREFERRED_ACTIVITY.className()))
                         .toBeEqualTo(false)
                         .errorOnFail()
                         .await();
             } finally {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .clearPackagePersistentPreferredActivities(
-                                dpc(sDeviceState).componentName(),
-                                testAppInstance.packageName());
+                                dpc(sDeviceState).componentName(), testAppInstance.packageName());
             }
         }
     }
 
-
-
     @PolicyAppliesTest(policy = PersistentPreferredActivities.class)
-    @ApiTest(apis = "android.admin.app"
-            + ".DevicePolicyManager#clearPackagePersistentPreferredActivities")
+    @ApiTest(
+            apis =
+                    "android.admin.app"
+                            + ".DevicePolicyManager#clearPackagePersistentPreferredActivities")
     @Postsubmit(reason = "new test")
     public void sendIntent_clearPreferredActivity_launchesResolverActivity() {
         try (TestAppInstance testAppInstance = sTestAppWithMultipleActivities.install()) {
             IntentFilter intentFilter = new IntentFilter(TEST_ACTION);
             intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .addPersistentPreferredActivity(
                             dpc(sDeviceState).componentName(),
                             intentFilter,
                             new ComponentName(
                                     testAppInstance.packageName(), PREFERRED_ACTIVITY.className()));
 
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .clearPackagePersistentPreferredActivities(
-                            dpc(sDeviceState).componentName(),
-                            testAppInstance.packageName());
-            ActivityOptions options = ActivityOptions.makeBasic()
-                    .setLaunchDisplayId(Display.DEFAULT_DISPLAY);
-            TestApis.context().instrumentedContext().startActivity(
-                    new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    options.toBundle());
+                            dpc(sDeviceState).componentName(), testAppInstance.packageName());
+            ActivityOptions options =
+                    ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+            TestApis.context()
+                    .instrumentedContext()
+                    .startActivity(
+                            new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            options.toBundle());
 
-            Poll.forValue("Recent Activities contain resolver",
+            Poll.forValue(
+                            "Recent Activities contain resolver",
                             this::checkRecentActivitiesContainResolver)
                     .toBeEqualTo(true)
                     .errorOnFail()
@@ -232,36 +270,38 @@ public final class PersistentPreferredActivitiesTest {
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#addPersistentPreferredActivity",
-            "android.app.admin.DevicePolicyManager#clearPackagePersistentPreferredActivities",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#addPersistentPreferredActivity",
+                "android.app.admin.DevicePolicyManager#clearPackagePersistentPreferredActivities",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @PolicyAppliesTest(policy = PersistentPreferredActivities.class)
     public void getDevicePolicyState_addPersistentPreferredActivity_returnsPolicy() {
         try (TestAppInstance testAppInstance = sTestAppWithMultipleActivities.install()) {
             try {
-                ComponentName componentName = new ComponentName(
-                        testAppInstance.packageName(), PREFERRED_ACTIVITY.className());
+                ComponentName componentName =
+                        new ComponentName(
+                                testAppInstance.packageName(), PREFERRED_ACTIVITY.className());
                 IntentFilter intentFilter = new IntentFilter(TEST_ACTION);
                 intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .addPersistentPreferredActivity(
-                                dpc(sDeviceState).componentName(),
-                                intentFilter,
-                                componentName);
+                                dpc(sDeviceState).componentName(), intentFilter, componentName);
 
                 PolicyState<ComponentName> policyState =
                         PolicyEngineUtils.getComponentNamePolicyState(
                                 new IntentFilterPolicyKey(
-                                        PERSISTENT_PREFERRED_ACTIVITY_POLICY,
-                                        intentFilter),
+                                        PERSISTENT_PREFERRED_ACTIVITY_POLICY, intentFilter),
                                 TestApis.users().instrumented().userHandle());
 
                 assertThat(policyState.getCurrentResolvedPolicy()).isEqualTo(componentName);
             } finally {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .clearPackagePersistentPreferredActivities(
-                                dpc(sDeviceState).componentName(),
-                                testAppInstance.packageName());
+                                dpc(sDeviceState).componentName(), testAppInstance.packageName());
             }
         }
     }
@@ -269,22 +309,26 @@ public final class PersistentPreferredActivitiesTest {
     @Ignore("b/283078332 use polling instead of sleep for uninstalling")
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#addPersistentPreferredActivity",
-            "android.app.admin.DevicePolicyManager#clearPackagePersistentPreferredActivities",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#addPersistentPreferredActivity",
+                "android.app.admin.DevicePolicyManager#clearPackagePersistentPreferredActivities",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @PolicyAppliesTest(policy = PersistentPreferredActivities.class)
-    public void getDevicePolicyState_addPersistentPreferredActivity_activityUninstalled_returnsNull() {
+    public void
+            getDevicePolicyState_addPersistentPreferredActivity_activityUninstalled_returnsNull() {
         try (TestAppInstance testAppInstance = sTestAppWithMultipleActivities.install()) {
             try {
-                ComponentName componentName = new ComponentName(
-                        testAppInstance.packageName(), PREFERRED_ACTIVITY.className());
+                ComponentName componentName =
+                        new ComponentName(
+                                testAppInstance.packageName(), PREFERRED_ACTIVITY.className());
                 IntentFilter intentFilter = new IntentFilter(TEST_ACTION);
                 intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .addPersistentPreferredActivity(
-                                dpc(sDeviceState).componentName(),
-                                intentFilter,
-                                componentName);
+                                dpc(sDeviceState).componentName(), intentFilter, componentName);
 
                 // Remove app
                 sTestAppWithMultipleActivities.uninstall();
@@ -293,49 +337,49 @@ public final class PersistentPreferredActivitiesTest {
                 PolicyState<ComponentName> policyState =
                         PolicyEngineUtils.getComponentNamePolicyState(
                                 new IntentFilterPolicyKey(
-                                        PERSISTENT_PREFERRED_ACTIVITY_POLICY,
-                                        intentFilter),
+                                        PERSISTENT_PREFERRED_ACTIVITY_POLICY, intentFilter),
                                 TestApis.users().instrumented().userHandle());
                 assertThat(policyState).isNull();
             } finally {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .clearPackagePersistentPreferredActivities(
-                                dpc(sDeviceState).componentName(),
-                                testAppInstance.packageName());
+                                dpc(sDeviceState).componentName(), testAppInstance.packageName());
             }
         }
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#addPersistentPreferredActivity",
-            "android.app.admin.DevicePolicyManager#clearPackagePersistentPreferredActivities",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#addPersistentPreferredActivity",
+                "android.app.admin.DevicePolicyManager#clearPackagePersistentPreferredActivities",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @PolicyAppliesTest(policy = PersistentPreferredActivities.class)
-    public void getDevicePolicyState_addPersistentPreferredActivity_nonExistingActivity_returnsNull() {
-        ComponentName componentName = new ComponentName(
-                "dummy package", "dummy class");
+    public void
+            getDevicePolicyState_addPersistentPreferredActivity_nonExistingActivity_returnsNull() {
+        ComponentName componentName = new ComponentName("dummy package", "dummy class");
         try {
             IntentFilter intentFilter = new IntentFilter(TEST_ACTION);
             intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .addPersistentPreferredActivity(
-                            dpc(sDeviceState).componentName(),
-                            intentFilter,
-                            componentName);
+                            dpc(sDeviceState).componentName(), intentFilter, componentName);
 
             PolicyState<ComponentName> policyState =
                     PolicyEngineUtils.getComponentNamePolicyState(
                             new IntentFilterPolicyKey(
-                                    PERSISTENT_PREFERRED_ACTIVITY_POLICY,
-                                    intentFilter),
+                                    PERSISTENT_PREFERRED_ACTIVITY_POLICY, intentFilter),
                             TestApis.users().instrumented().userHandle());
             assertThat(policyState).isNull();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .clearPackagePersistentPreferredActivities(
-                            dpc(sDeviceState).componentName(),
-                            componentName.getPackageName());
+                            dpc(sDeviceState).componentName(), componentName.getPackageName());
         }
     }
 
@@ -343,7 +387,7 @@ public final class PersistentPreferredActivitiesTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#addPersistentPreferredActivity"})
     // TODO: enable after adding the broadcast receiver to relevant test apps.
-//    @PolicyAppliesTest(policy = PersistentPreferredActivities.class)
+    //    @PolicyAppliesTest(policy = PersistentPreferredActivities.class)
     @EnsureHasDeviceOwner(isPrimary = true)
     @Ignore("figure out why it's failing")
     public void policyUpdateReceiver_addPersistentPreferredActivity_receivedPolicySetBroadcast() {
@@ -353,7 +397,8 @@ public final class PersistentPreferredActivitiesTest {
                 intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
                 Bundle bundle = new Bundle();
                 bundle.putParcelable(PolicyUpdateReceiver.EXTRA_INTENT_FILTER, intentFilter);
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .addPersistentPreferredActivity(
                                 dpc(sDeviceState).componentName(),
                                 intentFilter,
@@ -361,31 +406,39 @@ public final class PersistentPreferredActivitiesTest {
                                         testAppInstance.packageName(),
                                         PREFERRED_ACTIVITY.className()));
 
-                PolicySetResultUtils.assertPolicySetResultReceived(sDeviceState,
+                PolicySetResultUtils.assertPolicySetResultReceived(
+                        sDeviceState,
                         PERSISTENT_PREFERRED_ACTIVITY_POLICY,
-                        PolicyUpdateResult.RESULT_POLICY_SET, LOCAL_USER_ID, bundle);
+                        PolicyUpdateResult.RESULT_POLICY_SET,
+                        LOCAL_USER_ID,
+                        bundle);
 
             } finally {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .clearPackagePersistentPreferredActivities(
-                                dpc(sDeviceState).componentName(),
-                                testAppInstance.packageName());
+                                dpc(sDeviceState).componentName(), testAppInstance.packageName());
             }
         }
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#addPersistentPreferredActivity",
-            "android.app.admin.DevicePolicyManager#clearPackagePersistentPreferredActivities",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#addPersistentPreferredActivity",
+                "android.app.admin.DevicePolicyManager#clearPackagePersistentPreferredActivities",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @CanSetPolicyTest(policy = PersistentPreferredActivities.class, singleTestOnly = true)
-    public void getDevicePolicyState_addPersistentPreferredActivity_returnsCorrectResolutionMechanism() {
+    public void
+            getDevicePolicyState_addPersistentPreferredActivity_returnsCorrectResolutionMechanism() {
         try (TestAppInstance testAppInstance = sTestAppWithMultipleActivities.install()) {
             try {
                 IntentFilter intentFilter = new IntentFilter(TEST_ACTION);
                 intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .addPersistentPreferredActivity(
                                 dpc(sDeviceState).componentName(),
                                 intentFilter,
@@ -396,33 +449,33 @@ public final class PersistentPreferredActivitiesTest {
                 PolicyState<ComponentName> policyState =
                         PolicyEngineUtils.getComponentNamePolicyState(
                                 new IntentFilterPolicyKey(
-                                        PERSISTENT_PREFERRED_ACTIVITY_POLICY,
-                                        intentFilter),
+                                        PERSISTENT_PREFERRED_ACTIVITY_POLICY, intentFilter),
                                 TestApis.users().instrumented().userHandle());
 
-                assertThat(PolicyEngineUtils.getTopPriorityMechanism(policyState)
-                        .getHighestToLowestPriorityAuthorities()).isEqualTo(
-                        List.of(
-                                new RoleAuthority(Set.of(FINANCED_DEVICE_CONTROLLER_ROLE)),
-                                DpcAuthority.DPC_AUTHORITY));
+                assertThat(
+                                PolicyEngineUtils.getTopPriorityMechanism(policyState)
+                                        .getHighestToLowestPriorityAuthorities())
+                        .isEqualTo(
+                                List.of(
+                                        new RoleAuthority(Set.of(FINANCED_DEVICE_CONTROLLER_ROLE)),
+                                        DpcAuthority.DPC_AUTHORITY));
 
             } finally {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .clearPackagePersistentPreferredActivities(
-                                dpc(sDeviceState).componentName(),
-                                testAppInstance.packageName());
+                                dpc(sDeviceState).componentName(), testAppInstance.packageName());
             }
         }
     }
 
     private boolean checkRecentActivitiesContainResolver() {
-        return TestApis.activities().recentActivities()
-                .stream().anyMatch(ComponentReference::isResolver);
+        return TestApis.activities().recentActivities().stream()
+                .anyMatch(ComponentReference::isResolver);
     }
 
     private boolean recentActivitiesContainsActivity(String activityName) {
-        return TestApis.activities().recentActivities()
-                .stream().anyMatch(a -> a.className().equals(activityName));
+        return TestApis.activities().recentActivities().stream()
+                .anyMatch(a -> a.className().equals(activityName));
     }
-
 }

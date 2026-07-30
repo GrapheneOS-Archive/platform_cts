@@ -37,10 +37,10 @@ import android.os.UserHandle;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.SetUsbDataSignaling;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.RequireUsbDataSignalingCanBeDisabled;
-import com.android.bedstead.enterprise.policies.SetUsbDataSignaling;
 
 import org.junit.ClassRule;
 import org.junit.Ignore;
@@ -50,9 +50,7 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class SetUsbDataSignalingTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Ignore("b/287191149")
     @RequireUsbDataSignalingCanBeDisabled
@@ -66,21 +64,25 @@ public final class SetUsbDataSignalingTest {
     @RequireUsbDataSignalingCanBeDisabled
     @CannotSetPolicyTest(policy = SetUsbDataSignaling.class)
     public void setUsbDataSignalingEnabled_notPermitted_throwsException() {
-        assertThrows(SecurityException.class,
+        assertThrows(
+                SecurityException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().setUsbDataSignalingEnabled(false));
     }
 
     @RequireUsbDataSignalingCanBeDisabled
     @CanSetPolicyTest(policy = SetUsbDataSignaling.class)
-    public void getDevicePolicyState_setUsbDataSignalingEnabled_returnsCorrectResolutionMechanism() {
+    public void
+            getDevicePolicyState_setUsbDataSignalingEnabled_returnsCorrectResolutionMechanism() {
         dpc(sDeviceState).devicePolicyManager().setUsbDataSignalingEnabled(true);
 
-        PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                new NoArgsPolicyKey(USB_DATA_SIGNALING_POLICY),
-                UserHandle.ALL);
+        PolicyState<Boolean> policyState =
+                PolicyEngineUtils.getBooleanPolicyState(
+                        new NoArgsPolicyKey(USB_DATA_SIGNALING_POLICY), UserHandle.ALL);
 
-        assertThat(PolicyEngineUtils.getMostRestrictiveBooleanMechanism(policyState)
-                .getMostToLeastRestrictiveValues()).isEqualTo(FALSE_MORE_RESTRICTIVE);
+        assertThat(
+                        PolicyEngineUtils.getMostRestrictiveBooleanMechanism(policyState)
+                                .getMostToLeastRestrictiveValues())
+                .isEqualTo(FALSE_MORE_RESTRICTIVE);
     }
 
     @RequireUsbDataSignalingCanBeDisabled
@@ -88,9 +90,9 @@ public final class SetUsbDataSignalingTest {
     public void getDevicePolicyState_setUsbDataSignalingEnabled_returnsPolicy() {
         dpc(sDeviceState).devicePolicyManager().setUsbDataSignalingEnabled(true);
 
-        PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                new NoArgsPolicyKey(USB_DATA_SIGNALING_POLICY),
-                UserHandle.ALL);
+        PolicyState<Boolean> policyState =
+                PolicyEngineUtils.getBooleanPolicyState(
+                        new NoArgsPolicyKey(USB_DATA_SIGNALING_POLICY), UserHandle.ALL);
 
         assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
     }
@@ -103,8 +105,11 @@ public final class SetUsbDataSignalingTest {
         PolicySetResultUtils.assertPolicySetResultReceived(
                 sDeviceState,
                 USB_DATA_SIGNALING_POLICY,
-                PolicyUpdateResult.RESULT_POLICY_SET, GLOBAL_USER_ID, new Bundle());
+                PolicyUpdateResult.RESULT_POLICY_SET,
+                GLOBAL_USER_ID,
+                new Bundle());
     }
+
     @Ignore("b/277071699")
     @RequireUsbDataSignalingCanBeDisabled
     @PolicyAppliesTest(policy = SetUsbDataSignaling.class)
@@ -115,9 +120,9 @@ public final class SetUsbDataSignalingTest {
         //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
         //  build.
 
-        PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                new NoArgsPolicyKey(USB_DATA_SIGNALING_POLICY),
-                UserHandle.ALL);
+        PolicyState<Boolean> policyState =
+                PolicyEngineUtils.getBooleanPolicyState(
+                        new NoArgsPolicyKey(USB_DATA_SIGNALING_POLICY), UserHandle.ALL);
 
         assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
     }

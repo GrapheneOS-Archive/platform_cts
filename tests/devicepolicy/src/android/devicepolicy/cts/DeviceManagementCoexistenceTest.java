@@ -127,9 +127,7 @@ import java.util.stream.Collectors;
 
 @RunWith(BedsteadJUnit4.class)
 public final class DeviceManagementCoexistenceTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -159,18 +157,19 @@ public final class DeviceManagementCoexistenceTest {
                     .filter(p -> !p.hasSystemFlag())
                     .map(Package::packageName)
                     .collect(Collectors.toList());
+
     static {
         NON_SYSTEM_INPUT_METHOD_PACKAGES.add("packageName");
     }
 
-    private static final Package SYSTEM_PACKAGE =
-            TestApis.packages().find("com.android.keychain");
+    private static final Package SYSTEM_PACKAGE = TestApis.packages().find("com.android.keychain");
 
-
-    private static final TestApp sTestApp = testApps(sDeviceState).query()
-            .whereActivities().contains(
-                    activity().where().exported().isTrue()
-            ).get();
+    private static final TestApp sTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(activity().where().exported().isTrue())
+                    .get();
 
     @Test
     @EnsureHasDevicePolicyManagerRoleHolder(onUser = UserType.SYSTEM_USER)
@@ -178,20 +177,24 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     @Ignore("b/273496614: enable once we enable unicorn APIs")
     public void getDevicePolicyState_autoTimezoneSet_returnsPolicy() {
-        boolean originalValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
+        boolean originalValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), true);
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new NoArgsPolicyKey(AUTO_TIMEZONE_POLICY),
-                    UserHandle.ALL);
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new NoArgsPolicyKey(AUTO_TIMEZONE_POLICY), UserHandle.ALL);
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), originalValue);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), originalValue);
         }
     }
 
@@ -201,28 +204,40 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     @Ignore("b/278710449")
     public void getDevicePolicyState_permissionGrantStateSet_returnsPolicy() {
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), GRANTABLE_PERMISSION);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                GRANTABLE_PERMISSION);
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_GRANTED);
-
-            PolicyState<Integer> policyState = getIntegerPolicyState(
-                    new PackagePermissionPolicyKey(
-                            PERMISSION_GRANT_POLICY,
+                            dpc(sDeviceState).componentName(),
                             sTestApp.packageName(),
-                            GRANTABLE_PERMISSION),
-                    dpc(sDeviceState).user().userHandle());
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
-            assertThat(policyState.getCurrentResolvedPolicy()).isEqualTo(
-                    PERMISSION_GRANT_STATE_GRANTED);
+            PolicyState<Integer> policyState =
+                    getIntegerPolicyState(
+                            new PackagePermissionPolicyKey(
+                                    PERMISSION_GRANT_POLICY,
+                                    sTestApp.packageName(),
+                                    GRANTABLE_PERMISSION),
+                            dpc(sDeviceState).user().userHandle());
+
+            assertThat(policyState.getCurrentResolvedPolicy())
+                    .isEqualTo(PERMISSION_GRANT_STATE_GRANTED);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    GRANTABLE_PERMISSION, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            existingGrantState);
         }
     }
 
@@ -233,67 +248,83 @@ public final class DeviceManagementCoexistenceTest {
     @Ignore("b/273496614: enable once we enable unicorn APIs")
     public void getDevicePolicyState_appRestrictionsSet_returnsPolicy() {
         Bundle originalApplicationRestrictions =
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .getApplicationRestrictions(
                                 dpc(sDeviceState).componentName(), sTestApp.packageName());
-        Bundle bundle = BundleUtils.createBundle(
-                "getDevicePolicyState_appRestrictionsSet_returnsPolicy");
+        Bundle bundle =
+                BundleUtils.createBundle("getDevicePolicyState_appRestrictionsSet_returnsPolicy");
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
-            PolicyState<Bundle> policyState = getBundlePolicyState(
-                    new PackagePolicyKey(
-                            APPLICATION_RESTRICTIONS_POLICY,
-                            sTestApp.packageName()),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Bundle> policyState =
+                    getBundlePolicyState(
+                            new PackagePolicyKey(
+                                    APPLICATION_RESTRICTIONS_POLICY, sTestApp.packageName()),
+                            dpc(sDeviceState).user().userHandle());
 
             // app restrictions is a non-coexistable policy, so should not have a resolved policy.
             assertThat(policyState.getCurrentResolvedPolicy()).isNull();
-            Bundle returnedBundle = policyState.getPoliciesSetByAdmins().get(
-                    new EnforcingAdmin(dpc(sDeviceState).packageName(),
-                            DpcAuthority.DPC_AUTHORITY,
-                            dpc(sDeviceState).user().userHandle()));
+            Bundle returnedBundle =
+                    policyState
+                            .getPoliciesSetByAdmins()
+                            .get(
+                                    new EnforcingAdmin(
+                                            dpc(sDeviceState).packageName(),
+                                            DpcAuthority.DPC_AUTHORITY,
+                                            dpc(sDeviceState).user().userHandle()));
             assertThat(returnedBundle).isNotNull();
             BundleUtils.assertEqualToBundle(
-                    "getDevicePolicyState_appRestrictionsSet_returnsPolicy",
-                    returnedBundle);
+                    "getDevicePolicyState_appRestrictionsSet_returnsPolicy", returnedBundle);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), originalApplicationRestrictions);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            originalApplicationRestrictions);
         }
     }
 
-    @Ignore("If ResetPasswordWithTokenTest for managed profile is executed before device owner "
-            + "and primary user profile owner tests, password reset token would have been disabled "
-            + "for the primary user, disabling this test until this gets fixed.")
+    @Ignore(
+            "If ResetPasswordWithTokenTest for managed profile is executed before device owner and"
+                + " primary user profile owner tests, password reset token would have been disabled"
+                + " for the primary user, disabling this test until this gets fixed.")
     @Test
     @EnsureHasDevicePolicyManagerRoleHolder(onUser = UserType.SYSTEM_USER)
     @EnsureHasDeviceOwner(isPrimary = true)
     @Postsubmit(reason = "new test")
     public void getDevicePolicyState_resetPasswordTokenSet_returnsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setResetPasswordToken(
-                    dpc(sDeviceState).componentName(), TOKEN);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setResetPasswordToken(dpc(sDeviceState).componentName(), TOKEN);
 
-            PolicyState<Long> policyState = getLongPolicyState(
-                    new NoArgsPolicyKey(RESET_PASSWORD_TOKEN_POLICY),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Long> policyState =
+                    getLongPolicyState(
+                            new NoArgsPolicyKey(RESET_PASSWORD_TOKEN_POLICY),
+                            dpc(sDeviceState).user().userHandle());
 
             // reset password token is a non-coexistable policy, so should not have a resolved
             // policy.
             assertThat(policyState.getCurrentResolvedPolicy()).isNull();
-            Long token = policyState.getPoliciesSetByAdmins().get(
-                    new EnforcingAdmin(dpc(sDeviceState).packageName(),
-                            DpcAuthority.DPC_AUTHORITY,
-                            dpc(sDeviceState).user().userHandle()));
+            Long token =
+                    policyState
+                            .getPoliciesSetByAdmins()
+                            .get(
+                                    new EnforcingAdmin(
+                                            dpc(sDeviceState).packageName(),
+                                            DpcAuthority.DPC_AUTHORITY,
+                                            dpc(sDeviceState).user().userHandle()));
             assertThat(token).isNotNull();
             assertThat(token).isNotEqualTo(0);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearResetPasswordToken(dpc(sDeviceState).componentName());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearResetPasswordToken(dpc(sDeviceState).componentName());
         }
     }
 
@@ -303,23 +334,27 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDevicePolicyState")
     public void getDevicePolicyState_addUserRestriction_returnsPolicy() {
-        boolean hasRestrictionOriginally = dpc(sDeviceState)
-                .userManager().hasUserRestriction(LOCAL_USER_RESTRICTION);
+        boolean hasRestrictionOriginally =
+                dpc(sDeviceState).userManager().hasUserRestriction(LOCAL_USER_RESTRICTION);
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new UserRestrictionPolicyKey(
-                            getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
-                            LOCAL_USER_RESTRICTION),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new UserRestrictionPolicyKey(
+                                    getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
+                                    LOCAL_USER_RESTRICTION),
+                            dpc(sDeviceState).user().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
             if (!hasRestrictionOriginally) {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(
+                                dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
             }
         }
     }
@@ -328,26 +363,31 @@ public final class DeviceManagementCoexistenceTest {
     @EnsureHasDevicePolicyManagerRoleHolder(onUser = UserType.SYSTEM_USER)
     @EnsureHasDeviceOwner(isPrimary = true)
     @Postsubmit(reason = "new test")
-    @Ignore("addUserRestrictionGlobally is no longer callable from DPCs, should change it to a "
-            + "permission based test.")
+    @Ignore(
+            "addUserRestrictionGlobally is no longer callable from DPCs, should change it to a "
+                    + "permission based test.")
     public void getDevicePolicyState_addUserRestrictionGlobally_returnsPolicy() {
-        boolean hasRestrictionOriginally = dpc(sDeviceState)
-                .userManager().hasUserRestriction(GLOBAL_USER_RESTRICTION);
+        boolean hasRestrictionOriginally =
+                dpc(sDeviceState).userManager().hasUserRestriction(GLOBAL_USER_RESTRICTION);
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    GLOBAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestrictionGlobally(GLOBAL_USER_RESTRICTION);
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new UserRestrictionPolicyKey(
-                            getIdentifierForUserRestriction(GLOBAL_USER_RESTRICTION),
-                            GLOBAL_USER_RESTRICTION),
-                    UserHandle.ALL);
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new UserRestrictionPolicyKey(
+                                    getIdentifierForUserRestriction(GLOBAL_USER_RESTRICTION),
+                                    GLOBAL_USER_RESTRICTION),
+                            UserHandle.ALL);
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
             if (!hasRestrictionOriginally) {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), GLOBAL_USER_RESTRICTION);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(
+                                dpc(sDeviceState).componentName(), GLOBAL_USER_RESTRICTION);
             }
         }
     }
@@ -359,18 +399,22 @@ public final class DeviceManagementCoexistenceTest {
     @Ignore("b/273496614: enable once we enable unicorn APIs")
     public void getDevicePolicyState_setKeyguardDisabledFeatures_returnsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLED_FEATURE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLED_FEATURE);
 
-            PolicyState<Integer> policyState = getIntegerPolicyState(
-                    new NoArgsPolicyKey(
-                            KEYGUARD_DISABLED_FEATURES_POLICY),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Integer> policyState =
+                    getIntegerPolicyState(
+                            new NoArgsPolicyKey(KEYGUARD_DISABLED_FEATURES_POLICY),
+                            dpc(sDeviceState).user().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isEqualTo(KEYGUARD_DISABLED_FEATURE);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
         }
     }
 
@@ -381,17 +425,20 @@ public final class DeviceManagementCoexistenceTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDevicePolicyState")
     public void getDevicePolicyState_setPersonalAppsSuspended_returnsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(dpc(sDeviceState).componentName(), true);
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new NoArgsPolicyKey(PERSONAL_APPS_SUSPENDED_POLICY),
-                    dpc(sDeviceState).user().parent().userHandle());
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new NoArgsPolicyKey(PERSONAL_APPS_SUSPENDED_POLICY),
+                            dpc(sDeviceState).user().parent().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(dpc(sDeviceState).componentName(), false);
         }
     }
 
@@ -401,22 +448,28 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     @Ignore("b/273496614: enable once we enable unicorn APIs")
     public void getDevicePolicyState_autoTimezone_returnsCorrectResolutionMechanism() {
-        boolean originalValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
+        boolean originalValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), true);
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new NoArgsPolicyKey(AUTO_TIMEZONE_POLICY),
-                    UserHandle.ALL);
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new NoArgsPolicyKey(AUTO_TIMEZONE_POLICY), UserHandle.ALL);
 
-            assertThat(getMostRestrictiveBooleanMechanism(policyState)
-                    .getMostToLeastRestrictiveValues()).isEqualTo(TRUE_MORE_RESTRICTIVE);
+            assertThat(
+                            getMostRestrictiveBooleanMechanism(policyState)
+                                    .getMostToLeastRestrictiveValues())
+                    .isEqualTo(TRUE_MORE_RESTRICTIVE);
 
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), originalValue);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), originalValue);
         }
     }
 
@@ -426,31 +479,46 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     @Ignore("b/278710449")
     public void getDevicePolicyState_permissionGrantState_returnsCorrectResolutionMechanism() {
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), GRANTABLE_PERMISSION);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                GRANTABLE_PERMISSION);
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_GRANTED);
-
-            PolicyState<Integer> policyState = getIntegerPolicyState(
-                    new PackagePermissionPolicyKey(
-                            PERMISSION_GRANT_POLICY,
+                            dpc(sDeviceState).componentName(),
                             sTestApp.packageName(),
-                            GRANTABLE_PERMISSION),
-                    dpc(sDeviceState).user().userHandle());
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
-            assertThat(getMostRestrictiveIntegerMechanism(policyState)
-                    .getMostToLeastRestrictiveValues()).isEqualTo(
-                    List.of(PERMISSION_GRANT_STATE_DENIED,
-                            PERMISSION_GRANT_STATE_GRANTED,
-                            PERMISSION_GRANT_STATE_DEFAULT));
+            PolicyState<Integer> policyState =
+                    getIntegerPolicyState(
+                            new PackagePermissionPolicyKey(
+                                    PERMISSION_GRANT_POLICY,
+                                    sTestApp.packageName(),
+                                    GRANTABLE_PERMISSION),
+                            dpc(sDeviceState).user().userHandle());
+
+            assertThat(
+                            getMostRestrictiveIntegerMechanism(policyState)
+                                    .getMostToLeastRestrictiveValues())
+                    .isEqualTo(
+                            List.of(
+                                    PERMISSION_GRANT_STATE_DENIED,
+                                    PERMISSION_GRANT_STATE_GRANTED,
+                                    PERMISSION_GRANT_STATE_DEFAULT));
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    GRANTABLE_PERMISSION, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            existingGrantState);
         }
     }
 
@@ -460,24 +528,30 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDevicePolicyState")
     public void getDevicePolicyState_addUserRestriction_returnsCorrectResolutionMechanism() {
-        boolean hasRestrictionOriginally = dpc(sDeviceState)
-                .userManager().hasUserRestriction(LOCAL_USER_RESTRICTION);
+        boolean hasRestrictionOriginally =
+                dpc(sDeviceState).userManager().hasUserRestriction(LOCAL_USER_RESTRICTION);
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new UserRestrictionPolicyKey(
-                            getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
-                            LOCAL_USER_RESTRICTION),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new UserRestrictionPolicyKey(
+                                    getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
+                                    LOCAL_USER_RESTRICTION),
+                            dpc(sDeviceState).user().userHandle());
 
-            assertThat(getMostRestrictiveBooleanMechanism(policyState)
-                    .getMostToLeastRestrictiveValues()).isEqualTo(TRUE_MORE_RESTRICTIVE);
+            assertThat(
+                            getMostRestrictiveBooleanMechanism(policyState)
+                                    .getMostToLeastRestrictiveValues())
+                    .isEqualTo(TRUE_MORE_RESTRICTIVE);
         } finally {
             if (!hasRestrictionOriginally) {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(
+                                dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
             }
         }
     }
@@ -487,20 +561,25 @@ public final class DeviceManagementCoexistenceTest {
     @EnsureHasDeviceOwner(isPrimary = true)
     @Postsubmit(reason = "new test")
     @Ignore("b/273496614: enable once we enable unicorn APIs")
-    public void getDevicePolicyState_setKeyguardDisabledFeatures_returnsCorrectResolutionMechanism() {
+    public void
+            getDevicePolicyState_setKeyguardDisabledFeatures_returnsCorrectResolutionMechanism() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLED_FEATURE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLED_FEATURE);
 
-            PolicyState<Integer> policyState = getIntegerPolicyState(
-                    new NoArgsPolicyKey(
-                            KEYGUARD_DISABLED_FEATURES_POLICY),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Integer> policyState =
+                    getIntegerPolicyState(
+                            new NoArgsPolicyKey(KEYGUARD_DISABLED_FEATURES_POLICY),
+                            dpc(sDeviceState).user().userHandle());
 
             assertThat(getFlagUnionMechanism(policyState)).isEqualTo(FLAG_UNION);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
         }
     }
 
@@ -511,18 +590,21 @@ public final class DeviceManagementCoexistenceTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDevicePolicyState")
     public void getDevicePolicyState_setPersonalAppsSuspended_returnsCorrectResolutionMechanism() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(dpc(sDeviceState).componentName(), true);
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new NoArgsPolicyKey(PERSONAL_APPS_SUSPENDED_POLICY),
-                    dpc(sDeviceState).user().parent().userHandle());
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new NoArgsPolicyKey(PERSONAL_APPS_SUSPENDED_POLICY),
+                            dpc(sDeviceState).user().parent().userHandle());
 
             assertThat(getMostRecentBooleanMechanism(policyState))
                     .isEqualTo(MostRecent.MOST_RECENT);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(dpc(sDeviceState).componentName(), false);
         }
     }
 
@@ -531,18 +613,25 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     @Ignore("b/273496614: enable once we enable unicorn APIs")
     public void policyUpdateReceiver_autoTimezoneSet_receivedPolicySetBroadcast() {
-        boolean originalValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
+        boolean originalValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), true);
 
-            PolicySetResultUtils.assertPolicySetResultReceived(sDeviceState, AUTO_TIMEZONE_POLICY,
+            PolicySetResultUtils.assertPolicySetResultReceived(
+                    sDeviceState,
+                    AUTO_TIMEZONE_POLICY,
                     PolicyUpdateResult.RESULT_POLICY_SET,
-                    GLOBAL_USER_ID, new Bundle());
+                    GLOBAL_USER_ID,
+                    new Bundle());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), originalValue);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), originalValue);
         }
     }
 
@@ -554,22 +643,36 @@ public final class DeviceManagementCoexistenceTest {
         Bundle bundle = new Bundle();
         bundle.putString(PolicyUpdateReceiver.EXTRA_PACKAGE_NAME, sTestApp.packageName());
         bundle.putString(PolicyUpdateReceiver.EXTRA_PERMISSION_NAME, GRANTABLE_PERMISSION);
-        int existingGrantState = dpc(sDeviceState).devicePolicyManager()
-                .getPermissionGrantState(dpc(sDeviceState).componentName(),
-                        sTestApp.packageName(), GRANTABLE_PERMISSION);
+        int existingGrantState =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPermissionGrantState(
+                                dpc(sDeviceState).componentName(),
+                                sTestApp.packageName(),
+                                GRANTABLE_PERMISSION);
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_GRANTED);
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
-            PolicySetResultUtils.assertPolicySetResultReceived(sDeviceState,
-                    PERMISSION_GRANT_POLICY, PolicyUpdateResult.RESULT_POLICY_SET, LOCAL_USER_ID,
+            PolicySetResultUtils.assertPolicySetResultReceived(
+                    sDeviceState,
+                    PERMISSION_GRANT_POLICY,
+                    PolicyUpdateResult.RESULT_POLICY_SET,
+                    LOCAL_USER_ID,
                     bundle);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    GRANTABLE_PERMISSION, existingGrantState);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            existingGrantState);
         }
     }
 
@@ -579,19 +682,25 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.PolicyUpdateReceiver#ACTION_DEVICE_POLICY_SET_RESULT")
     public void policyUpdateReceiver_addUserRestriction_receivedPolicySetBroadcast() {
-        boolean hasRestrictionOriginally = dpc(sDeviceState)
-                .userManager().hasUserRestriction(LOCAL_USER_RESTRICTION);
+        boolean hasRestrictionOriginally =
+                dpc(sDeviceState).userManager().hasUserRestriction(LOCAL_USER_RESTRICTION);
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
 
-            PolicySetResultUtils.assertPolicySetResultReceived(sDeviceState,
+            PolicySetResultUtils.assertPolicySetResultReceived(
+                    sDeviceState,
                     getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
-                    PolicyUpdateResult.RESULT_POLICY_SET, LOCAL_USER_ID, new Bundle());
+                    PolicyUpdateResult.RESULT_POLICY_SET,
+                    LOCAL_USER_ID,
+                    new Bundle());
         } finally {
             if (!hasRestrictionOriginally) {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(
+                                dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
             }
         }
     }
@@ -622,22 +731,29 @@ public final class DeviceManagementCoexistenceTest {
     @EnsureHasDevicePolicyManagerRoleHolder(onUser = UserType.SYSTEM_USER)
     @EnsureHasDeviceOwner(isPrimary = true)
     @Postsubmit(reason = "new test")
-    @Ignore("addUserRestrictionGlobally is no longer callable from DPCs, should change it to a "
-            + "permission based test.")
+    @Ignore(
+            "addUserRestrictionGlobally is no longer callable from DPCs, should change it to a "
+                    + "permission based test.")
     public void policyUpdateReceiver_addUserRestrictionGlobally_receivedPolicySetBroadcast() {
-        boolean hasRestrictionOriginally = dpc(sDeviceState)
-                .userManager().hasUserRestriction(GLOBAL_USER_RESTRICTION);
+        boolean hasRestrictionOriginally =
+                dpc(sDeviceState).userManager().hasUserRestriction(GLOBAL_USER_RESTRICTION);
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    GLOBAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestrictionGlobally(GLOBAL_USER_RESTRICTION);
 
-            PolicySetResultUtils.assertPolicySetResultReceived(sDeviceState,
+            PolicySetResultUtils.assertPolicySetResultReceived(
+                    sDeviceState,
                     getIdentifierForUserRestriction(GLOBAL_USER_RESTRICTION),
-                    PolicyUpdateResult.RESULT_POLICY_SET, GLOBAL_USER_ID, new Bundle());
+                    PolicyUpdateResult.RESULT_POLICY_SET,
+                    GLOBAL_USER_ID,
+                    new Bundle());
         } finally {
             if (!hasRestrictionOriginally) {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), GLOBAL_USER_RESTRICTION);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(
+                                dpc(sDeviceState).componentName(), GLOBAL_USER_RESTRICTION);
             }
         }
     }
@@ -648,15 +764,19 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDevicePolicyState")
     public void devicePolicyState_getPoliciesForAllUsers_returnsPolicies() {
-        boolean originalAutoTimeZoneValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
-        boolean hasRestrictionOriginally = dpc(sDeviceState)
-                .userManager().hasUserRestriction(LOCAL_USER_RESTRICTION);
+        boolean originalAutoTimeZoneValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
+        boolean hasRestrictionOriginally =
+                dpc(sDeviceState).userManager().hasUserRestriction(LOCAL_USER_RESTRICTION);
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), true);
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
 
             try {
                 DevicePolicyState state =
@@ -665,26 +785,34 @@ public final class DeviceManagementCoexistenceTest {
                         state.getPoliciesForAllUsers();
 
                 // TODO(b/273496614): enable once we enable unicorn APIs")
-//                PolicyState<Boolean> autoTimezonePolicy =
-//                        (PolicyState<Boolean>) (policies.get(UserHandle.ALL)
-//                                .get(new NoArgsPolicyKey(AUTO_TIMEZONE_POLICY)));
+                //                PolicyState<Boolean> autoTimezonePolicy =
+                //                        (PolicyState<Boolean>) (policies.get(UserHandle.ALL)
+                //                                .get(new NoArgsPolicyKey(AUTO_TIMEZONE_POLICY)));
                 PolicyState<Boolean> userRestrictionPolicy =
-                        (PolicyState<Boolean>) (policies.get(dpc(sDeviceState).user().userHandle())
-                                .get(new UserRestrictionPolicyKey(
-                                        getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
-                                        LOCAL_USER_RESTRICTION)));
+                        (PolicyState<Boolean>)
+                                (policies.get(dpc(sDeviceState).user().userHandle())
+                                        .get(
+                                                new UserRestrictionPolicyKey(
+                                                        getIdentifierForUserRestriction(
+                                                                LOCAL_USER_RESTRICTION),
+                                                        LOCAL_USER_RESTRICTION)));
                 // TODO(b/273496614): enable once we enable unicorn APIs")
-//                assertThat(autoTimezonePolicy.getCurrentResolvedPolicy()).isTrue();
+                //
+                // assertThat(autoTimezonePolicy.getCurrentResolvedPolicy()).isTrue();
                 assertThat(userRestrictionPolicy.getCurrentResolvedPolicy()).isTrue();
             } catch (ClassCastException e) {
                 fail("Returned policy is not of type Boolean: " + e);
             }
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), originalAutoTimeZoneValue);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(
+                            dpc(sDeviceState).componentName(), originalAutoTimeZoneValue);
             if (!hasRestrictionOriginally) {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), GLOBAL_USER_RESTRICTION);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(
+                                dpc(sDeviceState).componentName(), GLOBAL_USER_RESTRICTION);
             }
         }
     }
@@ -696,16 +824,22 @@ public final class DeviceManagementCoexistenceTest {
     @Ignore("b/273496614: enable once we enable unicorn APIs")
     public void policyUpdateReceiver_setKeyguardDisabledFeatures_receivedPolicySetBroadcast() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLED_FEATURE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLED_FEATURE);
 
             PolicySetResultUtils.assertPolicySetResultReceived(
                     sDeviceState,
                     KEYGUARD_DISABLED_FEATURES_POLICY,
-                    PolicyUpdateResult.RESULT_POLICY_SET, LOCAL_USER_ID, new Bundle());
+                    PolicyUpdateResult.RESULT_POLICY_SET,
+                    LOCAL_USER_ID,
+                    new Bundle());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
         }
     }
 
@@ -716,21 +850,23 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     public void autoTimezoneSet_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), true);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new NoArgsPolicyKey(AUTO_TIMEZONE_POLICY),
-                    UserHandle.ALL);
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new NoArgsPolicyKey(AUTO_TIMEZONE_POLICY), UserHandle.ALL);
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), false);
         }
     }
 
@@ -741,28 +877,36 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     public void permissionGrantStateSet_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_GRANTED);
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_GRANTED);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Integer> policyState = getIntegerPolicyState(
-                    new PackagePermissionPolicyKey(
-                            PERMISSION_GRANT_POLICY,
-                            sTestApp.packageName(),
-                            GRANTABLE_PERMISSION),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Integer> policyState =
+                    getIntegerPolicyState(
+                            new PackagePermissionPolicyKey(
+                                    PERMISSION_GRANT_POLICY,
+                                    sTestApp.packageName(),
+                                    GRANTABLE_PERMISSION),
+                            dpc(sDeviceState).user().userHandle());
 
-            assertThat(policyState.getCurrentResolvedPolicy()).isEqualTo(
-                    PERMISSION_GRANT_STATE_GRANTED);
+            assertThat(policyState.getCurrentResolvedPolicy())
+                    .isEqualTo(PERMISSION_GRANT_STATE_GRANTED);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_DEFAULT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_DEFAULT);
         }
     }
 
@@ -773,27 +917,31 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     public void lockTaskPolicySet_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setLockTaskPackages(
-                            dpc(sDeviceState).componentName(), new String[]{PACKAGE_NAME});
-            dpc(sDeviceState).devicePolicyManager()
+                            dpc(sDeviceState).componentName(), new String[] {PACKAGE_NAME});
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setLockTaskFeatures(dpc(sDeviceState).componentName(), LOCK_TASK_FEATURES);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<LockTaskPolicy> policyState = getLockTaskPolicyState(
-                    new NoArgsPolicyKey(LOCK_TASK_POLICY),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<LockTaskPolicy> policyState =
+                    getLockTaskPolicyState(
+                            new NoArgsPolicyKey(LOCK_TASK_POLICY),
+                            dpc(sDeviceState).user().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy().getPackages())
                     .containsExactly(PACKAGE_NAME);
             assertThat(policyState.getCurrentResolvedPolicy().getFlags())
                     .isEqualTo(LOCK_TASK_FEATURES);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setLockTaskPackages(dpc(sDeviceState).componentName(), new String[]{});
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setLockTaskPackages(dpc(sDeviceState).componentName(), new String[] {});
         }
     }
 
@@ -804,24 +952,28 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     public void userControlDisabledPackagesSet_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(),
-                    Arrays.asList(sTestApp.packageName()));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(
+                            dpc(sDeviceState).componentName(),
+                            Arrays.asList(sTestApp.packageName()));
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Set<String>> policyState = getStringSetPolicyState(
-                    new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
-                    UserHandle.ALL);
+            PolicyState<Set<String>> policyState =
+                    getStringSetPolicyState(
+                            new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
+                            UserHandle.ALL);
 
-            assertThat(policyState.getCurrentResolvedPolicy()).containsExactly(
-                    sTestApp.packageName());
+            assertThat(policyState.getCurrentResolvedPolicy())
+                    .containsExactly(sTestApp.packageName());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(),
-                    new ArrayList<>());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(
+                            dpc(sDeviceState).componentName(), new ArrayList<>());
         }
     }
 
@@ -832,25 +984,31 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     public void uninstallBlockedSet_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ true);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new PackagePolicyKey(
-                            PACKAGE_UNINSTALL_BLOCKED_POLICY,
-                            sTestApp.packageName()),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new PackagePolicyKey(
+                                    PACKAGE_UNINSTALL_BLOCKED_POLICY, sTestApp.packageName()),
+                            dpc(sDeviceState).user().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ false);
         }
     }
 
@@ -862,27 +1020,30 @@ public final class DeviceManagementCoexistenceTest {
     public void persistentPreferredActivitySet_serialisation_loadsPolicy() {
         try {
             IntentFilter intentFilter = new IntentFilter(Intent.ACTION_MAIN);
-            dpc(sDeviceState).devicePolicyManager().addPersistentPreferredActivity(
-                    dpc(sDeviceState).componentName(),
-                    intentFilter,
-                    dpc(sDeviceState).componentName());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addPersistentPreferredActivity(
+                            dpc(sDeviceState).componentName(),
+                            intentFilter,
+                            dpc(sDeviceState).componentName());
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<ComponentName> policyState = getComponentNamePolicyState(
-                    new IntentFilterPolicyKey(
-                            PERSISTENT_PREFERRED_ACTIVITY_POLICY,
-                            intentFilter),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<ComponentName> policyState =
+                    getComponentNamePolicyState(
+                            new IntentFilterPolicyKey(
+                                    PERSISTENT_PREFERRED_ACTIVITY_POLICY, intentFilter),
+                            dpc(sDeviceState).user().userHandle());
 
-            assertThat(policyState.getCurrentResolvedPolicy()).isEqualTo(
-                    dpc(sDeviceState).componentName());
+            assertThat(policyState.getCurrentResolvedPolicy())
+                    .isEqualTo(dpc(sDeviceState).componentName());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearPackagePersistentPreferredActivities(
-                    dpc(sDeviceState).componentName(),
-                    dpc(sDeviceState).packageName());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearPackagePersistentPreferredActivities(
+                            dpc(sDeviceState).componentName(), dpc(sDeviceState).packageName());
         }
     }
 
@@ -892,56 +1053,64 @@ public final class DeviceManagementCoexistenceTest {
     @EnsureHasDeviceOwner(isPrimary = true)
     @Postsubmit(reason = "new test")
     public void appRestrictionsSet_serialisation_loadsPolicy() {
-        Bundle bundle = BundleUtils.createBundle(
-                "appRestrictionsSet_serialisation_loadsPolicy");
+        Bundle bundle = BundleUtils.createBundle("appRestrictionsSet_serialisation_loadsPolicy");
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Bundle> policyState = getBundlePolicyState(
-                    new PackagePolicyKey(
-                            APPLICATION_RESTRICTIONS_POLICY,
-                            sTestApp.packageName()),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Bundle> policyState =
+                    getBundlePolicyState(
+                            new PackagePolicyKey(
+                                    APPLICATION_RESTRICTIONS_POLICY, sTestApp.packageName()),
+                            dpc(sDeviceState).user().userHandle());
 
             // app restrictions is a non-coexistable policy, so should not have a resolved policy.
             assertThat(policyState.getCurrentResolvedPolicy()).isNull();
-            Bundle returnedBundle = policyState.getPoliciesSetByAdmins().get(
-                    new EnforcingAdmin(dpc(sDeviceState).packageName(),
-                            DpcAuthority.DPC_AUTHORITY,
-                            dpc(sDeviceState).user().userHandle()));
+            Bundle returnedBundle =
+                    policyState
+                            .getPoliciesSetByAdmins()
+                            .get(
+                                    new EnforcingAdmin(
+                                            dpc(sDeviceState).packageName(),
+                                            DpcAuthority.DPC_AUTHORITY,
+                                            dpc(sDeviceState).user().userHandle()));
             assertThat(returnedBundle).isNotNull();
             BundleUtils.assertEqualToBundle(
-                    "appRestrictionsSet_serialisation_loadsPolicy",
-                    returnedBundle);
+                    "appRestrictionsSet_serialisation_loadsPolicy", returnedBundle);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), new Bundle());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            new Bundle());
         }
     }
 
-    @Ignore("If ResetPasswordWithTokenTest for managed profile is executed before device owner " +
-            "and primary user profile owner tests, password reset token would have been " +
-            "disabled for the primary user, disabling this test until this gets fixed.")
+    @Ignore(
+            "If ResetPasswordWithTokenTest for managed profile is executed before device owner "
+                    + "and primary user profile owner tests, password reset token would have been "
+                    + "disabled for the primary user, disabling this test until this gets fixed.")
     @Test
     @EnsureHasDevicePolicyManagerRoleHolder(onUser = UserType.SYSTEM_USER)
     @EnsureHasDeviceOwner(isPrimary = true)
     @Postsubmit(reason = "new test")
     public void resetPasswordTokenSet_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setResetPasswordToken(
-                    dpc(sDeviceState).componentName(), TOKEN);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setResetPasswordToken(dpc(sDeviceState).componentName(), TOKEN);
 
-            PolicyState<Long> policyState = getLongPolicyState(
-                    new NoArgsPolicyKey(RESET_PASSWORD_TOKEN_POLICY),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Long> policyState =
+                    getLongPolicyState(
+                            new NoArgsPolicyKey(RESET_PASSWORD_TOKEN_POLICY),
+                            dpc(sDeviceState).user().userHandle());
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
@@ -950,15 +1119,20 @@ public final class DeviceManagementCoexistenceTest {
             // reset password token is a non-coexistable policy, so should not have a resolved
             // policy.
             assertThat(policyState.getCurrentResolvedPolicy()).isNull();
-            Long token = policyState.getPoliciesSetByAdmins().get(
-                    new EnforcingAdmin(dpc(sDeviceState).packageName(),
-                            DpcAuthority.DPC_AUTHORITY,
-                            dpc(sDeviceState).user().userHandle()));
+            Long token =
+                    policyState
+                            .getPoliciesSetByAdmins()
+                            .get(
+                                    new EnforcingAdmin(
+                                            dpc(sDeviceState).packageName(),
+                                            DpcAuthority.DPC_AUTHORITY,
+                                            dpc(sDeviceState).user().userHandle()));
             assertThat(token).isNotNull();
             assertThat(token).isNotEqualTo(0);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearResetPasswordToken(
-                    dpc(sDeviceState).componentName());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearResetPasswordToken(dpc(sDeviceState).componentName());
         }
     }
 
@@ -969,51 +1143,60 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     public void addUserRestriction_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new UserRestrictionPolicyKey(
-                            getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
-                            LOCAL_USER_RESTRICTION),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new UserRestrictionPolicyKey(
+                                    getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
+                                    LOCAL_USER_RESTRICTION),
+                            dpc(sDeviceState).user().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
         }
     }
 
-    @Ignore("b/277071699: add test API to trigger reloading from disk, also DPCs are no longer "
-            + "allowed to call addUserRestrictionGlobally")
+    @Ignore(
+            "b/277071699: add test API to trigger reloading from disk, also DPCs are no longer "
+                    + "allowed to call addUserRestrictionGlobally")
     @Test
     @EnsureHasDevicePolicyManagerRoleHolder(onUser = UserType.SYSTEM_USER)
     @EnsureHasDeviceOwner(isPrimary = true)
     @Postsubmit(reason = "new test")
     public void addUserRestrictionGlobally_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    GLOBAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestrictionGlobally(GLOBAL_USER_RESTRICTION);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new UserRestrictionPolicyKey(
-                            getIdentifierForUserRestriction(GLOBAL_USER_RESTRICTION),
-                            GLOBAL_USER_RESTRICTION),
-                    UserHandle.ALL);
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new UserRestrictionPolicyKey(
+                                    getIdentifierForUserRestriction(GLOBAL_USER_RESTRICTION),
+                                    GLOBAL_USER_RESTRICTION),
+                            UserHandle.ALL);
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), GLOBAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), GLOBAL_USER_RESTRICTION);
         }
     }
 
@@ -1024,22 +1207,26 @@ public final class DeviceManagementCoexistenceTest {
     @Postsubmit(reason = "new test")
     public void setKeyguardDisabledFeatures_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLED_FEATURE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLED_FEATURE);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Integer> policyState = getIntegerPolicyState(
-                    new NoArgsPolicyKey(
-                            KEYGUARD_DISABLED_FEATURES_POLICY),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Integer> policyState =
+                    getIntegerPolicyState(
+                            new NoArgsPolicyKey(KEYGUARD_DISABLED_FEATURES_POLICY),
+                            dpc(sDeviceState).user().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isEqualTo(KEYGUARD_DISABLED_FEATURE);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
         }
     }
 
@@ -1051,25 +1238,32 @@ public final class DeviceManagementCoexistenceTest {
     @EnsureHasAccountAuthenticator
     public void setAccountManagementDisabled_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(), accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new AccountTypePolicyKey(
-                            ACCOUNT_MANAGEMENT_DISABLED_POLICY,
-                            accounts(sDeviceState).accountType()),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new AccountTypePolicyKey(
+                                    ACCOUNT_MANAGEMENT_DISABLED_POLICY,
+                                    accounts(sDeviceState).accountType()),
+                            dpc(sDeviceState).user().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isEqualTo(true);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(), accounts(sDeviceState).accountType(),
-                    /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ false);
         }
     }
 
@@ -1080,22 +1274,27 @@ public final class DeviceManagementCoexistenceTest {
     @Ignore("b/277071699: add test API to trigger reloading from disk")
     public void setPermittedInputMethods_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), NON_SYSTEM_INPUT_METHOD_PACKAGES);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedInputMethods(
+                            dpc(sDeviceState).componentName(), NON_SYSTEM_INPUT_METHOD_PACKAGES);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Set<String>> policyState = getStringSetPolicyState(
-                    new NoArgsPolicyKey(PERMITTED_INPUT_METHODS_POLICY),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Set<String>> policyState =
+                    getStringSetPolicyState(
+                            new NoArgsPolicyKey(PERMITTED_INPUT_METHODS_POLICY),
+                            dpc(sDeviceState).user().userHandle());
 
-            assertThat(policyState.getCurrentResolvedPolicy()).isEqualTo(
-                    new HashSet<>(NON_SYSTEM_INPUT_METHOD_PACKAGES));
+            assertThat(policyState.getCurrentResolvedPolicy())
+                    .isEqualTo(new HashSet<>(NON_SYSTEM_INPUT_METHOD_PACKAGES));
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPermittedInputMethods(
-                    dpc(sDeviceState).componentName(), /* packages= */ null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedInputMethods(
+                            dpc(sDeviceState).componentName(), /* packages= */ null);
         }
     }
 
@@ -1106,21 +1305,23 @@ public final class DeviceManagementCoexistenceTest {
     @Ignore("b/277071699: add test API to trigger reloading from disk")
     public void setScreenCaptureDisabled_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), true);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new NoArgsPolicyKey(SCREEN_CAPTURE_DISABLED_POLICY),
-                    UserHandle.ALL);
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new NoArgsPolicyKey(SCREEN_CAPTURE_DISABLED_POLICY), UserHandle.ALL);
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setScreenCaptureDisabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setScreenCaptureDisabled(dpc(sDeviceState).componentName(), false);
         }
     }
 
@@ -1131,21 +1332,24 @@ public final class DeviceManagementCoexistenceTest {
     @Ignore("b/277071699: add test API to trigger reloading from disk")
     public void setPersonalAppsSuspended_serialisation_loadsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(dpc(sDeviceState).componentName(), true);
 
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
             //  this locally by triggering the loading in DPM#getDevicePolicyState in my local
             //  build.
 
-            PolicyState<Boolean> policyState = getBooleanPolicyState(
-                    new NoArgsPolicyKey(PERSONAL_APPS_SUSPENDED_POLICY),
-                    dpc(sDeviceState).user().parent().userHandle());
+            PolicyState<Boolean> policyState =
+                    getBooleanPolicyState(
+                            new NoArgsPolicyKey(PERSONAL_APPS_SUSPENDED_POLICY),
+                            dpc(sDeviceState).user().parent().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(dpc(sDeviceState).componentName(), false);
         }
     }
 
@@ -1158,46 +1362,66 @@ public final class DeviceManagementCoexistenceTest {
     public void multiplePoliciesSet_serialisation_loadsPolicies() {
         try {
             // Policy Setting
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), true);
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPermissionGrantState(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_GRANTED);
-            dpc(sDeviceState).devicePolicyManager()
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_GRANTED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setLockTaskPackages(
-                            dpc(sDeviceState).componentName(), new String[]{PACKAGE_NAME});
-            dpc(sDeviceState).devicePolicyManager()
+                            dpc(sDeviceState).componentName(), new String[] {PACKAGE_NAME});
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setLockTaskFeatures(dpc(sDeviceState).componentName(), LOCK_TASK_FEATURES);
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(),
-                    Arrays.asList(sTestApp.packageName()));
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ true);
-            dpc(sDeviceState).devicePolicyManager().setResetPasswordToken(
-                    dpc(sDeviceState).componentName(), TOKEN);
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(
+                            dpc(sDeviceState).componentName(),
+                            Arrays.asList(sTestApp.packageName()));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setResetPasswordToken(dpc(sDeviceState).componentName(), TOKEN);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
             // DPCs can no longer call addUserRestrictionGlobally
-//            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-//                    GLOBAL_USER_RESTRICTION);
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLED_FEATURE);
+            //            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
+            //                    GLOBAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLED_FEATURE);
             IntentFilter intentFilter = new IntentFilter(Intent.ACTION_MAIN);
-            dpc(sDeviceState).devicePolicyManager().addPersistentPreferredActivity(
-                    dpc(sDeviceState).componentName(),
-                    intentFilter,
-                    dpc(sDeviceState).componentName());
-            Bundle bundle = BundleUtils.createBundle(
-                    "appRestrictionsSet_serialisation_loadsPolicy");
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addPersistentPreferredActivity(
+                            dpc(sDeviceState).componentName(),
+                            intentFilter,
+                            dpc(sDeviceState).componentName());
+            Bundle bundle =
+                    BundleUtils.createBundle("appRestrictionsSet_serialisation_loadsPolicy");
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setApplicationRestrictions(
-                            dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                            bundle);
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(), accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
+                            dpc(sDeviceState).componentName(), sTestApp.packageName(), bundle);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
 
             // Reloading policies from disk
             // TODO(b/277071699): Add test API to trigger reloading from disk. Currently I've tested
@@ -1205,65 +1429,72 @@ public final class DeviceManagementCoexistenceTest {
             //  build.
 
             // Getting policy states
-            PolicyState<Boolean> autoTimezonePolicy = getBooleanPolicyState(
-                    new NoArgsPolicyKey(AUTO_TIMEZONE_POLICY),
-                    UserHandle.ALL);
-            PolicyState<Integer> permissionGrantStatePolicy = getIntegerPolicyState(
-                    new PackagePermissionPolicyKey(
-                            PERMISSION_GRANT_POLICY,
-                            sTestApp.packageName(),
-                            GRANTABLE_PERMISSION),
-                    dpc(sDeviceState).user().userHandle());
-            PolicyState<LockTaskPolicy> lockTaskPolicy = getLockTaskPolicyState(
-                    new NoArgsPolicyKey(LOCK_TASK_POLICY),
-                    dpc(sDeviceState).user().userHandle());
-            PolicyState<Set<String>> userControlDisabledPackagesPolicy = getStringSetPolicyState(
-                    new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
-                    UserHandle.ALL);
-            PolicyState<Boolean> packageUninstallBlockedPolicy = getBooleanPolicyState(
-                    new PackagePolicyKey(
-                            PACKAGE_UNINSTALL_BLOCKED_POLICY,
-                            sTestApp.packageName()),
-                    dpc(sDeviceState).user().userHandle());
-            PolicyState<Long> resetPasswordTokenPolicy = getLongPolicyState(
-                    new NoArgsPolicyKey(RESET_PASSWORD_TOKEN_POLICY),
-                    dpc(sDeviceState).user().userHandle());
-            PolicyState<Boolean> userRestrictionPolicy = getBooleanPolicyState(
-                    new UserRestrictionPolicyKey(
-                            getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
-                            LOCAL_USER_RESTRICTION),
-                    dpc(sDeviceState).user().userHandle());
-            PolicyState<Boolean> globalUserRestrictionPolicy = getBooleanPolicyState(
-                    new UserRestrictionPolicyKey(
-                            getIdentifierForUserRestriction(GLOBAL_USER_RESTRICTION),
-                            GLOBAL_USER_RESTRICTION),
-                    UserHandle.ALL);
-            PolicyState<Integer> keyguardDisabledPolicy = getIntegerPolicyState(
-                    new NoArgsPolicyKey(
-                            KEYGUARD_DISABLED_FEATURES_POLICY),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Boolean> autoTimezonePolicy =
+                    getBooleanPolicyState(
+                            new NoArgsPolicyKey(AUTO_TIMEZONE_POLICY), UserHandle.ALL);
+            PolicyState<Integer> permissionGrantStatePolicy =
+                    getIntegerPolicyState(
+                            new PackagePermissionPolicyKey(
+                                    PERMISSION_GRANT_POLICY,
+                                    sTestApp.packageName(),
+                                    GRANTABLE_PERMISSION),
+                            dpc(sDeviceState).user().userHandle());
+            PolicyState<LockTaskPolicy> lockTaskPolicy =
+                    getLockTaskPolicyState(
+                            new NoArgsPolicyKey(LOCK_TASK_POLICY),
+                            dpc(sDeviceState).user().userHandle());
+            PolicyState<Set<String>> userControlDisabledPackagesPolicy =
+                    getStringSetPolicyState(
+                            new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
+                            UserHandle.ALL);
+            PolicyState<Boolean> packageUninstallBlockedPolicy =
+                    getBooleanPolicyState(
+                            new PackagePolicyKey(
+                                    PACKAGE_UNINSTALL_BLOCKED_POLICY, sTestApp.packageName()),
+                            dpc(sDeviceState).user().userHandle());
+            PolicyState<Long> resetPasswordTokenPolicy =
+                    getLongPolicyState(
+                            new NoArgsPolicyKey(RESET_PASSWORD_TOKEN_POLICY),
+                            dpc(sDeviceState).user().userHandle());
+            PolicyState<Boolean> userRestrictionPolicy =
+                    getBooleanPolicyState(
+                            new UserRestrictionPolicyKey(
+                                    getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
+                                    LOCAL_USER_RESTRICTION),
+                            dpc(sDeviceState).user().userHandle());
+            PolicyState<Boolean> globalUserRestrictionPolicy =
+                    getBooleanPolicyState(
+                            new UserRestrictionPolicyKey(
+                                    getIdentifierForUserRestriction(GLOBAL_USER_RESTRICTION),
+                                    GLOBAL_USER_RESTRICTION),
+                            UserHandle.ALL);
+            PolicyState<Integer> keyguardDisabledPolicy =
+                    getIntegerPolicyState(
+                            new NoArgsPolicyKey(KEYGUARD_DISABLED_FEATURES_POLICY),
+                            dpc(sDeviceState).user().userHandle());
             PolicyState<ComponentName> persistentPreferredActivityPolicy =
                     getComponentNamePolicyState(
                             new IntentFilterPolicyKey(
-                                    PERSISTENT_PREFERRED_ACTIVITY_POLICY,
-                                    intentFilter),
+                                    PERSISTENT_PREFERRED_ACTIVITY_POLICY, intentFilter),
                             dpc(sDeviceState).user().userHandle());
-            PolicyState<Bundle> applicationRestrictionsPolicy = getBundlePolicyState(
-                    new PackagePolicyKey(
-                            APPLICATION_RESTRICTIONS_POLICY,
-                            sTestApp.packageName()),
-                    dpc(sDeviceState).user().userHandle());
-            PolicyState<Boolean> accountManagementDisabledPolicy = getBooleanPolicyState(
-                    new AccountTypePolicyKey(
-                            ACCOUNT_MANAGEMENT_DISABLED_POLICY,
-                            accounts(sDeviceState).accountType()),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Bundle> applicationRestrictionsPolicy =
+                    getBundlePolicyState(
+                            new PackagePolicyKey(
+                                    APPLICATION_RESTRICTIONS_POLICY, sTestApp.packageName()),
+                            dpc(sDeviceState).user().userHandle());
+            PolicyState<Boolean> accountManagementDisabledPolicy =
+                    getBooleanPolicyState(
+                            new AccountTypePolicyKey(
+                                    ACCOUNT_MANAGEMENT_DISABLED_POLICY,
+                                    accounts(sDeviceState).accountType()),
+                            dpc(sDeviceState).user().userHandle());
             // Asserting policies loaded correctly
             // TODO(b/273496614): enable once we enable unicorn APIs")
-//            assertThat(autoTimezonePolicy.getCurrentResolvedPolicy()).isTrue();
+            //            assertThat(autoTimezonePolicy.getCurrentResolvedPolicy()).isTrue();
             // TODO(b/278710449): uncomment once bug is fixed
-//            assertThat(permissionGrantStatePolicy.getCurrentResolvedPolicy()).isEqualTo(
-//                    PERMISSION_GRANT_STATE_GRANTED);
+            //
+            // assertThat(permissionGrantStatePolicy.getCurrentResolvedPolicy()).isEqualTo(
+            //                    PERMISSION_GRANT_STATE_GRANTED);
             assertThat(lockTaskPolicy.getCurrentResolvedPolicy().getPackages())
                     .containsExactly(PACKAGE_NAME);
             assertThat(lockTaskPolicy.getCurrentResolvedPolicy().getFlags())
@@ -1274,63 +1505,94 @@ public final class DeviceManagementCoexistenceTest {
             // reset password token is a non-coexistable policy, so should not have a resolved
             // policy.
             assertThat(resetPasswordTokenPolicy.getCurrentResolvedPolicy()).isNull();
-            Long token = resetPasswordTokenPolicy.getPoliciesSetByAdmins().get(
-                    new EnforcingAdmin(dpc(sDeviceState).packageName(),
-                            DpcAuthority.DPC_AUTHORITY,
-                            dpc(sDeviceState).user().userHandle()));
+            Long token =
+                    resetPasswordTokenPolicy
+                            .getPoliciesSetByAdmins()
+                            .get(
+                                    new EnforcingAdmin(
+                                            dpc(sDeviceState).packageName(),
+                                            DpcAuthority.DPC_AUTHORITY,
+                                            dpc(sDeviceState).user().userHandle()));
             assertThat(token).isNotNull();
             assertThat(token).isNotEqualTo(0);
             assertThat(userRestrictionPolicy.getCurrentResolvedPolicy()).isTrue();
-//            assertThat(globalUserRestrictionPolicy.getCurrentResolvedPolicy()).isTrue();
+            //
+            // assertThat(globalUserRestrictionPolicy.getCurrentResolvedPolicy()).isTrue();
             // TODO(b/273496614): enable once we enable unicorn APIs")
-//            assertThat(keyguardDisabledPolicy.getCurrentResolvedPolicy()).isEqualTo(
-//                    KEYGUARD_DISABLED_FEATURE);
-            assertThat(persistentPreferredActivityPolicy.getCurrentResolvedPolicy()).isEqualTo(
-                    dpc(sDeviceState).componentName());
+            //            assertThat(keyguardDisabledPolicy.getCurrentResolvedPolicy()).isEqualTo(
+            //                    KEYGUARD_DISABLED_FEATURE);
+            assertThat(persistentPreferredActivityPolicy.getCurrentResolvedPolicy())
+                    .isEqualTo(dpc(sDeviceState).componentName());
             // TODO(b/273496614): enable once we enable unicorn APIs")
             // app restrictions is a non-coexistable policy, so should not have a resolved policy.
-//            assertThat(applicationRestrictionsPolicy.getCurrentResolvedPolicy()).isNull();
-//            Bundle returnedBundle = applicationRestrictionsPolicy.getPoliciesSetByAdmins().get(
-//                    new EnforcingAdmin(dpc(sDeviceState).packageName(),
-//                            DpcAuthority.DPC_AUTHORITY,
-//                            dpc(sDeviceState).user().userHandle()));
-//            assertThat(returnedBundle).isNotNull();
-//            BundleUtils.assertEqualToBundle(
-//                    "appRestrictionsSet_serialisation_loadsPolicy",
-//                    returnedBundle);
+            //
+            // assertThat(applicationRestrictionsPolicy.getCurrentResolvedPolicy()).isNull();
+            //            Bundle returnedBundle =
+            // applicationRestrictionsPolicy.getPoliciesSetByAdmins().get(
+            //                    new EnforcingAdmin(dpc(sDeviceState).packageName(),
+            //                            DpcAuthority.DPC_AUTHORITY,
+            //                            dpc(sDeviceState).user().userHandle()));
+            //            assertThat(returnedBundle).isNotNull();
+            //            BundleUtils.assertEqualToBundle(
+            //                    "appRestrictionsSet_serialisation_loadsPolicy",
+            //                    returnedBundle);
             assertThat(accountManagementDisabledPolicy.getCurrentResolvedPolicy()).isTrue();
 
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), false);
-            dpc(sDeviceState).devicePolicyManager().setPermissionGrantState(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName(),
-                    GRANTABLE_PERMISSION, PERMISSION_GRANT_STATE_DEFAULT);
-            dpc(sDeviceState).devicePolicyManager()
-                    .setLockTaskPackages(dpc(sDeviceState).componentName(), new String[]{});
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(),
-                    new ArrayList<>());
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ false);
-            dpc(sDeviceState).devicePolicyManager().clearResetPasswordToken(
-                    dpc(sDeviceState).componentName());
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), GLOBAL_USER_RESTRICTION);
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
-            dpc(sDeviceState).devicePolicyManager().clearPackagePersistentPreferredActivities(
-                    dpc(sDeviceState).componentName(),
-                    dpc(sDeviceState).packageName());
-            dpc(sDeviceState).devicePolicyManager().setApplicationRestrictions(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), new Bundle());
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(), accounts(sDeviceState).accountType(),
-                    /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermissionGrantState(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            GRANTABLE_PERMISSION,
+                            PERMISSION_GRANT_STATE_DEFAULT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setLockTaskPackages(dpc(sDeviceState).componentName(), new String[] {});
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(
+                            dpc(sDeviceState).componentName(), new ArrayList<>());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearResetPasswordToken(dpc(sDeviceState).componentName());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), GLOBAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FEATURES_NONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearPackagePersistentPreferredActivities(
+                            dpc(sDeviceState).componentName(), dpc(sDeviceState).packageName());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationRestrictions(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            new Bundle());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ false);
         }
     }
 
@@ -1344,64 +1606,81 @@ public final class DeviceManagementCoexistenceTest {
     public void multiplePoliciesSet_dpcRemoved_removesPolicies() throws Exception {
         try (TestAppInstance mTestApp = sTestApp.install()) {
             // Set policies
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setLockTaskPackages(
-                            dpc(sDeviceState).componentName(), new String[]{PACKAGE_NAME});
-            dpc(sDeviceState).devicePolicyManager()
+                            dpc(sDeviceState).componentName(), new String[] {PACKAGE_NAME});
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setLockTaskFeatures(dpc(sDeviceState).componentName(), LOCK_TASK_FEATURES);
-            dpc(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                    dpc(sDeviceState).componentName(),
-                    Arrays.asList(sTestApp.packageName()));
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ true);
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUserControlDisabledPackages(
+                            dpc(sDeviceState).componentName(),
+                            Arrays.asList(sTestApp.packageName()));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), LOCAL_USER_RESTRICTION);
             IntentFilter intentFilter = new IntentFilter(Intent.ACTION_MAIN);
-            dpc(sDeviceState).devicePolicyManager().addPersistentPreferredActivity(
-                    dpc(sDeviceState).componentName(),
-                    intentFilter,
-                    dpc(sDeviceState).componentName());
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(), accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(),
-                    SYSTEM_PACKAGE.packageName(),
-                    /* applicationHidden= */ true);
-
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addPersistentPreferredActivity(
+                            dpc(sDeviceState).componentName(),
+                            intentFilter,
+                            dpc(sDeviceState).componentName());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            SYSTEM_PACKAGE.packageName(),
+                            /* applicationHidden= */ true);
 
             // Remove DPC - we know it is a device owner due to @EnsureHasDeviceOwner
             deviceOwner(sDeviceState).remove();
 
             // Get policies from policy engine
-            PolicyState<LockTaskPolicy> lockTaskPolicy = getLockTaskPolicyState(
-                    new NoArgsPolicyKey(LOCK_TASK_POLICY),
-                    dpc(sDeviceState).user().userHandle());
-            PolicyState<Set<String>> userControlDisabledPackagesPolicy = getStringSetPolicyState(
-                    new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
-                    UserHandle.ALL);
-            PolicyState<Boolean> packageUninstallBlockedPolicy = getBooleanPolicyState(
-                    new PackagePolicyKey(
-                            PACKAGE_UNINSTALL_BLOCKED_POLICY,
-                            sTestApp.packageName()),
-                    dpc(sDeviceState).user().userHandle());
-            PolicyState<Boolean> userRestrictionPolicy = getBooleanPolicyState(
-                    new UserRestrictionPolicyKey(
-                            getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
-                            LOCAL_USER_RESTRICTION),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<LockTaskPolicy> lockTaskPolicy =
+                    getLockTaskPolicyState(
+                            new NoArgsPolicyKey(LOCK_TASK_POLICY),
+                            dpc(sDeviceState).user().userHandle());
+            PolicyState<Set<String>> userControlDisabledPackagesPolicy =
+                    getStringSetPolicyState(
+                            new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
+                            UserHandle.ALL);
+            PolicyState<Boolean> packageUninstallBlockedPolicy =
+                    getBooleanPolicyState(
+                            new PackagePolicyKey(
+                                    PACKAGE_UNINSTALL_BLOCKED_POLICY, sTestApp.packageName()),
+                            dpc(sDeviceState).user().userHandle());
+            PolicyState<Boolean> userRestrictionPolicy =
+                    getBooleanPolicyState(
+                            new UserRestrictionPolicyKey(
+                                    getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
+                                    LOCAL_USER_RESTRICTION),
+                            dpc(sDeviceState).user().userHandle());
             PolicyState<ComponentName> persistentPreferredActivityPolicy =
                     getComponentNamePolicyState(
                             new IntentFilterPolicyKey(
-                                    PERSISTENT_PREFERRED_ACTIVITY_POLICY,
-                                    intentFilter),
+                                    PERSISTENT_PREFERRED_ACTIVITY_POLICY, intentFilter),
                             dpc(sDeviceState).user().userHandle());
-            PolicyState<Boolean> accountManagementDisabledPolicy = getBooleanPolicyState(
-                    new AccountTypePolicyKey(
-                            ACCOUNT_MANAGEMENT_DISABLED_POLICY,
-                            accounts(sDeviceState).accountType()),
-                    dpc(sDeviceState).user().userHandle());
+            PolicyState<Boolean> accountManagementDisabledPolicy =
+                    getBooleanPolicyState(
+                            new AccountTypePolicyKey(
+                                    ACCOUNT_MANAGEMENT_DISABLED_POLICY,
+                                    accounts(sDeviceState).accountType()),
+                            dpc(sDeviceState).user().userHandle());
             // Assert policies removed from policy engine
             assertThat(lockTaskPolicy).isNull();
             assertThat(userControlDisabledPackagesPolicy).isNull();
@@ -1410,22 +1689,27 @@ public final class DeviceManagementCoexistenceTest {
             assertThat(persistentPreferredActivityPolicy).isNull();
             assertThat(accountManagementDisabledPolicy).isNull();
             // Assert policies not enforced
-            assertThat(TestApis.context().instrumentedContext()
-                    .getSystemService(DevicePolicyManager.class)
-                    .isLockTaskPermitted(PACKAGE_NAME)).isFalse();
+            assertThat(
+                            TestApis.context()
+                                    .instrumentedContext()
+                                    .getSystemService(DevicePolicyManager.class)
+                                    .isLockTaskPermitted(PACKAGE_NAME))
+                    .isFalse();
             mTestApp.activities().query().whereActivity().exported().isTrue().get().start();
             int processIdBeforeStopping = mTestApp.process().pid();
-            TestApis.context().instrumentedContext().getSystemService(ActivityManager.class)
+            TestApis.context()
+                    .instrumentedContext()
+                    .getSystemService(ActivityManager.class)
                     .forceStopPackage(mTestApp.packageName());
-            assertPackageStopped(
-                    sTestApp.pkg(), processIdBeforeStopping);
+            assertPackageStopped(sTestApp.pkg(), processIdBeforeStopping);
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(LOCAL_USER_RESTRICTION))
                     .isFalse();
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new PackagePolicyKey(
-                            APPLICATION_HIDDEN_POLICY, SYSTEM_PACKAGE.packageName()),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new PackagePolicyKey(
+                                    APPLICATION_HIDDEN_POLICY, SYSTEM_PACKAGE.packageName()),
+                            TestApis.users().instrumented().userHandle());
             if (policyState != null) {
                 assertThat(policyState.getCurrentResolvedPolicy()).isFalse();
             }
@@ -1437,70 +1721,81 @@ public final class DeviceManagementCoexistenceTest {
     @EnsureHasDevicePolicyManagerRoleHolder(onUser = UserType.SYSTEM_USER)
     @EnsureHasPermission(value = Manifest.permission.FORCE_STOP_PACKAGES)
     @EnsureHasAccountAuthenticator
-    @Ignore("Lots of hacking required to run this test! Need to grant the policy permissions to"
-            + "the DMRH, change the platform to remove the required permission for "
-            + "getDevicePolicyState, remove the device lock role only limitation from the role "
-            + "removal logic.")
+    @Ignore(
+            "Lots of hacking required to run this test! Need to grant the policy permissions tothe"
+                + " DMRH, change the platform to remove the required permission for"
+                + " getDevicePolicyState, remove the device lock role only limitation from the role"
+                + " removal logic.")
     public void multiplePoliciesSet_roleRemoved_removesPolicies() throws Exception {
         TestAppInstance mTestApp = sTestApp.install();
 
         // Set policies
-        dpmRoleHolder(sDeviceState).devicePolicyManager()
-                .setLockTaskPackages(null, new String[]{PACKAGE_NAME});
-        dpmRoleHolder(sDeviceState).devicePolicyManager()
+        dpmRoleHolder(sDeviceState)
+                .devicePolicyManager()
+                .setLockTaskPackages(null, new String[] {PACKAGE_NAME});
+        dpmRoleHolder(sDeviceState)
+                .devicePolicyManager()
                 .setLockTaskFeatures(null, LOCK_TASK_FEATURES);
-        dpmRoleHolder(sDeviceState).devicePolicyManager().setUserControlDisabledPackages(
-                null,
-                Arrays.asList(sTestApp.packageName()));
-        dpmRoleHolder(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                null,
-                sTestApp.packageName(), /* uninstallBlocked= */ true);
-        dpmRoleHolder(sDeviceState).devicePolicyManager().addUserRestriction(
-                null, LOCAL_USER_RESTRICTION);
+        dpmRoleHolder(sDeviceState)
+                .devicePolicyManager()
+                .setUserControlDisabledPackages(null, Arrays.asList(sTestApp.packageName()));
+        dpmRoleHolder(sDeviceState)
+                .devicePolicyManager()
+                .setUninstallBlocked(null, sTestApp.packageName(), /* uninstallBlocked= */ true);
+        dpmRoleHolder(sDeviceState)
+                .devicePolicyManager()
+                .addUserRestriction(null, LOCAL_USER_RESTRICTION);
         IntentFilter intentFilter = new IntentFilter(Intent.ACTION_MAIN);
-        dpmRoleHolder(sDeviceState).devicePolicyManager().addPersistentPreferredActivity(
-                null,
-                intentFilter,
-                new ComponentName(dpmRoleHolder(sDeviceState).packageName(), "class"));
-        dpmRoleHolder(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                null, accounts(sDeviceState).accountType(),
-                /* disabled= */ true);
-
+        dpmRoleHolder(sDeviceState)
+                .devicePolicyManager()
+                .addPersistentPreferredActivity(
+                        null,
+                        intentFilter,
+                        new ComponentName(dpmRoleHolder(sDeviceState).packageName(), "class"));
+        dpmRoleHolder(sDeviceState)
+                .devicePolicyManager()
+                .setAccountManagementDisabled(
+                        null, accounts(sDeviceState).accountType(), /* disabled= */ true);
 
         // Remove role holder
-        dpmRoleHolder(sDeviceState).testApp().pkg()
+        dpmRoleHolder(sDeviceState)
+                .testApp()
+                .pkg()
                 .removeAsRoleHolder(ROLE_DEVICE_POLICY_MANAGEMENT);
 
-        try (PermissionContext p = TestApis.permissions().withPermission(
-            MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
+        try (PermissionContext p =
+                TestApis.permissions().withPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
             // Get policies from policy engine
-            PolicyState<LockTaskPolicy> lockTaskPolicy = getLockTaskPolicyState(
-                    new NoArgsPolicyKey(LOCK_TASK_POLICY),
-                    dpmRoleHolder(sDeviceState).user().userHandle());
-            PolicyState<Set<String>> userControlDisabledPackagesPolicy = getStringSetPolicyState(
-                    new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
-                    UserHandle.ALL);
-            PolicyState<Boolean> packageUninstallBlockedPolicy = getBooleanPolicyState(
-                    new PackagePolicyKey(
-                            PACKAGE_UNINSTALL_BLOCKED_POLICY,
-                            sTestApp.packageName()),
-                    dpmRoleHolder(sDeviceState).user().userHandle());
-            PolicyState<Boolean> userRestrictionPolicy = getBooleanPolicyState(
-                    new UserRestrictionPolicyKey(
-                            getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
-                            LOCAL_USER_RESTRICTION),
-                    dpmRoleHolder(sDeviceState).user().userHandle());
+            PolicyState<LockTaskPolicy> lockTaskPolicy =
+                    getLockTaskPolicyState(
+                            new NoArgsPolicyKey(LOCK_TASK_POLICY),
+                            dpmRoleHolder(sDeviceState).user().userHandle());
+            PolicyState<Set<String>> userControlDisabledPackagesPolicy =
+                    getStringSetPolicyState(
+                            new NoArgsPolicyKey(USER_CONTROL_DISABLED_PACKAGES_POLICY),
+                            UserHandle.ALL);
+            PolicyState<Boolean> packageUninstallBlockedPolicy =
+                    getBooleanPolicyState(
+                            new PackagePolicyKey(
+                                    PACKAGE_UNINSTALL_BLOCKED_POLICY, sTestApp.packageName()),
+                            dpmRoleHolder(sDeviceState).user().userHandle());
+            PolicyState<Boolean> userRestrictionPolicy =
+                    getBooleanPolicyState(
+                            new UserRestrictionPolicyKey(
+                                    getIdentifierForUserRestriction(LOCAL_USER_RESTRICTION),
+                                    LOCAL_USER_RESTRICTION),
+                            dpmRoleHolder(sDeviceState).user().userHandle());
             PolicyState<ComponentName> persistentPreferredActivityPolicy =
                     getComponentNamePolicyState(
                             new IntentFilterPolicyKey(
-                                    PERSISTENT_PREFERRED_ACTIVITY_POLICY,
-                                    intentFilter),
+                                    PERSISTENT_PREFERRED_ACTIVITY_POLICY, intentFilter),
                             dpmRoleHolder(sDeviceState).user().userHandle());
-            PolicyState<Boolean> accountManagementDisabledPolicy = getBooleanPolicyState(
-                    new AccountTypePolicyKey(
-                            ACCOUNT_MANAGEMENT_DISABLED_POLICY,
-                            accounts(sDeviceState).accountType()),
-                    dpmRoleHolder(sDeviceState).user().userHandle());
+            PolicyState<Boolean> accountManagementDisabledPolicy =
+                    getBooleanPolicyState(
+                            new AccountTypePolicyKey(
+                                    ACCOUNT_MANAGEMENT_DISABLED_POLICY,
+                                    accounts(sDeviceState).accountType()),
+                            dpmRoleHolder(sDeviceState).user().userHandle());
             // Assert policies removed from policy engine
             assertThat(lockTaskPolicy).isNull();
             assertThat(userControlDisabledPackagesPolicy).isNull();
@@ -1509,30 +1804,34 @@ public final class DeviceManagementCoexistenceTest {
             assertThat(persistentPreferredActivityPolicy).isNull();
             assertThat(accountManagementDisabledPolicy).isNull();
             // Assert policies not enforced
-            assertThat(TestApis.context().instrumentedContext()
-                    .getSystemService(DevicePolicyManager.class)
-                    .isLockTaskPermitted(PACKAGE_NAME)).isFalse();
+            assertThat(
+                            TestApis.context()
+                                    .instrumentedContext()
+                                    .getSystemService(DevicePolicyManager.class)
+                                    .isLockTaskPermitted(PACKAGE_NAME))
+                    .isFalse();
             mTestApp.activities().query().whereActivity().exported().isTrue().get().start();
             int processIdBeforeStopping = mTestApp.process().pid();
-            TestApis.context().instrumentedContext().getSystemService(ActivityManager.class)
+            TestApis.context()
+                    .instrumentedContext()
+                    .getSystemService(ActivityManager.class)
                     .forceStopPackage(mTestApp.packageName());
-            assertPackageStopped(
-                    sTestApp.pkg(), processIdBeforeStopping);
+            assertPackageStopped(sTestApp.pkg(), processIdBeforeStopping);
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(LOCAL_USER_RESTRICTION))
                     .isFalse();
         }
     }
 
     private void assertPackageStopped(Package pkg, int processIdBeforeStopping) throws Exception {
-        Poll.forValue("Package " + pkg + " stopped",
+        Poll.forValue(
+                        "Package " + pkg + " stopped",
                         () -> isProcessRunning(pkg, processIdBeforeStopping))
                 .toBeEqualTo(false)
                 .errorOnFail()
                 .await();
     }
 
-    private boolean isProcessRunning(Package pkg, int processIdBeforeStopping)
-            throws Exception {
+    private boolean isProcessRunning(Package pkg, int processIdBeforeStopping) throws Exception {
         return pkg.runningProcesses().stream().anyMatch(p -> p.pid() == processIdBeforeStopping);
     }
 
@@ -1644,8 +1943,7 @@ public final class DeviceManagementCoexistenceTest {
         }
     }
 
-    private FlagUnion getFlagUnionMechanism(
-            PolicyState<Integer> policyState) {
+    private FlagUnion getFlagUnionMechanism(PolicyState<Integer> policyState) {
         try {
             return (FlagUnion) policyState.getResolutionMechanism();
         } catch (ClassCastException e) {
@@ -1664,8 +1962,7 @@ public final class DeviceManagementCoexistenceTest {
         }
     }
 
-    private MostRecent<Boolean> getMostRecentBooleanMechanism(
-            PolicyState<Boolean> policyState) {
+    private MostRecent<Boolean> getMostRecentBooleanMechanism(PolicyState<Boolean> policyState) {
         try {
             return (MostRecent<Boolean>) policyState.getResolutionMechanism();
         } catch (ClassCastException e) {

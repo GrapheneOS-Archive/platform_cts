@@ -53,9 +53,7 @@ import java.util.concurrent.Executors;
 @RunWith(BedsteadJUnit4.class)
 public final class ClearApplicationDataTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     // We specify this instead of using RemoteDPC as
     // DevicePolicyManager#clearApplicationUserData uses an executor
@@ -65,9 +63,14 @@ public final class ClearApplicationDataTest {
     private static final ComponentName sComponentName =
             DeviceAdminApp.deviceAdminComponentName(sContext);
     private static final TestApp sTestApp = testApps(sDeviceState).any();
-    private static final String DEVICE_PROVISIONING_PACKAGE = TestApis.resources().getString(
-            TestApis.resources().getIdentifier("config_deviceProvisioningPackage",
-                    "string", "android"));
+    private static final String DEVICE_PROVISIONING_PACKAGE =
+            TestApis.resources()
+                    .getString(
+                            TestApis.resources()
+                                    .getIdentifier(
+                                            "config_deviceProvisioningPackage",
+                                            "string",
+                                            "android"));
     private static final DevicePolicyManager sLocalDevicePolicyManager =
             TestApis.context().instrumentedContext().getSystemService(DevicePolicyManager.class);
 
@@ -79,8 +82,9 @@ public final class ClearApplicationDataTest {
     public void clearApplicationUserData_calledByProfileOwner_testPackage_isCleared()
             throws Exception {
         try (TestAppInstance testAppInstance = sTestApp.install();
-             ProfileOwner p = TestApis.devicePolicy().setProfileOwner(
-                     TestApis.users().instrumented(), sComponentName)) {
+                ProfileOwner p =
+                        TestApis.devicePolicy()
+                                .setProfileOwner(TestApis.users().instrumented(), sComponentName)) {
             ClearApplicationDataCallback callback = new ClearApplicationDataCallback();
 
             sLocalDevicePolicyManager.clearApplicationUserData(
@@ -101,7 +105,7 @@ public final class ClearApplicationDataTest {
     public void clearApplicationUserData_calledByDeviceOwner_testPackage_isCleared()
             throws Exception {
         try (TestAppInstance testAppInstance = sTestApp.install();
-             DeviceOwner d = TestApis.devicePolicy().setDeviceOwner(sComponentName)) {
+                DeviceOwner d = TestApis.devicePolicy().setDeviceOwner(sComponentName)) {
             ClearApplicationDataCallback callback = new ClearApplicationDataCallback();
 
             sLocalDevicePolicyManager.clearApplicationUserData(
@@ -120,8 +124,9 @@ public final class ClearApplicationDataTest {
     @Test
     public void clearApplicationUserData_calledByProfileOwner_activeAdmin_isNotCleared()
             throws Exception {
-        try (ProfileOwner p = TestApis.devicePolicy().setProfileOwner(
-                TestApis.users().instrumented(), sComponentName)) {
+        try (ProfileOwner p =
+                TestApis.devicePolicy()
+                        .setProfileOwner(TestApis.users().instrumented(), sComponentName)) {
             ClearApplicationDataCallback callback = new ClearApplicationDataCallback();
 
             sLocalDevicePolicyManager.clearApplicationUserData(
@@ -161,8 +166,8 @@ public final class ClearApplicationDataTest {
     public void clearApplicationUserData_calledByProfileOwner_deviceProvisioning_isNotCleared()
             throws Exception {
         try (ProfileOwner p =
-                     TestApis.devicePolicy().setProfileOwner(TestApis.users().instrumented(),
-                             sComponentName)) {
+                TestApis.devicePolicy()
+                        .setProfileOwner(TestApis.users().instrumented(), sComponentName)) {
             ClearApplicationDataCallback callback = new ClearApplicationDataCallback();
 
             sLocalDevicePolicyManager.clearApplicationUserData(
@@ -199,8 +204,8 @@ public final class ClearApplicationDataTest {
             implements DevicePolicyManager.OnClearApplicationUserDataListener {
         @Override
         public void onApplicationUserDataCleared(String packageName, boolean succeeded) {
-            ClearApplicationUserDataResponse response = new ClearApplicationUserDataResponse(
-                    packageName, succeeded);
+            ClearApplicationUserDataResponse response =
+                    new ClearApplicationUserDataResponse(packageName, succeeded);
             callbackTriggered(response);
         }
     }
@@ -214,5 +219,4 @@ public final class ClearApplicationDataTest {
             this.succeeded = succeeded;
         }
     }
-
 }

@@ -48,12 +48,10 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class NotificationTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    private static final TestApp sTestApp = testApps(sDeviceState).query()
-            .wherePermissions().contains(POST_NOTIFICATIONS)
-            .get();
+    private static final TestApp sTestApp =
+            testApps(sDeviceState).query().wherePermissions().contains(POST_NOTIFICATIONS).get();
 
     private static final int NOTIFICATION_ID = 1;
     private static final String CHANNEL_ID = "NotificationTest";
@@ -68,7 +66,8 @@ public final class NotificationTest {
     @NotFullyAutomated(reason = "DoesTheNotificationTitledNotificationHaveAWorkBadgeStep")
     public void notification_fromPersonalProfile_isNotBadged() throws Exception {
         try (TestAppInstance initialUserApp = sTestApp.install(sDeviceState.initialUser());
-             PermissionContext p = initialUserApp.permissions().withPermission(POST_NOTIFICATIONS)) {
+                PermissionContext p =
+                        initialUserApp.permissions().withPermission(POST_NOTIFICATIONS)) {
             showNotificationWithTitleNotification(initialUserApp);
 
             // We must show the instruction before opening the notification shade because steps
@@ -86,7 +85,8 @@ public final class NotificationTest {
     @NotFullyAutomated(reason = "DoesTheNotificationTitledNotificationHaveAWorkBadgeStep")
     public void notification_fromWorkProfile_isBadged() throws Exception {
         try (TestAppInstance workProfileApp = sTestApp.install(workProfile(sDeviceState));
-             PermissionContext p = workProfileApp.permissions().withPermission(POST_NOTIFICATIONS)) {
+                PermissionContext p =
+                        workProfileApp.permissions().withPermission(POST_NOTIFICATIONS)) {
             showNotificationWithTitleNotification(workProfileApp);
 
             // We must show the instruction before opening the notification shade because steps

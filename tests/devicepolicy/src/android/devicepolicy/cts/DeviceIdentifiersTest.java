@@ -44,15 +44,23 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class DeviceIdentifiersTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String SMS_ROLE = "android.app.role.SMS";
     private static final TestApp sSmsTestApp =
-            testApps(sDeviceState).query().whereActivities().contains(
-                    activity().where().intentFilters().contains(
-                            intentFilter().where().actions().contains("android.intent.action.SEND")
-                    )).get();
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(
+                            activity()
+                                    .where()
+                                    .intentFilters()
+                                    .contains(
+                                            intentFilter()
+                                                    .where()
+                                                    .actions()
+                                                    .contains("android.intent.action.SEND")))
+                    .get();
 
     @ApiTest(apis = "android.telephony.TelephonyManager#getDeviceId")
     @Postsubmit(reason = "new test")
@@ -63,8 +71,8 @@ public final class DeviceIdentifiersTest {
         String deviceId = TestApis.telephony().getDeviceId();
 
         try (TestAppInstance testApp = sSmsTestApp.install();
-             RoleContext r = TestApis.packages().find(testApp.packageName()).setAsRoleHolder(
-                     SMS_ROLE)) {
+                RoleContext r =
+                        TestApis.packages().find(testApp.packageName()).setAsRoleHolder(SMS_ROLE)) {
             assertThat(testApp.telephonyManager().getDeviceId()).isEqualTo(deviceId);
         }
     }
@@ -74,12 +82,13 @@ public final class DeviceIdentifiersTest {
     @RequireHandheldDevice
     @RequireFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
     @Test
-    public void getImei_withReadPrivilegedPhoneStatePermission_withReadPhoneStatePermission_returnsSameValue() {
+    public void
+            getImei_withReadPrivilegedPhoneStatePermission_withReadPhoneStatePermission_returnsSameValue() {
         String deviceId = TestApis.telephony().getImei();
 
         try (TestAppInstance testApp = sSmsTestApp.install();
-             RoleContext r = TestApis.packages().find(testApp.packageName()).setAsRoleHolder(
-                     SMS_ROLE)) {
+                RoleContext r =
+                        TestApis.packages().find(testApp.packageName()).setAsRoleHolder(SMS_ROLE)) {
             assertThat(testApp.telephonyManager().getImei()).isEqualTo(deviceId);
         }
     }
@@ -89,12 +98,13 @@ public final class DeviceIdentifiersTest {
     @RequireHandheldDevice
     @RequireFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
     @Test
-    public void getMeid_withReadPrivilegedPhoneStatePermission_withReadPhoneStatePermission_returnsSameValue() {
+    public void
+            getMeid_withReadPrivilegedPhoneStatePermission_withReadPhoneStatePermission_returnsSameValue() {
         String deviceId = TestApis.telephony().getMeid();
 
         try (TestAppInstance testApp = sSmsTestApp.install();
-             RoleContext r = TestApis.packages().find(testApp.packageName()).setAsRoleHolder(
-                     SMS_ROLE)) {
+                RoleContext r =
+                        TestApis.packages().find(testApp.packageName()).setAsRoleHolder(SMS_ROLE)) {
             assertThat(testApp.telephonyManager().getMeid()).isEqualTo(deviceId);
         }
     }
@@ -104,12 +114,13 @@ public final class DeviceIdentifiersTest {
     @RequireHandheldDevice
     @RequireFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
     @Test
-    public void getSubscriberId_withReadPrivilegedPhoneStatePermission_withReadPhoneStatePermission_returnsSameValue() {
+    public void
+            getSubscriberId_withReadPrivilegedPhoneStatePermission_withReadPhoneStatePermission_returnsSameValue() {
         String subscriberId = TestApis.telephony().getSubscriberId();
 
         try (TestAppInstance testApp = sSmsTestApp.install();
-             RoleContext r = TestApis.packages().find(testApp.packageName()).setAsRoleHolder(
-                     SMS_ROLE)) {
+                RoleContext r =
+                        TestApis.packages().find(testApp.packageName()).setAsRoleHolder(SMS_ROLE)) {
             assertThat(testApp.telephonyManager().getSubscriberId()).isEqualTo(subscriberId);
         }
     }
@@ -119,12 +130,13 @@ public final class DeviceIdentifiersTest {
     @RequireHandheldDevice
     @RequireFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
     @Test
-    public void getSimSerialNumber_withReadPrivilegedPhoneStatePermission_withReadPhoneStatePermission_returnsSameValue() {
+    public void
+            getSimSerialNumber_withReadPrivilegedPhoneStatePermission_withReadPhoneStatePermission_returnsSameValue() {
         String simSerialNumber = TestApis.telephony().getSimSerialNumber();
 
         try (TestAppInstance testApp = sSmsTestApp.install();
-             RoleContext r = TestApis.packages().find(testApp.packageName()).setAsRoleHolder(
-                     SMS_ROLE)) {
+                RoleContext r =
+                        TestApis.packages().find(testApp.packageName()).setAsRoleHolder(SMS_ROLE)) {
             assertThat(testApp.telephonyManager().getSimSerialNumber()).isEqualTo(simSerialNumber);
         }
     }
@@ -134,12 +146,13 @@ public final class DeviceIdentifiersTest {
     @RequireHandheldDevice
     @RequireFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
     @Test
-    public void getNai_withReadPrivilegedPhoneStatePermission_withReadPhoneStatePermission_returnsSameValue() {
+    public void
+            getNai_withReadPrivilegedPhoneStatePermission_withReadPhoneStatePermission_returnsSameValue() {
         String nai = TestApis.telephony().getNai();
 
         try (TestAppInstance testApp = sSmsTestApp.install();
-             RoleContext r = TestApis.packages().find(testApp.packageName()).setAsRoleHolder(
-                     SMS_ROLE)) {
+                RoleContext r =
+                        TestApis.packages().find(testApp.packageName()).setAsRoleHolder(SMS_ROLE)) {
             assertThat(testApp.telephonyManager().getNai()).isEqualTo(nai);
         }
     }

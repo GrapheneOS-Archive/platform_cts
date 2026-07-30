@@ -29,13 +29,13 @@ import static org.junit.Assert.assertThrows;
 
 import android.app.admin.RemoteDevicePolicyManager;
 
+import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
+import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.WifiMinimumSecurity;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.IntTestParameter;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
-import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
-import com.android.bedstead.enterprise.policies.WifiMinimumSecurity;
 import com.android.bedstead.remotedpc.RemotePolicyManager;
 
 import org.junit.Before;
@@ -49,9 +49,7 @@ import java.lang.annotation.RetentionPolicy;
 @RunWith(BedsteadJUnit4.class)
 public class WifiMinimumSecurityTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private RemoteDevicePolicyManager mDevicePolicyManager;
 
@@ -62,13 +60,13 @@ public class WifiMinimumSecurityTest {
     }
 
     @IntTestParameter({
-            WIFI_SECURITY_ENTERPRISE_192,
-            WIFI_SECURITY_ENTERPRISE_EAP,
-            WIFI_SECURITY_OPEN,
-            WIFI_SECURITY_PERSONAL})
+        WIFI_SECURITY_ENTERPRISE_192,
+        WIFI_SECURITY_ENTERPRISE_EAP,
+        WIFI_SECURITY_OPEN,
+        WIFI_SECURITY_PERSONAL
+    })
     @Retention(RetentionPolicy.RUNTIME)
-    private @interface SettableWifiSecurityLevelTestParameter {
-    }
+    private @interface SettableWifiSecurityLevelTestParameter {}
 
     @PolicyAppliesTest(policy = WifiMinimumSecurity.class)
     @Postsubmit(reason = "new test")
@@ -76,8 +74,7 @@ public class WifiMinimumSecurityTest {
             @SettableWifiSecurityLevelTestParameter int flag) {
         try {
             mDevicePolicyManager.setMinimumRequiredWifiSecurityLevel(flag);
-            assertThat(mDevicePolicyManager.getMinimumRequiredWifiSecurityLevel())
-                    .isEqualTo(flag);
+            assertThat(mDevicePolicyManager.getMinimumRequiredWifiSecurityLevel()).isEqualTo(flag);
         } finally {
             mDevicePolicyManager.setMinimumRequiredWifiSecurityLevel(WIFI_SECURITY_PERSONAL);
         }
@@ -87,8 +84,10 @@ public class WifiMinimumSecurityTest {
     @CannotSetPolicyTest(policy = WifiMinimumSecurity.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void setWifiMinimumSecurity_invalidAdmin_fails() {
-        assertThrows(SecurityException.class, () ->
-                mDevicePolicyManager.setMinimumRequiredWifiSecurityLevel(
-                        WIFI_SECURITY_ENTERPRISE_EAP));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        mDevicePolicyManager.setMinimumRequiredWifiSecurityLevel(
+                                WIFI_SECURITY_ENTERPRISE_EAP));
     }
 }

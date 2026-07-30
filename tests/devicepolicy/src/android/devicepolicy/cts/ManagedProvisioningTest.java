@@ -35,8 +35,7 @@ public final class ManagedProvisioningTest {
 
     private static final String MANAGED_PROVISIONING_PKG = "com.android.managedprovisioning";
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Test
     @RequireFeature(FEATURE_DEVICE_ADMIN)
@@ -47,7 +46,11 @@ public final class ManagedProvisioningTest {
     @Test
     @RequireFeature(FEATURE_DEVICE_ADMIN)
     public void managedProvisioning_hasLaunchDeviceManagerSetupPermission() {
-        assertThat(TestApis.packages().find(MANAGED_PROVISIONING_PKG)
-                .hasPermission(android.Manifest.permission.LAUNCH_DEVICE_MANAGER_SETUP)).isTrue();
+        assertThat(
+                        TestApis.packages()
+                                .find(MANAGED_PROVISIONING_PKG)
+                                .hasPermission(
+                                        android.Manifest.permission.LAUNCH_DEVICE_MANAGER_SETUP))
+                .isTrue();
     }
 }

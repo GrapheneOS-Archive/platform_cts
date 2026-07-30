@@ -31,6 +31,7 @@ import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.UserType
 import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.multiuser.additionalUser
+import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasSecondaryUser
 import com.android.bedstead.multiuser.secondaryUser
 import com.android.bedstead.nene.TestApis
@@ -38,7 +39,6 @@ import com.android.bedstead.permissions.CommonPermissions.COPY_ACCOUNTS
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
 import com.android.bedstead.remoteaccountauthenticator.RemoteAccountAuthenticator
 import com.android.compatibility.common.util.ApiTest
-import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
 import org.junit.ClassRule
@@ -59,12 +59,12 @@ class AccountMigrationTest {
         val previousNumberOfAccounts = sDeviceState.accounts().allAccounts().size
         val account = addAccount()
 
-        val result = sDeviceState.dpmRoleHolder().accountManager().removeAccount(
-                account,
-            null,
-            null,
-            null
-        ).result
+        val result =
+            sDeviceState
+                .dpmRoleHolder()
+                .accountManager()
+                .removeAccount(account, null, null, null)
+                .result
 
         assertThat(result).isNotNull()
         assertThat(result.getBoolean(AccountManager.KEY_BOOLEAN_RESULT)).isTrue()
@@ -79,18 +79,22 @@ class AccountMigrationTest {
     fun copyAccountToUser_hasCopyAccountsPermission_copiesAccountToOtherUser() {
         val account = addAccount()
 
-        val result = sDeviceState.dpmRoleHolder().accountManager().copyAccountToUser(
-                account,
-            sDeviceState.initialUser().userHandle(),
-                sDeviceState.secondaryUser().userHandle(),
-            null,
-            null
-        ).result
+        val result =
+            sDeviceState
+                .dpmRoleHolder()
+                .accountManager()
+                .copyAccountToUser(
+                    account,
+                    sDeviceState.initialUser().userHandle(),
+                    sDeviceState.secondaryUser().userHandle(),
+                    null,
+                    null,
+                )
+                .result
 
         assertThat(result).isTrue()
-        assertThat(
-            containsAccount(sDeviceState.accounts(sDeviceState.secondaryUser()), account)
-        ).isTrue()
+        assertThat(containsAccount(sDeviceState.accounts(sDeviceState.secondaryUser()), account))
+            .isTrue()
     }
 
     @Test
@@ -103,13 +107,15 @@ class AccountMigrationTest {
         val account = addAccount()
 
         assertThrows(SecurityException::class.java) {
-            sLocalAccountManager.copyAccountToUser(
+            sLocalAccountManager
+                .copyAccountToUser(
                     account,
-                sDeviceState.initialUser().userHandle(),
+                    sDeviceState.initialUser().userHandle(),
                     sDeviceState.secondaryUser().userHandle(),
-                null,
-                null
-            ).result
+                    null,
+                    null,
+                )
+                .result
         }
     }
 
@@ -124,23 +130,28 @@ class AccountMigrationTest {
         migrateAccount(
             sDeviceState.dpmRoleHolder().accountManager(),
             account,
-            sDeviceState.additionalUser().userHandle()
+            sDeviceState.additionalUser().userHandle(),
         )
 
         assertThat(sDeviceState.accounts().allAccounts().size).isEqualTo(previousNumberOfAccounts)
-        assertThat(
-            containsAccount(sDeviceState.accounts(sDeviceState.additionalUser()), account)
-        ).isTrue()
+        assertThat(containsAccount(sDeviceState.accounts(sDeviceState.additionalUser()), account))
+            .isTrue()
     }
 
-    private fun migrateAccount(accountManager: RemoteAccountManager, account: Account, userHandle: UserHandle) {
-        accountManager.copyAccountToUser(
-            account,
-            sDeviceState.initialUser().userHandle(),
-            userHandle,
-            null,
-            null
-        ).result
+    private fun migrateAccount(
+        accountManager: RemoteAccountManager,
+        account: Account,
+        userHandle: UserHandle,
+    ) {
+        accountManager
+            .copyAccountToUser(
+                account,
+                sDeviceState.initialUser().userHandle(),
+                userHandle,
+                null,
+                null,
+            )
+            .result
         accountManager.removeAccount(account, null, null, null).result
     }
 
@@ -156,12 +167,8 @@ class AccountMigrationTest {
     private fun addAccount() = sDeviceState.accounts().addAccount().add().account()
 
     companion object {
-        @ClassRule
-        @Rule
-        @JvmField
-        val sDeviceState = DeviceState()
-        private val sLocalAccountManager = TestApis
-                .context().instrumentedContext()
-                .getSystemService(AccountManager::class.java)!!
+        @ClassRule @Rule @JvmField val sDeviceState = DeviceState()
+        private val sLocalAccountManager =
+            TestApis.context().instrumentedContext().getSystemService(AccountManager::class.java)!!
     }
 }

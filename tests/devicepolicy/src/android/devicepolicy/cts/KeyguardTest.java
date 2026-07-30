@@ -34,10 +34,6 @@ import static org.testng.Assert.assertThrows;
 import android.content.ComponentName;
 import android.os.PersistableBundle;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
@@ -50,6 +46,10 @@ import com.android.bedstead.enterprise.policies.KeyguardDisableSecureNotificatio
 import com.android.bedstead.enterprise.policies.KeyguardDisableTrustAgents;
 import com.android.bedstead.enterprise.policies.KeyguardDisableUnredactedNotifications;
 import com.android.bedstead.enterprise.policies.TrustAgentConfiguration;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
+import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -65,8 +65,7 @@ import java.util.Set;
 // TODO(b/273810424): Figure out expectations about applying to parent
 public final class KeyguardTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final ComponentName TRUST_AGENT = new ComponentName("test.trust.agent", "t");
 
@@ -74,482 +73,660 @@ public final class KeyguardTest {
             PersistableBundle.forPair("key", "test.trust.agent");
 
     // String longer than can be serialized to storage.
-    private static final String VERY_LONG_STRING =
-            new String(new char[100000]).replace('\0', 'A');
+    private static final String VERY_LONG_STRING = new String(new char[100000]).replace('\0', 'A');
 
-    @CannotSetPolicyTest(policy = KeyguardDisableSecureCamera.class,
+    @CannotSetPolicyTest(
+            policy = KeyguardDisableSecureCamera.class,
             includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_CAMERA"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_CAMERA"
+            })
     public void setKeyguardDisabledFeatures_disableSecureCamera_notPermitted_throwsException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setKeyguardDisabledFeatures(
-                        dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_SECURE_CAMERA));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setKeyguardDisabledFeatures(
+                                        dpc(sDeviceState).componentName(),
+                                        KEYGUARD_DISABLE_SECURE_CAMERA));
     }
 
     @PolicyAppliesTest(policy = KeyguardDisableSecureCamera.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_CAMERA"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_CAMERA"
+            })
     public void setKeyguardDisabledFeatures_disableSecureCamera_featureIsSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_SECURE_CAMERA);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_SECURE_CAMERA);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isEqualTo(
-                    KEYGUARD_DISABLE_SECURE_CAMERA);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isEqualTo(KEYGUARD_DISABLE_SECURE_CAMERA);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
     @PolicyDoesNotApplyTest(policy = KeyguardDisableSecureCamera.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_CAMERA"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_CAMERA"
+            })
     public void setKeyguardDisabledFeatures_disableSecureCamera_doesNotApply_featureIsNotSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_SECURE_CAMERA);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_SECURE_CAMERA);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isNotEqualTo(
-                    KEYGUARD_DISABLE_SECURE_CAMERA);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isNotEqualTo(KEYGUARD_DISABLE_SECURE_CAMERA);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
-    @CannotSetPolicyTest(policy = KeyguardDisableSecureNotifications.class,
+    @CannotSetPolicyTest(
+            policy = KeyguardDisableSecureNotifications.class,
             includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_NOTIFICATIONS"
-    })
-    public void setKeyguardDisabledFeatures_disableSecureNotifications_notPermitted_throwsException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setKeyguardDisabledFeatures(
-                        dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_SECURE_NOTIFICATIONS));
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_NOTIFICATIONS"
+            })
+    public void
+            setKeyguardDisabledFeatures_disableSecureNotifications_notPermitted_throwsException() {
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setKeyguardDisabledFeatures(
+                                        dpc(sDeviceState).componentName(),
+                                        KEYGUARD_DISABLE_SECURE_NOTIFICATIONS));
     }
 
     @PolicyAppliesTest(policy = KeyguardDisableSecureNotifications.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_NOTIFICATIONS"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_NOTIFICATIONS"
+            })
     public void setKeyguardDisabledFeatures_disableSecureNotifications_featureIsSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_SECURE_NOTIFICATIONS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(),
+                            KEYGUARD_DISABLE_SECURE_NOTIFICATIONS);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isEqualTo(
-                    KEYGUARD_DISABLE_SECURE_NOTIFICATIONS);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isEqualTo(KEYGUARD_DISABLE_SECURE_NOTIFICATIONS);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
     @PolicyDoesNotApplyTest(policy = KeyguardDisableSecureNotifications.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_NOTIFICATIONS"
-    })
-    public void setKeyguardDisabledFeatures_disableSecureNotifications_doesNotApply_featureIsNotSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_SECURE_NOTIFICATIONS"
+            })
+    public void
+            setKeyguardDisabledFeatures_disableSecureNotifications_doesNotApply_featureIsNotSet() {
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_SECURE_NOTIFICATIONS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(),
+                            KEYGUARD_DISABLE_SECURE_NOTIFICATIONS);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isNotEqualTo(
-                    KEYGUARD_DISABLE_SECURE_NOTIFICATIONS);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isNotEqualTo(KEYGUARD_DISABLE_SECURE_NOTIFICATIONS);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
-    @CannotSetPolicyTest(policy = KeyguardDisableTrustAgents.class,
+    @CannotSetPolicyTest(
+            policy = KeyguardDisableTrustAgents.class,
             includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_TRUST_AGENTS"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_TRUST_AGENTS"
+            })
     public void setKeyguardDisabledFeatures_disableTrustAgents_notPermitted_throwsException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setKeyguardDisabledFeatures(
-                        dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_TRUST_AGENTS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setKeyguardDisabledFeatures(
+                                        dpc(sDeviceState).componentName(),
+                                        KEYGUARD_DISABLE_TRUST_AGENTS));
     }
 
     @PolicyAppliesTest(policy = KeyguardDisableTrustAgents.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_TRUST_AGENTS"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_TRUST_AGENTS"
+            })
     public void setKeyguardDisabledFeatures_disableTrustAgents_featureIsSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_TRUST_AGENTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_TRUST_AGENTS);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isEqualTo(
-                    KEYGUARD_DISABLE_TRUST_AGENTS);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isEqualTo(KEYGUARD_DISABLE_TRUST_AGENTS);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
     @PolicyDoesNotApplyTest(policy = KeyguardDisableTrustAgents.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_TRUST_AGENTS"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_TRUST_AGENTS"
+            })
     public void setKeyguardDisabledFeatures_disableTrustAgents_doesNotApply_featureIsNotSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_TRUST_AGENTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_TRUST_AGENTS);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isNotEqualTo(
-                    KEYGUARD_DISABLE_TRUST_AGENTS);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isNotEqualTo(KEYGUARD_DISABLE_TRUST_AGENTS);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
-    @CannotSetPolicyTest(policy = KeyguardDisableUnredactedNotifications.class,
+    @CannotSetPolicyTest(
+            policy = KeyguardDisableUnredactedNotifications.class,
             includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS"
-    })
-    public void setKeyguardDisabledFeatures_disableUnredactedNotifications_notPermitted_throwsException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setKeyguardDisabledFeatures(
-                        dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS));
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS"
+            })
+    public void
+            setKeyguardDisabledFeatures_disableUnredactedNotifications_notPermitted_throwsException() {
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setKeyguardDisabledFeatures(
+                                        dpc(sDeviceState).componentName(),
+                                        KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS));
     }
 
     @PolicyAppliesTest(policy = KeyguardDisableUnredactedNotifications.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS"
+            })
     public void setKeyguardDisabledFeatures_disableUnredactedNotifications_featureIsSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(),
+                            KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isEqualTo(
-                    KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isEqualTo(KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
     @PolicyDoesNotApplyTest(policy = KeyguardDisableUnredactedNotifications.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS"
-    })
-    public void setKeyguardDisabledFeatures_disableUnredactedNotifications_doesNotApply_featureIsNotSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS"
+            })
+    public void
+            setKeyguardDisabledFeatures_disableUnredactedNotifications_doesNotApply_featureIsNotSet() {
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(),
+                            KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isNotEqualTo(
-                    KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isNotEqualTo(KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
-    @CannotSetPolicyTest(policy = KeyguardDisableFingerprint.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = KeyguardDisableFingerprint.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FINGERPRINT"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FINGERPRINT"
+            })
     public void setKeyguardDisabledFeatures_disableFingerprint_notPermitted_throwsException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setKeyguardDisabledFeatures(
-                        dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FINGERPRINT));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setKeyguardDisabledFeatures(
+                                        dpc(sDeviceState).componentName(),
+                                        KEYGUARD_DISABLE_FINGERPRINT));
     }
 
     @PolicyAppliesTest(policy = KeyguardDisableFingerprint.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FINGERPRINT"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FINGERPRINT"
+            })
     public void setKeyguardDisabledFeatures_disableFingerprint_featureIsSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FINGERPRINT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FINGERPRINT);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isEqualTo(
-                    KEYGUARD_DISABLE_FINGERPRINT);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isEqualTo(KEYGUARD_DISABLE_FINGERPRINT);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
     @PolicyDoesNotApplyTest(policy = KeyguardDisableFingerprint.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FINGERPRINT"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FINGERPRINT"
+            })
     public void setKeyguardDisabledFeatures_disableFingerprint_doesNotApply_featureIsNotSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FINGERPRINT);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FINGERPRINT);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isNotEqualTo(
-                    KEYGUARD_DISABLE_FINGERPRINT);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isNotEqualTo(KEYGUARD_DISABLE_FINGERPRINT);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
-    @CannotSetPolicyTest(policy = KeyguardDisableFace.class,
-            includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(policy = KeyguardDisableFace.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FACE"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FACE"
+            })
     public void setKeyguardDisabledFeatures_disableFace_notPermitted_throwsException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setKeyguardDisabledFeatures(
-                        dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FACE));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setKeyguardDisabledFeatures(
+                                        dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FACE));
     }
 
     @PolicyAppliesTest(policy = KeyguardDisableFace.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FACE"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FACE"
+            })
     public void setKeyguardDisabledFeatures_disableFace_featureIsSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FACE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FACE);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isEqualTo(
-                    KEYGUARD_DISABLE_FACE);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isEqualTo(KEYGUARD_DISABLE_FACE);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
     @PolicyDoesNotApplyTest(policy = KeyguardDisableFace.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FACE"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_FACE"
+            })
     public void setKeyguardDisabledFeatures_disableFace_doesNotApply_featureIsNotSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FACE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_FACE);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isNotEqualTo(
-                    KEYGUARD_DISABLE_FACE);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isNotEqualTo(KEYGUARD_DISABLE_FACE);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
-    @CannotSetPolicyTest(policy = KeyguardDisableIris.class,
-            includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(policy = KeyguardDisableIris.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_IRIS"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_IRIS"
+            })
     public void setKeyguardDisabledFeatures_disableIris_notPermitted_throwsException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setKeyguardDisabledFeatures(
-                        dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_IRIS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setKeyguardDisabledFeatures(
+                                        dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_IRIS));
     }
 
     @PolicyAppliesTest(policy = KeyguardDisableIris.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_IRIS"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_IRIS"
+            })
     public void setKeyguardDisabledFeatures_disableIris_featureIsSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_IRIS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_IRIS);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName())).isEqualTo(KEYGUARD_DISABLE_IRIS);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName()))
+                    .isEqualTo(KEYGUARD_DISABLE_IRIS);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isEqualTo(
-                    KEYGUARD_DISABLE_IRIS);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isEqualTo(KEYGUARD_DISABLE_IRIS);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
     @PolicyDoesNotApplyTest(policy = KeyguardDisableIris.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
-            "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_IRIS"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#getKeyguardDisabledFeatures",
+                "android.app.admin.DevicePolicyManager#KEYGUARD_DISABLE_IRIS"
+            })
     public void setKeyguardDisabledFeatures_disableIris_doesNotApply_featureIsNotSet() {
-        int originalFeatures = dpc(sDeviceState).devicePolicyManager().getKeyguardDisabledFeatures(
-                dpc(sDeviceState).componentName());
+        int originalFeatures =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getKeyguardDisabledFeatures(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_IRIS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), KEYGUARD_DISABLE_IRIS);
 
-            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures()).isNotEqualTo(
-                    KEYGUARD_DISABLE_IRIS);
+            assertThat(TestApis.devicePolicy().getKeyguardDisabledFeatures())
+                    .isNotEqualTo(KEYGUARD_DISABLE_IRIS);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setKeyguardDisabledFeatures(
-                    dpc(sDeviceState).componentName(), originalFeatures);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setKeyguardDisabledFeatures(
+                            dpc(sDeviceState).componentName(), originalFeatures);
         }
     }
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
-    @CannotSetPolicyTest(policy = TrustAgentConfiguration.class,
+    @CannotSetPolicyTest(
+            policy = TrustAgentConfiguration.class,
             includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "New test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration")
     public void setTrustAgentConfiguration_notPermitted_throwsException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState).devicePolicyManager()
-                .setTrustAgentConfiguration(
-                        dpc(sDeviceState).componentName(), TRUST_AGENT, CONFIGURATION));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setTrustAgentConfiguration(
+                                        dpc(sDeviceState).componentName(),
+                                        TRUST_AGENT,
+                                        CONFIGURATION));
     }
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @PolicyAppliesTest(policy = TrustAgentConfiguration.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
-            "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
+                "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"
+            })
     @Ignore // Needs trust agent testapp
     public void setTrustAgentConfiguration_trustAgentConfigurationIsSet() {
-        List<PersistableBundle> originalConfigurations = dpc(sDeviceState).devicePolicyManager()
-                .getTrustAgentConfiguration(dpc(sDeviceState).componentName(), TRUST_AGENT);
-        PersistableBundle originalConfiguration = originalConfigurations == null
-                || originalConfigurations.isEmpty() ? null
-                : originalConfigurations.stream().findAny().get();
+        List<PersistableBundle> originalConfigurations =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getTrustAgentConfiguration(dpc(sDeviceState).componentName(), TRUST_AGENT);
+        PersistableBundle originalConfiguration =
+                originalConfigurations == null || originalConfigurations.isEmpty()
+                        ? null
+                        : originalConfigurations.stream().findAny().get();
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT, CONFIGURATION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT, CONFIGURATION);
 
-            assertContainsTestConfiguration(TestApis.devicePolicy().getTrustAgentConfiguration(
-                    TRUST_AGENT));
+            assertContainsTestConfiguration(
+                    TestApis.devicePolicy().getTrustAgentConfiguration(TRUST_AGENT));
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT, originalConfiguration);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT, originalConfiguration);
         }
     }
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @PolicyDoesNotApplyTest(policy = TrustAgentConfiguration.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
-            "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setTrustAgentConfiguration",
+                "android.app.admin.DevicePolicyManager#getTrustAgentConfiguration"
+            })
     @Ignore // Needs trust agent testapp
     public void setTrustAgentConfiguration_doesNotApply_trustAgentConfigurationIsNotSet() {
-        List<PersistableBundle> originalConfigurations = dpc(sDeviceState).devicePolicyManager()
-                .getTrustAgentConfiguration(dpc(sDeviceState).componentName(), TRUST_AGENT);
-        PersistableBundle originalConfiguration = originalConfigurations == null
-                || originalConfigurations.isEmpty() ? null
-                : originalConfigurations.stream().findAny().get();
+        List<PersistableBundle> originalConfigurations =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getTrustAgentConfiguration(dpc(sDeviceState).componentName(), TRUST_AGENT);
+        PersistableBundle originalConfiguration =
+                originalConfigurations == null || originalConfigurations.isEmpty()
+                        ? null
+                        : originalConfigurations.stream().findAny().get();
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT, CONFIGURATION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT, CONFIGURATION);
 
-            assertThat(TestApis.devicePolicy().getTrustAgentConfiguration(
-                    TRUST_AGENT)).isEmpty();
+            assertThat(TestApis.devicePolicy().getTrustAgentConfiguration(TRUST_AGENT)).isEmpty();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setTrustAgentConfiguration(
-                    dpc(sDeviceState).componentName(), TRUST_AGENT, originalConfiguration);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setTrustAgentConfiguration(
+                            dpc(sDeviceState).componentName(), TRUST_AGENT, originalConfiguration);
         }
     }
 
@@ -560,9 +737,15 @@ public final class KeyguardTest {
         ComponentName badAgent =
                 ComponentName.createRelative(VERY_LONG_STRING, TRUST_AGENT.getClassName());
 
-        assertThrows(IllegalArgumentException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setTrustAgentConfiguration(
-                        dpc(sDeviceState).componentName(), badAgent, CONFIGURATION));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setTrustAgentConfiguration(
+                                        dpc(sDeviceState).componentName(),
+                                        badAgent,
+                                        CONFIGURATION));
     }
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
@@ -572,33 +755,45 @@ public final class KeyguardTest {
         ComponentName badAgent =
                 ComponentName.createRelative(TRUST_AGENT.getPackageName(), VERY_LONG_STRING);
 
-        assertThrows(IllegalArgumentException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setTrustAgentConfiguration(
-                        dpc(sDeviceState).componentName(), badAgent, CONFIGURATION));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setTrustAgentConfiguration(
+                                        dpc(sDeviceState).componentName(),
+                                        badAgent,
+                                        CONFIGURATION));
     }
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = TrustAgentConfiguration.class)
     @Postsubmit(reason = "New test")
     public void setTrustAgentConfiguration_veryLongConfigValue_throws() {
-        PersistableBundle badConfig =
-                PersistableBundle.forPair("key", VERY_LONG_STRING);
+        PersistableBundle badConfig = PersistableBundle.forPair("key", VERY_LONG_STRING);
 
-        assertThrows(IllegalArgumentException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setTrustAgentConfiguration(
-                        dpc(sDeviceState).componentName(), TRUST_AGENT, badConfig));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setTrustAgentConfiguration(
+                                        dpc(sDeviceState).componentName(), TRUST_AGENT, badConfig));
     }
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
     @CanSetPolicyTest(policy = TrustAgentConfiguration.class)
     @Postsubmit(reason = "New test")
     public void setTrustAgentConfiguration_veryLongConfigKey_throws() {
-        PersistableBundle badConfig =
-                PersistableBundle.forPair(VERY_LONG_STRING, "value");
+        PersistableBundle badConfig = PersistableBundle.forPair(VERY_LONG_STRING, "value");
 
-        assertThrows(IllegalArgumentException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setTrustAgentConfiguration(
-                        dpc(sDeviceState).componentName(), TRUST_AGENT, badConfig));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setTrustAgentConfiguration(
+                                        dpc(sDeviceState).componentName(), TRUST_AGENT, badConfig));
     }
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
@@ -606,11 +801,15 @@ public final class KeyguardTest {
     @Postsubmit(reason = "New test")
     public void setTrustAgentConfiguration_veryLongConfigValueInArray_throws() {
         PersistableBundle badConfig = new PersistableBundle();
-        badConfig.putStringArray("key", new String[]{VERY_LONG_STRING});
+        badConfig.putStringArray("key", new String[] {VERY_LONG_STRING});
 
-        assertThrows(IllegalArgumentException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setTrustAgentConfiguration(
-                        dpc(sDeviceState).componentName(), TRUST_AGENT, badConfig));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setTrustAgentConfiguration(
+                                        dpc(sDeviceState).componentName(), TRUST_AGENT, badConfig));
     }
 
     @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
@@ -626,9 +825,13 @@ public final class KeyguardTest {
         }
         final PersistableBundle badConfig = bundle;
 
-        assertThrows(IllegalArgumentException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setTrustAgentConfiguration(
-                        dpc(sDeviceState).componentName(), TRUST_AGENT, badConfig));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setTrustAgentConfiguration(
+                                        dpc(sDeviceState).componentName(), TRUST_AGENT, badConfig));
     }
 
     private void assertContainsTestConfiguration(Set<PersistableBundle> bundle) {

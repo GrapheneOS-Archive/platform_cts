@@ -64,156 +64,198 @@ import java.util.List;
 @RunWith(BedsteadJUnit4.class)
 public final class CrossProfileIntentFiltersTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     // We expect that this action is only included in a single testapp
     private static final String ACTION = "com.android.testapp.UNIQUE_ACTIVITY_ACTION";
 
-    private static final TestApp sTestApp = testApps(sDeviceState).query()
-            .whereActivities().contains(
-                    activity()
-                            .where().exported().isTrue()
-                            .where().intentFilters().contains(
-                                    intentFilter().where().actions().contains(ACTION)
-                            )
-            ).get();
+    private static final TestApp sTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(
+                            activity()
+                                    .where()
+                                    .exported()
+                                    .isTrue()
+                                    .where()
+                                    .intentFilters()
+                                    .contains(intentFilter().where().actions().contains(ACTION)))
+                    .get();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
     private static final PackageManager sPackageManager = sContext.getPackageManager();
 
     @CrossUserTest({
-            @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
-            @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)})
+        @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
+        @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)
+    })
     @EnsureHasWorkProfile(dpcIsPrimary = true)
     @ApiTest(apis = "android.content.pm.PackageManager#queryIntentActivities")
     public void queryIntentActivities_doesntIncludeAppInOtherUser() {
         sTestApp.uninstallFromAllUsers();
         try (TestAppInstance testApp = sTestApp.install(otherUser(sDeviceState))) {
 
-            assertThat(sPackageManager.queryIntentActivities(
-                    new Intent(ACTION), /* flags = */ 0).size()).isEqualTo(0);
+            assertThat(
+                            sPackageManager
+                                    .queryIntentActivities(new Intent(ACTION), /* flags= */ 0)
+                                    .size())
+                    .isEqualTo(0);
         }
     }
 
     @CrossUserTest({
-            @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
-            @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)})
+        @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
+        @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)
+    })
     @EnsureHasWorkProfile(dpcIsPrimary = true)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#addCrossProfileIntentFilter")
     public void queryIntentActivities_intentFilterIsSet_includesAppInOtherUser() {
         sTestApp.uninstallFromAllUsers();
         try (TestAppInstance testApp = sTestApp.install(otherUser(sDeviceState))) {
 
-            int flag = TestApis.users().instrumented().equals(workProfile(sDeviceState))
-                    ? FLAG_PARENT_CAN_ACCESS_MANAGED : FLAG_MANAGED_CAN_ACCESS_PARENT;
+            int flag =
+                    TestApis.users().instrumented().equals(workProfile(sDeviceState))
+                            ? FLAG_PARENT_CAN_ACCESS_MANAGED
+                            : FLAG_MANAGED_CAN_ACCESS_PARENT;
             IntentFilter testIntentFilter = new IntentFilter();
             testIntentFilter.addAction(ACTION);
-            dpc(sDeviceState).devicePolicyManager().addCrossProfileIntentFilter(
-                    dpc(sDeviceState).componentName(),
-                    testIntentFilter, flag);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addCrossProfileIntentFilter(
+                            dpc(sDeviceState).componentName(), testIntentFilter, flag);
 
             List<ResolveInfo> activities =
-                    sPackageManager.queryIntentActivities(
-                            new Intent(ACTION), /* flags = */ 0);
+                    sPackageManager.queryIntentActivities(new Intent(ACTION), /* flags= */ 0);
             assertThat(activities).hasSize(1);
             assertThat(activities.get(0).isCrossProfileIntentForwarderActivity()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .clearCrossProfileIntentFilters(dpc(sDeviceState).componentName());
         }
     }
 
     @CrossUserTest({
-            @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
-            @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)})
+        @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
+        @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)
+    })
     @EnsureHasWorkProfile(dpcIsPrimary = true)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#addCrossProfileIntentFilter")
     public void queryIntentActivities_intentFilterIsSet_includesAppInOwnUser() {
         sTestApp.uninstallFromAllUsers();
         try (TestAppInstance testApp = sTestApp.install()) {
-            int flag = TestApis.users().instrumented().equals(workProfile(sDeviceState))
-                    ? FLAG_PARENT_CAN_ACCESS_MANAGED : FLAG_MANAGED_CAN_ACCESS_PARENT;
+            int flag =
+                    TestApis.users().instrumented().equals(workProfile(sDeviceState))
+                            ? FLAG_PARENT_CAN_ACCESS_MANAGED
+                            : FLAG_MANAGED_CAN_ACCESS_PARENT;
             IntentFilter testIntentFilter = new IntentFilter();
             testIntentFilter.addAction(ACTION);
-            dpc(sDeviceState).devicePolicyManager().addCrossProfileIntentFilter(
-                    dpc(sDeviceState).componentName(),
-                    testIntentFilter, flag);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addCrossProfileIntentFilter(
+                            dpc(sDeviceState).componentName(), testIntentFilter, flag);
 
             List<ResolveInfo> activities =
-                    sPackageManager.queryIntentActivities(
-                            new Intent(ACTION), /* flags = */ 0);
+                    sPackageManager.queryIntentActivities(new Intent(ACTION), /* flags= */ 0);
             assertThat(activities).hasSize(1);
             assertThat(activities.get(0).isCrossProfileIntentForwarderActivity()).isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .clearCrossProfileIntentFilters(dpc(sDeviceState).componentName());
         }
     }
 
     @CrossUserTest({
-            @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
-            @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)})
+        @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
+        @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)
+    })
     @EnsureHasWorkProfile(dpcIsPrimary = true)
     @EnsureHasPermission(INTERACT_ACROSS_USERS)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#addCrossProfileIntentFilter")
     public void startActivity_intentFilterIsSet_startsAppInOtherUser() throws InterruptedException {
         sTestApp.uninstallFromAllUsers();
         try (TestAppInstance testApp = sTestApp.install(otherUser(sDeviceState))) {
-            int flag = TestApis.users().instrumented().equals(workProfile(sDeviceState))
-                    ? FLAG_PARENT_CAN_ACCESS_MANAGED : FLAG_MANAGED_CAN_ACCESS_PARENT;
+            int flag =
+                    TestApis.users().instrumented().equals(workProfile(sDeviceState))
+                            ? FLAG_PARENT_CAN_ACCESS_MANAGED
+                            : FLAG_MANAGED_CAN_ACCESS_PARENT;
             IntentFilter testIntentFilter = new IntentFilter();
             testIntentFilter.addAction(ACTION);
-            dpc(sDeviceState).devicePolicyManager().addCrossProfileIntentFilter(
-                    dpc(sDeviceState).componentName(),
-                    testIntentFilter, flag);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addCrossProfileIntentFilter(
+                            dpc(sDeviceState).componentName(), testIntentFilter, flag);
 
-            ActivityContext.runWithContext(activity -> {
-                Intent intent = new Intent(ACTION)
-                        .putExtra(IntentForwarderActivity.EXTRA_SKIP_USER_CONFIRMATION, true);
-                activity.startActivityForResult(intent, 123);
-            });
+            ActivityContext.runWithContext(
+                    activity -> {
+                        Intent intent =
+                                new Intent(ACTION)
+                                        .putExtra(
+                                                IntentForwarderActivity
+                                                        .EXTRA_SKIP_USER_CONFIRMATION,
+                                                true);
+                        activity.startActivityForResult(intent, 123);
+                    });
 
-            assertThat(testApp.activities().query()
-                            .whereActivity().intentFilters().contains(
-                                    intentFilter().where().actions().contains(ACTION)
-                    ).get().events().activityStarted()).eventOccurred();
+            assertThat(
+                            testApp.activities()
+                                    .query()
+                                    .whereActivity()
+                                    .intentFilters()
+                                    .contains(intentFilter().where().actions().contains(ACTION))
+                                    .get()
+                                    .events()
+                                    .activityStarted())
+                    .eventOccurred();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .clearCrossProfileIntentFilters(dpc(sDeviceState).componentName());
         }
     }
 
     @CrossUserTest({
-            @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
-            @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)})
+        @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
+        @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)
+    })
     @EnsureHasWorkProfile(dpcIsPrimary = true)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#addCrossProfileIntentFilter")
     public void startActivity_intentFilterIsSet_startsAppInOwnUser() {
         sTestApp.uninstallFromAllUsers();
         try (TestAppInstance testApp = sTestApp.install()) {
-            int flag = TestApis.users().instrumented().equals(workProfile(sDeviceState))
-                    ? FLAG_PARENT_CAN_ACCESS_MANAGED : FLAG_MANAGED_CAN_ACCESS_PARENT;
+            int flag =
+                    TestApis.users().instrumented().equals(workProfile(sDeviceState))
+                            ? FLAG_PARENT_CAN_ACCESS_MANAGED
+                            : FLAG_MANAGED_CAN_ACCESS_PARENT;
             IntentFilter testIntentFilter = new IntentFilter();
             testIntentFilter.addAction(ACTION);
-            dpc(sDeviceState).devicePolicyManager().addCrossProfileIntentFilter(
-                    dpc(sDeviceState).componentName(),
-                    testIntentFilter, flag);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addCrossProfileIntentFilter(
+                            dpc(sDeviceState).componentName(), testIntentFilter, flag);
 
-            TestApis.context().instrumentedContext().startActivity(new Intent(ACTION).setFlags(
-                    FLAG_ACTIVITY_NEW_TASK));
+            TestApis.context()
+                    .instrumentedContext()
+                    .startActivity(new Intent(ACTION).setFlags(FLAG_ACTIVITY_NEW_TASK));
 
-            assertThat(testApp.activities().query()
-                    .whereActivity().intentFilters().contains(
-                            intentFilter().where().actions().contains(ACTION)
-                    ).get().events().activityStarted()).eventOccurred();
+            assertThat(
+                            testApp.activities()
+                                    .query()
+                                    .whereActivity()
+                                    .intentFilters()
+                                    .contains(intentFilter().where().actions().contains(ACTION))
+                                    .get()
+                                    .events()
+                                    .activityStarted())
+                    .eventOccurred();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .clearCrossProfileIntentFilters(dpc(sDeviceState).componentName());
         }
     }
-
-
 
     @RequireRunOnWorkProfile(dpcIsPrimary = true)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#clearCrossProfileIntentFilters")
@@ -222,54 +264,70 @@ public final class CrossProfileIntentFiltersTest {
         try (TestAppInstance testApp = sTestApp.install(otherUser(sDeviceState))) {
             IntentFilter testIntentFilter = new IntentFilter();
             testIntentFilter.addAction(ACTION);
-            dpc(sDeviceState).devicePolicyManager().addCrossProfileIntentFilter(
-                    dpc(sDeviceState).componentName(),
-                    testIntentFilter, FLAG_PARENT_CAN_ACCESS_MANAGED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addCrossProfileIntentFilter(
+                            dpc(sDeviceState).componentName(),
+                            testIntentFilter,
+                            FLAG_PARENT_CAN_ACCESS_MANAGED);
 
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .clearCrossProfileIntentFilters(dpc(sDeviceState).componentName());
 
-            assertThat(sPackageManager.queryIntentActivities(
-                    new Intent(ACTION), /* flags = */ 0).size()).isEqualTo(0);
+            assertThat(
+                            sPackageManager
+                                    .queryIntentActivities(new Intent(ACTION), /* flags= */ 0)
+                                    .size())
+                    .isEqualTo(0);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .clearCrossProfileIntentFilters(dpc(sDeviceState).componentName());
         }
     }
 
     @CrossUserTest({
-            @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
-            @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)})
+        @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
+        @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)
+    })
     @EnsureHasWorkProfile(dpcIsPrimary = true)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#addCrossProfileIntentFilter")
     public void queryIntentActivities_intentFilterIsSet_includesAppInBothUsers() {
         sTestApp.uninstallFromAllUsers();
         try (TestAppInstance testApp = sTestApp.install();
-             TestAppInstance otherTestApp = sTestApp.install(otherUser(sDeviceState))) {
+                TestAppInstance otherTestApp = sTestApp.install(otherUser(sDeviceState))) {
 
-            int flag = TestApis.users().instrumented().equals(workProfile(sDeviceState))
-                    ? FLAG_PARENT_CAN_ACCESS_MANAGED : FLAG_MANAGED_CAN_ACCESS_PARENT;
+            int flag =
+                    TestApis.users().instrumented().equals(workProfile(sDeviceState))
+                            ? FLAG_PARENT_CAN_ACCESS_MANAGED
+                            : FLAG_MANAGED_CAN_ACCESS_PARENT;
             IntentFilter testIntentFilter = new IntentFilter();
             testIntentFilter.addAction(ACTION);
-            dpc(sDeviceState).devicePolicyManager().addCrossProfileIntentFilter(
-                    dpc(sDeviceState).componentName(),
-                    testIntentFilter, flag);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addCrossProfileIntentFilter(
+                            dpc(sDeviceState).componentName(), testIntentFilter, flag);
 
             List<ResolveInfo> activities =
-                    sPackageManager.queryIntentActivities(
-                            new Intent(ACTION), /* flags = */ 0);
+                    sPackageManager.queryIntentActivities(new Intent(ACTION), /* flags= */ 0);
             assertThat(activities).hasSize(2);
-            assertThat(activities.stream().filter(
-                    ResolveInfo::isCrossProfileIntentForwarderActivity).count()).isEqualTo(1);
+            assertThat(
+                            activities.stream()
+                                    .filter(ResolveInfo::isCrossProfileIntentForwarderActivity)
+                                    .count())
+                    .isEqualTo(1);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .clearCrossProfileIntentFilters(dpc(sDeviceState).componentName());
         }
     }
 
     @CrossUserTest({
-            @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
-            @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)})
+        @UserPair(from = UserType.INITIAL_USER, to = UserType.WORK_PROFILE),
+        @UserPair(from = UserType.WORK_PROFILE, to = UserType.INITIAL_USER)
+    })
     @EnsureHasWorkProfile(dpcIsPrimary = true)
     @Interactive
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#addCrossProfileIntentFilter")
@@ -277,25 +335,28 @@ public final class CrossProfileIntentFiltersTest {
             throws Exception {
         sTestApp.uninstallFromAllUsers();
         try (TestAppInstance testApp = sTestApp.install();
-             TestAppInstance otherTestApp = sTestApp.install(otherUser(sDeviceState))) {
+                TestAppInstance otherTestApp = sTestApp.install(otherUser(sDeviceState))) {
 
-            int flag = TestApis.users().instrumented().equals(workProfile(sDeviceState))
-                    ? FLAG_PARENT_CAN_ACCESS_MANAGED : FLAG_MANAGED_CAN_ACCESS_PARENT;
+            int flag =
+                    TestApis.users().instrumented().equals(workProfile(sDeviceState))
+                            ? FLAG_PARENT_CAN_ACCESS_MANAGED
+                            : FLAG_MANAGED_CAN_ACCESS_PARENT;
             IntentFilter testIntentFilter = new IntentFilter();
             testIntentFilter.addAction(ACTION);
-            dpc(sDeviceState).devicePolicyManager().addCrossProfileIntentFilter(
-                    dpc(sDeviceState).componentName(),
-                    testIntentFilter, flag);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addCrossProfileIntentFilter(
+                            dpc(sDeviceState).componentName(), testIntentFilter, flag);
 
-            TestApis.context().instrumentedContext().startActivity(new Intent(ACTION).setFlags(
-                    FLAG_ACTIVITY_NEW_TASK));
+            TestApis.context()
+                    .instrumentedContext()
+                    .startActivity(new Intent(ACTION).setFlags(FLAG_ACTIVITY_NEW_TASK));
 
-            assertThat(
-                    Step.execute(
-                            IsThereAScreenVisibleToSelectBetweenPersonalAndWorkApps.class))
+            assertThat(Step.execute(IsThereAScreenVisibleToSelectBetweenPersonalAndWorkApps.class))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .clearCrossProfileIntentFilters(dpc(sDeviceState).componentName());
         }
     }

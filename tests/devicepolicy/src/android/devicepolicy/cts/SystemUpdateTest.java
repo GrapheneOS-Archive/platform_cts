@@ -25,13 +25,13 @@ import static org.testng.Assert.assertThrows;
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.SystemUpdatePolicy;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
 import com.android.bedstead.enterprise.policies.SystemUpdate;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -42,8 +42,7 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class SystemUpdateTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final SystemUpdatePolicy SYSTEM_UPDATE_POLICY =
             SystemUpdatePolicy.createWindowedInstallPolicy(100, 200);
@@ -55,51 +54,62 @@ public final class SystemUpdateTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setSystemUpdatePolicy"})
     public void setSystemUpdatePolicy_notPermitted_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setSystemUpdatePolicy(
-                                dpc(sDeviceState).componentName(), SYSTEM_UPDATE_POLICY)
-        );
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setSystemUpdatePolicy(
+                                        dpc(sDeviceState).componentName(), SYSTEM_UPDATE_POLICY));
     }
 
     @PolicyAppliesTest(policy = SystemUpdate.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setSystemUpdatePolicy",
-            "android.app.admin.DevicePolicyManager#getSystemUpdatePolicy"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setSystemUpdatePolicy",
+                "android.app.admin.DevicePolicyManager#getSystemUpdatePolicy"
+            })
     public void setSystemUpdatePolicy_policyIsSet() {
-        SystemUpdatePolicy originalPolicy = dpc(sDeviceState)
-                .devicePolicyManager().getSystemUpdatePolicy();
+        SystemUpdatePolicy originalPolicy =
+                dpc(sDeviceState).devicePolicyManager().getSystemUpdatePolicy();
         try {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setSystemUpdatePolicy(
-                            dpc(sDeviceState).componentName(), SYSTEM_UPDATE_POLICY);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSystemUpdatePolicy(dpc(sDeviceState).componentName(), SYSTEM_UPDATE_POLICY);
 
             // String comparison as SystemUpdatePolicy doesn't have a good equals method
             assertThat(sLocalDevicePolicyManager.getSystemUpdatePolicy().toString())
                     .isEqualTo(SYSTEM_UPDATE_POLICY.toString());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setSystemUpdatePolicy(
-                    dpc(sDeviceState).componentName(), originalPolicy);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSystemUpdatePolicy(dpc(sDeviceState).componentName(), originalPolicy);
         }
     }
 
     @PolicyDoesNotApplyTest(policy = SystemUpdate.class)
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setSystemUpdatePolicy",
-            "android.app.admin.DevicePolicyManager#getSystemUpdatePolicy"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setSystemUpdatePolicy",
+                "android.app.admin.DevicePolicyManager#getSystemUpdatePolicy"
+            })
     public void setSystemUpdatePolicy_doesNotApply_policyIsNotSet() {
         SystemUpdatePolicy originalPolicy =
                 dpc(sDeviceState).devicePolicyManager().getSystemUpdatePolicy();
         try {
-            dpc(sDeviceState).devicePolicyManager().setSystemUpdatePolicy(
-                    dpc(sDeviceState).componentName(), SYSTEM_UPDATE_POLICY);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSystemUpdatePolicy(dpc(sDeviceState).componentName(), SYSTEM_UPDATE_POLICY);
 
             // String comparison as SystemUpdatePolicy doesn't have a good equals method
             assertThat(sLocalDevicePolicyManager.getSystemUpdatePolicy().toString())
                     .isNotEqualTo(SYSTEM_UPDATE_POLICY.toString());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setSystemUpdatePolicy(
-                    dpc(sDeviceState).componentName(), originalPolicy);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSystemUpdatePolicy(dpc(sDeviceState).componentName(), originalPolicy);
         }
     }
 

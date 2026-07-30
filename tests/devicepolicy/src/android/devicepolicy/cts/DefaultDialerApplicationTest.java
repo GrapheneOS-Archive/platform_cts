@@ -16,7 +16,6 @@
 
 package android.devicepolicy.cts;
 
-
 import static android.content.pm.PackageManager.FEATURE_TELEPHONY;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
@@ -40,11 +39,11 @@ import android.telephony.TelephonyManager;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DefaultDialerApplication;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.enterprise.policies.DefaultDialerApplication;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.exceptions.NeneException;
 import com.android.bedstead.nene.utils.Poll;
@@ -62,17 +61,23 @@ import java.time.Duration;
 
 @RunWith(BedsteadJUnit4.class)
 public final class DefaultDialerApplicationTest {
-    @ClassRule
-    @Rule
-    public static DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
-    private static final TestApp sDialerApp = testApps(sDeviceState)
-            .query()
-            .whereActivities().contains(
-                    activity().where().intentFilters().contains(
-                            intentFilter().where().actions().contains(Intent.ACTION_DIAL)))
-            .get();
+    private static final TestApp sDialerApp =
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(
+                            activity()
+                                    .where()
+                                    .intentFilters()
+                                    .contains(
+                                            intentFilter()
+                                                    .where()
+                                                    .actions()
+                                                    .contains(Intent.ACTION_DIAL)))
+                    .get();
     private static final String FAKE_DIALER_APP_NAME = "FakeDialerAppName";
     private ComponentName mAdmin;
     private RemoteDevicePolicyManager mDpm;
@@ -92,8 +97,10 @@ public final class DefaultDialerApplicationTest {
     @CanSetPolicyTest(policy = DefaultDialerApplication.class)
     @RequireFeature(FEATURE_TELEPHONY)
     public void setDefaultDialerApplication_works() {
-        assumeTrue(mTelephonyManager.isVoiceCapable()
-                || (mRoleManager != null && mRoleManager.isRoleAvailable(RoleManager.ROLE_DIALER)));
+        assumeTrue(
+                mTelephonyManager.isVoiceCapable()
+                        || (mRoleManager != null
+                                && mRoleManager.isRoleAvailable(RoleManager.ROLE_DIALER)));
         String previousDialerAppName = getDefaultDialerPackage();
         try (TestAppInstance dialerApp = sDialerApp.install()) {
             setDefaultDialerApplication(mDpm, dialerApp.packageName());
@@ -107,11 +114,13 @@ public final class DefaultDialerApplicationTest {
     @Postsubmit(reason = "new test")
     @PolicyDoesNotApplyTest(policy = DefaultDialerApplication.class)
     public void setDefaultDialerApplication_unchanged() {
-        assumeTrue(mTelephonyManager.isVoiceCapable()
-                || (mRoleManager != null && mRoleManager.isRoleAvailable(RoleManager.ROLE_DIALER)));
+        assumeTrue(
+                mTelephonyManager.isVoiceCapable()
+                        || (mRoleManager != null
+                                && mRoleManager.isRoleAvailable(RoleManager.ROLE_DIALER)));
         String previousDialerAppInTest = getDefaultDialerPackage();
-        String previousDialerAppInDpc = dpc(sDeviceState).telecomManager()
-                .getDefaultDialerPackage();
+        String previousDialerAppInDpc =
+                dpc(sDeviceState).telecomManager().getDefaultDialerPackage();
         try (TestAppInstance dialerApp = sDialerApp.install(dpc(sDeviceState).user())) {
             setDefaultDialerApplication(mDpm, dialerApp.packageName());
             // Make sure the default dialer in the test user is unchanged.
@@ -123,15 +132,19 @@ public final class DefaultDialerApplicationTest {
 
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = DefaultDialerApplication.class)
-    @Ignore("Low quality test not passing CTS bar") //TODO(b/366142977)
+    @Ignore("Low quality test not passing CTS bar") // TODO(b/366142977)
     public void setDefaultDialerApplication_dialerPackageDoesNotExist_unchanged() {
-        assumeTrue(mTelephonyManager.isVoiceCapable()
-                || (mRoleManager != null && mRoleManager.isRoleAvailable(RoleManager.ROLE_DIALER)));
+        assumeTrue(
+                mTelephonyManager.isVoiceCapable()
+                        || (mRoleManager != null
+                                && mRoleManager.isRoleAvailable(RoleManager.ROLE_DIALER)));
         String previousDialerAppName = getDefaultDialerPackage();
 
         try {
-            NeneException e = assertThrows(NeneException.class, () ->
-                    setDefaultDialerApplication(mDpm, FAKE_DIALER_APP_NAME));
+            NeneException e =
+                    assertThrows(
+                            NeneException.class,
+                            () -> setDefaultDialerApplication(mDpm, FAKE_DIALER_APP_NAME));
             assertThat(e).hasCauseThat().isInstanceOf(IllegalArgumentException.class);
             assertThat(getDefaultDialerPackage()).isEqualTo(previousDialerAppName);
         } finally {
@@ -143,9 +156,10 @@ public final class DefaultDialerApplicationTest {
     @CanSetPolicyTest(policy = DefaultDialerApplication.class)
     @RequireFeature(PackageManager.FEATURE_TELEPHONY_CALLING)
     public void setDefaultDialerApplication_notVoiceCapable_unchanged() {
-        assumeTrue(!mTelephonyManager.isVoiceCapable()
-                && (mRoleManager == null
-                        || !mRoleManager.isRoleAvailable(RoleManager.ROLE_DIALER)));
+        assumeTrue(
+                !mTelephonyManager.isVoiceCapable()
+                        && (mRoleManager == null
+                                || !mRoleManager.isRoleAvailable(RoleManager.ROLE_DIALER)));
         String previousDialerAppName = getDefaultDialerPackage();
         try (TestAppInstance dialerApp = sDialerApp.install()) {
             setDefaultDialerApplication(mDpm, dialerApp.packageName());
@@ -168,13 +182,18 @@ public final class DefaultDialerApplicationTest {
     }
 
     private void setDefaultDialerApplication(RemoteDevicePolicyManager dpm, String packageName) {
-        Poll.forValue("Default dialer application", () -> {
-            TestApis.logcat().clear();
-            dpm.setDefaultDialerApplication(packageName);
-            return TestApis.logcat().dump(l -> l.contains("Error calling onAddRoleHolder()")).isEmpty();
-        }).toBeEqualTo(true)
-        .timeout(Duration.ofSeconds(30))
-        .errorOnFail("Error setting default dialer application")
-        .await();
+        Poll.forValue(
+                        "Default dialer application",
+                        () -> {
+                            TestApis.logcat().clear();
+                            dpm.setDefaultDialerApplication(packageName);
+                            return TestApis.logcat()
+                                    .dump(l -> l.contains("Error calling onAddRoleHolder()"))
+                                    .isEmpty();
+                        })
+                .toBeEqualTo(true)
+                .timeout(Duration.ofSeconds(30))
+                .errorOnFail("Error setting default dialer application")
+                .await();
     }
 }

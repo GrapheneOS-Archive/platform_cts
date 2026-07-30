@@ -69,11 +69,10 @@ import org.junit.Rule;
 import org.junit.runner.RunWith;
 
 @RunWith(BedsteadJUnit4.class)
-public final class PasswordComplexityTest { // Skipped checking on headless because of known password bugs
+public final
+class PasswordComplexityTest { // Skipped checking on headless because of known password bugs
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final int PASSWORD_COMPLEXITY = PASSWORD_COMPLEXITY_HIGH;
     private static final String NOT_COMPLEX_PIN = "1234";
@@ -90,13 +89,15 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @Before
     public void skipRoleHolderAndFinancedDeviceOwnerTestIfFlagNotEnabled() {
         DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
-        boolean isFinancedDo = deviceOwner != null
-                && deviceOwner.getType() == DeviceOwnerType.FINANCED;
+        boolean isFinancedDo =
+                deviceOwner != null && deviceOwner.getType() == DeviceOwnerType.FINANCED;
         try {
             if (isFinancedDo || dpc(sDeviceState) == dpmRoleHolder(sDeviceState)) {
-                assumeTrue("This test only runs with flag "
-                        + Flags.FLAG_UNMANAGED_MODE_MIGRATION
-                        + " is enabled", Flags.unmanagedModeMigration());
+                assumeTrue(
+                        "This test only runs with flag "
+                                + Flags.FLAG_UNMANAGED_MODE_MIGRATION
+                                + " is enabled",
+                        Flags.unmanagedModeMigration());
             }
         } catch (IllegalStateException e) {
             // Fine - DMRH is not set
@@ -107,7 +108,8 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getRequiredPasswordComplexity")
     public void getRequiredPasswordComplexity_notPermitted_throwsException() {
-        assertThrows(SecurityException.class,
+        assertThrows(
+                SecurityException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().getRequiredPasswordComplexity());
     }
 
@@ -115,9 +117,12 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_notPermitted_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY));
     }
 
     // Because shell doesn't currently hold the MANAGE_DEVICE_POLICY_LOCK_CREDENTIALS permission
@@ -128,17 +133,19 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_requiredComplexityIsSet() {
-        int originalRequiredPasswordComplexity = dpc(sDeviceState).devicePolicyManager()
-                .getRequiredPasswordComplexity();
+        int originalRequiredPasswordComplexity =
+                dpc(sDeviceState).devicePolicyManager().getRequiredPasswordComplexity();
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getRequiredPasswordComplexity()).isEqualTo(PASSWORD_COMPLEXITY);
+            assertThat(dpc(sDeviceState).devicePolicyManager().getRequiredPasswordComplexity())
+                    .isEqualTo(PASSWORD_COMPLEXITY);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    originalRequiredPasswordComplexity);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(originalRequiredPasswordComplexity);
         }
     }
 
@@ -146,8 +153,9 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPasswordComplexity")
     public void getPasswordComplexity_noPermission_throwsSecurityException() {
-        assertThrows(SecurityException.class, () ->
-                dpc(sDeviceState).devicePolicyManager().getPasswordComplexity());
+        assertThrows(
+                SecurityException.class,
+                () -> dpc(sDeviceState).devicePolicyManager().getPasswordComplexity());
     }
 
     @CanSetPolicyTest(policy = PasswordComplexity.class, singleTestOnly = true)
@@ -355,19 +363,18 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     }
 
     private static final Intent sSetPasswordIntent =
-            new Intent(ACTION_SET_NEW_PASSWORD)
-                    .addFlags(FLAG_ACTIVITY_NEW_TASK);
-
+            new Intent(ACTION_SET_NEW_PASSWORD).addFlags(FLAG_ACTIVITY_NEW_TASK);
 
     @CanSetPolicyTest(policy = PasswordComplexity.class)
     @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @Interactive
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_none_canSetNone() throws Exception {
-        assumeFalse("NONE is not supported on profiles",
-                TestApis.users().instrumented().isProfile());
-        dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                PASSWORD_COMPLEXITY_NONE);
+        assumeFalse(
+                "NONE is not supported on profiles", TestApis.users().instrumented().isProfile());
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_NONE);
 
         // We trampoline via a dpc activity as some DPCs cannot start activities from
         // the background
@@ -386,8 +393,9 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_low_cannotSetNone() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_LOW);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_LOW);
 
             // We trampoline via a dpc activity as some DPCs cannot start activities from
             // the background
@@ -395,8 +403,9 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
             assertThat(Step.execute(IsItPossibleToSetNoScreenLockOrPasswordStep.class)).isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_NONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_NONE);
         }
     }
 
@@ -406,8 +415,9 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_low_canSetLowComplexity() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_LOW);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_LOW);
             // We trampoline via a dpc activity as some DPCs cannot start activities from
             // the background
             dpc(sDeviceState).activities().any().start().startActivity(sSetPasswordIntent);
@@ -417,11 +427,13 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
             assertThat(dpc(sDeviceState).devicePolicyManager().getPasswordComplexity())
                     .isEqualTo(PASSWORD_COMPLEXITY_LOW);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_NONE);
-            IgnoreExceptions.run(() -> {
-                dpc(sDeviceState).user().clearPin("4444");
-            });
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_NONE);
+            IgnoreExceptions.run(
+                    () -> {
+                        dpc(sDeviceState).user().clearPin("4444");
+                    });
         }
     }
 
@@ -431,8 +443,9 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_medium_cannotSetLowComplexity() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_MEDIUM);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_MEDIUM);
 
             // We trampoline via a dpc activity as some DPCs cannot start activities from
             // the background
@@ -440,11 +453,13 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
             assertThat(Step.execute(IsItPossibleToSetPin4444Step.class)).isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_NONE);
-            IgnoreExceptions.run(() -> {
-                dpc(sDeviceState).user().clearPin("4444");
-            });
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_NONE);
+            IgnoreExceptions.run(
+                    () -> {
+                        dpc(sDeviceState).user().clearPin("4444");
+                    });
         }
     }
 
@@ -454,8 +469,9 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_medium_canSetMediumComplexity() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_MEDIUM);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_MEDIUM);
             // We trampoline via a dpc activity as some DPCs cannot start activities from
             // the background
             dpc(sDeviceState).activities().any().start().startActivity(sSetPasswordIntent);
@@ -465,11 +481,13 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
             assertThat(dpc(sDeviceState).devicePolicyManager().getPasswordComplexity())
                     .isEqualTo(PASSWORD_COMPLEXITY_MEDIUM);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_NONE);
-            IgnoreExceptions.run(() -> {
-                dpc(sDeviceState).user().clearPin("1591");
-            });
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_NONE);
+            IgnoreExceptions.run(
+                    () -> {
+                        dpc(sDeviceState).user().clearPin("1591");
+                    });
         }
     }
 
@@ -479,8 +497,9 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_high_cannotSetMediumComplexity() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_HIGH);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_HIGH);
 
             // We trampoline via a dpc activity as some DPCs cannot start activities from
             // the background
@@ -488,11 +507,13 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
 
             assertThat(Step.execute(IsItPossibleToSetPin1591Step.class)).isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_NONE);
-            IgnoreExceptions.run(() -> {
-                dpc(sDeviceState).user().clearPin("1591");
-            });
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_NONE);
+            IgnoreExceptions.run(
+                    () -> {
+                        dpc(sDeviceState).user().clearPin("1591");
+                    });
         }
     }
 
@@ -502,8 +523,9 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_high_canSetHighComplexity() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_HIGH);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_HIGH);
             // We trampoline via a dpc activity as some DPCs cannot start activities from
             // the background
             dpc(sDeviceState).activities().any().start().startActivity(sSetPasswordIntent);
@@ -513,23 +535,29 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
             assertThat(dpc(sDeviceState).devicePolicyManager().getPasswordComplexity())
                     .isEqualTo(PASSWORD_COMPLEXITY_HIGH);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_NONE);
-            IgnoreExceptions.run(() -> {
-                dpc(sDeviceState).user().clearPin("15911591");
-            });
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_NONE);
+            IgnoreExceptions.run(
+                    () -> {
+                        dpc(sDeviceState).user().clearPin("15911591");
+                    });
         }
     }
 
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = PasswordComplexity.class)
     @IncludeRunOnDevicePolicyManagementRoleHolderUser
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity",
-            "android.app.admin.DevicePolicyManager#getRequiredPasswordComplexity"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity",
+                "android.app.admin.DevicePolicyManager#getRequiredPasswordComplexity"
+            })
     public void setRequiredPasswordComplexity_success() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_MEDIUM);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_MEDIUM);
 
             assertThat(dpc(sDeviceState).devicePolicyManager().getRequiredPasswordComplexity())
                     .isEqualTo(PASSWORD_COMPLEXITY_MEDIUM);
@@ -545,8 +573,9 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_low_passwordThatMeetsLowPasswordBandRequired() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_LOW);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_LOW);
 
             TestApis.users().instrumented().setPin(NUMERIC_PIN_LENGTH_4);
             assertCannotSetPassword(NUMERIC_PIN_LENGTH_3);
@@ -563,8 +592,9 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_medium_passwordThatMeetsMediumPasswordBandRequired() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_MEDIUM);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_MEDIUM);
 
             TestApis.users().instrumented().setPassword(ALPHANUMERIC_PASSWORD_LENGTH_4);
             TestApis.users().instrumented().setPin(NUMERIC_PIN_RANDOM_LENGTH_4);
@@ -585,8 +615,9 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setRequiredPasswordComplexity")
     public void setRequiredPasswordComplexity_high_passwordThatMeetsHighPasswordBandRequired() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_HIGH);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_HIGH);
 
             TestApis.users().instrumented().setPassword(ALPHANUMERIC_PASSWORD_LENGTH_8);
             assertCannotSetPassword(NUMERIC_PIN_LENGTH_6);
@@ -603,30 +634,30 @@ public final class PasswordComplexityTest { // Skipped checking on headless beca
             // case skip the setPasswordQuality() call (otherwise this will be a NPE). This is
             // fine since the "DPC" won't be able to set password quality to start with in this case
             if (dpc(sDeviceState).componentName() != null) {
-                dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                        dpc(sDeviceState).componentName(), PASSWORD_QUALITY_UNSPECIFIED);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPasswordQuality(
+                                dpc(sDeviceState).componentName(), PASSWORD_QUALITY_UNSPECIFIED);
             }
         } catch (SecurityException e) {
-            if (
-                    e.getMessage().contains(
-                            "may not apply password quality requirements device-wide")) {
+            if (e.getMessage()
+                    .contains("may not apply password quality requirements device-wide")) {
                 // Fine as this is expected for profile owners acting on parent
             } else {
                 throw e;
             }
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_NONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_NONE);
         }
     }
 
     private void assertCannotSetPassword(String password) {
-        NeneException ex = Assert.assertThrows(NeneException.class,
-                () -> TestApis.users().instrumented().setPassword(password));
+        NeneException ex =
+                Assert.assertThrows(
+                        NeneException.class,
+                        () -> TestApis.users().instrumented().setPassword(password));
         assertThat(ex).hasMessageThat().contains("doesn't satisfy admin policies");
     }
-
-
-
-
 }

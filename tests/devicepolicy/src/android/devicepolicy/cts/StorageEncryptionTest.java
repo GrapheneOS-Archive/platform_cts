@@ -20,14 +20,14 @@ import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.
 
 import static com.google.common.truth.Truth.assertThat;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.multiuser.annotations.RequireRunOnAdditionalUser;
-import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser;
-import com.android.bedstead.harrier.annotations.RequireStorageEncryptionSupported;
-import com.android.bedstead.harrier.annotations.RequireStorageEncryptionUnsupported;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.policies.StorageEncryption;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.RequireStorageEncryptionSupported;
+import com.android.bedstead.harrier.annotations.RequireStorageEncryptionUnsupported;
+import com.android.bedstead.multiuser.annotations.RequireRunOnAdditionalUser;
+import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser;
 
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -36,8 +36,7 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class StorageEncryptionTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final int ENCRYPTION_STATUS_UNSUPPORTED = 0;
     private static final int ENCRYPTION_STATUS_INACTIVE = 1;
@@ -48,15 +47,22 @@ public final class StorageEncryptionTest {
     @RequireStorageEncryptionSupported
     public void setStorageEncryption_runOnSystemUser_enable_isEnabled() {
         try {
-            assertThat(dpc(sDeviceState).devicePolicyManager().setStorageEncryption(
-                    dpc(sDeviceState).componentName(), /* encrypt= */ true))
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .setStorageEncryption(
+                                            dpc(sDeviceState).componentName(), /* encrypt= */ true))
                     .isEqualTo(ENCRYPTION_STATUS_ACTIVE);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().getStorageEncryption(
-                    dpc(sDeviceState).componentName())).isTrue();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getStorageEncryption(dpc(sDeviceState).componentName()))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setStorageEncryption(
-                    dpc(sDeviceState).componentName(), /* encrypt= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setStorageEncryption(dpc(sDeviceState).componentName(), /* encrypt= */ false);
         }
     }
 
@@ -64,15 +70,22 @@ public final class StorageEncryptionTest {
     @RequireRunOnAdditionalUser
     public void setStorageEncryption_runOnNonSystemUser_enable_isNotSupported() {
         try {
-            assertThat(dpc(sDeviceState).devicePolicyManager().setStorageEncryption(
-                    dpc(sDeviceState).componentName(), /* encrypt= */ true))
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .setStorageEncryption(
+                                            dpc(sDeviceState).componentName(), /* encrypt= */ true))
                     .isEqualTo(ENCRYPTION_STATUS_UNSUPPORTED);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().getStorageEncryption(
-                    dpc(sDeviceState).componentName())).isFalse();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getStorageEncryption(dpc(sDeviceState).componentName()))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setStorageEncryption(
-                    dpc(sDeviceState).componentName(), /* encrypt= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setStorageEncryption(dpc(sDeviceState).componentName(), /* encrypt= */ false);
         }
     }
 
@@ -80,31 +93,45 @@ public final class StorageEncryptionTest {
     @RequireRunOnSystemUser
     @RequireStorageEncryptionSupported
     public void setStorageEncryption_runOnSystemUser_disable_isDisabled() {
-        assertThat(dpc(sDeviceState).devicePolicyManager().setStorageEncryption(
-                dpc(sDeviceState).componentName(), /* encrypt= */ false))
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setStorageEncryption(
+                                        dpc(sDeviceState).componentName(), /* encrypt= */ false))
                 .isEqualTo(ENCRYPTION_STATUS_INACTIVE);
 
-        assertThat(dpc(sDeviceState).devicePolicyManager().getStorageEncryption(
-                dpc(sDeviceState).componentName())).isFalse();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getStorageEncryption(dpc(sDeviceState).componentName()))
+                .isFalse();
     }
 
     @CanSetPolicyTest(policy = StorageEncryption.class)
     @RequireRunOnSystemUser
     @RequireStorageEncryptionUnsupported
     public void setStorageEncryption_runOnSystemUser_isNotSupported_isDisabled() {
-        assertThat(dpc(sDeviceState).devicePolicyManager().getStorageEncryption(
-                dpc(sDeviceState).componentName())).isFalse();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getStorageEncryption(dpc(sDeviceState).componentName()))
+                .isFalse();
     }
 
     @CanSetPolicyTest(policy = StorageEncryption.class)
     @RequireRunOnAdditionalUser
     public void setStorageEncryption_runOnNonSystemUser_disable_isNotSupported() {
-        assertThat(dpc(sDeviceState).devicePolicyManager().setStorageEncryption(
-                dpc(sDeviceState).componentName(), /* encrypt= */ false))
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setStorageEncryption(
+                                        dpc(sDeviceState).componentName(), /* encrypt= */ false))
                 .isEqualTo(ENCRYPTION_STATUS_UNSUPPORTED);
 
-        assertThat(dpc(sDeviceState).devicePolicyManager().getStorageEncryption(
-                dpc(sDeviceState).componentName())).isFalse();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getStorageEncryption(dpc(sDeviceState).componentName()))
+                .isFalse();
     }
-
 }

@@ -24,19 +24,18 @@ import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest
 import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.policies.TransferOwnership
+import com.android.bedstead.enterprise.policies.TransferOwnershipForDeviceOwner
+import com.android.bedstead.enterprise.policies.TransferOwnershipForProfileOwner
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.harrier.components.registerBroadcastReceiver
-import com.android.bedstead.enterprise.policies.TransferOwnership
-import com.android.bedstead.enterprise.policies.TransferOwnershipForDeviceOwner
-import com.android.bedstead.enterprise.policies.TransferOwnershipForProfileOwner
 import com.android.bedstead.multiuser.annotations.RequireRunOnSystemUser
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.testapps.testApps
 import com.android.compatibility.common.util.ApiTest
 import com.android.eventlib.truth.EventLogsSubject.assertThat
-import com.android.queryable.queries.ReceiverQuery
 import com.android.queryable.queries.ReceiverQuery.receiver
 import com.google.common.truth.Truth.assertThat
 import org.junit.ClassRule
@@ -48,18 +47,25 @@ import org.testng.Assert.assertThrows
 // TODO(b/298202673: Add tests for behavior for all policies)
 @RunWith(BedsteadJUnit4::class)
 class TransferOwnershipTest {
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#transferOwnership", "android.app.admin.DevicePolicyManager#getTransferOwnershipBundle"])
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#transferOwnership",
+                "android.app.admin.DevicePolicyManager#getTransferOwnershipBundle",
+            ]
+    )
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = [TransferOwnership::class])
     fun transferOwnership_getTransferOwnershipBundle_bundleReceivedByTargetAdmin() {
         targetDeviceAdminTestAppSupportsTransferOwnership.install().use { testApp ->
             try {
-                deviceState.dpc().devicePolicyManager().transferOwnership(
-                    deviceState.dpc().componentName(), targetAdmin, bundle
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .transferOwnership(deviceState.dpc().componentName(), targetAdmin, bundle)
 
-                assertThat(
-                    testApp.devicePolicyManager().transferOwnershipBundle.getBoolean(KEY)).isTrue()
+                assertThat(testApp.devicePolicyManager().transferOwnershipBundle.getBoolean(KEY))
+                    .isTrue()
             } finally {
                 removeDeviceAdmin()
             }
@@ -72,25 +78,36 @@ class TransferOwnershipTest {
     fun transferOwnership_cannotSet_throwsException() {
         targetDeviceAdminTestAppSupportsTransferOwnership.install().use {
             assertThrows(SecurityException::class.java) {
-                deviceState.dpc().devicePolicyManager().transferOwnership(
-                    deviceState.dpc().componentName(), targetAdmin, bundle
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .transferOwnership(deviceState.dpc().componentName(), targetAdmin, bundle)
             }
         }
     }
 
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#transferOwnership", "android.app.admin.DevicePolicyManager#getTransferOwnershipBundle"])
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#transferOwnership",
+                "android.app.admin.DevicePolicyManager#getTransferOwnershipBundle",
+            ]
+    )
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = [TransferOwnership::class])
     fun transferOwnership_nullBundleTransferred_getTransferOwnershipBundle_emptyBundleReceivedByTargetAdmin() {
         targetDeviceAdminTestAppSupportsTransferOwnership.install().use { testApp ->
             try {
-                deviceState.dpc().devicePolicyManager().transferOwnership(
-                    deviceState.dpc().componentName(), targetAdmin,  /* bundle= */null
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .transferOwnership(
+                        deviceState.dpc().componentName(),
+                        targetAdmin,
+                        /* bundle= */ null,
+                    )
 
-                assertThat(
-                    testApp.devicePolicyManager().transferOwnershipBundle.isEmpty()).isTrue()
+                assertThat(testApp.devicePolicyManager().transferOwnershipBundle.isEmpty()).isTrue()
             } finally {
                 removeDeviceAdmin()
             }
@@ -103,9 +120,10 @@ class TransferOwnershipTest {
     fun transferOwnership_deviceOwner_ownershipTransferredToTargetAdmin() {
         targetDeviceAdminTestAppSupportsTransferOwnership.install().use {
             try {
-                deviceState.dpc().devicePolicyManager().transferOwnership(
-                    deviceState.dpc().componentName(), targetAdmin, bundle
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .transferOwnership(deviceState.dpc().componentName(), targetAdmin, bundle)
 
                 assertThat(TestApis.devicePolicy().getDeviceOwner()!!.componentName())
                     .isEqualTo(targetAdmin)
@@ -121,9 +139,10 @@ class TransferOwnershipTest {
     fun transferOwnership_profileOwner_ownershipTransferredToTargetAdmin() {
         targetDeviceAdminTestAppSupportsTransferOwnership.install().use {
             try {
-                deviceState.dpc().devicePolicyManager().transferOwnership(
-                    deviceState.dpc().componentName(), targetAdmin, bundle
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .transferOwnership(deviceState.dpc().componentName(), targetAdmin, bundle)
 
                 assertThat(TestApis.devicePolicy().getProfileOwner()!!.componentName())
                     .isEqualTo(targetAdmin)
@@ -137,19 +156,20 @@ class TransferOwnershipTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#getTransferOwnershipBundle"])
     fun getTransferOwnershipBundle_nonDpc_throwsException() {
-            targetDeviceAdminTestAppSupportsTransferOwnership.install().use {
-                try {
-                    deviceState.dpc().devicePolicyManager().transferOwnership(
-                        deviceState.dpc().componentName(), targetAdmin, bundle
-                    )
-                    assertThrows(SecurityException::class.java) {
-                        localDevicePolicyManager.transferOwnershipBundle
-                    }
-                } finally {
-                    removeDeviceAdmin()
+        targetDeviceAdminTestAppSupportsTransferOwnership.install().use {
+            try {
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .transferOwnership(deviceState.dpc().componentName(), targetAdmin, bundle)
+                assertThrows(SecurityException::class.java) {
+                    localDevicePolicyManager.transferOwnershipBundle
                 }
+            } finally {
+                removeDeviceAdmin()
             }
         }
+    }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#transferOwnership"])
     @Postsubmit(reason = "new test")
@@ -157,9 +177,14 @@ class TransferOwnershipTest {
     fun transferOwnership_invalidTarget_throwsException() {
         try {
             assertThrows(IllegalArgumentException::class.java) {
-                deviceState.dpc().devicePolicyManager().transferOwnership(
-                    deviceState.dpc().componentName(), invalidComponentName, bundle
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .transferOwnership(
+                        deviceState.dpc().componentName(),
+                        invalidComponentName,
+                        bundle,
+                    )
             }
         } finally {
             removeDeviceAdmin()
@@ -173,12 +198,14 @@ class TransferOwnershipTest {
     fun transferOwnership_disableCamera_policyRetainedAfterTransfer() {
         targetDeviceAdminTestAppSupportsTransferOwnership.install().use { testApp ->
             try {
-                deviceState.dpc().devicePolicyManager().setCameraDisabled(
-                    deviceState.dpc().componentName(), true
-                )
-                deviceState.dpc().devicePolicyManager().transferOwnership(
-                    deviceState.dpc().componentName(), targetAdmin, bundle
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .setCameraDisabled(deviceState.dpc().componentName(), true)
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .transferOwnership(deviceState.dpc().componentName(), targetAdmin, bundle)
                 assertThat(testApp.devicePolicyManager().getCameraDisabled(targetAdmin)).isTrue()
             } finally {
                 removeDeviceAdmin()
@@ -193,15 +220,15 @@ class TransferOwnershipTest {
     fun transferOwnership_profileOwner_sendsOwnerChangedBroadcast() {
         targetDeviceAdminTestAppSupportsTransferOwnership.install().use {
             try {
-                deviceState.registerBroadcastReceiver(ACTION_PROFILE_OWNER_CHANGED)
-                    .use { receiver ->
-                        deviceState.dpc().devicePolicyManager().transferOwnership(
-                            deviceState.dpc().componentName(), targetAdmin, bundle
-                        )
-                        assertThat(receiver.awaitForBroadcast()!!.action).isEqualTo(
-                            ACTION_PROFILE_OWNER_CHANGED
-                        )
-                    }
+                deviceState.registerBroadcastReceiver(ACTION_PROFILE_OWNER_CHANGED).use { receiver
+                    ->
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .transferOwnership(deviceState.dpc().componentName(), targetAdmin, bundle)
+                    assertThat(receiver.awaitForBroadcast()!!.action)
+                        .isEqualTo(ACTION_PROFILE_OWNER_CHANGED)
+                }
             } finally {
                 removeDeviceAdmin()
             }
@@ -216,14 +243,14 @@ class TransferOwnershipTest {
     fun transferOwnership_deviceOwner_sendsOwnerChangedBroadcast() {
         targetDeviceAdminTestAppSupportsTransferOwnership.install().use {
             try {
-                deviceState.registerBroadcastReceiver(ACTION_DEVICE_OWNER_CHANGED)
-                    .use { receiver ->
-                        deviceState.dpc().devicePolicyManager().transferOwnership(
-                            deviceState.dpc().componentName(), targetAdmin, bundle
-                        )
+                deviceState.registerBroadcastReceiver(ACTION_DEVICE_OWNER_CHANGED).use { receiver ->
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .transferOwnership(deviceState.dpc().componentName(), targetAdmin, bundle)
 
-                        receiver.awaitForBroadcastOrFail()
-                    }
+                    receiver.awaitForBroadcastOrFail()
+                }
             } finally {
                 removeDeviceAdmin()
             }
@@ -236,9 +263,10 @@ class TransferOwnershipTest {
     fun transferOwnership_noMetadata_throwsException() {
         targetDeviceAdminTestAppDoesNotSupportTransferOwnership.install().use {
             assertThrows(IllegalArgumentException::class.java) {
-                deviceState.dpc().devicePolicyManager().transferOwnership(
-                    deviceState.dpc().componentName(), targetAdmin, emptyBundle
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .transferOwnership(deviceState.dpc().componentName(), targetAdmin, emptyBundle)
             }
         }
     }
@@ -249,22 +277,22 @@ class TransferOwnershipTest {
     fun transferOwnership_sameAdmin_throwsException() {
         targetDeviceAdminTestAppSupportsTransferOwnership.install().use {
             assertThrows(IllegalArgumentException::class.java) {
-                deviceState.dpc().devicePolicyManager().transferOwnership(
-                    deviceState.dpc().componentName(), deviceState.dpc().componentName(),
-                    emptyBundle
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .transferOwnership(
+                        deviceState.dpc().componentName(),
+                        deviceState.dpc().componentName(),
+                        emptyBundle,
+                    )
             }
         }
     }
 
-    /**
-     * Remove whichever device admin (device owner or profile owner) the test is running for.
-     */
+    /** Remove whichever device admin (device owner or profile owner) the test is running for. */
     private fun removeDeviceAdmin() {
         TestApis.devicePolicy().getDeviceOwner()?.remove()
-        TestApis.users().all().forEach {
-            TestApis.devicePolicy().getProfileOwner(it)?.remove()
-        }
+        TestApis.users().all().forEach { TestApis.devicePolicy().getProfileOwner(it)?.remove() }
     }
 
     @ApiTest(apis = ["android.app.admin.DeviceAdminReceiver#onTransferOwnershipCompleted"])
@@ -272,16 +300,28 @@ class TransferOwnershipTest {
     @PolicyAppliesTest(policy = [TransferOwnership::class])
     @Test
     fun transferOwnership_callsOnTransferOwnershipCompletedCallback() {
-        targetDeviceAdminTestAppSupportsTransferOwnership.install().use {testApp ->
+        targetDeviceAdminTestAppSupportsTransferOwnership.install().use { testApp ->
             try {
-                deviceState.dpc().devicePolicyManager().transferOwnership(
-                    deviceState.dpc().componentName(), targetAdmin, bundle
-                )
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .transferOwnership(deviceState.dpc().componentName(), targetAdmin, bundle)
 
-                assertThat(testApp.events().transferOwnershipComplete()
-                    .whereDeviceAdminReceiver().broadcastReceiver().receiverClass().className().isEqualTo(
-                        targetAdmin.className)
-                    .whereBundle().key(KEY).booleanValue().isEqualTo(bundle.getBoolean(KEY))).eventOccurred()
+                assertThat(
+                        testApp
+                            .events()
+                            .transferOwnershipComplete()
+                            .whereDeviceAdminReceiver()
+                            .broadcastReceiver()
+                            .receiverClass()
+                            .className()
+                            .isEqualTo(targetAdmin.className)
+                            .whereBundle()
+                            .key(KEY)
+                            .booleanValue()
+                            .isEqualTo(bundle.getBoolean(KEY))
+                    )
+                    .eventOccurred()
             } finally {
                 removeDeviceAdmin()
             }
@@ -290,41 +330,50 @@ class TransferOwnershipTest {
 
     // TODO: Add test of onTransferAffiliatedProfileOwnershipComplete
     companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
         private val targetDeviceAdminTestAppSupportsTransferOwnership =
-            deviceState.testApps().query()
-                .whereIsDeviceAdmin().isTrue()
-                .whereReceivers().contains(
-                    receiver().where().metadata().key(
-                        "supports-transfer-ownership"
-                    ).stringValue().isEqualTo("true")
-                ).get()
+            deviceState
+                .testApps()
+                .query()
+                .whereIsDeviceAdmin()
+                .isTrue()
+                .whereReceivers()
+                .contains(
+                    receiver()
+                        .where()
+                        .metadata()
+                        .key("supports-transfer-ownership")
+                        .stringValue()
+                        .isEqualTo("true")
+                )
+                .get()
         private val targetDeviceAdminTestAppDoesNotSupportTransferOwnership =
-            deviceState.testApps().query()
-                .whereIsDeviceAdmin().isTrue()
-                .whereReceivers().contains(
-                    receiver().where().metadata().key(
-                        "supports-transfer-ownership"
-                    ).doesNotExist()
-                ).get()
+            deviceState
+                .testApps()
+                .query()
+                .whereIsDeviceAdmin()
+                .isTrue()
+                .whereReceivers()
+                .contains(
+                    receiver().where().metadata().key("supports-transfer-ownership").doesNotExist()
+                )
+                .get()
         private const val KEY = "VALUE"
         private const val ACTION_DEVICE_OWNER_CHANGED = "android.app.action.DEVICE_OWNER_CHANGED"
         private const val ACTION_PROFILE_OWNER_CHANGED = "android.app.action.PROFILE_OWNER_CHANGED"
         private val bundle = PersistableBundle().apply { putBoolean(KEY, true) }
 
         private val emptyBundle = PersistableBundle()
-        private val targetAdmin = ComponentName(
-            targetDeviceAdminTestAppSupportsTransferOwnership.packageName(),
-            targetDeviceAdminTestAppSupportsTransferOwnership.packageName()
-                    + ".DeviceAdminReceiver"
-        )
+        private val targetAdmin =
+            ComponentName(
+                targetDeviceAdminTestAppSupportsTransferOwnership.packageName(),
+                targetDeviceAdminTestAppSupportsTransferOwnership.packageName() +
+                    ".DeviceAdminReceiver",
+            )
         private val invalidComponentName = ComponentName("invalid", "invalid")
         private val localDevicePolicyManager =
-            TestApis.context().instrumentedContext().getSystemService(
-                DevicePolicyManager::class.java
-            )!!
+            TestApis.context()
+                .instrumentedContext()
+                .getSystemService(DevicePolicyManager::class.java)!!
     }
 }

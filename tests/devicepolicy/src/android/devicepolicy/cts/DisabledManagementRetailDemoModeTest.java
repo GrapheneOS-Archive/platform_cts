@@ -311,7 +311,7 @@ public final class DisabledManagementRetailDemoModeTest {
     })
     @RequiresFlagsEnabled(Flags.FLAG_FORCE_REMOVE_ADMIN_SKIP_FEATURE_CHECK_FOR_RETAIL_DEMO)
     // TODO(b/526465001): Write a test not needing root instrumentation and consider removing
-    // this one 
+    // this one
     @RequireRootInstrumentation(reason = "Requires MANAGE_USERS permission")
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getDeviceOwnerUserId")

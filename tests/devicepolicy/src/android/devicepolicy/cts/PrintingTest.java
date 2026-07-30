@@ -61,35 +61,40 @@ import org.junit.runner.RunWith;
 @RequireFeature("android.software.print")
 public final class PrintingTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String PRINT_NAME = "print";
-    private static final PrintDocumentAdapter PRINT_DOCUMENT_ADAPTER = new PrintDocumentAdapter() {
-        @Override
-        public void onLayout(PrintAttributes oldAttributes, PrintAttributes newAttributes,
-                CancellationSignal cancellationSignal, LayoutResultCallback callback,
-                Bundle extras) {
+    private static final PrintDocumentAdapter PRINT_DOCUMENT_ADAPTER =
+            new PrintDocumentAdapter() {
+                @Override
+                public void onLayout(
+                        PrintAttributes oldAttributes,
+                        PrintAttributes newAttributes,
+                        CancellationSignal cancellationSignal,
+                        LayoutResultCallback callback,
+                        Bundle extras) {}
 
-        }
-
-        @Override
-        public void onWrite(PageRange[] pages, ParcelFileDescriptor destination,
-                CancellationSignal cancellationSignal, WriteResultCallback callback) {
-
-        }
-    };
+                @Override
+                public void onWrite(
+                        PageRange[] pages,
+                        ParcelFileDescriptor destination,
+                        CancellationSignal cancellationSignal,
+                        WriteResultCallback callback) {}
+            };
 
     @CannotSetPolicyTest(policy = DisallowPrinting.class)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
     public void addUserRestriction_disallowPrinting_cannotSet_throwsException() {
         try (CleanUpDisallowPrintingResource cleanUpResource =
-                     new CleanUpDisallowPrintingResource()) {
-            assertThrows(SecurityException.class,
-                    () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                            dpc(sDeviceState).componentName(), DISALLOW_PRINTING));
+                new CleanUpDisallowPrintingResource()) {
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .addUserRestriction(
+                                            dpc(sDeviceState).componentName(), DISALLOW_PRINTING));
         }
     }
 
@@ -98,9 +103,10 @@ public final class PrintingTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
     public void addUserRestriction_disallowPrinting_isSet() {
         try (CleanUpDisallowPrintingResource cleanUpResource =
-                     new CleanUpDisallowPrintingResource()) {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_PRINTING);
+                new CleanUpDisallowPrintingResource()) {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_PRINTING);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_PRINTING))
                     .isTrue();
@@ -112,9 +118,10 @@ public final class PrintingTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
     public void addUserRestriction_disallowPrinting_isNotSet() {
         try (CleanUpDisallowPrintingResource cleanUpResource =
-                     new CleanUpDisallowPrintingResource()) {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_PRINTING);
+                new CleanUpDisallowPrintingResource()) {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_PRINTING);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_PRINTING))
                     .isFalse();
@@ -162,9 +169,14 @@ public final class PrintingTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
     public void print_disallowPrintingIsSet_returnsNull() throws Exception {
-        PrintJob printJob = ActivityContext.getWithContext(
-                (ctx) -> ctx.getSystemService(PrintManager.class)
-                        .print(PRINT_NAME, PRINT_DOCUMENT_ADAPTER, /* attributes= */ null));
+        PrintJob printJob =
+                ActivityContext.getWithContext(
+                        (ctx) ->
+                                ctx.getSystemService(PrintManager.class)
+                                        .print(
+                                                PRINT_NAME,
+                                                PRINT_DOCUMENT_ADAPTER,
+                                                /* attributes= */ null));
 
         assertThat(printJob).isNull();
     }
@@ -174,9 +186,14 @@ public final class PrintingTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_PRINTING")
     public void print_disallowPrintingIsNotSet_doesNotReturnNull() throws Exception {
-        PrintJob printJob = ActivityContext.getWithContext(
-                (ctx) -> ctx.getSystemService(PrintManager.class)
-                        .print(PRINT_NAME, PRINT_DOCUMENT_ADAPTER, /* attributes= */ null));
+        PrintJob printJob =
+                ActivityContext.getWithContext(
+                        (ctx) ->
+                                ctx.getSystemService(PrintManager.class)
+                                        .print(
+                                                PRINT_NAME,
+                                                PRINT_DOCUMENT_ADAPTER,
+                                                /* attributes= */ null));
 
         assertThat(printJob).isNotNull();
     }
@@ -185,9 +202,9 @@ public final class PrintingTest {
         @Override
         public void close() {
             try {
-                dpc(sDeviceState).devicePolicyManager()
-                        .clearUserRestriction(dpc(sDeviceState).componentName(),
-                                DISALLOW_PRINTING);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_PRINTING);
             } catch (Exception e) {
                 // Expected
             }

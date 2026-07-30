@@ -46,46 +46,63 @@ import org.junit.runner.RunWith;
 
 @RunWith(BedsteadJUnit4.class)
 public final class PersistentIntentResolvingTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String TEST_ACTION = "com.android.cts.deviceandprofileowner.CONFIRM";
 
     private static final TestApp sTestAppWithMultipleActivities =
-            testApps(sDeviceState).query()
-                    .whereActivities().contains(
-                            activity().where().intentFilters().contains(
-                                    intentFilter()
-                                            .where().categories().contains(
-                                                    Intent.CATEGORY_DEFAULT)
-                                            .where().actions().contains(TEST_ACTION)))
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(
+                            activity()
+                                    .where()
+                                    .intentFilters()
+                                    .contains(
+                                            intentFilter()
+                                                    .where()
+                                                    .categories()
+                                                    .contains(Intent.CATEGORY_DEFAULT)
+                                                    .where()
+                                                    .actions()
+                                                    .contains(TEST_ACTION)))
                     .get();
 
     private static final ActivityInfo PREFERRED_ACTIVITY =
-            sTestAppWithMultipleActivities.activities().query()
-                    .where().intentFilters().contains(
-                            intentFilter().where().actions().contains(TEST_ACTION))
+            sTestAppWithMultipleActivities
+                    .activities()
+                    .query()
+                    .where()
+                    .intentFilters()
+                    .contains(intentFilter().where().actions().contains(TEST_ACTION))
                     .get();
     private static final ActivityInfo UNPREFERRED_ACTIVITY =
-            sTestAppWithMultipleActivities.activities().query()
-                    .where().intentFilters().contains(
-                            intentFilter().where().actions().contains(TEST_ACTION))
-                    .where().activityClass().className()
-                        .isNotEqualTo(PREFERRED_ACTIVITY.className())
+            sTestAppWithMultipleActivities
+                    .activities()
+                    .query()
+                    .where()
+                    .intentFilters()
+                    .contains(intentFilter().where().actions().contains(TEST_ACTION))
+                    .where()
+                    .activityClass()
+                    .className()
+                    .isNotEqualTo(PREFERRED_ACTIVITY.className())
                     .get();
 
     @PolicyAppliesTest(policy = PersistentPreferredActivities.class)
     @Postsubmit(reason = "new test")
     public void sendIntent_hasMultipleDefaultReceivers_launchesResolverActivity() {
         try (TestAppInstance testAppInstance = sTestAppWithMultipleActivities.install()) {
-            ActivityOptions options = ActivityOptions.makeBasic()
-                    .setLaunchDisplayId(Display.DEFAULT_DISPLAY);
-            TestApis.context().instrumentedContext().startActivity(
-                    new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    options.toBundle());
+            ActivityOptions options =
+                    ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+            TestApis.context()
+                    .instrumentedContext()
+                    .startActivity(
+                            new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            options.toBundle());
 
-            Poll.forValue("Recent Activities contain resolver",
+            Poll.forValue(
+                            "Recent Activities contain resolver",
                             this::checkRecentActivitiesContainResolver)
                     .toBeEqualTo(true)
                     .errorOnFail()
@@ -94,74 +111,86 @@ public final class PersistentIntentResolvingTest {
     }
 
     @PolicyAppliesTest(policy = PersistentPreferredActivities.class)
-    @ApiTest(apis="android.admin.app.DevicePolicyManager#addPersistentPreferredActivity")
+    @ApiTest(apis = "android.admin.app.DevicePolicyManager#addPersistentPreferredActivity")
     @Postsubmit(reason = "new test")
     public void sendIntent_hasPreferredReceiver_launchesPreferredActivity() {
         try (TestAppInstance testAppInstance = sTestAppWithMultipleActivities.install()) {
             try {
                 IntentFilter intentFilter = new IntentFilter(TEST_ACTION);
                 intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .addPersistentPreferredActivity(
                                 dpc(sDeviceState).componentName(),
                                 intentFilter,
-                                new ComponentName(testAppInstance.packageName(),
+                                new ComponentName(
+                                        testAppInstance.packageName(),
                                         PREFERRED_ACTIVITY.className()));
 
-                ActivityOptions options = ActivityOptions.makeBasic()
-                        .setLaunchDisplayId(Display.DEFAULT_DISPLAY);
-                TestApis.context().instrumentedContext().startActivity(
-                        new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        options.toBundle());
+                ActivityOptions options =
+                        ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+                TestApis.context()
+                        .instrumentedContext()
+                        .startActivity(
+                                new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                options.toBundle());
 
-                Poll.forValue("Recent activities contain preferred activity",
-                                () -> checkRecentActivitiesContainActivity(
-                                        PREFERRED_ACTIVITY.className()))
+                Poll.forValue(
+                                "Recent activities contain preferred activity",
+                                () ->
+                                        checkRecentActivitiesContainActivity(
+                                                PREFERRED_ACTIVITY.className()))
                         .toBeEqualTo(true)
                         .errorOnFail()
                         .await();
-                Poll.forValue("Recent activities does not contain unpreferred activity",
-                                () -> checkRecentActivitiesContainActivity(
-                                        UNPREFERRED_ACTIVITY.className()))
+                Poll.forValue(
+                                "Recent activities does not contain unpreferred activity",
+                                () ->
+                                        checkRecentActivitiesContainActivity(
+                                                UNPREFERRED_ACTIVITY.className()))
                         .toBeEqualTo(false)
                         .errorOnFail()
                         .await();
             } finally {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .clearPackagePersistentPreferredActivities(
-                                dpc(sDeviceState).componentName(),
-                                testAppInstance.packageName());
+                                dpc(sDeviceState).componentName(), testAppInstance.packageName());
             }
         }
     }
 
-
-
     @PolicyAppliesTest(policy = PersistentPreferredActivities.class)
-    @ApiTest(apis="android.admin.app.DevicePolicyManager#clearPackagePersistentPreferredActivities")
+    @ApiTest(
+            apis =
+                    "android.admin.app.DevicePolicyManager#clearPackagePersistentPreferredActivities")
     @Postsubmit(reason = "new test")
     public void sendIntent_clearPreferredActivity_launchesResolverActivity() {
         try (TestAppInstance testAppInstance = sTestAppWithMultipleActivities.install()) {
             IntentFilter intentFilter = new IntentFilter(TEST_ACTION);
             intentFilter.addCategory(Intent.CATEGORY_DEFAULT);
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .addPersistentPreferredActivity(
                             dpc(sDeviceState).componentName(),
                             intentFilter,
                             new ComponentName(
                                     testAppInstance.packageName(), PREFERRED_ACTIVITY.className()));
 
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .clearPackagePersistentPreferredActivities(
-                            dpc(sDeviceState).componentName(),
-                            testAppInstance.packageName());
-            ActivityOptions options = ActivityOptions.makeBasic()
-                    .setLaunchDisplayId(Display.DEFAULT_DISPLAY);
-            TestApis.context().instrumentedContext().startActivity(
-                    new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    options.toBundle());
+                            dpc(sDeviceState).componentName(), testAppInstance.packageName());
+            ActivityOptions options =
+                    ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY);
+            TestApis.context()
+                    .instrumentedContext()
+                    .startActivity(
+                            new Intent(TEST_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            options.toBundle());
 
-            Poll.forValue("Recent Activities contain resolver",
+            Poll.forValue(
+                            "Recent Activities contain resolver",
                             this::checkRecentActivitiesContainResolver)
                     .toBeEqualTo(true)
                     .errorOnFail()
@@ -170,14 +199,12 @@ public final class PersistentIntentResolvingTest {
     }
 
     private boolean checkRecentActivitiesContainResolver() {
-        return TestApis.activities().recentActivities()
-                .stream().anyMatch(ComponentReference::isResolver);
+        return TestApis.activities().recentActivities().stream()
+                .anyMatch(ComponentReference::isResolver);
     }
 
     private boolean checkRecentActivitiesContainActivity(String activityName) {
-        return TestApis.activities().recentActivities()
-                .stream().anyMatch(a -> a.componentName().getClassName()
-                        .equals(activityName));
+        return TestApis.activities().recentActivities().stream()
+                .anyMatch(a -> a.componentName().getClassName().equals(activityName));
     }
-
 }

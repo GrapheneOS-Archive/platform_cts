@@ -50,9 +50,7 @@ import org.junit.runner.RunWith;
 
 @RunWith(BedsteadJUnit4.class)
 public final class PolicyUpdateReceiverTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -69,13 +67,13 @@ public final class PolicyUpdateReceiverTest {
 
     private static final Bundle STRING_BUNDLE = Bundle.forPair("key", "value");
 
-
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {
-            "android.app.admin.PolicyUpdateReceiver#onReceive",
-            "android.app.admin.PolicyUpdateReceiver#onPolicySetResult",
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.PolicyUpdateReceiver#onReceive",
+                "android.app.admin.PolicyUpdateReceiver#onPolicySetResult",
+            })
     public void onReceive_devicePolicySetResultReceived_callsOnPolicySetResultWithCorrectParams() {
         Intent intent = createPolicyUpdateIntent(ACTION_DEVICE_POLICY_SET_RESULT);
         PolicyUpdateReceiverImpl receiver = new PolicyUpdateReceiverImpl();
@@ -89,10 +87,11 @@ public final class PolicyUpdateReceiverTest {
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {
-            "android.app.admin.PolicyUpdateReceiver#onReceive",
-            "android.app.admin.PolicyUpdateReceiver#onPolicyChanged",
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.PolicyUpdateReceiver#onReceive",
+                "android.app.admin.PolicyUpdateReceiver#onPolicyChanged",
+            })
     public void onReceive_DevicePolicyChangedReceived_callsOnPolicyChangedWithCorrectParams() {
         Intent intent = createPolicyUpdateIntent(ACTION_DEVICE_POLICY_CHANGED);
         PolicyUpdateReceiverImpl receiver = new PolicyUpdateReceiverImpl();
@@ -203,8 +202,8 @@ public final class PolicyUpdateReceiverTest {
             PolicyUpdateReceiverImpl receiver, String policyKey) {
         assertThat(receiver.mPolicyIdentifier).isEqualTo(policyKey);
         assertThat(receiver.mTargetUser).isEqualTo(TARGET_USER);
-        assertThat(receiver.mPolicyUpdateResult.getResultCode()).isEqualTo(
-                POLICY_UPDATE_RESULT_CODE);
+        assertThat(receiver.mPolicyUpdateResult.getResultCode())
+                .isEqualTo(POLICY_UPDATE_RESULT_CODE);
         for (String key : STRING_BUNDLE.keySet()) {
             assertThat(receiver.mAdditionalParams.getString(key))
                     .isEqualTo(STRING_BUNDLE.getString(key));
@@ -221,8 +220,11 @@ public final class PolicyUpdateReceiverTest {
 
         @Override
         public void onPolicySetResult(
-                Context context, String policyIdentifier, Bundle additionalPolicyParams,
-                TargetUser targetUser, PolicyUpdateResult policyUpdateResult) {
+                Context context,
+                String policyIdentifier,
+                Bundle additionalPolicyParams,
+                TargetUser targetUser,
+                PolicyUpdateResult policyUpdateResult) {
             mPolicySetResultCalled = true;
             mPolicyIdentifier = policyIdentifier;
             mAdditionalParams = additionalPolicyParams;
@@ -232,8 +234,11 @@ public final class PolicyUpdateReceiverTest {
 
         @Override
         public void onPolicyChanged(
-                Context context, String policyIdentifier, Bundle additionalPolicyParams,
-                TargetUser targetUser, PolicyUpdateResult policyUpdateResult) {
+                Context context,
+                String policyIdentifier,
+                Bundle additionalPolicyParams,
+                TargetUser targetUser,
+                PolicyUpdateResult policyUpdateResult) {
             mPolicyChangedCalled = true;
             mPolicyIdentifier = policyIdentifier;
             mAdditionalParams = additionalPolicyParams;

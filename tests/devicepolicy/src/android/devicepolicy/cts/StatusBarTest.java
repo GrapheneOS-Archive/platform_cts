@@ -26,10 +26,10 @@ import static com.google.common.truth.Truth.assertThat;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
+import com.android.bedstead.enterprise.policies.StatusBarDisabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.StatusBarDisabled;
 import com.android.bedstead.multiuser.annotations.RequireRunOnPrimaryUser;
 import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppActivityReference;
@@ -49,17 +49,21 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class StatusBarTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    private static final TestApp sTestApp = testApps(sDeviceState).query()
-            .whereActivities().contains(
-                    activity()
-                            .where().exported().isTrue()
-                            .where().intentFilters().isEmpty()
-            )
-            .get();
+    private static final TestApp sTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(
+                            activity()
+                                    .where()
+                                    .exported()
+                                    .isTrue()
+                                    .where()
+                                    .intentFilters()
+                                    .isEmpty())
+                    .get();
 
     @Interactive
     @Test
@@ -70,13 +74,18 @@ public final class StatusBarTest {
     public void statusBar_personalActivityIsInForeground_doesNotIncludeWorkBadge()
             throws Exception {
         try (TestAppInstance testApp = sTestApp.install()) {
-            testApp.activities().query()
-                    .whereActivity().exported().isTrue()
-                    .whereActivity().intentFilters().isEmpty()
-                    .get().start();
+            testApp.activities()
+                    .query()
+                    .whereActivity()
+                    .exported()
+                    .isTrue()
+                    .whereActivity()
+                    .intentFilters()
+                    .isEmpty()
+                    .get()
+                    .start();
 
-            assertThat(Step.execute(DoesTheStatusBarContainWorkIconStep.class))
-                    .isFalse();
+            assertThat(Step.execute(DoesTheStatusBarContainWorkIconStep.class)).isFalse();
         }
     }
 
@@ -88,10 +97,16 @@ public final class StatusBarTest {
     @NotFullyAutomated(reason = "DoesTheStatusBarContainWorkIconStep")
     public void statusBar_workActivityIsInForeground_includesWorkBadge() throws Exception {
         try (TestAppInstance testApp = sTestApp.install(workProfile(sDeviceState))) {
-            TestAppActivityReference t = testApp.activities().query()
-                    .whereActivity().exported().isTrue()
-                    .whereActivity().intentFilters().isEmpty()
-                    .get();
+            TestAppActivityReference t =
+                    testApp.activities()
+                            .query()
+                            .whereActivity()
+                            .exported()
+                            .isTrue()
+                            .whereActivity()
+                            .intentFilters()
+                            .isEmpty()
+                            .get();
 
             // TODO: For some reason on a freshly reset device it doesn't reliably show the work
             //  icon first time. I've tried with various delays before and after creating work
@@ -100,47 +115,55 @@ public final class StatusBarTest {
                 t.start();
             }
 
-            assertThat(Step.execute(DoesTheStatusBarContainWorkIconStep.class))
-                    .isTrue();
+            assertThat(Step.execute(DoesTheStatusBarContainWorkIconStep.class)).isTrue();
         }
     }
 
     @Postsubmit(reason = "new test")
     @CannotSetPolicyTest(policy = StatusBarDisabled.class, includeNonDeviceAdminStates = false)
     public void setStatusBarDisabled_notAllowed_throwsException() {
-        Assert.assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().setStatusBarDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ true);
-        });
+        Assert.assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setStatusBarDisabled(
+                                    dpc(sDeviceState).componentName(), /* disabled= */ true);
+                });
     }
 
     @Postsubmit(reason = "new test")
     @CannotSetPolicyTest(policy = StatusBarDisabled.class, includeNonDeviceAdminStates = false)
     public void isStatusBarDisabled_notAllowed_throwsException() {
-        Assert.assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().isStatusBarDisabled();
-        });
+        Assert.assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState).devicePolicyManager().isStatusBarDisabled();
+                });
     }
 
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = StatusBarDisabled.class)
     public void setStatusBarDisabled_true_isStatusBarDisabledIsTrue() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setStatusBarDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setStatusBarDisabled(dpc(sDeviceState).componentName(), /* disabled= */ true);
 
             assertThat(dpc(sDeviceState).devicePolicyManager().isStatusBarDisabled()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setStatusBarDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setStatusBarDisabled(dpc(sDeviceState).componentName(), /* disabled= */ false);
         }
     }
 
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = StatusBarDisabled.class)
     public void setStatusBarDisabled_false_isStatusBarDisabledIsFalse() {
-        dpc(sDeviceState).devicePolicyManager().setStatusBarDisabled(
-                dpc(sDeviceState).componentName(), /* disabled= */ false);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setStatusBarDisabled(dpc(sDeviceState).componentName(), /* disabled= */ false);
 
         assertThat(dpc(sDeviceState).devicePolicyManager().isStatusBarDisabled()).isFalse();
     }

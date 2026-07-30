@@ -26,13 +26,13 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.provider.Settings;
 
+import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnProfileOwnerProfileWithNoDeviceOwner;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.bedstead.harrier.annotations.EnumTestParameter;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnProfileOwnerProfileWithNoDeviceOwner;
 import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -57,8 +57,7 @@ public final class RingtoneTest {
         }
     }
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
 
@@ -70,12 +69,12 @@ public final class RingtoneTest {
     @IncludeRunOnProfileOwnerProfileWithNoDeviceOwner
     public void getActualDefaultRingtoneUri_matchesSettingsProviderRingtone(
             @EnumTestParameter(RingtoneConfig.class) RingtoneConfig config) {
-        String defaultRingtone = Settings.System.getString(
-                sContext.getContentResolver(), config.mRingtoneName);
+        String defaultRingtone =
+                Settings.System.getString(sContext.getContentResolver(), config.mRingtoneName);
         Uri expectedUri = getUriWithoutUserId(defaultRingtone);
-        Uri actualRingtoneUri = getUriWithoutUserId(
-                RingtoneManager.getActualDefaultRingtoneUri(
-                        sContext, config.mType));
+        Uri actualRingtoneUri =
+                getUriWithoutUserId(
+                        RingtoneManager.getActualDefaultRingtoneUri(sContext, config.mType));
 
         assertThat(expectedUri).isEqualTo(actualRingtoneUri);
     }
@@ -86,18 +85,15 @@ public final class RingtoneTest {
     public void getActualDefaultRingtoneUri_syncParentSoundsIsTrue_returnsDefaultRingtone(
             @EnumTestParameter(RingtoneConfig.class) RingtoneConfig config) {
         int originalSyncParentSounds = TestApis.settings().secure().getInt(SYNC_PARENT_SOUNDS);
-        Uri originalUri = RingtoneManager.getActualDefaultRingtoneUri(
-                sContext, config.mType);
+        Uri originalUri = RingtoneManager.getActualDefaultRingtoneUri(sContext, config.mType);
         try {
-            RingtoneManager.setActualDefaultRingtoneUri(
-                    sContext, config.mType, RINGTONE_URI);
+            RingtoneManager.setActualDefaultRingtoneUri(sContext, config.mType, RINGTONE_URI);
             TestApis.settings().secure().putInt(SYNC_PARENT_SOUNDS, 1);
 
-            assertThat(RingtoneManager.getActualDefaultRingtoneUri(
-                    sContext, config.mType)).isEqualTo(originalUri);
+            assertThat(RingtoneManager.getActualDefaultRingtoneUri(sContext, config.mType))
+                    .isEqualTo(originalUri);
         } finally {
-            RingtoneManager.setActualDefaultRingtoneUri(
-                    sContext, config.mType, originalUri);
+            RingtoneManager.setActualDefaultRingtoneUri(sContext, config.mType, originalUri);
             TestApis.settings().secure().putInt(SYNC_PARENT_SOUNDS, originalSyncParentSounds);
         }
     }

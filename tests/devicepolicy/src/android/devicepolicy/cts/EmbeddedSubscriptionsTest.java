@@ -31,13 +31,13 @@ import android.telephony.euicc.EuiccManager;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
+import com.android.bedstead.enterprise.policies.EmbeddedSubscription;
+import com.android.bedstead.enterprise.policies.EmbeddedSubscriptionSwitchAfterDownload;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.harrier.annotations.RequireTelephonySupport;
-import com.android.bedstead.enterprise.policies.EmbeddedSubscription;
-import com.android.bedstead.enterprise.policies.EmbeddedSubscriptionSwitchAfterDownload;
 import com.android.bedstead.nene.utils.BlockingPendingIntent;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -54,9 +54,7 @@ import java.util.Set;
 @RequireFeature(FEATURE_TELEPHONY_EUICC)
 public final class EmbeddedSubscriptionsTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     public static final Duration SUBSCRIPTION_DOWNLOAD_WAIT_TIME = Duration.ofSeconds(120);
 
@@ -78,29 +76,35 @@ public final class EmbeddedSubscriptionsTest {
     @Postsubmit(reason = "new test")
     @Test
     public void getSubscriptionIds_noPermission_throws() throws Exception {
-        assertThrows(SecurityException.class,
+        assertThrows(
+                SecurityException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().getSubscriptionIds());
     }
 
     @ApiTest(apis = "android.telephony.euicc.EuiccManager#downloadSubscription")
-    @CannotSetPolicyTest(policy = EmbeddedSubscriptionSwitchAfterDownload.class,
+    @CannotSetPolicyTest(
+            policy = EmbeddedSubscriptionSwitchAfterDownload.class,
             includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @Test
     public void downloadSubscription_withSwitchAfterDownloadAsTrue_failsAsNotAllowed() {
-        assumeTrue("Test requires embedded subscriptions to be enabled on the device",
+        assumeTrue(
+                "Test requires embedded subscriptions to be enabled on the device",
                 dpc(sDeviceState).euiccManager().isEnabled());
         BlockingPendingIntent blockingPendingIntent = BlockingPendingIntent.getBroadcast();
         DownloadableSubscription downloadableSubscription =
                 DownloadableSubscription.forActivationCode("");
 
-        dpc(sDeviceState).euiccManager().downloadSubscription(
-                downloadableSubscription, /*switchAfterDownload*/true,
-                blockingPendingIntent.pendingIntent());
+        dpc(sDeviceState)
+                .euiccManager()
+                .downloadSubscription(
+                        downloadableSubscription, /*switchAfterDownload*/
+                        true,
+                        blockingPendingIntent.pendingIntent());
 
         Intent intent = blockingPendingIntent.await(SUBSCRIPTION_DOWNLOAD_WAIT_TIME.toMillis());
-        assertThat(
-                intent.hasExtra(EuiccManager.EXTRA_EMBEDDED_SUBSCRIPTION_DETAILED_CODE)).isFalse();
+        assertThat(intent.hasExtra(EuiccManager.EXTRA_EMBEDDED_SUBSCRIPTION_DETAILED_CODE))
+                .isFalse();
         assertThat(intent.hasExtra(EuiccManager.EXTRA_EMBEDDED_SUBSCRIPTION_ERROR_CODE)).isFalse();
     }
 }

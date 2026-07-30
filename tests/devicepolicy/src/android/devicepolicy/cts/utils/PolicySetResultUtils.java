@@ -36,19 +36,36 @@ import java.time.Duration;
 public class PolicySetResultUtils {
 
     public static void assertPolicySetResultReceived(
-            DeviceState deviceState, String policyIdentifier, int resultKey, int targetUser,
+            DeviceState deviceState,
+            String policyIdentifier,
+            int resultKey,
+            int targetUser,
             Bundle policyExtraBundle) {
 
-        final Intent receivedIntent = dpc(deviceState).events().broadcastReceived()
-                .whereIntent().action()
-                .isEqualTo(ACTION_DEVICE_POLICY_SET_RESULT)
-                .whereIntent().extras().key(EXTRA_POLICY_KEY).stringValue()
-                .isEqualTo(policyIdentifier)
-                .whereIntent().extras().key(EXTRA_POLICY_UPDATE_RESULT_KEY).integerValue()
-                .isEqualTo(resultKey)
-                .whereIntent().extras().key(EXTRA_POLICY_TARGET_USER_ID).integerValue()
-                .isEqualTo(targetUser)
-                .waitForEvent(Duration.ofMinutes(2)).intent();
+        final Intent receivedIntent =
+                dpc(deviceState)
+                        .events()
+                        .broadcastReceived()
+                        .whereIntent()
+                        .action()
+                        .isEqualTo(ACTION_DEVICE_POLICY_SET_RESULT)
+                        .whereIntent()
+                        .extras()
+                        .key(EXTRA_POLICY_KEY)
+                        .stringValue()
+                        .isEqualTo(policyIdentifier)
+                        .whereIntent()
+                        .extras()
+                        .key(EXTRA_POLICY_UPDATE_RESULT_KEY)
+                        .integerValue()
+                        .isEqualTo(resultKey)
+                        .whereIntent()
+                        .extras()
+                        .key(EXTRA_POLICY_TARGET_USER_ID)
+                        .integerValue()
+                        .isEqualTo(targetUser)
+                        .waitForEvent(Duration.ofMinutes(2))
+                        .intent();
         assertThat(receivedIntent).isNotNull();
 
         // TODO: add checks on bundle values.

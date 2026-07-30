@@ -54,9 +54,7 @@ import java.util.Collections;
 @RunWith(BedsteadJUnit4.class)
 public final class ManagedProfileTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
     private static final UserManager sUserManager = sContext.getSystemService(UserManager.class);
@@ -67,9 +65,13 @@ public final class ManagedProfileTest {
     public void startActivityInManagedProfile_activityStarts() {
         // We want a fresh - properly created work profile
         try (RemoteDpc dpc = RemoteDpc.createWorkProfile();
-             TestAppInstance testApp = testApps(sDeviceState).query()
-                     .whereActivities().contains(activity().where().exported().isTrue())
-                     .get().install()) {
+                TestAppInstance testApp =
+                        testApps(sDeviceState)
+                                .query()
+                                .whereActivities()
+                                .contains(activity().where().exported().isTrue())
+                                .get()
+                                .install()) {
 
             TestAppActivityReference activity =
                     testApp.activities().query().whereActivity().exported().isTrue().get();
@@ -78,7 +80,6 @@ public final class ManagedProfileTest {
             assertThat(activity.events().activityCreated()).eventOccurred();
         }
     }
-
 
     @ApiTest(apis = "android.os.UserManager#createProfile")
     @Postsubmit(reason = "new test")
@@ -89,8 +90,11 @@ public final class ManagedProfileTest {
     public void createProfile_noProfileExists_creates() {
         UserHandle profile = null;
         try {
-            profile = sUserManager.createProfile("testProfile",
-                    UserManager.USER_TYPE_PROFILE_MANAGED, Collections.emptySet());
+            profile =
+                    sUserManager.createProfile(
+                            "testProfile",
+                            UserManager.USER_TYPE_PROFILE_MANAGED,
+                            Collections.emptySet());
 
             assertThat(profile).isNotNull();
         } finally {
@@ -112,7 +116,6 @@ public final class ManagedProfileTest {
     @Postsubmit(reason = "new test")
     @UserTest({UserType.SYSTEM_USER, UserType.SECONDARY_USER, UserType.CLONE_PROFILE})
     public void isManagedProfile_runOnUser_returnsFalse() {
-        assertThat(sUserManager.isManagedProfile(TestApis.users().instrumented().id()))
-                .isFalse();
+        assertThat(sUserManager.isManagedProfile(TestApis.users().instrumented().id())).isFalse();
     }
 }

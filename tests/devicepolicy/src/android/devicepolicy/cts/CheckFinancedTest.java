@@ -16,7 +16,6 @@
 
 package android.devicepolicy.cts;
 
-
 import static android.app.admin.DevicePolicyManager.ACTION_DEVICE_FINANCING_STATE_CHANGED;
 import static android.app.role.RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP;
 import static android.app.role.RoleManager.ROLE_FINANCED_DEVICE_KIOSK;
@@ -38,12 +37,12 @@ import android.content.Context;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderProfile;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderSecondaryUser;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnDevicePolicyManagementRoleHolderUser;
 import com.android.bedstead.enterprise.policies.CheckFinance;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.permissions.PermissionContextImpl;
@@ -63,13 +62,10 @@ import java.util.concurrent.ExecutionException;
 
 @RunWith(BedsteadJUnit4.class)
 public class CheckFinancedTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = context().instrumentedContext();
-    private static final RoleManager sRoleManager =
-            sContext.getSystemService(RoleManager.class);
+    private static final RoleManager sRoleManager = sContext.getSystemService(RoleManager.class);
 
     private static final DevicePolicyManager sDevicePolicyManager =
             sContext.getSystemService(DevicePolicyManager.class);
@@ -101,7 +97,8 @@ public class CheckFinancedTest {
         try (TestAppInstance testApp = sTestApp.install()) {
             setUpFinancedDeviceKioskRole(testApp.packageName());
 
-            Poll.forValue("isDeviceFinanced",
+            Poll.forValue(
+                            "isDeviceFinanced",
                             () -> dpc(sDeviceState).devicePolicyManager().isDeviceFinanced())
                     .errorOnFail()
                     .await();
@@ -113,19 +110,20 @@ public class CheckFinancedTest {
     @CannotSetPolicyTest(policy = CheckFinance.class)
     public void isDeviceFinanced_callerNotPermitted_throwsSecurityException()
             throws ExecutionException, InterruptedException {
-        assertThrows(SecurityException.class,
+        assertThrows(
+                SecurityException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().isDeviceFinanced());
     }
 
-    //TODO(b/273706582): Investigate why this annotation doesn't seem to be working.
-//    @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    // TODO(b/273706582): Investigate why this annotation doesn't seem to be working.
+    //    @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @Test
     public void getFinancedDeviceKioskRoleHolder_isNotFinanced_returnsNull()
             throws ExecutionException, InterruptedException {
         try {
             clearFinancedDeviceKioskRole();
             try (PermissionContextImpl p =
-                         permissions().withPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
+                    permissions().withPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
                 assertThat(sDevicePolicyManager.getFinancedDeviceKioskRoleHolder()).isNull();
             }
         } finally {
@@ -133,16 +131,16 @@ public class CheckFinancedTest {
         }
     }
 
-    //TODO(b/273706582): Re-enabled the permission annotation.
-//    @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    // TODO(b/273706582): Re-enabled the permission annotation.
+    //    @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @Test
     public void getFinancedDeviceKioskRoleHolder_isFinanced_returnsRoleHolder()
             throws ExecutionException, InterruptedException {
         try (TestAppInstance testApp = sTestApp.install();
-             TestAppInstance testAppSystem = sTestApp.install(TestApis.users().system())) {
+                TestAppInstance testAppSystem = sTestApp.install(TestApis.users().system())) {
             setUpFinancedDeviceKioskRole(testApp.packageName());
             try (PermissionContextImpl p =
-                         permissions().withPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
+                    permissions().withPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)) {
                 assertThat(sDevicePolicyManager.getFinancedDeviceKioskRoleHolder())
                         .isEqualTo(testApp.packageName());
             }
@@ -154,8 +152,9 @@ public class CheckFinancedTest {
     @EnsureDoesNotHavePermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @Test
     public void getFinancedDeviceKioskRoleHolder_callerNotPermitted_throwsSecurityException() {
-        assertThrows(SecurityException.class, () ->
-                sDevicePolicyManager.getFinancedDeviceKioskRoleHolder());
+        assertThrows(
+                SecurityException.class,
+                () -> sDevicePolicyManager.getFinancedDeviceKioskRoleHolder());
     }
 
     @CanSetPolicyTest(policy = CheckFinance.class)
@@ -167,82 +166,83 @@ public class CheckFinancedTest {
         try (TestAppInstance testApp = sTestApp.install()) {
             setUpFinancedDeviceKioskRole(testApp.packageName());
 
-            assertThat(dpc(sDeviceState).events().broadcastReceived()
-                    .whereIntent().action()
-                    .isEqualTo(ACTION_DEVICE_FINANCING_STATE_CHANGED))
+            assertThat(
+                            dpc(sDeviceState)
+                                    .events()
+                                    .broadcastReceived()
+                                    .whereIntent()
+                                    .action()
+                                    .isEqualTo(ACTION_DEVICE_FINANCING_STATE_CHANGED))
                     .eventOccurred();
         } finally {
             resetFinancedDevicesKioskRole();
         }
     }
 
-    //TODO(b/273275857): Replace use of this method with an
+    // TODO(b/273275857): Replace use of this method with an
     // EnsureDoesNotHaveFinancedDeviceKioskRoleHolder annotation.
-    private void clearFinancedDeviceKioskRole()
-            throws ExecutionException, InterruptedException {
+    private void clearFinancedDeviceKioskRole() throws ExecutionException, InterruptedException {
         CompletableFuture<Boolean> originalRoleClearedFuture = new CompletableFuture<>();
 
-        SystemUtil.runWithShellPermissionIdentity(() -> {
-            List<String> roleHolders = sRoleManager.getRoleHolders(ROLE_FINANCED_DEVICE_KIOSK);
-            if (roleHolders != null && roleHolders.size() > 0) {
-                mOriginalRoleHolderPackage = roleHolders.get(0);
-                sRoleManager.clearRoleHoldersAsUser(
-                        ROLE_FINANCED_DEVICE_KIOSK,
-                        MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
-                        TestApis.users().instrumented().userHandle(),
-                        sContext.getMainExecutor(),
-                        originalRoleClearedFuture::complete
-                );
+        SystemUtil.runWithShellPermissionIdentity(
+                () -> {
+                    List<String> roleHolders =
+                            sRoleManager.getRoleHolders(ROLE_FINANCED_DEVICE_KIOSK);
+                    if (roleHolders != null && roleHolders.size() > 0) {
+                        mOriginalRoleHolderPackage = roleHolders.get(0);
+                        sRoleManager.clearRoleHoldersAsUser(
+                                ROLE_FINANCED_DEVICE_KIOSK,
+                                MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
+                                TestApis.users().instrumented().userHandle(),
+                                sContext.getMainExecutor(),
+                                originalRoleClearedFuture::complete);
 
-                // Wait for the future to complete.
-                originalRoleClearedFuture.get();
-            }
-        });
+                        // Wait for the future to complete.
+                        originalRoleClearedFuture.get();
+                    }
+                });
     }
 
-
-    //TODO(b/273275857): Replace use of this method with an EnsureHasFinancedDeviceKioskRoleHolder
+    // TODO(b/273275857): Replace use of this method with an EnsureHasFinancedDeviceKioskRoleHolder
     // annotation.
     private void setUpFinancedDeviceKioskRole(String packageName)
             throws ExecutionException, InterruptedException {
         clearFinancedDeviceKioskRole();
 
-        TestApis.packages().find(packageName)
-                .setAsRoleHolder(ROLE_FINANCED_DEVICE_KIOSK);
+        TestApis.packages().find(packageName).setAsRoleHolder(ROLE_FINANCED_DEVICE_KIOSK);
     }
 
     private void resetFinancedDevicesKioskRole() throws ExecutionException, InterruptedException {
         CompletableFuture<Boolean> testRoleClearedFuture = new CompletableFuture<>();
         CompletableFuture<Boolean> roleUpdateFuture = new CompletableFuture<>();
-        SystemUtil.runWithShellPermissionIdentity(() -> {
-            sRoleManager.clearRoleHoldersAsUser(
-                    ROLE_FINANCED_DEVICE_KIOSK,
-                    MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
-                    TestApis.users().instrumented().userHandle(),
-                    sContext.getMainExecutor(),
-                    testRoleClearedFuture::complete
-            );
+        SystemUtil.runWithShellPermissionIdentity(
+                () -> {
+                    sRoleManager.clearRoleHoldersAsUser(
+                            ROLE_FINANCED_DEVICE_KIOSK,
+                            MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
+                            TestApis.users().instrumented().userHandle(),
+                            sContext.getMainExecutor(),
+                            testRoleClearedFuture::complete);
 
-            // Wait for the future to complete.
-            testRoleClearedFuture.get();
+                    // Wait for the future to complete.
+                    testRoleClearedFuture.get();
 
-            if (mOriginalRoleHolderPackage == null) {
-                roleUpdateFuture.complete(true);
-                return;
-            }
+                    if (mOriginalRoleHolderPackage == null) {
+                        roleUpdateFuture.complete(true);
+                        return;
+                    }
 
-            sRoleManager.addRoleHolderAsUser(
-                    ROLE_FINANCED_DEVICE_KIOSK,
-                    mOriginalRoleHolderPackage,
-                    MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
-                    TestApis.users().instrumented().userHandle(),
-                    sContext.getMainExecutor(),
-                    roleUpdateFuture::complete
-            );
+                    sRoleManager.addRoleHolderAsUser(
+                            ROLE_FINANCED_DEVICE_KIOSK,
+                            mOriginalRoleHolderPackage,
+                            MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
+                            TestApis.users().instrumented().userHandle(),
+                            sContext.getMainExecutor(),
+                            roleUpdateFuture::complete);
 
-            // Reset the local previous role variable.
-            mOriginalRoleHolderPackage = null;
-        });
+                    // Reset the local previous role variable.
+                    mOriginalRoleHolderPackage = null;
+                });
 
         // Wait for this future in the test's thread for synchronous behavior.
         roleUpdateFuture.get();

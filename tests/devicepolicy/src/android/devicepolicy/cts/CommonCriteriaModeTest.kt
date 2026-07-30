@@ -40,12 +40,13 @@ class CommonCriteriaModeTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setCommonCriteriaModeEnabled"])
     fun setCommonCriteriaModeEnabled_enabled_success() {
         assumeTrue(
-            deviceState.dpc().componentName() != null ||
-                    Flags.commonCriteriaModeCoexistence()
+            deviceState.dpc().componentName() != null || Flags.commonCriteriaModeCoexistence()
         )
 
         CommonCriteriaModeCleanup().use {
-            deviceState.dpc().devicePolicyManager()
+            deviceState
+                .dpc()
+                .devicePolicyManager()
                 .setCommonCriteriaModeEnabled(deviceState.dpc().componentName(), true)
 
             assertThat(localDevicePolicyManager.isCommonCriteriaModeEnabled(null)).isTrue()
@@ -56,12 +57,13 @@ class CommonCriteriaModeTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setCommonCriteriaModeEnabled"])
     fun setCommonCriteriaModeEnabled_disabled_success() {
         assumeTrue(
-            deviceState.dpc().componentName() != null ||
-                    Flags.commonCriteriaModeCoexistence()
+            deviceState.dpc().componentName() != null || Flags.commonCriteriaModeCoexistence()
         )
 
         CommonCriteriaModeCleanup().use {
-            deviceState.dpc().devicePolicyManager()
+            deviceState
+                .dpc()
+                .devicePolicyManager()
                 .setCommonCriteriaModeEnabled(deviceState.dpc().componentName(), false)
 
             assertThat(localDevicePolicyManager.isCommonCriteriaModeEnabled(null)).isFalse()
@@ -72,31 +74,30 @@ class CommonCriteriaModeTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setCommonCriteriaModeEnabled"])
     fun setCommonCriteriaModeEnabled_enabled_throwsException() {
         assumeTrue(
-            deviceState.dpc().componentName() != null ||
-                    Flags.commonCriteriaModeCoexistence()
+            deviceState.dpc().componentName() != null || Flags.commonCriteriaModeCoexistence()
         )
 
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager()
+            deviceState
+                .dpc()
+                .devicePolicyManager()
                 .setCommonCriteriaModeEnabled(deviceState.dpc().componentName(), true)
         }
     }
 
     companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
         val localDevicePolicyManager =
             requireNotNull(
-                context().instrumentedContext()
-                    .getSystemService(DevicePolicyManager::class.java)
+                context().instrumentedContext().getSystemService(DevicePolicyManager::class.java)
             )
 
         private class CommonCriteriaModeCleanup : AutoCloseable {
             override fun close() {
-                deviceState.dpc().devicePolicyManager()
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
                     .setCommonCriteriaModeEnabled(deviceState.dpc().componentName(), false)
 
                 assertThat(localDevicePolicyManager.isCommonCriteriaModeEnabled(null)).isFalse()

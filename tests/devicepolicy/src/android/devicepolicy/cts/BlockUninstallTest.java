@@ -58,8 +58,7 @@ import org.junit.runner.RunWith;
 
 @RunWith(BedsteadJUnit4.class)
 public class BlockUninstallTest {
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final TestApp sTestApp = testApps(sDeviceState).any();
 
@@ -78,179 +77,261 @@ public class BlockUninstallTest {
         sTestApp.uninstallFromAllUsers();
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUninstallBlocked",
-            "android.app.admin.DevicePolicyManager#isUninstallBlocked"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setUninstallBlocked",
+                "android.app.admin.DevicePolicyManager#isUninstallBlocked"
+            })
     @Postsubmit(reason = "new test")
     @CannotSetPolicyTest(policy = BlockUninstall.class)
     public void setUninstallBlocked_notAllowed_throwsException() {
-        assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ true);
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setUninstallBlocked(
+                                    dpc(sDeviceState).componentName(),
+                                    sTestApp.packageName(),
+                                    /* uninstallBlocked= */ true);
+                });
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUninstallBlocked",
-            "android.app.admin.DevicePolicyManager#isUninstallBlocked"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setUninstallBlocked",
+                "android.app.admin.DevicePolicyManager#isUninstallBlocked"
+            })
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = BlockUninstall.class)
     public void setUninstallBlocked_true_isUninstallBlockedIsTrue() {
         sTestApp.install(dpc(sDeviceState).user());
         try {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ true
-            );
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().isUninstallBlocked(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName()
-            )).isTrue();
-            assertThat(sLocalDevicePolicyManager.isUninstallBlocked(/* admin= */ null,
-                    sTestApp.packageName())).isTrue();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .isUninstallBlocked(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName()))
+                    .isTrue();
+            assertThat(
+                            sLocalDevicePolicyManager.isUninstallBlocked(
+                                    /* admin= */ null, sTestApp.packageName()))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ false
-            );
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ false);
         }
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUninstallBlocked",
-            "android.app.admin.DevicePolicyManager#isUninstallBlocked"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setUninstallBlocked",
+                "android.app.admin.DevicePolicyManager#isUninstallBlocked"
+            })
     @Postsubmit(reason = "new test")
     @PolicyDoesNotApplyTest(policy = BlockUninstall.class)
     public void setUninstallBlocked_true_isUninstallBlockedIsFalse() {
         sTestApp.install(dpc(sDeviceState).user());
         try {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ true
-            );
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().isUninstallBlocked(
-                    dpc(sDeviceState).componentName(), sTestApp.packageName()
-            )).isTrue();
-            assertThat(sLocalDevicePolicyManager.isUninstallBlocked(/* admin= */ null,
-                    sTestApp.packageName())).isFalse();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .isUninstallBlocked(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName()))
+                    .isTrue();
+            assertThat(
+                            sLocalDevicePolicyManager.isUninstallBlocked(
+                                    /* admin= */ null, sTestApp.packageName()))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ false
-            );
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ false);
         }
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUninstallBlocked",
-            "android.app.admin.DevicePolicyManager#isUninstallBlocked"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setUninstallBlocked",
+                "android.app.admin.DevicePolicyManager#isUninstallBlocked"
+            })
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = BlockUninstall.class)
     public void setUninstallBlocked_false_isUninstallBlockedIsFalse() {
         sTestApp.install(dpc(sDeviceState).user());
-        dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                dpc(sDeviceState).componentName(),
-                sTestApp.packageName(), /* uninstallBlocked= */ false
-        );
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setUninstallBlocked(
+                        dpc(sDeviceState).componentName(),
+                        sTestApp.packageName(),
+                        /* uninstallBlocked= */ false);
 
-        assertThat(dpc(sDeviceState).devicePolicyManager().isUninstallBlocked(
-                dpc(sDeviceState).componentName(), sTestApp.packageName()
-        )).isFalse();
-        assertThat(sLocalDevicePolicyManager.isUninstallBlocked(/* admin= */ null,
-                sTestApp.packageName())).isFalse();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .isUninstallBlocked(
+                                        dpc(sDeviceState).componentName(), sTestApp.packageName()))
+                .isFalse();
+        assertThat(
+                        sLocalDevicePolicyManager.isUninstallBlocked(
+                                /* admin= */ null, sTestApp.packageName()))
+                .isFalse();
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUninstallBlocked",
-            "android.app.admin.DevicePolicyManager#isUninstallBlocked"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setUninstallBlocked",
+                "android.app.admin.DevicePolicyManager#isUninstallBlocked"
+            })
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = BlockUninstall.class)
     public void setUninstallBlocked_true_appIsNotInstalled_silentlyFails() {
         sTestApp.install(dpc(sDeviceState).user());
-        dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                dpc(sDeviceState).componentName(),
-                NOT_INSTALLED_PACKAGE_NAME, /* uninstallBlocked= */ true
-        );
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setUninstallBlocked(
+                        dpc(sDeviceState).componentName(),
+                        NOT_INSTALLED_PACKAGE_NAME,
+                        /* uninstallBlocked= */ true);
 
-        assertThat(dpc(sDeviceState).devicePolicyManager().isUninstallBlocked(
-                dpc(sDeviceState).componentName(), NOT_INSTALLED_PACKAGE_NAME
-        )).isFalse();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .isUninstallBlocked(
+                                        dpc(sDeviceState).componentName(),
+                                        NOT_INSTALLED_PACKAGE_NAME))
+                .isFalse();
     }
 
-
-
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUninstallBlocked",
-            "android.app.admin.DevicePolicyManager#isUninstallBlocked",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setUninstallBlocked",
+                "android.app.admin.DevicePolicyManager#isUninstallBlocked",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @PolicyAppliesTest(policy = BlockUninstall.class)
     public void getDevicePolicyState_uninstallBlockedSet_returnsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ true);
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new PackagePolicyKey(
-                            PACKAGE_UNINSTALL_BLOCKED_POLICY,
-                            sTestApp.packageName()),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new PackagePolicyKey(
+                                    PACKAGE_UNINSTALL_BLOCKED_POLICY, sTestApp.packageName()),
+                            TestApis.users().instrumented().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ false);
         }
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUninstallBlocked",
-            "android.app.admin.DevicePolicyManager#isUninstallBlocked"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setUninstallBlocked",
+                "android.app.admin.DevicePolicyManager#isUninstallBlocked"
+            })
     // TODO: enable after adding the broadcast receiver to relevant test apps.
-//    @PolicyAppliesTest(policy = BlockUninstall.class)
+    //    @PolicyAppliesTest(policy = BlockUninstall.class)
     @EnsureHasDeviceOwner(isPrimary = true)
     public void policyUpdateReceiver_uninstallBlockedSet_receivedPolicySetBroadcast() {
         Bundle bundle = new Bundle();
         bundle.putString(PolicyUpdateReceiver.EXTRA_PACKAGE_NAME, sTestApp.packageName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ true);
 
-            PolicySetResultUtils.assertPolicySetResultReceived(sDeviceState,
+            PolicySetResultUtils.assertPolicySetResultReceived(
+                    sDeviceState,
                     PACKAGE_UNINSTALL_BLOCKED_POLICY,
-                    PolicyUpdateResult.RESULT_POLICY_SET, LOCAL_USER_ID, bundle);
+                    PolicyUpdateResult.RESULT_POLICY_SET,
+                    LOCAL_USER_ID,
+                    bundle);
 
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ false);
         }
     }
 
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setUninstallBlocked",
-            "android.app.admin.DevicePolicyManager#isUninstallBlocked",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setUninstallBlocked",
+                "android.app.admin.DevicePolicyManager#isUninstallBlocked",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @CanSetPolicyTest(policy = BlockUninstall.class, singleTestOnly = true)
     public void getDevicePolicyState_uninstallBlocked_returnsCorrectResolutionMechanism() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ true);
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new PackagePolicyKey(
-                            PACKAGE_UNINSTALL_BLOCKED_POLICY,
-                            sTestApp.packageName()),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new PackagePolicyKey(
+                                    PACKAGE_UNINSTALL_BLOCKED_POLICY, sTestApp.packageName()),
+                            TestApis.users().instrumented().userHandle());
 
-            assertThat(PolicyEngineUtils.getMostRestrictiveBooleanMechanism(policyState)
-                    .getMostToLeastRestrictiveValues()).isEqualTo(TRUE_MORE_RESTRICTIVE);
+            assertThat(
+                            PolicyEngineUtils.getMostRestrictiveBooleanMechanism(policyState)
+                                    .getMostToLeastRestrictiveValues())
+                    .isEqualTo(TRUE_MORE_RESTRICTIVE);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setUninstallBlocked(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName(), /* uninstallBlocked= */ false
-            );
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setUninstallBlocked(
+                            dpc(sDeviceState).componentName(),
+                            sTestApp.packageName(),
+                            /* uninstallBlocked= */ false);
         }
     }
 }

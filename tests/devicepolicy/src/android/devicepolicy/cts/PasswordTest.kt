@@ -59,13 +59,15 @@ class PasswordTest {
 
     @CannotSetPolicyTest(
         policy = [PasswordExpirationTimeout::class],
-        includeNonDeviceAdminStates = false
+        includeNonDeviceAdminStates = false,
     )
     @Postsubmit(reason = "New test")
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPasswordExpirationTimeout"])
     fun setPasswordExpirationTimeout_notPermitted_throwsException() {
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager()
+            deviceState
+                .dpc()
+                .devicePolicyManager()
                 .setPasswordExpirationTimeout(deviceState.dpc().componentName(), TIMEOUT)
         }
     }
@@ -73,41 +75,61 @@ class PasswordTest {
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
     @PolicyAppliesTest(policy = [PasswordExpirationTimeout::class])
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPasswordExpirationTimeout", "android.app.admin.DevicePolicyManager#getPasswordExpirationTimeout"])
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setPasswordExpirationTimeout",
+                "android.app.admin.DevicePolicyManager#getPasswordExpirationTimeout",
+            ]
+    )
     @Ignore("b/303206765 bug with propagation to clone profiles")
     fun setPasswordExpirationTimeout_passwordExpirationTimeoutIsSet() {
-        val originalTimeout = deviceState.dpc().devicePolicyManager()
-            .getPasswordExpirationTimeout(deviceState.dpc().componentName())
+        val originalTimeout =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordExpirationTimeout(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager()
+            deviceState
+                .dpc()
+                .devicePolicyManager()
                 .setPasswordExpirationTimeout(deviceState.dpc().componentName(), TIMEOUT)
-            assertThat(TestApis.devicePolicy().getPasswordExpirationTimeout()).isEqualTo(
-                TIMEOUT
-            )
+            assertThat(TestApis.devicePolicy().getPasswordExpirationTimeout()).isEqualTo(TIMEOUT)
         } finally {
-            deviceState.dpc().devicePolicyManager()
-                .setPasswordExpirationTimeout(
-                    deviceState.dpc().componentName(), originalTimeout
-                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordExpirationTimeout(deviceState.dpc().componentName(), originalTimeout)
         }
     }
 
     @PolicyDoesNotApplyTest(policy = [PasswordExpirationTimeout::class])
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setPasswordExpirationTimeout", "android.app.admin.DevicePolicyManager#getPasswordExpirationTimeout"])
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setPasswordExpirationTimeout",
+                "android.app.admin.DevicePolicyManager#getPasswordExpirationTimeout",
+            ]
+    )
     fun setPasswordExpirationTimeout_doesNotApply_passwordExpirationTimeoutIsNotSet() {
-        val originalTimeout = deviceState.dpc().devicePolicyManager()
-            .getPasswordExpirationTimeout(deviceState.dpc().componentName())
+        val originalTimeout =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordExpirationTimeout(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager()
+            deviceState
+                .dpc()
+                .devicePolicyManager()
                 .setPasswordExpirationTimeout(deviceState.dpc().componentName(), TIMEOUT)
             Truth.assertThat(TestApis.devicePolicy().getPasswordExpirationTimeout())
                 .isNotEqualTo(TIMEOUT)
         } finally {
-            deviceState.dpc().devicePolicyManager()
-                .setPasswordExpirationTimeout(
-                    deviceState.dpc().componentName(), originalTimeout
-                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordExpirationTimeout(deviceState.dpc().componentName(), originalTimeout)
         }
     }
 
@@ -115,15 +137,14 @@ class PasswordTest {
     @Postsubmit(reason = "New test")
     @CannotSetPolicyTest(
         policy = [FailedPasswordAttempts::class],
-        includeNonDeviceAdminStates = false
+        includeNonDeviceAdminStates = false,
     )
     fun getCurrentFailedPasswordAttempts_notPermitted_throwsException() {
         // TODO: Test effect of PasswordExpirationTimeout
-            assertThrows(SecurityException::class.java) {
-                deviceState.dpc()
-                    .devicePolicyManager().currentFailedPasswordAttempts
-            }
+        assertThrows(SecurityException::class.java) {
+            deviceState.dpc().devicePolicyManager().currentFailedPasswordAttempts
         }
+    }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#getCurrentFailedPasswordAttempts"])
     @Postsubmit(reason = "New test")
@@ -138,7 +159,9 @@ class PasswordTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setRequiredStrongAuthTimeout"])
     fun setRequiredStrongAuthTimeout_notPermitted_throwsException() {
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager()
+            deviceState
+                .dpc()
+                .devicePolicyManager()
                 .setRequiredStrongAuthTimeout(deviceState.dpc().componentName(), TIMEOUT)
         }
     }
@@ -146,40 +169,59 @@ class PasswordTest {
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
     @PolicyAppliesTest(policy = [StrongAuthTimeout::class])
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setRequiredStrongAuthTimeout", "android.app.admin.DevicePolicyManager#getRequiredStrongAuthTimeout"])
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setRequiredStrongAuthTimeout",
+                "android.app.admin.DevicePolicyManager#getRequiredStrongAuthTimeout",
+            ]
+    )
     fun setRequiredStrongAuthTimeout_strongAuthTimeoutIsSet() {
-        val originalTimeout = deviceState.dpc().devicePolicyManager()
-            .getPasswordExpirationTimeout(deviceState.dpc().componentName())
+        val originalTimeout =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordExpirationTimeout(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager()
+            deviceState
+                .dpc()
+                .devicePolicyManager()
                 .setPasswordExpirationTimeout(deviceState.dpc().componentName(), TIMEOUT)
-            assertThat(TestApis.devicePolicy().getPasswordExpirationTimeout()).isEqualTo(
-                TIMEOUT
-            )
+            assertThat(TestApis.devicePolicy().getPasswordExpirationTimeout()).isEqualTo(TIMEOUT)
         } finally {
-            deviceState.dpc().devicePolicyManager()
-                .setPasswordExpirationTimeout(
-                    deviceState.dpc().componentName(), originalTimeout
-                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordExpirationTimeout(deviceState.dpc().componentName(), originalTimeout)
         }
     }
 
     @PolicyDoesNotApplyTest(policy = [StrongAuthTimeout::class])
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#setRequiredStrongAuthTimeout", "android.app.admin.DevicePolicyManager#getRequiredStrongAuthTimeout"])
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setRequiredStrongAuthTimeout",
+                "android.app.admin.DevicePolicyManager#getRequiredStrongAuthTimeout",
+            ]
+    )
     fun setRequiredStrongAuthTimeout_doesNotApply_strongAuthTimeoutIsNotSet() {
-        val originalTimeout = deviceState.dpc().devicePolicyManager()
-            .getRequiredStrongAuthTimeout(deviceState.dpc().componentName())
+        val originalTimeout =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getRequiredStrongAuthTimeout(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager()
+            deviceState
+                .dpc()
+                .devicePolicyManager()
                 .setRequiredStrongAuthTimeout(deviceState.dpc().componentName(), TIMEOUT)
-            assertThat(TestApis.devicePolicy().getRequiredStrongAuthTimeout()
-            ).isNotEqualTo(TIMEOUT)
+            assertThat(TestApis.devicePolicy().getRequiredStrongAuthTimeout()).isNotEqualTo(TIMEOUT)
         } finally {
-            deviceState.dpc().devicePolicyManager()
-                .setRequiredStrongAuthTimeout(
-                    deviceState.dpc().componentName(), originalTimeout
-                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setRequiredStrongAuthTimeout(deviceState.dpc().componentName(), originalTimeout)
         }
     }
 
@@ -189,24 +231,25 @@ class PasswordTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#resetPassword"])
     fun resetPassword_targetBeforeN_returnsFalse() {
         assertThat(
-            deviceState.dpc()
-                .devicePolicyManager().resetPassword(Defaults.DEFAULT_PASSWORD,  /* flags= */0)
-        ).isFalse()
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .resetPassword(Defaults.DEFAULT_PASSWORD, /* flags= */ 0)
+            )
+            .isFalse()
     }
 
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
-    @RequireDoesNotHaveFeature(
-        PackageManager.FEATURE_AUTOMOTIVE
-    )
+    @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
     @RequireTargetSdkVersion(min = Build.VERSION_CODES.O)
     @PolicyAppliesTest(policy = [DeprecatedResetPassword::class])
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#resetPassword"])
     fun resetPassword_targetAfterO_throwsSecurityException() {
-        assertThrows(
-            SecurityException::class.java
-        ) {
-            deviceState.dpc().devicePolicyManager()
-                .resetPassword(Defaults.DEFAULT_PASSWORD,  /* flags= */0)
+        assertThrows(SecurityException::class.java) {
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .resetPassword(Defaults.DEFAULT_PASSWORD, /* flags= */ 0)
         }
     }
 
@@ -216,18 +259,16 @@ class PasswordTest {
     @EnsurePasswordSet(password = PASSWORD_MEDIUM_COMPLEXITY)
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
     fun getIsActivePasswordSufficient_passwordDoesNotMeetRequirement_returnsFalse() {
-            try {
-                deviceState.dpc().devicePolicyManager().requiredPasswordComplexity =
-                    DevicePolicyManager.PASSWORD_COMPLEXITY_HIGH
-                Truth.assertThat(
-                    deviceState.dpc().devicePolicyManager().isActivePasswordSufficient
-                )
-                    .isFalse()
-            } finally {
-                deviceState.dpc().devicePolicyManager().requiredPasswordComplexity =
-                    DevicePolicyManager.PASSWORD_COMPLEXITY_NONE
-            }
+        try {
+            deviceState.dpc().devicePolicyManager().requiredPasswordComplexity =
+                DevicePolicyManager.PASSWORD_COMPLEXITY_HIGH
+            Truth.assertThat(deviceState.dpc().devicePolicyManager().isActivePasswordSufficient)
+                .isFalse()
+        } finally {
+            deviceState.dpc().devicePolicyManager().requiredPasswordComplexity =
+                DevicePolicyManager.PASSWORD_COMPLEXITY_NONE
         }
+    }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#isActivePasswordSufficient"])
     @CanSetPolicyTest(policy = [PasswordSufficiency::class])
@@ -235,18 +276,16 @@ class PasswordTest {
     @EnsurePasswordSet(password = PASSWORD_MEDIUM_COMPLEXITY)
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
     fun getIsActivePasswordSufficient_passwordMeetsRequirement_returnsTrue() {
-            try {
-                deviceState.dpc().devicePolicyManager().requiredPasswordComplexity =
-                    DevicePolicyManager.PASSWORD_COMPLEXITY_MEDIUM
-                Truth.assertThat(
-                    deviceState.dpc().devicePolicyManager().isActivePasswordSufficient
-                )
-                    .isTrue()
-            } finally {
-                deviceState.dpc().devicePolicyManager().requiredPasswordComplexity =
-                    DevicePolicyManager.PASSWORD_COMPLEXITY_NONE
-            }
+        try {
+            deviceState.dpc().devicePolicyManager().requiredPasswordComplexity =
+                DevicePolicyManager.PASSWORD_COMPLEXITY_MEDIUM
+            Truth.assertThat(deviceState.dpc().devicePolicyManager().isActivePasswordSufficient)
+                .isTrue()
+        } finally {
+            deviceState.dpc().devicePolicyManager().requiredPasswordComplexity =
+                DevicePolicyManager.PASSWORD_COMPLEXITY_NONE
         }
+    }
 
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#isActivePasswordSufficient"])
     @CanSetPolicyTest(policy = [PasswordSufficiency::class])
@@ -254,980 +293,1191 @@ class PasswordTest {
     @EnsurePasswordNotSet
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
     fun getIsActivePasswordSufficient_passwordNotSet_returnsTrue() {
-        assertThat(deviceState.dpc().devicePolicyManager()
-            .isActivePasswordSufficient).isTrue()
+        assertThat(deviceState.dpc().devicePolicyManager().isActivePasswordSufficient).isTrue()
     }
 
-//     setPasswordQuality is unsupported on automotive
+    //     setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R)),
     )
     fun setPasswordQuality_setPasswordMinimumSymbols_resetWithLowerQuality_targetBeforeR_preservesValues() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
-        val initialPasswordMinimumSymbols = deviceState.dpc().devicePolicyManager()
-            .getPasswordMinimumSymbols(deviceState.dpc().componentName())
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
+        val initialPasswordMinimumSymbols =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordMinimumSymbols(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumSymbols(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumSymbols(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_SOMETHING
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_SOMETHING,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumSymbols(deviceState.dpc().componentName()))
-                    .isEqualTo(TEST_VALUE)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumSymbols(deviceState.dpc().componentName())
+                )
+                .isEqualTo(TEST_VALUE)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumSymbols(
-                deviceState.dpc().componentName(),
-                initialPasswordMinimumSymbols
-            )
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumSymbols(
+                    deviceState.dpc().componentName(),
+                    initialPasswordMinimumSymbols,
+                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R)),
     )
     fun setPasswordQuality_setPasswordMinimumLength_resetWithLowerQuality_targetBeforeR_preservesValues() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
-        val initialPasswordMinimumLength = deviceState.dpc().devicePolicyManager()
-            .getPasswordMinimumLength(deviceState.dpc().componentName())
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
+        val initialPasswordMinimumLength =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordMinimumLength(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLength(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLength(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_SOMETHING
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_SOMETHING,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumLength(deviceState.dpc().componentName()))
-                    .isEqualTo(TEST_VALUE)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumLength(deviceState.dpc().componentName())
+                )
+                .isEqualTo(TEST_VALUE)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLength(
-                deviceState.dpc().componentName(),
-                initialPasswordMinimumLength
-            )
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLength(
+                    deviceState.dpc().componentName(),
+                    initialPasswordMinimumLength,
+                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R)),
     )
     fun setPasswordQuality_setPasswordMinimumNumeric_resetWithLowerQuality_targetBeforeR_preservesValues() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
-        val initialPasswordMinimumNumeric = deviceState.dpc().devicePolicyManager()
-            .getPasswordMinimumNumeric(deviceState.dpc().componentName())
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
+        val initialPasswordMinimumNumeric =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordMinimumNumeric(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumNumeric(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumNumeric(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_SOMETHING
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_SOMETHING,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumNumeric(deviceState.dpc().componentName()))
-                    .isEqualTo(TEST_VALUE)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumNumeric(deviceState.dpc().componentName())
+                )
+                .isEqualTo(TEST_VALUE)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumNumeric(
-                deviceState.dpc().componentName(),
-                initialPasswordMinimumNumeric
-            )
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumNumeric(
+                    deviceState.dpc().componentName(),
+                    initialPasswordMinimumNumeric,
+                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R)),
     )
     fun setPasswordQuality_setPasswordMinimumLetters_resetWithLowerQuality_targetBeforeR_preservesValues() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
-        val initialPasswordMinimumLetters = deviceState.dpc().devicePolicyManager()
-            .getPasswordMinimumLetters(deviceState.dpc().componentName())
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
+        val initialPasswordMinimumLetters =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordMinimumLetters(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLetters(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLetters(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_SOMETHING
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_SOMETHING,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumLetters(deviceState.dpc().componentName()))
-                    .isEqualTo(TEST_VALUE)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumLetters(deviceState.dpc().componentName())
+                )
+                .isEqualTo(TEST_VALUE)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLetters(
-                deviceState.dpc().componentName(),
-                initialPasswordMinimumLetters
-            )
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLetters(
+                    deviceState.dpc().componentName(),
+                    initialPasswordMinimumLetters,
+                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R)),
     )
     fun setPasswordQuality_setPasswordMinimumUpperCase_resetWithLowerQuality_targetBeforeR_preservesValues() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
-        val initialPasswordMinimumUpperCase = deviceState.dpc().devicePolicyManager()
-            .getPasswordMinimumUpperCase(deviceState.dpc().componentName())
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
+        val initialPasswordMinimumUpperCase =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordMinimumUpperCase(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumUpperCase(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumUpperCase(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_SOMETHING
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_SOMETHING,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumUpperCase(deviceState.dpc().componentName()))
-                    .isEqualTo(TEST_VALUE)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumUpperCase(deviceState.dpc().componentName())
+                )
+                .isEqualTo(TEST_VALUE)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumUpperCase(
-                deviceState.dpc().componentName(),
-                initialPasswordMinimumUpperCase
-            )
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumUpperCase(
+                    deviceState.dpc().componentName(),
+                    initialPasswordMinimumUpperCase,
+                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R)),
     )
     fun setPasswordQuality_setPasswordMinimumLowerCase_resetWithLowerQuality_targetBeforeR_preservesValues() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
-        val initialPasswordMinimumLowerCase = deviceState.dpc().devicePolicyManager()
-            .getPasswordMinimumLowerCase(deviceState.dpc().componentName())
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
+        val initialPasswordMinimumLowerCase =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordMinimumLowerCase(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLowerCase(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLowerCase(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_SOMETHING
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_SOMETHING,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumLowerCase(deviceState.dpc().componentName()))
-                    .isEqualTo(TEST_VALUE)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumLowerCase(deviceState.dpc().componentName())
+                )
+                .isEqualTo(TEST_VALUE)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLowerCase(
-                deviceState.dpc().componentName(),
-                initialPasswordMinimumLowerCase
-            )
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLowerCase(
+                    deviceState.dpc().componentName(),
+                    initialPasswordMinimumLowerCase,
+                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isLessThan = R)),
     )
     fun setPasswordQuality_setPasswordMinimumNonLetter_resetWithLowerQuality_targetBeforeR_preservesValues() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
-        val initialPasswordMinimumNonLetter = deviceState.dpc().devicePolicyManager()
-            .getPasswordMinimumNonLetter(deviceState.dpc().componentName())
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
+        val initialPasswordMinimumNonLetter =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordMinimumNonLetter(deviceState.dpc().componentName())
 
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumNonLetter(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumNonLetter(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_SOMETHING
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_SOMETHING,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumNonLetter(deviceState.dpc().componentName()))
-                    .isEqualTo(TEST_VALUE)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumNonLetter(deviceState.dpc().componentName())
+                )
+                .isEqualTo(TEST_VALUE)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumNonLetter(
-                deviceState.dpc().componentName(),
-                initialPasswordMinimumNonLetter
-            )
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumNonLetter(
+                    deviceState.dpc().componentName(),
+                    initialPasswordMinimumNonLetter,
+                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordNumericQuality_setPasswordMinimumSymbols_targetAfterR_throwsException() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
-            Assert.assertThrows(
-                IllegalStateException::class.java
-            ) {
-                deviceState.dpc().devicePolicyManager().setPasswordMinimumSymbols(
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
                     deviceState.dpc().componentName(),
-                    TEST_VALUE
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
                 )
+            Assert.assertThrows(IllegalStateException::class.java) {
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .setPasswordMinimumSymbols(deviceState.dpc().componentName(), TEST_VALUE)
             }
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordLowQuality_setPasswordMinimumLength_targetAfterR_throwsException() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_SOMETHING
-            )
-            Assert.assertThrows(
-                IllegalStateException::class.java
-            ) {
-                deviceState.dpc().devicePolicyManager().setPasswordMinimumLength(
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
                     deviceState.dpc().componentName(),
-                    TEST_VALUE
+                    DevicePolicyManager.PASSWORD_QUALITY_SOMETHING,
                 )
+            Assert.assertThrows(IllegalStateException::class.java) {
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .setPasswordMinimumLength(deviceState.dpc().componentName(), TEST_VALUE)
             }
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordNumericQuality_setPasswordMinimumLength_targetAfterR_doesNotThrowException() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
-        val initialPasswordMinimumLength = deviceState.dpc().devicePolicyManager()
-            .getPasswordMinimumLength(deviceState.dpc().componentName())
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
+        val initialPasswordMinimumLength =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordMinimumLength(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLength(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLength(deviceState.dpc().componentName(), TEST_VALUE)
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumLength(deviceState.dpc().componentName()))
-                    .isEqualTo(TEST_VALUE)
-
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumLength(deviceState.dpc().componentName())
+                )
+                .isEqualTo(TEST_VALUE)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLength(
-                deviceState.dpc().componentName(),
-                initialPasswordMinimumLength
-            )
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLength(
+                    deviceState.dpc().componentName(),
+                    initialPasswordMinimumLength,
+                )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordNumericQuality_setPasswordMinimumNumeric_targetAfterR_throwsException() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
-            Assert.assertThrows(
-                IllegalStateException::class.java
-            ) {
-                deviceState.dpc().devicePolicyManager().setPasswordMinimumNumeric(
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
                     deviceState.dpc().componentName(),
-                    TEST_VALUE
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
                 )
+            Assert.assertThrows(IllegalStateException::class.java) {
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .setPasswordMinimumNumeric(deviceState.dpc().componentName(), TEST_VALUE)
             }
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordNumericQuality_setPasswordMinimumLetters_targetAfterR_throwsException() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
-            Assert.assertThrows(
-                IllegalStateException::class.java
-            ) {
-                deviceState.dpc().devicePolicyManager().setPasswordMinimumLetters(
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
                     deviceState.dpc().componentName(),
-                    TEST_VALUE
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
                 )
+            Assert.assertThrows(IllegalStateException::class.java) {
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .setPasswordMinimumLetters(deviceState.dpc().componentName(), TEST_VALUE)
             }
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordNumericQuality_setPasswordMinimumUpperCase_targetAfterR_throwsException() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
-            Assert.assertThrows(
-                IllegalStateException::class.java
-            ) {
-                deviceState.dpc().devicePolicyManager().setPasswordMinimumUpperCase(
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
                     deviceState.dpc().componentName(),
-                    TEST_VALUE
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
                 )
+            Assert.assertThrows(IllegalStateException::class.java) {
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .setPasswordMinimumUpperCase(deviceState.dpc().componentName(), TEST_VALUE)
             }
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordNumericQuality_setPasswordMinimumLowerCase_targetAfterR_throwsException() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
-            Assert.assertThrows(
-                IllegalStateException::class.java
-            ) {
-                deviceState.dpc().devicePolicyManager().setPasswordMinimumLowerCase(
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
                     deviceState.dpc().componentName(),
-                    TEST_VALUE
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
                 )
+            Assert.assertThrows(IllegalStateException::class.java) {
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .setPasswordMinimumLowerCase(deviceState.dpc().componentName(), TEST_VALUE)
             }
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordNumericQuality_setPasswordMinimumNonLetter_targetAfterR_throwsException() {
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
-            Assert.assertThrows(
-                IllegalStateException::class.java
-            ) {
-                deviceState.dpc().devicePolicyManager().setPasswordMinimumNonLetter(
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
                     deviceState.dpc().componentName(),
-                    TEST_VALUE
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
                 )
+            Assert.assertThrows(IllegalStateException::class.java) {
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .setPasswordMinimumNonLetter(deviceState.dpc().componentName(), TEST_VALUE)
             }
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordHighQuality_setPasswordMinimumLength_setPasswordNumericQuality_targetAfterR_preservesValue() {
 
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
 
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLength(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLength(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumLength(deviceState.dpc().componentName()))
-                    .isEqualTo(TEST_VALUE)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumLength(deviceState.dpc().componentName())
+                )
+                .isEqualTo(TEST_VALUE)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordHighQuality_setPasswordMinimumLength_setPasswordLowQuality_targetAfterR_resetsValue() {
 
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName())
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
 
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLength(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLength(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_SOMETHING
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_SOMETHING,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumLength(deviceState.dpc().componentName()))
-                    .isEqualTo(DEFAULT_LENGTH)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumLength(deviceState.dpc().componentName())
+                )
+                .isEqualTo(DEFAULT_LENGTH)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordHighQuality_setPasswordMinimumNumeric_setPasswordNumericQuality_targetAfterR_resetsValue() {
 
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName())
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
 
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumNumeric(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumNumeric(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumNumeric(deviceState.dpc().componentName()))
-                    .isEqualTo(DEFAULT_NUMERIC)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumNumeric(deviceState.dpc().componentName())
+                )
+                .isEqualTo(DEFAULT_NUMERIC)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordHighQuality_setPasswordMinimumLetters_setPasswordNumericQuality_targetAfterR_resetsValue() {
 
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
 
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLetters(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLetters(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumLetters(deviceState.dpc().componentName()))
-                    .isEqualTo(DEFAULT_LETTERS)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumLetters(deviceState.dpc().componentName())
+                )
+                .isEqualTo(DEFAULT_LETTERS)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordHighQuality_setPasswordMinimumUpperCase_setPasswordNumericQuality_targetAfterR_resetsValue() {
 
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
 
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumUpperCase(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumUpperCase(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumUpperCase(deviceState.dpc().componentName()))
-                    .isEqualTo(DEFAULT_UPPERCASE)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumUpperCase(deviceState.dpc().componentName())
+                )
+                .isEqualTo(DEFAULT_UPPERCASE)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordHighQuality_setPasswordMinimumLowerCase_setPasswordNumericQuality_targetAfterR_resetsValue() {
 
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumLowerCase(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumLowerCase(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumLowerCase(deviceState.dpc().componentName()))
-                    .isEqualTo(DEFAULT_LOWERCASE)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumLowerCase(deviceState.dpc().componentName())
+                )
+                .isEqualTo(DEFAULT_LOWERCASE)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordHighQuality_setPasswordMinimumNonLetter_setPasswordNumericQuality_targetAfterR_resetsValue() {
 
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
 
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumNonLetter(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumNonLetter(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumNonLetter(deviceState.dpc().componentName()))
-                    .isEqualTo(DEFAULT_NON_LETTER)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumNonLetter(deviceState.dpc().componentName())
+                )
+                .isEqualTo(DEFAULT_NON_LETTER)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
     // setPasswordQuality is unsupported on automotive
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_AUTOMOTIVE)
-    @PolicyAppliesTest(
-        policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @Postsubmit(reason = "New test")
     @AdditionalQueryParameters(
         forTestApp = "dpc",
-        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R))
+        query = Query(targetSdkVersion = IntegerQuery(isGreaterThan = R)),
     )
     fun setPasswordHighQuality_setPasswordMinimumSymbols_setPasswordNumericQuality_targetAfterR_resetsValue() {
 
-        val initialPasswordQuality = deviceState.dpc().devicePolicyManager().getPasswordQuality(
-            deviceState.dpc().componentName()
-        )
+        val initialPasswordQuality =
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .getPasswordQuality(deviceState.dpc().componentName())
 
         try {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_COMPLEX
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_COMPLEX,
+                )
 
-            deviceState.dpc().devicePolicyManager().setPasswordMinimumSymbols(
-                deviceState.dpc().componentName(),
-                TEST_VALUE
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordMinimumSymbols(deviceState.dpc().componentName(), TEST_VALUE)
 
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                DevicePolicyManager.PASSWORD_QUALITY_NUMERIC
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(
+                    deviceState.dpc().componentName(),
+                    DevicePolicyManager.PASSWORD_QUALITY_NUMERIC,
+                )
 
-            assertThat(deviceState.dpc().devicePolicyManager()
-                    .getPasswordMinimumSymbols(deviceState.dpc().componentName()))
-                    .isEqualTo(DEFAULT_SYMBOLS)
+            assertThat(
+                    deviceState
+                        .dpc()
+                        .devicePolicyManager()
+                        .getPasswordMinimumSymbols(deviceState.dpc().componentName())
+                )
+                .isEqualTo(DEFAULT_SYMBOLS)
         } finally {
-            deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                initialPasswordQuality
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .setPasswordQuality(deviceState.dpc().componentName(), initialPasswordQuality)
         }
     }
 
-
-
     private fun getInitialPasswordQuality(): Int {
-        return deviceState.dpc().devicePolicyManager().getPasswordQuality(
-                deviceState.dpc().componentName()
-        )
+        return deviceState
+            .dpc()
+            .devicePolicyManager()
+            .getPasswordQuality(deviceState.dpc().componentName())
     }
 
     private fun setPasswordQuality(passwordQuality: Int) {
-        deviceState.dpc().devicePolicyManager().setPasswordQuality(
-                deviceState.dpc().componentName(),
-                passwordQuality
-        )
+        deviceState
+            .dpc()
+            .devicePolicyManager()
+            .setPasswordQuality(deviceState.dpc().componentName(), passwordQuality)
     }
 
     private fun enterCorrectPassword(correctPassword: String) {
@@ -1239,9 +1489,7 @@ class PasswordTest {
     }
 
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
-    @PolicyAppliesTest(
-            policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @EnsurePasswordSet(password = TEST_PASSWORD)
     fun currentFailedPasswordAttempts_resets_whenPasswordIsCorrect() {
         val dpm = deviceState.dpc().devicePolicyManager()
@@ -1257,9 +1505,7 @@ class PasswordTest {
     }
 
     @RequireFeature(PackageManager.FEATURE_SECURE_LOCK_SCREEN)
-    @PolicyAppliesTest(
-            policy = [PasswordQuality::class]
-    )
+    @PolicyAppliesTest(policy = [PasswordQuality::class])
     @EnsurePasswordSet(password = TEST_PASSWORD)
     fun currentFailedPasswordAttempts_increasesBy1_onFailedPasswordAttempt() {
         try {
@@ -1298,9 +1544,6 @@ class PasswordTest {
         private const val NOT_CALLED_FROM_PARENT = "notCalledFromParent"
         private const val PASSWORD_QUALITY_LOG_TEST_VALUE = 13
 
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
     }
 }

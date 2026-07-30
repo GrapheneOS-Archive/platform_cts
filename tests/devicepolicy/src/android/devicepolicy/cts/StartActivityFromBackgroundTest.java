@@ -22,11 +22,11 @@ import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.
 
 import android.content.Intent;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.policies.StartActivityFromBackground;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.testapp.TestAppActivityReference;
@@ -40,24 +40,26 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public class StartActivityFromBackgroundTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Ignore("b/285537184")
     @CannotSetPolicyTest(policy = StartActivityFromBackground.class)
     @Test
     public void startActivityFromBackground_dpcNotAllowed_unableToStart() {
         TestAppActivityReference testActivity = dpc(sDeviceState).activities().any();
-        Intent intent = new Intent()
-                .addFlags(FLAG_ACTIVITY_NEW_TASK)
-                .setComponent(testActivity.component().componentName());
+        Intent intent =
+                new Intent()
+                        .addFlags(FLAG_ACTIVITY_NEW_TASK)
+                        .setComponent(testActivity.component().componentName());
 
         dpc(sDeviceState).context().startActivity(intent);
 
-        Poll.forValue("Start foreground activity from background",
-                () -> TestApis.activities().foregroundActivity())
-                .toNotBeEqualTo(testActivity.component()).errorOnFail().await();
+        Poll.forValue(
+                        "Start foreground activity from background",
+                        () -> TestApis.activities().foregroundActivity())
+                .toNotBeEqualTo(testActivity.component())
+                .errorOnFail()
+                .await();
     }
 
     @Ignore("b/285537184")
@@ -65,14 +67,18 @@ public class StartActivityFromBackgroundTest {
     @Test
     public void startActivityFromBackground_dpcAllowed_ableToStart() {
         TestAppActivityReference testActivity = dpc(sDeviceState).activities().any();
-        Intent intent = new Intent()
-                .addFlags(FLAG_ACTIVITY_NEW_TASK)
-                .setComponent(testActivity.component().componentName());
+        Intent intent =
+                new Intent()
+                        .addFlags(FLAG_ACTIVITY_NEW_TASK)
+                        .setComponent(testActivity.component().componentName());
 
         dpc(sDeviceState).context().startActivity(intent);
 
-        Poll.forValue("Start foreground activity from background",
-                () -> TestApis.activities().foregroundActivity())
-                .toBeEqualTo(testActivity.component()).errorOnFail().await();
+        Poll.forValue(
+                        "Start foreground activity from background",
+                        () -> TestApis.activities().foregroundActivity())
+                .toBeEqualTo(testActivity.component())
+                .errorOnFail()
+                .await();
     }
 }

@@ -68,9 +68,7 @@ public final class TimeTest {
     private static final long MILLIS_SINCE_EPOCH = 1660000000000l;
     private static final String TIMEZONE = "Singapore";
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -81,14 +79,16 @@ public final class TimeTest {
         boolean originalValue = dpc(sDeviceState).devicePolicyManager().getAutoTimeRequired();
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeRequired(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeRequired(dpc(sDeviceState).componentName(), false);
 
             assertThat(TestApis.devicePolicy().autoTimeRequired()).isFalse();
 
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeRequired(
-                    dpc(sDeviceState).componentName(), originalValue);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeRequired(dpc(sDeviceState).componentName(), originalValue);
         }
     }
 
@@ -98,13 +98,15 @@ public final class TimeTest {
         boolean originalValue = dpc(sDeviceState).devicePolicyManager().getAutoTimeRequired();
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeRequired(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeRequired(dpc(sDeviceState).componentName(), true);
 
             assertThat(TestApis.devicePolicy().autoTimeRequired()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeRequired(
-                    dpc(sDeviceState).componentName(), originalValue);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeRequired(dpc(sDeviceState).componentName(), originalValue);
         }
     }
 
@@ -112,9 +114,12 @@ public final class TimeTest {
     @CannotSetPolicyTest(policy = AutoTimeRequired.class, includeNonDeviceAdminStates = false)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setAutoTimeRequired")
     public void setAutoTimeRequired_notAllowed_throwsSecurityException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().setAutoTimeRequired(
-                        dpc(sDeviceState).componentName(), true));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setAutoTimeRequired(dpc(sDeviceState).componentName(), true));
     }
 
     @Postsubmit(reason = "New test")
@@ -124,23 +129,17 @@ public final class TimeTest {
         boolean originalValue = dpc(sDeviceState).devicePolicyManager().getAutoTimeRequired();
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeRequired(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeRequired(dpc(sDeviceState).componentName(), true);
 
             assertThat(TestApis.devicePolicy().autoTimeRequired()).isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeRequired(
-                    dpc(sDeviceState).componentName(), originalValue);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeRequired(dpc(sDeviceState).componentName(), originalValue);
         }
     }
-
-
-
-
-
-
-
-
 
     @Postsubmit(reason = "New test")
     @PolicyAppliesTest(policy = AutoTimeEnabled.class)
@@ -150,24 +149,30 @@ public final class TimeTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null || Flags.setAutoTimeEnabledCoexistence());
 
-        boolean originalValue = dpc(sDeviceState).devicePolicyManager().getAutoTimeEnabled(
-                dpc(sDeviceState).componentName());
+        boolean originalValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeEnabled(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeEnabled(dpc(sDeviceState).componentName(), true);
 
-            assertThat(TestApis.settings().global()
-                    .getInt(Settings.Global.AUTO_TIME, 0)).isEqualTo(1);
+            assertThat(TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0))
+                    .isEqualTo(1);
         } finally {
             if (Flags.setAutoTimeEnabledCoexistence()) {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
-                TestApis.settings().global().putInt(
-                        Settings.Global.AUTO_TIME, originalValue ? 1 : 0);
+                TestApis.settings()
+                        .global()
+                        .putInt(Settings.Global.AUTO_TIME, originalValue ? 1 : 0);
             } else {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                        dpc(sDeviceState).componentName(), originalValue);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeEnabled(dpc(sDeviceState).componentName(), originalValue);
             }
         }
     }
@@ -180,24 +185,30 @@ public final class TimeTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null || Flags.setAutoTimeEnabledCoexistence());
 
-        boolean originalValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeEnabled(dpc(sDeviceState).componentName());
+        boolean originalValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeEnabled(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeEnabled(dpc(sDeviceState).componentName(), false);
 
-            assertThat(TestApis.settings().global().getInt(
-                    Settings.Global.AUTO_TIME, 0)).isEqualTo(0);
+            assertThat(TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0))
+                    .isEqualTo(0);
         } finally {
             if (Flags.setAutoTimeEnabledCoexistence()) {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
-                TestApis.settings().global().putInt(
-                        Settings.Global.AUTO_TIME, originalValue ? 1 : 0);
+                TestApis.settings()
+                        .global()
+                        .putInt(Settings.Global.AUTO_TIME, originalValue ? 1 : 0);
             } else {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                        dpc(sDeviceState).componentName(), originalValue);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeEnabled(dpc(sDeviceState).componentName(), originalValue);
             }
         }
     }
@@ -210,24 +221,33 @@ public final class TimeTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null || Flags.setAutoTimeEnabledCoexistence());
 
-        boolean originalValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeEnabled(dpc(sDeviceState).componentName());
+        boolean originalValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeEnabled(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeEnabled(dpc(sDeviceState).componentName(), true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getAutoTimeEnabled(dpc(sDeviceState).componentName())).isEqualTo(true);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getAutoTimeEnabled(dpc(sDeviceState).componentName()))
+                    .isEqualTo(true);
         } finally {
             if (Flags.setAutoTimeEnabledCoexistence()) {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
-                TestApis.settings().global().putInt(
-                        Settings.Global.AUTO_TIME, originalValue ? 1 : 0);
+                TestApis.settings()
+                        .global()
+                        .putInt(Settings.Global.AUTO_TIME, originalValue ? 1 : 0);
             } else {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                        dpc(sDeviceState).componentName(), originalValue);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeEnabled(dpc(sDeviceState).componentName(), originalValue);
             }
         }
     }
@@ -240,9 +260,12 @@ public final class TimeTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null || Flags.setAutoTimeEnabledCoexistence());
 
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setAutoTimeEnabled(dpc(sDeviceState).componentName(), true));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setAutoTimeEnabled(dpc(sDeviceState).componentName(), true));
     }
 
     @Postsubmit(reason = "New test")
@@ -253,9 +276,12 @@ public final class TimeTest {
         assumeTrue(
                 dpc(sDeviceState).componentName() != null || Flags.setAutoTimeEnabledCoexistence());
 
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .getAutoTimeEnabled(dpc(sDeviceState).componentName()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getAutoTimeEnabled(dpc(sDeviceState).componentName()));
     }
 
     @Postsubmit(reason = "New test")
@@ -263,16 +289,17 @@ public final class TimeTest {
     @PolicyAppliesTest(policy = AutoTimeEnabled.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setAutoTimePolicy")
     public void setAutoTimePolicy_enabled_autoTimeIsEnabled() {
-        int originalSetting =
-                TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0);
+        int originalSetting = TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0);
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimePolicy(
-                    DevicePolicyManager.AUTO_TIME_ENABLED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_ENABLED);
 
-            assertThat(TestApis.settings().global()
-                    .getInt(Settings.Global.AUTO_TIME, 0)).isEqualTo(1);
+            assertThat(TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0))
+                    .isEqualTo(1);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
             TestApis.settings().global().putInt(Settings.Global.AUTO_TIME, originalSetting);
         }
@@ -283,16 +310,17 @@ public final class TimeTest {
     @PolicyAppliesTest(policy = AutoTimeEnabled.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setAutoTimePolicy")
     public void setAutoTimePolicy_disabled_autoTimeIsNotEnabled() {
-        int originalSetting =
-                TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0);
+        int originalSetting = TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0);
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_DISABLED);
 
-            assertThat(TestApis.settings().global().getInt(
-                    Settings.Global.AUTO_TIME, 0)).isEqualTo(0);
+            assertThat(TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0))
+                    .isEqualTo(0);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
             TestApis.settings().global().putInt(Settings.Global.AUTO_TIME, originalSetting);
         }
@@ -303,17 +331,17 @@ public final class TimeTest {
     @PolicyAppliesTest(policy = AutoTimeEnabled.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setAutoTimePolicy")
     public void setAutoTimePolicy_notControlled_autoTimePolicyIsNotControlled() {
-        int originalSetting =
-                TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0);
+        int originalSetting = TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0);
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getAutoTimePolicy())
+            assertThat(dpc(sDeviceState).devicePolicyManager().getAutoTimePolicy())
                     .isEqualTo(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
             TestApis.settings().global().putInt(Settings.Global.AUTO_TIME, originalSetting);
         }
@@ -324,17 +352,17 @@ public final class TimeTest {
     @PolicyAppliesTest(policy = AutoTimeEnabled.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setAutoTimePolicy")
     public void getAutoTimePolicy_returnsAutoTimeEnabled() {
-        int originalSetting =
-                TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0);
+        int originalSetting = TestApis.settings().global().getInt(Settings.Global.AUTO_TIME, 0);
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_ENABLED);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getAutoTimePolicy())
+            assertThat(dpc(sDeviceState).devicePolicyManager().getAutoTimePolicy())
                     .isEqualTo(DevicePolicyManager.AUTO_TIME_ENABLED);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
             TestApis.settings().global().putInt(Settings.Global.AUTO_TIME, originalSetting);
         }
@@ -345,9 +373,12 @@ public final class TimeTest {
     @CannotSetPolicyTest(policy = AutoTimeEnabled.class, includeNonDeviceAdminStates = false)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setAutoTimePolicy")
     public void setAutoTimePolicy_notAllowed_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_ENABLED));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_ENABLED));
     }
 
     @Postsubmit(reason = "New test")
@@ -355,7 +386,8 @@ public final class TimeTest {
     @CannotSetPolicyTest(policy = AutoTimeEnabled.class, includeNonDeviceAdminStates = false)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#getAutoTimePolicy")
     public void getAutoTimePolicy_notAllowed_throwsException() {
-        assertThrows(SecurityException.class,
+        assertThrows(
+                SecurityException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().getAutoTimePolicy());
     }
 
@@ -364,27 +396,35 @@ public final class TimeTest {
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setAutoTimeZoneEnabled")
     public void setAutoTimeZoneEnabled_true_autoTimeZoneIsEnabled() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null
-                || Flags.setAutoTimeZoneEnabledCoexistence());
+        assumeTrue(
+                dpc(sDeviceState).componentName() != null
+                        || Flags.setAutoTimeZoneEnabledCoexistence());
 
-        boolean originalValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
+        boolean originalValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), true);
 
-            assertThat(TestApis.settings().global().getInt(
-                    Settings.Global.AUTO_TIME_ZONE, 0)).isEqualTo(1);
+            assertThat(TestApis.settings().global().getInt(Settings.Global.AUTO_TIME_ZONE, 0))
+                    .isEqualTo(1);
         } finally {
             if (Flags.setAutoTimeZoneEnabledCoexistence()) {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeZonePolicy(
-                        DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
-                TestApis.settings().global().putInt(
-                        Settings.Global.AUTO_TIME_ZONE, originalValue ? 1 : 0);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeZonePolicy(
+                                DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
+                TestApis.settings()
+                        .global()
+                        .putInt(Settings.Global.AUTO_TIME_ZONE, originalValue ? 1 : 0);
             } else {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                        dpc(sDeviceState).componentName(), originalValue);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), originalValue);
             }
         }
     }
@@ -394,27 +434,35 @@ public final class TimeTest {
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setAutoTimeZoneEnabled")
     public void setAutoTimeZoneEnabled_false_autoTimeZoneIsNotEnabled() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null
-                || Flags.setAutoTimeZoneEnabledCoexistence());
+        assumeTrue(
+                dpc(sDeviceState).componentName() != null
+                        || Flags.setAutoTimeZoneEnabledCoexistence());
 
-        boolean originalValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
+        boolean originalValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), false);
 
-            assertThat(TestApis.settings().global().getInt(
-                    Settings.Global.AUTO_TIME_ZONE, 0)).isEqualTo(0);
+            assertThat(TestApis.settings().global().getInt(Settings.Global.AUTO_TIME_ZONE, 0))
+                    .isEqualTo(0);
         } finally {
             if (Flags.setAutoTimeZoneEnabledCoexistence()) {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeZonePolicy(
-                        DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
-                TestApis.settings().global().putInt(
-                        Settings.Global.AUTO_TIME_ZONE, originalValue ? 1 : 0);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeZonePolicy(
+                                DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
+                TestApis.settings()
+                        .global()
+                        .putInt(Settings.Global.AUTO_TIME_ZONE, originalValue ? 1 : 0);
             } else {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                        dpc(sDeviceState).componentName(), originalValue);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), originalValue);
             }
         }
     }
@@ -424,16 +472,17 @@ public final class TimeTest {
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setAutoTimeZoneEnabled")
     public void setAutoTimeZoneEnabled_notAllowed_throwsException() {
         // TODO(b/371032678): Remove assumption after flag rollout.
-        assumeTrue(dpc(sDeviceState).componentName() != null
-                || Flags.setAutoTimeZoneEnabledCoexistence());
+        assumeTrue(
+                dpc(sDeviceState).componentName() != null
+                        || Flags.setAutoTimeZoneEnabledCoexistence());
 
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState).devicePolicyManager()
-                .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), true));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), true));
     }
-
-
-
-
 
     @Postsubmit(reason = "New test")
     @RequiresFlagsEnabled(Flags.FLAG_SET_AUTO_TIME_ZONE_ENABLED_COEXISTENCE)
@@ -444,11 +493,12 @@ public final class TimeTest {
         int originalSetting =
                 TestApis.settings().global().getInt(Settings.Global.AUTO_TIME_ZONE, 0);
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setAutoTimeZonePolicy(DevicePolicyManager.AUTO_TIME_ZONE_ENABLED);
 
-            assertThat(TestApis.settings().global().getInt(
-                    Settings.Global.AUTO_TIME_ZONE, 0)).isEqualTo(1);
+            assertThat(TestApis.settings().global().getInt(Settings.Global.AUTO_TIME_ZONE, 0))
+                    .isEqualTo(1);
         } finally {
             dpc(sDeviceState).devicePolicyManager().setAutoTimeZonePolicy(originalPolicy);
             TestApis.settings().global().putInt(Settings.Global.AUTO_TIME_ZONE, originalSetting);
@@ -464,11 +514,12 @@ public final class TimeTest {
         int originalSetting =
                 TestApis.settings().global().getInt(Settings.Global.AUTO_TIME_ZONE, 0);
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setAutoTimeZonePolicy(DevicePolicyManager.AUTO_TIME_ZONE_DISABLED);
 
-            assertThat(TestApis.settings().global().getInt(
-                    Settings.Global.AUTO_TIME_ZONE, 0)).isEqualTo(0);
+            assertThat(TestApis.settings().global().getInt(Settings.Global.AUTO_TIME_ZONE, 0))
+                    .isEqualTo(0);
         } finally {
             dpc(sDeviceState).devicePolicyManager().setAutoTimeZonePolicy(originalPolicy);
             TestApis.settings().global().putInt(Settings.Global.AUTO_TIME_ZONE, originalSetting);
@@ -485,8 +536,10 @@ public final class TimeTest {
                 TestApis.settings().global().getInt(Settings.Global.AUTO_TIME_ZONE, 0);
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZonePolicy(
-                    DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZonePolicy(
+                            DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
 
             assertThat(dpc(sDeviceState).devicePolicyManager().getAutoTimeZonePolicy())
                     .isEqualTo(DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
@@ -501,8 +554,12 @@ public final class TimeTest {
     @CannotSetPolicyTest(policy = AutoTimeZoneEnabled.class, includeNonDeviceAdminStates = false)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setAutoTimeZonePolicy")
     public void setAutoTimeZonePolicy_notAllowed_throwsException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState).devicePolicyManager()
-                .setAutoTimeZonePolicy(DevicePolicyManager.AUTO_TIME_ZONE_ENABLED));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setAutoTimeZonePolicy(DevicePolicyManager.AUTO_TIME_ZONE_ENABLED));
     }
 
     // TODO: Add test of ACTION_TIME_CHANGED broadcast
@@ -516,14 +573,19 @@ public final class TimeTest {
                 "Profile Owner on User 0 requires setTime coexistence flag",
                 isTimeCoexistenceFlagSetForProfileOwnerOnUser0());
 
-        boolean originalAutoTimeEnabledValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeEnabled(dpc(sDeviceState).componentName());
+        boolean originalAutoTimeEnabledValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeEnabled(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeEnabled(dpc(sDeviceState).componentName(), false);
 
-            boolean returnValue = dpc(sDeviceState).devicePolicyManager()
-                    .setTime(dpc(sDeviceState).componentName(), MILLIS_SINCE_EPOCH);
+            boolean returnValue =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setTime(dpc(sDeviceState).componentName(), MILLIS_SINCE_EPOCH);
 
             assertThat(returnValue).isTrue();
 
@@ -533,13 +595,17 @@ public final class TimeTest {
             assertThat(differenceSeconds).isLessThan(120); // Within 2 minutes
         } finally {
             if (Flags.setAutoTimeEnabledCoexistence()) {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
-                TestApis.settings().global().putInt(
-                        Settings.Global.AUTO_TIME, originalAutoTimeEnabledValue ? 1 : 0);
+                TestApis.settings()
+                        .global()
+                        .putInt(Settings.Global.AUTO_TIME, originalAutoTimeEnabledValue ? 1 : 0);
             } else {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                        dpc(sDeviceState).componentName(), originalAutoTimeEnabledValue);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeEnabled(
+                                dpc(sDeviceState).componentName(), originalAutoTimeEnabledValue);
             }
         }
     }
@@ -548,26 +614,35 @@ public final class TimeTest {
     @PolicyDoesNotApplyTest(policy = Time.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTime")
     public void setTime_doesNotApply_timeIsNotSet() {
-        boolean originalAutoTimeEnabledValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeEnabled(dpc(sDeviceState).componentName());
+        boolean originalAutoTimeEnabledValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeEnabled(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeEnabled(dpc(sDeviceState).componentName(), false);
 
-            boolean returnValue = dpc(sDeviceState).devicePolicyManager()
-                    .setTime(dpc(sDeviceState).componentName(), MILLIS_SINCE_EPOCH);
+            boolean returnValue =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setTime(dpc(sDeviceState).componentName(), MILLIS_SINCE_EPOCH);
 
             assertThat(returnValue).isTrue();
             assertThat(System.currentTimeMillis()).isNotEqualTo(MILLIS_SINCE_EPOCH);
         } finally {
             if (Flags.setAutoTimeEnabledCoexistence()) {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
-                TestApis.settings().global().putInt(
-                        Settings.Global.AUTO_TIME, originalAutoTimeEnabledValue ? 1 : 0);
+                TestApis.settings()
+                        .global()
+                        .putInt(Settings.Global.AUTO_TIME, originalAutoTimeEnabledValue ? 1 : 0);
             } else {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                        dpc(sDeviceState).componentName(), originalAutoTimeEnabledValue);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeEnabled(
+                                dpc(sDeviceState).componentName(), originalAutoTimeEnabledValue);
             }
         }
     }
@@ -576,26 +651,35 @@ public final class TimeTest {
     @CanSetPolicyTest(policy = Time.class, singleTestOnly = true)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTime")
     public void setTime_autoTimeIsEnabled_returnsFalse() {
-        boolean originalAutoTimeEnabledValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeEnabled(dpc(sDeviceState).componentName());
+        boolean originalAutoTimeEnabledValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeEnabled(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeEnabled(dpc(sDeviceState).componentName(), true);
 
-            boolean returnValue = dpc(sDeviceState).devicePolicyManager()
-                    .setTime(dpc(sDeviceState).componentName(), MILLIS_SINCE_EPOCH);
+            boolean returnValue =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setTime(dpc(sDeviceState).componentName(), MILLIS_SINCE_EPOCH);
 
             assertThat(returnValue).isFalse();
             assertThat(System.currentTimeMillis()).isNotEqualTo(MILLIS_SINCE_EPOCH);
         } finally {
             if (Flags.setAutoTimeEnabledCoexistence()) {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .setAutoTimePolicy(DevicePolicyManager.AUTO_TIME_NOT_CONTROLLED_BY_POLICY);
-                TestApis.settings().global().putInt(
-                        Settings.Global.AUTO_TIME, originalAutoTimeEnabledValue ? 1 : 0);
+                TestApis.settings()
+                        .global()
+                        .putInt(Settings.Global.AUTO_TIME, originalAutoTimeEnabledValue ? 1 : 0);
             } else {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeEnabled(
-                        dpc(sDeviceState).componentName(), originalAutoTimeEnabledValue);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeEnabled(
+                                dpc(sDeviceState).componentName(), originalAutoTimeEnabledValue);
             }
         }
     }
@@ -605,39 +689,54 @@ public final class TimeTest {
     @EnsureDoesNotHavePermission(SET_TIME)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTime")
     public void setTime_notAllowed_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setTime(dpc(sDeviceState).componentName(), MILLIS_SINCE_EPOCH));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setTime(dpc(sDeviceState).componentName(), MILLIS_SINCE_EPOCH));
     }
-
-
-
 
     @Postsubmit(reason = "New test")
     @PolicyAppliesTest(policy = com.android.bedstead.enterprise.policies.TimeZone.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTimeZone")
     public void setTimeZone_timeZoneIsSet() {
-        boolean originalAutoTimeZoneEnabledValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
+        boolean originalAutoTimeZoneEnabledValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAutoTimeZoneEnabled(dpc(sDeviceState).componentName(), false);
 
-            boolean returnValue = dpc(sDeviceState).devicePolicyManager()
-                    .setTimeZone(dpc(sDeviceState).componentName(), TIMEZONE);
+            boolean returnValue =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setTimeZone(dpc(sDeviceState).componentName(), TIMEZONE);
 
             assertThat(returnValue).isTrue();
             Poll.forValue("timezone ID", () -> TimeZone.getDefault().getID())
-                    .toBeEqualTo(TIMEZONE).errorOnFail().await();
+                    .toBeEqualTo(TIMEZONE)
+                    .errorOnFail()
+                    .await();
         } finally {
             if (Flags.setAutoTimeZoneEnabledCoexistence()) {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeZonePolicy(
-                        DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
-                TestApis.settings().global().putInt(Settings.Global.AUTO_TIME_ZONE,
-                        originalAutoTimeZoneEnabledValue ? 1 : 0);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeZonePolicy(
+                                DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
+                TestApis.settings()
+                        .global()
+                        .putInt(
+                                Settings.Global.AUTO_TIME_ZONE,
+                                originalAutoTimeZoneEnabledValue ? 1 : 0);
             } else {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                        dpc(sDeviceState).componentName(), originalAutoTimeZoneEnabledValue);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeZoneEnabled(
+                                dpc(sDeviceState).componentName(),
+                                originalAutoTimeZoneEnabledValue);
             }
         }
     }
@@ -656,13 +755,11 @@ public final class TimeTest {
     }
 
     // TODO(234609037): Once these APIs are accessible via permissions, this should be moved to Nene
-    private void setAutoTimeZoneEnabled(RemoteDevicePolicyManager dpm,
-            ComponentName componentName, boolean enabled) {
-        dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                componentName, enabled);
+    private void setAutoTimeZoneEnabled(
+            RemoteDevicePolicyManager dpm, ComponentName componentName, boolean enabled) {
+        dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(componentName, enabled);
 
-        Poll.forValue("autoTimeZoneEnabled",
-                () -> dpm.getAutoTimeZoneEnabled(componentName))
+        Poll.forValue("autoTimeZoneEnabled", () -> dpm.getAutoTimeZoneEnabled(componentName))
                 .toBeEqualTo(enabled)
                 .errorOnFail()
                 .await();
@@ -672,26 +769,40 @@ public final class TimeTest {
     @PolicyDoesNotApplyTest(policy = com.android.bedstead.enterprise.policies.TimeZone.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTimeZone")
     public void setTimeZone_doesNotApply_timeZoneIsNotSet() {
-        boolean originalAutoTimeZoneEnabledValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
+        boolean originalAutoTimeZoneEnabledValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
         try {
-            setAutoTimeZoneEnabled(dpc(sDeviceState).devicePolicyManager(),
-                    dpc(sDeviceState).componentName(), false);
+            setAutoTimeZoneEnabled(
+                    dpc(sDeviceState).devicePolicyManager(),
+                    dpc(sDeviceState).componentName(),
+                    false);
 
-            boolean returnValue = dpc(sDeviceState).devicePolicyManager()
-                    .setTimeZone(dpc(sDeviceState).componentName(), TIMEZONE);
+            boolean returnValue =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setTimeZone(dpc(sDeviceState).componentName(), TIMEZONE);
 
             assertThat(returnValue).isTrue();
             assertThat(TimeZone.getDefault().getDisplayName()).isNotEqualTo(TIMEZONE);
         } finally {
             if (Flags.setAutoTimeZoneEnabledCoexistence()) {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeZonePolicy(
-                        DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
-                TestApis.settings().global().putInt(Settings.Global.AUTO_TIME_ZONE,
-                        originalAutoTimeZoneEnabledValue ? 1 : 0);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeZonePolicy(
+                                DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
+                TestApis.settings()
+                        .global()
+                        .putInt(
+                                Settings.Global.AUTO_TIME_ZONE,
+                                originalAutoTimeZoneEnabledValue ? 1 : 0);
             } else {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                        dpc(sDeviceState).componentName(), originalAutoTimeZoneEnabledValue);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeZoneEnabled(
+                                dpc(sDeviceState).componentName(),
+                                originalAutoTimeZoneEnabledValue);
             }
         }
     }
@@ -700,51 +811,71 @@ public final class TimeTest {
     @PolicyAppliesTest(policy = com.android.bedstead.enterprise.policies.TimeZone.class)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTimeZone")
     public void setTimeZone_autoTimeZoneIsEnabled_returnsFalse() {
-        boolean originalAutoTimeZoneEnabledValue = dpc(sDeviceState).devicePolicyManager()
-                .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
+        boolean originalAutoTimeZoneEnabledValue =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getAutoTimeZoneEnabled(dpc(sDeviceState).componentName());
         try {
-            setAutoTimeZoneEnabled(dpc(sDeviceState).devicePolicyManager(),
-                    dpc(sDeviceState).componentName(), true);
+            setAutoTimeZoneEnabled(
+                    dpc(sDeviceState).devicePolicyManager(),
+                    dpc(sDeviceState).componentName(),
+                    true);
 
-            boolean returnValue = dpc(sDeviceState).devicePolicyManager()
-                    .setTimeZone(dpc(sDeviceState).componentName(), TIMEZONE);
+            boolean returnValue =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setTimeZone(dpc(sDeviceState).componentName(), TIMEZONE);
 
             assertThat(returnValue).isFalse();
             assertThat(TimeZone.getDefault().getDisplayName()).isNotEqualTo(TIMEZONE);
         } finally {
             if (Flags.setAutoTimeZoneEnabledCoexistence()) {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeZonePolicy(
-                        DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
-                TestApis.settings().global().putInt(Settings.Global.AUTO_TIME_ZONE,
-                        originalAutoTimeZoneEnabledValue ? 1 : 0);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeZonePolicy(
+                                DevicePolicyManager.AUTO_TIME_ZONE_NOT_CONTROLLED_BY_POLICY);
+                TestApis.settings()
+                        .global()
+                        .putInt(
+                                Settings.Global.AUTO_TIME_ZONE,
+                                originalAutoTimeZoneEnabledValue ? 1 : 0);
             } else {
-                dpc(sDeviceState).devicePolicyManager().setAutoTimeZoneEnabled(
-                        dpc(sDeviceState).componentName(), originalAutoTimeZoneEnabledValue);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setAutoTimeZoneEnabled(
+                                dpc(sDeviceState).componentName(),
+                                originalAutoTimeZoneEnabledValue);
             }
         }
     }
 
     @Postsubmit(reason = "New test")
-    @CannotSetPolicyTest(policy = com.android.bedstead.enterprise.policies.TimeZone.class,
+    @CannotSetPolicyTest(
+            policy = com.android.bedstead.enterprise.policies.TimeZone.class,
             includeNonDeviceAdminStates = false)
     @EnsureDoesNotHavePermission(SET_TIME_ZONE)
     @ApiTest(apis = "android.app.manager.DevicePolicyManager#setTimeZone")
     public void setTimeZone_notAllowed_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setTimeZone(dpc(sDeviceState).componentName(), TIMEZONE));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setTimeZone(dpc(sDeviceState).componentName(), TIMEZONE));
     }
-
-
-
 
     @CannotSetPolicyTest(policy = DisallowConfigDateTime.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_DATE_TIME")
     public void setUserRestriction_disallowConfigDateTime_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DATE_TIME));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_CONFIG_DATE_TIME));
     }
 
     @PolicyAppliesTest(policy = DisallowConfigDateTime.class)
@@ -752,14 +883,18 @@ public final class TimeTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_DATE_TIME")
     public void setUserRestriction_disallowConfigDateTime_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DATE_TIME);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DATE_TIME);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_DATE_TIME))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DATE_TIME);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DATE_TIME);
         }
     }
 
@@ -768,15 +903,19 @@ public final class TimeTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_DATE_TIME")
     public void setUserRestriction_disallowConfigDateTime_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DATE_TIME);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DATE_TIME);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_DATE_TIME))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DATE_TIME);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_DATE_TIME);
         }
     }
 

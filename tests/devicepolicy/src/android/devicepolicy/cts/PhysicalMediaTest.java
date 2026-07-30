@@ -28,10 +28,10 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DisallowMountPhysicalMedia;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.DisallowMountPhysicalMedia;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.interactive.annotations.Interactive;
@@ -45,16 +45,22 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class PhysicalMediaTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    @CannotSetPolicyTest(policy = DisallowMountPhysicalMedia.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = DisallowMountPhysicalMedia.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_MOUNT_PHYSICAL_MEDIA")
     public void setUserRestriction_disallowMountPhysicalMedia_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_MOUNT_PHYSICAL_MEDIA));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_MOUNT_PHYSICAL_MEDIA));
     }
 
     @PolicyAppliesTest(policy = DisallowMountPhysicalMedia.class)
@@ -62,14 +68,21 @@ public final class PhysicalMediaTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_MOUNT_PHYSICAL_MEDIA")
     public void setUserRestriction_disallowMountPhysicalMedia_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_MOUNT_PHYSICAL_MEDIA);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_MOUNT_PHYSICAL_MEDIA);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_MOUNT_PHYSICAL_MEDIA))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_MOUNT_PHYSICAL_MEDIA))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_MOUNT_PHYSICAL_MEDIA);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_MOUNT_PHYSICAL_MEDIA);
         }
     }
 
@@ -78,15 +91,22 @@ public final class PhysicalMediaTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_MOUNT_PHYSICAL_MEDIA")
     public void setUserRestriction_disallowMountPhysicalMedia_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_MOUNT_PHYSICAL_MEDIA);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_MOUNT_PHYSICAL_MEDIA);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_MOUNT_PHYSICAL_MEDIA))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_MOUNT_PHYSICAL_MEDIA))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_MOUNT_PHYSICAL_MEDIA);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_MOUNT_PHYSICAL_MEDIA);
         }
     }
 
@@ -96,8 +116,7 @@ public final class PhysicalMediaTest {
     @Interactive
     @ApiTest(apis = "android.os.UserManager#DISALLOW_MOUNT_PHYSICAL_MEDIA")
     @Ignore // TODO: These need access to external media
-    public void disallowMountPhysicalMediaIsNotSet_canMountPhysicalMedia() throws Exception {
-    }
+    public void disallowMountPhysicalMediaIsNotSet_canMountPhysicalMedia() throws Exception {}
 
     @EnsureHasUserRestriction(DISALLOW_MOUNT_PHYSICAL_MEDIA)
     @Test
@@ -105,7 +124,5 @@ public final class PhysicalMediaTest {
     @Interactive
     @ApiTest(apis = "android.os.UserManager#DISALLOW_MOUNT_PHYSICAL_MEDIA")
     @Ignore // TODO: These need access to external media
-    public void disallowMountPhysicalMediaIsSet_cannotMountPhysicalMedia() throws Exception {
-    }
-
+    public void disallowMountPhysicalMediaIsSet_cannotMountPhysicalMedia() throws Exception {}
 }

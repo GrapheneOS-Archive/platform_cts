@@ -28,10 +28,10 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DisallowUsbFileTransfer;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.DisallowUsbFileTransfer;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.interactive.Step;
@@ -48,16 +48,22 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class FileTransferTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    @CannotSetPolicyTest(policy = DisallowUsbFileTransfer.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = DisallowUsbFileTransfer.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_USB_FILE_TRANSFER")
     public void setUserRestriction_disallowUsbFileTransfer_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_USB_FILE_TRANSFER));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_USB_FILE_TRANSFER));
     }
 
     @PolicyAppliesTest(policy = DisallowUsbFileTransfer.class)
@@ -65,14 +71,18 @@ public final class FileTransferTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_USB_FILE_TRANSFER")
     public void setUserRestriction_disallowUsbFileTransfer_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_USB_FILE_TRANSFER);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_USB_FILE_TRANSFER);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_USB_FILE_TRANSFER))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_USB_FILE_TRANSFER);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_USB_FILE_TRANSFER);
         }
     }
 
@@ -81,15 +91,19 @@ public final class FileTransferTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_USB_FILE_TRANSFER")
     public void setUserRestriction_disallowUsbFileTransfer_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_USB_FILE_TRANSFER);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_USB_FILE_TRANSFER);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_USB_FILE_TRANSFER))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_USB_FILE_TRANSFER);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_USB_FILE_TRANSFER);
         }
     }
 

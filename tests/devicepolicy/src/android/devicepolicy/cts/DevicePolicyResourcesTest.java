@@ -75,9 +75,7 @@ public class DevicePolicyResourcesTest {
 
     private static final int INVALID_RESOURCE_ID = -1;
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @After
     public void tearDown() {
@@ -90,40 +88,60 @@ public class DevicePolicyResourcesTest {
     }
 
     private void resetAllResources() {
-        TestApis.devicePolicy().resources().drawables().reset(
-                UPDATABLE_DRAWABLE_ID_1, UPDATABLE_DRAWABLE_ID_2);
-        TestApis.devicePolicy().resources().strings().reset(
-                UPDATABLE_STRING_ID_1, UPDATABLE_STRING_ID_2);
+        TestApis.devicePolicy()
+                .resources()
+                .drawables()
+                .reset(UPDATABLE_DRAWABLE_ID_1, UPDATABLE_DRAWABLE_ID_2);
+        TestApis.devicePolicy()
+                .resources()
+                .strings()
+                .reset(UPDATABLE_STRING_ID_1, UPDATABLE_STRING_ID_2);
     }
 
     @Test
     @Postsubmit(reason = "New test")
     @EnsureDoesNotHavePermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setDrawables_withoutRequiredPermission_throwsSecurityException() {
-        assertThrows(SecurityException.class, () ->
-                sDpm.getResources().setDrawables(createDrawable(
-                        UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1)));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sDpm.getResources()
+                                .setDrawables(
+                                        createDrawable(
+                                                UPDATABLE_DRAWABLE_ID_1,
+                                                DRAWABLE_STYLE_1,
+                                                R.drawable.test_drawable_1)));
     }
 
     @Test
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setDrawables_withRequiredPermission_doesNotThrowSecurityException() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
     }
 
     @Test
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setDrawables_updatesCorrectUpdatableDrawable() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
-        Drawable drawable = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1,
-                DRAWABLE_STYLE_1,
-                /* default= */ () -> null);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                /* default= */ () -> null);
         assertThat(areSameDrawables(drawable, sContext.getDrawable(R.drawable.test_drawable_1)))
                 .isTrue();
     }
@@ -132,14 +150,26 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setDrawables_updatesCurrentlyUpdatedDrawable() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_2));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_2));
 
-        Drawable drawable = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, /* default= */ () -> null);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                /* default= */ () -> null);
         assertThat(areSameDrawables(drawable, sContext.getDrawable(R.drawable.test_drawable_2)))
                 .isTrue();
     }
@@ -151,11 +181,19 @@ public class DevicePolicyResourcesTest {
         Drawable defaultDrawable = sContext.getDrawable(R.drawable.test_drawable_2);
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_2));
 
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
-        Drawable drawable = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_2, DRAWABLE_STYLE_1, /* default= */ () -> defaultDrawable);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_2,
+                                DRAWABLE_STYLE_1,
+                                /* default= */ () -> defaultDrawable);
         assertThat(drawable).isEqualTo(defaultDrawable);
     }
 
@@ -163,18 +201,28 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setDrawables_updateForSource_updatesCorrectly() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
-        sDpm.getResources().setDrawables(createDrawableForSource(
-                DRAWABLE_SOURCE_1, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1,
-                R.drawable.test_drawable_2));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawableForSource(
+                                DRAWABLE_SOURCE_1,
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_2));
 
-        Drawable drawable = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1,
-                DRAWABLE_STYLE_1,
-                DRAWABLE_SOURCE_1,
-                /* default= */ () -> null);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                DRAWABLE_SOURCE_1,
+                                /* default= */ () -> null);
         assertThat(areSameDrawables(drawable, sContext.getDrawable(R.drawable.test_drawable_2)))
                 .isTrue();
     }
@@ -183,25 +231,37 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setDrawables_updateForMultipleSources_updatesCorrectly() {
-        sDpm.getResources().setDrawables(createDrawableForSource(
-                DRAWABLE_SOURCE_1, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1,
-                R.drawable.test_drawable_1));
-        sDpm.getResources().setDrawables(createDrawableForSource(
-                DRAWABLE_SOURCE_2, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1,
-                R.drawable.test_drawable_2));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawableForSource(
+                                DRAWABLE_SOURCE_1,
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawableForSource(
+                                DRAWABLE_SOURCE_2,
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_2));
 
-        Drawable drawable1 = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1,
-                DRAWABLE_STYLE_1,
-                DRAWABLE_SOURCE_1,
-                /* default= */ () -> null);
+        Drawable drawable1 =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                DRAWABLE_SOURCE_1,
+                                /* default= */ () -> null);
         assertThat(areSameDrawables(drawable1, sContext.getDrawable(R.drawable.test_drawable_1)))
                 .isTrue();
-        Drawable drawable2 = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1,
-                DRAWABLE_STYLE_1,
-                DRAWABLE_SOURCE_2,
-                /* default= */ () -> null);
+        Drawable drawable2 =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                DRAWABLE_SOURCE_2,
+                                /* default= */ () -> null);
         assertThat(areSameDrawables(drawable2, sContext.getDrawable(R.drawable.test_drawable_2)))
                 .isTrue();
     }
@@ -210,17 +270,27 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setDrawables_updateForSource_returnsGenericForUndefinedSource() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
-        sDpm.getResources().setDrawables(createDrawableForSource(
-                DRAWABLE_SOURCE_1, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1,
-                R.drawable.test_drawable_2));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawableForSource(
+                                DRAWABLE_SOURCE_1,
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_2));
 
-        Drawable drawable = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1,
-                DRAWABLE_STYLE_1,
-                /* default= */ () -> null);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                /* default= */ () -> null);
         assertThat(areSameDrawables(drawable, sContext.getDrawable(R.drawable.test_drawable_1)))
                 .isTrue();
     }
@@ -229,18 +299,28 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setDrawables_updateForSource_returnsGenericForUndefinedStyle() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
-        sDpm.getResources().setDrawables(createDrawableForSource(
-                DRAWABLE_SOURCE_1, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_2,
-                R.drawable.test_drawable_2));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawableForSource(
+                                DRAWABLE_SOURCE_1,
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_2,
+                                R.drawable.test_drawable_2));
 
-        Drawable drawable = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1,
-                DRAWABLE_STYLE_1,
-                DRAWABLE_SOURCE_1,
-                /* default= */ () -> null);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                DRAWABLE_SOURCE_1,
+                                /* default= */ () -> null);
         assertThat(areSameDrawables(drawable, sContext.getDrawable(R.drawable.test_drawable_1)))
                 .isTrue();
     }
@@ -250,11 +330,16 @@ public class DevicePolicyResourcesTest {
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setDrawables_drawableChangedFromNull_sendsBroadcast() {
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1));
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState, DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
 
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
         broadcastReceiver.awaitForBroadcastOrFail();
     }
@@ -263,13 +348,22 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setDrawables_drawableChangedFromOtherDrawable_sendsBroadcast() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState, DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
 
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_2));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_2));
 
         broadcastReceiver.awaitForBroadcastOrFail();
     }
@@ -279,13 +373,22 @@ public class DevicePolicyResourcesTest {
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     @Ignore("b/208237942")
     public void setDrawables_drawableNotChanged_doesNotSendBroadcast() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState, DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
 
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
         assertThat(broadcastReceiver.awaitForBroadcast()).isNull();
     }
@@ -294,8 +397,9 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureDoesNotHavePermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void resetDrawables_withoutRequiredPermission_throwsSecurityException() {
-        assertThrows(SecurityException.class, () -> sDpm.getResources().resetDrawables(
-                Set.of(UPDATABLE_DRAWABLE_ID_1)));
+        assertThrows(
+                SecurityException.class,
+                () -> sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1)));
     }
 
     @Test
@@ -310,13 +414,21 @@ public class DevicePolicyResourcesTest {
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void resetDrawables_removesPreviouslySetDrawables() {
         Drawable defaultDrawable = sContext.getDrawable(R.drawable.test_drawable_2);
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1));
 
-        Drawable drawable = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, /* default= */ () -> defaultDrawable);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                /* default= */ () -> defaultDrawable);
         assertThat(drawable).isEqualTo(defaultDrawable);
     }
 
@@ -324,15 +436,27 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void resetDrawables_doesNotResetOtherSetDrawables() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_2, DRAWABLE_STYLE_1, R.drawable.test_drawable_2));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_2,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_2));
 
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1));
 
-        Drawable drawable = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_2, DRAWABLE_STYLE_1, /* default= */ () -> null);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_2,
+                                DRAWABLE_STYLE_1,
+                                /* default= */ () -> null);
         assertThat(areSameDrawables(drawable, sContext.getDrawable(R.drawable.test_drawable_2)))
                 .isTrue();
     }
@@ -341,10 +465,15 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void resetDrawables_drawableChanged_sendsBroadcast() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState, DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
 
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1));
 
@@ -357,8 +486,9 @@ public class DevicePolicyResourcesTest {
     @Ignore("b/208237942")
     public void resetDrawables_drawableNotChanged_doesNotSendBroadcast() {
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1));
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState, DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
 
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1));
 
@@ -369,11 +499,19 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void getDrawable_drawableIsSet_returnsUpdatedDrawable() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
-        Drawable drawable = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, /* default= */ () -> null);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                /* default= */ () -> null);
 
         assertThat(areSameDrawables(drawable, sContext.getDrawable(R.drawable.test_drawable_1)))
                 .isTrue();
@@ -386,8 +524,12 @@ public class DevicePolicyResourcesTest {
         Drawable defaultDrawable = sContext.getDrawable(R.drawable.test_drawable_1);
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1));
 
-        Drawable drawable = sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, /* default= */ () -> defaultDrawable);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                /* default= */ () -> defaultDrawable);
 
         assertThat(drawable).isEqualTo(defaultDrawable);
     }
@@ -398,10 +540,14 @@ public class DevicePolicyResourcesTest {
     public void getDrawable_defaultLoaderIsNull_throwsException() {
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1));
 
-        assertThrows(NullPointerException.class, () -> sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1,
-                DRAWABLE_STYLE_1,
-                /* default= */ (Supplier<Drawable>) null));
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        sDpm.getResources()
+                                .getDrawable(
+                                        UPDATABLE_DRAWABLE_ID_1,
+                                        DRAWABLE_STYLE_1,
+                                        /* default= */ (Supplier<Drawable>) null));
     }
 
     @Test
@@ -410,22 +556,33 @@ public class DevicePolicyResourcesTest {
     public void getDrawable_defaultLoaderReturnsNull_returnsNull() {
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1));
 
-        assertThat(sDpm.getResources().getDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, /* default= */ () -> null)).isNull();
+        assertThat(
+                        sDpm.getResources()
+                                .getDrawable(
+                                        UPDATABLE_DRAWABLE_ID_1,
+                                        DRAWABLE_STYLE_1,
+                                        /* default= */ () -> null))
+                .isNull();
     }
 
     @Test
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void getDrawableForDensity_drawableIsSet_returnsUpdatedDrawable() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
-        Drawable drawable = sDpm.getResources().getDrawableForDensity(
-                UPDATABLE_DRAWABLE_ID_1,
-                DRAWABLE_STYLE_1,
-                /* density= */ 0,
-                /* default= */ () -> null);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawableForDensity(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                /* density= */ 0,
+                                /* default= */ () -> null);
 
         assertThat(areSameDrawables(drawable, sContext.getDrawable(R.drawable.test_drawable_1)))
                 .isTrue();
@@ -438,11 +595,13 @@ public class DevicePolicyResourcesTest {
         Drawable defaultDrawable = sContext.getDrawable(R.drawable.test_drawable_1);
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1));
 
-        Drawable drawable = sDpm.getResources().getDrawableForDensity(
-                UPDATABLE_DRAWABLE_ID_1,
-                DRAWABLE_STYLE_1,
-                /* density= */ 0,
-                /* default= */ () -> defaultDrawable);
+        Drawable drawable =
+                sDpm.getResources()
+                        .getDrawableForDensity(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                /* density= */ 0,
+                                /* default= */ () -> defaultDrawable);
 
         assertThat(drawable).isEqualTo(defaultDrawable);
     }
@@ -451,13 +610,20 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void getDrawable_drawableIsSet_returnsUpdatedIcon() {
-        sDpm.getResources().setDrawables(createDrawable(
-                UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1));
+        sDpm.getResources()
+                .setDrawables(
+                        createDrawable(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.drawable.test_drawable_1));
 
-        Icon icon = sDpm.getResources().getDrawableAsIcon(
-                UPDATABLE_DRAWABLE_ID_1,
-                DRAWABLE_STYLE_1,
-                /* default= */ Icon.createWithResource(sContext, R.drawable.test_drawable_2));
+        Icon icon =
+                sDpm.getResources()
+                        .getDrawableAsIcon(
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                /* default= */ Icon.createWithResource(
+                                        sContext, R.drawable.test_drawable_2));
 
         assertThat(icon.getResId()).isEqualTo(R.drawable.test_drawable_1);
     }
@@ -469,10 +635,9 @@ public class DevicePolicyResourcesTest {
         Icon defaultIcon = Icon.createWithResource(sContext, R.drawable.test_drawable_2);
         sDpm.getResources().resetDrawables(Set.of(UPDATABLE_DRAWABLE_ID_1));
 
-        Icon icon = sDpm.getResources().getDrawableAsIcon(
-                UPDATABLE_DRAWABLE_ID_1,
-                DRAWABLE_STYLE_1,
-                defaultIcon);
+        Icon icon =
+                sDpm.getResources()
+                        .getDrawableAsIcon(UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, defaultIcon);
 
         assertThat(icon).isEqualTo(defaultIcon);
     }
@@ -480,25 +645,43 @@ public class DevicePolicyResourcesTest {
     @Test
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
-    public void constructDevicePolicyDrawableResource_withNonExistentDrawable_throwsIllegalStateException() {
-        assertThrows(IllegalStateException.class, () -> new DevicePolicyDrawableResource(
-                sContext, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, INVALID_RESOURCE_ID));
+    public void
+            constructDevicePolicyDrawableResource_withNonExistentDrawable_throwsIllegalStateException() {
+        assertThrows(
+                IllegalStateException.class,
+                () ->
+                        new DevicePolicyDrawableResource(
+                                sContext,
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                INVALID_RESOURCE_ID));
     }
 
     @Test
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
-    public void constructDevicePolicyDrawableResource_withNonDrawableResource_throwsIllegalStateException() {
-        assertThrows(IllegalStateException.class, () -> new DevicePolicyDrawableResource(
-                sContext, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.string.test_string_1));
+    public void
+            constructDevicePolicyDrawableResource_withNonDrawableResource_throwsIllegalStateException() {
+        assertThrows(
+                IllegalStateException.class,
+                () ->
+                        new DevicePolicyDrawableResource(
+                                sContext,
+                                UPDATABLE_DRAWABLE_ID_1,
+                                DRAWABLE_STYLE_1,
+                                R.string.test_string_1));
     }
 
     @Test
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void getDrawableId_returnsCorrectValue() {
-        DevicePolicyDrawableResource resource = new DevicePolicyDrawableResource(
-                sContext, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1);
+        DevicePolicyDrawableResource resource =
+                new DevicePolicyDrawableResource(
+                        sContext,
+                        UPDATABLE_DRAWABLE_ID_1,
+                        DRAWABLE_STYLE_1,
+                        R.drawable.test_drawable_1);
 
         assertThat(resource.getDrawableId()).isEqualTo(UPDATABLE_DRAWABLE_ID_1);
     }
@@ -507,8 +690,12 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void getDrawableStyle_returnsCorrectValue() {
-        DevicePolicyDrawableResource resource = new DevicePolicyDrawableResource(
-                sContext, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1);
+        DevicePolicyDrawableResource resource =
+                new DevicePolicyDrawableResource(
+                        sContext,
+                        UPDATABLE_DRAWABLE_ID_1,
+                        DRAWABLE_STYLE_1,
+                        R.drawable.test_drawable_1);
 
         assertThat(resource.getDrawableStyle()).isEqualTo(DRAWABLE_STYLE_1);
     }
@@ -517,20 +704,27 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void getDrawableStyle_sourceNotSpecified_returnsUndefined() {
-        DevicePolicyDrawableResource resource = new DevicePolicyDrawableResource(
-                sContext, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1);
+        DevicePolicyDrawableResource resource =
+                new DevicePolicyDrawableResource(
+                        sContext,
+                        UPDATABLE_DRAWABLE_ID_1,
+                        DRAWABLE_STYLE_1,
+                        R.drawable.test_drawable_1);
 
-        assertThat(resource.getDrawableSource()).isEqualTo(
-                DevicePolicyResources.UNDEFINED);
+        assertThat(resource.getDrawableSource()).isEqualTo(DevicePolicyResources.UNDEFINED);
     }
 
     @Test
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void getDrawableStyle_sourceSpecified_returnsCorrectValue() {
-        DevicePolicyDrawableResource resource = new DevicePolicyDrawableResource(
-                sContext, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, DRAWABLE_SOURCE_1,
-                R.drawable.test_drawable_1);
+        DevicePolicyDrawableResource resource =
+                new DevicePolicyDrawableResource(
+                        sContext,
+                        UPDATABLE_DRAWABLE_ID_1,
+                        DRAWABLE_STYLE_1,
+                        DRAWABLE_SOURCE_1,
+                        R.drawable.test_drawable_1);
 
         assertThat(resource.getDrawableSource()).isEqualTo(DRAWABLE_SOURCE_1);
     }
@@ -539,8 +733,12 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void devicePolicyDrawableResource_getResourceIdInCallingPackage_returnsCorrectValue() {
-        DevicePolicyDrawableResource resource = new DevicePolicyDrawableResource(
-                sContext, UPDATABLE_DRAWABLE_ID_1, DRAWABLE_STYLE_1, R.drawable.test_drawable_1);
+        DevicePolicyDrawableResource resource =
+                new DevicePolicyDrawableResource(
+                        sContext,
+                        UPDATABLE_DRAWABLE_ID_1,
+                        DRAWABLE_STYLE_1,
+                        R.drawable.test_drawable_1);
 
         assertThat(resource.getResourceIdInCallingPackage()).isEqualTo(R.drawable.test_drawable_1);
     }
@@ -569,22 +767,28 @@ public class DevicePolicyResourcesTest {
 
     private Set<DevicePolicyDrawableResource> createDrawable(
             String updatableDrawableId, String style, int resourceId) {
-        return Set.of(new DevicePolicyDrawableResource(
-                sContext, updatableDrawableId, style, resourceId));
+        return Set.of(
+                new DevicePolicyDrawableResource(sContext, updatableDrawableId, style, resourceId));
     }
 
     private Set<DevicePolicyDrawableResource> createDrawableForSource(
             String source, String updatableDrawableId, String style, int resourceId) {
-        return Set.of(new DevicePolicyDrawableResource(
-                sContext, updatableDrawableId, style, source, resourceId));
+        return Set.of(
+                new DevicePolicyDrawableResource(
+                        sContext, updatableDrawableId, style, source, resourceId));
     }
 
     @Test
     @Postsubmit(reason = "New test")
     @EnsureDoesNotHavePermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setStrings_withoutRequiredPermission_throwsSecurityException() {
-        assertThrows(SecurityException.class, () -> sDpm.getResources().setStrings(
-                createString(UPDATABLE_STRING_ID_1, R.string.test_string_1)));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sDpm.getResources()
+                                .setStrings(
+                                        createString(
+                                                UPDATABLE_STRING_ID_1, R.string.test_string_1)));
     }
 
     @Test
@@ -600,8 +804,8 @@ public class DevicePolicyResourcesTest {
     public void setStrings_updatesCorrectUpdatableString() {
         sDpm.getResources().setStrings(createString(UPDATABLE_STRING_ID_1, R.string.test_string_1));
 
-        String string = sDpm.getResources().getString(
-                UPDATABLE_STRING_ID_1, /* default= */ () -> null);
+        String string =
+                sDpm.getResources().getString(UPDATABLE_STRING_ID_1, /* default= */ () -> null);
         assertThat(string).isEqualTo(sContext.getString(R.string.test_string_1));
     }
 
@@ -613,8 +817,8 @@ public class DevicePolicyResourcesTest {
 
         sDpm.getResources().setStrings(createString(UPDATABLE_STRING_ID_1, R.string.test_string_2));
 
-        String string = sDpm.getResources().getString(
-                UPDATABLE_STRING_ID_1, /* default= */ () -> null);
+        String string =
+                sDpm.getResources().getString(UPDATABLE_STRING_ID_1, /* default= */ () -> null);
         assertThat(string).isEqualTo(sContext.getString(R.string.test_string_2));
     }
 
@@ -627,8 +831,10 @@ public class DevicePolicyResourcesTest {
 
         sDpm.getResources().setStrings(createString(UPDATABLE_STRING_ID_1, R.string.test_string_1));
 
-        assertThat(sDpm.getResources().getString(
-                UPDATABLE_STRING_ID_2, /* default= */ () -> defaultString))
+        assertThat(
+                        sDpm.getResources()
+                                .getString(
+                                        UPDATABLE_STRING_ID_2, /* default= */ () -> defaultString))
                 .isEqualTo(defaultString);
     }
 
@@ -637,8 +843,9 @@ public class DevicePolicyResourcesTest {
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setStrings_stringChangedFromNull_sendsBroadcast() {
         sDpm.getResources().resetStrings(Set.of(UPDATABLE_STRING_ID_1));
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState, DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
 
         sDpm.getResources().setStrings(createString(UPDATABLE_STRING_ID_1, R.string.test_string_1));
 
@@ -650,8 +857,9 @@ public class DevicePolicyResourcesTest {
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void setStrings_stringChangedFromOtherString_sendsBroadcast() {
         sDpm.getResources().setStrings(createString(UPDATABLE_STRING_ID_1, R.string.test_string_1));
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState, DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
 
         sDpm.getResources().setStrings(createString(UPDATABLE_STRING_ID_1, R.string.test_string_2));
 
@@ -664,8 +872,9 @@ public class DevicePolicyResourcesTest {
     @Ignore("b/208237942")
     public void setStrings_stringNotChanged_doesNotSendBroadcast() {
         sDpm.getResources().setStrings(createString(UPDATABLE_STRING_ID_1, R.string.test_string_1));
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState, DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
 
         sDpm.getResources().setStrings(createString(UPDATABLE_STRING_ID_1, R.string.test_string_1));
 
@@ -676,7 +885,8 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureDoesNotHavePermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void resetStrings_withoutRequiredPermission_throwsSecurityException() {
-        assertThrows(SecurityException.class,
+        assertThrows(
+                SecurityException.class,
                 () -> sDpm.getResources().resetStrings(Set.of(UPDATABLE_STRING_ID_1)));
     }
 
@@ -696,8 +906,10 @@ public class DevicePolicyResourcesTest {
 
         sDpm.getResources().resetStrings(Set.of(UPDATABLE_STRING_ID_1));
 
-        assertThat(sDpm.getResources().getString(
-                UPDATABLE_STRING_ID_1, /* default= */ () -> defaultString))
+        assertThat(
+                        sDpm.getResources()
+                                .getString(
+                                        UPDATABLE_STRING_ID_1, /* default= */ () -> defaultString))
                 .isEqualTo(defaultString);
     }
 
@@ -710,8 +922,8 @@ public class DevicePolicyResourcesTest {
 
         sDpm.getResources().resetStrings(Set.of(UPDATABLE_STRING_ID_1));
 
-        String string = sDpm.getResources().getString(
-                UPDATABLE_STRING_ID_2, /* default= */ () -> null);
+        String string =
+                sDpm.getResources().getString(UPDATABLE_STRING_ID_2, /* default= */ () -> null);
         assertThat(string).isEqualTo(sContext.getString(R.string.test_string_2));
     }
 
@@ -720,8 +932,9 @@ public class DevicePolicyResourcesTest {
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void resetStrings_stringChanged_sendsBroadcast() {
         sDpm.getResources().setStrings(createString(UPDATABLE_STRING_ID_1, R.string.test_string_1));
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState, DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
 
         sDpm.getResources().resetStrings(Set.of(UPDATABLE_STRING_ID_1));
 
@@ -734,8 +947,9 @@ public class DevicePolicyResourcesTest {
     @Ignore("b/208237942")
     public void resetStrings_stringNotChanged_doesNotSendBroadcast() {
         sDpm.getResources().resetStrings(Set.of(UPDATABLE_STRING_ID_1));
-        BlockingBroadcastReceiver broadcastReceiver = registerBroadcastReceiver(sDeviceState,
-                DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
+        BlockingBroadcastReceiver broadcastReceiver =
+                registerBroadcastReceiver(
+                        sDeviceState, DevicePolicyManager.ACTION_DEVICE_POLICY_RESOURCE_UPDATED);
 
         sDpm.getResources().resetStrings(Set.of(UPDATABLE_STRING_ID_1));
 
@@ -748,8 +962,8 @@ public class DevicePolicyResourcesTest {
     public void getString_stringIsSet_returnsUpdatedString() {
         sDpm.getResources().setStrings(createString(UPDATABLE_STRING_ID_1, R.string.test_string_1));
 
-        String string = sDpm.getResources().getString(
-                UPDATABLE_STRING_ID_1, /* default= */ () -> null);
+        String string =
+                sDpm.getResources().getString(UPDATABLE_STRING_ID_1, /* default= */ () -> null);
 
         assertThat(string).isEqualTo(sContext.getString(R.string.test_string_1));
     }
@@ -761,8 +975,9 @@ public class DevicePolicyResourcesTest {
         sDpm.getResources().resetStrings(Set.of(UPDATABLE_STRING_ID_1));
         String defaultString = sContext.getString(R.string.test_string_1);
 
-        String string = sDpm.getResources().getString(
-                UPDATABLE_STRING_ID_1, /* default= */ () -> defaultString);
+        String string =
+                sDpm.getResources()
+                        .getString(UPDATABLE_STRING_ID_1, /* default= */ () -> defaultString);
 
         assertThat(string).isEqualTo(defaultString);
     }
@@ -773,9 +988,9 @@ public class DevicePolicyResourcesTest {
     public void getString_defaultLoaderIsNull_throwsException() {
         sDpm.getResources().resetStrings(Set.of(UPDATABLE_STRING_ID_1));
 
-        assertThrows(NullPointerException.class,
-                () -> sDpm.getResources().getString(
-                        UPDATABLE_STRING_ID_1, /* default= */ null));
+        assertThrows(
+                NullPointerException.class,
+                () -> sDpm.getResources().getString(UPDATABLE_STRING_ID_1, /* default= */ null));
     }
 
     @Test
@@ -792,12 +1007,13 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void getString_stringWithArgs_returnsFormattedString() {
-        sDpm.getResources().setStrings(
-                createString(UPDATABLE_STRING_ID_1, R.string.test_string_with_arg));
+        sDpm.getResources()
+                .setStrings(createString(UPDATABLE_STRING_ID_1, R.string.test_string_with_arg));
         String testArg = "test arg";
 
-        String string = sDpm.getResources().getString(
-                UPDATABLE_STRING_ID_1, /* default= */ () -> null, testArg);
+        String string =
+                sDpm.getResources()
+                        .getString(UPDATABLE_STRING_ID_1, /* default= */ () -> null, testArg);
 
         assertThat(string).isEqualTo(sContext.getString(R.string.test_string_with_arg, testArg));
     }
@@ -805,25 +1021,34 @@ public class DevicePolicyResourcesTest {
     @Test
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
-    public void constructDevicePolicyStringResource_withNonExistentString_throwsIllegalStateException() {
-        assertThrows(IllegalStateException.class, () -> new DevicePolicyStringResource(
-                sContext, UPDATABLE_STRING_ID_1, INVALID_RESOURCE_ID));
+    public void
+            constructDevicePolicyStringResource_withNonExistentString_throwsIllegalStateException() {
+        assertThrows(
+                IllegalStateException.class,
+                () ->
+                        new DevicePolicyStringResource(
+                                sContext, UPDATABLE_STRING_ID_1, INVALID_RESOURCE_ID));
     }
 
     @Test
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
-    public void constructDevicePolicyStringResource_withNonStringResource_throwsIllegalStateException() {
-        assertThrows(IllegalStateException.class, () -> new DevicePolicyStringResource(
-                sContext, UPDATABLE_STRING_ID_1, R.drawable.test_drawable_2));
+    public void
+            constructDevicePolicyStringResource_withNonStringResource_throwsIllegalStateException() {
+        assertThrows(
+                IllegalStateException.class,
+                () ->
+                        new DevicePolicyStringResource(
+                                sContext, UPDATABLE_STRING_ID_1, R.drawable.test_drawable_2));
     }
 
     @Test
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void getStringId_returnsCorrectValue() {
-        DevicePolicyStringResource resource = new  DevicePolicyStringResource(
-                sContext, UPDATABLE_STRING_ID_1, R.string.test_string_1);
+        DevicePolicyStringResource resource =
+                new DevicePolicyStringResource(
+                        sContext, UPDATABLE_STRING_ID_1, R.string.test_string_1);
 
         assertThat(resource.getStringId()).isEqualTo(UPDATABLE_STRING_ID_1);
     }
@@ -832,15 +1057,14 @@ public class DevicePolicyResourcesTest {
     @Postsubmit(reason = "New test")
     @EnsureHasPermission(UPDATE_DEVICE_MANAGEMENT_RESOURCES)
     public void devicePolicyStringResource_getResourceIdInCallingPackage_returnsCorrectValue() {
-        DevicePolicyStringResource resource = new  DevicePolicyStringResource(
-                sContext, UPDATABLE_STRING_ID_1, R.string.test_string_1);
+        DevicePolicyStringResource resource =
+                new DevicePolicyStringResource(
+                        sContext, UPDATABLE_STRING_ID_1, R.string.test_string_1);
 
         assertThat(resource.getResourceIdInCallingPackage()).isEqualTo(R.string.test_string_1);
     }
 
-    private Set<DevicePolicyStringResource> createString(
-            String updatableStringId, int resourceId) {
-        return Set.of(new DevicePolicyStringResource(
-                sContext, updatableStringId, resourceId));
+    private Set<DevicePolicyStringResource> createString(String updatableStringId, int resourceId) {
+        return Set.of(new DevicePolicyStringResource(sContext, updatableStringId, resourceId));
     }
 }

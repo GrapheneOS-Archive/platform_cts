@@ -17,10 +17,12 @@
 package android.devicepolicy.cts;
 
 import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertThrows;
 
-import android.app.admin.flags.Flags;
 import android.app.admin.PackageIdentifier;
+import android.app.admin.flags.Flags;
+
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
@@ -35,9 +37,7 @@ import org.junit.runner.RunWith;
 @RequireFlagsEnabled({Flags.FLAG_POLICY_STREAMLINING})
 @RunWith(BedsteadJUnit4.class)
 public final class PackageIdentifierTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String VALID_PACKAGE_NAME = "com.example.app";
 

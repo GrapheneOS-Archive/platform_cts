@@ -69,36 +69,40 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-/**
- * Tests to ensure apps are properly restricted when the user is in quiet mode.
- */
+/** Tests to ensure apps are properly restricted when the user is in quiet mode. */
 @RunWith(BedsteadJUnit4.class)
 public class QuietModeTest {
     private static final double TEST_LATITUDE = 51.5;
     private static final double TEST_LONGITUDE = -0.1;
     private static final float TEST_ACCURACY = 14.0f;
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
     private static final Context sContext = TestApis.context().instrumentedContext();
 
-    private static final TestApp sTestApp = testApps(sDeviceState).query()
-            .whereActivities()
-            .contains(activity().where().exported().isTrue())
-            .get();
+    private static final TestApp sTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(activity().where().exported().isTrue())
+                    .get();
 
     private static final Query<ActivityInfo> sMainActivityQuery =
             activity()
-                    .where().exported().isTrue()
-                    .where().intentFilters().contains(
+                    .where()
+                    .exported()
+                    .isTrue()
+                    .where()
+                    .intentFilters()
+                    .contains(
                             intentFilter()
-                                    .where().actions().contains(Intent.ACTION_MAIN)
-                                    .where().categories().contains(Intent.CATEGORY_HOME));
+                                    .where()
+                                    .actions()
+                                    .contains(Intent.ACTION_MAIN)
+                                    .where()
+                                    .categories()
+                                    .contains(Intent.CATEGORY_HOME));
     private static final TestApp sTestAppWithLauncherActivity =
-            testApps(sDeviceState).query()
-                    .whereActivities().contains(sMainActivityQuery)
-                    .get();
+            testApps(sDeviceState).query().whereActivities().contains(sMainActivityQuery).get();
     private static final String PASSWORD = "12345678";
 
     @Postsubmit(reason = "new test")
@@ -110,27 +114,34 @@ public class QuietModeTest {
         String titleText = sContext.getString(R.string.test_string_1);
         try (TestAppInstance instance = sTestApp.install(workProfile)) {
             // Override "Turn on work apps" dialog title to avoid depending on a particular string.
-            TestApis.devicePolicy().resources().strings().set(
-                    "Core.UNLAUNCHABLE_APP_WORK_PAUSED_TITLE", R.string.test_string_1);
+            TestApis.devicePolicy()
+                    .resources()
+                    .strings()
+                    .set("Core.UNLAUNCHABLE_APP_WORK_PAUSED_TITLE", R.string.test_string_1);
 
             TestAppActivityReference activityReference =
                     instance.activities().query().whereActivity().exported().isTrue().get();
 
             workProfile.setQuietMode(true);
 
-            Intent intent = new Intent()
-                    .addFlags(FLAG_ACTIVITY_NEW_TASK)
-                    .setComponent(activityReference.component().componentName());
+            Intent intent =
+                    new Intent()
+                            .addFlags(FLAG_ACTIVITY_NEW_TASK)
+                            .setComponent(activityReference.component().componentName());
             sContext.startActivityAsUser(intent, new Bundle(), workProfile.userHandle());
 
-            UiObject2 dialogTitle = TestApis.ui().device().wait(
-                    Until.findObject(By.text(titleText)), 5000 /* 5s */);
+            UiObject2 dialogTitle =
+                    TestApis.ui()
+                            .device()
+                            .wait(Until.findObject(By.text(titleText)), 5000 /* 5s */);
             assertWithMessage("Work mode dialog not shown").that(dialogTitle).isNotNull();
         } catch (AssertionError e) {
             dumpWindowHierarchy("startActivityInQuietProfile_quietModeDialogShown");
             throw e;
         } finally {
-            TestApis.devicePolicy().resources().strings()
+            TestApis.devicePolicy()
+                    .resources()
+                    .strings()
                     .reset("Core.UNLAUNCHABLE_APP_WORK_PAUSED_TITLE");
             workProfile.setQuietMode(false);
         }
@@ -146,8 +157,10 @@ public class QuietModeTest {
         workProfile.setQuietMode(true);
         try {
             // Profile should be stopped.
-            Poll.forValue("profile running", workProfile::isRunning).toBeEqualTo(false)
-                    .errorOnFail().await();
+            Poll.forValue("profile running", workProfile::isRunning)
+                    .toBeEqualTo(false)
+                    .errorOnFail()
+                    .await();
 
             // The DPC shouldn't be suspended.
             assertThat(dpc(sDeviceState).testApp().pkg().isSuspended(workProfile)).isFalse();
@@ -162,9 +175,13 @@ public class QuietModeTest {
     @Postsubmit(reason = "new test")
     public void requestQuietModeEnabled_callerIsNotForegroundLauncher_throwsSecurityException() {
         try (TestAppInstance testAppInstance = sTestAppWithLauncherActivity.install()) {
-            assertThrows(SecurityException.class,
-                    () -> testAppInstance.userManager().requestQuietModeEnabled(true,
-                            workProfile(sDeviceState).userHandle()));
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            testAppInstance
+                                    .userManager()
+                                    .requestQuietModeEnabled(
+                                            true, workProfile(sDeviceState).userHandle()));
         }
     }
 
@@ -177,9 +194,12 @@ public class QuietModeTest {
         try (TestAppInstance testAppInstance = sTestAppWithLauncherActivity.install()) {
             runTestAppInForeground(testAppInstance);
 
-            assertThrows(SecurityException.class,
-                    () -> testAppInstance.userManager().requestQuietModeEnabled(true,
-                            workProfile.userHandle()));
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            testAppInstance
+                                    .userManager()
+                                    .requestQuietModeEnabled(true, workProfile.userHandle()));
         } finally {
             workProfile.setQuietMode(false);
         }
@@ -193,10 +213,9 @@ public class QuietModeTest {
     public void requestQuietModeEnabled_callerIsForegroundLauncher_success() {
         UserReference workProfile = workProfile(sDeviceState);
         try (TestAppInstance testAppInstance = sTestAppWithLauncherActivity.install();
-            RoleContext r = setTestAppAsForegroundDefaultLauncher(testAppInstance)) {
+                RoleContext r = setTestAppAsForegroundDefaultLauncher(testAppInstance)) {
 
-            testAppInstance.userManager().requestQuietModeEnabled(true,
-                    workProfile.userHandle());
+            testAppInstance.userManager().requestQuietModeEnabled(true, workProfile.userHandle());
 
             assertThat(workProfile.isQuietModeEnabled()).isTrue();
         } finally {
@@ -211,10 +230,9 @@ public class QuietModeTest {
     public void requestQuietModeEnabled_callerHasModifyQuietModePermission_success() {
         UserReference workProfile = workProfile(sDeviceState);
         try (TestAppInstance testAppInstance = sTestAppWithLauncherActivity.install();
-             PermissionContext p = testAppInstance.permissions().withPermission(
-                     MODIFY_QUIET_MODE)) {
-            testAppInstance.userManager().requestQuietModeEnabled(true,
-                    workProfile.userHandle());
+                PermissionContext p =
+                        testAppInstance.permissions().withPermission(MODIFY_QUIET_MODE)) {
+            testAppInstance.userManager().requestQuietModeEnabled(true, workProfile.userHandle());
 
             assertThat(workProfile.isQuietModeEnabled()).isTrue();
         } finally {
@@ -229,13 +247,13 @@ public class QuietModeTest {
     @Postsubmit(reason = "new test")
     public void requestQuietModeEnabled_true_managedProfileUnavailableBroadcastSent() {
         UserReference workProfile = workProfile(sDeviceState);
-        try (BlockingBroadcastReceiver receiver = new BlockingBroadcastReceiver(
-                sContext, ACTION_MANAGED_PROFILE_UNAVAILABLE).register()) {
+        try (BlockingBroadcastReceiver receiver =
+                new BlockingBroadcastReceiver(sContext, ACTION_MANAGED_PROFILE_UNAVAILABLE)
+                        .register()) {
             workProfile.setQuietMode(true);
 
             Intent intent = receiver.awaitForBroadcast();
-            assertThat(intent.getAction())
-                    .isEqualTo(ACTION_MANAGED_PROFILE_UNAVAILABLE);
+            assertThat(intent.getAction()).isEqualTo(ACTION_MANAGED_PROFILE_UNAVAILABLE);
         } finally {
             workProfile.setQuietMode(false);
         }
@@ -249,8 +267,9 @@ public class QuietModeTest {
     public void requestQuietModeEnabled_false_managedProfileAvailableBroadcastSent() {
         UserReference workProfile = workProfile(sDeviceState);
         workProfile.setQuietMode(true);
-        try (BlockingBroadcastReceiver receiver = new BlockingBroadcastReceiver(
-                sContext, ACTION_MANAGED_PROFILE_AVAILABLE).register()) {
+        try (BlockingBroadcastReceiver receiver =
+                new BlockingBroadcastReceiver(sContext, ACTION_MANAGED_PROFILE_AVAILABLE)
+                        .register()) {
             workProfile.setQuietMode(false);
 
             assertThat(receiver.awaitForBroadcast().getAction())
@@ -268,26 +287,33 @@ public class QuietModeTest {
     public void requestQuietModeEnabled_false_credentialsSet_isNotDisabled() {
         UserReference workProfile = workProfile(sDeviceState);
         try (TestAppInstance testAppInstance = sTestAppWithLauncherActivity.install();
-            RoleContext r = setTestAppAsForegroundDefaultLauncher(testAppInstance)) {
+                RoleContext r = setTestAppAsForegroundDefaultLauncher(testAppInstance)) {
             workProfile.setPassword(PASSWORD);
             UserHandle workProfileUserHandle = workProfile.userHandle();
-            testAppInstance.userManager().requestQuietModeEnabled(true,
-                    workProfileUserHandle,
-                    QUIET_MODE_DISABLE_ONLY_IF_CREDENTIAL_NOT_REQUIRED);
+            testAppInstance
+                    .userManager()
+                    .requestQuietModeEnabled(
+                            true,
+                            workProfileUserHandle,
+                            QUIET_MODE_DISABLE_ONLY_IF_CREDENTIAL_NOT_REQUIRED);
 
-            testAppInstance.userManager().requestQuietModeEnabled(false,
-                    workProfileUserHandle,
-                    QUIET_MODE_DISABLE_ONLY_IF_CREDENTIAL_NOT_REQUIRED);
+            testAppInstance
+                    .userManager()
+                    .requestQuietModeEnabled(
+                            false,
+                            workProfileUserHandle,
+                            QUIET_MODE_DISABLE_ONLY_IF_CREDENTIAL_NOT_REQUIRED);
 
-            assertThat(testAppInstance.userManager().isQuietModeEnabled(
-                    workProfileUserHandle)).isTrue();
+            assertThat(testAppInstance.userManager().isQuietModeEnabled(workProfileUserHandle))
+                    .isTrue();
         } finally {
             workProfile.clearPassword(PASSWORD);
             workProfile.setQuietMode(false);
         }
     }
 
-    private static RoleContext setTestAppAsForegroundDefaultLauncher(TestAppInstance testAppInstance) {
+    private static RoleContext setTestAppAsForegroundDefaultLauncher(
+            TestAppInstance testAppInstance) {
         RoleContext c = setTestAppAsDefaultLauncher();
         runTestAppInForeground(testAppInstance);
         return c;
@@ -295,10 +321,20 @@ public class QuietModeTest {
 
     private static void runTestAppInForeground(TestAppInstance testAppInstance) {
         TestAppActivityReference launcherActivity =
-                testAppInstance.activities().query().whereActivity().intentFilters()
-                        .contains(intentFilter().where().actions().contains(
-                                        Intent.ACTION_MAIN)
-                                .where().categories().contains(Intent.CATEGORY_HOME)).get();
+                testAppInstance
+                        .activities()
+                        .query()
+                        .whereActivity()
+                        .intentFilters()
+                        .contains(
+                                intentFilter()
+                                        .where()
+                                        .actions()
+                                        .contains(Intent.ACTION_MAIN)
+                                        .where()
+                                        .categories()
+                                        .contains(Intent.CATEGORY_HOME))
+                        .get();
         launcherActivity.start();
     }
 

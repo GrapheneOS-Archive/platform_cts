@@ -37,11 +37,11 @@ import java.util.Map;
 @RunWith(BedsteadJUnit4.class)
 public final class AppUriAuthenticationPolicyTest {
 
-    private final static String PACKAGE_NAME = "com.android.test";
-    private final static Uri URI = Uri.parse("test.com");
-    private final static Uri URI2 = Uri.parse("test2.com");
-    private final static String ALIAS = "testAlias";
-    private final static AppUriAuthenticationPolicy AUTHENTICATION_POLICY =
+    private static final String PACKAGE_NAME = "com.android.test";
+    private static final Uri URI = Uri.parse("test.com");
+    private static final Uri URI2 = Uri.parse("test2.com");
+    private static final String ALIAS = "testAlias";
+    private static final AppUriAuthenticationPolicy AUTHENTICATION_POLICY =
             new AppUriAuthenticationPolicy.Builder()
                     .addAppAndUriMapping(PACKAGE_NAME, URI, ALIAS)
                     .build();
@@ -81,8 +81,8 @@ public final class AppUriAuthenticationPolicyTest {
     @Test
     public void addAppAndUriMapping_nullUri_throwException() {
         try {
-            new AppUriAuthenticationPolicy.Builder().addAppAndUriMapping(
-                    PACKAGE_NAME, /* uris= */ null, ALIAS);
+            new AppUriAuthenticationPolicy.Builder()
+                    .addAppAndUriMapping(PACKAGE_NAME, /* uris= */ null, ALIAS);
             fail("Shall not take null inputs");
         } catch (NullPointerException expected) {
             // Expected behavior, nothing to do.
@@ -92,8 +92,8 @@ public final class AppUriAuthenticationPolicyTest {
     @Test
     public void addAppAndUriMapping_nullPackageName_throwException() {
         try {
-            new AppUriAuthenticationPolicy.Builder().addAppAndUriMapping(
-                    /* packageName= */ null, URI, ALIAS);
+            new AppUriAuthenticationPolicy.Builder()
+                    .addAppAndUriMapping(/* packageName= */ null, URI, ALIAS);
             fail("Shall not take null inputs");
         } catch (NullPointerException expected) {
             // Expected behavior, nothing to do.
@@ -103,8 +103,8 @@ public final class AppUriAuthenticationPolicyTest {
     @Test
     public void addAppAndUriMapping_nullAlias_throwException() {
         try {
-            new AppUriAuthenticationPolicy.Builder().addAppAndUriMapping(PACKAGE_NAME,
-                    URI, /* alias= */null);
+            new AppUriAuthenticationPolicy.Builder()
+                    .addAppAndUriMapping(PACKAGE_NAME, URI, /* alias= */ null);
             fail("Shall not take null inputs");
         } catch (NullPointerException expected) {
             // Expected behavior, nothing to do.
@@ -122,7 +122,7 @@ public final class AppUriAuthenticationPolicyTest {
 
             // Read from parcel
             AppUriAuthenticationPolicy createdPolicy =
-                    parcel.readParcelable(/* classLoader = */null);
+                    parcel.readParcelable(/* classLoader= */ null);
 
             assertThat(createdPolicy).isNotNull();
             assertThat(createdPolicy).isEqualTo(AUTHENTICATION_POLICY);

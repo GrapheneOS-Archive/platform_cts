@@ -68,9 +68,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @RequireFeature(FEATURE_CAMERA)
 @RunWith(BedsteadJUnit4.class)
 public final class CameraTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
     private static final Context sContext = TestApis.context().instrumentedContext();
     private static final CameraManager sCameraManager =
             sContext.getSystemService(CameraManager.class);
@@ -80,13 +78,10 @@ public final class CameraTest {
     private static final String CALLED_FROM_PARENT = "calledFromParent";
     private static final String NOT_CALLED_FROM_PARENT = "notCalledFromParent";
 
-    /**
-     * see {@code DevicePolicyManager.POLICY_DISABLE_CAMERA}
-     */
+    /** see {@code DevicePolicyManager.POLICY_DISABLE_CAMERA} */
     private static final String POLICY_DISABLE_CAMERA = "policy_disable_camera";
-    /**
-     * see {@code DevicePolicyManager.EXTRA_RESTRICTION}
-     */
+
+    /** see {@code DevicePolicyManager.EXTRA_RESTRICTION} */
     private static final String EXTRA_RESTRICTION = "android.app.extra.RESTRICTION";
 
     private static AppOpsManager sAppOpsManager = sContext.getSystemService(AppOpsManager.class);
@@ -98,13 +93,14 @@ public final class CameraTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setCameraDisabled")
     public void setCameraDisabledTrue_policyDoesNotApply_cameraNotDisabled() {
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setCameraDisabled(dpc(sDeviceState).componentName(), true);
 
-            assertThat(sLocalDevicePolicyManager
-                    .getCameraDisabled(null)).isFalse();
+            assertThat(sLocalDevicePolicyManager.getCameraDisabled(null)).isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setCameraDisabled(dpc(sDeviceState).componentName(), false);
         }
     }
@@ -114,13 +110,14 @@ public final class CameraTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setCameraDisabled")
     public void setCameraDisabledTrue_cameraDisabledLocally() {
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setCameraDisabled(dpc(sDeviceState).componentName(), true);
 
-            assertThat(sLocalDevicePolicyManager
-                    .getCameraDisabled(null)).isTrue();
+            assertThat(sLocalDevicePolicyManager.getCameraDisabled(null)).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setCameraDisabled(dpc(sDeviceState).componentName(), false);
         }
     }
@@ -129,11 +126,11 @@ public final class CameraTest {
     @PolicyAppliesTest(policy = DisallowCamera.class)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setCameraDisabled")
     public void setCameraDisabledFalse_cameraEnabledLocally() {
-        dpc(sDeviceState).devicePolicyManager()
+        dpc(sDeviceState)
+                .devicePolicyManager()
                 .setCameraDisabled(dpc(sDeviceState).componentName(), false);
 
-        assertThat(sLocalDevicePolicyManager
-                .getCameraDisabled(null)).isFalse();
+        assertThat(sLocalDevicePolicyManager.getCameraDisabled(null)).isFalse();
     }
 
     @Postsubmit(reason = "new test")
@@ -141,13 +138,14 @@ public final class CameraTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setCameraDisabled")
     public void setCameraDisabledTrue_cameraDisabledAtDPC() {
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setCameraDisabled(dpc(sDeviceState).componentName(), true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getCameraDisabled(null)).isTrue();
+            assertThat(dpc(sDeviceState).devicePolicyManager().getCameraDisabled(null)).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setCameraDisabled(dpc(sDeviceState).componentName(), false);
         }
     }
@@ -156,11 +154,11 @@ public final class CameraTest {
     @CanSetPolicyTest(policy = DisallowCamera.class)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setCameraDisabled")
     public void setCameraDisabledFalse_cameraEnabledAtDPC() {
-        dpc(sDeviceState).devicePolicyManager()
+        dpc(sDeviceState)
+                .devicePolicyManager()
                 .setCameraDisabled(dpc(sDeviceState).componentName(), false);
 
-        assertThat(dpc(sDeviceState).devicePolicyManager()
-                .getCameraDisabled(null)).isFalse();
+        assertThat(dpc(sDeviceState).devicePolicyManager().getCameraDisabled(null)).isFalse();
     }
 
     @Ignore("b/201753989 Properly define behaviour of setCameraDisabled on secondary user POs")
@@ -168,8 +166,12 @@ public final class CameraTest {
     @CannotSetPolicyTest(policy = DisallowCamera.class)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setCameraDisabled")
     public void setCameraDisabledTrue_policyNotAllowedToBeSet_throwsSecurityException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState).devicePolicyManager()
-                .setCameraDisabled(dpc(sDeviceState).componentName(), true));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setCameraDisabled(dpc(sDeviceState).componentName(), true));
     }
 
     @Ignore("b/201753989 Properly define behaviour of setCameraDisabled on secondary user POs")
@@ -177,8 +179,12 @@ public final class CameraTest {
     @CannotSetPolicyTest(policy = DisallowCamera.class)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setCameraDisabled")
     public void setCameraDisabledFalse_policyNotAllowedToBeSet_throwsSecurityException() {
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState).devicePolicyManager()
-                .setCameraDisabled(dpc(sDeviceState).componentName(), false));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setCameraDisabled(dpc(sDeviceState).componentName(), false));
     }
 
     @Postsubmit(reason = "new test")
@@ -186,13 +192,18 @@ public final class CameraTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getCameraDisabled")
     public void getCameraDisabled_forAdmin_setToTrue_returnsTrue() {
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setCameraDisabled(dpc(sDeviceState).componentName(), true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getCameraDisabled(dpc(sDeviceState).componentName())).isTrue();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getCameraDisabled(dpc(sDeviceState).componentName()))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setCameraDisabled(dpc(sDeviceState).componentName(), false);
         }
     }
@@ -201,11 +212,15 @@ public final class CameraTest {
     @CanSetPolicyTest(policy = DisallowCamera.class)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getCameraDisabled")
     public void getCameraDisabled_forAdmin_setToFalse_returnsFalse() {
-        dpc(sDeviceState).devicePolicyManager()
+        dpc(sDeviceState)
+                .devicePolicyManager()
                 .setCameraDisabled(dpc(sDeviceState).componentName(), false);
 
-        assertThat(dpc(sDeviceState).devicePolicyManager()
-                .getCameraDisabled(dpc(sDeviceState).componentName())).isFalse();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getCameraDisabled(dpc(sDeviceState).componentName()))
+                .isFalse();
     }
 
     @Postsubmit(reason = "new test")
@@ -213,17 +228,21 @@ public final class CameraTest {
     @CanSetPolicyTest(policy = DisallowCamera.class)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setCameraDisabled")
     public void openCamera_cameraEnabled_successful() throws Exception {
-        Assume.assumeTrue("Need to be foreground to access camera",
+        Assume.assumeTrue(
+                "Need to be foreground to access camera",
                 TestApis.users().instrumented().isForeground());
 
-        dpc(sDeviceState).devicePolicyManager()
+        dpc(sDeviceState)
+                .devicePolicyManager()
                 .setCameraDisabled(dpc(sDeviceState).componentName(), false);
 
-        PollingCheck.waitFor(() ->
-                sAppOpsManager.unsafeCheckOp(
-                        AppOpsManager.OPSTR_CAMERA,
-                        android.os.Process.myUid(),
-                        sContext.getOpPackageName()) == 0);
+        PollingCheck.waitFor(
+                () ->
+                        sAppOpsManager.unsafeCheckOp(
+                                        AppOpsManager.OPSTR_CAMERA,
+                                        android.os.Process.myUid(),
+                                        sContext.getOpPackageName())
+                                == 0);
 
         assertCanOpenCamera();
     }
@@ -233,22 +252,27 @@ public final class CameraTest {
     @CanSetPolicyTest(policy = DisallowCamera.class)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setCameraDisabled")
     public void openCamera_cameraDisabled_unsuccessful() throws Exception {
-        Assume.assumeTrue("Need to be foreground to access camera",
+        Assume.assumeTrue(
+                "Need to be foreground to access camera",
                 TestApis.users().instrumented().isForeground());
 
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setCameraDisabled(dpc(sDeviceState).componentName(), true);
 
-            PollingCheck.waitFor(() ->
-                    sAppOpsManager.unsafeCheckOp(
-                            AppOpsManager.OPSTR_CAMERA,
-                            android.os.Process.myUid(),
-                            sContext.getOpPackageName()) == 1);
+            PollingCheck.waitFor(
+                    () ->
+                            sAppOpsManager.unsafeCheckOp(
+                                            AppOpsManager.OPSTR_CAMERA,
+                                            android.os.Process.myUid(),
+                                            sContext.getOpPackageName())
+                                    == 1);
 
             assertCanNotOpenCamera();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setCameraDisabled(dpc(sDeviceState).componentName(), false);
         }
     }
@@ -257,57 +281,69 @@ public final class CameraTest {
     @CanSetPolicyTest(policy = DisallowCameraPermissionBased.class)
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setCameraDisabled")
     public void setCameraDisabled_notDpc_IllegalStateExceptionThrown() {
-        assertThrows(IllegalStateException.class, () -> dpc(sDeviceState).devicePolicyManager()
-                .setCameraDisabled(dpc(sDeviceState).componentName(), true));
+        assertThrows(
+                IllegalStateException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setCameraDisabled(dpc(sDeviceState).componentName(), true));
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#createAdminSupportIntent",
-            "android.app.admin.DevicePolicyManager#POLICY_DISABLE_CAMERA"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#createAdminSupportIntent",
+                "android.app.admin.DevicePolicyManager#POLICY_DISABLE_CAMERA"
+            })
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = DisallowCamera.class)
     public void createAdminSupportIntent_disallowCamera_createsIntent() {
-        boolean originalCameraDisabledStatus = dpc(sDeviceState).devicePolicyManager()
-                .getCameraDisabled(dpc(sDeviceState).componentName());
+        boolean originalCameraDisabledStatus =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getCameraDisabled(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setCameraDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setCameraDisabled(dpc(sDeviceState).componentName(), /* disabled= */ true);
 
-            Intent intent = TestApis.devicePolicy().createAdminSupportIntent(
-                    POLICY_DISABLE_CAMERA);
+            Intent intent = TestApis.devicePolicy().createAdminSupportIntent(POLICY_DISABLE_CAMERA);
 
             assertThat(intent.getStringExtra(EXTRA_RESTRICTION)).isEqualTo(POLICY_DISABLE_CAMERA);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setCameraDisabled(
-                    dpc(sDeviceState).componentName(), originalCameraDisabledStatus
-            );
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setCameraDisabled(
+                            dpc(sDeviceState).componentName(), originalCameraDisabledStatus);
         }
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#createAdminSupportIntent",
-            "android.app.admin.DevicePolicyManager#POLICY_DISABLE_CAMERA"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#createAdminSupportIntent",
+                "android.app.admin.DevicePolicyManager#POLICY_DISABLE_CAMERA"
+            })
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = DisallowCamera.class)
     public void createAdminSupportIntent_allowCamera_doesNotCreate() {
-        boolean originalCameraDisabledStatus = dpc(sDeviceState).devicePolicyManager()
-                .getCameraDisabled(dpc(sDeviceState).componentName());
+        boolean originalCameraDisabledStatus =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getCameraDisabled(dpc(sDeviceState).componentName());
         try {
-            dpc(sDeviceState).devicePolicyManager().setCameraDisabled(
-                    dpc(sDeviceState).componentName(), /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setCameraDisabled(dpc(sDeviceState).componentName(), /* disabled= */ false);
 
-            Intent intent = TestApis.devicePolicy().createAdminSupportIntent(
-                    POLICY_DISABLE_CAMERA);
+            Intent intent = TestApis.devicePolicy().createAdminSupportIntent(POLICY_DISABLE_CAMERA);
 
             assertThat(intent).isNull();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setCameraDisabled(
-                    dpc(sDeviceState).componentName(), originalCameraDisabledStatus
-            );
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setCameraDisabled(
+                            dpc(sDeviceState).componentName(), originalCameraDisabledStatus);
         }
     }
-
-
-
-
 
     private void assertCanOpenCamera() throws Exception {
         boolean successfullyOpened;
@@ -339,7 +375,8 @@ public final class CameraTest {
             sCameraManager.openCamera(cameraId, callback, new Handler(Looper.getMainLooper()));
             successfullyOpened = callback.waitForResult();
         } catch (Exception e) {
-            Log.d(TAG,
+            Log.d(
+                    TAG,
                     "Exception when opening camera but we expected to not be able to open it",
                     e);
             successfullyOpened = false;
@@ -348,9 +385,7 @@ public final class CameraTest {
         assertThat(successfullyOpened).isFalse();
     }
 
-    /**
-     * {@link CameraDevice.StateCallback} is called when {@link CameraDevice} changes its state.
-     */
+    /** {@link CameraDevice.StateCallback} is called when {@link CameraDevice} changes its state. */
     private static class CameraCallback extends CameraDevice.StateCallback {
 
         private static final int OPEN_TIMEOUT_SECONDS = 5;
@@ -387,14 +422,19 @@ public final class CameraTest {
         }
     }
 
-    @CannotSetPolicyTest(policy = {DisallowCamera.class, DisallowCameraPermissionBased.class},
+    @CannotSetPolicyTest(
+            policy = {DisallowCamera.class, DisallowCameraPermissionBased.class},
             includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CAMERA")
     public void setUserRestriction_disallowCamera_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CAMERA));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(), DISALLOW_CAMERA));
     }
 
     @PolicyAppliesTest(policy = {DisallowCamera.class, DisallowCameraPermissionBased.class})
@@ -402,14 +442,15 @@ public final class CameraTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CAMERA")
     public void setUserRestriction_disallowCamera_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CAMERA))
-                    .isTrue();
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CAMERA)).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
         }
     }
 
@@ -418,15 +459,16 @@ public final class CameraTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CAMERA")
     public void setUserRestriction_disallowCamera_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CAMERA))
-                    .isFalse();
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CAMERA)).isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
         }
     }
 
