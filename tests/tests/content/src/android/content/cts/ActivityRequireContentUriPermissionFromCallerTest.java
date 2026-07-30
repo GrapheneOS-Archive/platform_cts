@@ -170,7 +170,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testNoneAttribute_allModeFlags_doNotThrow(
             @TestParameter TestedActivityStart testedActivityStart,
             @TestParameter({"NONE", "READ", "WRITE", "READ_AND_WRITE"}) ModeFlags modeFlags,
@@ -181,7 +181,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testReadAttribute_readModeFlags_doNotThrow(
             @TestParameter TestedActivityStart testedActivityStart,
             @TestParameter({"READ", "READ_AND_WRITE"}) ModeFlags modeFlags,
@@ -192,7 +192,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testReadAttribute_noneAndWriteModeFlags_throw(
             @TestParameter TestedActivityStart testedActivityStart,
             @TestParameter({"NONE", "WRITE"}) ModeFlags modeFlags,
@@ -203,7 +203,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testWriteAttribute_writeModeFlags_doNotThrow(
             @TestParameter TestedActivityStart testedActivityStart,
             @TestParameter({"WRITE", "READ_AND_WRITE"}) ModeFlags modeFlags,
@@ -214,7 +214,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testWriteAttribute_noneAndReadModeFlags_throw(
             @TestParameter TestedActivityStart testedActivityStart,
             @TestParameter({"NONE", "READ"}) ModeFlags modeFlags,
@@ -225,7 +225,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testReadOrWriteAttribute_allButNoneModeFlags_doNotThrow(
             @TestParameter TestedActivityStart testedActivityStart,
             @TestParameter({"READ", "WRITE", "READ_AND_WRITE"}) ModeFlags modeFlags,
@@ -236,7 +236,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testReadOrWriteAttribute_noneModeFlags_throws(
             @TestParameter TestedActivityStart testedActivityStart,
             @TestParameter UriLocation uriLocation) throws Exception {
@@ -246,7 +246,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testReadAndWriteAttribute_readAndWriteModeFlags_doesNotThrow(
             @TestParameter TestedActivityStart testedActivityStart,
             @TestParameter UriLocation uriLocation) throws Exception {
@@ -256,7 +256,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testReadAndWriteAttribute_allButReadAndWriteModeFlags_throw(
             @TestParameter TestedActivityStart testedActivityStart,
             @TestParameter({"NONE", "READ", "WRITE"}) ModeFlags modeFlags,
@@ -267,7 +267,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testAllAttributes_startActivity_passingAnyUriInUnknownExtra_doesNotThrow(
             @TestParameter TestedAttributeActivity testedAttributeActivity,
             @TestParameter ModeFlags modeFlags) throws Exception {
@@ -289,7 +289,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testAllAttributes_startActivity_passingNonUriExtraStreamDoesNotAffectRetrievalOfExtras(
             @TestParameter TestedAttributeActivity testedAttributeActivity) throws Exception {
@@ -312,7 +312,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testAllAttributes_startActivityForResult_passingAnyUriInUnknownExtra_doesNotThrow(
             @TestParameter TestedAttributeActivity testedAttributeActivity,
             @TestParameter ModeFlags modeFlags) throws Exception {
@@ -333,7 +333,7 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
 
     @Test
     @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testAllAttributes_startActivityForResult_passingNonUriExtraStreamDoesNotAffectRetrievalOfExtras(
             @TestParameter TestedAttributeActivity testedAttributeActivity) throws Exception {
