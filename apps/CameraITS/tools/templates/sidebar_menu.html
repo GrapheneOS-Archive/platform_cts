@@ -1,0 +1,36 @@
+<!--
+  Copyright 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+{% for scene_name, scene in camera_data.scenes | dictsort %}
+    {% if scene.tests and scene.tests | length > 0 %}
+        <div class="scene-group" id="group-{{ cam_id }}-{{ scene_name }}">
+            <div class="scene-header" onclick="this.closest('.scene-group').classList.toggle('collapsed')">
+                <span class="scene-name"><span class="arrow">▼</span> {{ scene_name }}</span>
+                {% set status = scene.status or 'UNKNOWN' %}
+                <span class="scene-badge {{ status | lower }}">{{ status }}</span>
+            </div>
+            <ul class="tests-list">
+                {% for test in scene.tests %}
+                    <li class="test-nav-item" id="nav-{{ scene_name }}-{{ test.class_name }}" onclick="selectTest('{{ cam_id }}', '{{ scene_name }}', '{{ test.class_name }}')">
+                        <span class="test-nav-name">{{ test.class_name }}</span>
+                        {% set result = test.result or 'UNKNOWN' %}
+                        <span class="status-dot {{ result | lower }}"></span>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+{% endfor %}
+

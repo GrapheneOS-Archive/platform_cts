@@ -1,0 +1,88 @@
+<!--
+  Copyright 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<h3 class="card-title">📁 Diagnostic Logs</h3>
+
+{% if not test.debug_log and not test.info_log and (not test.logcats or test.logcats | length == 0) %}
+    <p class="empty-text">No diagnostic logs found.</p>
+{% else %}
+    {% set default_tab = '' %}
+    {% if test.debug_log %}{% set default_tab = 'debug' %}
+    {% elif test.info_log %}{% set default_tab = 'info' %}
+    {% elif test.logcats and test.logcats | length > 0 %}{% set default_tab = 'logcat-0' %}
+    {% endif %}
+
+    {% set key = cam_id ~ '-' ~ scene_name ~ '-' ~ test.class_name %}
+
+    <div class="log-actions-bar">
+        <div class="log-tabs-list">
+            {% if test.debug_log %}
+                <button class="log-tab-btn {% if default_tab == 'debug' %}active{% endif %}" onclick="switchLogTab(this, '{{ key }}-debug')">Debug Log</button>
+            {% endif %}
+            {% if test.info_log %}
+                <button class="log-tab-btn {% if default_tab == 'info' %}active{% endif %}" onclick="switchLogTab(this, '{{ key }}-info')">Info Log</button>
+            {% endif %}
+            {% for lc in test.logcats %}
+                <button class="log-tab-btn {% if default_tab == 'logcat-' ~ loop.index0 %}active{% endif %}" onclick="switchLogTab(this, '{{ key }}-logcat-{{ loop.index0 }}')">Logcat ({{ lc.device_serial }})</button>
+            {% endfor %}
+        </div>
+
+        {# Macro for controls #}
+        {% macro render_controls(rel_path, filename, is_active, tab_id) %}
+            <div class="log-controls" data-tab-id="{{ tab_id }}" style="display: {% if is_active %}flex{% else %}none{% endif %};">
+                <input type="text" placeholder="🔍 Find..." class="log-search-input" oninput="searchInLog(this)" />
+                {% if rel_path %}
+                    <a class="log-action-btn" href="{{ rel_path }}" download="{{ filename }}">📥 Download Raw</a>
+                {% endif %}
+            </div>
+        {% endmacro %}
+
+        {% if test.debug_log %}
+            {{ render_controls(test.relative_log_path, 'test_log.DEBUG', default_tab == 'debug', key ~ '-debug') }}
+        {% endif %}
+        {% if test.info_log %}
+            {{ render_controls(test.relative_info_log_path, 'test_log.INFO', default_tab == 'info', key ~ '-info') }}
+        {% endif %}
+        {% for lc in test.logcats %}
+            {{ render_controls(lc.relative_path, lc.filename, default_tab == ('logcat-' ~ loop.index0), key ~ '-logcat-' ~ loop.index0) }}
+        {% endfor %}
+    </div>
+
+    {# Macro for rendering a single tab content #}
+    {% macro render_tab_content(content, is_active, tab_id) %}
+        <div class="log-tab-content" id="log-content-{{ tab_id }}" style="display: {% if is_active %}block{% else %}none{% endif %};">
+            <div class="log-viewer-container">
+                <div class="log-warning-banner" style="display: none;">
+                    <span>⚠️ Displaying last 2000 lines because the log file is large.</span>
+                    <button onclick="loadFullLog(this)">Load Full Log</button>
+                </div>
+                <pre class="log-viewer-box" style="display: none;"></pre>
+                <pre class="log-full" style="display: none;">{{ content }}</pre>
+                <div class="log-line-info"></div>
+            </div>
+        </div>
+    {% endmacro %}
+
+    {% if test.debug_log %}
+        {{ render_tab_content(test.debug_log, default_tab == 'debug', key ~ '-debug') }}
+    {% endif %}
+    {% if test.info_log %}
+        {{ render_tab_content(test.info_log, default_tab == 'info', key ~ '-info') }}
+    {% endif %}
+    {% for lc in test.logcats %}
+        {{ render_tab_content(lc.content, default_tab == ('logcat-' ~ loop.index0), key ~ '-logcat-' ~ loop.index0) }}
+    {% endfor %}
+{% endif %}
+
