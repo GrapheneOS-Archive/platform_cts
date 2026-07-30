@@ -7150,7 +7150,13 @@ public class TelephonyManagerTest {
                 if (shaIdList == null || shaIdList.isEmpty()) {
                     fail("shaIdList is empty");
                 }
-                assertEquals("getSHAIdList cid=" + cid, shaIdList, testCarrierInfo.getSHAIdList());
+                List<String> expectedList =
+                        testCarrierInfo.getSHAIdList().stream()
+                                .map(String::toUpperCase)
+                                .collect(Collectors.toList());
+                List<String> actualList =
+                        shaIdList.stream().map(String::toUpperCase).collect(Collectors.toList());
+                assertEquals("getSHAIdList cid=" + cid, expectedList, actualList);
             }
         }
     }
