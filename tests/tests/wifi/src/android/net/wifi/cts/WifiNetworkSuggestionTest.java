@@ -1156,8 +1156,7 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
         while (callback.waitForAnyCallback(DURATION_NETWORK_UPDATE));
         sWifiManager.removeNetworkSuggestions(List.of(suggestion),
                 WifiManager.ACTION_REMOVE_SUGGESTION_DISCONNECT);
-        callback.waitForAnyCallback(DURATION_NETWORK_DISCONNECT_MILLIS);
-        assertTrue(callback.onLostCalled);
+        assertTrue(callback.waitForLost(DURATION_NETWORK_DISCONNECT_MILLIS));
     }
 
     /**
@@ -1187,14 +1186,12 @@ public class WifiNetworkSuggestionTest extends WifiJUnit4TestBase {
         while (callback.waitForAnyCallback(DURATION_NETWORK_UPDATE));
         sWifiManager.removeNetworkSuggestions(List.of(suggestion),
                 WifiManager.ACTION_REMOVE_SUGGESTION_LINGER);
-        callback.waitForAnyCallback(DURATION_NETWORK_DISCONNECT_MILLIS);
         // Should not disconnect immediately
-        assertFalse(callback.onLostCalled);
+        assertFalse(callback.waitForLost(DURATION_NETWORK_DISCONNECT_MILLIS));
         // Should disconnect immediately
         ShellIdentityUtils.invokeWithShellPermissions(() ->
                 sWifiManager.disconnect());
-        callback.waitForAnyCallback(DURATION_NETWORK_DISCONNECT_MILLIS);
-        assertTrue(callback.onLostCalled);
+        assertTrue(callback.waitForLost(DURATION_NETWORK_DISCONNECT_MILLIS));
     }
 
     /**
