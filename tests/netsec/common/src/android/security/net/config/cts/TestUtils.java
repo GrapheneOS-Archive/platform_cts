@@ -261,8 +261,7 @@ public final class TestUtils {
 
     public static void assertSslSocketFails(SSLContext sslContext, String host, int port)
             throws IOException {
-        try {
-            SSLSocket s = (SSLSocket) sslContext.getSocketFactory().createSocket(host, port);
+        try (SSLSocket s = (SSLSocket) sslContext.getSocketFactory().createSocket(host, port)) {
             s.startHandshake();
             fail("Connection to " + host + ":" + port + " succeeded");
         } catch (UnknownHostException e) {
@@ -287,8 +286,7 @@ public final class TestUtils {
 
     public static void assertSslSocketSucceeds(
             SSLContext sslContext, String host, int port, int timeout) throws IOException {
-        try {
-            SSLSocket s = (SSLSocket) sslContext.getSocketFactory().createSocket();
+        try (SSLSocket s = (SSLSocket) sslContext.getSocketFactory().createSocket()) {
             s.connect(new java.net.InetSocketAddress(host, port), timeout);
             s.startHandshake();
         } catch (UnknownHostException e) {
@@ -306,6 +304,8 @@ public final class TestUtils {
         } catch (UnknownHostException e) {
             throw new AssumptionViolatedException("Unable to resolve " + host, e);
         } catch (IOException expected) {
+        } finally {
+            connection.disconnect();
         }
     }
 
@@ -316,9 +316,9 @@ public final class TestUtils {
 
     private static void assertUrlConnectionSucceeds(
             String host, int port, boolean https, int timeout) throws Exception {
+        URL url = new URL((https ? "https://" : "http://") + host + ":" + port);
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         try {
-            URL url = new URL((https ? "https://" : "http://") + host + ":" + port);
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
             connection.connect();
@@ -329,6 +329,8 @@ public final class TestUtils {
             // establish a successful TLS connection, so this is not an issue.
         } catch (UnknownHostException e) {
             throw new AssumptionViolatedException("Unable to resolve " + host, e);
+        } finally {
+            connection.disconnect();
         }
     }
 
