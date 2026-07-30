@@ -52,6 +52,7 @@ import android.telephony.satellite.SatelliteSubscriberInfo;
 import android.telephony.satellite.SatelliteSubscriberProvisionStatus;
 import android.telephony.satellite.SelectedNbIotSatelliteSubscriptionCallback;
 import android.util.Log;
+import android.util.Pair;
 
 import com.android.internal.telephony.flags.Flags;
 
@@ -289,51 +290,68 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                         getContext().getMainExecutor(), satelliteProvisionStateCallback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
 
+        List<SatelliteSubscriberInfo> initialProvisionedList = getSatelliteSubscriberInfoList(true);
+
         if (isSatelliteProvisioned()) {
-            if (!deprovisionSatellite()) {
-                Log.d(TAG, "testProvisionSatelliteService: deprovisionSatellite failed");
-                return;
-            }
+            // Deprovision all satellite subscriptions to clear device-level provision status
+            deprovisionSatelliteForDevice();
             assertTrue(
                     "Timed out waiting for satellite deprovisioning callback",
                     satelliteProvisionStateCallback.waitUntilResult(1));
             assertFalse(satelliteProvisionStateCallback.isProvisioned);
         }
 
-        CancellationSignal cancellationSignal = new CancellationSignal();
-        sSatelliteManager.provisionService(
-                TOKEN,
-                testProvisionData,
-                cancellationSignal,
-                getContext().getMainExecutor(),
-                error::offer);
-        cancellationSignal.cancel();
-        Integer errorCode;
         try {
-            errorCode = error.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException ex) {
-            fail("testProvisionSatelliteService: Got InterruptedException ex=" + ex);
-            return;
-        }
-        assertNotNull(errorCode);
-        Log.d(TAG, "testProvisionSatelliteService: provision result=" + errorCode);
+            CancellationSignal cancellationSignal = new CancellationSignal();
+            sSatelliteManager.provisionService(
+                    TOKEN,
+                    testProvisionData,
+                    cancellationSignal,
+                    getContext().getMainExecutor(),
+                    error::offer);
+            cancellationSignal.cancel();
+            Integer errorCode;
+            try {
+                errorCode = error.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException ex) {
+                fail("testProvisionSatelliteService: Got InterruptedException ex=" + ex);
+                return;
+            }
+            assertNotNull(errorCode);
+            Log.d(TAG, "testProvisionSatelliteService: provision result=" + errorCode);
 
-        if (sIsProvisionable) {
-            /** Modem might send either 1 or 2 provision state change events. */
-            satelliteProvisionStateCallback.waitUntilResult(2);
-            assertFalse(satelliteProvisionStateCallback.isProvisioned);
-            assertFalse(isSatelliteProvisioned());
+            if (sIsProvisionable) {
+                /* Modem might send either 1 or 2 provision state change events. */
+                satelliteProvisionStateCallback.waitUntilResult(2);
+                assertFalse(satelliteProvisionStateCallback.isProvisioned);
+                assertFalse(isSatelliteProvisioned());
 
-            assertTrue("Failed to provision satellite", provisionSatellite());
-            assertTrue(
-                    "Timed out waiting for provision state change",
-                    satelliteProvisionStateCallback.waitUntilResult(1));
-            assertTrue(
-                    "Satellite should be provisioned",
-                    satelliteProvisionStateCallback.isProvisioned);
-            assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
+                assertTrue("Failed to provision satellite", provisionSatellite());
+                assertTrue(
+                        "Timed out waiting for provision state change",
+                        satelliteProvisionStateCallback.waitUntilResult(1));
+                assertTrue(
+                        "Satellite should be provisioned",
+                        satelliteProvisionStateCallback.isProvisioned);
+                assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
+            }
+        } finally {
+            if (!initialProvisionedList.isEmpty()) {
+                logd(
+                        "Restoring initial provisioned satellite subscriptions: "
+                                + initialProvisionedList.size());
+                Pair<Boolean, Integer> pairResult = provisionSatellite(initialProvisionedList);
+                assertNotNull(pairResult);
+                assertTrue("Failed to restore satellite subscriptions", pairResult.first);
+                assertTrue(
+                        "Timed out waiting for satellite provisioning callback during restore",
+                        satelliteProvisionStateCallback.waitUntilResult(1));
+                assertTrue(
+                        "Satellite should be provisioned after restore",
+                        satelliteProvisionStateCallback.isProvisioned);
+            }
+            sSatelliteManager.unregisterForProvisionStateChanged(satelliteProvisionStateCallback);
         }
-        sSatelliteManager.unregisterForProvisionStateChanged(satelliteProvisionStateCallback);
     }
 
     @Test
