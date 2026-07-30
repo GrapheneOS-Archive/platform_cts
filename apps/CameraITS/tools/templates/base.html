@@ -1,0 +1,70 @@
+<!--
+  Copyright 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Android Camera ITS Test Report</title>
+    <style>
+    {% include "styles.css" %}
+    </style>
+</head>
+<body>
+
+    <aside>
+        <div class="logo">
+            <span class="logo-symbol">⏃</span> Camera ITS Report
+        </div>
+
+        {% if cameras_data | length > 1 %}
+            <div class="camera-selector-container" id="camera-selector-box">
+                <div class="selector-label">Select Camera ID</div>
+                <select class="select-input" id="camera-select" onchange="switchCamera(this.value)">
+                    {% for cam_id in cameras_data.keys() | sort %}
+                        <option value="{{ cam_id }}">{{ cam_id }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        {% endif %}
+
+        {% for cam_id, camera_data in cameras_data | dictsort %}
+            <div class="sidebar-scroll camera-container" id="camera-container-{{ cam_id }}" data-camera-id="{{ cam_id }}" style="display: {% if loop.first %}block{% else %}none{% endif %};">
+                {% include "sidebar_menu.html" %}
+            </div>
+        {% endfor %}
+    </aside>
+
+    {% include "main.html" %}
+
+    <!-- Lightbox Modal -->
+    <div id="image-modal" class="modal">
+        <span class="modal-close" onclick="closeModal()">&times;</span>
+        <span class="modal-nav prev-arrow" onclick="navigateModal(-1)">&lt;</span>
+        <span class="modal-nav next-arrow" onclick="navigateModal(1)">&gt;</span>
+        <div class="modal-content-container">
+            <img class="modal-img" id="modal-img" />
+            <div class="modal-caption" id="modal-caption"></div>
+            <a id="modal-download" class="modal-download-btn" download>📥 Download Image</a>
+        </div>
+    </div>
+
+    <script>
+    {% include "scripts.js" %}
+    </script>
+</body>
+</html>
+
