@@ -27,6 +27,9 @@ android_test {
         "src/**/*.java",
         "src/**/*.kt",
     ],
+    exclude_srcs: [
+        "src/android/text/method/cts/compat/**/*.java",
+    ],
 
     static_libs: [
         "compatibility-device-util-axt",
@@ -41,7 +44,6 @@ android_test {
         "junit-params",
         "com.android.text.flags-aconfig-java",
         "android.content.res.flags-aconfig-java",
-        "platform-compat-test-rules",
     ],
 
     libs: [
@@ -119,4 +121,47 @@ test_module_config {
     base: "CtsTextTestCases",
     test_suites: ["general-tests"],
     exclude_annotations: ["androidx.test.filters.LargeTest"],
+}
+
+android_test {
+    name: "CtsTextCompatTestCases",
+    defaults: ["cts_defaults"],
+    sdk_version: "test_current",
+    target_sdk_version: "36",
+    stl: "c++_shared",
+    manifest: "CompatAndroidManifest.xml",
+    test_config: "CompatAndroidTest.xml",
+
+    srcs: [
+        "src/android/text/method/cts/compat/**/*.java",
+        "src/android/text/method/cts/CtsActivity.java",
+        "src/android/text/method/cts/EditTextNoIme.java",
+        "src/android/text/cts/runner/CtsTextRunner.java",
+    ],
+
+    static_libs: [
+        "compatibility-device-util-axt",
+        "ctsdeviceutillegacy-axt",
+        "ctstestrunner-axt",
+        "testng",
+        "flag-junit",
+        "ravenwood-junit",
+        "mockito-target-minus-junit4",
+        "androidx.test.rules",
+        "androidx.test.uiautomator_uiautomator",
+        "platform-compat-test-rules",
+    ],
+
+    libs: [
+        "android.test.runner.stubs.test",
+        "android.test.base.stubs.test",
+    ],
+
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+    data: [
+        ":TestIme",
+    ],
 }

@@ -34,23 +34,26 @@ import java.util.stream.Collectors;
 @RunWith(BedsteadJUnit4.class)
 public final class AccountTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    private static final String FEATURE_ALLOW =
-            "android.account.DEVICE_OR_PROFILE_OWNER_ALLOWED";
+    private static final String FEATURE_ALLOW = "android.account.DEVICE_OR_PROFILE_OWNER_ALLOWED";
     private static final String FEATURE_DISALLOW =
             "android.account.DEVICE_OR_PROFILE_OWNER_DISALLOWED";
 
     @Test
     public void noIncompatibleAccounts() {
-        Set<AccountReference> incompatibleAccounts = TestApis.accounts().allOnDevice().stream()
-                .filter(a -> a.hasFeature(FEATURE_DISALLOW) || !a.hasFeature(FEATURE_ALLOW))
-                .collect(Collectors.toSet());
+        Set<AccountReference> incompatibleAccounts =
+                TestApis.accounts().allOnDevice().stream()
+                        .filter(a -> a.hasFeature(FEATURE_DISALLOW) || !a.hasFeature(FEATURE_ALLOW))
+                        .collect(Collectors.toSet());
 
-        assertWithMessage("Preconfigured accounts must have the feature "
-                + FEATURE_ALLOW + " (and not have the feature " + FEATURE_DISALLOW
-                + ") to enable compatibility with Android Enterprise")
-                .that(incompatibleAccounts).isEmpty();
+        assertWithMessage(
+                        "Preconfigured accounts must have the feature "
+                                + FEATURE_ALLOW
+                                + " (and not have the feature "
+                                + FEATURE_DISALLOW
+                                + ") to enable compatibility with Android Enterprise")
+                .that(incompatibleAccounts)
+                .isEmpty();
     }
 }

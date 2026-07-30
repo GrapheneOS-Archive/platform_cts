@@ -17,14 +17,14 @@ package android.devicepolicy.cts
 
 import android.app.admin.DevicePolicyManager
 import android.app.admin.UnsafeStateException
+import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
+import com.android.bedstead.enterprise.dpc
+import com.android.bedstead.enterprise.policies.LockNow
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.harrier.annotations.EnsurePolicyOperationUnsafe
 import com.android.bedstead.harrier.annotations.Postsubmit
 import com.android.bedstead.harrier.annotations.RequireFeature
-import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
-import com.android.bedstead.enterprise.dpc
-import com.android.bedstead.enterprise.policies.LockNow
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.nene.devicepolicy.CommonDevicePolicy
 import com.android.bedstead.nene.devicepolicy.CommonDevicePolicy.DevicePolicyOperation.OPERATION_LOCK_NOW
@@ -43,7 +43,8 @@ class DevicePolicySafetyCheckerTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#lockNow"])
     @EnsurePolicyOperationUnsafe(
         operation = OPERATION_LOCK_NOW,
-        reason = CommonDevicePolicy.OperationSafetyReason.OPERATION_SAFETY_REASON_DRIVING_DISTRACTION
+        reason =
+            CommonDevicePolicy.OperationSafetyReason.OPERATION_SAFETY_REASON_DRIVING_DISTRACTION,
     )
     @CanSetPolicyTest(policy = [LockNow::class])
     @Postsubmit(reason = "new test")
@@ -57,15 +58,17 @@ class DevicePolicySafetyCheckerTest {
     @Test
     @EnsurePolicyOperationUnsafe(
         operation = OPERATION_LOCK_NOW,
-        reason = CommonDevicePolicy.OperationSafetyReason.OPERATION_SAFETY_REASON_DRIVING_DISTRACTION
+        reason =
+            CommonDevicePolicy.OperationSafetyReason.OPERATION_SAFETY_REASON_DRIVING_DISTRACTION,
     )
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#isSafeOperation"])
     fun isSafeOperation_isNotSafe_returnsFalse() {
         Truth.assertThat(
-            localDevicePolicyManager.isSafeOperation(
-                OPERATION_SAFETY_REASON_DRIVING_DISTRACTION
+                localDevicePolicyManager.isSafeOperation(
+                    OPERATION_SAFETY_REASON_DRIVING_DISTRACTION
+                )
             )
-        ).isFalse()
+            .isFalse()
     }
 
     @Postsubmit(reason = "new test")
@@ -73,25 +76,24 @@ class DevicePolicySafetyCheckerTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#isSafeOperation"])
     fun isSafeOperation_isSafe_returnsTrue() {
         Truth.assertThat(
-            localDevicePolicyManager.isSafeOperation(
-                OPERATION_SAFETY_REASON_DRIVING_DISTRACTION
+                localDevicePolicyManager.isSafeOperation(
+                    OPERATION_SAFETY_REASON_DRIVING_DISTRACTION
+                )
             )
-        ).isTrue()
+            .isTrue()
     }
 
     // TODO: Add test for // onOperationSafetyStateChanged
 
     companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
         private val localDevicePolicyManager =
-            TestApis.context().instrumentedContext().getSystemService(
-                DevicePolicyManager::class.java
-            )!!
+            TestApis.context()
+                .instrumentedContext()
+                .getSystemService(DevicePolicyManager::class.java)!!
         private val OPERATION_SAFETY_REASON_DRIVING_DISTRACTION =
-            CommonDevicePolicy.OperationSafetyReason.OPERATION_SAFETY_REASON_DRIVING_DISTRACTION.value
+            CommonDevicePolicy.OperationSafetyReason.OPERATION_SAFETY_REASON_DRIVING_DISTRACTION
+                .value
     }
 }

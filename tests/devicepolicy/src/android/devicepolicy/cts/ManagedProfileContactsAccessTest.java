@@ -59,14 +59,13 @@ import java.util.Set;
 @RunWith(BedsteadJUnit4.class)
 @RequireFeature(FEATURE_DEVICE_ADMIN)
 public class ManagedProfileContactsAccessTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String TEST_PACKAGE_ONE = "com.example.1";
     private static final String TEST_PACKAGE_TWO = "com.example.2";
     private static final String TEST_SYSTEM_PACKAGE =
-            TestApis.context().androidContextAsUser(TestApis.users().current())
+            TestApis.context()
+                    .androidContextAsUser(TestApis.users().current())
                     .getString(R.string.config_systemContacts);
 
     private static final Set<String> ONLY_PACKAGE_ONE =
@@ -75,13 +74,12 @@ public class ManagedProfileContactsAccessTest {
     private RemoteDevicePolicyManager mRemoteDevicePolicyManager;
 
     @IntTestParameter({
-            PackagePolicy.PACKAGE_POLICY_BLOCKLIST,
-            PackagePolicy.PACKAGE_POLICY_ALLOWLIST_AND_SYSTEM,
-            PackagePolicy.PACKAGE_POLICY_ALLOWLIST
+        PackagePolicy.PACKAGE_POLICY_BLOCKLIST,
+        PackagePolicy.PACKAGE_POLICY_ALLOWLIST_AND_SYSTEM,
+        PackagePolicy.PACKAGE_POLICY_ALLOWLIST
     })
     @Retention(RetentionPolicy.RUNTIME)
-    private @interface PackagePolicyParameters {
-    }
+    private @interface PackagePolicyParameters {}
 
     @Before
     public void setUp() {
@@ -97,169 +95,196 @@ public class ManagedProfileContactsAccessTest {
         }
     }
 
-
     @CannotSetPolicyTest(policy = ManagedProfileContactAccess.class)
     @ApiTest(apis = "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy")
     public void setManagedProfileContactsAccess_policyNotAllowedToBeSet_throwsSecurityException() {
-        assertThrows(SecurityException.class, () -> mRemoteDevicePolicyManager
-                .setManagedProfileContactsAccessPolicy(null));
+        assertThrows(
+                SecurityException.class,
+                () -> mRemoteDevicePolicyManager.setManagedProfileContactsAccessPolicy(null));
     }
 
     @CannotSetPolicyTest(policy = ManagedProfileContactAccess.class)
     @ApiTest(apis = "android.app.DevicePolicyManager#getManagedProfileContactsAccessPolicy")
     public void getManagedProfileContactsAccess_notAllowed_throwsSecurityException() {
-        assertThrows(SecurityException.class, () -> mRemoteDevicePolicyManager
-                .getManagedProfileContactsAccessPolicy());
+        assertThrows(
+                SecurityException.class,
+                () -> mRemoteDevicePolicyManager.getManagedProfileContactsAccessPolicy());
     }
 
     @CanSetPolicyTest(policy = ManagedProfileContactAccess.class)
-    @ApiTest(apis = {
-            "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
-            "android.app.DevicePolicyManager#getManagedProfileContactsAccessPolicy"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
+                "android.app.DevicePolicyManager#getManagedProfileContactsAccessPolicy"
+            })
     public void setManagedProfileContactsAccess_policySetToNull_works() {
-        mRemoteDevicePolicyManager
-                .setManagedProfileContactsAccessPolicy(null);
+        mRemoteDevicePolicyManager.setManagedProfileContactsAccessPolicy(null);
 
-        assertThat(mRemoteDevicePolicyManager
-                .getManagedProfileContactsAccessPolicy()).isNull();
+        assertThat(mRemoteDevicePolicyManager.getManagedProfileContactsAccessPolicy()).isNull();
     }
 
     @CanSetPolicyTest(policy = ManagedProfileContactAccess.class)
-    @ApiTest(apis = {
-            "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
-            "android.app.DevicePolicyManager#getManagedProfileContactsAccessPolicy",
-    })
+    @ApiTest(
+            apis = {
+                "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
+                "android.app.DevicePolicyManager#getManagedProfileContactsAccessPolicy",
+            })
     public void setManagedProfileContactsAccess_validEmptyPolicy_works(
             @PackagePolicyParameters int testPolicy) {
         PackagePolicy policy = new PackagePolicy(testPolicy);
 
-        mRemoteDevicePolicyManager
-                .setManagedProfileContactsAccessPolicy(policy);
+        mRemoteDevicePolicyManager.setManagedProfileContactsAccessPolicy(policy);
 
-        assertThat(mRemoteDevicePolicyManager
-                .getManagedProfileContactsAccessPolicy().getPolicyType()).isEqualTo(testPolicy);
-        assertThat(mRemoteDevicePolicyManager
-                .getManagedProfileContactsAccessPolicy().getPackageNames()).isEmpty();
-        assertThat(mRemoteDevicePolicyManager
-                .getManagedProfileContactsAccessPolicy()).isEqualTo(policy);
+        assertThat(
+                        mRemoteDevicePolicyManager
+                                .getManagedProfileContactsAccessPolicy()
+                                .getPolicyType())
+                .isEqualTo(testPolicy);
+        assertThat(
+                        mRemoteDevicePolicyManager
+                                .getManagedProfileContactsAccessPolicy()
+                                .getPackageNames())
+                .isEmpty();
+        assertThat(mRemoteDevicePolicyManager.getManagedProfileContactsAccessPolicy())
+                .isEqualTo(policy);
     }
 
     @CanSetPolicyTest(policy = ManagedProfileContactAccess.class)
-    @ApiTest(apis = {
-            "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
-            "android.app.DevicePolicyManager#getManagedProfileContactsAccessPolicy"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
+                "android.app.DevicePolicyManager#getManagedProfileContactsAccessPolicy"
+            })
     public void setManagedProfileContactsAccess_validPackageListPolicy_works(
-            @PackagePolicyParameters int testPolicy
-    ) {
+            @PackagePolicyParameters int testPolicy) {
         PackagePolicy policy = new PackagePolicy(testPolicy, ONLY_PACKAGE_ONE);
 
-        mRemoteDevicePolicyManager
-                .setManagedProfileContactsAccessPolicy(policy);
+        mRemoteDevicePolicyManager.setManagedProfileContactsAccessPolicy(policy);
 
-        assertThat(mRemoteDevicePolicyManager
-                .getManagedProfileContactsAccessPolicy().getPolicyType()).isEqualTo(testPolicy);
-        assertThat(mRemoteDevicePolicyManager
-                .getManagedProfileContactsAccessPolicy().getPackageNames())
+        assertThat(
+                        mRemoteDevicePolicyManager
+                                .getManagedProfileContactsAccessPolicy()
+                                .getPolicyType())
+                .isEqualTo(testPolicy);
+        assertThat(
+                        mRemoteDevicePolicyManager
+                                .getManagedProfileContactsAccessPolicy()
+                                .getPackageNames())
                 .isEqualTo(ONLY_PACKAGE_ONE);
-        assertThat(mRemoteDevicePolicyManager
-                .getManagedProfileContactsAccessPolicy()).isEqualTo(policy);
+        assertThat(mRemoteDevicePolicyManager.getManagedProfileContactsAccessPolicy())
+                .isEqualTo(policy);
     }
 
     @CanSetPolicyTest(policy = ManagedProfileContactAccess.class)
-    @ApiTest(apis = {
-            "android.app.DevicePolicyManager#setManagedProfileContactsSearchDisabled",
-            "android.app.DevicePolicyManager#getManagedProfileContactsAccessPolicy",
-    })
+    @ApiTest(
+            apis = {
+                "android.app.DevicePolicyManager#setManagedProfileContactsSearchDisabled",
+                "android.app.DevicePolicyManager#getManagedProfileContactsAccessPolicy",
+            })
     public void setCrossProfileContactsDisabled_toFalse_setsAllAllowedPolicy() {
         mRemoteDevicePolicyManager.setCrossProfileContactsSearchDisabled(
-                dpc(sDeviceState).componentName(),
-                /*disabled = */ false);
+                dpc(sDeviceState).componentName(), /* disabled= */ false);
         PackagePolicy expectedPolicy = new PackagePolicy(PackagePolicy.PACKAGE_POLICY_BLOCKLIST);
 
-        assertThat(mRemoteDevicePolicyManager
-                .getManagedProfileContactsAccessPolicy()).isEqualTo(expectedPolicy);
+        assertThat(mRemoteDevicePolicyManager.getManagedProfileContactsAccessPolicy())
+                .isEqualTo(expectedPolicy);
     }
 
     @CanSetPolicyTest(policy = ManagedProfileContactAccess.class)
-    @ApiTest(apis = {
-            "android.app.DevicePolicyManager#setManagedProfileContactsSearchDisabled",
-            "android.app.DevicePolicyManager#getManagedProfileContactsAccessPolicy"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.DevicePolicyManager#setManagedProfileContactsSearchDisabled",
+                "android.app.DevicePolicyManager#getManagedProfileContactsAccessPolicy"
+            })
     public void setCrossProfileContactsSearchDisabled_toTrue_setsAllBlockedPolicy() {
         mRemoteDevicePolicyManager.setCrossProfileContactsSearchDisabled(
-                dpc(sDeviceState).componentName(),
-                /*disabled = */ true);
+                dpc(sDeviceState).componentName(), /* disabled= */ true);
         PackagePolicy expectedPolicy = new PackagePolicy(PackagePolicy.PACKAGE_POLICY_ALLOWLIST);
 
-        assertThat(mRemoteDevicePolicyManager
-                .getManagedProfileContactsAccessPolicy()).isEqualTo(expectedPolicy);
+        assertThat(mRemoteDevicePolicyManager.getManagedProfileContactsAccessPolicy())
+                .isEqualTo(expectedPolicy);
     }
 
     @PolicyAppliesTest(policy = ManagedProfileContactAccess.class)
     @EnsureHasPermission(value = Manifest.permission.INTERACT_ACROSS_USERS)
-    @ApiTest(apis = {
-            "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
-            "android.app.DevicePolicyManager#hasManagedProfileContactsAccess"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
+                "android.app.DevicePolicyManager#hasManagedProfileContactsAccess"
+            })
     public void hasManagedProfileContactsAccess_blocklistPackages_hasProperAccess() {
         mRemoteDevicePolicyManager.setManagedProfileContactsAccessPolicy(
-                new PackagePolicy(PackagePolicy.PACKAGE_POLICY_BLOCKLIST, ONLY_PACKAGE_ONE)
-        );
+                new PackagePolicy(PackagePolicy.PACKAGE_POLICY_BLOCKLIST, ONLY_PACKAGE_ONE));
 
         Context ctx = TestApis.context().instrumentedContext();
         DevicePolicyManager dpm = ctx.getSystemService(DevicePolicyManager.class);
-        assertThat(dpm.hasManagedProfileContactsAccess(workProfile(sDeviceState).userHandle(),
-                TEST_PACKAGE_ONE)).isFalse();
-        assertThat(dpm.hasManagedProfileContactsAccess(workProfile(sDeviceState).userHandle(),
-                TEST_PACKAGE_TWO)).isTrue();
-        assertThat(dpm.hasManagedProfileContactsAccess(workProfile(sDeviceState).userHandle(),
-                TEST_SYSTEM_PACKAGE)).isTrue();
+        assertThat(
+                        dpm.hasManagedProfileContactsAccess(
+                                workProfile(sDeviceState).userHandle(), TEST_PACKAGE_ONE))
+                .isFalse();
+        assertThat(
+                        dpm.hasManagedProfileContactsAccess(
+                                workProfile(sDeviceState).userHandle(), TEST_PACKAGE_TWO))
+                .isTrue();
+        assertThat(
+                        dpm.hasManagedProfileContactsAccess(
+                                workProfile(sDeviceState).userHandle(), TEST_SYSTEM_PACKAGE))
+                .isTrue();
     }
 
     @PolicyAppliesTest(policy = ManagedProfileContactAccess.class)
     @EnsureHasPermission(value = Manifest.permission.INTERACT_ACROSS_USERS)
-    @ApiTest(apis = {
-            "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
-            "android.app.DevicePolicyManager#hasManagedProfileContactsAccess"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
+                "android.app.DevicePolicyManager#hasManagedProfileContactsAccess"
+            })
     public void hasManagedProfileContactsAccess_allowlistPackages_hasProperAccess() {
         mRemoteDevicePolicyManager.setManagedProfileContactsAccessPolicy(
-                new PackagePolicy(PackagePolicy.PACKAGE_POLICY_ALLOWLIST, ONLY_PACKAGE_ONE)
-        );
+                new PackagePolicy(PackagePolicy.PACKAGE_POLICY_ALLOWLIST, ONLY_PACKAGE_ONE));
 
         Context ctx = TestApis.context().instrumentedContext();
         DevicePolicyManager dpm = ctx.getSystemService(DevicePolicyManager.class);
-        assertThat(dpm.hasManagedProfileContactsAccess(workProfile(sDeviceState).userHandle(),
-                TEST_PACKAGE_TWO)).isFalse();
-        assertThat(dpm.hasManagedProfileContactsAccess(workProfile(sDeviceState).userHandle(),
-                TEST_SYSTEM_PACKAGE)).isFalse();
-        assertThat(dpm.hasManagedProfileContactsAccess(workProfile(sDeviceState).userHandle(),
-                TEST_PACKAGE_ONE)).isTrue();
+        assertThat(
+                        dpm.hasManagedProfileContactsAccess(
+                                workProfile(sDeviceState).userHandle(), TEST_PACKAGE_TWO))
+                .isFalse();
+        assertThat(
+                        dpm.hasManagedProfileContactsAccess(
+                                workProfile(sDeviceState).userHandle(), TEST_SYSTEM_PACKAGE))
+                .isFalse();
+        assertThat(
+                        dpm.hasManagedProfileContactsAccess(
+                                workProfile(sDeviceState).userHandle(), TEST_PACKAGE_ONE))
+                .isTrue();
     }
 
     @PolicyAppliesTest(policy = ManagedProfileContactAccess.class)
     @EnsureHasPermission(value = Manifest.permission.INTERACT_ACROSS_USERS)
-    @ApiTest(apis = {
-            "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
-            "android.app.DevicePolicyManager#hasManagedProfileContactsAccess"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.DevicePolicyManager#setManagedProfileContactsAccessPolicy",
+                "android.app.DevicePolicyManager#hasManagedProfileContactsAccess"
+            })
     public void hasManagedProfileContactsAccess_allowlistAndSystemPackages_hasProperAccess() {
         mRemoteDevicePolicyManager.setManagedProfileContactsAccessPolicy(
                 new PackagePolicy(
-                        PackagePolicy.PACKAGE_POLICY_ALLOWLIST_AND_SYSTEM,
-                        ONLY_PACKAGE_ONE)
-        );
+                        PackagePolicy.PACKAGE_POLICY_ALLOWLIST_AND_SYSTEM, ONLY_PACKAGE_ONE));
 
         Context ctx = TestApis.context().instrumentedContext();
         DevicePolicyManager dpm = ctx.getSystemService(DevicePolicyManager.class);
-        assertThat(dpm.hasManagedProfileContactsAccess(workProfile(sDeviceState).userHandle(),
-                TEST_PACKAGE_TWO)).isFalse();
-        assertThat(dpm.hasManagedProfileContactsAccess(workProfile(sDeviceState).userHandle(),
-                TEST_SYSTEM_PACKAGE)).isTrue();
-        assertThat(dpm.hasManagedProfileContactsAccess(workProfile(sDeviceState).userHandle(),
-                TEST_PACKAGE_ONE)).isTrue();
+        assertThat(
+                        dpm.hasManagedProfileContactsAccess(
+                                workProfile(sDeviceState).userHandle(), TEST_PACKAGE_TWO))
+                .isFalse();
+        assertThat(
+                        dpm.hasManagedProfileContactsAccess(
+                                workProfile(sDeviceState).userHandle(), TEST_SYSTEM_PACKAGE))
+                .isTrue();
+        assertThat(
+                        dpm.hasManagedProfileContactsAccess(
+                                workProfile(sDeviceState).userHandle(), TEST_PACKAGE_ONE))
+                .isTrue();
     }
 
     @CanSetPolicyTest(policy = ManagedProfileContactAccess.class)

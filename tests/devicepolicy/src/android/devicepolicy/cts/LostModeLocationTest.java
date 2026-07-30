@@ -34,17 +34,17 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.location.Location;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.policies.LostMode;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.location.LocationProvider;
 import com.android.bedstead.nene.location.Locations;
 import com.android.bedstead.permissions.PermissionContext;
+import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 
 import org.junit.After;
 import org.junit.Before;
@@ -66,9 +66,7 @@ public final class LostModeLocationTest {
     private static final float TEST_ACCURACY_2 = 15.0f;
     private static final int LOCATION_UPDATE_TIMEOUT_SECONDS = 180;
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
     private static final Context sContext = TestApis.context().instrumentedContext();
     private static final DevicePolicyManager sLocalDevicePolicyManager =
             sContext.getSystemService(DevicePolicyManager.class);
@@ -89,10 +87,12 @@ public final class LostModeLocationTest {
     @CanSetPolicyTest(policy = LostMode.class)
     @EnsureDoesNotHavePermission(TRIGGER_LOST_MODE)
     public void sendLostModeLocationUpdate_withoutPermission_throwsException() throws Exception {
-        assertThrows(SecurityException.class,
-                () -> sLocalDevicePolicyManager.sendLostModeLocationUpdate(
-                        sContext.getMainExecutor(),
-                        new Locations.BlockingLostModeLocationUpdateCallback()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sLocalDevicePolicyManager.sendLostModeLocationUpdate(
+                                sContext.getMainExecutor(),
+                                new Locations.BlockingLostModeLocationUpdateCallback()));
     }
 
     @Postsubmit(reason = "new test")
@@ -106,21 +106,26 @@ public final class LostModeLocationTest {
         }
     }
 
-    @Ignore("b/343884479: Fake FUSED provider returns null location due to which we are "
-            + "getting the location from the default fallback i.e. the GPS provider")
+    @Ignore(
+            "b/343884479: Fake FUSED provider returns null location due to which we are "
+                    + "getting the location from the default fallback i.e. the GPS provider")
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = LostMode.class)
-    public void sendLostModeLocationUpdate_returnTrueAndSendLocationUpdate()
-            throws Exception {
+    public void sendLostModeLocationUpdate_returnTrueAndSendLocationUpdate() throws Exception {
         try (LocationProvider provider = TestApis.location().addLocationProvider(FUSED_PROVIDER)) {
             provider.setLocation(TEST_LATITUDE, TEST_LONGITUDE, TEST_ACCURACY);
 
             sendLostModeLocationUpdate(/* expected= */ true);
 
-            final Intent receivedIntent = dpc(sDeviceState).events().broadcastReceived()
-                    .whereIntent().action()
-                    .isEqualTo(ACTION_LOST_MODE_LOCATION_UPDATE)
-                    .poll().intent();
+            final Intent receivedIntent =
+                    dpc(sDeviceState)
+                            .events()
+                            .broadcastReceived()
+                            .whereIntent()
+                            .action()
+                            .isEqualTo(ACTION_LOST_MODE_LOCATION_UPDATE)
+                            .poll()
+                            .intent();
             assertThat(receivedIntent).isNotNull();
 
             final Location receivedLocation =
@@ -131,8 +136,9 @@ public final class LostModeLocationTest {
         }
     }
 
-    @Ignore("b/343884479: Fake FUSED provider returns null location due to which we are "
-            + "getting the location from the default fallback i.e. the GPS provider")
+    @Ignore(
+            "b/343884479: Fake FUSED provider returns null location due to which we are "
+                    + "getting the location from the default fallback i.e. the GPS provider")
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = LostMode.class)
     public void sendLostModeLocationUpdate_sendMostRecentLocation() throws Exception {
@@ -142,10 +148,15 @@ public final class LostModeLocationTest {
 
             sendLostModeLocationUpdate(/* expected= */ true);
 
-            final Intent receivedIntent = dpc(sDeviceState).events().broadcastReceived()
-                    .whereIntent().action()
-                    .isEqualTo(ACTION_LOST_MODE_LOCATION_UPDATE)
-                    .poll().intent();
+            final Intent receivedIntent =
+                    dpc(sDeviceState)
+                            .events()
+                            .broadcastReceived()
+                            .whereIntent()
+                            .action()
+                            .isEqualTo(ACTION_LOST_MODE_LOCATION_UPDATE)
+                            .poll()
+                            .intent();
             assertThat(receivedIntent).isNotNull();
 
             final Location receivedLocation =
@@ -160,8 +171,8 @@ public final class LostModeLocationTest {
         Locations.BlockingLostModeLocationUpdateCallback callback =
                 new Locations.BlockingLostModeLocationUpdateCallback();
         try (PermissionContext p = TestApis.permissions().withPermission(TRIGGER_LOST_MODE)) {
-            sLocalDevicePolicyManager.sendLostModeLocationUpdate(sContext.getMainExecutor(),
-                    callback);
+            sLocalDevicePolicyManager.sendLostModeLocationUpdate(
+                    sContext.getMainExecutor(), callback);
         }
 
         assertThat(callback.await(LOCATION_UPDATE_TIMEOUT_SECONDS, TimeUnit.SECONDS))

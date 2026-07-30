@@ -50,10 +50,6 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.harrier.annotations.RequireTelephonySupport;
 import com.android.bedstead.enterprise.policies.DisallowCellular2g;
 import com.android.bedstead.enterprise.policies.DisallowConfigCellBroadcasts;
 import com.android.bedstead.enterprise.policies.DisallowConfigMobileNetworks;
@@ -63,6 +59,10 @@ import com.android.bedstead.enterprise.policies.DisallowSms;
 import com.android.bedstead.enterprise.policies.DisallowUltraWidebandRadio;
 import com.android.bedstead.enterprise.policies.DisallowUnmanagedSubscriptionsGlobally;
 import com.android.bedstead.enterprise.policies.OverrideApn;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
+import com.android.bedstead.harrier.annotations.RequireTelephonySupport;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.interactive.annotations.Interactive;
@@ -80,18 +80,24 @@ import java.util.List;
 @RequireTelephonySupport
 public final class TelephonyTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
 
-    @CannotSetPolicyTest(policy = DisallowConfigCellBroadcasts.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = DisallowConfigCellBroadcasts.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_CELL_BROADCASTS")
     public void setUserRestriction_disallowConfigCellBroadcasts_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CONFIG_CELL_BROADCASTS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_CONFIG_CELL_BROADCASTS));
     }
 
     @PolicyAppliesTest(policy = DisallowConfigCellBroadcasts.class)
@@ -99,14 +105,21 @@ public final class TelephonyTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_CELL_BROADCASTS")
     public void setUserRestriction_disallowConfigCellBroadcasts_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_CELL_BROADCASTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_CELL_BROADCASTS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_CELL_BROADCASTS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONFIG_CELL_BROADCASTS))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_CELL_BROADCASTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_CELL_BROADCASTS);
         }
     }
 
@@ -115,15 +128,22 @@ public final class TelephonyTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_CELL_BROADCASTS")
     public void setUserRestriction_disallowConfigCellBroadcasts_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_CELL_BROADCASTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_CELL_BROADCASTS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_CELL_BROADCASTS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONFIG_CELL_BROADCASTS))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_CELL_BROADCASTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_CELL_BROADCASTS);
         }
     }
 
@@ -145,13 +165,20 @@ public final class TelephonyTest {
         // TODO: Test
     }
 
-    @CannotSetPolicyTest(policy = DisallowConfigMobileNetworks.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = DisallowConfigMobileNetworks.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_MOBILE_NETWORKS")
     public void setUserRestriction_disallowConfigMobileNetworks_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CONFIG_MOBILE_NETWORKS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_CONFIG_MOBILE_NETWORKS));
     }
 
     @PolicyAppliesTest(policy = DisallowConfigMobileNetworks.class)
@@ -159,14 +186,21 @@ public final class TelephonyTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_MOBILE_NETWORKS")
     public void setUserRestriction_disallowConfigMobileNetworks_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_MOBILE_NETWORKS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_MOBILE_NETWORKS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_MOBILE_NETWORKS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONFIG_MOBILE_NETWORKS))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_MOBILE_NETWORKS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_MOBILE_NETWORKS);
         }
     }
 
@@ -175,15 +209,22 @@ public final class TelephonyTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CONFIG_MOBILE_NETWORKS")
     public void setUserRestriction_disallowConfigMobileNetworks_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_MOBILE_NETWORKS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_MOBILE_NETWORKS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CONFIG_MOBILE_NETWORKS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_CONFIG_MOBILE_NETWORKS))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CONFIG_MOBILE_NETWORKS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CONFIG_MOBILE_NETWORKS);
         }
     }
 
@@ -209,9 +250,14 @@ public final class TelephonyTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_OUTGOING_CALLS")
     public void setUserRestriction_disallowOutgoingCalls_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_OUTGOING_CALLS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_OUTGOING_CALLS));
     }
 
     @PolicyAppliesTest(policy = DisallowOutgoingCalls.class)
@@ -220,14 +266,17 @@ public final class TelephonyTest {
     @Ignore // this test is unclear because DISALLOW_OUTGOING_CALLS is default on secondary users
     public void setUserRestriction_disallowOutgoingCalls_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_OUTGOING_CALLS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_OUTGOING_CALLS);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_OUTGOING_CALLS))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_OUTGOING_CALLS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_OUTGOING_CALLS);
         }
     }
 
@@ -237,15 +286,18 @@ public final class TelephonyTest {
     @Ignore // this test is unclear because DISALLOW_OUTGOING_CALLS is default on secondary users
     public void setUserRestriction_disallowOutgoingCalls_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_OUTGOING_CALLS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_OUTGOING_CALLS);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_OUTGOING_CALLS))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_OUTGOING_CALLS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_OUTGOING_CALLS);
         }
     }
 
@@ -271,9 +323,13 @@ public final class TelephonyTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_SMS")
     public void setUserRestriction_disallowSms_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_SMS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(), DISALLOW_SMS));
     }
 
     @PolicyAppliesTest(policy = DisallowSms.class)
@@ -282,14 +338,15 @@ public final class TelephonyTest {
     @Ignore // this test is unclear because DISALLOW_OUTGOING_CALLS is default on secondary users
     public void setUserRestriction_disallowSms_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SMS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SMS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SMS))
-                    .isTrue();
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SMS)).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SMS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SMS);
         }
     }
 
@@ -299,15 +356,16 @@ public final class TelephonyTest {
     @Ignore // this test is unclear because DISALLOW_OUTGOING_CALLS is default on secondary users
     public void setUserRestriction_disallowSms_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SMS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SMS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SMS))
-                    .isFalse();
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SMS)).isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SMS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SMS);
         }
     }
 
@@ -333,9 +391,13 @@ public final class TelephonyTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_DATA_ROAMING")
     public void setUserRestriction_disallowDataRoaming_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_DATA_ROAMING));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(), DISALLOW_DATA_ROAMING));
     }
 
     @PolicyAppliesTest(policy = DisallowDataRoaming.class)
@@ -343,14 +405,16 @@ public final class TelephonyTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_DATA_ROAMING")
     public void setUserRestriction_disallowDataRoaming_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_DATA_ROAMING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_DATA_ROAMING);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_DATA_ROAMING))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_DATA_ROAMING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_DATA_ROAMING);
         }
     }
 
@@ -359,15 +423,17 @@ public final class TelephonyTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_DATA_ROAMING")
     public void setUserRestriction_disallowDataRoaming_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_DATA_ROAMING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_DATA_ROAMING);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_DATA_ROAMING))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_DATA_ROAMING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_DATA_ROAMING);
         }
     }
 
@@ -393,9 +459,13 @@ public final class TelephonyTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CELLULAR_2G")
     public void setUserRestriction_disallowCellular2g_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G));
     }
 
     @PolicyAppliesTest(policy = DisallowCellular2g.class)
@@ -405,14 +475,16 @@ public final class TelephonyTest {
         try {
             assumeTrue(isTelephonyCapableOfSettingNetworkTypes());
 
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CELLULAR_2G))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
         }
     }
 
@@ -423,15 +495,17 @@ public final class TelephonyTest {
         try {
             assumeTrue(isTelephonyCapableOfSettingNetworkTypes());
 
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CELLULAR_2G))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
         }
     }
 
@@ -442,17 +516,22 @@ public final class TelephonyTest {
         try {
             assumeFalse(isTelephonyCapableOfSettingNetworkTypes());
 
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), UserManager.DISALLOW_CELLULAR_2G);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), UserManager.DISALLOW_CELLULAR_2G);
 
-            PolicySetResultUtils.assertPolicySetResultReceived(sDeviceState,
+            PolicySetResultUtils.assertPolicySetResultReceived(
+                    sDeviceState,
                     getIdentifierForUserRestriction(UserManager.DISALLOW_CELLULAR_2G),
-                    PolicyUpdateResult.RESULT_FAILURE_HARDWARE_LIMITATION, GLOBAL_USER_ID,
+                    PolicyUpdateResult.RESULT_FAILURE_HARDWARE_LIMITATION,
+                    GLOBAL_USER_ID,
                     new Bundle());
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
         }
     }
 
@@ -463,16 +542,22 @@ public final class TelephonyTest {
         try {
             assumeTrue(isTelephonyCapableOfSettingNetworkTypes());
 
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), UserManager.DISALLOW_CELLULAR_2G);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), UserManager.DISALLOW_CELLULAR_2G);
 
-            PolicySetResultUtils.assertPolicySetResultReceived(sDeviceState,
+            PolicySetResultUtils.assertPolicySetResultReceived(
+                    sDeviceState,
                     getIdentifierForUserRestriction(UserManager.DISALLOW_CELLULAR_2G),
-                    PolicyUpdateResult.RESULT_POLICY_SET, GLOBAL_USER_ID, new Bundle());
+                    PolicyUpdateResult.RESULT_POLICY_SET,
+                    GLOBAL_USER_ID,
+                    new Bundle());
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CELLULAR_2G);
         }
     }
 
@@ -494,13 +579,20 @@ public final class TelephonyTest {
         // TODO: Test
     }
 
-    @CannotSetPolicyTest(policy = DisallowUltraWidebandRadio.class, includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = DisallowUltraWidebandRadio.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_ULTRA_WIDEBAND_RADIO")
     public void setUserRestriction_disallowUltraWidebandRadio_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_ULTRA_WIDEBAND_RADIO));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_ULTRA_WIDEBAND_RADIO));
     }
 
     @PolicyAppliesTest(policy = DisallowUltraWidebandRadio.class)
@@ -508,14 +600,21 @@ public final class TelephonyTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_ULTRA_WIDEBAND_RADIO")
     public void setUserRestriction_disallowUltraWidebandRadio_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ULTRA_WIDEBAND_RADIO);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_ULTRA_WIDEBAND_RADIO);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ULTRA_WIDEBAND_RADIO))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_ULTRA_WIDEBAND_RADIO))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ULTRA_WIDEBAND_RADIO);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_ULTRA_WIDEBAND_RADIO);
         }
     }
 
@@ -524,15 +623,22 @@ public final class TelephonyTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_ULTRA_WIDEBAND_RADIO")
     public void setUserRestriction_disallowUltraWidebandRadio_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ULTRA_WIDEBAND_RADIO);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_ULTRA_WIDEBAND_RADIO);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ULTRA_WIDEBAND_RADIO))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_ULTRA_WIDEBAND_RADIO))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ULTRA_WIDEBAND_RADIO);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_ULTRA_WIDEBAND_RADIO);
         }
     }
 
@@ -562,10 +668,13 @@ public final class TelephonyTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_SIM_GLOBALLY")
     public void
             setUserRestriction_disallowUnmanagedSubscriptionsGlobally_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(),
-                        DISALLOW_SIM_GLOBALLY));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(), DISALLOW_SIM_GLOBALLY));
     }
 
     @PolicyAppliesTest(policy = DisallowUnmanagedSubscriptionsGlobally.class)
@@ -574,18 +683,16 @@ public final class TelephonyTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_SIM_GLOBALLY")
     public void setUserRestriction_disallowUnmanagedSubscriptionsGlobally_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SIM_GLOBALLY);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SIM_GLOBALLY);
 
-            assertThat(
-                    TestApis
-                        .devicePolicy()
-                        .userRestrictions()
-                        .isSet(DISALLOW_SIM_GLOBALLY))
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SIM_GLOBALLY))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SIM_GLOBALLY);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SIM_GLOBALLY);
         }
     }
 
@@ -595,22 +702,20 @@ public final class TelephonyTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_SIM_GLOBALLY")
     public void setUserRestriction_disallowUnmanagedSubscriptionsGlobally_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SIM_GLOBALLY);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SIM_GLOBALLY);
 
-            assertThat(
-                    TestApis
-                            .devicePolicy()
-                            .userRestrictions()
-                            .isSet(DISALLOW_SIM_GLOBALLY))
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_SIM_GLOBALLY))
                     .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SIM_GLOBALLY);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_SIM_GLOBALLY);
         }
     }
 
-        private static final String TEST_APN_NAME = "testEnterpriseApnName";
+    private static final String TEST_APN_NAME = "testEnterpriseApnName";
     private static final String UPDATE_APN_NAME = "updateEnterpriseApnName";
     private static final String TEST_ENTRY_NAME = "testEnterpriseEntryName";
     private static final String UPDATE_ETNRY_NAME = "updateEnterpriseEntryName";
@@ -630,63 +735,72 @@ public final class TelephonyTest {
     private static final int TEST_CARRIER_ID = 100;
     private static final int UPDATE_CARRIER_ID = 101;
 
-    private static final ApnSetting TEST_APN_FULL = new ApnSetting.Builder()
-            .setApnName(TEST_APN_NAME)
-            .setEntryName(TEST_ENTRY_NAME)
-            .setOperatorNumeric(TEST_OPERATOR_NUMERIC)
-            .setProxyAddress(TEST_PROXY_ADDRESS)
-            .setProxyPort(TEST_PROXY_PORT)
-            .setMmsc(TEST_MMSC)
-            .setMmsProxyAddress(TEST_PROXY_ADDRESS)
-            .setMmsProxyPort(TEST_PROXY_PORT)
-            .setUser(TEST_USER_NAME)
-            .setPassword(TEST_PASSWORD)
-            .setAuthType(TEST_AUTH_TYPE)
-            .setApnTypeBitmask(TEST_APN_TYPE_BITMASK)
-            .setProtocol(TEST_PROTOCOL)
-            .setRoamingProtocol(TEST_PROTOCOL)
-            .setNetworkTypeBitmask(TEST_NETWORK_TYPE_BITMASK)
-            .setMvnoType(TEST_MVNO_TYPE)
-            .setCarrierEnabled(TEST_ENABLED)
-            .setCarrierId(TEST_CARRIER_ID)
-            .build();
+    private static final ApnSetting TEST_APN_FULL =
+            new ApnSetting.Builder()
+                    .setApnName(TEST_APN_NAME)
+                    .setEntryName(TEST_ENTRY_NAME)
+                    .setOperatorNumeric(TEST_OPERATOR_NUMERIC)
+                    .setProxyAddress(TEST_PROXY_ADDRESS)
+                    .setProxyPort(TEST_PROXY_PORT)
+                    .setMmsc(TEST_MMSC)
+                    .setMmsProxyAddress(TEST_PROXY_ADDRESS)
+                    .setMmsProxyPort(TEST_PROXY_PORT)
+                    .setUser(TEST_USER_NAME)
+                    .setPassword(TEST_PASSWORD)
+                    .setAuthType(TEST_AUTH_TYPE)
+                    .setApnTypeBitmask(TEST_APN_TYPE_BITMASK)
+                    .setProtocol(TEST_PROTOCOL)
+                    .setRoamingProtocol(TEST_PROTOCOL)
+                    .setNetworkTypeBitmask(TEST_NETWORK_TYPE_BITMASK)
+                    .setMvnoType(TEST_MVNO_TYPE)
+                    .setCarrierEnabled(TEST_ENABLED)
+                    .setCarrierId(TEST_CARRIER_ID)
+                    .build();
 
-    private static final ApnSetting UPDATE_APN = new ApnSetting.Builder()
-            .setApnName(UPDATE_APN_NAME)
-            .setEntryName(UPDATE_ETNRY_NAME)
-            .setOperatorNumeric(TEST_OPERATOR_NUMERIC)
-            .setProxyAddress(TEST_PROXY_ADDRESS)
-            .setProxyPort(TEST_PROXY_PORT)
-            .setMmsc(TEST_MMSC)
-            .setMmsProxyAddress(TEST_PROXY_ADDRESS)
-            .setMmsProxyPort(TEST_PROXY_PORT)
-            .setUser(TEST_USER_NAME)
-            .setPassword(TEST_PASSWORD)
-            .setAuthType(TEST_AUTH_TYPE)
-            .setApnTypeBitmask(TEST_APN_TYPE_BITMASK)
-            .setProtocol(TEST_PROTOCOL)
-            .setRoamingProtocol(TEST_PROTOCOL)
-            .setNetworkTypeBitmask(TEST_NETWORK_TYPE_BITMASK)
-            .setMvnoType(TEST_MVNO_TYPE)
-            .setCarrierEnabled(TEST_ENABLED)
-            .setCarrierId(UPDATE_CARRIER_ID)
-            .build();
+    private static final ApnSetting UPDATE_APN =
+            new ApnSetting.Builder()
+                    .setApnName(UPDATE_APN_NAME)
+                    .setEntryName(UPDATE_ETNRY_NAME)
+                    .setOperatorNumeric(TEST_OPERATOR_NUMERIC)
+                    .setProxyAddress(TEST_PROXY_ADDRESS)
+                    .setProxyPort(TEST_PROXY_PORT)
+                    .setMmsc(TEST_MMSC)
+                    .setMmsProxyAddress(TEST_PROXY_ADDRESS)
+                    .setMmsProxyPort(TEST_PROXY_PORT)
+                    .setUser(TEST_USER_NAME)
+                    .setPassword(TEST_PASSWORD)
+                    .setAuthType(TEST_AUTH_TYPE)
+                    .setApnTypeBitmask(TEST_APN_TYPE_BITMASK)
+                    .setProtocol(TEST_PROTOCOL)
+                    .setRoamingProtocol(TEST_PROTOCOL)
+                    .setNetworkTypeBitmask(TEST_NETWORK_TYPE_BITMASK)
+                    .setMvnoType(TEST_MVNO_TYPE)
+                    .setCarrierEnabled(TEST_ENABLED)
+                    .setCarrierId(UPDATE_CARRIER_ID)
+                    .build();
 
     private static InetAddress getProxyInetAddress(String proxyAddress) throws Exception {
         return InetAddress.getByName(proxyAddress);
     }
 
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#addOverrideApn",
-            "android.app.admin.DevicePolicyManager#getOverrideApn"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#addOverrideApn",
+                "android.app.admin.DevicePolicyManager#getOverrideApn"
+            })
     @CanSetPolicyTest(policy = OverrideApn.class)
     @Test
     public void addOverrideApn_overrideApnIsAdded() throws Exception {
         int insertedId = 0;
         try {
-            insertedId = dpc(sDeviceState).devicePolicyManager().addOverrideApn(
-                    dpc(sDeviceState).componentName(), TEST_APN_FULL);
-            List<ApnSetting> apnList = dpc(sDeviceState).devicePolicyManager()
-                    .getOverrideApns(dpc(sDeviceState).componentName());
+            insertedId =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .addOverrideApn(dpc(sDeviceState).componentName(), TEST_APN_FULL);
+            List<ApnSetting> apnList =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .getOverrideApns(dpc(sDeviceState).componentName());
 
             assertThat(insertedId).isNotEqualTo(0);
             assertThat(apnList).hasSize(1);
@@ -694,7 +808,8 @@ public final class TelephonyTest {
             assertApnSettingEqual(receivedApn, TEST_APN_FULL);
         } finally {
             if (insertedId != 0) {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .removeOverrideApn(dpc(sDeviceState).componentName(), insertedId);
             }
         }
@@ -706,19 +821,27 @@ public final class TelephonyTest {
     public void updateOverrideApn_isUpdated() throws Exception {
         int insertedId = 0;
         try {
-            insertedId = dpc(sDeviceState).devicePolicyManager().addOverrideApn(
-                    dpc(sDeviceState).componentName(), TEST_APN_FULL);
-            boolean result = dpc(sDeviceState).devicePolicyManager().updateOverrideApn(
-                    dpc(sDeviceState).componentName(), insertedId, UPDATE_APN);
-            List<ApnSetting> apnList = dpc(sDeviceState).devicePolicyManager()
-                    .getOverrideApns(dpc(sDeviceState).componentName());
+            insertedId =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .addOverrideApn(dpc(sDeviceState).componentName(), TEST_APN_FULL);
+            boolean result =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .updateOverrideApn(
+                                    dpc(sDeviceState).componentName(), insertedId, UPDATE_APN);
+            List<ApnSetting> apnList =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .getOverrideApns(dpc(sDeviceState).componentName());
 
             assertThat(result).isTrue();
             ApnSetting receivedApn = apnList.get(0);
             assertApnSettingEqual(receivedApn, UPDATE_APN);
         } finally {
             if (insertedId != 0) {
-                dpc(sDeviceState).devicePolicyManager()
+                dpc(sDeviceState)
+                        .devicePolicyManager()
                         .removeOverrideApn(dpc(sDeviceState).componentName(), insertedId);
             }
         }
@@ -730,8 +853,9 @@ public final class TelephonyTest {
     private boolean isTelephonyCapableOfSettingNetworkTypes() {
         TelephonyManager tm = sContext.getSystemService(TelephonyManager.class);
         try {
-            return (tm != null && tm.isRadioInterfaceCapabilitySupported(
-                    TelephonyManager.CAPABILITY_USES_ALLOWED_NETWORK_TYPES_BITMASK));
+            return (tm != null
+                    && tm.isRadioInterfaceCapabilitySupported(
+                            TelephonyManager.CAPABILITY_USES_ALLOWED_NETWORK_TYPES_BITMASK));
 
         } catch (IllegalArgumentException e) {
             return false;
@@ -741,14 +865,16 @@ public final class TelephonyTest {
     private void assertApnSettingEqual(ApnSetting setting1, ApnSetting setting2) throws Exception {
         assertThat(setting1.getOperatorNumeric()).isEqualTo(setting2.getOperatorNumeric());
         assertThat(setting1.getEntryName()).isEqualTo(setting2.getEntryName());
-        assertThat(setting1.getProxyAddress()).isEqualTo(
-                getProxyInetAddress(setting2.getProxyAddressAsString()));
-        assertThat(setting1.getProxyAddressAsString()).isEqualTo(setting2.getProxyAddressAsString());
+        assertThat(setting1.getProxyAddress())
+                .isEqualTo(getProxyInetAddress(setting2.getProxyAddressAsString()));
+        assertThat(setting1.getProxyAddressAsString())
+                .isEqualTo(setting2.getProxyAddressAsString());
         assertThat(setting1.getProxyPort()).isEqualTo(setting2.getProxyPort());
         assertThat(setting1.getMmsc()).isEqualTo(setting2.getMmsc());
-        assertThat(setting1.getMmsProxyAddress()).isEqualTo(
-                getProxyInetAddress(setting2.getProxyAddressAsString()));
-        assertThat(setting1.getMmsProxyAddressAsString()).isEqualTo(setting2.getMmsProxyAddressAsString());
+        assertThat(setting1.getMmsProxyAddress())
+                .isEqualTo(getProxyInetAddress(setting2.getProxyAddressAsString()));
+        assertThat(setting1.getMmsProxyAddressAsString())
+                .isEqualTo(setting2.getMmsProxyAddressAsString());
         assertThat(setting1.getMmsProxyPort()).isEqualTo(setting2.getMmsProxyPort());
         assertThat(setting1.getUser()).isEqualTo(setting2.getUser());
         assertThat(setting1.getPassword()).isEqualTo(setting2.getPassword());

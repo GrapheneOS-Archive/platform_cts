@@ -42,9 +42,7 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class SupportMessageTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final int MAX_MSG_LEN = 65535;
 
@@ -134,69 +132,72 @@ public final class SupportMessageTest {
     @PolicyAppliesTest(policy = SupportMessage.class)
     @Postsubmit(reason = "new test")
     public void setShortSupportMessage_nullAdmin_throwsNullPointerException() {
-        assertThrows(NullPointerException.class, () ->
-                mDevicePolicyManager.setShortSupportMessage(
-                        /* componentName= */ null, VALID_SHORT_MSG));
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        mDevicePolicyManager.setShortSupportMessage(
+                                /* componentName= */ null, VALID_SHORT_MSG));
     }
 
     @PolicyAppliesTest(policy = SupportMessage.class)
     @Postsubmit(reason = "new test")
     public void setLongSupportMessage_nullAdmin_throwsNullPointerException() {
-        assertThrows(NullPointerException.class, () ->
-                mDevicePolicyManager.setLongSupportMessage(
-                        /* componentName= */ null, VALID_LONG_MSG));
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        mDevicePolicyManager.setLongSupportMessage(
+                                /* componentName= */ null, VALID_LONG_MSG));
     }
 
     @PolicyAppliesTest(policy = SupportMessage.class)
     @Postsubmit(reason = "new test")
     public void getShortSupportMessage_nullAdmin_throwsNullPointerException() {
-        assertThrows(NullPointerException.class, () ->
-                mDevicePolicyManager.getShortSupportMessage(
-                        /* componentName= */ null));
+        assertThrows(
+                NullPointerException.class,
+                () -> mDevicePolicyManager.getShortSupportMessage(/* componentName= */ null));
     }
 
     @PolicyAppliesTest(policy = SupportMessage.class)
     @Postsubmit(reason = "new test")
     public void getLongSupportMessage_nullAdmin_throwsNullPointerException() {
-        assertThrows(NullPointerException.class, () ->
-                mDevicePolicyManager.getLongSupportMessage(/* componentName= */ null));
+        assertThrows(
+                NullPointerException.class,
+                () -> mDevicePolicyManager.getLongSupportMessage(/* componentName= */ null));
     }
 
     // We don't include non device admin states as passing a null admin is a NullPointerException
     @CannotSetPolicyTest(policy = SupportMessage.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void getLongSupportMessage_invalidAdmin_fails() {
-        assertThrows(SecurityException.class, () ->
-                mDevicePolicyManager.getLongSupportMessage(mAdmin));
+        assertThrows(
+                SecurityException.class, () -> mDevicePolicyManager.getLongSupportMessage(mAdmin));
     }
 
     // We don't include non device admin states as passing a null admin is a NullPointerException
     @CannotSetPolicyTest(policy = SupportMessage.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void setLongSupportMessage_invalidAdmin_fails() {
-        assertThrows(SecurityException.class, () ->
-                mDevicePolicyManager.setLongSupportMessage(mAdmin, VALID_LONG_MSG));
+        assertThrows(
+                SecurityException.class,
+                () -> mDevicePolicyManager.setLongSupportMessage(mAdmin, VALID_LONG_MSG));
     }
 
     // We don't include non device admin states as passing a null admin is a NullPointerException
     @CannotSetPolicyTest(policy = SupportMessage.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void getShortSupportMessage_invalidAdmin_fails() {
-        assertThrows(SecurityException.class, () ->
-                mDevicePolicyManager.getShortSupportMessage(mAdmin));
+        assertThrows(
+                SecurityException.class, () -> mDevicePolicyManager.getShortSupportMessage(mAdmin));
     }
 
     // We don't include non device admin states as passing a null admin is a NullPointerException
     @CannotSetPolicyTest(policy = SupportMessage.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void setShortSupportMessage_invalidAdmin_fails() {
-        assertThrows(SecurityException.class, () ->
-                mDevicePolicyManager.setShortSupportMessage(mAdmin, VALID_SHORT_MSG));
+        assertThrows(
+                SecurityException.class,
+                () -> mDevicePolicyManager.setShortSupportMessage(mAdmin, VALID_SHORT_MSG));
     }
-
-
-
-
 
     @PolicyAppliesTest(policy = SupportMessage.class)
     @Postsubmit(reason = "new test")

@@ -25,10 +25,10 @@ import android.app.admin.RemoteDevicePolicyManager;
 import android.content.ComponentName;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
+import com.android.bedstead.enterprise.policies.AffiliationIds;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.AffiliationIds;
 import com.android.bedstead.remotedpc.RemotePolicyManager;
 import com.android.modules.utils.ModifiedUtf8;
 
@@ -43,9 +43,7 @@ import java.util.Set;
 
 @RunWith(BedsteadJUnit4.class)
 public final class AffiliationIdsTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private ComponentName mAdmin;
     private RemoteDevicePolicyManager mDpm;

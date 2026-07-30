@@ -202,7 +202,12 @@ public class RtsTestRunner {
                 host = "localhost";
             }
             int port = config != null ? config.getInt("port", 8080) : 8080;
-            int timeoutSec = config != null ? config.getInt("timeout_sec", 20) : 20;
+            int executionTimeoutSec =
+                    config != null
+                            ? config.getInt(
+                                    RtsConstants.EXTRA_EXECUTION_TIMEOUT_SEC,
+                                    RtsConstants.DEFAULT_EXECUTION_TIMEOUT_SEC)
+                            : RtsConstants.DEFAULT_EXECUTION_TIMEOUT_SEC;
 
             Log.d(TAG, "Connecting to host bridge at " + host + ":" + port);
             if (!mHostConnection.bind(host, port)) {
@@ -235,9 +240,10 @@ public class RtsTestRunner {
             test.runTestLogic();
 
             // 4. Block thread waiting for test completion (or timeout)
-            Log.d(TAG, "Waiting for test completion (timeout=" + timeoutSec + "s)...");
-            if (!mLifecycleLatch.await(timeoutSec, TimeUnit.SECONDS)) {
-                test.markAsFailed("Framework execution timeout after " + timeoutSec + " seconds.");
+            Log.d(TAG, "Waiting for test completion (timeout=" + executionTimeoutSec + "s)...");
+            if (!mLifecycleLatch.await(executionTimeoutSec, TimeUnit.SECONDS)) {
+                test.markAsFailed(
+                        "Framework execution timeout after " + executionTimeoutSec + " seconds.");
             }
 
         } catch (TimeoutException e) {

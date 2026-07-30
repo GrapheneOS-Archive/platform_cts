@@ -478,6 +478,25 @@ public class TestHelper {
                 return false;
             }
         }
+
+        boolean waitForLost(int timeout) {
+            synchronized (mLock) {
+                long startTime = SystemClock.elapsedRealtime();
+                long deadline = startTime + timeout;
+                while (!onLostCalled) {
+                    long now = SystemClock.elapsedRealtime();
+                    if (now >= deadline) {
+                        break;
+                    }
+                    try {
+                        mLock.wait(deadline - now);
+                    } catch (InterruptedException e) {
+                        return false;
+                    }
+                }
+                return onLostCalled;
+            }
+        }
     }
 
     public static class TestRestrictAutoJoinToSubscriptionIdCallback

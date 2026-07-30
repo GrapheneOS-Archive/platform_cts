@@ -38,14 +38,14 @@ import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestriction;
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
+import com.android.bedstead.enterprise.policies.DisallowSystemErrorDialogs;
+import com.android.bedstead.enterprise.policies.DisallowSystemErrorDialogsPermissionBased;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.EnsureGlobalSettingSet;
 import com.android.bedstead.harrier.annotations.EnsureSecureSettingSet;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.UserTest;
-import com.android.bedstead.enterprise.policies.DisallowSystemErrorDialogs;
-import com.android.bedstead.enterprise.policies.DisallowSystemErrorDialogsPermissionBased;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.testapp.TestAppInstance;
 import com.android.compatibility.common.util.ApiTest;
@@ -60,19 +60,22 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class SystemErrorDialogsTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final long CRASH_DIALOG_WAIT_MILLIS = 2_000;
 
-    @CannotSetPolicyTest(
-            policy = DisallowSystemErrorDialogs.class)
+    @CannotSetPolicyTest(policy = DisallowSystemErrorDialogs.class)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_SYSTEM_ERROR_DIALOGS")
     public void addUserRestriction_disallowSystemErrorDialogs_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_SYSTEM_ERROR_DIALOGS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_SYSTEM_ERROR_DIALOGS));
     }
 
     @CanSetPolicyTest(policy = DisallowSystemErrorDialogs.class)
@@ -82,16 +85,21 @@ public final class SystemErrorDialogsTest {
     // TODO: Test that this is actually global
     public void addUserRestriction_disallowSystemErrorDialogs_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(),
-                    DISALLOW_SYSTEM_ERROR_DIALOGS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_SYSTEM_ERROR_DIALOGS);
 
-            assertThat(TestApis.devicePolicy()
-                    .userRestrictions().isSet(DISALLOW_SYSTEM_ERROR_DIALOGS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_SYSTEM_ERROR_DIALOGS))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SYSTEM_ERROR_DIALOGS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_SYSTEM_ERROR_DIALOGS);
         }
     }
 
@@ -103,15 +111,20 @@ public final class SystemErrorDialogsTest {
     @Ignore // TODO(332503102): this is failing with permissions but the code looks right...
     public void addUserRestrictionGlobally_disallowSystemErrorDialogs_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    DISALLOW_SYSTEM_ERROR_DIALOGS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestrictionGlobally(DISALLOW_SYSTEM_ERROR_DIALOGS);
 
-            assertThat(TestApis.devicePolicy()
-                    .userRestrictions().isSet(DISALLOW_SYSTEM_ERROR_DIALOGS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_SYSTEM_ERROR_DIALOGS))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SYSTEM_ERROR_DIALOGS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_SYSTEM_ERROR_DIALOGS);
         }
     }
 
@@ -122,19 +135,26 @@ public final class SystemErrorDialogsTest {
     // TODO: Test that this is actually global
     public void clearUserRestriction_disallowSystemErrorDialogs_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(),
-                    DISALLOW_SYSTEM_ERROR_DIALOGS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_SYSTEM_ERROR_DIALOGS);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SYSTEM_ERROR_DIALOGS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_SYSTEM_ERROR_DIALOGS);
 
-            assertThat(TestApis.devicePolicy().userRestrictions()
-                    .isSet(DISALLOW_SYSTEM_ERROR_DIALOGS))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_SYSTEM_ERROR_DIALOGS))
                     .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_SYSTEM_ERROR_DIALOGS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_SYSTEM_ERROR_DIALOGS);
         }
     }
 
@@ -142,23 +162,29 @@ public final class SystemErrorDialogsTest {
     @UserTest({INITIAL_USER, ADDITIONAL_USER})
     @EnsureSecureSettingSet(key = SHOW_FIRST_CRASH_DIALOG_DEV_OPTION, value = "1")
     @EnsureGlobalSettingSet(
-            key = Settings.Global.ACTIVITY_MANAGER_CONSTANTS, value = "min_crash_interval=500")
+            key = Settings.Global.ACTIVITY_MANAGER_CONSTANTS,
+            value = "min_crash_interval=500")
     @Ignore("b/279876672 crash dialogs do not show reliably in test")
-    public void appCrashes_disallowSystemErrorDialogsNotSet_alwaysShowSystemErrorDialogsEnabled_showsDialog() {
-        try (TestAppInstance t = testApps(sDeviceState).query()
-                .whereActivities().contains(
-                        activity().where().exported().isTrue()
-                ).get()
-                .install()) {
+    public void
+            appCrashes_disallowSystemErrorDialogsNotSet_alwaysShowSystemErrorDialogsEnabled_showsDialog() {
+        try (TestAppInstance t =
+                testApps(sDeviceState)
+                        .query()
+                        .whereActivities()
+                        .contains(activity().where().exported().isTrue())
+                        .get()
+                        .install()) {
             t.activities().query().whereActivity().exported().isTrue().get().start();
 
             t.testApp().pkg().runningProcess().crash();
 
-            Truth.assertWithMessage("Expected crash dialog to show").that(
-                    TestApis.ui().device().wait(
-                            Until.findObject(
-                                    By.res("android", "aerr_app_info")),
-                            CRASH_DIALOG_WAIT_MILLIS))
+            Truth.assertWithMessage("Expected crash dialog to show")
+                    .that(
+                            TestApis.ui()
+                                    .device()
+                                    .wait(
+                                            Until.findObject(By.res("android", "aerr_app_info")),
+                                            CRASH_DIALOG_WAIT_MILLIS))
                     .isNotNull();
         }
     }
@@ -167,23 +193,28 @@ public final class SystemErrorDialogsTest {
     @UserTest({INITIAL_USER, ADDITIONAL_USER})
     @EnsureSecureSettingSet(key = SHOW_FIRST_CRASH_DIALOG_DEV_OPTION, value = "1")
     @EnsureGlobalSettingSet(
-            key = Settings.Global.ACTIVITY_MANAGER_CONSTANTS, value = "min_crash_interval=500")
-    public void appCrashes_disallowSystemErrorDialogsSet_alwaysShowSystemErrorDialogsEnabled_doesNotShowDialog() {
-        try (TestAppInstance t = testApps(sDeviceState).query()
-                .whereActivities().contains(
-                        activity().where().exported().isTrue()
-                ).get()
-                .install()) {
+            key = Settings.Global.ACTIVITY_MANAGER_CONSTANTS,
+            value = "min_crash_interval=500")
+    public void
+            appCrashes_disallowSystemErrorDialogsSet_alwaysShowSystemErrorDialogsEnabled_doesNotShowDialog() {
+        try (TestAppInstance t =
+                testApps(sDeviceState)
+                        .query()
+                        .whereActivities()
+                        .contains(activity().where().exported().isTrue())
+                        .get()
+                        .install()) {
             t.activities().query().whereActivity().exported().isTrue().get().start();
 
             t.testApp().pkg().runningProcess().crash();
 
-            Truth.assertWithMessage("Expected crash dialog to show").that(
-                            TestApis.ui().device().wait(
-                                    Until.findObject(
-                                            By.res(
-                                                    "android", "aerr_app_info")),
-                                    CRASH_DIALOG_WAIT_MILLIS))
+            Truth.assertWithMessage("Expected crash dialog to show")
+                    .that(
+                            TestApis.ui()
+                                    .device()
+                                    .wait(
+                                            Until.findObject(By.res("android", "aerr_app_info")),
+                                            CRASH_DIALOG_WAIT_MILLIS))
                     .isNull();
         }
     }

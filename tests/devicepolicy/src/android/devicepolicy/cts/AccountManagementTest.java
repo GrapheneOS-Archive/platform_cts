@@ -75,9 +75,7 @@ import java.util.Arrays;
 @RunWith(BedsteadJUnit4.class)
 @EnsureHasAccountAuthenticator
 public final class AccountManagementTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
 
@@ -89,9 +87,8 @@ public final class AccountManagementTest {
     private static final String ACCOUNT_TYPE = "android.devicepolicy.cts";
     private static final String AUTH_TOKEN_TYPE = "testAuthTokenType";
     private static final String[] REQUIRED_FEATURES =
-            new String[]{"testRequiredFeature1", "testRequiredFeature2"};
+            new String[] {"testRequiredFeature1", "testRequiredFeature2"};
     private static final String REQUIRED_FEATURES_STR = "testRequiredFeature1;testRequiredFeature2";
-
 
     private AccountManager mAccountManager;
 
@@ -112,12 +109,19 @@ public final class AccountManagementTest {
     // We don't include non device admin states as passing a null admin is a NullPointerException
     @CannotSetPolicyTest(policy = AccountManagement.class, includeNonDeviceAdminStates = false)
     public void setAccountTypesWithManagementDisabled_invalidAdmin_throwsException() {
-        Exception exception = assertThrows(Exception.class, () ->
-                dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                        dpc(sDeviceState).componentName(),
-                        accounts(sDeviceState).accountType(), /* disabled= */ false));
+        Exception exception =
+                assertThrows(
+                        Exception.class,
+                        () ->
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .setAccountManagementDisabled(
+                                                dpc(sDeviceState).componentName(),
+                                                accounts(sDeviceState).accountType(),
+                                                /* disabled= */ false));
 
-        assertTrue("Expected OperationCanceledException or SecurityException to be thrown",
+        assertTrue(
+                "Expected OperationCanceledException or SecurityException to be thrown",
                 (exception instanceof OperationCanceledException)
                         || (exception instanceof SecurityException));
     }
@@ -125,90 +129,115 @@ public final class AccountManagementTest {
     @CanSetPolicyTest(policy = AccountManagement.class)
     public void setAccountManagementDisabled_disableAccountType_works() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getAccountTypesWithManagementDisabled()).asList().contains(
-                    accounts(sDeviceState).accountType());
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getAccountTypesWithManagementDisabled())
+                    .asList()
+                    .contains(accounts(sDeviceState).accountType());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(), /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ false);
         }
     }
 
     @CanSetPolicyTest(policy = AccountManagement.class)
     public void setAccountManagementDisabled_addSameAccountTypeTwice_presentOnlyOnce() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
 
             assertThat(
-                    Arrays.stream(dpc(sDeviceState).devicePolicyManager()
-                                    .getAccountTypesWithManagementDisabled())
-                            .filter(s -> s.equals(accounts(sDeviceState).accountType()))
-                            .count()).isEqualTo(1);
+                            Arrays.stream(
+                                            dpc(sDeviceState)
+                                                    .devicePolicyManager()
+                                                    .getAccountTypesWithManagementDisabled())
+                                    .filter(s -> s.equals(accounts(sDeviceState).accountType()))
+                                    .count())
+                    .isEqualTo(1);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(),
-                    /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ false);
         }
     }
 
     @CanSetPolicyTest(policy = AccountManagement.class)
     public void setAccountManagementDisabled_disableThenEnable_notDisabled() {
-        dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                dpc(sDeviceState).componentName(),
-                accounts(sDeviceState).accountType(),
-                /* disabled= */ true);
-        dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                dpc(sDeviceState).componentName(),
-                accounts(sDeviceState).accountType(),
-                /* disabled= */ false);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setAccountManagementDisabled(
+                        dpc(sDeviceState).componentName(),
+                        accounts(sDeviceState).accountType(),
+                        /* disabled= */ true);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setAccountManagementDisabled(
+                        dpc(sDeviceState).componentName(),
+                        accounts(sDeviceState).accountType(),
+                        /* disabled= */ false);
 
         assertThat(dpc(sDeviceState).devicePolicyManager().getAccountTypesWithManagementDisabled())
-                .asList().doesNotContain(
-                        accounts(sDeviceState).accountType());
+                .asList()
+                .doesNotContain(accounts(sDeviceState).accountType());
     }
 
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = AccountManagement.class)
     // Not passing for permission based caller as AccountManagerService is special casing DO/PO
-    public void addAccount_fromDpcWithAccountManagementDisabled_accountAdded()
-            throws Exception {
-        Assume.assumeTrue("Only makes sense on DPC user",
+    public void addAccount_fromDpcWithAccountManagementDisabled_accountAdded() throws Exception {
+        Assume.assumeTrue(
+                "Only makes sense on DPC user",
                 TestApis.users().instrumented().equals(dpc(sDeviceState).user()));
         try {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
 
             // Management is disabled, but the DO/PO is still allowed to use the APIs
 
-            try (AccountReference account = TestApis.accounts().wrap(
-                            dpc(sDeviceState).user(),
-                            dpc(sDeviceState).accountManager())
-                    .addAccount()
-                    .type(accounts(sDeviceState).accountType())
-                    .add()) {
+            try (AccountReference account =
+                    TestApis.accounts()
+                            .wrap(dpc(sDeviceState).user(), dpc(sDeviceState).accountManager())
+                            .addAccount()
+                            .type(accounts(sDeviceState).accountType())
+                            .add()) {
                 assertThat(accounts(sDeviceState).allAccounts()).contains(account);
             }
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(),
-                    /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ false);
         }
     }
 
@@ -220,21 +249,25 @@ public final class AccountManagementTest {
     public void addAccount_fromDpcWithDisallowModifyAccountsRestriction_accountAdded()
             throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_MODIFY_ACCOUNTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_MODIFY_ACCOUNTS);
 
             // Management is disabled, but the DO/PO is still allowed to use the APIs
-            try (AccountReference account = TestApis.accounts().wrap(
-                            dpc(sDeviceState).user(),
-                            dpc(sDeviceState).accountManager())
-                    .addAccount()
-                    .type(accounts(sDeviceState).accountType())
-                    .add()) {
+            try (AccountReference account =
+                    TestApis.accounts()
+                            .wrap(dpc(sDeviceState).user(), dpc(sDeviceState).accountManager())
+                            .addAccount()
+                            .type(accounts(sDeviceState).accountType())
+                            .add()) {
                 assertThat(accounts(sDeviceState).allAccounts()).contains(account);
             }
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_MODIFY_ACCOUNTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_MODIFY_ACCOUNTS);
         }
     }
 
@@ -244,49 +277,67 @@ public final class AccountManagementTest {
     public void removeAccount_fromDpcWithDisallowModifyAccountsRestriction_accountRemoved()
             throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_MODIFY_ACCOUNTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_MODIFY_ACCOUNTS);
 
             // Management is disabled, but the DO/PO is still allowed to use the APIs
-            AccountReference account = TestApis.accounts().wrap(
-                            dpc(sDeviceState).user(), dpc(sDeviceState).accountManager())
-                    .addAccount()
-                    .type(accounts(sDeviceState).accountType())
-                    .add();
+            AccountReference account =
+                    TestApis.accounts()
+                            .wrap(dpc(sDeviceState).user(), dpc(sDeviceState).accountManager())
+                            .addAccount()
+                            .type(accounts(sDeviceState).accountType())
+                            .add();
 
-            Bundle result = dpc(sDeviceState).accountManager().removeAccount(
-                            account.account(),
-                            /* activity= */ null,
-                            /* callback= */  null,
-                            /* handler= */ null)
-                    .getResult();
+            Bundle result =
+                    dpc(sDeviceState)
+                            .accountManager()
+                            .removeAccount(
+                                    account.account(),
+                                    /* activity= */ null,
+                                    /* callback= */ null,
+                                    /* handler= */ null)
+                            .getResult();
 
             assertThat(result.getBoolean(AccountManager.KEY_BOOLEAN_RESULT)).isTrue();
             assertThat(accounts(sDeviceState).allAccounts()).doesNotContain(account);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_MODIFY_ACCOUNTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_MODIFY_ACCOUNTS);
         }
     }
 
     @PolicyAppliesTest(policy = DisallowModifyAccounts.class)
     public void addAccount_withDisallowModifyAccountsRestriction_throwsException() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), UserManager.DISALLOW_MODIFY_ACCOUNTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(),
+                            UserManager.DISALLOW_MODIFY_ACCOUNTS);
 
-            assertThrows(OperationCanceledException.class, () ->
-                    mAccountManager.addAccount(
-                            accounts(sDeviceState).accountType(),
-                            /* authTokenType= */ null,
-                            /* requiredFeatures= */ null,
-                            /* addAccountOptions= */ null,
-                            /* activity= */ null,
-                            /* callback= */ null,
-                            /* handler= */ null).getResult());
+            assertThrows(
+                    OperationCanceledException.class,
+                    () ->
+                            mAccountManager
+                                    .addAccount(
+                                            accounts(sDeviceState).accountType(),
+                                            /* authTokenType= */ null,
+                                            /* requiredFeatures= */ null,
+                                            /* addAccountOptions= */ null,
+                                            /* activity= */ null,
+                                            /* callback= */ null,
+                                            /* handler= */ null)
+                                    .getResult());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), UserManager.DISALLOW_MODIFY_ACCOUNTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(),
+                            UserManager.DISALLOW_MODIFY_ACCOUNTS);
         }
     }
 
@@ -299,14 +350,20 @@ public final class AccountManagementTest {
         try {
             account = accounts(sDeviceState).addAccount().add();
 
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), UserManager.DISALLOW_MODIFY_ACCOUNTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(),
+                            UserManager.DISALLOW_MODIFY_ACCOUNTS);
 
             NeneException e = assertThrows(NeneException.class, account::remove);
             assertThat(e).hasCauseThat().isInstanceOf(OperationCanceledException.class);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), UserManager.DISALLOW_MODIFY_ACCOUNTS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(),
+                            UserManager.DISALLOW_MODIFY_ACCOUNTS);
 
             if (account != null) {
                 account.remove();
@@ -317,18 +374,21 @@ public final class AccountManagementTest {
     @PolicyAppliesTest(policy = AccountManagement.class)
     public void addAccount_withAccountManagementDisabled_throwsException() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
 
-            assertThrows(Exception.class, () ->
-                    accounts(sDeviceState).addAccount().add());
+            assertThrows(Exception.class, () -> accounts(sDeviceState).addAccount().add());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(),
-                    /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ false);
         }
     }
 
@@ -338,18 +398,22 @@ public final class AccountManagementTest {
     @EnsureDoesNotHaveUserRestriction(CommonUserRestrictions.DISALLOW_MODIFY_ACCOUNTS)
     public void removeAccount_withAccountManagementDisabled_throwsException() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    account(sDeviceState).type(),
-                    /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            account(sDeviceState).type(),
+                            /* disabled= */ true);
 
-            NeneException e = assertThrows(NeneException.class, () ->
-                    account(sDeviceState).remove());
+            NeneException e =
+                    assertThrows(NeneException.class, () -> account(sDeviceState).remove());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(),
-                    /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ false);
         }
     }
 
@@ -358,126 +422,178 @@ public final class AccountManagementTest {
     public void setAccountManagementDisabled_accountTypeTooLong_throws() {
         // String too long for account type, cannot be serialized correctly
         String badAccountType = new String(new char[100000]).replace('\0', 'A');
-        assertThrows(IllegalArgumentException.class, () ->
-                dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                        dpc(sDeviceState).componentName(), badAccountType, /* disabled= */ false));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setAccountManagementDisabled(
+                                        dpc(sDeviceState).componentName(),
+                                        badAccountType,
+                                        /* disabled= */ false));
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setAccountManagementDisabled",
-            "android.app.admin.DevicePolicyManager#getAccountTypesWithManagementDisabled",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setAccountManagementDisabled",
+                "android.app.admin.DevicePolicyManager#getAccountTypesWithManagementDisabled",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @PolicyAppliesTest(policy = AccountManagement.class)
     public void getDevicePolicyState_setAccountManagementDisabled_returnsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(), accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new AccountTypePolicyKey(
-                            ACCOUNT_MANAGEMENT_DISABLED_POLICY,
-                            accounts(sDeviceState).accountType()),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new AccountTypePolicyKey(
+                                    ACCOUNT_MANAGEMENT_DISABLED_POLICY,
+                                    accounts(sDeviceState).accountType()),
+                            TestApis.users().instrumented().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(), accounts(sDeviceState).accountType(),
-                    /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ false);
         }
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setAccountManagementDisabled",
-            "android.app.admin.DevicePolicyManager#getAccountTypesWithManagementDisabled"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setAccountManagementDisabled",
+                "android.app.admin.DevicePolicyManager#getAccountTypesWithManagementDisabled"
+            })
     // TODO: enable after adding the broadcast receiver to relevant test apps.
-//    @PolicyAppliesTest(policy = AccountManagement.class)
+    //    @PolicyAppliesTest(policy = AccountManagement.class)
     @EnsureHasDeviceOwner(isPrimary = true)
     public void policyUpdateReceiver_setAccountManagementDisabled_receivedPolicySetBroadcast() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(), accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
 
             PolicySetResultUtils.assertPolicySetResultReceived(
                     sDeviceState,
                     ACCOUNT_MANAGEMENT_DISABLED_POLICY,
-                    PolicyUpdateResult.RESULT_POLICY_SET, LOCAL_USER_ID, new Bundle());
+                    PolicyUpdateResult.RESULT_POLICY_SET,
+                    LOCAL_USER_ID,
+                    new Bundle());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(), accounts(sDeviceState).accountType(),
-                    /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ false);
         }
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setAccountManagementDisabled",
-            "android.app.admin.DevicePolicyManager#getAccountTypesWithManagementDisabled",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setAccountManagementDisabled",
+                "android.app.admin.DevicePolicyManager#getAccountTypesWithManagementDisabled",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @CanSetPolicyTest(policy = AccountManagement.class, singleTestOnly = true)
-    public void getDevicePolicyState_setAccountManagementDisabled_returnsCorrectResolutionMechanism() {
+    public void
+            getDevicePolicyState_setAccountManagementDisabled_returnsCorrectResolutionMechanism() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(), accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new AccountTypePolicyKey(
-                            ACCOUNT_MANAGEMENT_DISABLED_POLICY,
-                            accounts(sDeviceState).accountType()),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new AccountTypePolicyKey(
+                                    ACCOUNT_MANAGEMENT_DISABLED_POLICY,
+                                    accounts(sDeviceState).accountType()),
+                            TestApis.users().instrumented().userHandle());
 
-            assertThat(PolicyEngineUtils.getMostRestrictiveBooleanMechanism(policyState)
-                    .getMostToLeastRestrictiveValues()).isEqualTo(TRUE_MORE_RESTRICTIVE);
+            assertThat(
+                            PolicyEngineUtils.getMostRestrictiveBooleanMechanism(policyState)
+                                    .getMostToLeastRestrictiveValues())
+                    .isEqualTo(TRUE_MORE_RESTRICTIVE);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(), accounts(sDeviceState).accountType(),
-                    /* disabled= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ false);
         }
     }
 
     @Ignore("b/312605194 Ignore until test failure is root caused")
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = AccountManagement.class)
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setAccountManagementDisabled",
-            "android.app.admin.DevicePolicyManager#getAccountTypesWithManagementDisabled"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setAccountManagementDisabled",
+                "android.app.admin.DevicePolicyManager#getAccountTypesWithManagementDisabled"
+            })
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     public void setAccountManagementDisabled_policyMigration_works() {
         try {
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, "false");
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(),
-                    /* disabled= */ true);
+            //            TestApis.flags().set(
+            //                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG,
+            // "false");
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ true);
 
             sLocalDevicePolicyManager.triggerDevicePolicyEngineMigration(true);
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, "true");
+            //            TestApis.flags().set(
+            //                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG,
+            // "true");
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new AccountTypePolicyKey(
-                            ACCOUNT_MANAGEMENT_DISABLED_POLICY,
-                            accounts(sDeviceState).accountType()),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new AccountTypePolicyKey(
+                                    ACCOUNT_MANAGEMENT_DISABLED_POLICY,
+                                    accounts(sDeviceState).accountType()),
+                            TestApis.users().instrumented().userHandle());
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getAccountTypesWithManagementDisabled()).asList().contains(
-                    accounts(sDeviceState).accountType());
-            assertThrows(Exception.class, () ->
-                    accounts(sDeviceState).addAccount().add());
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getAccountTypesWithManagementDisabled())
+                    .asList()
+                    .contains(accounts(sDeviceState).accountType());
+            assertThrows(Exception.class, () -> accounts(sDeviceState).addAccount().add());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setAccountManagementDisabled(
-                    dpc(sDeviceState).componentName(),
-                    accounts(sDeviceState).accountType(),
-                    /* disabled= */ false);
-//            TestApis.flags().set(
-//                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG, null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setAccountManagementDisabled(
+                            dpc(sDeviceState).componentName(),
+                            accounts(sDeviceState).accountType(),
+                            /* disabled= */ false);
+            //            TestApis.flags().set(
+            //                    NAMESPACE_DEVICE_POLICY_MANAGER, ENABLE_DEVICE_POLICY_ENGINE_FLAG,
+            // null);
         }
     }
-
 }

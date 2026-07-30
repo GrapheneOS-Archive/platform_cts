@@ -16,6 +16,7 @@
 
 package android.util.cts;
 
+import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
@@ -31,6 +32,10 @@ import android.util.Log;
 import androidx.test.filters.SmallTest;
 import androidx.test.runner.AndroidJUnit4;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.util.Random;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -732,5 +737,125 @@ public class ArrayMapTest {
         if (!compare(map, expectedMap)) {
             fail("ArrayMap replaceAll failure, expect " + expectedMap + ", but " + map);
         }
+    }
+
+    @Test
+    public void testCompute() {
+        ArrayMap<Integer, String> arrayMap = new ArrayMap<>();
+
+        // Test case 1a: Key does not exist, function returns a non-null value.
+        // It should insert the new key-value pair and return the new value.
+        String value1 = arrayMap.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isNull();
+            assertThat(key).isEqualTo(1);
+            return "one";
+        });
+        assertThat(value1).isEqualTo("one");
+        assertThat(arrayMap.size()).isEqualTo(1);
+        assertThat(arrayMap.get(1)).isEqualTo("one");
+
+        // Test case 1b: Key does not exist, function returns null.
+        // It should not insert the key and should return null.
+        String value2 = arrayMap.compute(2, (key, oldValue) -> {
+            assertThat(oldValue).isNull();
+            assertThat(key).isEqualTo(2);
+            return null;
+        });
+        assertThat(value2).isNull();
+        assertThat(arrayMap.size()).isEqualTo(1);
+        assertThat(arrayMap.get(2)).isNull();
+
+        // Test case 2a: Key exists, function returns a non-null value.
+        // It should update the existing value and return the new value.
+        String value3 = arrayMap.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isEqualTo("one");
+            assertThat(key).isEqualTo(1);
+            return "new_one";
+        });
+        assertThat(value3).isEqualTo("new_one");
+        assertThat(arrayMap.size()).isEqualTo(1);
+        assertThat(arrayMap.get(1)).isEqualTo("new_one");
+
+        // Test case 2b: Key exists, function returns null.
+        // It should not remove the existing mapping and return null.
+        String value4 = arrayMap.compute(1, (key, oldValue) -> {
+            assertThat(oldValue).isEqualTo("new_one");
+            assertThat(key).isEqualTo(1);
+            return null;
+        });
+        assertThat(value4).isNull();
+        assertThat(arrayMap.size()).isEqualTo(0);
+        assertThat(arrayMap.get(1)).isNull();
+
+        // Test case 3: Key doesn't exist, insertion in the middle.
+        arrayMap.put(1, "one");
+        arrayMap.put(3, "three");
+        String value5 = arrayMap.compute(2, (key, oldValue) -> {
+            assertThat(oldValue).isNull();
+            assertThat(key).isEqualTo(2);
+            return "two";
+        });
+        assertThat(value5).isEqualTo("two");
+        assertThat(arrayMap.size()).isEqualTo(3);
+        assertThat(arrayMap.get(1)).isEqualTo("one");
+        assertThat(arrayMap.get(2)).isEqualTo("two");
+        assertThat(arrayMap.get(3)).isEqualTo("three");
+
+        // Test case 4: Function returns non-null for deleted key (should be inserted)
+        arrayMap.remove(2);
+        assertThat(arrayMap.size()).isEqualTo(2);
+        String value6 = arrayMap.compute(2, (key, oldValue) -> {
+            assertThat(oldValue).isNull();
+            assertThat(key).isEqualTo(2);
+            return "new_two";
+        });
+        assertThat(value6).isEqualTo("new_two");
+        assertThat(arrayMap.size()).isEqualTo(3);
+        assertThat(arrayMap.get(2)).isEqualTo("new_two");
+
+        // Test case 5: Function returns null for deleted key (should not be inserted)
+        arrayMap.remove(2);
+        assertThat(arrayMap.size()).isEqualTo(2);
+        assertThat(arrayMap.get(2)).isNull();
+
+        String value7 = arrayMap.compute(2, (key, oldValue) -> {
+            assertThat(oldValue).isNull();
+            assertThat(key).isEqualTo(2);
+            return null;
+        });
+        assertThat(value7).isNull();
+        assertThat(arrayMap.size()).isEqualTo(2);
+        assertThat(arrayMap.get(2)).isNull();
+    }
+
+    @Test
+    public void testCompute_resultIsIdenticalToDefaultCompute() throws Throwable {
+        Method defaultComputeMethod =
+                Map.class.getMethod("compute", Object.class, BiFunction.class);
+        MethodType defaultComputeMethodType =
+                MethodType.methodType(
+                        defaultComputeMethod.getReturnType(),
+                        defaultComputeMethod.getParameterTypes());
+        MethodHandle defaultComputeHandle =
+                MethodHandles.lookup()
+                        .findSpecial(
+                                Map.class,
+                                defaultComputeMethod.getName(),
+                                defaultComputeMethodType,
+                                ArrayMap.class);
+        BiFunction<Integer, Integer, Integer> remapping = (k, v) -> 1;
+
+        ArrayMap<Integer, Integer> overriddenComputeMap = new ArrayMap<>();
+        ArrayMap<Integer, Integer> defaultComputeMap = new ArrayMap<>();
+
+        Random rand = new Random(System.currentTimeMillis());
+        for (int i = 0; i < 200; i++) {
+            int key = rand.nextInt(10000);
+            overriddenComputeMap.compute(key, remapping);
+            Object unused =
+                    defaultComputeHandle.invokeExact(defaultComputeMap, (Object) key, remapping);
+        }
+
+        assertThat(overriddenComputeMap).containsExactlyEntriesIn(defaultComputeMap);
     }
 }

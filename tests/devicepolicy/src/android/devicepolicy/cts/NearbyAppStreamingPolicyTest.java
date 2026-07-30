@@ -67,9 +67,7 @@ import org.junit.runner.RunWith;
 @RequiresFlagsEnabled(Flags.FLAG_NEARBY_APP_STREAMING_POLICY_SUPPORT_PARENT_PROFILE)
 public class NearbyAppStreamingPolicyTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -175,11 +173,12 @@ public class NearbyAppStreamingPolicyTest {
     @EnsureDoesNotHavePermission({INTERACT_ACROSS_USERS, INTERACT_ACROSS_USERS_FULL})
     public void getNearbyAppStreamingPolicy_calledAcrossUsers_throwsException() {
         DevicePolicyManager dpm;
-        try (PermissionContext p = TestApis.permissions()
-                .withPermission(INTERACT_ACROSS_USERS_FULL)) {
-            dpm = TestApis.context()
-                    .instrumentedContextAsUser(secondaryUser(sDeviceState))
-                    .getSystemService(DevicePolicyManager.class);
+        try (PermissionContext p =
+                TestApis.permissions().withPermission(INTERACT_ACROSS_USERS_FULL)) {
+            dpm =
+                    TestApis.context()
+                            .instrumentedContextAsUser(secondaryUser(sDeviceState))
+                            .getSystemService(DevicePolicyManager.class);
         }
 
         assertThrows(SecurityException.class, () -> dpm.getNearbyAppStreamingPolicy());

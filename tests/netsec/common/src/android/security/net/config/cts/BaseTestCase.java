@@ -25,16 +25,21 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.os.SystemClock;
 
 import androidx.test.InstrumentationRegistry;
 
 import org.junit.Before;
+
+import java.time.DateTimeException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Base test case for all tests under {@link android.security.net.config.cts}.
  */
 public abstract class BaseTestCase {
 
+    private static final long MAX_ALLOWED_CLOCK_DRIFT_MILLIS = TimeUnit.MINUTES.toMillis(10);
     Context mContext = InstrumentationRegistry.getContext();
 
     private boolean isInternetConnected(Context context) {
@@ -52,8 +57,26 @@ public abstract class BaseTestCase {
                 && caps.hasCapability(NET_CAPABILITY_VALIDATED);
     }
 
+    private boolean isNtpClockSynchronized() {
+        try {
+            long networkTimeMillis = SystemClock.currentNetworkTimeClock().millis();
+            long systemTimeMillis = System.currentTimeMillis();
+
+            return Math.abs(networkTimeMillis - systemTimeMillis) <= MAX_ALLOWED_CLOCK_DRIFT_MILLIS;
+        } catch (DateTimeException | IllegalStateException | SecurityException e) {
+            return false;
+        }
+    }
+
     @Before
     public void validateConnectivity() throws Exception {
         assumeTrue("CTS requires a working internet connection", isInternetConnected(mContext));
+    }
+
+    @Before
+    public void validateSystemTime() throws Exception {
+        assumeTrue(
+                "CTS requires a roughly accurate system time to validate TLS certificates.",
+                isNtpClockSynchronized());
     }
 }

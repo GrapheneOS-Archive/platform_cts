@@ -81,25 +81,28 @@ import java.util.Set;
 @RequireFeature(FEATURE_DEVICE_ADMIN)
 public class ApplicationExemptionsTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
     private static final Context sContext = TestApis.context().instrumentedContext();
     private static final DevicePolicyManager sLocalDevicePolicyManager =
             sContext.getSystemService(DevicePolicyManager.class);
     private static final TestApp sTestApp =
-            testApps(sDeviceState).query().whereActivities().contains(
-                    activity().where().exported().isTrue()).get();
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(activity().where().exported().isTrue())
+                    .get();
 
     private static final String INVALID_PACKAGE_NAME = "com.google.android.notapackage";
     private static final Set<Integer> INVALID_EXEMPTIONS = Set.of(-1);
     private static final Map<Integer, String> APPLICATION_EXEMPTION_CONSTANTS_TO_APP_OPS =
             new ArrayMap<>();
+
     static {
         APPLICATION_EXEMPTION_CONSTANTS_TO_APP_OPS.put(
                 EXEMPT_FROM_SUSPENSION, OPSTR_SYSTEM_EXEMPT_FROM_SUSPENSION);
     }
 
-    @IntTestParameter({EXEMPT_FROM_SUSPENSION })
+    @IntTestParameter({EXEMPT_FROM_SUSPENSION})
     @Retention(RetentionPolicy.RUNTIME)
     private @interface ApplicationExemptionConstants {}
 
@@ -110,10 +113,11 @@ public class ApplicationExemptionsTest {
     public void setApplicationExemptions_noPermission_throwsSecurityException() {
         Set<Integer> exemptionSet = Set.of(EXEMPT_FROM_SUSPENSION);
         try (TestAppInstance testApp = sTestApp.install()) {
-            assertThrows(SecurityException.class, () ->
-                    sLocalDevicePolicyManager.setApplicationExemptions(
-                            sTestApp.packageName(),
-                            exemptionSet));
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            sLocalDevicePolicyManager.setApplicationExemptions(
+                                    sTestApp.packageName(), exemptionSet));
         }
     }
 
@@ -128,8 +132,10 @@ public class ApplicationExemptionsTest {
             sLocalDevicePolicyManager.setApplicationExemptions(
                     sTestApp.packageName(), exemptionSet);
 
-            assertThat(sTestApp.pkg().appOps()
-                    .get(APPLICATION_EXEMPTION_CONSTANTS_TO_APP_OPS.get(exemption)))
+            assertThat(
+                            sTestApp.pkg()
+                                    .appOps()
+                                    .get(APPLICATION_EXEMPTION_CONSTANTS_TO_APP_OPS.get(exemption)))
                     .isEqualTo(ALLOWED);
         }
     }
@@ -143,15 +149,14 @@ public class ApplicationExemptionsTest {
         Set<Integer> exemptionSet = Set.of(exemption);
         try (TestAppInstance testApp = sTestApp.install()) {
             sLocalDevicePolicyManager.setApplicationExemptions(
-                    sTestApp.packageName(),
-                    exemptionSet);
+                    sTestApp.packageName(), exemptionSet);
 
-            sLocalDevicePolicyManager.setApplicationExemptions(
-                    sTestApp.packageName(),
-                    Set.of());
+            sLocalDevicePolicyManager.setApplicationExemptions(sTestApp.packageName(), Set.of());
 
-            assertThat(sTestApp.pkg().appOps()
-                    .get(APPLICATION_EXEMPTION_CONSTANTS_TO_APP_OPS.get(exemption)))
+            assertThat(
+                            sTestApp.pkg()
+                                    .appOps()
+                                    .get(APPLICATION_EXEMPTION_CONSTANTS_TO_APP_OPS.get(exemption)))
                     .isEqualTo(DEFAULT);
         }
     }
@@ -162,10 +167,11 @@ public class ApplicationExemptionsTest {
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setApplicationExemption"})
     public void setApplicationExemptions_invalidExemptionInSet_throwsIllegalArgumentException() {
         try (TestAppInstance testApp = sTestApp.install()) {
-            assertThrows(IllegalArgumentException.class, () ->
-                    sLocalDevicePolicyManager.setApplicationExemptions(
-                            sTestApp.packageName(),
-                            INVALID_EXEMPTIONS));
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () ->
+                            sLocalDevicePolicyManager.setApplicationExemptions(
+                                    sTestApp.packageName(), INVALID_EXEMPTIONS));
         }
     }
 
@@ -175,9 +181,11 @@ public class ApplicationExemptionsTest {
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setApplicationExemption"})
     public void setApplicationExemptions_invalidPackage_throwsNameNotFoundException() {
         Set<Integer> exemptionSet = Set.of(EXEMPT_FROM_SUSPENSION);
-        assertThrows(NameNotFoundException.class, () ->
-                sLocalDevicePolicyManager.setApplicationExemptions(
-                        INVALID_PACKAGE_NAME, exemptionSet));
+        assertThrows(
+                NameNotFoundException.class,
+                () ->
+                        sLocalDevicePolicyManager.setApplicationExemptions(
+                                INVALID_PACKAGE_NAME, exemptionSet));
     }
 
     @Test
@@ -186,8 +194,11 @@ public class ApplicationExemptionsTest {
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setApplicationExemption"})
     public void getApplicationExemptions_noPermission_throwsSecurityException() {
         try (TestAppInstance testApp = sTestApp.install()) {
-            assertThrows(SecurityException.class, () ->
-                    sLocalDevicePolicyManager.getApplicationExemptions(sTestApp.packageName()));
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            sLocalDevicePolicyManager.getApplicationExemptions(
+                                    sTestApp.packageName()));
         }
     }
 
@@ -200,8 +211,7 @@ public class ApplicationExemptionsTest {
         Set<Integer> exemptionSet = Set.of(exemption);
         try (TestAppInstance testApp = sTestApp.install()) {
             sLocalDevicePolicyManager.setApplicationExemptions(
-                    sTestApp.packageName(),
-                    exemptionSet);
+                    sTestApp.packageName(), exemptionSet);
 
             Set<Integer> applicationExemptions =
                     sLocalDevicePolicyManager.getApplicationExemptions(sTestApp.packageName());
@@ -214,8 +224,9 @@ public class ApplicationExemptionsTest {
     @Postsubmit(reason = "new test")
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setApplicationExemption"})
     public void getApplicationExemptions_invalidPackage_throwsNameNotFoundException() {
-        assertThrows(NameNotFoundException.class, () ->
-                sLocalDevicePolicyManager.getApplicationExemptions(INVALID_PACKAGE_NAME));
+        assertThrows(
+                NameNotFoundException.class,
+                () -> sLocalDevicePolicyManager.getApplicationExemptions(INVALID_PACKAGE_NAME));
     }
 
     @Test
@@ -227,13 +238,16 @@ public class ApplicationExemptionsTest {
         Set<Integer> exemptionSet = Set.of(EXEMPT_FROM_SUSPENSION);
         try (TestAppInstance testApp = sTestApp.install()) {
             sLocalDevicePolicyManager.setApplicationExemptions(
-                    sTestApp.packageName(),
-                    exemptionSet);
+                    sTestApp.packageName(), exemptionSet);
         }
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            assertThat(sTestApp.pkg().appOps()
-                    .get(APPLICATION_EXEMPTION_CONSTANTS_TO_APP_OPS.get(EXEMPT_FROM_SUSPENSION)))
+            assertThat(
+                            sTestApp.pkg()
+                                    .appOps()
+                                    .get(
+                                            APPLICATION_EXEMPTION_CONSTANTS_TO_APP_OPS.get(
+                                                    EXEMPT_FROM_SUSPENSION)))
                     .isEqualTo(DEFAULT);
         }
     }
@@ -246,12 +260,11 @@ public class ApplicationExemptionsTest {
         Set<Integer> exemptionSet = Set.of(EXEMPT_FROM_POWER_RESTRICTIONS);
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager().setApplicationExemptions(
-                    sTestApp.packageName(),
-                    exemptionSet);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationExemptions(sTestApp.packageName(), exemptionSet);
 
-            Poll.forValue("App standby bucket ",
-                    () -> sTestApp.pkg().getAppStandbyBucket())
+            Poll.forValue("App standby bucket ", () -> sTestApp.pkg().getAppStandbyBucket())
                     .toBeEqualTo(UsageStatsManager.STANDBY_BUCKET_EXEMPTED)
                     .errorOnFail()
                     .await();
@@ -269,32 +282,31 @@ public class ApplicationExemptionsTest {
             // Take away background usage.
             testApp.appOps().set(OPSTR_RUN_ANY_IN_BACKGROUND, IGNORED);
 
-            dpc(sDeviceState).devicePolicyManager().setApplicationExemptions(
-                    sTestApp.packageName(),
-                    exemptionSet);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationExemptions(sTestApp.packageName(), exemptionSet);
 
             // Background usage should be allowed again.
-            assertThat(sTestApp.pkg().appOps().get(OPSTR_RUN_ANY_IN_BACKGROUND))
-                    .isEqualTo(ALLOWED);
+            assertThat(sTestApp.pkg().appOps().get(OPSTR_RUN_ANY_IN_BACKGROUND)).isEqualTo(ALLOWED);
         }
     }
 
     @PolicyDoesNotApplyTest(policy = ApplicationExemptions.class)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setApplicationExemption"})
-    public void setApplicationExemptions_powerRestrictionExemption_notApplicable_isNotInExemptedAppStandbyBucket()
-            throws NameNotFoundException {
+    public void
+            setApplicationExemptions_powerRestrictionExemption_notApplicable_isNotInExemptedAppStandbyBucket()
+                    throws NameNotFoundException {
         Set<Integer> exemptionSet = Set.of(EXEMPT_FROM_POWER_RESTRICTIONS);
 
         try (TestAppInstance localApp = sTestApp.install();
-             TestAppInstance dpcUserApp = sTestApp.install(dpc(sDeviceState).user())) {
+                TestAppInstance dpcUserApp = sTestApp.install(dpc(sDeviceState).user())) {
 
-            dpc(sDeviceState).devicePolicyManager().setApplicationExemptions(
-                    sTestApp.packageName(),
-                    exemptionSet);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationExemptions(sTestApp.packageName(), exemptionSet);
 
-            assertThat(localApp.appOps()
-                    .get(OPSTR_SYSTEM_EXEMPT_FROM_POWER_RESTRICTIONS))
+            assertThat(localApp.appOps().get(OPSTR_SYSTEM_EXEMPT_FROM_POWER_RESTRICTIONS))
                     .isEqualTo(DEFAULT);
         }
     }
@@ -307,15 +319,15 @@ public class ApplicationExemptionsTest {
 
         try (TestAppInstance app = sTestApp.install()) {
 
-            assertThrows(SecurityException.class, () -> {
-                dpc(sDeviceState).devicePolicyManager().setApplicationExemptions(
-                        sTestApp.packageName(),
-                        exemptionSet);
-            });
+            assertThrows(
+                    SecurityException.class,
+                    () -> {
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setApplicationExemptions(sTestApp.packageName(), exemptionSet);
+                    });
         }
     }
-
-
 
     @Test
     @EnsureHasPermission(MANAGE_DEVICE_POLICY_APP_EXEMPTIONS)
@@ -325,15 +337,19 @@ public class ApplicationExemptionsTest {
             throws NameNotFoundException {
         try (TestAppInstance testApp = sTestApp.install()) {
             TestAppActivityReference testActivity = testApp.activities().any();
-            Intent intent = new Intent()
-                    .addFlags(FLAG_ACTIVITY_NEW_TASK)
-                    .setComponent(testActivity.component().componentName());
+            Intent intent =
+                    new Intent()
+                            .addFlags(FLAG_ACTIVITY_NEW_TASK)
+                            .setComponent(testActivity.component().componentName());
 
             testApp.context().startActivity(intent);
 
-            Poll.forValue("Start foreground activity from background",
-                    () -> TestApis.activities().foregroundActivity())
-                    .toNotBeEqualTo(testActivity.component()).errorOnFail().await();
+            Poll.forValue(
+                            "Start foreground activity from background",
+                            () -> TestApis.activities().foregroundActivity())
+                    .toNotBeEqualTo(testActivity.component())
+                    .errorOnFail()
+                    .await();
         }
     }
 
@@ -348,18 +364,21 @@ public class ApplicationExemptionsTest {
 
         try (TestAppInstance testApp = sTestApp.install()) {
             sLocalDevicePolicyManager.setApplicationExemptions(
-                    sTestApp.packageName(),
-                    exemptionSet);
+                    sTestApp.packageName(), exemptionSet);
             TestAppActivityReference testActivity = testApp.activities().any();
-            Intent intent = new Intent()
-                    .addFlags(FLAG_ACTIVITY_NEW_TASK)
-                    .setComponent(testActivity.component().componentName());
+            Intent intent =
+                    new Intent()
+                            .addFlags(FLAG_ACTIVITY_NEW_TASK)
+                            .setComponent(testActivity.component().componentName());
 
             testApp.context().startActivity(intent);
 
-            Poll.forValue("Start foreground activity from background",
-                    () -> TestApis.activities().foregroundActivity())
-                    .toBeEqualTo(testActivity.component()).errorOnFail().await();
+            Poll.forValue(
+                            "Start foreground activity from background",
+                            () -> TestApis.activities().foregroundActivity())
+                    .toBeEqualTo(testActivity.component())
+                    .errorOnFail()
+                    .await();
         }
     }
 
@@ -371,17 +390,27 @@ public class ApplicationExemptionsTest {
     public void setApplicationExemptions_noExemption_testAppCanBeSuspended()
             throws NameNotFoundException {
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                    dpc(sDeviceState).componentName(),
-                    new String[]{sTestApp.packageName()}, true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPackagesSuspended(
+                            dpc(sDeviceState).componentName(),
+                            new String[] {sTestApp.packageName()},
+                            true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                    dpc(sDeviceState).componentName(),
-                    sTestApp.packageName())).isEqualTo(true);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .isPackageSuspended(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName()))
+                    .isEqualTo(true);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                    dpc(sDeviceState).componentName(),
-                    new String[]{sTestApp.packageName()}, false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPackagesSuspended(
+                            dpc(sDeviceState).componentName(),
+                            new String[] {sTestApp.packageName()},
+                            false);
         }
     }
 
@@ -395,19 +424,26 @@ public class ApplicationExemptionsTest {
         Set<Integer> exemptionSet = Set.of(EXEMPT_FROM_SUSPENSION);
 
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpmRoleHolder(sDeviceState).devicePolicyManager().setApplicationExemptions(
-                    sTestApp.packageName(),
-                    exemptionSet);
+            dpmRoleHolder(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationExemptions(sTestApp.packageName(), exemptionSet);
             String[] notSuspendedPackages =
-                    dpc(sDeviceState).devicePolicyManager().setPackagesSuspended(
-                            dpc(sDeviceState).componentName(),
-                            new String[]{sTestApp.packageName()}, true);
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setPackagesSuspended(
+                                    dpc(sDeviceState).componentName(),
+                                    new String[] {sTestApp.packageName()},
+                                    true);
 
             assertThat(List.of(notSuspendedPackages)).contains(sTestApp.packageName());
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().isPackageSuspended(
-                    dpc(sDeviceState).componentName(),
-                sTestApp.packageName())).isEqualTo(false);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .isPackageSuspended(
+                                            dpc(sDeviceState).componentName(),
+                                            sTestApp.packageName()))
+                    .isEqualTo(false);
         }
     }
 }

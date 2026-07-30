@@ -68,14 +68,15 @@ class CreateManagedProfileTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#createManagedProfile"])
     fun createManagedProfile_createsUserWithManagedProfileType() {
         UserReference.of(
-            deviceState.dpmRoleHolder().devicePolicyManager().createManagedProfile(
-                MANAGED_PROFILE_PARAMS
+                deviceState
+                    .dpmRoleHolder()
+                    .devicePolicyManager()
+                    .createManagedProfile(MANAGED_PROFILE_PARAMS)
             )
-        ).use { profile ->
-            assertThat(profile.type()).isEqualTo(
-                TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME)
-            )
-        }
+            .use { profile ->
+                assertThat(profile.type())
+                    .isEqualTo(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+            }
     }
 
     @Test
@@ -85,13 +86,15 @@ class CreateManagedProfileTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#createManagedProfile"])
     fun createManagedProfile_setsProfileOwnerActiveAdmin() {
         UserReference.of(
-            deviceState.dpmRoleHolder().devicePolicyManager().createManagedProfile(
-                MANAGED_PROFILE_PARAMS
+                deviceState
+                    .dpmRoleHolder()
+                    .devicePolicyManager()
+                    .createManagedProfile(MANAGED_PROFILE_PARAMS)
             )
-        ).use { profile ->
-            assertThat(TestApis.devicePolicy().getActiveAdmins(profile))
+            .use { profile ->
+                assertThat(TestApis.devicePolicy().getActiveAdmins(profile))
                     .containsExactly(DeviceAdmin.of(DEVICE_ADMIN_COMPONENT_NAME))
-        }
+            }
     }
 
     @Test
@@ -101,12 +104,12 @@ class CreateManagedProfileTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#createManagedProfile"])
     fun createManagedProfile_removesNonRequiredAppsFromProfile() {
         UserReference.of(
-            deviceState.dpmRoleHolder().devicePolicyManager().createManagedProfile(
-                MANAGED_PROFILE_PARAMS
+                deviceState
+                    .dpmRoleHolder()
+                    .devicePolicyManager()
+                    .createManagedProfile(MANAGED_PROFILE_PARAMS)
             )
-        ).use { profile ->
-            assertThat(getNonRequiredAppsForUser(profile)).isEmpty()
-        }
+            .use { profile -> assertThat(getNonRequiredAppsForUser(profile)).isEmpty() }
     }
 
     @Test
@@ -116,27 +119,32 @@ class CreateManagedProfileTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#createManagedProfile"])
     fun createManagedProfile_setsCrossProfilePackages() {
         UserReference.of(
-            deviceState.dpmRoleHolder().devicePolicyManager().createManagedProfile(
-                MANAGED_PROFILE_PARAMS
+                deviceState
+                    .dpmRoleHolder()
+                    .devicePolicyManager()
+                    .createManagedProfile(MANAGED_PROFILE_PARAMS)
             )
-        ).use { profile ->
-            val defaultPackages = TestApis.devicePolicy().defaultCrossProfilePackages().stream()
-                    .filter { it.canConfigureInteractAcrossProfiles() }
-                    .filter { it.isInstalled }
-                    .collect(Collectors.toSet())
-            for (crossProfilePackage in defaultPackages) {
-                assertWithMessage(
-                        "Checking crossprofilepackage : $crossProfilePackage on parent"
-                ).that(
-                        crossProfilePackage.appOps()[INTERACT_ACROSS_PROFILES]
-                ).isEqualTo(AppOpsMode.ALLOWED)
-                assertWithMessage(
-                        "Checking crossprofilepackage : $crossProfilePackage on profile"
-                ).that(
-                        crossProfilePackage.appOps(profile)[INTERACT_ACROSS_PROFILES]
-                ).isEqualTo(AppOpsMode.ALLOWED)
+            .use { profile ->
+                val defaultPackages =
+                    TestApis.devicePolicy()
+                        .defaultCrossProfilePackages()
+                        .stream()
+                        .filter { it.canConfigureInteractAcrossProfiles() }
+                        .filter { it.isInstalled }
+                        .collect(Collectors.toSet())
+                for (crossProfilePackage in defaultPackages) {
+                    assertWithMessage(
+                            "Checking crossprofilepackage : $crossProfilePackage on parent"
+                        )
+                        .that(crossProfilePackage.appOps()[INTERACT_ACROSS_PROFILES])
+                        .isEqualTo(AppOpsMode.ALLOWED)
+                    assertWithMessage(
+                            "Checking crossprofilepackage : $crossProfilePackage on profile"
+                        )
+                        .that(crossProfilePackage.appOps(profile)[INTERACT_ACROSS_PROFILES])
+                        .isEqualTo(AppOpsMode.ALLOWED)
+                }
             }
-        }
     }
 
     @Test
@@ -145,13 +153,15 @@ class CreateManagedProfileTest {
     @EnsureHasDevicePolicyManagerRoleHolder
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#createManagedProfile"])
     fun createManagedProfile_withExistingProfile_preconditionFails() {
-        val exception = Assert.assertThrows(ProvisioningException::class.java) {
-            deviceState.dpmRoleHolder().devicePolicyManager().createManagedProfile(
-                MANAGED_PROFILE_PARAMS
-            )
-        }
+        val exception =
+            Assert.assertThrows(ProvisioningException::class.java) {
+                deviceState
+                    .dpmRoleHolder()
+                    .devicePolicyManager()
+                    .createManagedProfile(MANAGED_PROFILE_PARAMS)
+            }
         assertThat(exception.provisioningError)
-                .isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
+            .isEqualTo(ProvisioningException.ERROR_PRE_CONDITION_FAILED)
     }
 
     @Test
@@ -172,55 +182,52 @@ class CreateManagedProfileTest {
     fun finalizeCreateManagedProfile_noPermission_throwsSecurityException() {
         assertThrows(SecurityException::class.java) {
             localDevicePolicyManager.finalizeCreateManagedProfile(
-                    MANAGED_PROFILE_PARAMS,
-                deviceState.additionalUser().userHandle()
+                MANAGED_PROFILE_PARAMS,
+                deviceState.additionalUser().userHandle(),
             )
         }
     }
 
     companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
         private val context = TestApis.context().instrumentedContext()
-        private val localDevicePolicyManager = context.getSystemService(
-            DevicePolicyManager::class.java
-        )!!
+        private val localDevicePolicyManager =
+            context.getSystemService(DevicePolicyManager::class.java)!!
 
         private const val PROFILE_OWNER_NAME = "testDeviceAdmin"
         private val DEVICE_ADMIN_COMPONENT_NAME = DeviceAdminApp.deviceAdminComponentName(context)
         private val MANAGED_PROFILE_PARAMS = createManagedProfileProvisioningParamsBuilder().build()
+
         private fun createManagedProfileProvisioningParamsBuilder():
-                ManagedProfileProvisioningParams.Builder {
+            ManagedProfileProvisioningParams.Builder {
             return ManagedProfileProvisioningParams.Builder(
-                    DEVICE_ADMIN_COMPONENT_NAME,
-                    PROFILE_OWNER_NAME
+                DEVICE_ADMIN_COMPONENT_NAME,
+                PROFILE_OWNER_NAME,
             )
         }
 
         private fun getNonRequiredAppsForUser(user: UserReference): Collection<Package> {
-            TestApis.permissions().withPermission(
-                MANAGE_PROFILE_AND_DEVICE_OWNERS,
-                INTERACT_ACROSS_USERS
-            ).use {
-                val nonRequiredApps = localDevicePolicyManager.getDisallowedSystemApps(
-                        DEVICE_ADMIN_COMPONENT_NAME,
-                        user.id(),
-                        DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE
-                )
-                val nonRequiredAppsInProfile = TestApis.packages().installedForUser(user)
-                val roleHolderPackageName = deviceState.dpmRoleHolder().packageName()
-                nonRequiredAppsInProfile.retainAll(
-                    nonRequiredApps
-                        .stream()
-                        .filter { it != roleHolderPackageName }
-                        .map { TestApis.packages().find(it) }
-                        .collect(Collectors.toSet())
-                )
-                return nonRequiredAppsInProfile
-            }
+            TestApis.permissions()
+                .withPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS, INTERACT_ACROSS_USERS)
+                .use {
+                    val nonRequiredApps =
+                        localDevicePolicyManager.getDisallowedSystemApps(
+                            DEVICE_ADMIN_COMPONENT_NAME,
+                            user.id(),
+                            DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE,
+                        )
+                    val nonRequiredAppsInProfile = TestApis.packages().installedForUser(user)
+                    val roleHolderPackageName = deviceState.dpmRoleHolder().packageName()
+                    nonRequiredAppsInProfile.retainAll(
+                        nonRequiredApps
+                            .stream()
+                            .filter { it != roleHolderPackageName }
+                            .map { TestApis.packages().find(it) }
+                            .collect(Collectors.toSet())
+                    )
+                    return nonRequiredAppsInProfile
+                }
         }
     }
 }

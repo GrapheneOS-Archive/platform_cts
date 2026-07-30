@@ -74,25 +74,28 @@ public final class DelegationScopesTest {
     private static final String TEST_SCOPE = DELEGATION_CERT_INSTALL;
     private static final String TEST_SCOPE_2 = DELEGATION_APP_RESTRICTIONS;
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
     private static final UserReference sUser = TestApis.users().instrumented();
-    private static final TestApp sTestApp = testApps(sDeviceState)
-            .query().whereActivities().isNotEmpty().get();
+    private static final TestApp sTestApp =
+            testApps(sDeviceState).query().whereActivities().isNotEmpty().get();
     private static final TestApp sTestApp2 = testApps(sDeviceState).any();
 
     @CanSetPolicyTest(policy = Delegation.class)
     public void getDelegatedScopes_returnsFromSetDelegatedScopes() {
         try (TestAppInstance testApp = sTestApp.install(sUser)) {
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatedScopes(
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
                                 dpc(sDeviceState).componentName(),
-                                testApp.packageName()))
+                                testApp.packageName(),
+                                Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatedScopes(
+                                                dpc(sDeviceState).componentName(),
+                                                testApp.packageName()))
                         .containsExactly(TEST_SCOPE, TEST_SCOPE_2);
             } finally {
                 resetDelegatedScopes(testApp);
@@ -104,13 +107,16 @@ public final class DelegationScopesTest {
     public void getDelegatedScopes_fromApp_returnsFromSetDelegatedScopes() {
         try (TestAppInstance testApp = sTestApp.install(sUser)) {
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
 
-                assertThat(testApp.devicePolicyManager().getDelegatedScopes(
-                                null, testApp.packageName()))
+                assertThat(
+                                testApp.devicePolicyManager()
+                                        .getDelegatedScopes(null, testApp.packageName()))
                         .containsExactly(TEST_SCOPE, TEST_SCOPE_2);
             } finally {
                 resetDelegatedScopes(testApp);
@@ -122,14 +128,20 @@ public final class DelegationScopesTest {
     public void getDelegatedScopes_fromApp_passComponentName_throwsException() {
         try (TestAppInstance testApp = sTestApp.install(sUser)) {
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
 
-                assertThrows(SecurityException.class, () ->
-                        testApp.devicePolicyManager().getDelegatedScopes(
-                        dpc(sDeviceState).componentName(), testApp.packageName()));
+                assertThrows(
+                        SecurityException.class,
+                        () ->
+                                testApp.devicePolicyManager()
+                                        .getDelegatedScopes(
+                                                dpc(sDeviceState).componentName(),
+                                                testApp.packageName()));
             } finally {
                 resetDelegatedScopes(testApp);
             }
@@ -139,20 +151,26 @@ public final class DelegationScopesTest {
     @CanSetPolicyTest(policy = Delegation.class)
     public void getDelegatedScopes_fromApp_differentPackage_throwsException() {
         try (TestAppInstance testApp = sTestApp.install(sUser);
-             TestAppInstance testApp2 = sTestApp2.install(sUser)) {
+                TestAppInstance testApp2 = sTestApp2.install(sUser)) {
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp2.packageName(),
-                        Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp2.packageName(),
+                                Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
 
-                assertThrows(SecurityException.class, () ->
-                        testApp.devicePolicyManager().getDelegatedScopes(
-                                null, testApp2.packageName()));
+                assertThrows(
+                        SecurityException.class,
+                        () ->
+                                testApp.devicePolicyManager()
+                                        .getDelegatedScopes(null, testApp2.packageName()));
             } finally {
                 resetDelegatedScopes(testApp);
                 resetDelegatedScopes(testApp2);
@@ -163,20 +181,29 @@ public final class DelegationScopesTest {
     @CannotSetPolicyTest(policy = Delegation.class, includeNonDeviceAdminStates = false)
     public void setDelegatedScopes_invalidAdmin_throwsSecurityException() {
         try (TestAppInstance testApp = sTestApp.install(sUser)) {
-            assertThrows(SecurityException.class, () ->
-                    dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                            dpc(sDeviceState).componentName(),
-                            testApp.packageName(),
-                            Arrays.asList(TEST_SCOPE, TEST_SCOPE_2)));
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .setDelegatedScopes(
+                                            dpc(sDeviceState).componentName(),
+                                            testApp.packageName(),
+                                            Arrays.asList(TEST_SCOPE, TEST_SCOPE_2)));
         }
     }
 
     @CannotSetPolicyTest(policy = Delegation.class)
     public void getDelegatedScopes_invalidAdmin_throwsSecurityException() {
         try (TestAppInstance testApp = sTestApp.install(sUser)) {
-            assertThrows(SecurityException.class, () ->
-                    dpc(sDeviceState).devicePolicyManager().getDelegatedScopes(
-                            dpc(sDeviceState).componentName(), testApp.packageName()));
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getDelegatedScopes(
+                                            dpc(sDeviceState).componentName(),
+                                            testApp.packageName()));
         }
     }
 
@@ -185,19 +212,25 @@ public final class DelegationScopesTest {
         try (TestAppInstance testApp = sTestApp.install(sUser)) {
 
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Collections.singletonList(TEST_SCOPE));
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Collections.singletonList(TEST_SCOPE_2));
-
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatedScopes(
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
                                 dpc(sDeviceState).componentName(),
-                                testApp.packageName()))
+                                testApp.packageName(),
+                                Collections.singletonList(TEST_SCOPE));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Collections.singletonList(TEST_SCOPE_2));
+
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatedScopes(
+                                                dpc(sDeviceState).componentName(),
+                                                testApp.packageName()))
                         .containsExactly(TEST_SCOPE_2);
 
             } finally {
@@ -211,13 +244,20 @@ public final class DelegationScopesTest {
         // This test cannot be split into two without ErrorProne complaining that an Exception is
         // being caught without a fail() on the second test.
         String uninstalledPackage = "uninstalled_package_name";
-        assertThrows(Exception.class, () ->
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        uninstalledPackage,
-                        Collections.singletonList(TEST_SCOPE)));
-        assertThat(dpc(sDeviceState).devicePolicyManager()
-                .getDelegatedScopes(dpc(sDeviceState).componentName(), uninstalledPackage))
+        assertThrows(
+                Exception.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setDelegatedScopes(
+                                        dpc(sDeviceState).componentName(),
+                                        uninstalledPackage,
+                                        Collections.singletonList(TEST_SCOPE)));
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getDelegatedScopes(
+                                        dpc(sDeviceState).componentName(), uninstalledPackage))
                 .isEmpty();
     }
 
@@ -226,16 +266,24 @@ public final class DelegationScopesTest {
         try (TestAppInstance testApp = sTestApp.install(sUser)) {
 
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
 
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatePackages(dpc(sDeviceState).componentName(), TEST_SCOPE))
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatePackages(
+                                                dpc(sDeviceState).componentName(), TEST_SCOPE))
                         .containsExactly(testApp.packageName());
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatePackages(dpc(sDeviceState).componentName(), TEST_SCOPE_2))
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatePackages(
+                                                dpc(sDeviceState).componentName(), TEST_SCOPE_2))
                         .containsExactly(testApp.packageName());
 
             } finally {
@@ -246,31 +294,45 @@ public final class DelegationScopesTest {
 
     @CannotSetPolicyTest(policy = Delegation.class, includeNonDeviceAdminStates = false)
     public void getDelegatePackages_invalidAdmin_throwsSecurityException() {
-        assertThrows(SecurityException.class, () ->
-                dpc(sDeviceState).devicePolicyManager().getDelegatePackages(
-                        dpc(sDeviceState).componentName(), TEST_SCOPE));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getDelegatePackages(
+                                        dpc(sDeviceState).componentName(), TEST_SCOPE));
     }
 
     @CanSetPolicyTest(policy = Delegation.class)
     public void getDelegatePackages_twoApps_differentScopes_returnsFromSetDelegatedScopes() {
         try (TestAppInstance testApp = sTestApp.install(sUser);
-             TestAppInstance testApp2 = sTestApp2.install(sUser)) {
+                TestAppInstance testApp2 = sTestApp2.install(sUser)) {
 
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Collections.singletonList(TEST_SCOPE));
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp2.packageName(),
-                        Collections.singletonList(TEST_SCOPE_2));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Collections.singletonList(TEST_SCOPE));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp2.packageName(),
+                                Collections.singletonList(TEST_SCOPE_2));
 
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatePackages(dpc(sDeviceState).componentName(), TEST_SCOPE))
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatePackages(
+                                                dpc(sDeviceState).componentName(), TEST_SCOPE))
                         .containsExactly(testApp.packageName());
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatePackages(dpc(sDeviceState).componentName(), TEST_SCOPE_2))
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatePackages(
+                                                dpc(sDeviceState).componentName(), TEST_SCOPE_2))
                         .containsExactly(testApp2.packageName());
 
             } finally {
@@ -283,23 +345,28 @@ public final class DelegationScopesTest {
     @PolicyAppliesTest(policy = Delegation.class)
     public void getDelegatePackages_twoApps_sameScope_returnsFromSetDelegatedScopes() {
         try (TestAppInstance testApp = sTestApp.install(sUser);
-             TestAppInstance testApp2 = sTestApp2.install(sUser)) {
+                TestAppInstance testApp2 = sTestApp2.install(sUser)) {
 
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Collections.singletonList(TEST_SCOPE));
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp2.packageName(),
-                        Collections.singletonList(TEST_SCOPE));
-
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatePackages(dpc(sDeviceState).componentName(), TEST_SCOPE))
-                        .containsExactly(
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
                                 testApp.packageName(),
-                                testApp2.packageName());
+                                Collections.singletonList(TEST_SCOPE));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp2.packageName(),
+                                Collections.singletonList(TEST_SCOPE));
+
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatePackages(
+                                                dpc(sDeviceState).componentName(), TEST_SCOPE))
+                        .containsExactly(testApp.packageName(), testApp2.packageName());
 
             } finally {
                 resetDelegatedScopes(testApp);
@@ -312,10 +379,12 @@ public final class DelegationScopesTest {
     public void setDelegatedScopes_networkLogging_validAdminType_noException() {
         try (TestAppInstance testApp = sTestApp.install(sUser)) {
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Collections.singletonList(DELEGATION_NETWORK_LOGGING));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Collections.singletonList(DELEGATION_NETWORK_LOGGING));
             } finally {
                 resetDelegatedScopes(testApp);
             }
@@ -323,15 +392,21 @@ public final class DelegationScopesTest {
     }
 
     @CannotSetPolicyTest(
-            policy = NetworkLoggingDelegation.class, includeNonDeviceAdminStates = false)
+            policy = NetworkLoggingDelegation.class,
+            includeNonDeviceAdminStates = false)
     public void setDelegatedScopes_networkLogging_invalidAdminType_throwsSecurityException() {
         try (TestAppInstance testApp = sTestApp.install(sUser)) {
             try {
-                assertThrows(SecurityException.class, () ->
-                        dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                                dpc(sDeviceState).componentName(),
-                                testApp.packageName(),
-                                Collections.singletonList(DELEGATION_NETWORK_LOGGING)));
+                assertThrows(
+                        SecurityException.class,
+                        () ->
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .setDelegatedScopes(
+                                                dpc(sDeviceState).componentName(),
+                                                testApp.packageName(),
+                                                Collections.singletonList(
+                                                        DELEGATION_NETWORK_LOGGING)));
             } finally {
                 try {
                     resetDelegatedScopes(testApp);
@@ -349,10 +424,12 @@ public final class DelegationScopesTest {
     public void setDelegatedScopes_securityLogging_validAdminType_noException() {
         try (TestAppInstance testApp = sTestApp.install(sUser)) {
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Collections.singletonList(DELEGATION_SECURITY_LOGGING));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Collections.singletonList(DELEGATION_SECURITY_LOGGING));
             } finally {
                 resetDelegatedScopes(testApp);
             }
@@ -362,27 +439,35 @@ public final class DelegationScopesTest {
     @PolicyAppliesTest(policy = Delegation.class)
     public void setDelegatedScopes_certSelection_settingSecondApp_revokesFirstApp() {
         try (TestAppInstance testApp = sTestApp.install(sUser);
-             TestAppInstance testApp2 = sTestApp2.install(sUser)) {
+                TestAppInstance testApp2 = sTestApp2.install(sUser)) {
 
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Collections.singletonList(DELEGATION_CERT_SELECTION));
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp2.packageName(),
-                        Collections.singletonList(DELEGATION_CERT_SELECTION));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Collections.singletonList(DELEGATION_CERT_SELECTION));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp2.packageName(),
+                                Collections.singletonList(DELEGATION_CERT_SELECTION));
 
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatedScopes(
-                                dpc(sDeviceState).componentName(),
-                                testApp.packageName()))
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatedScopes(
+                                                dpc(sDeviceState).componentName(),
+                                                testApp.packageName()))
                         .isEmpty();
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatedScopes(
-                                dpc(sDeviceState).componentName(),
-                                testApp2.packageName()))
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatedScopes(
+                                                dpc(sDeviceState).componentName(),
+                                                testApp2.packageName()))
                         .containsExactly(DELEGATION_CERT_SELECTION);
 
             } finally {
@@ -395,27 +480,35 @@ public final class DelegationScopesTest {
     @PolicyAppliesTest(policy = NetworkLoggingDelegation.class)
     public void setDelegatedScopes_networkLogging_settingSecondApp_revokesFirstApp() {
         try (TestAppInstance testApp = sTestApp.install(sUser);
-             TestAppInstance testApp2 = sTestApp2.install(sUser)) {
+                TestAppInstance testApp2 = sTestApp2.install(sUser)) {
 
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Collections.singletonList(DELEGATION_NETWORK_LOGGING));
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp2.packageName(),
-                        Collections.singletonList(DELEGATION_NETWORK_LOGGING));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Collections.singletonList(DELEGATION_NETWORK_LOGGING));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp2.packageName(),
+                                Collections.singletonList(DELEGATION_NETWORK_LOGGING));
 
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatedScopes(
-                                dpc(sDeviceState).componentName(),
-                                testApp.packageName()))
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatedScopes(
+                                                dpc(sDeviceState).componentName(),
+                                                testApp.packageName()))
                         .isEmpty();
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatedScopes(
-                                dpc(sDeviceState).componentName(),
-                                testApp2.packageName()))
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatedScopes(
+                                                dpc(sDeviceState).componentName(),
+                                                testApp2.packageName()))
                         .containsExactly(DELEGATION_NETWORK_LOGGING);
 
             } finally {
@@ -428,27 +521,35 @@ public final class DelegationScopesTest {
     @PolicyAppliesTest(policy = SecurityLoggingDelegation.class)
     public void setDelegatedScopes_securityLogging_settingSecondApp_revokesFirstApp() {
         try (TestAppInstance testApp = sTestApp.install(sUser);
-             TestAppInstance testApp2 = sTestApp2.install(sUser)) {
+                TestAppInstance testApp2 = sTestApp2.install(sUser)) {
 
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Collections.singletonList(DELEGATION_SECURITY_LOGGING));
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp2.packageName(),
-                        Collections.singletonList(DELEGATION_SECURITY_LOGGING));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Collections.singletonList(DELEGATION_SECURITY_LOGGING));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp2.packageName(),
+                                Collections.singletonList(DELEGATION_SECURITY_LOGGING));
 
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatedScopes(
-                                dpc(sDeviceState).componentName(),
-                                testApp.packageName()))
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatedScopes(
+                                                dpc(sDeviceState).componentName(),
+                                                testApp.packageName()))
                         .isEmpty();
-                assertThat(dpc(sDeviceState).devicePolicyManager()
-                        .getDelegatedScopes(
-                                dpc(sDeviceState).componentName(),
-                                testApp2.packageName()))
+                assertThat(
+                                dpc(sDeviceState)
+                                        .devicePolicyManager()
+                                        .getDelegatedScopes(
+                                                dpc(sDeviceState).componentName(),
+                                                testApp2.packageName()))
                         .containsExactly(DELEGATION_SECURITY_LOGGING);
 
             } finally {
@@ -466,16 +567,24 @@ public final class DelegationScopesTest {
                     RECEIVER_EXPORTED);
 
             try {
-                dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                        dpc(sDeviceState).componentName(),
-                        testApp.packageName(),
-                        Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setDelegatedScopes(
+                                dpc(sDeviceState).componentName(),
+                                testApp.packageName(),
+                                Arrays.asList(TEST_SCOPE, TEST_SCOPE_2));
 
-                EventLogsSubject.assertThat(testApp.events().broadcastReceived()
-                        .whereIntent().action()
-                        .isEqualTo(ACTION_APPLICATION_DELEGATION_SCOPES_CHANGED)
-                        .whereIntent().extras().key(EXTRA_DELEGATION_SCOPES)
-                        .stringListValue().contains(TEST_SCOPE, TEST_SCOPE_2))
+                EventLogsSubject.assertThat(
+                                testApp.events()
+                                        .broadcastReceived()
+                                        .whereIntent()
+                                        .action()
+                                        .isEqualTo(ACTION_APPLICATION_DELEGATION_SCOPES_CHANGED)
+                                        .whereIntent()
+                                        .extras()
+                                        .key(EXTRA_DELEGATION_SCOPES)
+                                        .stringListValue()
+                                        .contains(TEST_SCOPE, TEST_SCOPE_2))
                         .eventOccurred();
 
             } finally {
@@ -485,9 +594,11 @@ public final class DelegationScopesTest {
     }
 
     private void resetDelegatedScopes(TestAppInstance testApp) {
-        dpc(sDeviceState).devicePolicyManager().setDelegatedScopes(
-                dpc(sDeviceState).componentName(),
-                testApp.packageName(),
-                /* scopes= */ Collections.emptyList());
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setDelegatedScopes(
+                        dpc(sDeviceState).componentName(),
+                        testApp.packageName(),
+                        /* scopes= */ Collections.emptyList());
     }
 }

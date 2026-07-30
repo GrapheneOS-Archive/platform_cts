@@ -54,13 +54,13 @@ import org.junit.runner.RunWith;
 // TODO (b/284309054): Add test for WallpaperManager#setResource
 @RunWith(BedsteadJUnit4.class)
 @RequireFeature(value = FEATURE_LIVE_WALLPAPER, reason = "WallpaperManager depends on this feature")
-@RequireNotAutomotive(reason = "AAOS doesn't support wallpaper but gsi_car reports that it does. "
-        + "See b/328312997")
+@RequireNotAutomotive(
+        reason =
+                "AAOS doesn't support wallpaper but gsi_car reports that it does. "
+                        + "See b/328312997")
 public final class WallpaperTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static Bitmap sOriginalWallpaper;
 
@@ -84,8 +84,10 @@ public final class WallpaperTest {
                 new CleanUpWallpaperWithDpcResource()) {
             dpc(sDeviceState).wallpaperManager().setBitmap(sReferenceWallpaper);
 
-            assertThat(BitmapUtils.compareBitmaps(TestApis.wallpaper().getBitmap(),
-                    sReferenceWallpaper)).isTrue();
+            assertThat(
+                            BitmapUtils.compareBitmaps(
+                                    TestApis.wallpaper().getBitmap(), sReferenceWallpaper))
+                    .isTrue();
         }
     }
 
@@ -98,8 +100,10 @@ public final class WallpaperTest {
                 new CleanUpWallpaperWithTestApiResource()) {
             dpc(sDeviceState).wallpaperManager().setBitmap(sReferenceWallpaper);
 
-            assertThat(BitmapUtils.compareBitmaps(TestApis.wallpaper().getBitmap(),
-                    sOriginalWallpaper)).isTrue();
+            assertThat(
+                            BitmapUtils.compareBitmaps(
+                                    TestApis.wallpaper().getBitmap(), sOriginalWallpaper))
+                    .isTrue();
         }
     }
 
@@ -114,8 +118,10 @@ public final class WallpaperTest {
                         new CleanUpWallpaperWithTestApiResource()) {
             testAppInstance.wallpaperManager().setBitmap(sReferenceWallpaper);
 
-            assertThat(BitmapUtils.compareBitmaps(TestApis.wallpaper().getBitmap(),
-                    sReferenceWallpaper)).isTrue();
+            assertThat(
+                            BitmapUtils.compareBitmaps(
+                                    TestApis.wallpaper().getBitmap(), sReferenceWallpaper))
+                    .isTrue();
         }
     }
 
@@ -127,8 +133,10 @@ public final class WallpaperTest {
         try (TestAppInstance testAppInstance = sTestApp.install()) {
             testAppInstance.wallpaperManager().setBitmap(sReferenceWallpaper);
 
-            assertThat(BitmapUtils.compareBitmaps(TestApis.wallpaper().getBitmap(),
-                    sOriginalWallpaper)).isTrue();
+            assertThat(
+                            BitmapUtils.compareBitmaps(
+                                    TestApis.wallpaper().getBitmap(), sOriginalWallpaper))
+                    .isTrue();
         }
     }
 
@@ -142,8 +150,10 @@ public final class WallpaperTest {
                 new CleanUpWallpaperWithTestApiResource()) {
             TestApis.wallpaper().setStream(BitmapUtils.bitmapToInputStream(sReferenceWallpaper));
 
-            assertThat(BitmapUtils.compareBitmaps(TestApis.wallpaper().getBitmap(),
-                    sReferenceWallpaper)).isTrue();
+            assertThat(
+                            BitmapUtils.compareBitmaps(
+                                    TestApis.wallpaper().getBitmap(), sReferenceWallpaper))
+                    .isTrue();
         }
     }
 
@@ -154,8 +164,8 @@ public final class WallpaperTest {
     public void setStream_disallowed_cannotSet() {
         TestApis.wallpaper().setStream(BitmapUtils.bitmapToInputStream(sReferenceWallpaper));
 
-        assertThat(BitmapUtils.compareBitmaps(TestApis.wallpaper().getBitmap(),
-                sOriginalWallpaper)).isTrue();
+        assertThat(BitmapUtils.compareBitmaps(TestApis.wallpaper().getBitmap(), sOriginalWallpaper))
+                .isTrue();
     }
 
     private class CleanUpWallpaperWithTestApiResource implements AutoCloseable {

@@ -38,12 +38,12 @@ import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerR
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSystemDeviceOwnerUser;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser;
+import com.android.bedstead.enterprise.policies.AffiliatedProfileOwnerOnlyUserRestrictions;
+import com.android.bedstead.enterprise.policies.UserRestrictions;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.StringTestParameter;
-import com.android.bedstead.enterprise.policies.AffiliatedProfileOwnerOnlyUserRestrictions;
-import com.android.bedstead.enterprise.policies.UserRestrictions;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.devicepolicy.DeviceOwner;
@@ -66,119 +66,115 @@ import java.lang.annotation.RetentionPolicy;
 public final class UserRestrictionsTest {
 
     @StringTestParameter({
-            CommonUserRestrictions.DISALLOW_FACTORY_RESET,
-            CommonUserRestrictions.DISALLOW_FUN,
-            CommonUserRestrictions.DISALLOW_CREATE_WINDOWS})
+        CommonUserRestrictions.DISALLOW_FACTORY_RESET,
+        CommonUserRestrictions.DISALLOW_FUN,
+        CommonUserRestrictions.DISALLOW_CREATE_WINDOWS
+    })
     @Retention(RetentionPolicy.RUNTIME)
-    private @interface DeviceOwnerOnlyUserRestrictions {
-    }
+    private @interface DeviceOwnerOnlyUserRestrictions {}
 
     @StringTestParameter({
-            CommonUserRestrictions.DISALLOW_INSTALL_APPS,
-            CommonUserRestrictions.DISALLOW_UNINSTALL_APPS,
-            CommonUserRestrictions.DISALLOW_CONFIG_CREDENTIALS,
-            CommonUserRestrictions.DISALLOW_CONFIG_VPN,
-            CommonUserRestrictions.DISALLOW_APPS_CONTROL,
-            CommonUserRestrictions.DISALLOW_ADJUST_VOLUME,
-            CommonUserRestrictions.DISALLOW_CROSS_PROFILE_COPY_PASTE,
-            CommonUserRestrictions.DISALLOW_OUTGOING_BEAM,
-            CommonUserRestrictions.ALLOW_PARENT_PROFILE_APP_LINKING,
-            CommonUserRestrictions.DISALLOW_SET_USER_ICON,
-            CommonUserRestrictions.DISALLOW_AUTOFILL,
-            CommonUserRestrictions.DISALLOW_UNIFIED_PASSWORD
+        CommonUserRestrictions.DISALLOW_INSTALL_APPS,
+        CommonUserRestrictions.DISALLOW_UNINSTALL_APPS,
+        CommonUserRestrictions.DISALLOW_CONFIG_CREDENTIALS,
+        CommonUserRestrictions.DISALLOW_CONFIG_VPN,
+        CommonUserRestrictions.DISALLOW_APPS_CONTROL,
+        CommonUserRestrictions.DISALLOW_ADJUST_VOLUME,
+        CommonUserRestrictions.DISALLOW_CROSS_PROFILE_COPY_PASTE,
+        CommonUserRestrictions.DISALLOW_OUTGOING_BEAM,
+        CommonUserRestrictions.ALLOW_PARENT_PROFILE_APP_LINKING,
+        CommonUserRestrictions.DISALLOW_SET_USER_ICON,
+        CommonUserRestrictions.DISALLOW_AUTOFILL,
+        CommonUserRestrictions.DISALLOW_UNIFIED_PASSWORD
     })
     @Retention(RetentionPolicy.RUNTIME)
-    private @interface AllDpcAllowedUserRestrictions {
-    }
+    private @interface AllDpcAllowedUserRestrictions {}
 
-    @StringTestParameter(value = {
-            CommonUserRestrictions.DISALLOW_CONFIG_WIFI,
-            CommonUserRestrictions.DISALLOW_CONFIG_LOCALE,
-            CommonUserRestrictions.DISALLOW_MODIFY_ACCOUNTS,
-            CommonUserRestrictions.DISALLOW_INSTALL_APPS,
-            CommonUserRestrictions.DISALLOW_UNINSTALL_APPS,
-            CommonUserRestrictions.DISALLOW_SHARE_LOCATION,
-            CommonUserRestrictions.DISALLOW_INSTALL_UNKNOWN_SOURCES,
-            CommonUserRestrictions.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY,
-            CommonUserRestrictions.DISALLOW_CONFIG_BLUETOOTH,
-            CommonUserRestrictions.DISALLOW_BLUETOOTH,
-            CommonUserRestrictions.DISALLOW_BLUETOOTH_SHARING,
-            CommonUserRestrictions.DISALLOW_USB_FILE_TRANSFER,
-            CommonUserRestrictions.DISALLOW_CONFIG_CREDENTIALS,
-            CommonUserRestrictions.DISALLOW_REMOVE_USER,
-            CommonUserRestrictions.DISALLOW_REMOVE_MANAGED_PROFILE,
-            CommonUserRestrictions.DISALLOW_DEBUGGING_FEATURES,
-            CommonUserRestrictions.DISALLOW_CONFIG_VPN,
-            CommonUserRestrictions.DISALLOW_CONFIG_DATE_TIME,
-            CommonUserRestrictions.DISALLOW_CONFIG_TETHERING,
-            CommonUserRestrictions.DISALLOW_NETWORK_RESET,
-            CommonUserRestrictions.DISALLOW_FACTORY_RESET,
-            CommonUserRestrictions.DISALLOW_ADD_USER,
-            CommonUserRestrictions.DISALLOW_ADD_MANAGED_PROFILE,
-            CommonUserRestrictions.DISALLOW_ADD_CLONE_PROFILE,
-            CommonUserRestrictions.DISALLOW_ADD_PRIVATE_PROFILE,
-            CommonUserRestrictions.ENSURE_VERIFY_APPS,
-            CommonUserRestrictions.DISALLOW_CONFIG_CELL_BROADCASTS,
-            CommonUserRestrictions.DISALLOW_CONFIG_MOBILE_NETWORKS,
-            CommonUserRestrictions.DISALLOW_APPS_CONTROL,
-            CommonUserRestrictions.DISALLOW_MOUNT_PHYSICAL_MEDIA,
-            CommonUserRestrictions.DISALLOW_UNMUTE_MICROPHONE,
-            CommonUserRestrictions.DISALLOW_ADJUST_VOLUME,
-            CommonUserRestrictions.DISALLOW_FUN,
-            CommonUserRestrictions.DISALLOW_CREATE_WINDOWS,
-            CommonUserRestrictions.DISALLOW_SYSTEM_ERROR_DIALOGS,
-            CommonUserRestrictions.DISALLOW_CROSS_PROFILE_COPY_PASTE,
-            CommonUserRestrictions.DISALLOW_OUTGOING_BEAM,
-            CommonUserRestrictions.DISALLOW_WALLPAPER,
-            CommonUserRestrictions.DISALLOW_SAFE_BOOT,
-            CommonUserRestrictions.ALLOW_PARENT_PROFILE_APP_LINKING,
-            CommonUserRestrictions.DISALLOW_RECORD_AUDIO,
-            DISALLOW_CAMERA,
-            CommonUserRestrictions.DISALLOW_RUN_IN_BACKGROUND,
-            CommonUserRestrictions.DISALLOW_DATA_ROAMING,
-            CommonUserRestrictions.DISALLOW_SET_USER_ICON,
-            CommonUserRestrictions.DISALLOW_SET_WALLPAPER,
-            CommonUserRestrictions.DISALLOW_OEM_UNLOCK,
-            CommonUserRestrictions.DISALLOW_UNMUTE_DEVICE,
-            CommonUserRestrictions.DISALLOW_AUTOFILL,
-            CommonUserRestrictions.DISALLOW_CONTENT_CAPTURE,
-            CommonUserRestrictions.DISALLOW_CONTENT_SUGGESTIONS,
-            CommonUserRestrictions.DISALLOW_USER_SWITCH,
-            CommonUserRestrictions.DISALLOW_UNIFIED_PASSWORD,
-            CommonUserRestrictions.DISALLOW_CONFIG_LOCATION,
-            CommonUserRestrictions.DISALLOW_AIRPLANE_MODE,
-            CommonUserRestrictions.DISALLOW_CONFIG_BRIGHTNESS,
-            CommonUserRestrictions.DISALLOW_SHARE_INTO_MANAGED_PROFILE,
-            CommonUserRestrictions.DISALLOW_AMBIENT_DISPLAY,
-            CommonUserRestrictions.DISALLOW_CONFIG_SCREEN_TIMEOUT,
-            CommonUserRestrictions.DISALLOW_PRINTING,
-            CommonUserRestrictions.DISALLOW_CONFIG_PRIVATE_DNS,
-            CommonUserRestrictions.DISALLOW_MICROPHONE_TOGGLE,
-            CommonUserRestrictions.DISALLOW_CAMERA_TOGGLE,
-            CommonUserRestrictions.DISALLOW_CHANGE_WIFI_STATE,
-            CommonUserRestrictions.DISALLOW_WIFI_TETHERING,
-            CommonUserRestrictions.DISALLOW_SHARING_ADMIN_CONFIGURED_WIFI,
-            CommonUserRestrictions.DISALLOW_WIFI_DIRECT,
-            CommonUserRestrictions.DISALLOW_ADD_WIFI_CONFIG,
-            CommonUserRestrictions.DISALLOW_SIM_GLOBALLY
-    })
+    @StringTestParameter(
+            value = {
+                CommonUserRestrictions.DISALLOW_CONFIG_WIFI,
+                CommonUserRestrictions.DISALLOW_CONFIG_LOCALE,
+                CommonUserRestrictions.DISALLOW_MODIFY_ACCOUNTS,
+                CommonUserRestrictions.DISALLOW_INSTALL_APPS,
+                CommonUserRestrictions.DISALLOW_UNINSTALL_APPS,
+                CommonUserRestrictions.DISALLOW_SHARE_LOCATION,
+                CommonUserRestrictions.DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                CommonUserRestrictions.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY,
+                CommonUserRestrictions.DISALLOW_CONFIG_BLUETOOTH,
+                CommonUserRestrictions.DISALLOW_BLUETOOTH,
+                CommonUserRestrictions.DISALLOW_BLUETOOTH_SHARING,
+                CommonUserRestrictions.DISALLOW_USB_FILE_TRANSFER,
+                CommonUserRestrictions.DISALLOW_CONFIG_CREDENTIALS,
+                CommonUserRestrictions.DISALLOW_REMOVE_USER,
+                CommonUserRestrictions.DISALLOW_REMOVE_MANAGED_PROFILE,
+                CommonUserRestrictions.DISALLOW_DEBUGGING_FEATURES,
+                CommonUserRestrictions.DISALLOW_CONFIG_VPN,
+                CommonUserRestrictions.DISALLOW_CONFIG_DATE_TIME,
+                CommonUserRestrictions.DISALLOW_CONFIG_TETHERING,
+                CommonUserRestrictions.DISALLOW_NETWORK_RESET,
+                CommonUserRestrictions.DISALLOW_FACTORY_RESET,
+                CommonUserRestrictions.DISALLOW_ADD_USER,
+                CommonUserRestrictions.DISALLOW_ADD_MANAGED_PROFILE,
+                CommonUserRestrictions.DISALLOW_ADD_CLONE_PROFILE,
+                CommonUserRestrictions.DISALLOW_ADD_PRIVATE_PROFILE,
+                CommonUserRestrictions.ENSURE_VERIFY_APPS,
+                CommonUserRestrictions.DISALLOW_CONFIG_CELL_BROADCASTS,
+                CommonUserRestrictions.DISALLOW_CONFIG_MOBILE_NETWORKS,
+                CommonUserRestrictions.DISALLOW_APPS_CONTROL,
+                CommonUserRestrictions.DISALLOW_MOUNT_PHYSICAL_MEDIA,
+                CommonUserRestrictions.DISALLOW_UNMUTE_MICROPHONE,
+                CommonUserRestrictions.DISALLOW_ADJUST_VOLUME,
+                CommonUserRestrictions.DISALLOW_FUN,
+                CommonUserRestrictions.DISALLOW_CREATE_WINDOWS,
+                CommonUserRestrictions.DISALLOW_SYSTEM_ERROR_DIALOGS,
+                CommonUserRestrictions.DISALLOW_CROSS_PROFILE_COPY_PASTE,
+                CommonUserRestrictions.DISALLOW_OUTGOING_BEAM,
+                CommonUserRestrictions.DISALLOW_WALLPAPER,
+                CommonUserRestrictions.DISALLOW_SAFE_BOOT,
+                CommonUserRestrictions.ALLOW_PARENT_PROFILE_APP_LINKING,
+                CommonUserRestrictions.DISALLOW_RECORD_AUDIO,
+                DISALLOW_CAMERA,
+                CommonUserRestrictions.DISALLOW_RUN_IN_BACKGROUND,
+                CommonUserRestrictions.DISALLOW_DATA_ROAMING,
+                CommonUserRestrictions.DISALLOW_SET_USER_ICON,
+                CommonUserRestrictions.DISALLOW_SET_WALLPAPER,
+                CommonUserRestrictions.DISALLOW_OEM_UNLOCK,
+                CommonUserRestrictions.DISALLOW_UNMUTE_DEVICE,
+                CommonUserRestrictions.DISALLOW_AUTOFILL,
+                CommonUserRestrictions.DISALLOW_CONTENT_CAPTURE,
+                CommonUserRestrictions.DISALLOW_CONTENT_SUGGESTIONS,
+                CommonUserRestrictions.DISALLOW_USER_SWITCH,
+                CommonUserRestrictions.DISALLOW_UNIFIED_PASSWORD,
+                CommonUserRestrictions.DISALLOW_CONFIG_LOCATION,
+                CommonUserRestrictions.DISALLOW_AIRPLANE_MODE,
+                CommonUserRestrictions.DISALLOW_CONFIG_BRIGHTNESS,
+                CommonUserRestrictions.DISALLOW_SHARE_INTO_MANAGED_PROFILE,
+                CommonUserRestrictions.DISALLOW_AMBIENT_DISPLAY,
+                CommonUserRestrictions.DISALLOW_CONFIG_SCREEN_TIMEOUT,
+                CommonUserRestrictions.DISALLOW_PRINTING,
+                CommonUserRestrictions.DISALLOW_CONFIG_PRIVATE_DNS,
+                CommonUserRestrictions.DISALLOW_MICROPHONE_TOGGLE,
+                CommonUserRestrictions.DISALLOW_CAMERA_TOGGLE,
+                CommonUserRestrictions.DISALLOW_CHANGE_WIFI_STATE,
+                CommonUserRestrictions.DISALLOW_WIFI_TETHERING,
+                CommonUserRestrictions.DISALLOW_SHARING_ADMIN_CONFIGURED_WIFI,
+                CommonUserRestrictions.DISALLOW_WIFI_DIRECT,
+                CommonUserRestrictions.DISALLOW_ADD_WIFI_CONFIG,
+                CommonUserRestrictions.DISALLOW_SIM_GLOBALLY
+            })
     @Retention(RetentionPolicy.RUNTIME)
-    private @interface AllUserRestrictions {
-    }
+    private @interface AllUserRestrictions {}
 
     @StringTestParameter({
-            CommonUserRestrictions.DISALLOW_OUTGOING_CALLS,
-            CommonUserRestrictions.DISALLOW_SMS
+        CommonUserRestrictions.DISALLOW_OUTGOING_CALLS,
+        CommonUserRestrictions.DISALLOW_SMS
     })
     @Retention(RetentionPolicy.RUNTIME)
-    private @interface DefaultSecondaryUserRestrictions {
-    }
+    private @interface DefaultSecondaryUserRestrictions {}
 
     private static final String ANY_USER_RESTRICTION = CommonUserRestrictions.DISALLOW_CONFIG_WIFI;
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Test
     @IncludeRunOnSystemDeviceOwnerUser
@@ -186,9 +182,11 @@ public final class UserRestrictionsTest {
     @Postsubmit(reason = "new test")
     public void getUserRestrictions_allDefaultUserRestrictions_returnFalse(
             @AllUserRestrictions String restriction) {
-        assertThat(dpc(sDeviceState).devicePolicyManager()
-                .getUserRestrictions(dpc(sDeviceState).componentName())
-                .getBoolean(restriction))
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getUserRestrictions(dpc(sDeviceState).componentName())
+                                .getBoolean(restriction))
                 .isFalse();
     }
 
@@ -196,21 +194,25 @@ public final class UserRestrictionsTest {
     @Postsubmit(reason = "new test")
     public void getUserRestrictions_containsAddedRestriction(
             @AllDpcAllowedUserRestrictions String restriction) {
-        boolean hasRestrictionOriginally = dpc(sDeviceState)
-                .userManager().hasUserRestriction(restriction);
+        boolean hasRestrictionOriginally =
+                dpc(sDeviceState).userManager().hasUserRestriction(restriction);
 
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), restriction);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), restriction);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getUserRestrictions(dpc(sDeviceState).componentName())
-                    .getBoolean(restriction))
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getUserRestrictions(dpc(sDeviceState).componentName())
+                                    .getBoolean(restriction))
                     .isTrue();
         } finally {
             if (!hasRestrictionOriginally) {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), restriction);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(dpc(sDeviceState).componentName(), restriction);
             }
         }
     }
@@ -219,18 +221,20 @@ public final class UserRestrictionsTest {
     @Postsubmit(reason = "new test")
     public void hasUserRestriction_containsAddedRestriction(
             @AllDpcAllowedUserRestrictions String restriction) {
-        boolean hasRestrictionOriginally = dpc(sDeviceState)
-                .userManager().hasUserRestriction(restriction);
+        boolean hasRestrictionOriginally =
+                dpc(sDeviceState).userManager().hasUserRestriction(restriction);
 
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), restriction);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), restriction);
 
             assertThat(dpc(sDeviceState).userManager().hasUserRestriction(restriction)).isTrue();
         } finally {
             if (!hasRestrictionOriginally) {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), restriction);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(dpc(sDeviceState).componentName(), restriction);
             }
         }
     }
@@ -240,25 +244,28 @@ public final class UserRestrictionsTest {
     @Postsubmit(reason = "new test")
     public void hasUserRestriction_clearUserRestriction_restrictionIsRemoved(
             @AllDpcAllowedUserRestrictions String restriction) {
-        boolean hasRestrictionOriginally = dpc(sDeviceState)
-                .userManager().hasUserRestriction(restriction);
+        boolean hasRestrictionOriginally =
+                dpc(sDeviceState).userManager().hasUserRestriction(restriction);
 
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), restriction);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), restriction);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), restriction);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), restriction);
 
-            assertThat(dpc(sDeviceState).userManager().hasUserRestriction(restriction))
-                    .isFalse();
+            assertThat(dpc(sDeviceState).userManager().hasUserRestriction(restriction)).isFalse();
         } finally {
             if (hasRestrictionOriginally) {
-                dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), restriction);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .addUserRestriction(dpc(sDeviceState).componentName(), restriction);
             } else {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), restriction);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(dpc(sDeviceState).componentName(), restriction);
             }
         }
     }
@@ -267,16 +274,16 @@ public final class UserRestrictionsTest {
     @Postsubmit(reason = "new test")
     public void clearDefaultUserRestriction_restrictionIsNotRemoved(
             @DefaultSecondaryUserRestrictions String restriction) {
-        boolean hasRestrictionOriginally = dpc(sDeviceState)
-                .userManager().hasUserRestriction(restriction);
+        boolean hasRestrictionOriginally =
+                dpc(sDeviceState).userManager().hasUserRestriction(restriction);
 
         try {
             assumeTrue(hasRestrictionOriginally);
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), restriction);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), restriction);
 
-            assertThat(dpc(sDeviceState).userManager().hasUserRestriction(restriction))
-                    .isTrue();
+            assertThat(dpc(sDeviceState).userManager().hasUserRestriction(restriction)).isTrue();
         } catch (SecurityException e) {
             // expect an exception for restrictions that cannot be set by a profile owner
             assertThat(e.getMessage())
@@ -284,8 +291,9 @@ public final class UserRestrictionsTest {
         } finally {
             if (hasRestrictionOriginally) {
                 try {
-                    dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                            dpc(sDeviceState).componentName(), restriction);
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .addUserRestriction(dpc(sDeviceState).componentName(), restriction);
                 } catch (SecurityException e) {
                     // expect an exception for restrictions that cannot be set by a profile owner
                 }
@@ -297,27 +305,33 @@ public final class UserRestrictionsTest {
     @Postsubmit(reason = "new test")
     public void getUserRestriction_clearUserRestriction_restrictionIsRemoved(
             @AllDpcAllowedUserRestrictions String restriction) {
-        boolean hasRestrictionOriginally = dpc(sDeviceState)
-                .userManager().hasUserRestriction(restriction);
+        boolean hasRestrictionOriginally =
+                dpc(sDeviceState).userManager().hasUserRestriction(restriction);
 
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), restriction);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), restriction);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), restriction);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), restriction);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getUserRestrictions(dpc(sDeviceState).componentName())
-                    .getBoolean(restriction))
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getUserRestrictions(dpc(sDeviceState).componentName())
+                                    .getBoolean(restriction))
                     .isFalse();
         } finally {
             if (hasRestrictionOriginally) {
-                dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), restriction);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .addUserRestriction(dpc(sDeviceState).componentName(), restriction);
             } else {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), restriction);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(dpc(sDeviceState).componentName(), restriction);
             }
         }
     }
@@ -326,21 +340,26 @@ public final class UserRestrictionsTest {
             policy = com.android.bedstead.enterprise.policies.DeviceOwnerOnlyUserRestrictions.class)
     @Postsubmit(reason = "new test")
     @RequireNotHeadlessSystemUserMode(
-            reason = "Since ag/I94c63d0492034af39608c3d81700f71e89e37d0e we special case main user "
-                    + "which is not taken care of in tests currently")
+            reason =
+                    "Since ag/I94c63d0492034af39608c3d81700f71e89e37d0e we special case main user "
+                            + "which is not taken care of in tests currently")
     public void addUserRestriction_deviceOwnerOnlyRestriction_throwsSecurityException(
             @DeviceOwnerOnlyUserRestrictions String restriction) {
         skipTestForFinancedDevice();
 
         try {
-            assertThrows(SecurityException.class, () -> {
-                dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), restriction);
-            });
+            assertThrows(
+                    SecurityException.class,
+                    () -> {
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(dpc(sDeviceState).componentName(), restriction);
+                    });
         } finally {
             try {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), restriction);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(dpc(sDeviceState).componentName(), restriction);
             } catch (SecurityException e) {
                 // Expected exception if the dpc is not able to change user restrictions
             }
@@ -353,12 +372,14 @@ public final class UserRestrictionsTest {
         try (BlockingBroadcastReceiver broadcastReceiver =
                 registerBroadcastReceiver(
                         sDeviceState, CommonUserRestrictions.ACTION_USER_RESTRICTIONS_CHANGED)) {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), ANY_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), ANY_USER_RESTRICTION);
             broadcastReceiver.awaitForBroadcastOrFail();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), ANY_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), ANY_USER_RESTRICTION);
         }
     }
 
@@ -368,15 +389,17 @@ public final class UserRestrictionsTest {
     @EnsureHasPermission(MANAGE_DEVICE_POLICY_CAMERA)
     public void addUserRestriction_setByPermission_appRemoved_notEnforced() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
             dpc(sDeviceState).uninstall();
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CAMERA)).isFalse();
         } finally {
             try {
-                dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CAMERA);
             } catch (Exception e) {
                 // expected if dpc is no longer active
             }
@@ -389,12 +412,14 @@ public final class UserRestrictionsTest {
     public void addUserRestriction_setByDmrh() throws Exception {
         var um = TestApis.context().instrumentedContext().getSystemService(UserManager.class);
 
-        dpmRoleHolder(sDeviceState).devicePolicyManager()
+        dpmRoleHolder(sDeviceState)
+                .devicePolicyManager()
                 .addUserRestriction(null, DISALLOW_MODIFY_ACCOUNTS);
 
         assertThat(um.hasUserRestriction(DISALLOW_MODIFY_ACCOUNTS)).isTrue();
 
-        dpmRoleHolder(sDeviceState).devicePolicyManager()
+        dpmRoleHolder(sDeviceState)
+                .devicePolicyManager()
                 .clearUserRestriction(null, DISALLOW_MODIFY_ACCOUNTS);
 
         assertThat(um.hasUserRestriction(DISALLOW_MODIFY_ACCOUNTS)).isFalse();
@@ -403,14 +428,16 @@ public final class UserRestrictionsTest {
     @PolicyAppliesTest(policy = UserRestrictions.class)
     @Postsubmit(reason = "new test")
     public void clearUserRestriction_sendsBroadcastToReceiversInUser() {
-        dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                dpc(sDeviceState).componentName(), ANY_USER_RESTRICTION);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .addUserRestriction(dpc(sDeviceState).componentName(), ANY_USER_RESTRICTION);
         try (BlockingBroadcastReceiver broadcastReceiver =
                 registerBroadcastReceiver(
                         sDeviceState, CommonUserRestrictions.ACTION_USER_RESTRICTIONS_CHANGED)) {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), ANY_USER_RESTRICTION);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), ANY_USER_RESTRICTION);
             broadcastReceiver.awaitForBroadcastOrFail();
         }
     }

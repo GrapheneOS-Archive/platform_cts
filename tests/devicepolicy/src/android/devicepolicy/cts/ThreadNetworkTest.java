@@ -40,11 +40,11 @@ import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestrict
 import com.android.bedstead.enterprise.annotations.EnsureHasUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DisallowThreadNetwork;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.enterprise.policies.DisallowThreadNetwork;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.PermissionContext;
 import com.android.compatibility.common.util.ApiTest;
@@ -66,23 +66,26 @@ import java.util.concurrent.TimeUnit;
 @RequiresFlagsEnabled(Flags.FLAG_THREAD_USER_RESTRICTION_ENABLED)
 public final class ThreadNetworkTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
     private static final Context sContext = TestApis.context().instrumentedContext();
     private static final ThreadNetworkManager sThreadNetworkManager =
             sContext.getSystemService(ThreadNetworkManager.class);
 
     @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @CannotSetPolicyTest(policy = DisallowThreadNetwork.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_THREAD_NETWORK")
     public void setUserRestriction_disallowThreadNetwork_throwsSecurityException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_THREAD_NETWORK));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_THREAD_NETWORK));
     }
 
     @PolicyAppliesTest(policy = DisallowThreadNetwork.class)
@@ -90,14 +93,17 @@ public final class ThreadNetworkTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_THREAD_NETWORK")
     public void setUserRestriction_disallowThreadNetwork_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_THREAD_NETWORK);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_THREAD_NETWORK);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_THREAD_NETWORK))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_THREAD_NETWORK);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_THREAD_NETWORK);
         }
     }
 
@@ -106,15 +112,18 @@ public final class ThreadNetworkTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_THREAD_NETWORK")
     public void setUserRestriction_disallowThreadNetwork_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_THREAD_NETWORK);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_THREAD_NETWORK);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_THREAD_NETWORK))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_THREAD_NETWORK);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_THREAD_NETWORK);
         }
     }
 
@@ -126,7 +135,7 @@ public final class ThreadNetworkTest {
     public void enableThread_disallowThreadNetworkIsSet_failWithFailedPrecondition()
             throws Exception {
         try (PermissionContext p =
-                     TestApis.permissions().withPermission(THREAD_NETWORK_PRIVILEGED)) {
+                TestApis.permissions().withPermission(THREAD_NETWORK_PRIVILEGED)) {
             ThreadNetworkController controller =
                     sThreadNetworkManager.getAllThreadNetworkControllers().get(0);
             CompletableFuture<Boolean> setEnabledFuture = new CompletableFuture<>();
@@ -134,8 +143,10 @@ public final class ThreadNetworkTest {
             controller.setEnabled(
                     true, sContext.getMainExecutor(), newOutcomeReceiver(setEnabledFuture));
 
-            ExecutionException thrown = assertThrows(
-                    ExecutionException.class, () -> setEnabledFuture.get(1, TimeUnit.SECONDS));
+            ExecutionException thrown =
+                    assertThrows(
+                            ExecutionException.class,
+                            () -> setEnabledFuture.get(1, TimeUnit.SECONDS));
             ThreadNetworkException cause = (ThreadNetworkException) thrown.getCause();
             assertThat(cause.getErrorCode()).isEqualTo(ERROR_FAILED_PRECONDITION);
         }
@@ -148,7 +159,7 @@ public final class ThreadNetworkTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_THREAD_NETWORK")
     public void enableThread_disallowThreadIsNotSet_success() throws Exception {
         try (PermissionContext p =
-                     TestApis.permissions().withPermission(THREAD_NETWORK_PRIVILEGED)) {
+                TestApis.permissions().withPermission(THREAD_NETWORK_PRIVILEGED)) {
             ThreadNetworkController controller =
                     sThreadNetworkManager.getAllThreadNetworkControllers().get(0);
             CompletableFuture<Boolean> setEnabledFuture = new CompletableFuture<>();
@@ -169,14 +180,15 @@ public final class ThreadNetworkTest {
     private static OutcomeReceiver<Void, ThreadNetworkException> newOutcomeReceiver(
             CompletableFuture<Boolean> future) {
         return new OutcomeReceiver<Void, ThreadNetworkException>() {
-                @Override
-                public void onResult(Void v) {
-                    future.complete(true);
-                }
-                @Override
-                public void onError(ThreadNetworkException exp) {
-                    future.completeExceptionally(exp);
-                }
+            @Override
+            public void onResult(Void v) {
+                future.complete(true);
+            }
+
+            @Override
+            public void onError(ThreadNetworkException exp) {
+                future.completeExceptionally(exp);
+            }
         };
     }
 }

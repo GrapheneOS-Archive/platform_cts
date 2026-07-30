@@ -20,7 +20,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
-import android.media.AudioAttributes.USAGE_ALARM
 import android.media.AudioAttributes.USAGE_MEDIA
 import android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION
 import android.media.AudioDeviceAttributes
@@ -48,6 +47,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.AdoptShellPermissionsRule
 import com.android.compatibility.common.util.FrameworkSpecificTest
 import com.android.media.audio.Flags.callCentralizationImpl
+import com.android.media.mediatestutils.DeferScope
 import com.android.media.mediatestutils.withDefer
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executors
@@ -100,8 +100,7 @@ class AudioModeSessionTest {
         assumeFalse(pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE))
     }
 
-    @After
-    fun tearDown() = executor.shutdown()
+    @After fun tearDown() = executor.shutdown()
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
@@ -125,13 +124,9 @@ class AudioModeSessionTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
     fun testAudioRoute_builderAndMethods() = withDefer {
-        val routesChannel = Channel<List<AudioModeSession.AudioRoute>>(Channel.UNLIMITED)
-        val callback = sessionCallback(onRoutes = { routesChannel.trySend(it) })
-
         val request = AudioModeSession.Request.Builder().build()
-        val session = audioManager.createAudioModeSession(request, executor, callback)
-        autoClose(session)
-        val routes = waitFor("routes") { routesChannel.receive() }
+        val session = createAudioModeSession(request)
+        val routes = session.availableRoutes
         assertThat(routes).isNotEmpty()
 
         val firstRoute = routes[0]
@@ -148,17 +143,8 @@ class AudioModeSessionTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
-    fun testAudioModeSession_basicFlow() =  withDefer {
-        val routesChannel = Channel<List<AudioModeSession.AudioRoute>>(Channel.UNLIMITED)
-        val resultChannel = Channel<RoutingResult>(Channel.UNLIMITED)
-
-        val callback =
-            sessionCallback(
-                onRoutes = { routesChannel.trySend(it) },
-                onResult = { id, route, status ->
-                    resultChannel.trySend(RoutingResult(id, route, status))
-                },
-            )
+    fun testAudioModeSession_basicFlow() = withDefer {
+        val callback = TestSessionCallback()
 
         val request =
             AudioModeSession.Request.Builder()
@@ -169,19 +155,16 @@ class AudioModeSessionTest {
                 }
                 .build()
 
-        val session = audioManager.createAudioModeSession(request, executor, callback)
-        autoClose(session)
+        val session = createAudioModeSession(request, callback)
         assertThat(session).isNotNull()
 
-        val routes = waitFor("routes") { routesChannel.receive() }
+        val routes = session.availableRoutes
         assertThat(routes).isNotEmpty()
-        assertThat(session.availableRoutes).containsExactlyElementsIn(routes)
 
         val speakerRoute = routes.find { it.primaryDevice.type == TYPE_BUILTIN_SPEAKER }
         assumeTrue(
             "Speaker and Earpiece route required",
-            speakerRoute != null &&
-                routes.any { it.primaryDevice.type == TYPE_BUILTIN_EARPIECE },
+            speakerRoute != null && routes.any { it.primaryDevice.type == TYPE_BUILTIN_EARPIECE },
         )
 
         val modeListener = ModeListener()
@@ -190,10 +173,10 @@ class AudioModeSessionTest {
         assertThat(audioManager.mode).isEqualTo(MODE_IN_COMMUNICATION)
 
         // consume the first default routing result
-        waitFor("default routing result") { resultChannel.receive() }
+        waitFor("default routing result") { callback.resultChannel.receive() }
 
         val requestId = session.setRequestedRoute(speakerRoute!!)
-        val result = waitFor("routing result") { resultChannel.receive() }
+        val result = waitFor("routing result") { callback.resultChannel.receive() }
 
         assertThat(result.requestId).isEqualTo(requestId)
         assertThat(result.status).isEqualTo(ROUTING_RESULT_SUCCESSFUL)
@@ -208,8 +191,7 @@ class AudioModeSessionTest {
     fun testAudioModeSession_updateModeAndUseCase() = withDefer {
         val request = AudioModeSession.Request.Builder().build()
 
-        val session = audioManager.createAudioModeSession(request, executor, sessionCallback())
-        autoClose(session)
+        val session = createAudioModeSession(request)
         assertThat(session).isNotNull()
         val modeListener = ModeListener()
         autoClose(modeListener)
@@ -229,12 +211,10 @@ class AudioModeSessionTest {
     @Ignore
     @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
     fun testAudioModeSession_clientPause() = withDefer {
-        val request = AudioModeSession.Request.Builder()
-                .setInitialMode(MODE_IN_COMMUNICATION)
-                .build()
+        val request =
+            AudioModeSession.Request.Builder().setInitialMode(MODE_IN_COMMUNICATION).build()
 
-        val session = audioManager.createAudioModeSession(request, executor, sessionCallback())
-        autoClose(session)
+        val session = createAudioModeSession(request)
         assertThat(session).isNotNull()
         val modeListener = ModeListener()
         autoClose(modeListener)
@@ -254,8 +234,8 @@ class AudioModeSessionTest {
     @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
     fun testAudioModeSession_focusGain_sessionBegin() = withDefer {
         // focus holding mode
-        val request = AudioModeSession.Request.Builder()
-                .setInitialMode(MODE_IN_COMMUNICATION).build()
+        val request =
+            AudioModeSession.Request.Builder().setInitialMode(MODE_IN_COMMUNICATION).build()
 
         val focusListener = FocusListener()
         autoClose(focusListener)
@@ -264,8 +244,7 @@ class AudioModeSessionTest {
             .isEqualTo(AUDIOFOCUS_REQUEST_GRANTED)
         defer { audioManager.abandonAudioFocusRequest(focusRequest) }
 
-        val session = audioManager.createAudioModeSession(request, executor, sessionCallback())
-        autoClose(session)
+        val session = createAudioModeSession(request)
         assertThat(session).isNotNull()
 
         val loss = focusListener.awaitFocusChange()
@@ -275,11 +254,10 @@ class AudioModeSessionTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
     fun testAudioModeSession_focusLocked() = withDefer {
-        val request = AudioModeSession.Request.Builder()
-            .setInitialMode(MODE_IN_COMMUNICATION).build()
+        val request =
+            AudioModeSession.Request.Builder().setInitialMode(MODE_IN_COMMUNICATION).build()
 
-        val session = audioManager.createAudioModeSession(request, executor, sessionCallback())
-        autoClose(session)
+        val session = createAudioModeSession(request)
 
         val focusListener = FocusListener()
         autoClose(focusListener)
@@ -292,8 +270,8 @@ class AudioModeSessionTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
     fun testAudioModeSession_focus_sessionEnd() = withDefer {
-        val request = AudioModeSession.Request.Builder()
-                .setInitialMode(MODE_IN_COMMUNICATION).build()
+        val request =
+            AudioModeSession.Request.Builder().setInitialMode(MODE_IN_COMMUNICATION).build()
 
         val focusListener = FocusListener()
         autoClose(focusListener)
@@ -303,9 +281,7 @@ class AudioModeSessionTest {
             .isEqualTo(AUDIOFOCUS_REQUEST_GRANTED)
         defer { audioManager.abandonAudioFocusRequest(focusRequest) }
 
-
-        val session = audioManager.createAudioModeSession(request, executor, sessionCallback())
-        autoClose(session)
+        val session = createAudioModeSession(request)
         assertThat(session).isNotNull()
 
         val loss = focusListener.awaitFocusChange()
@@ -316,7 +292,6 @@ class AudioModeSessionTest {
         val gain = focusListener.awaitFocusChange()
         assertThat(gain).isEqualTo(AUDIOFOCUS_GAIN)
     }
-
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
@@ -333,8 +308,7 @@ class AudioModeSessionTest {
             .isEqualTo(AUDIOFOCUS_REQUEST_GRANTED)
         defer { audioManager.abandonAudioFocusRequest(focusRequest) }
 
-        val session = audioManager.createAudioModeSession(request, executor, sessionCallback())
-        autoClose(session)
+        val session = createAudioModeSession(request)
 
         var change = focusListener.awaitFocusChange()
         assertThat(change).isEqualTo(AUDIOFOCUS_LOSS_TRANSIENT)
@@ -351,50 +325,34 @@ class AudioModeSessionTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
     fun testAudioModeSession_defaultRoutingEarpiece() = withDefer {
-        val resultChannel = Channel<RoutingResult>(Channel.UNLIMITED)
-        val callback =
-            sessionCallback(
-                onResult = { id, route, status ->
-                    resultChannel.trySend(RoutingResult(id, route, status))
-                }
-            )
+        val callback = TestSessionCallback()
 
         val request = AudioModeSession.Request.Builder().build()
 
-        val session = audioManager.createAudioModeSession(request, executor, callback)
-        autoClose(session)
+        val session = createAudioModeSession(request, callback)
 
         val earpieceRoute =
             session.availableRoutes.find { it.primaryDevice.type == TYPE_BUILTIN_EARPIECE }
         assumeTrue("Earpiece route not found", earpieceRoute != null)
 
-        val result = waitFor("routing result") { resultChannel.receive() }
+        val result = waitFor("routing result") { callback.resultChannel.receive() }
         assertThat(result.route?.primaryDevice?.type).isEqualTo(TYPE_BUILTIN_EARPIECE)
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_FUSED_TELECOM_ROUTE_API)
     fun testAudioModeSession_defaultRoutingSpeaker() = withDefer {
-        val resultChannel = Channel<RoutingResult>(Channel.UNLIMITED)
-        val callback =
-            sessionCallback(
-                onResult = { id, route, status ->
-                    resultChannel.trySend(RoutingResult(id, route, status))
-                }
-            )
+        val callback = TestSessionCallback()
 
-        val request = AudioModeSession.Request.Builder()
-            .setDisplayActiveUseCase(true)
-            .build()
+        val request = AudioModeSession.Request.Builder().setDisplayActiveUseCase(true).build()
 
-        val session = audioManager.createAudioModeSession(request, executor, callback)
-        autoClose(session)
+        val session = createAudioModeSession(request, callback)
 
         val speakerRoute =
             session.availableRoutes.find { it.primaryDevice.type == TYPE_BUILTIN_SPEAKER }
         assumeTrue("Speaker route not found", speakerRoute != null)
 
-        val result = waitFor("routing result") { resultChannel.receive() }
+        val result = waitFor("routing result") { callback.resultChannel.receive() }
         assertThat(result.route?.primaryDevice?.type).isEqualTo(TYPE_BUILTIN_SPEAKER)
     }
 
@@ -420,13 +378,7 @@ class AudioModeSessionTest {
         audioManager.setPreferredDeviceForStrategy(strategyForVoice!!, deviceAttributes)
         defer { audioManager.removePreferredDeviceForStrategy(strategyForVoice!!) }
 
-        val resultChannel = Channel<RoutingResult>(Channel.UNLIMITED)
-        val callback =
-            sessionCallback(
-                onResult = { id, route, status ->
-                    resultChannel.trySend(RoutingResult(id, route, status))
-                }
-            )
+        val callback = TestSessionCallback()
 
         val request =
             AudioModeSession.Request.Builder()
@@ -436,12 +388,26 @@ class AudioModeSessionTest {
                 }
                 .build()
 
-        val session = audioManager.createAudioModeSession(request, executor, callback)
-        autoClose(session)
+        val session = createAudioModeSession(request, callback)
         assertThat(session).isNotNull()
 
-        val result = waitFor("routing result") { resultChannel.receive() }
+        val result = waitFor("routing result") { callback.resultChannel.receive() }
         assertThat(result.route?.primaryDevice?.type).isEqualTo(TYPE_BUILTIN_SPEAKER)
+    }
+
+    private fun DeferScope.createAudioModeSession(
+        request: AudioModeSession.Request,
+        callback: TestSessionCallback = TestSessionCallback(),
+    ): AudioModeSession {
+        val session = audioManager.createAudioModeSession(request, executor, callback)
+        defer {
+            session.close()
+            waitFor("session closed callback") {
+                callback.closedChannel.receive()
+            }
+        }
+        waitFor("session initialization") { callback.routesChannel.receive() }
+        return session
     }
 
     private fun <T> waitFor(
@@ -459,45 +425,50 @@ class AudioModeSessionTest {
 
     private fun mediaFocusRequest(focusListener: AudioManager.OnAudioFocusChangeListener) =
         AudioFocusRequest.Builder(AUDIOFOCUS_GAIN)
-                .apply {
-                    setOnAudioFocusChangeListener(focusListener)
-                    setAudioAttributes(
-                        AudioAttributes.Builder().apply { setUsage(USAGE_MEDIA) }.build()
-                    )
-                }
-                .build()
-
-
-    private fun sessionCallback(
-        onRoutes: (List<AudioModeSession.AudioRoute>) -> Unit = {},
-        onResult: (Int, AudioModeSession.AudioRoute?, Int) -> Unit = { _, _, _ -> },
-    ) =
-        object : AudioModeSession.Callback {
-            override fun onAvailableRoutesChanged(
-                availableRoutes: List<AudioModeSession.AudioRoute>
-            ) {
-                onRoutes(availableRoutes)
+            .apply {
+                setOnAudioFocusChangeListener(focusListener)
+                setAudioAttributes(
+                    AudioAttributes.Builder().apply { setUsage(USAGE_MEDIA) }.build()
+                )
             }
+            .build()
 
-            override fun onExternalRequestedRouteChanged(
-                newRoute: AudioModeSession.AudioRoute?,
-                requestId: Int,
-            ) {}
+    private class TestSessionCallback : AudioModeSession.Callback {
+        val routesChannel = Channel<List<AudioModeSession.AudioRoute>>(Channel.UNLIMITED)
+        val resultChannel = Channel<RoutingResult>(Channel.UNLIMITED)
+        val pausedChannel = Channel<Unit>(Channel.UNLIMITED)
+        val resumedChannel = Channel<Int>(Channel.UNLIMITED)
+        val closedChannel = Channel<Unit>(Channel.UNLIMITED)
 
-            override fun onPaused() {}
-
-            override fun onResumed(requestId: Int) {}
-
-            override fun onClosed() {}
-
-            override fun onRoutingResult(
-                requestId: Int,
-                route: AudioModeSession.AudioRoute?,
-                status: Int,
-            ) {
-                onResult(requestId, route, status)
-            }
+        override fun onAvailableRoutesChanged(availableRoutes: List<AudioModeSession.AudioRoute>) {
+            routesChannel.trySend(availableRoutes)
         }
+
+        override fun onExternalRequestedRouteChanged(
+            newRoute: AudioModeSession.AudioRoute?,
+            requestId: Int,
+        ) {}
+
+        override fun onPaused() {
+            pausedChannel.trySend(Unit)
+        }
+
+        override fun onResumed(requestId: Int) {
+            resumedChannel.trySend(requestId)
+        }
+
+        override fun onClosed() {
+            closedChannel.trySend(Unit)
+        }
+
+        override fun onRoutingResult(
+            requestId: Int,
+            route: AudioModeSession.AudioRoute?,
+            status: Int,
+        ) {
+            resultChannel.trySend(RoutingResult(requestId, route, status))
+        }
+    }
 
     private data class RoutingResult(
         val requestId: Int,
@@ -561,12 +532,14 @@ class AudioModeSessionTest {
     @RequiresFlagsEnabled(Flags.FLAG_MULTI_DEVICE_SUPPORT_API)
     fun testGetModeSessionSupport() {
         val support = audioManager.modeSessionSupport
-        val validMask = AudioManager.MODE_SESSION_SUPPORT_MULTI_DEVICE or
+        val validMask =
+            AudioManager.MODE_SESSION_SUPPORT_MULTI_DEVICE or
                 AudioManager.MODE_SESSION_SUPPORT_CONCURRENT
         assertThat(support and validMask.inv()).isEqualTo(0)
 
         val expectedMultiDeviceSupport = callCentralizationImpl()
-        val hasMultiDeviceSupport = (support and AudioManager.MODE_SESSION_SUPPORT_MULTI_DEVICE) != 0
+        val hasMultiDeviceSupport =
+            (support and AudioManager.MODE_SESSION_SUPPORT_MULTI_DEVICE) != 0
         assertThat(hasMultiDeviceSupport).isEqualTo(expectedMultiDeviceSupport)
     }
 }

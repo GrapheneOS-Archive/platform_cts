@@ -32,12 +32,12 @@ import android.app.admin.DevicePolicyManager;
 import android.os.PersistableBundle;
 import android.os.UserManager;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.policies.CreateAndManageUser;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.multiuser.annotations.EnsureCanAddSecondaryUser;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.users.UserReference;
@@ -58,17 +58,21 @@ public final class CreateAndManageUserTest {
     private static final PersistableBundle ADMIN_EXTRAS = new PersistableBundle();
     private static final int FLAGS = 0;
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = CreateAndManageUser.class)
     public void createAndManageUser_userExists() {
-        try (UserReference user = UserReference.of(dpc(sDeviceState).devicePolicyManager()
-                .createAndManageUser(
-                        dpc(sDeviceState).componentName(),
-                        USER_NAME, dpc(sDeviceState).componentName(), ADMIN_EXTRAS, FLAGS))) {
+        try (UserReference user =
+                UserReference.of(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .createAndManageUser(
+                                        dpc(sDeviceState).componentName(),
+                                        USER_NAME,
+                                        dpc(sDeviceState).componentName(),
+                                        ADMIN_EXTRAS,
+                                        FLAGS))) {
             assertThat(user.exists()).isTrue();
         }
     }
@@ -78,15 +82,22 @@ public final class CreateAndManageUserTest {
     public void createAndManageUser_lowStorage_throwOperationException() {
         try {
             TestApis.settings().global().putInt(SYS_STORAGE_THRESHOLD_PERCENTAGE, 100);
-            TestApis.settings().global().putString(SYS_STORAGE_THRESHOLD_MAX_BYTES,
-                    String.valueOf(Long.MAX_VALUE));
+            TestApis.settings()
+                    .global()
+                    .putString(SYS_STORAGE_THRESHOLD_MAX_BYTES, String.valueOf(Long.MAX_VALUE));
 
-            UserManager.UserOperationException e = expectThrows(
-                    UserManager.UserOperationException.class,
-                    () -> dpc(sDeviceState).devicePolicyManager().createAndManageUser(
-                            dpc(sDeviceState).componentName(),
-                            USER_NAME, dpc(sDeviceState).componentName(), ADMIN_EXTRAS, FLAGS)
-            );
+            UserManager.UserOperationException e =
+                    expectThrows(
+                            UserManager.UserOperationException.class,
+                            () ->
+                                    dpc(sDeviceState)
+                                            .devicePolicyManager()
+                                            .createAndManageUser(
+                                                    dpc(sDeviceState).componentName(),
+                                                    USER_NAME,
+                                                    dpc(sDeviceState).componentName(),
+                                                    ADMIN_EXTRAS,
+                                                    FLAGS));
 
             assertThat(e.getUserOperationResult()).isEqualTo(USER_OPERATION_ERROR_LOW_STORAGE);
         } finally {
@@ -98,10 +109,16 @@ public final class CreateAndManageUserTest {
     @CanSetPolicyTest(policy = CreateAndManageUser.class)
     @Test
     public void createAndManageUser_newUserDisclaimerIsNotAcknowledged() {
-        try (UserReference user = UserReference.of(dpc(sDeviceState).devicePolicyManager()
-                .createAndManageUser(dpc(sDeviceState).componentName(),
-                        USER_NAME, dpc(sDeviceState).componentName(),
-                        ADMIN_EXTRAS, FLAGS))) {
+        try (UserReference user =
+                UserReference.of(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .createAndManageUser(
+                                        dpc(sDeviceState).componentName(),
+                                        USER_NAME,
+                                        dpc(sDeviceState).componentName(),
+                                        ADMIN_EXTRAS,
+                                        FLAGS))) {
 
             assertThat(TestApis.devicePolicy().isNewUserDisclaimerAcknowledged(user)).isFalse();
         }
@@ -111,26 +128,41 @@ public final class CreateAndManageUserTest {
     @CannotSetPolicyTest(policy = CreateAndManageUser.class, includeNonDeviceAdminStates = false)
     @Test
     public void createAndManageUser_notAllowed_throwsException() {
-        assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager()
-                    .createAndManageUser(dpc(sDeviceState).componentName(),
-                            USER_NAME, dpc(sDeviceState).componentName(),
-                            ADMIN_EXTRAS, FLAGS);
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .createAndManageUser(
+                                    dpc(sDeviceState).componentName(),
+                                    USER_NAME,
+                                    dpc(sDeviceState).componentName(),
+                                    ADMIN_EXTRAS,
+                                    FLAGS);
+                });
     }
 
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = CreateAndManageUser.class)
     @Test
     public void acknowledgeNewUserDisclaimer_newUserDisclaimerIsAcknowledged() {
-        try (UserReference user = UserReference.of(dpc(sDeviceState).devicePolicyManager()
-                .createAndManageUser(dpc(sDeviceState).componentName(),
-                        USER_NAME, dpc(sDeviceState).componentName(), ADMIN_EXTRAS, FLAGS))) {
+        try (UserReference user =
+                UserReference.of(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .createAndManageUser(
+                                        dpc(sDeviceState).componentName(),
+                                        USER_NAME,
+                                        dpc(sDeviceState).componentName(),
+                                        ADMIN_EXTRAS,
+                                        FLAGS))) {
 
             try (PermissionContext p =
-                         TestApis.permissions().withPermission(INTERACT_ACROSS_USERS)) {
-                TestApis.context().androidContextAsUser(user)
-                        .getSystemService(DevicePolicyManager.class).acknowledgeNewUserDisclaimer();
+                    TestApis.permissions().withPermission(INTERACT_ACROSS_USERS)) {
+                TestApis.context()
+                        .androidContextAsUser(user)
+                        .getSystemService(DevicePolicyManager.class)
+                        .acknowledgeNewUserDisclaimer();
             }
 
             assertThat(TestApis.devicePolicy().isNewUserDisclaimerAcknowledged(user)).isTrue();
@@ -144,10 +176,16 @@ public final class CreateAndManageUserTest {
     @Ignore // TODO(245232237): Figure out UX expectations
     public void createAndManageUser_switchToUser_showsDisclaimer() {
         UserReference instrumented = TestApis.users().instrumented();
-        try (UserReference user = UserReference.of(dpc(sDeviceState).devicePolicyManager()
-                .createAndManageUser(
-                        dpc(sDeviceState).componentName(),
-                        USER_NAME, dpc(sDeviceState).componentName(), ADMIN_EXTRAS, FLAGS))) {
+        try (UserReference user =
+                UserReference.of(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .createAndManageUser(
+                                        dpc(sDeviceState).componentName(),
+                                        USER_NAME,
+                                        dpc(sDeviceState).componentName(),
+                                        ADMIN_EXTRAS,
+                                        FLAGS))) {
             user.switchTo();
 
             // TODO(245232237): Figure out expectations here

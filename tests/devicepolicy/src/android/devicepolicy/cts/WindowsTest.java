@@ -23,13 +23,13 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.testng.Assert.assertThrows;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.policies.DisallowCreateWindows;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -41,16 +41,20 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class WindowsTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @CannotSetPolicyTest(policy = DisallowCreateWindows.class)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CREATE_WINDOWS")
     public void addUserRestriction_disallowCreateWindows_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_CREATE_WINDOWS));
     }
 
     @PolicyAppliesTest(policy = DisallowCreateWindows.class)
@@ -58,14 +62,17 @@ public final class WindowsTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CREATE_WINDOWS")
     public void addUserRestriction_disallowCreateWindows_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CREATE_WINDOWS))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
         }
     }
 
@@ -74,18 +81,22 @@ public final class WindowsTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_CREATE_WINDOWS")
     public void clearUserRestriction_disallowCreateWindows_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(),
-                    DISALLOW_CREATE_WINDOWS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CREATE_WINDOWS))
                     .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
         }
     }
 
@@ -98,14 +109,17 @@ public final class WindowsTest {
     @Ignore
     public void addUserRestrictionGlobally_disallowCreateWindows_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    DISALLOW_CREATE_WINDOWS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestrictionGlobally(DISALLOW_CREATE_WINDOWS);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CREATE_WINDOWS))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
         }
     }
 
@@ -118,19 +132,24 @@ public final class WindowsTest {
     @Ignore
     public void clearGlobalUserRestriction_disallowCreateWindows_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    DISALLOW_CREATE_WINDOWS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestrictionGlobally(DISALLOW_CREATE_WINDOWS);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_CREATE_WINDOWS))
                     .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_CREATE_WINDOWS);
         }
     }
 
-    //TODO(b/279417434): Add interactive tests.
+    // TODO(b/279417434): Add interactive tests.
 }

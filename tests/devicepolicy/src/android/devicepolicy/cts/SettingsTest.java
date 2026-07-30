@@ -54,16 +54,14 @@ import org.junit.runner.RunWith;
 
 @RunWith(BedsteadJUnit4.class)
 public final class SettingsTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     // Deprecated in M
     private static final String DEPRECATED_GLOBAL_SETTING = BLUETOOTH_ON;
     private static final String UNSUPPORTED_GLOBAL_SETTING = AIRPLANE_MODE_ON;
     private static final String SUPPORTED_GLOBAL_SETTING = AUTO_TIME;
 
-    //Deprecated in R
+    // Deprecated in R
     private static final String DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING = LOCATION_MODE;
 
     private static final String SECURE_SETTING = SKIP_FIRST_USE_HINTS;
@@ -75,9 +73,12 @@ public final class SettingsTest {
         int newValue = originalValue + 1;
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setGlobalSetting(
-                    dpc(sDeviceState).componentName(),
-                    DEPRECATED_GLOBAL_SETTING, String.valueOf(newValue));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setGlobalSetting(
+                            dpc(sDeviceState).componentName(),
+                            DEPRECATED_GLOBAL_SETTING,
+                            String.valueOf(newValue));
 
             assertThat(TestApis.settings().global().getInt(DEPRECATED_GLOBAL_SETTING))
                     .isEqualTo(originalValue);
@@ -89,20 +90,30 @@ public final class SettingsTest {
     @CannotSetPolicyTest(policy = SetGlobalSetting.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void setGlobalSetting_invalidAdmin_throwsSecurityException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().setGlobalSetting(
-                        dpc(sDeviceState).componentName(),
-                        SUPPORTED_GLOBAL_SETTING, "1"));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setGlobalSetting(
+                                        dpc(sDeviceState).componentName(),
+                                        SUPPORTED_GLOBAL_SETTING,
+                                        "1"));
     }
 
     @CanSetPolicyTest(policy = SetGlobalSetting.class)
     @Postsubmit(reason = "new test")
     @EnsureNotDemoMode // retail demo mode bypasses global setting allowlist
     public void setGlobalSetting_unsupported_throwsSecurityException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().setGlobalSetting(
-                        dpc(sDeviceState).componentName(),
-                        UNSUPPORTED_GLOBAL_SETTING, "1"));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setGlobalSetting(
+                                        dpc(sDeviceState).componentName(),
+                                        UNSUPPORTED_GLOBAL_SETTING,
+                                        "1"));
     }
 
     @CanSetPolicyTest(policy = SetGlobalSetting.class)
@@ -112,9 +123,12 @@ public final class SettingsTest {
         int newValue = originalValue + 1;
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setGlobalSetting(
-                    dpc(sDeviceState).componentName(),
-                    SUPPORTED_GLOBAL_SETTING, String.valueOf(newValue));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setGlobalSetting(
+                            dpc(sDeviceState).componentName(),
+                            SUPPORTED_GLOBAL_SETTING,
+                            String.valueOf(newValue));
 
             assertThat(TestApis.settings().global().getInt(SUPPORTED_GLOBAL_SETTING))
                     .isEqualTo(newValue);
@@ -126,22 +140,27 @@ public final class SettingsTest {
     @PolicyAppliesTest(policy = SetSecureSetting.class)
     @Postsubmit(reason = "new test")
     public void setSecureSetting_sets() {
-        int originalValue = TestApis.settings().secure()
-                .getInt(SECURE_SETTING, /* defaultValue= */ 0);
+        int originalValue =
+                TestApis.settings().secure().getInt(SECURE_SETTING, /* defaultValue= */ 0);
         int newValue = originalValue + 1;
 
         try {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setSecureSetting(dpc(sDeviceState).componentName(),
-                            SECURE_SETTING, String.valueOf(newValue));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSecureSetting(
+                            dpc(sDeviceState).componentName(),
+                            SECURE_SETTING,
+                            String.valueOf(newValue));
 
-            assertThat(TestApis.settings().secure()
-                    .getInt(SECURE_SETTING, /* defaultValue= */  0)).isEqualTo(newValue);
+            assertThat(TestApis.settings().secure().getInt(SECURE_SETTING, /* defaultValue= */ 0))
+                    .isEqualTo(newValue);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setSecureSetting(dpc(sDeviceState).componentName(),
-                            SECURE_SETTING, String.valueOf(originalValue));
-
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSecureSetting(
+                            dpc(sDeviceState).componentName(),
+                            SECURE_SETTING,
+                            String.valueOf(originalValue));
         }
     }
 
@@ -149,80 +168,111 @@ public final class SettingsTest {
     @Postsubmit(reason = "new test")
     @AdditionalQueryParameters(
             forTestApp = "dpc",
-            query = @Query(targetSdkVersion = @IntegerQuery(isLessThan = Build.VERSION_CODES.R))
-    )
+            query = @Query(targetSdkVersion = @IntegerQuery(isLessThan = Build.VERSION_CODES.R)))
     @Ignore("b/333377966")
     public void setSecureSetting_deviceOwnerOnly_sets() {
-        int originalValue = TestApis.settings().secure()
-                .getInt(DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING, /* defaultValue= */ 0);
+        int originalValue =
+                TestApis.settings()
+                        .secure()
+                        .getInt(DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING, /* defaultValue= */ 0);
         int newValue = originalValue + 1;
 
         try {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setSecureSetting(dpc(sDeviceState).componentName(),
-                            DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING, String.valueOf(newValue));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSecureSetting(
+                            dpc(sDeviceState).componentName(),
+                            DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING,
+                            String.valueOf(newValue));
 
-            assertThat(TestApis.settings().secure().getInt(
-                    DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING)).isEqualTo(newValue);
+            assertThat(
+                            TestApis.settings()
+                                    .secure()
+                                    .getInt(DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING))
+                    .isEqualTo(newValue);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setSecureSetting(dpc(sDeviceState).componentName(),
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSecureSetting(
+                            dpc(sDeviceState).componentName(),
                             DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING,
                             String.valueOf(originalValue));
-
         }
     }
 
     @CannotSetPolicyTest(
-            policy = SetDeviceOwnerSecureSetting.class, includeNonDeviceAdminStates = false)
+            policy = SetDeviceOwnerSecureSetting.class,
+            includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void setSecureSetting_deviceOwnerOnly_isNotDeviceOwner_throwsSecurityException() {
-        int originalValue = TestApis.settings().secure()
-                .getInt(DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING, /* defaultValue= */ 0);
+        int originalValue =
+                TestApis.settings()
+                        .secure()
+                        .getInt(DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING, /* defaultValue= */ 0);
         int newValue = originalValue + 1;
 
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState).devicePolicyManager()
-                .setSecureSetting(dpc(sDeviceState).componentName(),
-                        DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING, String.valueOf(newValue)));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setSecureSetting(
+                                        dpc(sDeviceState).componentName(),
+                                        DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING,
+                                        String.valueOf(newValue)));
     }
 
     @CanSetPolicyTest(policy = SetDeviceOwnerSecureSetting.class)
     @Postsubmit(reason = "new test")
     @AdditionalQueryParameters(
             forTestApp = "dpc",
-            query = @Query(targetSdkVersion = @IntegerQuery(isGreaterThanOrEqualTo = R))
-    )
+            query = @Query(targetSdkVersion = @IntegerQuery(isGreaterThanOrEqualTo = R)))
     public void setSecureSetting_deviceOwnerOnly_settingIsDeprecated_throwsException() {
-        int originalValue = TestApis.settings().secure()
-                .getInt(DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING, /* defaultValue= */ 0);
+        int originalValue =
+                TestApis.settings()
+                        .secure()
+                        .getInt(DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING, /* defaultValue= */ 0);
         int newValue = originalValue + 1;
 
-        assertThrows(UnsupportedOperationException.class, () -> dpc(sDeviceState)
-                .devicePolicyManager().setSecureSetting(dpc(sDeviceState).componentName(),
-                        DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING, String.valueOf(newValue)));
+        assertThrows(
+                UnsupportedOperationException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setSecureSetting(
+                                        dpc(sDeviceState).componentName(),
+                                        DEPRECATED_DEVICE_OWNER_ONLY_SECURE_SETTING,
+                                        String.valueOf(newValue)));
     }
 
     @PolicyDoesNotApplyTest(policy = SetSecureSetting.class)
     @Postsubmit(reason = "new test")
     public void setSecureSetting_doesNotApplyToUser_isNotSet() {
-        int originalValue = TestApis.settings().secure()
-                .getInt(SECURE_SETTING, /* defaultValue= */  0);
-        int originalDpcValue = TestApis.settings().secure().getInt(dpc(sDeviceState).user(),
-                SECURE_SETTING, /* defaultValue= */ 0);
+        int originalValue =
+                TestApis.settings().secure().getInt(SECURE_SETTING, /* defaultValue= */ 0);
+        int originalDpcValue =
+                TestApis.settings()
+                        .secure()
+                        .getInt(dpc(sDeviceState).user(), SECURE_SETTING, /* defaultValue= */ 0);
         int newValue = originalValue + 1;
 
         try {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setSecureSetting(dpc(sDeviceState).componentName(),
-                            SECURE_SETTING, String.valueOf(newValue));
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSecureSetting(
+                            dpc(sDeviceState).componentName(),
+                            SECURE_SETTING,
+                            String.valueOf(newValue));
 
-            assertThat(TestApis.settings().secure().getInt(SECURE_SETTING, /* defaultValue= */  0))
+            assertThat(TestApis.settings().secure().getInt(SECURE_SETTING, /* defaultValue= */ 0))
                     .isEqualTo(originalValue);
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
-                    .setSecureSetting(dpc(sDeviceState).componentName(),
-                            SECURE_SETTING, String.valueOf(originalDpcValue));
-
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSecureSetting(
+                            dpc(sDeviceState).componentName(),
+                            SECURE_SETTING,
+                            String.valueOf(originalDpcValue));
         }
     }
 }

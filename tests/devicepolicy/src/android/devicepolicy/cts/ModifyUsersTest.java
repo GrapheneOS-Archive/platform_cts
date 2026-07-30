@@ -23,13 +23,13 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.testng.Assert.assertThrows;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
 import com.android.bedstead.enterprise.policies.DisallowAddUser;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -40,19 +40,19 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public class ModifyUsersTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    @CannotSetPolicyTest(policy = DisallowAddUser.class,
-            includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(policy = DisallowAddUser.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_ADD_USER")
     public void setUserRestriction_disallowAddUser_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(),
-                        DISALLOW_ADD_USER));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(), DISALLOW_ADD_USER));
     }
 
     @PolicyAppliesTest(policy = DisallowAddUser.class)
@@ -60,15 +60,16 @@ public class ModifyUsersTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_ADD_USER")
     public void setUserRestriction_disallowAddUser_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ADD_USER);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_ADD_USER);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(
-                    DISALLOW_ADD_USER))
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ADD_USER))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ADD_USER);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_ADD_USER);
         }
     }
 
@@ -77,16 +78,17 @@ public class ModifyUsersTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_ADD_USER")
     public void setUserRestriction_disallowAddUser_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ADD_USER);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_ADD_USER);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(
-                    DISALLOW_ADD_USER))
+            assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_ADD_USER))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_ADD_USER);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_ADD_USER);
         }
     }
 }

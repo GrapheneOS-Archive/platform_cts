@@ -60,9 +60,7 @@ import org.junit.runner.RunWith
 @RunWith(BedsteadJUnit4::class)
 @RequireFeature(FEATURE_DEVICE_ADMIN)
 class ProfileOwnerTest {
-    @Rule
-    @JvmField
-    val mCheckFlagsRule: TestRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    @Rule @JvmField val mCheckFlagsRule: TestRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @EnsureHasNoDpc
     @EnsureHasNoAccounts(onUser = UserType.ANY)
@@ -71,8 +69,10 @@ class ProfileOwnerTest {
     fun setProfileOwnerViaAdb_noAccounts_testOnly_sets() {
         TEST_ONLY_DPC.install().use {
             try {
-                ShellCommand
-                    .builderForUser(TestApis.users().instrumented(), SET_PROFILE_OWNER_COMMAND)
+                ShellCommand.builderForUser(
+                        TestApis.users().instrumented(),
+                        SET_PROFILE_OWNER_COMMAND,
+                    )
                     .addOperand(TEST_ONLY_DPC_COMPONENT.flattenToString())
                     .validate { ShellCommandUtils.startsWithSuccess(it) }
                     .execute()
@@ -89,15 +89,17 @@ class ProfileOwnerTest {
     @EnsureHasNoAccounts(
         onUser = UserType.ANY,
         allowPreCreatedAccounts = false,
-        failureMode = FailureMode.SKIP
+        failureMode = FailureMode.SKIP,
     )
     @RequireFeature(FEATURE_DEVICE_ADMIN)
     @Test
     fun setProfileOwnerViaAdb_noAccounts_notTestOnly_sets() {
         NOT_TEST_ONLY_DPC.install().use {
             try {
-                ShellCommand
-                    .builderForUser(TestApis.users().instrumented(), SET_PROFILE_OWNER_COMMAND)
+                ShellCommand.builderForUser(
+                        TestApis.users().instrumented(),
+                        SET_PROFILE_OWNER_COMMAND,
+                    )
                     .addOperand(NOT_TEST_ONLY_DPC_COMPONENT.flattenToString())
                     .validate { ShellCommandUtils.startsWithSuccess(it) }
                     .execute()
@@ -115,13 +117,14 @@ class ProfileOwnerTest {
     @RequireFeature(FEATURE_MANAGED_USERS)
     @Test
     fun setProfileOwnerViaAdb_invalidAccountOnParent_sets() {
-        TestApis.users().createUser()
+        TestApis.users()
+            .createUser()
             .parent(TestApis.users().instrumented())
             .type(com.android.bedstead.nene.users.UserType.MANAGED_PROFILE_TYPE_NAME)
-            .createAndStart().use { profile ->
+            .createAndStart()
+            .use { profile ->
                 NOT_TEST_ONLY_DPC.install(profile)
-                ShellCommand
-                    .builderForUser(profile, SET_PROFILE_OWNER_COMMAND)
+                ShellCommand.builderForUser(profile, SET_PROFILE_OWNER_COMMAND)
                     .addOperand(NOT_TEST_ONLY_DPC_COMPONENT.flattenToString())
                     .validate { ShellCommandUtils.startsWithSuccess(it) }
                     .execute()
@@ -138,10 +141,9 @@ class ProfileOwnerTest {
             TEST_ONLY_DPC.install().use {
                 try {
                     assertThrows(AdbException::class.java) {
-                        ShellCommand
-                            .builderForUser(
+                        ShellCommand.builderForUser(
                                 TestApis.users().instrumented(),
-                                SET_PROFILE_OWNER_COMMAND
+                                SET_PROFILE_OWNER_COMMAND,
                             )
                             .addOperand(TEST_ONLY_DPC_COMPONENT.flattenToString())
                             .execute()
@@ -155,21 +157,17 @@ class ProfileOwnerTest {
         } finally {
             // After attempting and failing to set the profiel owner, it will remain as an active
             // admin for a short while
-            Poll.forValue(
-                    "Active admins"
-            ) { TestApis.devicePolicy().getActiveAdmins() }
-                    .toMeet { i: Set<DeviceAdmin> -> !i.contains(
-                            DeviceAdmin.of(
-                                TEST_ONLY_DPC.packageName(),
-                                    ComponentName(
-                                            TEST_ONLY_DPC.packageName(),
-                                        "DeviceAdminReceiver"
-                                    )
-                            )
+            Poll.forValue("Active admins") { TestApis.devicePolicy().getActiveAdmins() }
+                .toMeet { i: Set<DeviceAdmin> ->
+                    !i.contains(
+                        DeviceAdmin.of(
+                            TEST_ONLY_DPC.packageName(),
+                            ComponentName(TEST_ONLY_DPC.packageName(), "DeviceAdminReceiver"),
+                        )
                     )
-                    }
-                    .errorOnFail("Expected active admins to not contain DPC")
-                    .await()
+                }
+                .errorOnFail("Expected active admins to not contain DPC")
+                .await()
         }
     }
 
@@ -182,10 +180,9 @@ class ProfileOwnerTest {
             TEST_ONLY_DPC.install().use {
                 try {
                     assertThrows(AdbException::class.java) {
-                        ShellCommand
-                            .builderForUser(
+                        ShellCommand.builderForUser(
                                 TestApis.users().instrumented(),
-                                SET_PROFILE_OWNER_COMMAND
+                                SET_PROFILE_OWNER_COMMAND,
                             )
                             .addOperand(TEST_ONLY_DPC_COMPONENT.flattenToString())
                             .execute()
@@ -199,21 +196,17 @@ class ProfileOwnerTest {
         } finally {
             // After attempting and failing to set the profile owner, it will remain as an active
             // admin for a short while
-            Poll.forValue(
-                    "Active admins"
-            ) { TestApis.devicePolicy().getActiveAdmins() }
-                    .toMeet { i: Set<DeviceAdmin> -> !i.contains(
-                            DeviceAdmin.of(
-                                TEST_ONLY_DPC.packageName(),
-                                    ComponentName(
-                                            TEST_ONLY_DPC.packageName(),
-                                        "DeviceAdminReceiver"
-                                    )
-                            )
+            Poll.forValue("Active admins") { TestApis.devicePolicy().getActiveAdmins() }
+                .toMeet { i: Set<DeviceAdmin> ->
+                    !i.contains(
+                        DeviceAdmin.of(
+                            TEST_ONLY_DPC.packageName(),
+                            ComponentName(TEST_ONLY_DPC.packageName(), "DeviceAdminReceiver"),
+                        )
                     )
-                    }
-                    .errorOnFail("Expected active admins to not contain DPC")
-                    .await()
+                }
+                .errorOnFail("Expected active admins to not contain DPC")
+                .await()
         }
     }
 
@@ -226,10 +219,9 @@ class ProfileOwnerTest {
             TEST_ONLY_DPC.install().use {
                 try {
                     assertThrows(AdbException::class.java) {
-                        ShellCommand
-                            .builderForUser(
+                        ShellCommand.builderForUser(
                                 TestApis.users().instrumented(),
-                                SET_PROFILE_OWNER_COMMAND
+                                SET_PROFILE_OWNER_COMMAND,
                             )
                             .addOperand(TEST_ONLY_DPC_COMPONENT.flattenToString())
                             .execute()
@@ -243,21 +235,17 @@ class ProfileOwnerTest {
         } finally {
             // After attempting and failing to set the profile owner, it will remain as an active
             // admin for a short while
-            Poll.forValue(
-                    "Active admins"
-            ) { TestApis.devicePolicy().getActiveAdmins() }
-                    .toMeet { i: Set<DeviceAdmin> -> !i.contains(
-                            DeviceAdmin.of(
-                                TEST_ONLY_DPC.packageName(),
-                                    ComponentName(
-                                            TEST_ONLY_DPC.packageName(),
-                                        "DeviceAdminReceiver"
-                                    )
-                            )
+            Poll.forValue("Active admins") { TestApis.devicePolicy().getActiveAdmins() }
+                .toMeet { i: Set<DeviceAdmin> ->
+                    !i.contains(
+                        DeviceAdmin.of(
+                            TEST_ONLY_DPC.packageName(),
+                            ComponentName(TEST_ONLY_DPC.packageName(), "DeviceAdminReceiver"),
+                        )
                     )
-                    }
-                    .errorOnFail("Expected active admins to not contain DPC")
-                    .await()
+                }
+                .errorOnFail("Expected active admins to not contain DPC")
+                .await()
         }
     }
 
@@ -269,8 +257,10 @@ class ProfileOwnerTest {
     fun setProfileOwnerViaAdb_accountExistsWithAllowFeature_testOnly_sets() {
         TEST_ONLY_DPC.install().use {
             try {
-                ShellCommand
-                    .builderForUser(TestApis.users().instrumented(), SET_PROFILE_OWNER_COMMAND)
+                ShellCommand.builderForUser(
+                        TestApis.users().instrumented(),
+                        SET_PROFILE_OWNER_COMMAND,
+                    )
                     .addOperand(TEST_ONLY_DPC_COMPONENT.flattenToString())
                     .validate { ShellCommandUtils.startsWithSuccess(it) }
                     .execute()
@@ -291,10 +281,9 @@ class ProfileOwnerTest {
             NOT_TEST_ONLY_DPC.install().use {
                 try {
                     assertThrows(AdbException::class.java) {
-                        ShellCommand
-                            .builderForUser(
+                        ShellCommand.builderForUser(
                                 TestApis.users().instrumented(),
-                                SET_PROFILE_OWNER_COMMAND
+                                SET_PROFILE_OWNER_COMMAND,
                             )
                             .addOperand(NOT_TEST_ONLY_DPC_COMPONENT.flattenToString())
                             .execute()
@@ -308,21 +297,17 @@ class ProfileOwnerTest {
         } finally {
             // After attempting and failing to set the profile owner, it will remain as an active
             // admin for a short while
-            Poll.forValue(
-                    "Active admins"
-            ) { TestApis.devicePolicy().getActiveAdmins() }
-                    .toMeet { i: Set<DeviceAdmin> -> !i.contains(
-                            DeviceAdmin.of(
-                                TEST_ONLY_DPC.packageName(),
-                                    ComponentName(
-                                            TEST_ONLY_DPC.packageName(),
-                                        "DeviceAdminReceiver"
-                                    )
-                            )
+            Poll.forValue("Active admins") { TestApis.devicePolicy().getActiveAdmins() }
+                .toMeet { i: Set<DeviceAdmin> ->
+                    !i.contains(
+                        DeviceAdmin.of(
+                            TEST_ONLY_DPC.packageName(),
+                            ComponentName(TEST_ONLY_DPC.packageName(), "DeviceAdminReceiver"),
+                        )
                     )
-                    }
-                    .errorOnFail("Expected active admins to not contain DPC")
-                    .await()
+                }
+                .errorOnFail("Expected active admins to not contain DPC")
+                .await()
         }
     }
 
@@ -337,10 +322,9 @@ class ProfileOwnerTest {
         DevicePolicyManagementRoleUtils.removeNonDefaultRoleHolders(context)
         TEST_ONLY_DPC.install().use {
             try {
-                ShellCommand
-                    .builderForUser(
+                ShellCommand.builderForUser(
                         TestApis.users().instrumented(),
-                        SET_PROFILE_OWNER_COMMAND
+                        SET_PROFILE_OWNER_COMMAND,
                     )
                     .addOperand(TEST_ONLY_DPC_COMPONENT.flattenToString())
                     .execute()
@@ -364,10 +348,9 @@ class ProfileOwnerTest {
     fun setTestOnlyProfileOwner_nonDefaultDevicePolicyManagementRoleHolderExists_sets() {
         TEST_ONLY_DPC.install().use {
             try {
-                ShellCommand
-                    .builderForUser(
+                ShellCommand.builderForUser(
                         TestApis.users().instrumented(),
-                        SET_PROFILE_OWNER_COMMAND
+                        SET_PROFILE_OWNER_COMMAND,
                     )
                     .addOperand(TEST_ONLY_DPC_COMPONENT.flattenToString())
                     .execute()
@@ -391,10 +374,9 @@ class ProfileOwnerTest {
         DevicePolicyManagementRoleUtils.removeNonDefaultRoleHolders(context)
         NOT_TEST_ONLY_DPC.install().use {
             try {
-                ShellCommand
-                    .builderForUser(
+                ShellCommand.builderForUser(
                         TestApis.users().instrumented(),
-                        SET_PROFILE_OWNER_COMMAND
+                        SET_PROFILE_OWNER_COMMAND,
                     )
                     .addOperand(NOT_TEST_ONLY_DPC_COMPONENT.flattenToString())
                     .execute()
@@ -419,10 +401,9 @@ class ProfileOwnerTest {
         NOT_TEST_ONLY_DPC.install().use {
             try {
                 assertThrows(AdbException::class.java) {
-                    ShellCommand
-                        .builderForUser(
+                    ShellCommand.builderForUser(
                             TestApis.users().instrumented(),
-                            SET_PROFILE_OWNER_COMMAND
+                            SET_PROFILE_OWNER_COMMAND,
                         )
                         .addOperand(NOT_TEST_ONLY_DPC_COMPONENT.flattenToString())
                         .execute()
@@ -439,16 +420,17 @@ class ProfileOwnerTest {
     @Postsubmit(reason = "new test")
     @EnsureHasProfileOwner
     fun disableComponentInProfileOwnerViaAdb_throwsException() {
-        val component = deviceState.dpc().packageName() + "/" +
+        val component =
+            deviceState.dpc().packageName() +
+                "/" +
                 deviceState.dpc().testApp().activities().query().get().className()
         try {
             Package.of(component).disable()
             Assert.fail("AdbException should be thrown here")
         } catch (e: NeneException) {
             assertThat(e.cause is AdbException).isTrue()
-            assertThat((e.cause as AdbException?)!!.error()).contains(
-                "Cannot disable a protected package: ${deviceState.dpc().packageName()}"
-            )
+            assertThat((e.cause as AdbException?)!!.error())
+                .contains("Cannot disable a protected package: ${deviceState.dpc().packageName()}")
         }
     }
 
@@ -461,9 +443,8 @@ class ProfileOwnerTest {
             Assert.fail("AdbException should be thrown here")
         } catch (e: NeneException) {
             assertThat(e.cause is AdbException).isTrue()
-            assertThat((e.cause as AdbException?)!!.error()).contains(
-                "Cannot disable a protected package: ${deviceState.dpc().packageName()}"
-            )
+            assertThat((e.cause as AdbException?)!!.error())
+                .contains("Cannot disable a protected package: ${deviceState.dpc().packageName()}")
         }
     }
 
@@ -478,29 +459,35 @@ class ProfileOwnerTest {
 
     companion object {
 
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
 
         private val context = TestApis.context().instrumentedContext()
         private val devicePolicyManager = context.getSystemService(DevicePolicyManager::class.java)
-        private val TEST_ONLY_DPC = deviceState.testApps()
-            .query().whereIsDeviceAdmin().isTrue()
-            .whereTestOnly().isTrue()
-            .get()
+        private val TEST_ONLY_DPC =
+            deviceState
+                .testApps()
+                .query()
+                .whereIsDeviceAdmin()
+                .isTrue()
+                .whereTestOnly()
+                .isTrue()
+                .get()
 
         // TODO: We should be able to query for the receiver rather than hardcoding
-        private val TEST_ONLY_DPC_COMPONENT = TEST_ONLY_DPC.pkg().component(
-            TEST_ONLY_DPC.packageName() + ".DeviceAdminReceiver"
-        )
-        private val NOT_TEST_ONLY_DPC = deviceState.testApps()
-            .query().whereIsDeviceAdmin().isTrue()
-            .whereTestOnly().isFalse()
-            .get()
-        private val NOT_TEST_ONLY_DPC_COMPONENT = NOT_TEST_ONLY_DPC.pkg().component(
-            NOT_TEST_ONLY_DPC.packageName() + ".DeviceAdminReceiver"
-        )
+        private val TEST_ONLY_DPC_COMPONENT =
+            TEST_ONLY_DPC.pkg().component(TEST_ONLY_DPC.packageName() + ".DeviceAdminReceiver")
+        private val NOT_TEST_ONLY_DPC =
+            deviceState
+                .testApps()
+                .query()
+                .whereIsDeviceAdmin()
+                .isTrue()
+                .whereTestOnly()
+                .isFalse()
+                .get()
+        private val NOT_TEST_ONLY_DPC_COMPONENT =
+            NOT_TEST_ONLY_DPC.pkg()
+                .component(NOT_TEST_ONLY_DPC.packageName() + ".DeviceAdminReceiver")
         private const val SET_PROFILE_OWNER_COMMAND = "dpm set-profile-owner"
         private const val FEATURE_ALLOW = "android.account.DEVICE_OR_PROFILE_OWNER_ALLOWED"
         private const val FEATURE_DISALLOW = "android.account.DEVICE_OR_PROFILE_OWNER_DISALLOWED"

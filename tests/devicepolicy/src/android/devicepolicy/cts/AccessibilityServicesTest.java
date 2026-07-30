@@ -49,9 +49,7 @@ import java.util.stream.Collectors;
 @RunWith(BedsteadJUnit4.class)
 public class AccessibilityServicesTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static Set<Package> systemAccessibilityServicePackages() {
         return TestApis.accessibility().installedAccessibilityServices().stream()
@@ -66,22 +64,28 @@ public class AccessibilityServicesTest {
     public void setUp() {
         // We can only proceed with the test if no non-system services are enabled
         try {
-            dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                    dpc(sDeviceState).componentName(), /* packageNames= */ null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedAccessibilityServices(
+                            dpc(sDeviceState).componentName(), /* packageNames= */ null);
         } catch (Exception expected) {
 
         }
-        assertThat(TestApis.accessibility().enabledAccessibilityServices().stream()
-                .map(i -> i.pkg())
-                .filter(p -> !p.hasSystemFlag())
-                .collect(Collectors.toSet())).isEmpty();
+        assertThat(
+                        TestApis.accessibility().enabledAccessibilityServices().stream()
+                                .map(i -> i.pkg())
+                                .filter(p -> !p.hasSystemFlag())
+                                .collect(Collectors.toSet()))
+                .isEmpty();
     }
 
     @AfterClass // Already cleared in @Before
     public static void resetPermittedAccessibilityServices() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                    dpc(sDeviceState).componentName(), /* packageNames= */ null);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPermittedAccessibilityServices(
+                            dpc(sDeviceState).componentName(), /* packageNames= */ null);
         } catch (Exception ignore) {
             // Expected in some cases
         }
@@ -91,12 +95,18 @@ public class AccessibilityServicesTest {
     @CanSetPolicyTest(policy = PermittedAccessibilityServices.class)
     @Postsubmit(reason = "new test")
     public void setPermittedAccessibilityServices_checkWithDpc_returnsNull() {
-        boolean result = dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                dpc(sDeviceState).componentName(), /* packageNames= */ null);
+        boolean result =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPermittedAccessibilityServices(
+                                dpc(sDeviceState).componentName(), /* packageNames= */ null);
 
         assertThat(result).isTrue();
-        assertThat(dpc(sDeviceState).devicePolicyManager()
-                .getPermittedAccessibilityServices(dpc(sDeviceState).componentName()))
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPermittedAccessibilityServices(
+                                        dpc(sDeviceState).componentName()))
                 .isNull();
     }
 
@@ -104,40 +114,54 @@ public class AccessibilityServicesTest {
     @PolicyAppliesTest(policy = PermittedAccessibilityServices.class)
     @Postsubmit(reason = "new test")
     public void setPermittedAccessibilityServices_nullPackageNames_allServicesArePermitted() {
-        boolean result = dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                dpc(sDeviceState).componentName(), /* packageNames= */ null);
+        boolean result =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPermittedAccessibilityServices(
+                                dpc(sDeviceState).componentName(), /* packageNames= */ null);
 
         assertThat(result).isTrue();
         assertThat(TestApis.devicePolicy().getPermittedAccessibilityServices()).isNull();
     }
 
-
-
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPermittedAccessibilityServices")
     @CanSetPolicyTest(policy = PermittedAccessibilityServices.class)
     @Postsubmit(reason = "new test")
     public void setPermittedAccessibilityServices_emptyList_checkWithDpc_isEmptyList() {
-        boolean result = dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                dpc(sDeviceState).componentName(), /* packageNames= */ ImmutableList.of());
+        boolean result =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPermittedAccessibilityServices(
+                                dpc(sDeviceState).componentName(),
+                                /* packageNames= */ ImmutableList.of());
 
         assertThat(result).isTrue();
 
-        assertThat(dpc(sDeviceState).devicePolicyManager()
-                .getPermittedAccessibilityServices(dpc(sDeviceState).componentName())).isEmpty();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPermittedAccessibilityServices(
+                                        dpc(sDeviceState).componentName()))
+                .isEmpty();
     }
 
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPermittedAccessibilityServices")
     @PolicyAppliesTest(policy = PermittedAccessibilityServices.class)
     @Postsubmit(reason = "new test")
     public void setPermittedAccessibilityServices_emptyList_onlyPermitsSystemServices() {
-        boolean result = dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                dpc(sDeviceState).componentName(), /* packageNames= */ ImmutableList.of());
+        boolean result =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPermittedAccessibilityServices(
+                                dpc(sDeviceState).componentName(),
+                                /* packageNames= */ ImmutableList.of());
 
         assertThat(result).isTrue();
 
         assertWithMessage(
-                "Expected permitted services to only include system packages("
-                        + systemAccessibilityServicePackages() + ")")
+                        "Expected permitted services to only include system packages("
+                                + systemAccessibilityServicePackages()
+                                + ")")
                 .that(TestApis.devicePolicy().getPermittedAccessibilityServices())
                 .containsExactlyElementsIn(systemAccessibilityServicePackages());
     }
@@ -145,14 +169,21 @@ public class AccessibilityServicesTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPermittedAccessibilityServices")
     @CanSetPolicyTest(policy = PermittedAccessibilityServices.class)
     @Postsubmit(reason = "new test")
-    public void setPermittedAccessibilityServices_includeNonSystemApp_checkWithDpc_returnsOnlyNonSystemApp() {
-        boolean result = dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                dpc(sDeviceState).componentName(),
-                ImmutableList.of(ACCESSIBILITY_SERVICE_PACKAGE.packageName()));
+    public void
+            setPermittedAccessibilityServices_includeNonSystemApp_checkWithDpc_returnsOnlyNonSystemApp() {
+        boolean result =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPermittedAccessibilityServices(
+                                dpc(sDeviceState).componentName(),
+                                ImmutableList.of(ACCESSIBILITY_SERVICE_PACKAGE.packageName()));
 
         assertThat(result).isTrue();
-        assertThat(dpc(sDeviceState).devicePolicyManager()
-                .getPermittedAccessibilityServices(dpc(sDeviceState).componentName()))
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPermittedAccessibilityServices(
+                                        dpc(sDeviceState).componentName()))
                 .containsExactly(ACCESSIBILITY_SERVICE_PACKAGE.packageName());
     }
 
@@ -160,24 +191,28 @@ public class AccessibilityServicesTest {
     @PolicyAppliesTest(policy = PermittedAccessibilityServices.class)
     @Postsubmit(reason = "new test")
     public void setPermittedAccessibilityServices_includeNonSystemApp_permitsNonSystemApp() {
-        boolean result = dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                dpc(sDeviceState).componentName(),
-                ImmutableList.of(ACCESSIBILITY_SERVICE_PACKAGE.packageName()));
+        boolean result =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPermittedAccessibilityServices(
+                                dpc(sDeviceState).componentName(),
+                                ImmutableList.of(ACCESSIBILITY_SERVICE_PACKAGE.packageName()));
 
         assertThat(result).isTrue();
         assertThat(TestApis.devicePolicy().getPermittedAccessibilityServices())
                 .contains(ACCESSIBILITY_SERVICE_PACKAGE);
     }
 
-
-
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPermittedAccessibilityServices")
     @PolicyAppliesTest(policy = PermittedAccessibilityServices.class)
     @Postsubmit(reason = "new test")
     public void setPermittedAccessibilityServices_includeNonSystemApp_stillPermitsSystemApps() {
-        boolean result = dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                dpc(sDeviceState).componentName(),
-                ImmutableList.of(ACCESSIBILITY_SERVICE_PACKAGE.packageName()));
+        boolean result =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setPermittedAccessibilityServices(
+                                dpc(sDeviceState).componentName(),
+                                ImmutableList.of(ACCESSIBILITY_SERVICE_PACKAGE.packageName()));
 
         assertThat(result).isTrue();
         assertThat(TestApis.devicePolicy().getPermittedAccessibilityServices())
@@ -185,23 +220,33 @@ public class AccessibilityServicesTest {
     }
 
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPermittedAccessibilityServices")
-    @CannotSetPolicyTest(policy = PermittedAccessibilityServices.class,
+    @CannotSetPolicyTest(
+            policy = PermittedAccessibilityServices.class,
             includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void setPermittedAccessibilityServices_notPermitted_throwsSecurityException() {
-        assertThrows(SecurityException.class, () ->
-                dpc(sDeviceState).devicePolicyManager().setPermittedAccessibilityServices(
-                        dpc(sDeviceState).componentName(), null));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPermittedAccessibilityServices(
+                                        dpc(sDeviceState).componentName(), null));
     }
 
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#getPermittedAccessibilityServices")
-    @CannotSetPolicyTest(policy = PermittedAccessibilityServices.class,
+    @CannotSetPolicyTest(
+            policy = PermittedAccessibilityServices.class,
             includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void getPermittedAccessibilityServices_notPermitted_throwsSecurityException() {
-        assertThrows(SecurityException.class, () ->
-                dpc(sDeviceState).devicePolicyManager().getPermittedAccessibilityServices(
-                        dpc(sDeviceState).componentName()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPermittedAccessibilityServices(
+                                        dpc(sDeviceState).componentName()));
     }
 
     // TODO: Add @PolicyDoesNotApplyTest

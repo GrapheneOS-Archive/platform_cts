@@ -37,10 +37,9 @@ import android.app.time.TimeManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-
 import android.content.IntentFilter;
 import android.os.SystemClock;
-import android.os.UserHandle;
+
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
@@ -59,24 +58,25 @@ import com.android.bedstead.testapp.TestApp;
 import com.android.bedstead.testapp.TestAppActivityReference;
 import com.android.bedstead.testapp.TestAppInstance;
 
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
 @RunWith(BedsteadJUnit4.class)
 public final class MaximumTimeOffTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    private static final TestApp sTestApp = testApps(sDeviceState).query()
-            .whereActivities().contains(
-                    activity().where().exported().isTrue()
-            ).get();
+    private static final TestApp sTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(activity().where().exported().isTrue())
+                    .get();
 
     @PolicyAppliesTest(policy = MaximumTimeOff.class)
     @NotificationsTest
@@ -201,10 +201,14 @@ public final class MaximumTimeOffTest {
             workProfile(sDeviceState).setQuietMode(true);
 
             assertThat(
-                    notifications.query()
-                            .wherePackageName().isEqualTo("android")
-                            .whereNotification().channelId().isEqualTo("DEVICE_ADMIN_ALERTS")
-            ).wasPosted();
+                            notifications
+                                    .query()
+                                    .wherePackageName()
+                                    .isEqualTo("android")
+                                    .whereNotification()
+                                    .channelId()
+                                    .isEqualTo("DEVICE_ADMIN_ALERTS"))
+                    .wasPosted();
         } finally {
             workProfile(sDeviceState).setQuietMode(false);
             dpc(sDeviceState)
@@ -216,9 +220,11 @@ public final class MaximumTimeOffTest {
 
     @CannotSetPolicyTest(policy = MaximumTimeOff.class, includeNonDeviceAdminStates = false)
     public void setManagedProfileMaximumTimeOff_notAllowed_throwsException() {
-        assertThrows(SecurityException.class, () -> {
-            setManagedProfileMaximumTimeOff(/* timeoutMs= */ 1);
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    setManagedProfileMaximumTimeOff(/* timeoutMs= */ 1);
+                });
     }
 
     @CanSetPolicyTest(policy = MaximumTimeOff.class)
@@ -239,8 +245,10 @@ public final class MaximumTimeOffTest {
     }
 
     private void setManagedProfileMaximumTimeOff(long timeoutMs) {
-        dpc(sDeviceState).devicePolicyManager().setManagedProfileMaximumTimeOff(
-                dpc(sDeviceState).componentName(), /* timeoutMs= */ timeoutMs);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setManagedProfileMaximumTimeOff(
+                        dpc(sDeviceState).componentName(), /* timeoutMs= */ timeoutMs);
     }
 
     // TODO(264249662): Add missing coverage

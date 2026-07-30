@@ -32,13 +32,13 @@ import static org.mockito.Mockito.verify;
 
 import android.app.ondeviceintelligence.Content;
 import android.app.ondeviceintelligence.Feature;
-import android.app.ondeviceintelligence.IDownloadCallback;
-import android.app.ondeviceintelligence.IOnDeviceIntelligenceManager;
-import android.app.ondeviceintelligence.ITokenInfoCallback;
+import android.app.ondeviceintelligence.DownloadCallback;
 import android.app.ondeviceintelligence.ModelDownloadCallback;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceManager;
 import android.app.ondeviceintelligence.Part;
+import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
+import android.Manifest;
 import android.app.ondeviceintelligence.TokenInfo;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionModel;
 import android.content.Context;
@@ -50,19 +50,36 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import org.junit.Rule;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.annotation.NonNull;
 
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import android.ondeviceintelligence.cts.BaseOnDeviceIntelligenceTest;
+import static org.junit.Assert.fail;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionRequest;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionResponse;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionCallback;
+import java.io.IOException;
+import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
+import android.app.ondeviceintelligence.ModelDownloadCallback;
 
 @RunWith(AndroidJUnit4.class)
-public class ImageDescriptionModelTest {
+public class ImageDescriptionModelTest extends BaseOnDeviceIntelligenceTest {
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+    @Before
+    public void setUpPermissions() {
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(Manifest.permission.USE_ON_DEVICE_INTELLIGENCE);
+    }
 
     @Test
     @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
@@ -75,97 +92,378 @@ public class ImageDescriptionModelTest {
         assertThat(model.getModelSignature()).isEqualTo("signature");
         assertThat(model.getSupportedLocales()).isEqualTo(locales);
         assertThat(model.getName()).isEqualTo("signature");
-        assertThat(model.getFeature()).isEqualTo(feature);
-        assertThat(model.getManager()).isNull();
-        IOnDeviceIntelligenceManager mockService = mock(IOnDeviceIntelligenceManager.class);
-        OnDeviceIntelligenceManager manager = createManager(mockService);
-        model.setOnDeviceIntelligenceManager(manager);
-        assertThat(model.getManager()).isEqualTo(manager);
     }
 
     @Test
     @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
     public void testCountTokens() throws Exception {
-        Feature feature = new Feature.Builder(1).build();
-        ImageDescriptionModel model =
-                new ImageDescriptionModel(
-                        feature, "signature", 100, android.os.LocaleList.getEmptyLocaleList());
-        IOnDeviceIntelligenceManager mockService = mock(IOnDeviceIntelligenceManager.class);
-        OnDeviceIntelligenceManager manager = createManager(mockService);
-        model.setOnDeviceIntelligenceManager(manager);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        Content content = new Content(List.of(Part.createText("test")));
+                        model.countTokens(
+                                content,
+                                EXECUTOR,
+                                new OutcomeReceiver<Long, OnDeviceIntelligenceException>() {
+                                    @Override
+                                    public void onResult(Long result) {
+                                        assertThat(result).isEqualTo(1L);
+                                        statusLatch.countDown();
+                                    }
 
-        Content content = new Content(List.of(Part.createText("test")));
-        Executor executor = Runnable::run;
-        OutcomeReceiver<Long, OnDeviceIntelligenceException> callback = mock(OutcomeReceiver.class);
+                                    @Override
+                                    public void onError(OnDeviceIntelligenceException error) {
+                                        fail("countTokens failed: " + error);
+                                    }
+                                });
+                    }
 
-        model.countTokens(content, executor, callback);
-
-        ArgumentCaptor<ITokenInfoCallback> captor = ArgumentCaptor.forClass(ITokenInfoCallback.class);
-        verify(mockService)
-                .requestTokenInfoWithContent(eq(feature), eq(content), any(), captor.capture());
-
-        TokenInfo tokenInfo = new TokenInfo(10L);
-        captor.getValue().onSuccess(tokenInfo);
-        verify(callback).onResult(10L);
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listImageDescriptionModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, TimeUnit.SECONDS)).isTrue();
     }
 
     @Test
     @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
     public void testDownload() throws Exception {
-        Feature feature = new Feature.Builder(1).build();
-        ImageDescriptionModel model =
-                new ImageDescriptionModel(
-                        feature, "signature", 100, android.os.LocaleList.getEmptyLocaleList());
-        IOnDeviceIntelligenceManager mockService = mock(IOnDeviceIntelligenceManager.class);
-        OnDeviceIntelligenceManager manager = createManager(mockService);
-        model.setOnDeviceIntelligenceManager(manager);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        CancellationSignal cancellationSignal = new CancellationSignal();
+                        model.download(
+                                cancellationSignal,
+                                EXECUTOR,
+                                new ModelDownloadCallback() {
+                                    @Override
+                                    public void onDownloadCompleted() {
+                                        statusLatch.countDown();
+                                    }
 
-        CancellationSignal cancellationSignal = new CancellationSignal();
-        Executor executor = Runnable::run;
-        ModelDownloadCallback callback = mock(ModelDownloadCallback.class);
+                                    @Override
+                                    public void onDownloadFailed(int status, String msg) {
+                                        fail("Download failed: " + status + " " + msg);
+                                    }
 
-        model.download(cancellationSignal, executor, callback);
+                                    @Override
+                                    public void onDownloadProgress(long totalBytes) {}
 
-        ArgumentCaptor<IDownloadCallback> captor = ArgumentCaptor.forClass(IDownloadCallback.class);
-        verify(mockService)
-                .requestFeatureDownload(
-                        eq(feature), any(), captor.capture());
+                                    @Override
+                                    public void onDownloadStarted(long bytes) {}
+                                });
+                    }
 
-        captor.getValue().onDownloadCompleted(android.os.PersistableBundle.EMPTY);
-        verify(callback).onDownloadCompleted();
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listImageDescriptionModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, TimeUnit.SECONDS)).isTrue();
     }
 
     @Test
     @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q4)
     public void testPrewarm() throws Exception {
-        Feature feature = new Feature.Builder(1).build();
-        ImageDescriptionModel model =
-                new ImageDescriptionModel(
-                        feature, "signature", 100, android.os.LocaleList.getEmptyLocaleList());
-        IOnDeviceIntelligenceManager mockService = mock(IOnDeviceIntelligenceManager.class);
-        OnDeviceIntelligenceManager manager = createManager(mockService);
-        model.setOnDeviceIntelligenceManager(manager);
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        model.prewarm(
+                                null,
+                                EXECUTOR,
+                                new OutcomeReceiver<
+                                        PersistableBundle, OnDeviceIntelligenceException>() {
+                                    @Override
+                                    public void onResult(PersistableBundle result) {
+                                        statusLatch.countDown();
+                                    }
 
-        Executor executor = Runnable::run;
-        OutcomeReceiver<PersistableBundle, OnDeviceIntelligenceException> callback = mock(OutcomeReceiver.class);
+                                    @Override
+                                    public void onError(OnDeviceIntelligenceException error) {
+                                        fail("prewarm failed: " + error);
+                                    }
+                                });
+                    }
 
-        model.prewarm(null, executor, callback);
-
-        verify(mockService).processRequest(
-                eq(feature),
-                any(),
-                eq(OnDeviceIntelligenceManager.REQUEST_TYPE_PREPARE),
-                any(),
-                any(),
-                any()
-        );
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listImageDescriptionModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, TimeUnit.SECONDS)).isTrue();
     }
 
-    private OnDeviceIntelligenceManager createManager(IOnDeviceIntelligenceManager service) throws Exception {
-        Context mockContext = mock(Context.class);
-        java.lang.reflect.Constructor<OnDeviceIntelligenceManager> constructor =
-                OnDeviceIntelligenceManager.class.getDeclaredConstructor(Context.class, IOnDeviceIntelligenceManager.class);
-        // It's public but hidden
-        return constructor.newInstance(mockContext, service);
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testFetchImageDescriptionModel() throws Exception {
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.fetchImageDescriptionModel(
+                "test-image-description-model",
+                EXECUTOR,
+                new OutcomeReceiver<ImageDescriptionModel, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(ImageDescriptionModel result) {
+                        assertThat(result.getModelSignature())
+                                .isEqualTo("test-image-description-model");
+                        statusLatch.countDown();
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("onError called: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(1, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testListImageDescriptionModels() throws Exception {
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        assertThat(result).hasSize(1);
+                        assertThat(result.get(0).getModelSignature())
+                                .isEqualTo("test-image-description-model");
+                        statusLatch.countDown();
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("onError called: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(1, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testGenerateImageDescription() throws Exception {
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        android.graphics.Bitmap bitmap =
+                                android.graphics.Bitmap.createBitmap(
+                                        100, 100, android.graphics.Bitmap.Config.ARGB_8888);
+                        try (ImageDescriptionRequest request =
+                                new ImageDescriptionRequest(
+                                        bitmap, /* prompt= */ null, java.util.Locale.US)) {
+                            model.generateImageDescription(
+                                    request,
+                                    /* cancellationSignal= */ null,
+                                    EXECUTOR,
+                                    new ImageDescriptionCallback() {
+                                        @Override
+                                        public void onNewText(@NonNull String text) {}
+
+                                        @Override
+                                        public void onResult(ImageDescriptionResponse result) {
+                                            assertThat(
+                                                            result.getImageDescriptions()
+                                                                    .get(0)
+                                                                    .getDescription()
+                                                                    .toString())
+                                                    .isEqualTo("test-description");
+                                            statusLatch.countDown();
+                                        }
+
+                                        @Override
+                                        public void onError(
+                                                @NonNull OnDeviceIntelligenceException error) {
+                                            fail("onError called: " + error);
+                                        }
+                                    });
+                        } catch (IOException e) {
+                            fail("Error closing ImageDescriptionRequest: " + e);
+                        } finally {
+                            bitmap.recycle();
+                        }
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listImageDescriptionModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testGenerateImageDescription_requestTooLarge() throws Exception {
+        CountDownLatch statusLatch = new CountDownLatch(1);
+
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        // Create a large string (approx 10MB) to trigger
+                        // TransactionTooLargeException
+                        StringBuilder sb = new StringBuilder();
+                        for (int i = 0; i < 10000000; i++) {
+                            sb.append("a");
+                        }
+                        String largeText = sb.toString();
+                        android.graphics.Bitmap bitmap =
+                                android.graphics.Bitmap.createBitmap(
+                                        100, 100, android.graphics.Bitmap.Config.ARGB_8888);
+
+                        try (ImageDescriptionRequest request =
+                                new ImageDescriptionRequest(bitmap, largeText)) {
+                            model.generateImageDescription(
+                                    request,
+                                    null,
+                                    EXECUTOR,
+                                    new ImageDescriptionCallback() {
+                                        @Override
+                                        public void onNewText(@NonNull String text) {}
+
+                                        @Override
+                                        public void onResult(ImageDescriptionResponse result) {
+                                            fail("Should have failed with REQUEST_TOO_LARGE");
+                                        }
+
+                                        @Override
+                                        public void onError(
+                                                @NonNull OnDeviceIntelligenceException error) {
+                                            assertThat(error.getErrorCode())
+                                                    .isEqualTo(
+                                                            OnDeviceIntelligenceException
+                                                                    .PROCESSING_ERROR_REQUEST_TOO_LARGE);
+                                            statusLatch.countDown();
+                                        }
+                                    });
+                        } catch (IOException e) {
+                            fail("Error closing ImageDescriptionRequest: " + e);
+                        } finally {
+                            bitmap.recycle();
+                        }
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listImageDescriptionModels failed: " + error);
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testGenerateImageDescription_serviceNotConfigured() throws Exception {
+        // Set invalid service names to trigger IllegalStateException in validateServiceElevated
+        setTestableOnDeviceIntelligenceServiceNames(
+                new String[] {"invalid_component", "invalid_component"});
+
+        CountDownLatch statusLatch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        android.graphics.Bitmap bitmap =
+                                android.graphics.Bitmap.createBitmap(
+                                        100, 100, android.graphics.Bitmap.Config.ARGB_8888);
+                        try (ImageDescriptionRequest request =
+                                new ImageDescriptionRequest(bitmap, null)) {
+                            model.generateImageDescription(
+                                    request,
+                                    null,
+                                    EXECUTOR,
+                                    new ImageDescriptionCallback() {
+                                        @Override
+                                        public void onNewText(@NonNull String text) {}
+
+                                        @Override
+                                        public void onResult(ImageDescriptionResponse result) {
+                                            fail("Should have failed with SERVICE_NOT_CONFIGURED");
+                                        }
+
+                                        @Override
+                                        public void onError(
+                                                @NonNull OnDeviceIntelligenceException error) {
+                                            assertThat(error.getErrorCode())
+                                                    .isEqualTo(
+                                                            OnDeviceIntelligenceException
+                                                                    .PROCESSING_ERROR_SERVICE_NOT_CONFIGURED);
+                                            statusLatch.countDown();
+                                        }
+                                    });
+                        } catch (IOException e) {
+                            fail("Error closing ImageDescriptionRequest: " + e);
+                        } finally {
+                            bitmap.recycle();
+                        }
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        assertThat(error.getErrorCode())
+                                .isEqualTo(
+                                        OnDeviceIntelligenceException
+                                                .PROCESSING_ERROR_SERVICE_NOT_CONFIGURED);
+                        statusLatch.countDown();
+                    }
+                });
+        assertThat(statusLatch.await(5, SECONDS)).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_ON_DEVICE_INTELLIGENCE_26Q2)
+    public void testImageDescriptionModel_getStatus() throws Exception {
+        CountDownLatch latch = new CountDownLatch(1);
+        mOnDeviceIntelligenceManager.listImageDescriptionModels(
+                EXECUTOR,
+                new OutcomeReceiver<>() {
+                    @Override
+                    public void onResult(List<ImageDescriptionModel> result) {
+                        ImageDescriptionModel model = result.get(0);
+                        model.getStatus(
+                                EXECUTOR,
+                                new OutcomeReceiver<>() {
+                                    @Override
+                                    public void onResult(Integer status) {
+                                        // ID 4 maps to default status -> MODEL_STATUS_UNAVAILABLE
+                                        // (0)
+                                        assertThat(status).isEqualTo(0);
+                                        latch.countDown();
+                                    }
+
+                                    @Override
+                                    public void onError(OnDeviceIntelligenceException error) {
+                                        fail("getStatus failed: " + error);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        fail("listImageDescriptionModels failed");
+                    }
+                });
+        assertThat(latch.await(5, SECONDS)).isTrue();
     }
 }

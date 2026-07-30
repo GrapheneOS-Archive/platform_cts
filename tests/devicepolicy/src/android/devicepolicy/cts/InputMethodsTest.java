@@ -18,13 +18,11 @@ package android.devicepolicy.cts;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 
-import static com.google.common.truth.Truth.assertThat;
-
+import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
+import com.android.bedstead.enterprise.policies.SetDefaultInputMethod;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
-import com.android.bedstead.enterprise.policies.SetDefaultInputMethod;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.Poll;
 import com.android.compatibility.common.util.ApiTest;
@@ -37,9 +35,7 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class InputMethodsTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String DEFAULT_INPUT_METHOD = "default_input_method";
     private static final String SETTING_VALUE = "com.test.1";
@@ -50,17 +46,26 @@ public final class InputMethodsTest {
     @PolicyAppliesTest(policy = SetDefaultInputMethod.class)
     public void isCurrentInputMethodSetByOwner_isSetByOwner_returnsTrue() {
         try {
-            TestApis.settings().secure().putString(
-                    TestApis.context().instrumentedContext().getContentResolver(),
-                    DEFAULT_INPUT_METHOD, SETTING_VALUE);
+            TestApis.settings()
+                    .secure()
+                    .putString(
+                            TestApis.context().instrumentedContext().getContentResolver(),
+                            DEFAULT_INPUT_METHOD,
+                            SETTING_VALUE);
 
-            dpc(sDeviceState).devicePolicyManager().setSecureSetting(
-                    dpc(sDeviceState).componentName(), DEFAULT_INPUT_METHOD, SETTING_VALUE_TWO);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSecureSetting(
+                            dpc(sDeviceState).componentName(),
+                            DEFAULT_INPUT_METHOD,
+                            SETTING_VALUE_TWO);
 
-            Poll.forValue("isCurrentInputMethodSetByOwner", () -> TestApis.devicePolicy().isCurrentInputMethodSetByOwner())
+            Poll.forValue(
+                            "isCurrentInputMethodSetByOwner",
+                            () -> TestApis.devicePolicy().isCurrentInputMethodSetByOwner())
                     .toBeEqualTo(true)
-                    .errorOnFail().
-                    await();
+                    .errorOnFail()
+                    .await();
         } finally {
             TestApis.settings().secure().reset(dpc(sDeviceState).user());
         }
@@ -72,17 +77,24 @@ public final class InputMethodsTest {
     @PolicyAppliesTest(policy = SetDefaultInputMethod.class)
     public void isCurrentInputMethodSetByOwner_isNotSetByOwner_returnsFalse() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setSecureSetting(
-                    dpc(sDeviceState).componentName(), DEFAULT_INPUT_METHOD, SETTING_VALUE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setSecureSetting(
+                            dpc(sDeviceState).componentName(), DEFAULT_INPUT_METHOD, SETTING_VALUE);
 
-            TestApis.settings().secure().putString(
-                    TestApis.context().instrumentedContext().getContentResolver(),
-                    DEFAULT_INPUT_METHOD, SETTING_VALUE_TWO);
+            TestApis.settings()
+                    .secure()
+                    .putString(
+                            TestApis.context().instrumentedContext().getContentResolver(),
+                            DEFAULT_INPUT_METHOD,
+                            SETTING_VALUE_TWO);
 
-            Poll.forValue("isCurrentInputMethodSetByOwner", () -> TestApis.devicePolicy().isCurrentInputMethodSetByOwner())
+            Poll.forValue(
+                            "isCurrentInputMethodSetByOwner",
+                            () -> TestApis.devicePolicy().isCurrentInputMethodSetByOwner())
                     .toBeEqualTo(false)
-                    .errorOnFail().
-                    await();
+                    .errorOnFail()
+                    .await();
         } finally {
             TestApis.settings().secure().reset();
         }

@@ -28,11 +28,11 @@ import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.EnsureDoesNotHaveUserRestriction;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DisallowInstallUnknownSources;
+import com.android.bedstead.enterprise.policies.DisallowInstallUnknownSourcesGlobally;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.DisallowInstallUnknownSources;
-import com.android.bedstead.enterprise.policies.DisallowInstallUnknownSourcesGlobally;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -40,22 +40,25 @@ import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.runner.RunWith;
 
-
 @RunWith(BedsteadJUnit4.class)
 public class InstallUnknownSourcesTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    @CannotSetPolicyTest(policy = DisallowInstallUnknownSources.class,
+    @CannotSetPolicyTest(
+            policy = DisallowInstallUnknownSources.class,
             includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_INSTALL_UNKNOWN_SOURCES")
     public void addUserRestriction_disallowInstallUnknownSources_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_INSTALL_UNKNOWN_SOURCES));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(),
+                                        DISALLOW_INSTALL_UNKNOWN_SOURCES));
     }
 
     @PolicyAppliesTest(policy = DisallowInstallUnknownSources.class)
@@ -64,15 +67,21 @@ public class InstallUnknownSourcesTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_INSTALL_UNKNOWN_SOURCES")
     public void addUserRestriction_disallowInstallUnknownSources_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_INSTALL_UNKNOWN_SOURCES);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_INSTALL_UNKNOWN_SOURCES);
 
-            assertThat(TestApis.devicePolicy().userRestrictions()
-                    .isSet(DISALLOW_INSTALL_UNKNOWN_SOURCES))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_INSTALL_UNKNOWN_SOURCES))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_INSTALL_UNKNOWN_SOURCES);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_INSTALL_UNKNOWN_SOURCES);
         }
     }
 
@@ -82,16 +91,22 @@ public class InstallUnknownSourcesTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_INSTALL_UNKNOWN_SOURCES")
     public void addUserRestriction_disallowInstallUnknownSources_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_INSTALL_UNKNOWN_SOURCES);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_INSTALL_UNKNOWN_SOURCES);
 
-            assertThat(TestApis.devicePolicy().userRestrictions()
-                    .isSet(DISALLOW_INSTALL_UNKNOWN_SOURCES))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_INSTALL_UNKNOWN_SOURCES))
                     .isFalse();
         } finally {
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_INSTALL_UNKNOWN_SOURCES);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_INSTALL_UNKNOWN_SOURCES);
         }
     }
 
@@ -101,16 +116,24 @@ public class InstallUnknownSourcesTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY")
     public void addUserRestriction_disallowInstallUnknownSourcesGlobally_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(
+                            dpc(sDeviceState).componentName(),
+                            DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY);
 
-            assertThat(TestApis.devicePolicy().userRestrictions().isSet(
-                    DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY))
+            assertThat(
+                            TestApis.devicePolicy()
+                                    .userRestrictions()
+                                    .isSet(DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(),
+                            DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY);
         }
     }
-     // TODO(b/277701935): Add tests for addUserRestrictionGlobally
+    // TODO(b/277701935): Add tests for addUserRestrictionGlobally
 }

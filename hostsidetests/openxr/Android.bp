@@ -138,7 +138,7 @@ android_test_helper_app {
     srcs: ["test_application/src/**/*.java"],
     sdk_version: "current",
     test_suites: ["general-tests"],
-    compile_multilib: "64",
+    compile_multilib: "both",
     jni_libs: ["libctsopenxrtestapplication_jni"],
     stl: "c++_shared",
     static_libs: [

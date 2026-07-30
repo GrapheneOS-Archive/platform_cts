@@ -45,9 +45,7 @@ import java.util.Set;
 
 @RunWith(BedsteadJUnit4.class)
 public final class EnforcingAdminAndAuthorityTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();

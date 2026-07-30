@@ -29,7 +29,8 @@ android_test {
     optimize: {
         enabled: false,
     },
-    platform_apis: true,
+    sdk_version: "test_current",
+    jarjar_rules: "jarjar-rules.txt",
     static_libs: [
         "androidx.test.rules",
         "androidx.test.ext.junit",
@@ -45,8 +46,8 @@ android_test {
         "libprotobuf-java-nano",
     ],
     libs: [
-        "android.test.base.stubs.system",
-        "android.test.runner.stubs.system",
+        "android.test.base.stubs.test",
+        "android.test.runner.stubs.test",
     ],
     srcs: [
         "src/**/*.java",

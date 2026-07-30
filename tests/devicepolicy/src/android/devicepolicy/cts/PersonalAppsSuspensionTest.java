@@ -37,12 +37,12 @@ import android.content.pm.PackageManager;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.SuspendPersonalApps;
+import com.android.bedstead.enterprise.policies.SuspendPersonalAppsWithCloneProfileDisabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
-import com.android.bedstead.enterprise.policies.SuspendPersonalApps;
-import com.android.bedstead.enterprise.policies.SuspendPersonalAppsWithCloneProfileDisabled;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.roles.RoleContext;
@@ -60,18 +60,25 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class PersonalAppsSuspensionTest {
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String SMS_ROLE = "android.app.role.SMS";
     private static final String ACTION_MY_PACKAGE_SUSPENDED =
             "android.intent.action.MY_PACKAGE_SUSPENDED";
     private static final TestApp sSmsTestApp =
-            testApps(sDeviceState).query().whereActivities().contains(
-                    activity().where().intentFilters().contains(
-                            intentFilter().where().actions().contains("android.intent.action.SEND")
-                    )).get();
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(
+                            activity()
+                                    .where()
+                                    .intentFilters()
+                                    .contains(
+                                            intentFilter()
+                                                    .where()
+                                                    .actions()
+                                                    .contains("android.intent.action.SEND")))
+                    .get();
     private static final TestApp sTestApp = testApps(sDeviceState).any();
 
     @Postsubmit(reason = "new test")
@@ -80,13 +87,17 @@ public final class PersonalAppsSuspensionTest {
     public void setPersonalAppsSuspended_sendsPackageSuspendedBroadcast() {
         try (BlockingBroadcastReceiver broadcastReceiver =
                 registerBroadcastReceiver(sDeviceState, ACTION_MY_PACKAGE_SUSPENDED)) {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), /* suspended= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(
+                            dpc(sDeviceState).componentName(), /* suspended= */ true);
 
             broadcastReceiver.awaitForBroadcastOrFail();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), /* suspended= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(
+                            dpc(sDeviceState).componentName(), /* suspended= */ false);
         }
     }
 
@@ -95,18 +106,28 @@ public final class PersonalAppsSuspensionTest {
     @PolicyAppliesTest(policy = SuspendPersonalApps.class)
     public void setPersonalAppsSuspended_cannotStartActivity() {
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), /* suspended= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(
+                            dpc(sDeviceState).componentName(), /* suspended= */ true);
             TestAppActivityReference activity = testApp.activities().any();
 
             startActivity(activity.component().componentName());
 
-            assertThat(TestApis.activities().recentActivities().stream().noneMatch(
-                    a -> a.componentName().equals(activity.component().componentName())))
+            assertThat(
+                            TestApis.activities().recentActivities().stream()
+                                    .noneMatch(
+                                            a ->
+                                                    a.componentName()
+                                                            .equals(
+                                                                    activity.component()
+                                                                            .componentName())))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), /* suspended= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(
+                            dpc(sDeviceState).componentName(), /* suspended= */ false);
         }
     }
 
@@ -115,18 +136,28 @@ public final class PersonalAppsSuspensionTest {
     @PolicyDoesNotApplyTest(policy = SuspendPersonalApps.class)
     public void setPersonalAppsSuspended_policyDoesNotApply_canStartActivity() {
         try (TestAppInstance testApp = sTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), /* suspended= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(
+                            dpc(sDeviceState).componentName(), /* suspended= */ true);
             TestAppActivityReference activity = testApp.activities().any();
 
             startActivity(activity.component().componentName());
 
-            assertThat(TestApis.activities().recentActivities().stream().anyMatch(
-                    a -> a.componentName().equals(activity.component().componentName())))
+            assertThat(
+                            TestApis.activities().recentActivities().stream()
+                                    .anyMatch(
+                                            a ->
+                                                    a.componentName()
+                                                            .equals(
+                                                                    activity.component()
+                                                                            .componentName())))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), /* suspended= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(
+                            dpc(sDeviceState).componentName(), /* suspended= */ false);
         }
     }
 
@@ -138,22 +169,38 @@ public final class PersonalAppsSuspensionTest {
     @PolicyAppliesTest(policy = SuspendPersonalAppsWithCloneProfileDisabled.class)
     public void setPersonalAppsSuspended_smsApp_canStartActivity() {
         try (TestAppInstance testApp = sSmsTestApp.install();
-             RoleContext r = TestApis.packages().find(testApp.packageName()).setAsRoleHolder(
-                     SMS_ROLE)) {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), /* suspended= */ true);
+                RoleContext r =
+                        TestApis.packages().find(testApp.packageName()).setAsRoleHolder(SMS_ROLE)) {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(
+                            dpc(sDeviceState).componentName(), /* suspended= */ true);
             TestAppActivityReference smsActivity =
-                    testApp.activities().query().whereActivity().activityClass().simpleName()
-                            .isEqualTo("SmsSenderActivity").get();
+                    testApp.activities()
+                            .query()
+                            .whereActivity()
+                            .activityClass()
+                            .simpleName()
+                            .isEqualTo("SmsSenderActivity")
+                            .get();
 
             startActivity(smsActivity.component().componentName());
 
-            assertThat(TestApis.activities().recentActivities().stream().anyMatch(
-                    a -> a.componentName().equals(smsActivity.component().componentName())))
+            assertThat(
+                            TestApis.activities().recentActivities().stream()
+                                    .anyMatch(
+                                            a ->
+                                                    a.componentName()
+                                                            .equals(
+                                                                    smsActivity
+                                                                            .component()
+                                                                            .componentName())))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                    dpc(sDeviceState).componentName(), /* suspended= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPersonalAppsSuspended(
+                            dpc(sDeviceState).componentName(), /* suspended= */ false);
         }
     }
 
@@ -161,20 +208,25 @@ public final class PersonalAppsSuspensionTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setPersonalAppsSuspended")
     @CannotSetPolicyTest(policy = SuspendPersonalApps.class, includeNonDeviceAdminStates = false)
     public void setPersonalAppsSuspended_cannotSetPolicy_throwsException() {
-        assertThrows(SecurityException.class, () ->
-                dpc(sDeviceState).devicePolicyManager().setPersonalAppsSuspended(
-                        dpc(sDeviceState).componentName(), /* suspended= */ false)
-        );
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setPersonalAppsSuspended(
+                                        dpc(sDeviceState).componentName(), /* suspended= */ false));
     }
 
     private void startActivity(ComponentName componentName) {
         try (PermissionContext p =
-                     TestApis.permissions().withPermission(INTERACT_ACROSS_USERS_FULL)) {
-            TestApis.context().instrumentedContext().startActivityAsUser(
-                    new Intent().setFlags(
-                                    FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK)
-                            .setComponent(componentName),
-                    TestApis.users().instrumented().userHandle());
+                TestApis.permissions().withPermission(INTERACT_ACROSS_USERS_FULL)) {
+            TestApis.context()
+                    .instrumentedContext()
+                    .startActivityAsUser(
+                            new Intent()
+                                    .setFlags(FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK)
+                                    .setComponent(componentName),
+                            TestApis.users().instrumented().userHandle());
         }
     }
 }

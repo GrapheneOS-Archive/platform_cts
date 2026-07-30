@@ -55,14 +55,14 @@ public class ActivityTest {
 
     private static final int ACTIVITY_RESULT_VALUE = 5;
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    private static final TestApp sTestApp = testApps(sDeviceState).query()
-            .whereActivities()
-            .contains(activity().where().exported().isTrue())
-            .get();
+    private static final TestApp sTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(activity().where().exported().isTrue())
+                    .get();
 
     @RequireRunOnInitialUser
     @EnsureHasWorkProfile // Activities need to start on both users
@@ -71,16 +71,15 @@ public class ActivityTest {
             throws InterruptedException {
         try (TestAppInstance instance = sTestApp.install(workProfile(sDeviceState))) {
             TestAppActivityReference activityReference =
-                    instance.activities().query()
-                            .whereActivity().exported().isTrue()
-                            .get();
+                    instance.activities().query().whereActivity().exported().isTrue().get();
 
-            ActivityContext.runWithContext(activity -> {
-                Intent intent = new Intent();
-                intent.setComponent(activityReference.component().componentName());
-                activity.startActivityForResultAsUser(intent, EMPTY_REQUEST_CODE,
-                        workProfile(sDeviceState).userHandle());
-            });
+            ActivityContext.runWithContext(
+                    activity -> {
+                        Intent intent = new Intent();
+                        intent.setComponent(activityReference.component().componentName());
+                        activity.startActivityForResultAsUser(
+                                intent, EMPTY_REQUEST_CODE, workProfile(sDeviceState).userHandle());
+                    });
 
             assertThat(activityReference.events().activityStarted()).eventOccurred();
         }
@@ -94,18 +93,16 @@ public class ActivityTest {
             throws InterruptedException {
         try (TestAppInstance instance = sTestApp.install(workProfile(sDeviceState))) {
             TestAppActivityReference activityReference =
-                    instance.activities().query()
-                            .whereActivity().exported().isTrue()
-                            .get();
+                    instance.activities().query().whereActivity().exported().isTrue().get();
 
             ActivityContext.runWithContext(
                     activity -> {
                         Intent intent = new Intent();
                         intent.setComponent(activityReference.component().componentName());
-                        intent.putExtra(BaseTestAppActivity.ACTIVITY_RESULT_KEY,
-                                ACTIVITY_RESULT_VALUE);
-                        activity.startActivityForResultAsUser(intent, REQUEST_CODE,
-                                workProfile(sDeviceState).userHandle());
+                        intent.putExtra(
+                                BaseTestAppActivity.ACTIVITY_RESULT_KEY, ACTIVITY_RESULT_VALUE);
+                        activity.startActivityForResultAsUser(
+                                intent, REQUEST_CODE, workProfile(sDeviceState).userHandle());
                     },
                     activity -> {
                         try {
@@ -123,23 +120,25 @@ public class ActivityTest {
     @Test
     @RequireRunOnInitialUser
     @EnsureHasWorkProfile // Activities need to start on both users
-    @EnsureDoesNotHavePermission(
-            {INTERACT_ACROSS_USERS, INTERACT_ACROSS_USERS_FULL})
+    @EnsureDoesNotHavePermission({INTERACT_ACROSS_USERS, INTERACT_ACROSS_USERS_FULL})
     public void startActivityForResultAsUser_noPermissions_throwsSecurityException() {
         try (TestAppInstance instance = sTestApp.install(workProfile(sDeviceState))) {
             TestAppActivityReference activityReference =
-                    instance.activities().query()
-                            .whereActivity().exported().isTrue()
-                            .get();
+                    instance.activities().query().whereActivity().exported().isTrue().get();
 
-            assertThrows(SecurityException.class, () ->
-                    ActivityContext.runWithContext(activity -> {
-                        Intent intent = new Intent();
-                        intent.setComponent(activityReference.component().componentName());
-                        activity.startActivityForResultAsUser(intent, EMPTY_REQUEST_CODE,
-                                workProfile(sDeviceState).userHandle());
-                    })
-            );
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            ActivityContext.runWithContext(
+                                    activity -> {
+                                        Intent intent = new Intent();
+                                        intent.setComponent(
+                                                activityReference.component().componentName());
+                                        activity.startActivityForResultAsUser(
+                                                intent,
+                                                EMPTY_REQUEST_CODE,
+                                                workProfile(sDeviceState).userHandle());
+                                    }));
         }
     }
 
@@ -151,16 +150,15 @@ public class ActivityTest {
         Bundle options = new Bundle();
         try (TestAppInstance instance = sTestApp.install(workProfile(sDeviceState))) {
             TestAppActivityReference activityReference =
-                    instance.activities().query()
-                            .whereActivity().exported().isTrue()
-                            .get();
+                    instance.activities().query().whereActivity().exported().isTrue().get();
 
-            ActivityContext.runWithContext(activity -> {
-                Intent intent = new Intent();
-                intent.setComponent(activityReference.component().componentName());
-                activity.startActivityAsUser(intent, options,
-                        workProfile(sDeviceState).userHandle());
-            });
+            ActivityContext.runWithContext(
+                    activity -> {
+                        Intent intent = new Intent();
+                        intent.setComponent(activityReference.component().componentName());
+                        activity.startActivityAsUser(
+                                intent, options, workProfile(sDeviceState).userHandle());
+                    });
 
             assertThat(activityReference.events().activityStarted()).eventOccurred();
         }
@@ -169,24 +167,26 @@ public class ActivityTest {
     @Test
     @RequireRunOnInitialUser
     @EnsureHasWorkProfile // Activities need to start on both users
-    @EnsureDoesNotHavePermission(
-            {INTERACT_ACROSS_USERS, INTERACT_ACROSS_USERS_FULL})
+    @EnsureDoesNotHavePermission({INTERACT_ACROSS_USERS, INTERACT_ACROSS_USERS_FULL})
     public void startActivityAsUser_noPermissions_throwsSecurityException() {
         Bundle options = new Bundle();
         try (TestAppInstance instance = sTestApp.install(workProfile(sDeviceState))) {
             TestAppActivityReference activityReference =
-                    instance.activities().query()
-                            .whereActivity().exported().isTrue()
-                            .get();
+                    instance.activities().query().whereActivity().exported().isTrue().get();
 
-            assertThrows(SecurityException.class, () ->
-                    ActivityContext.runWithContext(activity -> {
-                        Intent intent = new Intent();
-                        intent.setComponent(activityReference.component().componentName());
-                        activity.startActivityAsUser(intent, options,
-                                workProfile(sDeviceState).userHandle());
-                    })
-            );
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            ActivityContext.runWithContext(
+                                    activity -> {
+                                        Intent intent = new Intent();
+                                        intent.setComponent(
+                                                activityReference.component().componentName());
+                                        activity.startActivityAsUser(
+                                                intent,
+                                                options,
+                                                workProfile(sDeviceState).userHandle());
+                                    }));
         }
     }
 }

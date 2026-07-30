@@ -16,7 +16,6 @@
 
 package android.devicepolicy.cts;
 
-
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.nene.packages.CommonPackages.FEATURE_BACKUP;
 import static com.android.bedstead.permissions.CommonPermissions.BACKUP;
@@ -37,6 +36,7 @@ import android.content.Context;
 
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
+import com.android.bedstead.enterprise.annotations.EnsureBackupNotActive;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
 import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnFinancedDeviceOwnerUser;
@@ -47,7 +47,6 @@ import com.android.bedstead.enterprise.annotations.parameterized.IncludeRunOnSys
 import com.android.bedstead.enterprise.policies.Backup;
 import com.android.bedstead.enterprise.policies.BackupAppliesToParent;
 import com.android.bedstead.enterprise.policies.BackupWithSecurityLogging;
-import com.android.bedstead.enterprise.policies.SecurityLoggingDelegation;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.EnumTestParameter;
@@ -56,7 +55,6 @@ import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.utils.Poll;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
-import com.android.bedstead.enterprise.annotations.EnsureBackupNotActive;
 import com.android.compatibility.common.util.ApiTest;
 
 import org.junit.ClassRule;
@@ -71,8 +69,7 @@ import java.util.function.Predicate;
 @RunWith(BedsteadJUnit4.class)
 @RequireFeature(FEATURE_BACKUP)
 public final class BackupTest {
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
     private static final BackupManager sLocalBackupManager = new BackupManager(sContext);
@@ -87,8 +84,11 @@ public final class BackupTest {
     @PolicyAppliesTest(policy = Backup.class)
     @Postsubmit(reason = "new test")
     public void isBackupServiceEnabled_default_returnsFalse() {
-        assertThat(dpc(sDeviceState).devicePolicyManager().isBackupServiceEnabled(
-                dpc(sDeviceState).componentName())).isFalse();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .isBackupServiceEnabled(dpc(sDeviceState).componentName()))
+                .isFalse();
     }
 
     @Postsubmit(reason = "new test")
@@ -103,25 +103,37 @@ public final class BackupTest {
     // IncludeRunOnUnaffiliatedProfileOwnerAdditionalUser, because setting the device owner globally
     // disables the backup service in this specific case.
     public void setBackupServiceEnabled_true_setsBackupServiceEnabled() {
-        assumeFalse("Logic is special cased on headless system user",
-                TestApis.users().instrumented().type()
-                        .name().equals("android.os.usertype.system.HEADLESS"));
+        assumeFalse(
+                "Logic is special cased on headless system user",
+                TestApis.users()
+                        .instrumented()
+                        .type()
+                        .name()
+                        .equals("android.os.usertype.system.HEADLESS"));
 
         try {
-            dpc(sDeviceState).devicePolicyManager().setBackupServiceEnabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setBackupServiceEnabled(dpc(sDeviceState).componentName(), true);
 
-            Poll.forValue("DPC isBackupServiceEnabled",
-                    () -> dpc(sDeviceState).devicePolicyManager().isBackupServiceEnabled(
-                            dpc(sDeviceState).componentName()))
+            Poll.forValue(
+                            "DPC isBackupServiceEnabled",
+                            () ->
+                                    dpc(sDeviceState)
+                                            .devicePolicyManager()
+                                            .isBackupServiceEnabled(
+                                                    dpc(sDeviceState).componentName()))
                     .toBeEqualTo(true)
                     .errorOnFail()
                     .await();
-            assertThat(sLocalBackupManager
-                    .isBackupServiceActive(TestApis.users().instrumented().userHandle())).isTrue();
+            assertThat(
+                            sLocalBackupManager.isBackupServiceActive(
+                                    TestApis.users().instrumented().userHandle()))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setBackupServiceEnabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setBackupServiceEnabled(dpc(sDeviceState).componentName(), false);
         }
     }
 
@@ -130,21 +142,28 @@ public final class BackupTest {
     @EnsureHasPermission(BACKUP)
     public void setBackupServiceEnabled_false_setsBackupServiceNotEnabled() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setBackupServiceEnabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setBackupServiceEnabled(dpc(sDeviceState).componentName(), false);
 
-
-            Poll.forValue("DPC isBackupServiceEnabled",
-                            () -> dpc(sDeviceState).devicePolicyManager().isBackupServiceEnabled(
-                                    dpc(sDeviceState).componentName()))
+            Poll.forValue(
+                            "DPC isBackupServiceEnabled",
+                            () ->
+                                    dpc(sDeviceState)
+                                            .devicePolicyManager()
+                                            .isBackupServiceEnabled(
+                                                    dpc(sDeviceState).componentName()))
                     .toBeEqualTo(false)
                     .errorOnFail()
                     .await();
-            assertThat(sLocalBackupManager
-                    .isBackupServiceActive(TestApis.users().instrumented().userHandle())).isFalse();
+            assertThat(
+                            sLocalBackupManager.isBackupServiceActive(
+                                    TestApis.users().instrumented().userHandle()))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setBackupServiceEnabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setBackupServiceEnabled(dpc(sDeviceState).componentName(), false);
         }
     }
 
@@ -154,40 +173,51 @@ public final class BackupTest {
     @EnsureBackupNotActive
     public void setBackupServiceEnabled_doesNotApply_doesNotSetBackupServiceEnabled() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setBackupServiceEnabled(
-                    dpc(sDeviceState).componentName(), true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setBackupServiceEnabled(dpc(sDeviceState).componentName(), true);
 
-            assertThat(sLocalBackupManager
-                    .isBackupServiceActive(TestApis.users().instrumented().userHandle())).isFalse();
+            assertThat(
+                            sLocalBackupManager.isBackupServiceActive(
+                                    TestApis.users().instrumented().userHandle()))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setBackupServiceEnabled(
-                    dpc(sDeviceState).componentName(), false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setBackupServiceEnabled(dpc(sDeviceState).componentName(), false);
         }
     }
 
     @CannotSetPolicyTest(policy = Backup.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void setBackupServiceEnabled_cannotSetPolicy_throwsException() {
-        assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().setBackupServiceEnabled(
-                    dpc(sDeviceState).componentName(), true);
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setBackupServiceEnabled(dpc(sDeviceState).componentName(), true);
+                });
     }
 
     @CannotSetPolicyTest(policy = Backup.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void isBackupServiceEnabled_cannotSetPolicy_throwsException() {
-        assertThrows(SecurityException.class, () -> {
-            dpc(sDeviceState).devicePolicyManager().isBackupServiceEnabled(
-                    dpc(sDeviceState).componentName());
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .isBackupServiceEnabled(dpc(sDeviceState).componentName());
+                });
     }
 
     @CanSetPolicyTest(policy = Backup.class)
     @Postsubmit(reason = "new test")
     public void isBackupServiceEnabled_canSetPolicy_doesNotThrow() {
-        dpc(sDeviceState).devicePolicyManager().isBackupServiceEnabled(
-                dpc(sDeviceState).componentName());
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .isBackupServiceEnabled(dpc(sDeviceState).componentName());
     }
 
     public enum BackupServiceState {
@@ -228,10 +258,13 @@ public final class BackupTest {
             // Setting backup service state and check security log
             dpm.setBackupServiceEnabled(who, param.enabled);
 
-            verifySecurityEventLogged(dpm, who,
+            verifySecurityEventLogged(
+                    dpm,
+                    who,
                     /* filter */
-                    e -> e.getTag() == SecurityLog.TAG_BACKUP_SERVICE_TOGGLED
-                            && e.getTimeNanos() >= testStartTimeNanos,
+                    e ->
+                            e.getTag() == SecurityLog.TAG_BACKUP_SERVICE_TOGGLED
+                                    && e.getTimeNanos() >= testStartTimeNanos,
                     /* assertion */
                     e -> {
                         assertThat(e.getStringData(0)).isEqualTo(who.getPackageName());
@@ -244,8 +277,11 @@ public final class BackupTest {
         }
     }
 
-    private static void verifySecurityEventLogged(RemoteDevicePolicyManager dpm, ComponentName who,
-            Predicate<SecurityEvent> filter, Consumer<SecurityEvent> assertion) {
+    private static void verifySecurityEventLogged(
+            RemoteDevicePolicyManager dpm,
+            ComponentName who,
+            Predicate<SecurityEvent> filter,
+            Consumer<SecurityEvent> assertion) {
         // Retry once in case the first time the event didn't reach logd buffer.
         for (int i = 0; i < 2; i++) {
             TestApis.devicePolicy().forceSecurityLogs();

@@ -23,13 +23,13 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.testng.Assert.assertThrows;
 
-import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyAppliesTest;
 import com.android.bedstead.enterprise.policies.DisallowFactoryReset;
+import com.android.bedstead.harrier.BedsteadJUnit4;
+import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.nene.TestApis;
 import com.android.compatibility.common.util.ApiTest;
 
@@ -41,16 +41,19 @@ import org.junit.runner.RunWith;
 @RunWith(BedsteadJUnit4.class)
 public final class FactoryResetTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @CannotSetPolicyTest(policy = DisallowFactoryReset.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     @ApiTest(apis = "android.os.UserManager#DISALLOW_FACTORY_RESET")
     public void addUserRestriction_disallowFactoryReset_cannotSet_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                        dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .addUserRestriction(
+                                        dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET));
     }
 
     @PolicyAppliesTest(policy = DisallowFactoryReset.class)
@@ -58,14 +61,17 @@ public final class FactoryResetTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_FACTORY_RESET")
     public void addUserRestriction_disallowFactoryReset_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FACTORY_RESET))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
         }
     }
 
@@ -74,18 +80,22 @@ public final class FactoryResetTest {
     @ApiTest(apis = "android.os.UserManager#DISALLOW_FACTORY_RESET")
     public void clearUserRestriction_disallowFactoryReset_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestriction(
-                    dpc(sDeviceState).componentName(),
-                    DISALLOW_FACTORY_RESET);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestriction(dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FACTORY_RESET))
                     .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
         }
     }
 
@@ -98,14 +108,17 @@ public final class FactoryResetTest {
     @Ignore
     public void addUserRestrictionGlobally_disallowFactoryReset_isSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    DISALLOW_FACTORY_RESET);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestrictionGlobally(DISALLOW_FACTORY_RESET);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FACTORY_RESET))
                     .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
         }
     }
 
@@ -118,20 +131,25 @@ public final class FactoryResetTest {
     @Ignore
     public void clearGlobalUserRestriction_disallowFactoryReset_isNotSet() {
         try {
-            dpc(sDeviceState).devicePolicyManager().addUserRestrictionGlobally(
-                    DISALLOW_FACTORY_RESET);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .addUserRestrictionGlobally(DISALLOW_FACTORY_RESET);
 
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
 
             assertThat(TestApis.devicePolicy().userRestrictions().isSet(DISALLOW_FACTORY_RESET))
                     .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().clearUserRestriction(
-                    dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearUserRestriction(
+                            dpc(sDeviceState).componentName(), DISALLOW_FACTORY_RESET);
         }
     }
 
-// TODO(b/279417218): Add interactive tests.
+    // TODO(b/279417218): Add interactive tests.
 
 }

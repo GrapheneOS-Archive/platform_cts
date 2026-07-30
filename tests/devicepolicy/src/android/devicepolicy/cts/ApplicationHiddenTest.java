@@ -76,8 +76,7 @@ import java.util.function.Function;
 
 @RunWith(BedsteadJUnit4.class)
 public class ApplicationHiddenTest {
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final String LOG_TAG = ApplicationHiddenTest.class.getName();
 
@@ -92,6 +91,7 @@ public class ApplicationHiddenTest {
 
     private static final IntentFilter sPackageAddedIntentFilter = new IntentFilter();
     private static final IntentFilter sPackageRemovedIntentFilter = new IntentFilter();
+
     static {
         sPackageAddedIntentFilter.addAction(ACTION_PACKAGE_ADDED);
         sPackageRemovedIntentFilter.addAction(ACTION_PACKAGE_REMOVED);
@@ -112,32 +112,46 @@ public class ApplicationHiddenTest {
     @CanSetPolicyTest(policy = {ApplicationHidden.class, ApplicationHiddenSystemOnly.class})
     public void isApplicationHidden_systemApp_isHidden_returnsTrue() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(), true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().isApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName())).isTrue();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .isApplicationHidden(
+                                            dpc(sDeviceState).componentName(),
+                                            SYSTEM_PACKAGE.packageName()))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(), false);
         }
     }
 
     @CanSetPolicyTest(policy = {ApplicationHidden.class, ApplicationHiddenSystemOnly.class})
     public void isApplicationHidden_systemApp_isNotHidden_returnsFalse() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(), false);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().isApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName())).isFalse();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .isApplicationHidden(
+                                            dpc(sDeviceState).componentName(),
+                                            SYSTEM_PACKAGE.packageName()))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(), false);
         }
     }
 
@@ -145,35 +159,55 @@ public class ApplicationHiddenTest {
     @EnsureTestAppInstalled
     public void isApplicationHidden_notSystemApp_throwsException() {
         // Could be SecurityException or IllegalArgumentException
-        assertThrows(Exception.class, () -> dpc(sDeviceState).devicePolicyManager()
-                .isApplicationHidden(dpc(sDeviceState).componentName(),
-                        testApp(sDeviceState).packageName()));
+        assertThrows(
+                Exception.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .isApplicationHidden(
+                                        dpc(sDeviceState).componentName(),
+                                        testApp(sDeviceState).packageName()));
     }
 
     @CannotSetPolicyTest(policy = ApplicationHidden.class)
     @EnsureTestAppInstalled
     public void isApplicationHidden_notPermitted_throwsException() {
         // Could be SecurityException or IllegalArgumentException
-        assertThrows(Exception.class, () -> dpc(sDeviceState).devicePolicyManager()
-                .isApplicationHidden(dpc(sDeviceState).componentName(),
-                        testApp(sDeviceState).packageName()));
+        assertThrows(
+                Exception.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .isApplicationHidden(
+                                        dpc(sDeviceState).componentName(),
+                                        testApp(sDeviceState).packageName()));
     }
 
     @CanSetPolicyTest(policy = ApplicationHidden.class)
     @EnsureTestAppInstalled
     public void isApplicationHidden_notSystemApp_isHidden_returnsTrue() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            true);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().isApplicationHidden(
-                    dpc(sDeviceState).componentName(),
-                    testApp(sDeviceState).packageName())).isTrue();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .isApplicationHidden(
+                                            dpc(sDeviceState).componentName(),
+                                            testApp(sDeviceState).packageName()))
+                    .isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            false);
         }
     }
 
@@ -181,35 +215,50 @@ public class ApplicationHiddenTest {
     @EnsureTestAppInstalled
     public void isApplicationHidden_notSystemApp_isNotHidden_returnsFalse() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            false);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().isApplicationHidden(
-                    dpc(sDeviceState).componentName(),
-                    testApp(sDeviceState).packageName())).isFalse();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .isApplicationHidden(
+                                            dpc(sDeviceState).componentName(),
+                                            testApp(sDeviceState).packageName()))
+                    .isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            false);
         }
     }
 
     @PolicyAppliesTest(policy = {ApplicationHidden.class, ApplicationHiddenSystemOnly.class})
     public void setApplicationHidden_systemApp_true_hidesApplication() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(), false);
 
             try (BlockingBroadcastReceiver broadcastReceiver =
                     registerBroadcastReceiverForAllUsers(
                             sDeviceState,
                             sPackageRemovedIntentFilter,
                             isSchemeSpecificPart(SYSTEM_PACKAGE.packageName()))) {
-                boolean result = dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                        dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                        true);
+                boolean result =
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setApplicationHidden(
+                                        dpc(sDeviceState).componentName(),
+                                        SYSTEM_PACKAGE.packageName(),
+                                        true);
 
                 assertThat(result).isTrue();
                 broadcastReceiver.awaitForBroadcastOrFail();
@@ -218,24 +267,27 @@ public class ApplicationHiddenTest {
             assertThat(SYSTEM_PACKAGE.installedOnUser()).isFalse();
             assertThat(SYSTEM_PACKAGE.exists()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(), false);
         }
     }
 
     @PolicyDoesNotApplyTest(policy = {ApplicationHidden.class, ApplicationHiddenSystemOnly.class})
     public void setApplicationHidden_systemApp_true_applicationIsNotHidden() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(), true);
 
             assertThat(SYSTEM_PACKAGE.installedOnUser()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(), false);
         }
     }
 
@@ -243,9 +295,12 @@ public class ApplicationHiddenTest {
     @EnsureTestAppInstalled
     public void setApplicationHidden_nonSystemApp_true_hidesApplication() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            false);
 
             try (BlockingBroadcastReceiver broadcastReceiver =
                     registerBroadcastReceiverForAllUsers(
@@ -253,9 +308,13 @@ public class ApplicationHiddenTest {
                             sPackageRemovedIntentFilter,
                             isSchemeSpecificPart(testApp(sDeviceState).packageName()))) {
 
-                boolean result = dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                        dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                        true);
+                boolean result =
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setApplicationHidden(
+                                        dpc(sDeviceState).componentName(),
+                                        testApp(sDeviceState).packageName(),
+                                        true);
 
                 assertThat(result).isTrue();
                 broadcastReceiver.awaitForBroadcastOrFail();
@@ -264,18 +323,22 @@ public class ApplicationHiddenTest {
             assertThat(testApp(sDeviceState).testApp().pkg().installedOnUser()).isFalse();
             assertThat(testApp(sDeviceState).testApp().pkg().exists()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            false);
         }
     }
 
     @PolicyAppliesTest(policy = {ApplicationHidden.class, ApplicationHiddenSystemOnly.class})
     public void setApplicationHidden_systemApp_false_unHidesApplication() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(), true);
 
             try (BlockingBroadcastReceiver broadcastReceiver =
                     registerBroadcastReceiverForAllUsers(
@@ -283,9 +346,13 @@ public class ApplicationHiddenTest {
                             sPackageAddedIntentFilter,
                             isSchemeSpecificPart(SYSTEM_PACKAGE.packageName()))) {
 
-                boolean result = dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                        dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                        false);
+                boolean result =
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setApplicationHidden(
+                                        dpc(sDeviceState).componentName(),
+                                        SYSTEM_PACKAGE.packageName(),
+                                        false);
 
                 assertThat(result).isTrue();
                 broadcastReceiver.awaitForBroadcastOrFail();
@@ -293,9 +360,10 @@ public class ApplicationHiddenTest {
 
             assertThat(SYSTEM_PACKAGE.installedOnUser()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(), SYSTEM_PACKAGE.packageName(), false);
         }
     }
 
@@ -303,9 +371,12 @@ public class ApplicationHiddenTest {
     @EnsureTestAppInstalled
     public void setApplicationHidden_nonSystemApp_false_unHidesApplication() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            true);
 
             try (BlockingBroadcastReceiver broadcastReceiver =
                     registerBroadcastReceiverForAllUsers(
@@ -313,9 +384,13 @@ public class ApplicationHiddenTest {
                             sPackageAddedIntentFilter,
                             isSchemeSpecificPart(testApp(sDeviceState).packageName()))) {
 
-                boolean result = dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                        dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                        false);
+                boolean result =
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setApplicationHidden(
+                                        dpc(sDeviceState).componentName(),
+                                        testApp(sDeviceState).packageName(),
+                                        false);
 
                 assertThat(result).isTrue();
                 broadcastReceiver.awaitForBroadcastOrFail();
@@ -323,15 +398,19 @@ public class ApplicationHiddenTest {
 
             assertThat(testApp(sDeviceState).testApp().pkg().installedOnUser()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            false);
         }
     }
 
     @CanSetPolicyTest(policy = ApplicationHidden.class)
     @RequireHasPolicyExemptApps
-    public void setApplicationHidden_nonSystemApp_policyExempt_doesNotHideApplication() throws Exception {
+    public void setApplicationHidden_nonSystemApp_policyExempt_doesNotHideApplication()
+            throws Exception {
         Set<String> policyExemptApps = TestApis.devicePolicy().getPolicyExemptApps();
 
         for (String packageName : policyExemptApps) {
@@ -340,37 +419,52 @@ public class ApplicationHiddenTest {
                 continue;
             }
             try {
-                boolean result = dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                        dpc(sDeviceState).componentName(), packageName,
-                        true);
+                boolean result =
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setApplicationHidden(
+                                        dpc(sDeviceState).componentName(), packageName, true);
 
                 assertWithMessage(
-                        "Should return false when trying to hide policy exempt app " + packageName)
-                        .that(result).isFalse();
+                                "Should return false when trying to hide policy exempt app "
+                                        + packageName)
+                        .that(result)
+                        .isFalse();
                 assertWithMessage(
-                        "Policy exempt app " + packageName + " should appear as installed")
-                        .that(TestApis.packages().find(packageName).installedOnUser()).isTrue();
+                                "Policy exempt app " + packageName + " should appear as installed")
+                        .that(TestApis.packages().find(packageName).installedOnUser())
+                        .isTrue();
             } finally {
-                dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                        dpc(sDeviceState).componentName(), packageName,
-                        false);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setApplicationHidden(
+                                dpc(sDeviceState).componentName(), packageName, false);
             }
         }
     }
 
-    @CannotSetPolicyTest(policy = {ApplicationHidden.class, ApplicationHiddenSystemOnly.class}
-            , includeNonDeviceAdminStates = false)
+    @CannotSetPolicyTest(
+            policy = {ApplicationHidden.class, ApplicationHiddenSystemOnly.class},
+            includeNonDeviceAdminStates = false)
     public void setApplicationHidden_systemApp_notAllowed_throwsException() {
         try {
-            assertThrows(SecurityException.class,
-                    () -> dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                            dpc(sDeviceState).componentName(),
-                            SYSTEM_PACKAGE.packageName(), true));
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .setApplicationHidden(
+                                            dpc(sDeviceState).componentName(),
+                                            SYSTEM_PACKAGE.packageName(),
+                                            true));
         } finally {
             try {
-                dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                        dpc(sDeviceState).componentName(),
-                        SYSTEM_PACKAGE.packageName(), false);
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setApplicationHidden(
+                                dpc(sDeviceState).componentName(),
+                                SYSTEM_PACKAGE.packageName(),
+                                false);
             } catch (SecurityException ex) {
                 // Expected on successful tests
             }
@@ -382,37 +476,48 @@ public class ApplicationHiddenTest {
     public void setApplicationHidden_nonSystemApp_throwsException() {
         try {
             // Could be SecurityException or IllegalArgumentException
-            assertThrows(Exception.class,
-                    () -> dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                            dpc(sDeviceState).componentName(),
-                            testApp(sDeviceState).packageName(), true));
+            assertThrows(
+                    Exception.class,
+                    () ->
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .setApplicationHidden(
+                                            dpc(sDeviceState).componentName(),
+                                            testApp(sDeviceState).packageName(),
+                                            true));
         } finally {
             try {
-                dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setApplicationHidden(
                                 dpc(sDeviceState).componentName(),
-                                testApp(sDeviceState).packageName(), false);
+                                testApp(sDeviceState).packageName(),
+                                false);
             } catch (Exception ex) {
                 // Expected on success case
             }
         }
     }
 
-
-
-
-
     @CanSetPolicyTest(policy = {ApplicationHidden.class})
     public void setApplicationHidden_notInstalledPackage_returnsFalse() {
         try {
-            boolean result = dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), NON_EXISTING_PACKAGE.packageName(),
-                    true);
+            boolean result =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setApplicationHidden(
+                                    dpc(sDeviceState).componentName(),
+                                    NON_EXISTING_PACKAGE.packageName(),
+                                    true);
 
             assertThat(result).isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), NON_EXISTING_PACKAGE.packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            NON_EXISTING_PACKAGE.packageName(),
+                            false);
         }
     }
 
@@ -420,92 +525,133 @@ public class ApplicationHiddenTest {
     @Ignore // No longer applicable for non-admins - need to add a permission/exemption
     public void setApplicationHidden_deviceAdmin_returnsFalse() {
         try {
-            boolean result = dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), dpcOnly(sDeviceState).packageName(),
-                    true);
+            boolean result =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .setApplicationHidden(
+                                    dpc(sDeviceState).componentName(),
+                                    dpcOnly(sDeviceState).packageName(),
+                                    true);
 
             assertThat(result).isFalse();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), dpcOnly(sDeviceState).packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            dpcOnly(sDeviceState).packageName(),
+                            false);
         }
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setApplicationHidden",
-            "android.app.admin.DevicePolicyManager#isApplicationHidden",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setApplicationHidden",
+                "android.app.admin.DevicePolicyManager#isApplicationHidden",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @PolicyAppliesTest(policy = ApplicationHidden.class)
     @EnsureTestAppInstalled
     public void getDevicePolicyState_setApplicationHidden_returnsPolicy() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    /* applicationHidden= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            /* applicationHidden= */ true);
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new PackagePolicyKey(
-                            APPLICATION_HIDDEN_POLICY, testApp(sDeviceState).packageName()),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new PackagePolicyKey(
+                                    APPLICATION_HIDDEN_POLICY, testApp(sDeviceState).packageName()),
+                            TestApis.users().instrumented().userHandle());
 
             assertThat(policyState.getCurrentResolvedPolicy()).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    /* applicationHidden= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            /* applicationHidden= */ false);
         }
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setApplicationHidden",
-            "android.app.admin.DevicePolicyManager#isApplicationHidden"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setApplicationHidden",
+                "android.app.admin.DevicePolicyManager#isApplicationHidden"
+            })
     // TODO: enable after adding the broadcast receiver to relevant test apps.
-//    @PolicyAppliesTest(policy = ApplicationHidden.class)
+    //    @PolicyAppliesTest(policy = ApplicationHidden.class)
     @EnsureHasDeviceOwner(isPrimary = true)
     @EnsureTestAppInstalled
     public void policyUpdateReceiver_setApplicationHidden_receivedPolicySetBroadcast() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    /* applicationHidden= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            /* applicationHidden= */ true);
 
-            PolicySetResultUtils.assertPolicySetResultReceived(sDeviceState,
+            PolicySetResultUtils.assertPolicySetResultReceived(
+                    sDeviceState,
                     APPLICATION_HIDDEN_POLICY,
-                    PolicyUpdateResult.RESULT_POLICY_SET, LOCAL_USER_ID, new Bundle());
+                    PolicyUpdateResult.RESULT_POLICY_SET,
+                    LOCAL_USER_ID,
+                    new Bundle());
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    /* applicationHidden= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            /* applicationHidden= */ false);
         }
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setApplicationHidden",
-            "android.app.admin.DevicePolicyManager#isApplicationHidden",
-            "android.app.admin.DevicePolicyManager#getDevicePolicyState"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setApplicationHidden",
+                "android.app.admin.DevicePolicyManager#isApplicationHidden",
+                "android.app.admin.DevicePolicyManager#getDevicePolicyState"
+            })
     @CanSetPolicyTest(policy = ApplicationHidden.class, singleTestOnly = true)
     @EnsureTestAppInstalled
     public void getDevicePolicyState_setApplicationHidden_returnsCorrectResolutionMechanism() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    /* applicationHidden= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            /* applicationHidden= */ true);
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new PackagePolicyKey(
-                            APPLICATION_HIDDEN_POLICY, testApp(sDeviceState).packageName()),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new PackagePolicyKey(
+                                    APPLICATION_HIDDEN_POLICY, testApp(sDeviceState).packageName()),
+                            TestApis.users().instrumented().userHandle());
 
-            assertThat(PolicyEngineUtils.getMostRestrictiveBooleanMechanism(policyState)
-                    .getMostToLeastRestrictiveValues()).isEqualTo(TRUE_MORE_RESTRICTIVE);
+            assertThat(
+                            PolicyEngineUtils.getMostRestrictiveBooleanMechanism(policyState)
+                                    .getMostToLeastRestrictiveValues())
+                    .isEqualTo(TRUE_MORE_RESTRICTIVE);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp(sDeviceState).packageName(),
-                    /* applicationHidden= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp(sDeviceState).packageName(),
+                            /* applicationHidden= */ false);
         }
     }
 
@@ -514,20 +660,27 @@ public class ApplicationHiddenTest {
     // need to add a permission/exemption
     public void setApplicationHidden_deviceAdmin_notAddedToDevicePolicyState() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), dpcOnly(sDeviceState).packageName(),
-                    true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            dpcOnly(sDeviceState).packageName(),
+                            true);
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new PackagePolicyKey(
-                            APPLICATION_HIDDEN_POLICY, dpcOnly(sDeviceState).packageName()),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new PackagePolicyKey(
+                                    APPLICATION_HIDDEN_POLICY, dpcOnly(sDeviceState).packageName()),
+                            TestApis.users().instrumented().userHandle());
 
             assertThat(policyState).isNull();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), dpcOnly(sDeviceState).packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            dpcOnly(sDeviceState).packageName(),
+                            false);
         }
     }
 
@@ -535,32 +688,42 @@ public class ApplicationHiddenTest {
     @Ignore
     public void setApplicationHidden_notInstalledPackage_notAddedToDevicePolicyState() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), NON_EXISTING_PACKAGE.packageName(),
-                    true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            NON_EXISTING_PACKAGE.packageName(),
+                            true);
 
-            PolicyState<Boolean> policyState = PolicyEngineUtils.getBooleanPolicyState(
-                    new PackagePolicyKey(
-                            APPLICATION_HIDDEN_POLICY, NON_EXISTING_PACKAGE.packageName()),
-                    TestApis.users().instrumented().userHandle());
+            PolicyState<Boolean> policyState =
+                    PolicyEngineUtils.getBooleanPolicyState(
+                            new PackagePolicyKey(
+                                    APPLICATION_HIDDEN_POLICY, NON_EXISTING_PACKAGE.packageName()),
+                            TestApis.users().instrumented().userHandle());
 
             assertThat(policyState).isNull();
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), NON_EXISTING_PACKAGE.packageName(),
-                    false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            NON_EXISTING_PACKAGE.packageName(),
+                            false);
         }
     }
 
     private Function<Intent, Boolean> isSchemeSpecificPart(String part) {
-        return (intent) -> intent.getData() != null
-                && intent.getData().getSchemeSpecificPart().equals(part);
+        return (intent) ->
+                intent.getData() != null && intent.getData().getSchemeSpecificPart().equals(part);
     }
 
     @Test
     @Postsubmit(reason = "new test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setApplicationHidden",
-            "android.app.admin.DevicePolicyManager#isApplicationHidden"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setApplicationHidden",
+                "android.app.admin.DevicePolicyManager#isApplicationHidden"
+            })
     @PolicyAppliesTest(policy = ApplicationHidden.class)
     public void setApplicationHidden_install_isImmediatelyHidden() throws Exception {
         // The framework fix (which this test is verifying) landed in 26Q1 so only enable tests
@@ -575,17 +738,20 @@ public class ApplicationHiddenTest {
             testApp.pkg().uninstallFromAllUsers();
 
             // 2. Set the policy to hide the app.
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp.packageName(),
-                    /* hidden= */ true);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp.packageName(),
+                            /* hidden= */ true);
 
             // 3. Install the app and 4. wait for it to be hidden.
             try (BlockingBroadcastReceiver broadcastReceiver =
-                         registerBroadcastReceiverForUser(
-                                 sDeviceState,
-                                 TestApis.users().instrumented(),
-                                 sPackageRemovedIntentFilter,
-                                 isSchemeSpecificPart(testApp.packageName()))) {
+                    registerBroadcastReceiverForUser(
+                            sDeviceState,
+                            TestApis.users().instrumented(),
+                            sPackageRemovedIntentFilter,
+                            isSchemeSpecificPart(testApp.packageName()))) {
                 testApp.install(TestApis.users().instrumented());
                 // After installation, DPMS will re-apply the hidden policy, which will trigger
                 // a package removed broadcast.
@@ -594,14 +760,19 @@ public class ApplicationHiddenTest {
 
             // 5. App should be hidden after being installed.
             assertWithMessage("App should be hidden after being installed")
-                    .that(testApp.pkg().installedOnUser()).isFalse();
+                    .that(testApp.pkg().installedOnUser())
+                    .isFalse();
             assertWithMessage("App should still exist on device after being installed and hidden")
-                    .that(testApp.pkg().exists()).isTrue();
+                    .that(testApp.pkg().exists())
+                    .isTrue();
         } finally {
             testApp.pkg().uninstallFromAllUsers();
-            dpc(sDeviceState).devicePolicyManager().setApplicationHidden(
-                    dpc(sDeviceState).componentName(), testApp.packageName(),
-                    /* hidden= */ false);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setApplicationHidden(
+                            dpc(sDeviceState).componentName(),
+                            testApp.packageName(),
+                            /* hidden= */ false);
         }
     }
 }

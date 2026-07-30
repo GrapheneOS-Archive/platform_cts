@@ -69,9 +69,7 @@ import javax.net.ssl.X509TrustManager;
 // TODO(b/205261115): Use a testapp and query for it rather than relying on the Manifest content
 @RunWith(BedsteadJUnit4.class)
 public final class CaCertManagementTest {
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final byte[] CA_CERT_1 = FakeKeys.FAKE_RSA_1.caCertificate;
     private static final byte[] CA_CERT_2 = FakeKeys.FAKE_DSA_1.caCertificate;
@@ -122,8 +120,9 @@ public final class CaCertManagementTest {
 
     static {
         try {
-            sCertificate = CertificateFactory.getInstance("X.509")
-                    .generateCertificate(new ByteArrayInputStream(TEST_CERT_BYTES));
+            sCertificate =
+                    CertificateFactory.getInstance("X.509")
+                            .generateCertificate(new ByteArrayInputStream(TEST_CERT_BYTES));
         } catch (CertificateException e) {
             throw new NeneException("Unable to load generate certificate: " + e);
         }
@@ -131,24 +130,31 @@ public final class CaCertManagementTest {
         try {
             sKeyStore = KeyStore.getInstance("AndroidCAStore");
             sKeyStore.load(null, null);
-        } catch (KeyStoreException | CertificateException | IOException |
-                 NoSuchAlgorithmException e) {
+        } catch (KeyStoreException
+                | CertificateException
+                | IOException
+                | NoSuchAlgorithmException e) {
             throw new NeneException("Unable to load keystore: " + e);
         }
     }
 
-
     @CanSetPolicyTest(policy = CaCertManagement.class)
     public void getInstalledCaCerts_doesNotReturnNull() throws Exception {
-        assertThat(dpc(sDeviceState).devicePolicyManager().getInstalledCaCerts(
-                dpc(sDeviceState).componentName())).isNotNull();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getInstalledCaCerts(dpc(sDeviceState).componentName()))
+                .isNotNull();
     }
 
     @CannotSetPolicyTest(policy = CaCertManagement.class)
     public void getInstalledCaCerts_invalidAdmin_throwsException() throws Exception {
-        assertThrows(SecurityException.class, () ->
-                dpc(sDeviceState).devicePolicyManager().getInstalledCaCerts(
-                        dpc(sDeviceState).componentName()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getInstalledCaCerts(dpc(sDeviceState).componentName()));
     }
 
     @PolicyAppliesTest(policy = CaCertManagement.class)
@@ -157,8 +163,7 @@ public final class CaCertManagementTest {
         try {
             remoteDpm.uninstallAllUserCaCerts(dpc(sDeviceState).componentName());
 
-            boolean result = remoteDpm.installCaCert(
-                    dpc(sDeviceState).componentName(), CA_CERT_1);
+            boolean result = remoteDpm.installCaCert(dpc(sDeviceState).componentName(), CA_CERT_1);
 
             assertThat(result).isTrue();
             assertCaCertInstalledForTheDpcAndLocally(CA_CERT_1);
@@ -169,12 +174,13 @@ public final class CaCertManagementTest {
 
     @CannotSetPolicyTest(policy = CaCertManagement.class)
     public void installCaCert_invalidAdmin_throwsException() throws Exception {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().installCaCert(
-                        dpc(sDeviceState).componentName(), CA_CERT_1));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .installCaCert(dpc(sDeviceState).componentName(), CA_CERT_1));
     }
-
-
 
     @PolicyAppliesTest(policy = CaCertManagement.class)
     public void uninstallCaCert_caCertIsNotInstalled() throws Exception {
@@ -211,15 +217,13 @@ public final class CaCertManagementTest {
     public void uninstallCaCert_invalidAdmin_throwsException() throws Exception {
         RemoteDevicePolicyManager remoteDpm = dpc(sDeviceState).devicePolicyManager();
 
-        assertThrows(SecurityException.class,
+        assertThrows(
+                SecurityException.class,
                 () -> remoteDpm.uninstallCaCert(dpc(sDeviceState).componentName(), CA_CERT_1));
     }
 
-
-
     @PolicyAppliesTest(policy = CaCertManagement.class)
-    public void uninstallAllUserCaCerts_uninstallsAllCaCerts()
-            throws Exception {
+    public void uninstallAllUserCaCerts_uninstallsAllCaCerts() throws Exception {
         RemoteDevicePolicyManager remoteDpm = dpc(sDeviceState).devicePolicyManager();
         try {
             remoteDpm.uninstallAllUserCaCerts(dpc(sDeviceState).componentName());
@@ -237,81 +241,116 @@ public final class CaCertManagementTest {
 
     @PolicyAppliesTest(policy = CaCertManagement.class)
     public void installKeyPair_installsKeyPair() throws Exception {
-        PrivateKey privateKey = KeyFactory.getInstance("RSA").generatePrivate(
-                new PKCS8EncodedKeySpec(Base64.decode(TEST_KEY, Base64.DEFAULT)));
+        PrivateKey privateKey =
+                KeyFactory.getInstance("RSA")
+                        .generatePrivate(
+                                new PKCS8EncodedKeySpec(Base64.decode(TEST_KEY, Base64.DEFAULT)));
 
-        Certificate certificate = CertificateFactory.getInstance("X.509").generateCertificate(
-                new Base64InputStream(new ByteArrayInputStream(TEST_CERT.getBytes()),
-                        Base64.DEFAULT));
+        Certificate certificate =
+                CertificateFactory.getInstance("X.509")
+                        .generateCertificate(
+                                new Base64InputStream(
+                                        new ByteArrayInputStream(TEST_CERT.getBytes()),
+                                        Base64.DEFAULT));
 
         try {
-            boolean result = dpc(sDeviceState).devicePolicyManager()
-                    .installKeyPair(
-                            dpc(sDeviceState).componentName(), privateKey, certificate, ALIAS);
+            boolean result =
+                    dpc(sDeviceState)
+                            .devicePolicyManager()
+                            .installKeyPair(
+                                    dpc(sDeviceState).componentName(),
+                                    privateKey,
+                                    certificate,
+                                    ALIAS);
             assertThat(result).isTrue();
         } finally {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .removeKeyPair(dpc(sDeviceState).componentName(), ALIAS);
         }
     }
 
     @CannotSetPolicyTest(policy = CaCertManagement.class)
     public void installKeyPair_invalidAdmin_throwsException() throws Exception {
-        PrivateKey privateKey = KeyFactory.getInstance("RSA").generatePrivate(
-                new PKCS8EncodedKeySpec(Base64.decode(TEST_KEY, Base64.DEFAULT)));
+        PrivateKey privateKey =
+                KeyFactory.getInstance("RSA")
+                        .generatePrivate(
+                                new PKCS8EncodedKeySpec(Base64.decode(TEST_KEY, Base64.DEFAULT)));
 
-        Certificate certificate = CertificateFactory.getInstance("X.509").generateCertificate(
-                new Base64InputStream(new ByteArrayInputStream(TEST_CERT.getBytes()),
-                        Base64.DEFAULT));
+        Certificate certificate =
+                CertificateFactory.getInstance("X.509")
+                        .generateCertificate(
+                                new Base64InputStream(
+                                        new ByteArrayInputStream(TEST_CERT.getBytes()),
+                                        Base64.DEFAULT));
 
-        assertThrows(SecurityException.class, () -> dpc(sDeviceState).devicePolicyManager()
-                .installKeyPair(
-                        dpc(sDeviceState).componentName(), privateKey, certificate, ALIAS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .installKeyPair(
+                                        dpc(sDeviceState).componentName(),
+                                        privateKey,
+                                        certificate,
+                                        ALIAS));
     }
 
     @PolicyAppliesTest(policy = CaCertManagement.class)
     public void removeKeyPair_removedKeyPair() throws Exception {
-        PrivateKey privateKey = KeyFactory.getInstance("RSA").generatePrivate(
-                new PKCS8EncodedKeySpec(Base64.decode(TEST_KEY, Base64.DEFAULT)));
+        PrivateKey privateKey =
+                KeyFactory.getInstance("RSA")
+                        .generatePrivate(
+                                new PKCS8EncodedKeySpec(Base64.decode(TEST_KEY, Base64.DEFAULT)));
 
-        Certificate certificate = CertificateFactory.getInstance("X.509").generateCertificate(
-                new Base64InputStream(new ByteArrayInputStream(TEST_CERT.getBytes()),
-                        Base64.DEFAULT));
+        Certificate certificate =
+                CertificateFactory.getInstance("X.509")
+                        .generateCertificate(
+                                new Base64InputStream(
+                                        new ByteArrayInputStream(TEST_CERT.getBytes()),
+                                        Base64.DEFAULT));
 
-        dpc(sDeviceState).devicePolicyManager()
-                .installKeyPair(
-                        dpc(sDeviceState).componentName(), privateKey, certificate, ALIAS);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .installKeyPair(dpc(sDeviceState).componentName(), privateKey, certificate, ALIAS);
 
-        boolean result = dpc(sDeviceState).devicePolicyManager()
-                .removeKeyPair(dpc(sDeviceState).componentName(), ALIAS);
+        boolean result =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .removeKeyPair(dpc(sDeviceState).componentName(), ALIAS);
         assertThat(result).isTrue();
     }
 
     @CannotSetPolicyTest(policy = CaCertManagement.class)
     public void removeKeyPair_invalidAdmin_throwsException() throws Exception {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .removeKeyPair(dpc(sDeviceState).componentName(), ALIAS));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .removeKeyPair(dpc(sDeviceState).componentName(), ALIAS));
     }
 
-    @ApiTest(apis = {
-            "android.app.admin.DevicePolicyManager#installCaCert",
-            "android.app.admin.DevicePolicyManager#getOwnerInstalledCaCerts"
-    })
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#installCaCert",
+                "android.app.admin.DevicePolicyManager#getOwnerInstalledCaCerts"
+            })
     @CanSetPolicyTest(policy = CaCertManagement.class)
     @Postsubmit(reason = "new test")
-    public void getOwnerInstalledCaCerts_returnsCertInstalledByAdmin()
-            throws Exception {
+    public void getOwnerInstalledCaCerts_returnsCertInstalledByAdmin() throws Exception {
         try {
-            dpc(sDeviceState).devicePolicyManager().installCaCert(
-                    dpc(sDeviceState).componentName(), TEST_CERT_BYTES);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .installCaCert(dpc(sDeviceState).componentName(), TEST_CERT_BYTES);
             String alias = sKeyStore.getCertificateAlias(sCertificate);
 
-            assertThat(TestApis.devicePolicy().getOwnerInstalledCaCerts(
-                    dpc(sDeviceState).user())).contains(alias);
+            assertThat(TestApis.devicePolicy().getOwnerInstalledCaCerts(dpc(sDeviceState).user()))
+                    .contains(alias);
         } finally {
-            dpc(sDeviceState).devicePolicyManager().uninstallCaCert(
-                    dpc(sDeviceState).componentName(), TEST_CERT_BYTES);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .uninstallCaCert(dpc(sDeviceState).componentName(), TEST_CERT_BYTES);
         }
     }
 
@@ -330,13 +369,14 @@ public final class CaCertManagementTest {
      * to all apps.
      *
      * <p>A CA certificate is "installed" if it matches all of the following conditions:
+     *
      * <ul>
-     *   <li>{@link DevicePolicyManager#hasCaCertInstalled} returns {@code true}.</li>
+     *   <li>{@link DevicePolicyManager#hasCaCertInstalled} returns {@code true}.
      *   <li>{@link DevicePolicyManager#getInstalledCaCerts} lists a matching certificate (not
-     *       necessarily exactly the same) in its response.</li>
+     *       necessarily exactly the same) in its response.
      *   <li>Any new instances of {@link TrustManager} should report the certificate among their
      *       accepted issuer list -- older instances may keep the set of issuers they were created
-     *       with until explicitly refreshed.</li>
+     *       with until explicitly refreshed.
      */
     private void assertCaCertInstalledAndTrusted(byte[] caBytes, boolean installed)
             throws GeneralSecurityException {
@@ -344,8 +384,9 @@ public final class CaCertManagementTest {
         Certificate caCert = readCertificate(caBytes);
         // All three responses should match - if an installed certificate isn't trusted or (worse)
         // a trusted certificate isn't even installed we should fail now, loudly.
-        boolean isInstalled = remoteDpm.hasCaCertInstalled(
-                dpc(sDeviceState).componentName(), caCert.getEncoded());
+        boolean isInstalled =
+                remoteDpm.hasCaCertInstalled(
+                        dpc(sDeviceState).componentName(), caCert.getEncoded());
         assertThat(isInstalled).isEqualTo(installed);
 
         assertThat(isCaCertListed(caCert)).isEqualTo(installed);
@@ -360,7 +401,7 @@ public final class CaCertManagementTest {
     /**
      * Convert an encoded certificate back into a {@link Certificate}.
      *
-     * Instantiates a fresh CertificateFactory every time for repeatability.
+     * <p>Instantiates a fresh CertificateFactory every time for repeatability.
      */
     private static Certificate readCertificate(byte[] certBuffer) throws CertificateException {
         final CertificateFactory certFactory = CertificateFactory.getInstance("X.509");
@@ -370,8 +411,7 @@ public final class CaCertManagementTest {
     private boolean isCaCertListed(Certificate caCert) throws CertificateException {
         boolean listed = false;
         RemoteDevicePolicyManager remoteDpm = dpc(sDeviceState).devicePolicyManager();
-        for (byte[] certBuffer :
-                remoteDpm.getInstalledCaCerts(dpc(sDeviceState).componentName())) {
+        for (byte[] certBuffer : remoteDpm.getInstalledCaCerts(dpc(sDeviceState).componentName())) {
             if (caCert.equals(readCertificate(certBuffer))) {
                 listed = true;
             }
@@ -387,7 +427,8 @@ public final class CaCertManagementTest {
         Poll.forValue("Accepted issuers", () -> Arrays.asList(tm.getAcceptedIssuers()))
                 .toMeet((acceptedIssuers) -> newStatus == acceptedIssuers.contains(caCert))
                 .errorOnFail(
-                        newStatus ? "Couldn't find certificate in trusted certificates list."
+                        newStatus
+                                ? "Couldn't find certificate in trusted certificates list."
                                 : "Found uninstalled certificate in trusted certificates list.")
                 .await();
     }

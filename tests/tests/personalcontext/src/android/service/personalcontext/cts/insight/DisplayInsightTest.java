@@ -52,7 +52,8 @@ public class DisplayInsightTest {
                 new InsightDisplayDetails.Builder("title")
                         .setContentDescription("content description")
                         .build();
-        final DisplayInsight originalInsight = new DisplayInsight(displayDetails);
+        final DisplayInsight originalInsight =
+                new DisplayInsight(displayDetails, /* branding= */ null);
 
         final DisplayInsight outputDisplayInsight =
                 ContextInsightTestUtils.assertParcelUnparcel(originalInsight);

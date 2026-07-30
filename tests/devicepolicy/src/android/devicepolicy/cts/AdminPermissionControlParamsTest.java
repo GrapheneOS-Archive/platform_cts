@@ -16,7 +16,6 @@
 
 package android.devicepolicy.cts;
 
-
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.admin.DevicePolicyManager;
@@ -37,8 +36,8 @@ public final class AdminPermissionControlParamsTest {
 
     @Test
     public void gettersReturnConstructorValue() {
-        AdminPermissionControlParams params = createViaParcel(
-                PKG, PERMISSION, GRANT_STATE, CAN_ADMIN_GRANT);
+        AdminPermissionControlParams params =
+                createViaParcel(PKG, PERMISSION, GRANT_STATE, CAN_ADMIN_GRANT);
 
         assertThat(params.getGranteePackageName()).isEqualTo(PKG);
         assertThat(params.getPermission()).isEqualTo(PERMISSION);

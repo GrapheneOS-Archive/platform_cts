@@ -62,7 +62,8 @@ public final class UnsafeStateExceptionTest {
     }
 
     private void assertExceptionWithInvalidReason(int reason) {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(
+                IllegalArgumentException.class,
                 () -> new UnsafeStateException(VALID_OPERATION, reason));
     }
 }

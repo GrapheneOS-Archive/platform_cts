@@ -31,60 +31,41 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Tests for ephemeral users
- */
+/** Tests for ephemeral users */
 @RunWith(BedsteadJUnit4::class)
 class EphemeralUserTest {
 
     @Test
     @EnsureCanAddSecondaryUser
     fun ephemeralUser_removedAfterStop() {
-        TestApis.users()
-                .createUser()
-                .ephemeral(true)
-                .create().use { user ->
-                    user.start()
+        TestApis.users().createUser().ephemeral(true).create().use { user ->
+            user.start()
 
-                    user.stop()
+            user.stop()
 
-                    Poll.forValue { user.exists() }
-                            .toBeEqualTo(false)
-                            .errorOnFail()
-                            .await()
-                }
+            Poll.forValue { user.exists() }.toBeEqualTo(false).errorOnFail().await()
+        }
     }
 
     @Test
     @RequireGuestUserIsNotEphemeral
     @EnsureCanAddUser(UserType.USER_TYPE_FULL_GUEST)
     fun guestUser_isNotEphemeral() {
-        TestApis.users()
-                .createUser()
-                .type(UserType.USER_TYPE_FULL_GUEST)
-                .create().use { user ->
-
-                    assertThat(user.isEphemeral).isFalse()
-                }
+        TestApis.users().createUser().type(UserType.USER_TYPE_FULL_GUEST).create().use { user ->
+            assertThat(user.isEphemeral).isFalse()
+        }
     }
 
     @Test
     @RequireGuestUserIsEphemeral
     @EnsureCanAddUser(UserType.USER_TYPE_FULL_GUEST)
     fun guestUser_isEphemeral() {
-        TestApis.users()
-                .createUser()
-                .type(UserType.USER_TYPE_FULL_GUEST)
-                .create().use { user ->
-
-                    assertThat(user.isEphemeral).isTrue()
-                }
+        TestApis.users().createUser().type(UserType.USER_TYPE_FULL_GUEST).create().use { user ->
+            assertThat(user.isEphemeral).isTrue()
+        }
     }
 
     companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
     }
 }

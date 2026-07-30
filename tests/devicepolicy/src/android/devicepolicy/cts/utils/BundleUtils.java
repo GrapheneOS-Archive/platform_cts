@@ -29,25 +29,24 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Utility class for {@link Bundle} related operations.
- */
+/** Utility class for {@link Bundle} related operations. */
 public final class BundleUtils {
 
     private static final String TAG = BundleUtils.class.getSimpleName();
 
-    private static final String[] TEST_STRINGS = new String[]{
-            "<bad/>",
-            ">worse!\"£$%^&*()'<",
-            "<JSON>\"{ \\\"One\\\": { \\\"OneOne\\\": \\\"11\\\", \\\""
-                    + "OneTwo\\\": \\\"12\\\" }, \\\"Two\\\": \\\"2\\\" } <JSON/>\""
-    };
+    private static final String[] TEST_STRINGS =
+            new String[] {
+                "<bad/>",
+                ">worse!\"£$%^&*()'<",
+                "<JSON>\"{ \\\"One\\\": { \\\"OneOne\\\": \\\"11\\\", \\\""
+                        + "OneTwo\\\": \\\"12\\\" }, \\\"Two\\\": \\\"2\\\" } <JSON/>\""
+            };
 
     private BundleUtils() {}
 
     /**
-     * Returns a {@link Bundle} that is uniquely identified by the provided {@code id}, see
-     * {@link #assertEqualToBundle(String, Bundle)}.
+     * Returns a {@link Bundle} that is uniquely identified by the provided {@code id}, see {@link
+     * #assertEqualToBundle(String, Bundle)}.
      */
     // Should be consistent with assertEqualToBundle
     public static Bundle createBundle(String id) {
@@ -81,13 +80,12 @@ public final class BundleUtils {
     }
 
     /**
-     * Returns {@code true} if the provided {@code bundle} matches a bundle created using
-     * {@link #createBundle(String)} with the provided {@code id}.
+     * Returns {@code true} if the provided {@code bundle} matches a bundle created using {@link
+     * #createBundle(String)} with the provided {@code id}.
      */
     // Should be consistent with createBundle
     public static void assertEqualToBundle(String id, Bundle bundle) {
-        assertWithMessage("bundle0 size")
-                .that(bundle.size()).isEqualTo(8);
+        assertWithMessage("bundle0 size").that(bundle.size()).isEqualTo(8);
         assertBooleanKey(bundle, "boolean_0", false);
         assertBooleanKey(bundle, "boolean_1", true);
         assertIntKey(bundle, "integer", 0xfffff);
@@ -108,8 +106,7 @@ public final class BundleUtils {
 
         Bundle bundle1ChildBundle = getBundleKey(bundle1, "bundle_array_bundle");
 
-        assertWithMessage("bundle_array_bundle")
-                .that(bundle1ChildBundle).isNotNull();
+        assertWithMessage("bundle_array_bundle").that(bundle1ChildBundle).isNotNull();
         assertStringKey(bundle1ChildBundle, "bundle_string", "bundle_string");
         assertIntKey(bundle1ChildBundle, "bundle_int", 1);
 
@@ -125,7 +122,8 @@ public final class BundleUtils {
     public static void assertNotEqualToBundle(String id, Bundle value) {
         // This uses an arbitrary value from the test bundle
         assertWithMessage("Bundle should not be equal to test bundle")
-                .that(value.getString("string")).isNotEqualTo(id);
+                .that(value.getString("string"))
+                .isNotEqualTo(id);
     }
 
     /**
@@ -150,31 +148,35 @@ public final class BundleUtils {
 
         boolean value = bundle.getBoolean(key);
         Log.v(TAG, "assertBooleanKey(): " + key + "=" + value);
-        assertWithMessage("bundle's '%s' key", key)
-                .that(value).isEqualTo(expectedValue);
+        assertWithMessage("bundle's '%s' key", key).that(value).isEqualTo(expectedValue);
     }
 
     private static void assertIntKey(Bundle bundle, String key, int expectedValue) {
         int value = bundle.getInt(key);
         Log.v(TAG, "assertIntKey(): " + key + "=" + value);
-        assertWithMessage("bundle's '%s' key", key)
-                .that(value).isEqualTo(expectedValue);
+        assertWithMessage("bundle's '%s' key", key).that(value).isEqualTo(expectedValue);
     }
 
     private static void assertStringKey(Bundle bundle, String key, String expectedValue) {
         String value = bundle.getString(key);
         Log.v(TAG, "assertStringKey(): " + key + "=" + value);
-        assertWithMessage("bundle's '%s' key", key)
-                .that(value).isEqualTo(expectedValue);
+        assertWithMessage("bundle's '%s' key", key).that(value).isEqualTo(expectedValue);
     }
 
     private static void assertStringsKey(Bundle bundle, String key, String[] expectedValue) {
         String[] value = bundle.getStringArray(key);
-        Log.v(TAG, "assertStringsKey(): " + key + "="
-                + (value == null ? "null" : Arrays.toString(value)));
+        Log.v(
+                TAG,
+                "assertStringsKey(): "
+                        + key
+                        + "="
+                        + (value == null ? "null" : Arrays.toString(value)));
 
-        assertWithMessage("bundle's '%s' key", key).that(value).asList()
-                .containsExactlyElementsIn(expectedValue).inOrder();
+        assertWithMessage("bundle's '%s' key", key)
+                .that(value)
+                .asList()
+                .containsExactlyElementsIn(expectedValue)
+                .inOrder();
     }
 
     private static Bundle getBundleKey(Bundle bundle, String key) {

@@ -53,18 +53,32 @@ class BugReportTest {
 
     @CanSetPolicyTest(policy = [RequestBugReport::class], singleTestOnly = true)
     @Test
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#requestBugReport",
-        "android.app.admin.DeviceAdminReceiver#onBugReportShared"])
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#requestBugReport",
+                "android.app.admin.DeviceAdminReceiver#onBugReportShared",
+            ]
+    )
     @NotificationsTest
     fun requestBugReport_userAgrees_bugreportIsGenerated() {
         removeOtherUsers()
 
         TestApis.notifications().createListener().use { notifications ->
-            deviceState.dpc().devicePolicyManager()
+            deviceState
+                .dpc()
+                .devicePolicyManager()
                 .requestBugreport(deviceState.dpc().componentName())
 
-            val n = notifications.query().whereNotification().extras().key(Notification.EXTRA_TITLE)
-                .stringValue().startsWith("Share bug report").poll()!!
+            val n =
+                notifications
+                    .query()
+                    .whereNotification()
+                    .extras()
+                    .key(Notification.EXTRA_TITLE)
+                    .stringValue()
+                    .startsWith("Share bug report")
+                    .poll()!!
             // The second action is to share
             n.notification.actions[1].actionIntent.send()
 
@@ -75,18 +89,32 @@ class BugReportTest {
 
     @CanSetPolicyTest(policy = [RequestBugReport::class], singleTestOnly = true)
     @Test
-    @ApiTest(apis = ["android.app.admin.DevicePolicyManager#requestBugReport",
-        "android.app.admin.DeviceAdminReceiver#onBugReportSharingDeclined"])
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#requestBugReport",
+                "android.app.admin.DeviceAdminReceiver#onBugReportSharingDeclined",
+            ]
+    )
     @NotificationsTest
     fun requestBugReport_userDoesNotAgree_callbackIsTriggered() {
         removeOtherUsers()
 
         TestApis.notifications().createListener().use { notifications ->
-            deviceState.dpc().devicePolicyManager()
+            deviceState
+                .dpc()
+                .devicePolicyManager()
                 .requestBugreport(deviceState.dpc().componentName())
 
-            val n = notifications.query().whereNotification().extras().key(Notification.EXTRA_TITLE)
-                .stringValue().startsWith("Share bug report").poll()!!
+            val n =
+                notifications
+                    .query()
+                    .whereNotification()
+                    .extras()
+                    .key(Notification.EXTRA_TITLE)
+                    .stringValue()
+                    .startsWith("Share bug report")
+                    .poll()!!
             // The first action is to decline
             n.notification.actions[0].actionIntent.send()
 
@@ -100,9 +128,10 @@ class BugReportTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#requestBugreport"])
     fun requestBugreport_notAllowed_throwsException() {
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager().requestBugreport(
-                deviceState.dpc().componentName()
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .requestBugreport(deviceState.dpc().componentName())
         }
     }
 
@@ -111,9 +140,10 @@ class BugReportTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#requestBugreport"])
     fun requestBugReport_unaffiliatedAdditionalUser_throwsException() {
         assertThrows(SecurityException::class.java) {
-            deviceState.dpc().devicePolicyManager().requestBugreport(
-                deviceState.dpc().componentName()
-            )
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .requestBugreport(deviceState.dpc().componentName())
         }
     }
 
@@ -123,24 +153,28 @@ class BugReportTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#requestBugreport"])
     @NotificationsTest
     fun requestBugReport_affiliatedAdditionalUser_doesNotThrowException() {
-        TestApis.users().ensureNoOtherUsersExcept {
-            u: UserReference ->
-                        u == deviceState.additionalUser() ||
-                        u == TestApis.users().initial()
-            }
-        val affiliationIds = HashSet(
-            deviceState.dpcOnly().devicePolicyManager()
-                .getAffiliationIds(deviceState.dpcOnly().componentName())
-        )
+        TestApis.users().ensureNoOtherUsersExcept { u: UserReference ->
+            u == deviceState.additionalUser() || u == TestApis.users().initial()
+        }
+        val affiliationIds =
+            HashSet(
+                deviceState
+                    .dpcOnly()
+                    .devicePolicyManager()
+                    .getAffiliationIds(deviceState.dpcOnly().componentName())
+            )
         affiliationIds.add("affiliated")
-        deviceState.dpcOnly().devicePolicyManager().setAffiliationIds(
-            deviceState.dpc().componentName(),
-            affiliationIds
-        )
+        deviceState
+            .dpcOnly()
+            .devicePolicyManager()
+            .setAffiliationIds(deviceState.dpc().componentName(), affiliationIds)
 
         TestApis.notifications().createListener().use { notifications ->
-            val result = deviceState.dpc().devicePolicyManager()
-                .requestBugreport(deviceState.dpc().componentName())
+            val result =
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .requestBugreport(deviceState.dpc().componentName())
 
             assertThat(result).isTrue()
 
@@ -156,8 +190,11 @@ class BugReportTest {
         removeOtherUsers()
 
         TestApis.notifications().createListener().use { notifications ->
-            val result = deviceState.dpc().devicePolicyManager()
-                .requestBugreport(deviceState.dpc().componentName())
+            val result =
+                deviceState
+                    .dpc()
+                    .devicePolicyManager()
+                    .requestBugreport(deviceState.dpc().componentName())
 
             assertThat(result).isTrue()
 
@@ -175,7 +212,10 @@ class BugReportTest {
         TestApis.notifications().createListener().use { notifications ->
             val previousValue = deviceState.dpc().devicePolicyManager().lastBugReportRequestTime
 
-            deviceState.dpc().devicePolicyManager().requestBugreport(deviceState.dpc().componentName())
+            deviceState
+                .dpc()
+                .devicePolicyManager()
+                .requestBugreport(deviceState.dpc().componentName())
 
             assertThat(deviceState.dpc().devicePolicyManager().lastBugReportRequestTime)
                 .isNotEqualTo(previousValue)
@@ -194,29 +234,31 @@ class BugReportTest {
         }
     }
 
-
-
     private fun removeOtherUsers() {
-        TestApis.users().ensureNoOtherUsersExcept {
-                u: UserReference ->
-                    u == TestApis.users().initial()
+        TestApis.users().ensureNoOtherUsersExcept { u: UserReference ->
+            u == TestApis.users().initial()
         }
     }
 
     fun cleanupBugreportNotification(notifications: NotificationListener) {
         // Wait for the bug report notification
-        val n = notifications.query()
-            .whereNotification().tag().isEqualTo("DevicePolicyManager")
-            .whereNotification().extras().key(Notification.EXTRA_TITLE).stringValue().startsWith("Share bug report")
-            .poll()
+        val n =
+            notifications
+                .query()
+                .whereNotification()
+                .tag()
+                .isEqualTo("DevicePolicyManager")
+                .whereNotification()
+                .extras()
+                .key(Notification.EXTRA_TITLE)
+                .stringValue()
+                .startsWith("Share bug report")
+                .poll()
         // The first action is to decline
         n?.notification?.actions?.get(0)?.actionIntent?.send()
     }
 
     companion object {
-        @JvmField
-        @ClassRule
-        @Rule
-        val deviceState = DeviceState()
+        @JvmField @ClassRule @Rule val deviceState = DeviceState()
     }
 }

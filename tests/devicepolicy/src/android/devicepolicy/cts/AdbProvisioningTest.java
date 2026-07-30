@@ -26,7 +26,6 @@ import android.stats.devicepolicy.EventId;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
-import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.harrier.annotations.Postsubmit;
 import com.android.bedstead.harrier.annotations.RequireFeature;
 import com.android.bedstead.metricsrecorder.EnterpriseMetricsRecorder;
@@ -47,15 +46,18 @@ import org.junit.runner.RunWith;
 @RequireFeature(FEATURE_DEVICE_ADMIN)
 public final class AdbProvisioningTest {
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
-    private static final ComponentName sComponentName = new ComponentName(
-            RemoteDpc.REMOTE_DPC_APP_PACKAGE_NAME_OR_PREFIX,
-            "com.android.bedstead.testapp.BaseTestAppDeviceAdminReceiver");
-    private static final TestApp sRemoteDpcTestApp = testApps(sDeviceState).query()
-            .wherePackageName().isEqualTo(RemoteDpc.REMOTE_DPC_APP_PACKAGE_NAME_OR_PREFIX)
-            .get();
+    private static final ComponentName sComponentName =
+            new ComponentName(
+                    RemoteDpc.REMOTE_DPC_APP_PACKAGE_NAME_OR_PREFIX,
+                    "com.android.bedstead.testapp.BaseTestAppDeviceAdminReceiver");
+    private static final TestApp sRemoteDpcTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .wherePackageName()
+                    .isEqualTo(RemoteDpc.REMOTE_DPC_APP_PACKAGE_NAME_OR_PREFIX)
+                    .get();
 
     @EnsureHasNoDpc
     @Postsubmit(reason = "new test")
@@ -64,17 +66,20 @@ public final class AdbProvisioningTest {
     public void setDeviceOwnerUsingAdb_isLogged() throws Exception {
         try (TestAppInstance testApp = sRemoteDpcTestApp.install(TestApis.users().system())) {
             try (EnterpriseMetricsRecorder metrics = EnterpriseMetricsRecorder.create()) {
-                ShellCommand.builderForUser(
-                            TestApis.users().system(), "dpm set-device-owner")
+                ShellCommand.builderForUser(TestApis.users().system(), "dpm set-device-owner")
                         .addOperand(sComponentName.flattenToShortString())
                         .execute();
 
-                assertThat(metrics.query()
-                        .whereType().isEqualTo(EventId.PROVISIONING_ENTRY_POINT_ADB_VALUE)
-                        .whereAdminPackageName().isEqualTo(
-                                RemoteDpc.REMOTE_DPC_APP_PACKAGE_NAME_OR_PREFIX)
-                        .whereStrings().containsExactly("device-owner")
-                        .whereBoolean().isEqualTo(false))
+                assertThat(
+                                metrics.query()
+                                        .whereType()
+                                        .isEqualTo(EventId.PROVISIONING_ENTRY_POINT_ADB_VALUE)
+                                        .whereAdminPackageName()
+                                        .isEqualTo(RemoteDpc.REMOTE_DPC_APP_PACKAGE_NAME_OR_PREFIX)
+                                        .whereStrings()
+                                        .containsExactly("device-owner")
+                                        .whereBoolean()
+                                        .isEqualTo(false))
                         .wasLogged();
             } finally {
                 DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
@@ -97,12 +102,16 @@ public final class AdbProvisioningTest {
                         .addOperand(sComponentName.flattenToShortString())
                         .execute();
 
-                assertThat(metrics.query()
-                        .whereType().isEqualTo(EventId.PROVISIONING_ENTRY_POINT_ADB_VALUE)
-                        .whereAdminPackageName().isEqualTo(
-                                RemoteDpc.REMOTE_DPC_APP_PACKAGE_NAME_OR_PREFIX)
-                        .whereStrings().containsExactly("profile-owner")
-                        .whereBoolean().isEqualTo(false))
+                assertThat(
+                                metrics.query()
+                                        .whereType()
+                                        .isEqualTo(EventId.PROVISIONING_ENTRY_POINT_ADB_VALUE)
+                                        .whereAdminPackageName()
+                                        .isEqualTo(RemoteDpc.REMOTE_DPC_APP_PACKAGE_NAME_OR_PREFIX)
+                                        .whereStrings()
+                                        .containsExactly("profile-owner")
+                                        .whereBoolean()
+                                        .isEqualTo(false))
                         .wasLogged();
             } finally {
                 ProfileOwner profileOwner = TestApis.devicePolicy().getProfileOwner();
@@ -112,5 +121,4 @@ public final class AdbProvisioningTest {
             }
         }
     }
-
 }

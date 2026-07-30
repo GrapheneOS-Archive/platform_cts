@@ -101,25 +101,43 @@ public final class CrossProfileAppsTest {
     private static final CrossProfileApps sCrossProfileApps =
             sContext.getSystemService(CrossProfileApps.class);
 
-    @ClassRule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
-    public final TestRule mCheckFlagsRule = RuleChain
-            .outerRule(DeviceFlagsValueProvider.createCheckFlagsRule())
-            .around(sDeviceState);
+    public final TestRule mCheckFlagsRule =
+            RuleChain.outerRule(DeviceFlagsValueProvider.createCheckFlagsRule())
+                    .around(sDeviceState);
 
-    private static final TestApp sCrossProfileTestApp = testApps(sDeviceState).query()
-            .whereCrossProfile().isTrue()
-            // TODO: Add query for a receiver for ACTION_CAN_INTERACT_ACROSS_PROFILES_CHANGED
-            .wherePermissions().contains("android.permission.INTERACT_ACROSS_PROFILES").get();
-    private static final TestApp sNonCrossProfileTestApp = testApps(sDeviceState).query()
-            .wherePermissions().doesNotContain("android.permission.INTERACT_ACROSS_PROFILES").get();
-    private static final TestApp sTestAppWithMainActivity = testApps(sDeviceState).query()
-            .whereActivities().contains(
-                    activity().where().intentFilters().contains(
-                            intentFilter().where().actions().contains(Intent.ACTION_MAIN))
-            ).get();
+    private static final TestApp sCrossProfileTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .whereCrossProfile()
+                    .isTrue()
+                    // TODO: Add query for a receiver for
+                    // ACTION_CAN_INTERACT_ACROSS_PROFILES_CHANGED
+                    .wherePermissions()
+                    .contains("android.permission.INTERACT_ACROSS_PROFILES")
+                    .get();
+    private static final TestApp sNonCrossProfileTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    .wherePermissions()
+                    .doesNotContain("android.permission.INTERACT_ACROSS_PROFILES")
+                    .get();
+    private static final TestApp sTestAppWithMainActivity =
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(
+                            activity()
+                                    .where()
+                                    .intentFilters()
+                                    .contains(
+                                            intentFilter()
+                                                    .where()
+                                                    .actions()
+                                                    .contains(Intent.ACTION_MAIN)))
+                    .get();
     private static final TestApp sTestAppWithActivity = sTestAppWithMainActivity;
 
     // TODO(b/191637162): When we have permissions in test apps we won't need to use the
@@ -144,10 +162,10 @@ public final class CrossProfileAppsTest {
     }
 
     @CrossUserTest({
-            @UserPair(from = INITIAL_USER, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
-            @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
-            @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE)
+        @UserPair(from = INITIAL_USER, to = INITIAL_USER),
+        @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
+        @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
+        @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE)
     })
     @Postsubmit(reason = "new test")
     public void getTargetUserProfiles_doesNotContainOtherUser() {
@@ -159,9 +177,10 @@ public final class CrossProfileAppsTest {
     }
 
     @CrossUserTest({
-            @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = WORK_PROFILE)
-    })    @Postsubmit(reason = "new test")
+        @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
+        @UserPair(from = INITIAL_USER, to = WORK_PROFILE)
+    })
+    @Postsubmit(reason = "new test")
     public void getTargetUserProfiles_containsOtherUser() {
         TestApis.packages().instrumented().installExisting(otherUser(sDeviceState));
 
@@ -171,8 +190,8 @@ public final class CrossProfileAppsTest {
     }
 
     @CrossUserTest({
-            @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = WORK_PROFILE)
+        @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
+        @UserPair(from = INITIAL_USER, to = WORK_PROFILE)
     })
     @Postsubmit(reason = "new test")
     public void getTargetUserProfiles_appNotInstalledInOtherUser_doesNotContainOtherUser() {
@@ -183,15 +202,13 @@ public final class CrossProfileAppsTest {
         assertThat(targetProfiles).doesNotContain(otherUser(sDeviceState).userHandle());
     }
 
-
-
     @Test
     @CrossUserTest({
-            @UserPair(from = INITIAL_USER, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
-            @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
-            @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE),
-            @UserPair(from = WORK_PROFILE, to = WORK_PROFILE),
+        @UserPair(from = INITIAL_USER, to = INITIAL_USER),
+        @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
+        @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
+        @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE),
+        @UserPair(from = WORK_PROFILE, to = WORK_PROFILE),
     })
     @RequiresFlagsEnabled(FLAG_ALLOW_QUERYING_PROFILE_TYPE)
     @ApiTest(apis = {"android.content.pm.CrossProfileApps#isProfile(UserHandle)"})
@@ -199,17 +216,19 @@ public final class CrossProfileAppsTest {
     public void isProfile_targetIsInvalid_throwsSecurityException() {
         TestApis.packages().instrumented().installExisting(otherUser(sDeviceState));
 
-        assertThrows(SecurityException.class, () -> {
-            sCrossProfileApps.isProfile(otherUser(sDeviceState).userHandle());
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    sCrossProfileApps.isProfile(otherUser(sDeviceState).userHandle());
+                });
     }
 
     @Test
     @CrossUserTest({
-            @UserPair(from = INITIAL_USER, to = WORK_PROFILE),
-            @UserPair(from = CLONE_PROFILE, to = WORK_PROFILE),
-            @UserPair(from = WORK_PROFILE, to = CLONE_PROFILE),
-            @UserPair(from = INITIAL_USER, to = CLONE_PROFILE),
+        @UserPair(from = INITIAL_USER, to = WORK_PROFILE),
+        @UserPair(from = CLONE_PROFILE, to = WORK_PROFILE),
+        @UserPair(from = WORK_PROFILE, to = CLONE_PROFILE),
+        @UserPair(from = INITIAL_USER, to = CLONE_PROFILE),
     })
     @RequiresFlagsEnabled(FLAG_ALLOW_QUERYING_PROFILE_TYPE)
     @ApiTest(apis = {"android.content.pm.CrossProfileApps#isProfile(UserHandle)"})
@@ -222,8 +241,8 @@ public final class CrossProfileAppsTest {
 
     @Test
     @CrossUserTest({
-            @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
-            @UserPair(from = CLONE_PROFILE, to = INITIAL_USER),
+        @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
+        @UserPair(from = CLONE_PROFILE, to = INITIAL_USER),
     })
     @RequiresFlagsEnabled(FLAG_ALLOW_QUERYING_PROFILE_TYPE)
     @ApiTest(apis = {"android.content.pm.CrossProfileApps#isProfile(UserHandle)"})
@@ -236,11 +255,11 @@ public final class CrossProfileAppsTest {
 
     @Test
     @CrossUserTest({
-            @UserPair(from = INITIAL_USER, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
-            @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
-            @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE),
-            @UserPair(from = WORK_PROFILE, to = WORK_PROFILE),
+        @UserPair(from = INITIAL_USER, to = INITIAL_USER),
+        @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
+        @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
+        @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE),
+        @UserPair(from = WORK_PROFILE, to = WORK_PROFILE),
     })
     @RequiresFlagsEnabled(FLAG_ALLOW_QUERYING_PROFILE_TYPE)
     @ApiTest(apis = {"android.content.pm.CrossProfileApps#isManagedProfile(UserHandle)"})
@@ -248,15 +267,17 @@ public final class CrossProfileAppsTest {
     public void isManagedProfile_targetIsInvalid_throwsSecurityException() {
         TestApis.packages().instrumented().installExisting(otherUser(sDeviceState));
 
-        assertThrows(SecurityException.class, () -> {
-            sCrossProfileApps.isManagedProfile(otherUser(sDeviceState).userHandle());
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    sCrossProfileApps.isManagedProfile(otherUser(sDeviceState).userHandle());
+                });
     }
 
     @Test
     @CrossUserTest({
-            @UserPair(from = INITIAL_USER, to = WORK_PROFILE),
-            @UserPair(from = CLONE_PROFILE, to = WORK_PROFILE),
+        @UserPair(from = INITIAL_USER, to = WORK_PROFILE),
+        @UserPair(from = CLONE_PROFILE, to = WORK_PROFILE),
     })
     @RequiresFlagsEnabled(FLAG_ALLOW_QUERYING_PROFILE_TYPE)
     @ApiTest(apis = {"android.content.pm.CrossProfileApps#isManagedProfile(UserHandle)"})
@@ -270,10 +291,10 @@ public final class CrossProfileAppsTest {
 
     @Test
     @CrossUserTest({
-            @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
-            @UserPair(from = WORK_PROFILE, to = CLONE_PROFILE),
-            @UserPair(from = INITIAL_USER, to = CLONE_PROFILE),
-            @UserPair(from = CLONE_PROFILE, to = INITIAL_USER),
+        @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
+        @UserPair(from = WORK_PROFILE, to = CLONE_PROFILE),
+        @UserPair(from = INITIAL_USER, to = CLONE_PROFILE),
+        @UserPair(from = CLONE_PROFILE, to = INITIAL_USER),
     })
     @RequiresFlagsEnabled(FLAG_ALLOW_QUERYING_PROFILE_TYPE)
     @ApiTest(apis = {"android.content.pm.CrossProfileApps#isManagedProfile(UserHandle)"})
@@ -286,8 +307,8 @@ public final class CrossProfileAppsTest {
     }
 
     @CrossUserTest({
-            @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = WORK_PROFILE)
+        @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
+        @UserPair(from = INITIAL_USER, to = WORK_PROFILE)
     })
     @Postsubmit(reason = "new test")
     public void startMainActivity_launches() {
@@ -296,22 +317,22 @@ public final class CrossProfileAppsTest {
         sCrossProfileApps.startMainActivity(MAIN_ACTIVITY, otherUser(sDeviceState).userHandle());
 
         assertThat(
-                ActivityEvents.forActivity(MAIN_ACTIVITY, otherUser(sDeviceState))
-                        .activityCreated()
-        ).eventOccurred();
+                        ActivityEvents.forActivity(MAIN_ACTIVITY, otherUser(sDeviceState))
+                                .activityCreated())
+                .eventOccurred();
     }
-
-
 
     @Test
     @RequireRunOnInitialUser
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
     @Postsubmit(reason = "new test")
     public void startMainActivity_activityNotExported_throwsSecurityException() {
-        assertThrows(SecurityException.class, () -> {
-            sCrossProfileApps.startMainActivity(
-                    NOT_EXPORTED_ACTIVITY, workProfile(sDeviceState).userHandle());
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    sCrossProfileApps.startMainActivity(
+                            NOT_EXPORTED_ACTIVITY, workProfile(sDeviceState).userHandle());
+                });
     }
 
     @Test
@@ -319,10 +340,12 @@ public final class CrossProfileAppsTest {
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
     @Postsubmit(reason = "new test")
     public void startMainActivity_activityNotMain_throwsSecurityException() {
-        assertThrows(SecurityException.class, () -> {
-            sCrossProfileApps.startMainActivity(
-                    NOT_MAIN_ACTIVITY, workProfile(sDeviceState).userHandle());
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    sCrossProfileApps.startMainActivity(
+                            NOT_MAIN_ACTIVITY, workProfile(sDeviceState).userHandle());
+                });
     }
 
     @Test
@@ -331,22 +354,26 @@ public final class CrossProfileAppsTest {
     @Postsubmit(reason = "new test")
     public void startMainActivity_activityIncorrectPackage_throwsSecurityException() {
         try (TestAppInstance instance =
-                     sTestAppWithMainActivity.install(workProfile(sDeviceState))) {
+                sTestAppWithMainActivity.install(workProfile(sDeviceState))) {
 
-            TestAppActivityReference activity = instance.activities().query()
-                            .whereActivity().exported().isTrue()
-                            .whereActivity().intentFilters().contains(
-                                    intentFilter().where().actions().contains(
-                                            Intent.ACTION_MAIN
-                                    )
-                            )
-                    .get();
+            TestAppActivityReference activity =
+                    instance.activities()
+                            .query()
+                            .whereActivity()
+                            .exported()
+                            .isTrue()
+                            .whereActivity()
+                            .intentFilters()
+                            .contains(intentFilter().where().actions().contains(Intent.ACTION_MAIN))
+                            .get();
 
-            assertThrows(SecurityException.class, () -> {
-                sCrossProfileApps.startMainActivity(
-                        activity.component().componentName(),
-                        workProfile(sDeviceState).userHandle());
-            });
+            assertThrows(
+                    SecurityException.class,
+                    () -> {
+                        sCrossProfileApps.startMainActivity(
+                                activity.component().componentName(),
+                                workProfile(sDeviceState).userHandle());
+                    });
         }
     }
 
@@ -358,10 +385,15 @@ public final class CrossProfileAppsTest {
         Intent intent = new Intent();
         intent.setAction("test");
 
-        ActivityContext.runWithContext(activity ->
-                assertThrows(NullPointerException.class, () ->
-                        sCrossProfileApps.startActivity(
-                                intent, workProfile(sDeviceState).userHandle(), activity)));
+        ActivityContext.runWithContext(
+                activity ->
+                        assertThrows(
+                                NullPointerException.class,
+                                () ->
+                                        sCrossProfileApps.startActivity(
+                                                intent,
+                                                workProfile(sDeviceState).userHandle(),
+                                                activity)));
     }
 
     @Test
@@ -370,15 +402,20 @@ public final class CrossProfileAppsTest {
     @Postsubmit(reason = "new test")
     public void startActivity_byIntent_differentPackage_throwsException() throws Exception {
         try (TestAppInstance testAppInstance =
-                     sTestAppWithActivity.install(workProfile(sDeviceState))) {
+                sTestAppWithActivity.install(workProfile(sDeviceState))) {
             TestAppActivityReference targetActivity = testAppInstance.activities().any();
             Intent intent = new Intent();
             intent.setComponent(targetActivity.component().componentName());
 
-            ActivityContext.runWithContext(activity ->
-                    assertThrows(SecurityException.class, () ->
-                            sCrossProfileApps.startActivity(
-                                    intent, workProfile(sDeviceState).userHandle(), activity)));
+            ActivityContext.runWithContext(
+                    activity ->
+                            assertThrows(
+                                    SecurityException.class,
+                                    () ->
+                                            sCrossProfileApps.startActivity(
+                                                    intent,
+                                                    workProfile(sDeviceState).userHandle(),
+                                                    activity)));
         }
     }
 
@@ -388,14 +425,17 @@ public final class CrossProfileAppsTest {
     @Postsubmit(reason = "new test")
     public void startActivity_byComponent_differentPackage_throwsException() throws Exception {
         try (TestAppInstance testAppInstance =
-                     sTestAppWithActivity.install(workProfile(sDeviceState))) {
+                sTestAppWithActivity.install(workProfile(sDeviceState))) {
             TestAppActivityReference targetActivity = testAppInstance.activities().any();
 
-            ActivityContext.runWithContext(activity ->
-                    assertThrows(SecurityException.class, () ->
-                            sCrossProfileApps.startActivity(
-                                    targetActivity.component().componentName(),
-                                    workProfile(sDeviceState).userHandle())));
+            ActivityContext.runWithContext(
+                    activity ->
+                            assertThrows(
+                                    SecurityException.class,
+                                    () ->
+                                            sCrossProfileApps.startActivity(
+                                                    targetActivity.component().componentName(),
+                                                    workProfile(sDeviceState).userHandle())));
         }
     }
 
@@ -403,52 +443,62 @@ public final class CrossProfileAppsTest {
     @RequireRunOnInitialUser
     @EnsureHasWorkProfile
     @EnsureDoesNotHavePermission({
-            INTERACT_ACROSS_PROFILES, INTERACT_ACROSS_USERS,
-            INTERACT_ACROSS_USERS_FULL, START_CROSS_PROFILE_ACTIVITIES})
+        INTERACT_ACROSS_PROFILES, INTERACT_ACROSS_USERS,
+        INTERACT_ACROSS_USERS_FULL, START_CROSS_PROFILE_ACTIVITIES
+    })
     @Postsubmit(reason = "new test")
     public void startActivity_byIntent_withoutPermissions_throwsException() throws Exception {
         Intent intent = new Intent();
         intent.setComponent(NOT_MAIN_ACTIVITY);
 
-        ActivityContext.runWithContext(activity ->
-                assertThrows(SecurityException.class, () ->
-                        sCrossProfileApps.startActivity(
-                                intent, workProfile(sDeviceState).userHandle(), activity)));
+        ActivityContext.runWithContext(
+                activity ->
+                        assertThrows(
+                                SecurityException.class,
+                                () ->
+                                        sCrossProfileApps.startActivity(
+                                                intent,
+                                                workProfile(sDeviceState).userHandle(),
+                                                activity)));
     }
 
     @Test
     @RequireRunOnInitialUser
     @EnsureHasWorkProfile
     @EnsureDoesNotHavePermission({
-            INTERACT_ACROSS_PROFILES, INTERACT_ACROSS_USERS,
-            INTERACT_ACROSS_USERS_FULL, START_CROSS_PROFILE_ACTIVITIES})
+        INTERACT_ACROSS_PROFILES, INTERACT_ACROSS_USERS,
+        INTERACT_ACROSS_USERS_FULL, START_CROSS_PROFILE_ACTIVITIES
+    })
     @Postsubmit(reason = "new test")
     public void startActivity_byComponent_withoutPermissions_throwsException() throws Exception {
-        ActivityContext.runWithContext(activity ->
-                assertThrows(SecurityException.class, () ->
-                        sCrossProfileApps.startActivity(
-                                NOT_MAIN_ACTIVITY, workProfile(sDeviceState).userHandle())));
+        ActivityContext.runWithContext(
+                activity ->
+                        assertThrows(
+                                SecurityException.class,
+                                () ->
+                                        sCrossProfileApps.startActivity(
+                                                NOT_MAIN_ACTIVITY,
+                                                workProfile(sDeviceState).userHandle())));
     }
 
     @RequireRunOnInitialUser
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
-    @PermissionTest({
-            INTERACT_ACROSS_PROFILES, INTERACT_ACROSS_USERS,
-            INTERACT_ACROSS_USERS_FULL})
+    @PermissionTest({INTERACT_ACROSS_PROFILES, INTERACT_ACROSS_USERS, INTERACT_ACROSS_USERS_FULL})
     @Postsubmit(reason = "new test")
     public void startActivity_byIntent_withPermission_startsActivity() throws Exception {
         Intent intent = new Intent();
         intent.setComponent(NOT_MAIN_ACTIVITY);
 
-        ActivityContext.runWithContext(activity -> {
-            sCrossProfileApps.startActivity(
-                    intent, workProfile(sDeviceState).userHandle(), activity);
-        });
+        ActivityContext.runWithContext(
+                activity -> {
+                    sCrossProfileApps.startActivity(
+                            intent, workProfile(sDeviceState).userHandle(), activity);
+                });
 
         assertThat(
-                ActivityEvents.forActivity(NOT_MAIN_ACTIVITY, workProfile(sDeviceState))
-                        .activityCreated()
-        ).eventOccurred();
+                        ActivityEvents.forActivity(NOT_MAIN_ACTIVITY, workProfile(sDeviceState))
+                                .activityCreated())
+                .eventOccurred();
     }
 
     @Test
@@ -461,29 +511,36 @@ public final class CrossProfileAppsTest {
         Intent intent = new Intent();
         intent.setComponent(NOT_MAIN_ACTIVITY);
 
-        ActivityContext.runWithContext(activity -> {
-            assertThrows(SecurityException.class, () -> sCrossProfileApps.startActivity(
-                    intent, workProfile(sDeviceState).userHandle(), activity));
-        });
+        ActivityContext.runWithContext(
+                activity -> {
+                    assertThrows(
+                            SecurityException.class,
+                            () ->
+                                    sCrossProfileApps.startActivity(
+                                            intent,
+                                            workProfile(sDeviceState).userHandle(),
+                                            activity));
+                });
     }
 
     @RequireRunOnInitialUser
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
     @PermissionTest({
-            INTERACT_ACROSS_PROFILES, INTERACT_ACROSS_USERS,
-            INTERACT_ACROSS_USERS_FULL, START_CROSS_PROFILE_ACTIVITIES})
+        INTERACT_ACROSS_PROFILES, INTERACT_ACROSS_USERS,
+        INTERACT_ACROSS_USERS_FULL, START_CROSS_PROFILE_ACTIVITIES
+    })
     @Postsubmit(reason = "new test")
-    public void startActivity_byComponent_withPermission_startsActivity()
-            throws Exception {
-        ActivityContext.runWithContext(activity -> {
-            sCrossProfileApps.startActivity(
-                    NOT_MAIN_ACTIVITY, workProfile(sDeviceState).userHandle());
-        });
+    public void startActivity_byComponent_withPermission_startsActivity() throws Exception {
+        ActivityContext.runWithContext(
+                activity -> {
+                    sCrossProfileApps.startActivity(
+                            NOT_MAIN_ACTIVITY, workProfile(sDeviceState).userHandle());
+                });
 
         assertThat(
-                ActivityEvents.forActivity(NOT_MAIN_ACTIVITY, workProfile(sDeviceState))
-                        .activityCreated()
-        ).eventOccurred();
+                        ActivityEvents.forActivity(NOT_MAIN_ACTIVITY, workProfile(sDeviceState))
+                                .activityCreated())
+                .eventOccurred();
     }
 
     @Test
@@ -491,21 +548,23 @@ public final class CrossProfileAppsTest {
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
     @EnsureHasPermission(INTERACT_ACROSS_PROFILES)
     @Postsubmit(reason = "new test")
-    public void startActivity_byIntent_withOptionsBundle_startsActivity()
-            throws Exception {
+    public void startActivity_byIntent_withOptionsBundle_startsActivity() throws Exception {
         Intent intent = new Intent();
         intent.setComponent(NOT_MAIN_ACTIVITY);
 
-        ActivityContext.runWithContext(activity -> {
-            sCrossProfileApps.startActivity(
-                    intent, workProfile(sDeviceState).userHandle(), activity,
-                    ActivityOptions.makeBasic().toBundle());
-        });
+        ActivityContext.runWithContext(
+                activity -> {
+                    sCrossProfileApps.startActivity(
+                            intent,
+                            workProfile(sDeviceState).userHandle(),
+                            activity,
+                            ActivityOptions.makeBasic().toBundle());
+                });
 
         assertThat(
-                ActivityEvents.forActivity(NOT_MAIN_ACTIVITY, workProfile(sDeviceState))
-                        .activityCreated()
-        ).eventOccurred();
+                        ActivityEvents.forActivity(NOT_MAIN_ACTIVITY, workProfile(sDeviceState))
+                                .activityCreated())
+                .eventOccurred();
     }
 
     @Test
@@ -513,20 +572,20 @@ public final class CrossProfileAppsTest {
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
     @EnsureHasPermission(INTERACT_ACROSS_PROFILES)
     @Postsubmit(reason = "new test")
-    public void startActivity_byIntent_notExported_startsActivity()
-            throws Exception {
+    public void startActivity_byIntent_notExported_startsActivity() throws Exception {
         Intent intent = new Intent();
         intent.setComponent(NOT_EXPORTED_ACTIVITY);
 
-        ActivityContext.runWithContext(activity -> {
-            sCrossProfileApps.startActivity(
-                    intent, workProfile(sDeviceState).userHandle(), activity);
-        });
+        ActivityContext.runWithContext(
+                activity -> {
+                    sCrossProfileApps.startActivity(
+                            intent, workProfile(sDeviceState).userHandle(), activity);
+                });
 
         assertThat(
-                ActivityEvents.forActivity(NOT_EXPORTED_ACTIVITY, workProfile(sDeviceState))
-                        .activityCreated()
-        ).eventOccurred();
+                        ActivityEvents.forActivity(NOT_EXPORTED_ACTIVITY, workProfile(sDeviceState))
+                                .activityCreated())
+                .eventOccurred();
     }
 
     @Test
@@ -534,12 +593,16 @@ public final class CrossProfileAppsTest {
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
     @EnsureHasPermission(INTERACT_ACROSS_PROFILES)
     @Postsubmit(reason = "new test")
-    public void startActivity_byComponent_notExported_throwsException()
-            throws Exception {
-        ActivityContext.runWithContext(activity -> {
-            assertThrows(SecurityException.class, () -> sCrossProfileApps.startActivity(
-                    NOT_EXPORTED_ACTIVITY, workProfile(sDeviceState).userHandle()));
-        });
+    public void startActivity_byComponent_notExported_throwsException() throws Exception {
+        ActivityContext.runWithContext(
+                activity -> {
+                    assertThrows(
+                            SecurityException.class,
+                            () ->
+                                    sCrossProfileApps.startActivity(
+                                            NOT_EXPORTED_ACTIVITY,
+                                            workProfile(sDeviceState).userHandle()));
+                });
     }
 
     @Test
@@ -551,16 +614,19 @@ public final class CrossProfileAppsTest {
         Intent intent = new Intent();
         intent.setComponent(NOT_MAIN_ACTIVITY);
 
-        int originalTaskId = ActivityContext.getWithContext(activity -> {
-            sCrossProfileApps.startActivity(
-                    intent, workProfile(sDeviceState).userHandle(), activity);
+        int originalTaskId =
+                ActivityContext.getWithContext(
+                        activity -> {
+                            sCrossProfileApps.startActivity(
+                                    intent, workProfile(sDeviceState).userHandle(), activity);
 
-            return activity.getTaskId();
-        });
+                            return activity.getTaskId();
+                        });
 
         ActivityCreatedEvent event =
                 ActivityEvents.forActivity(NOT_MAIN_ACTIVITY, workProfile(sDeviceState))
-                        .activityCreated().waitForEvent();
+                        .activityCreated()
+                        .waitForEvent();
         assertThat(event.taskId()).isEqualTo(originalTaskId);
     }
 
@@ -570,19 +636,22 @@ public final class CrossProfileAppsTest {
     @EnsureHasPermission(START_CROSS_PROFILE_ACTIVITIES)
     @Postsubmit(reason = "new test")
     public void startMainActivity_byComponent_nullActivity_newTask() throws Exception {
-        int originalTaskId = ActivityContext.getWithContext(activity -> {
-            sCrossProfileApps.startMainActivity(
-                    MAIN_ACTIVITY,
-                    workProfile(sDeviceState).userHandle(),
-                    /* callingActivity */ null,
-                    /* options */ null);
+        int originalTaskId =
+                ActivityContext.getWithContext(
+                        activity -> {
+                            sCrossProfileApps.startMainActivity(
+                                    MAIN_ACTIVITY,
+                                    workProfile(sDeviceState).userHandle(),
+                                    /* callingActivity */ null,
+                                    /* options */ null);
 
-            return activity.getTaskId();
-        });
+                            return activity.getTaskId();
+                        });
 
         ActivityCreatedEvent event =
                 ActivityEvents.forActivity(MAIN_ACTIVITY, workProfile(sDeviceState))
-                        .activityCreated().waitForEvent();
+                        .activityCreated()
+                        .waitForEvent();
         assertThat(event.taskId()).isNotEqualTo(originalTaskId);
     }
 
@@ -592,19 +661,22 @@ public final class CrossProfileAppsTest {
     @EnsureHasPermission(START_CROSS_PROFILE_ACTIVITIES)
     @Postsubmit(reason = "new test")
     public void startMainActivity_byComponent_setsActivity_sameTask() throws Exception {
-        int originalTaskId = ActivityContext.getWithContext(activity -> {
-            sCrossProfileApps.startMainActivity(
-                    MAIN_ACTIVITY,
-                    workProfile(sDeviceState).userHandle(),
-                    activity,
-                    /* options */ null);
+        int originalTaskId =
+                ActivityContext.getWithContext(
+                        activity -> {
+                            sCrossProfileApps.startMainActivity(
+                                    MAIN_ACTIVITY,
+                                    workProfile(sDeviceState).userHandle(),
+                                    activity,
+                                    /* options */ null);
 
-            return activity.getTaskId();
-        });
+                            return activity.getTaskId();
+                        });
 
         ActivityCreatedEvent event =
                 ActivityEvents.forActivity(MAIN_ACTIVITY, workProfile(sDeviceState))
-                        .activityCreated().waitForEvent();
+                        .activityCreated()
+                        .waitForEvent();
         assertThat(event.taskId()).isEqualTo(originalTaskId);
     }
 
@@ -614,19 +686,22 @@ public final class CrossProfileAppsTest {
     @EnsureHasPermission(START_CROSS_PROFILE_ACTIVITIES)
     @Postsubmit(reason = "new test")
     public void startNonMainActivity_byComponent_nullActivity_newTask() throws Exception {
-        int originalTaskId = ActivityContext.getWithContext(activity -> {
-            sCrossProfileApps.startActivity(
-                    NOT_MAIN_ACTIVITY,
-                    workProfile(sDeviceState).userHandle(),
-                    /* callingActivity */ null,
-                    /* options */ null);
+        int originalTaskId =
+                ActivityContext.getWithContext(
+                        activity -> {
+                            sCrossProfileApps.startActivity(
+                                    NOT_MAIN_ACTIVITY,
+                                    workProfile(sDeviceState).userHandle(),
+                                    /* callingActivity */ null,
+                                    /* options */ null);
 
-            return activity.getTaskId();
-        });
+                            return activity.getTaskId();
+                        });
 
         ActivityCreatedEvent event =
                 ActivityEvents.forActivity(NOT_MAIN_ACTIVITY, workProfile(sDeviceState))
-                        .activityCreated().waitForEvent();
+                        .activityCreated()
+                        .waitForEvent();
         assertThat(event.taskId()).isNotEqualTo(originalTaskId);
     }
 
@@ -636,106 +711,114 @@ public final class CrossProfileAppsTest {
     @EnsureHasPermission(START_CROSS_PROFILE_ACTIVITIES)
     @Postsubmit(reason = "new test")
     public void startNonMainActivity_byComponent_setsActivity_sameTask() throws Exception {
-        int originalTaskId = ActivityContext.getWithContext(activity -> {
-            sCrossProfileApps.startActivity(
-                    NOT_MAIN_ACTIVITY,
-                    workProfile(sDeviceState).userHandle(),
-                    activity,
-                    /* options */ null);
+        int originalTaskId =
+                ActivityContext.getWithContext(
+                        activity -> {
+                            sCrossProfileApps.startActivity(
+                                    NOT_MAIN_ACTIVITY,
+                                    workProfile(sDeviceState).userHandle(),
+                                    activity,
+                                    /* options */ null);
 
-            return activity.getTaskId();
-        });
+                            return activity.getTaskId();
+                        });
 
         ActivityCreatedEvent event =
                 ActivityEvents.forActivity(NOT_MAIN_ACTIVITY, workProfile(sDeviceState))
-                        .activityCreated().waitForEvent();
+                        .activityCreated()
+                        .waitForEvent();
         assertThat(event.taskId()).isEqualTo(originalTaskId);
     }
 
-
     @Test
     @CrossUserTest({
-            @UserPair(from = INITIAL_USER, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
-            @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
-            @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE)
+        @UserPair(from = INITIAL_USER, to = INITIAL_USER),
+        @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
+        @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
+        @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE)
     })
-    public void
-            startMainActivity_targetIsInvalid_throwsSecurityException() {
+    public void startMainActivity_targetIsInvalid_throwsSecurityException() {
         TestApis.packages().instrumented().installExisting(otherUser(sDeviceState));
 
-        assertThrows(SecurityException.class,
-                () -> sCrossProfileApps.startMainActivity(
-                        MAIN_ACTIVITY, otherUser(sDeviceState).userHandle()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        sCrossProfileApps.startMainActivity(
+                                MAIN_ACTIVITY, otherUser(sDeviceState).userHandle()));
     }
 
     @Test
     @CrossUserTest({
-            @UserPair(from = INITIAL_USER, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
-            @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
-            @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE)
+        @UserPair(from = INITIAL_USER, to = INITIAL_USER),
+        @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
+        @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
+        @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE)
     })
     public void getProfileSwitchingLabel_targetIsInvalid_throwsSecurityException() {
         TestApis.packages().instrumented().installExisting(otherUser(sDeviceState));
 
-        assertThrows(SecurityException.class, () -> {
-            sCrossProfileApps.getProfileSwitchingLabel(otherUser(sDeviceState).userHandle());
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    sCrossProfileApps.getProfileSwitchingLabel(
+                            otherUser(sDeviceState).userHandle());
+                });
     }
-
 
     @Test
     @CrossUserTest({
-            @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = WORK_PROFILE)
+        @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
+        @UserPair(from = INITIAL_USER, to = WORK_PROFILE)
     })
     public void getProfileSwitchingLabel_targetIsValid_notNull() {
         TestApis.packages().instrumented().installExisting(otherUser(sDeviceState));
 
-        assertThat(sCrossProfileApps.getProfileSwitchingLabel(
-                otherUser(sDeviceState).userHandle())).isNotNull();
+        assertThat(sCrossProfileApps.getProfileSwitchingLabel(otherUser(sDeviceState).userHandle()))
+                .isNotNull();
     }
 
     @Test
     @CrossUserTest({
-            @UserPair(from = INITIAL_USER, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
-            @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
-            @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE)
+        @UserPair(from = INITIAL_USER, to = INITIAL_USER),
+        @UserPair(from = INITIAL_USER, to = ADDITIONAL_USER),
+        @UserPair(from = WORK_PROFILE, to = ADDITIONAL_USER),
+        @UserPair(from = ADDITIONAL_USER, to = WORK_PROFILE)
     })
     public void getProfileSwitchingLabelIconDrawable_targetIsInvalid_throwsSecurityException() {
         TestApis.packages().instrumented().installExisting(otherUser(sDeviceState));
 
-        assertThrows(SecurityException.class, () -> {
-            sCrossProfileApps.getProfileSwitchingIconDrawable(
-                    otherUser(sDeviceState).userHandle());
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    sCrossProfileApps.getProfileSwitchingIconDrawable(
+                            otherUser(sDeviceState).userHandle());
+                });
     }
 
     @Test
     @CrossUserTest({
-            @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
-            @UserPair(from = INITIAL_USER, to = WORK_PROFILE)
+        @UserPair(from = WORK_PROFILE, to = INITIAL_USER),
+        @UserPair(from = INITIAL_USER, to = WORK_PROFILE)
     })
     public void getProfileSwitchingIconDrawable_targetIsValid_notNull() {
         TestApis.packages().instrumented().installExisting(otherUser(sDeviceState));
 
-        assertThat(sCrossProfileApps.getProfileSwitchingIconDrawable(
-                otherUser(sDeviceState).userHandle())).isNotNull();
+        assertThat(
+                        sCrossProfileApps.getProfileSwitchingIconDrawable(
+                                otherUser(sDeviceState).userHandle()))
+                .isNotNull();
     }
 
     @Test
     @CrossUserTest({
-            @UserPair(from = INITIAL_USER, to = WORK_PROFILE),
-            @UserPair(from = WORK_PROFILE, to = INITIAL_USER)
+        @UserPair(from = INITIAL_USER, to = WORK_PROFILE),
+        @UserPair(from = WORK_PROFILE, to = INITIAL_USER)
     })
-    public void canRequestInteractAcrossProfiles_hasValidTarget_returnsTrue()
-            throws Exception {
-        RemoteDevicePolicyManager profileOwner = profileOwner(sDeviceState, WORK_PROFILE)
-                .devicePolicyManager();
+    public void canRequestInteractAcrossProfiles_hasValidTarget_returnsTrue() throws Exception {
+        RemoteDevicePolicyManager profileOwner =
+                profileOwner(sDeviceState, WORK_PROFILE).devicePolicyManager();
         try (TestAppInstance currentApp = sCrossProfileTestApp.install();
-             TestAppInstance otherApp = sCrossProfileTestApp.install(otherUser(sDeviceState))) {
+                TestAppInstance otherApp = sCrossProfileTestApp.install(otherUser(sDeviceState))) {
             profileOwner.setCrossProfilePackages(
                     profileOwner(sDeviceState, WORK_PROFILE).componentName(),
                     Set.of(sCrossProfileTestApp.packageName()));
@@ -747,10 +830,9 @@ public final class CrossProfileAppsTest {
     @Test
     @EnsureHasNoProfile
     @RequireRunOnInitialUser
-    public void canRequestInteractAcrossProfiles_noOtherProfiles_returnsFalse()
-            throws Exception {
-        try (TestAppInstance personalApp = sCrossProfileTestApp.install(
-                sDeviceState.initialUser())) {
+    public void canRequestInteractAcrossProfiles_noOtherProfiles_returnsFalse() throws Exception {
+        try (TestAppInstance personalApp =
+                sCrossProfileTestApp.install(sDeviceState.initialUser())) {
 
             assertThat(personalApp.crossProfileApps().canRequestInteractAcrossProfiles()).isFalse();
         }
@@ -761,12 +843,11 @@ public final class CrossProfileAppsTest {
     @RequireRunOnInitialUser
     public void canRequestInteractAcrossProfiles_packageNotInAllowList_returnsTrue()
             throws Exception {
-        RemoteDevicePolicyManager profileOwner = profileOwner(sDeviceState, WORK_PROFILE)
-                .devicePolicyManager();
-        try (TestAppInstance personalApp = sCrossProfileTestApp.install(
-                sDeviceState.initialUser());
-             TestAppInstance workApp = sCrossProfileTestApp.install(
-                workProfile(sDeviceState))) {
+        RemoteDevicePolicyManager profileOwner =
+                profileOwner(sDeviceState, WORK_PROFILE).devicePolicyManager();
+        try (TestAppInstance personalApp =
+                        sCrossProfileTestApp.install(sDeviceState.initialUser());
+                TestAppInstance workApp = sCrossProfileTestApp.install(workProfile(sDeviceState))) {
             profileOwner.setCrossProfilePackages(
                     profileOwner(sDeviceState, WORK_PROFILE).componentName(),
                     Collections.emptySet());
@@ -780,10 +861,9 @@ public final class CrossProfileAppsTest {
     @RequireRunOnInitialUser
     public void canRequestInteractAcrossProfiles_packageNotInstalledInPersonalProfile_returnsTrue()
             throws Exception {
-        RemoteDevicePolicyManager profileOwner = profileOwner(sDeviceState, WORK_PROFILE)
-                .devicePolicyManager();
-        try (TestAppInstance workApp = sCrossProfileTestApp.install(
-                workProfile(sDeviceState))) {
+        RemoteDevicePolicyManager profileOwner =
+                profileOwner(sDeviceState, WORK_PROFILE).devicePolicyManager();
+        try (TestAppInstance workApp = sCrossProfileTestApp.install(workProfile(sDeviceState))) {
             profileOwner.setCrossProfilePackages(
                     profileOwner(sDeviceState, WORK_PROFILE).componentName(),
                     Set.of(sCrossProfileTestApp.packageName()));
@@ -797,10 +877,10 @@ public final class CrossProfileAppsTest {
     @RequireRunOnInitialUser
     public void canRequestInteractAcrossProfiles_packageNotInstalledInWorkProfile_returnsTrue()
             throws Exception {
-        RemoteDevicePolicyManager profileOwner = profileOwner(sDeviceState, WORK_PROFILE)
-                .devicePolicyManager();
-        try (TestAppInstance personalApp = sCrossProfileTestApp.install(
-                sDeviceState.initialUser())) {
+        RemoteDevicePolicyManager profileOwner =
+                profileOwner(sDeviceState, WORK_PROFILE).devicePolicyManager();
+        try (TestAppInstance personalApp =
+                sCrossProfileTestApp.install(sDeviceState.initialUser())) {
             profileOwner.setCrossProfilePackages(
                     profileOwner(sDeviceState, WORK_PROFILE).componentName(),
                     Set.of(sCrossProfileTestApp.packageName()));
@@ -814,12 +894,12 @@ public final class CrossProfileAppsTest {
     @EnsureHasWorkProfile
     public void canRequestInteractAcrossProfiles_permissionNotRequested_returnsFalse()
             throws Exception {
-        RemoteDevicePolicyManager profileOwner = profileOwner(sDeviceState, WORK_PROFILE)
-                .devicePolicyManager();
-        try (TestAppInstance personalApp = sNonCrossProfileTestApp.install(
-                sDeviceState.initialUser());
-             TestAppInstance workApp = sNonCrossProfileTestApp.install(
-                workProfile(sDeviceState))) {
+        RemoteDevicePolicyManager profileOwner =
+                profileOwner(sDeviceState, WORK_PROFILE).devicePolicyManager();
+        try (TestAppInstance personalApp =
+                        sNonCrossProfileTestApp.install(sDeviceState.initialUser());
+                TestAppInstance workApp =
+                        sNonCrossProfileTestApp.install(workProfile(sDeviceState))) {
             profileOwner.setCrossProfilePackages(
                     profileOwner(sDeviceState, WORK_PROFILE).componentName(),
                     Set.of(sCrossProfileTestApp.packageName()));
@@ -832,18 +912,18 @@ public final class CrossProfileAppsTest {
     @Test
     @RequireRunOnInitialUser
     @EnsureHasWorkProfile
-    public void canRequestInteractAcrossProfiles_profileOwner_returnsFalse()
-            throws Exception {
-        RemoteDevicePolicyManager profileOwner = profileOwner(sDeviceState, WORK_PROFILE)
-                .devicePolicyManager();
+    public void canRequestInteractAcrossProfiles_profileOwner_returnsFalse() throws Exception {
+        RemoteDevicePolicyManager profileOwner =
+                profileOwner(sDeviceState, WORK_PROFILE).devicePolicyManager();
         profileOwner.setCrossProfilePackages(
                 profileOwner(sDeviceState, WORK_PROFILE).componentName(),
                 Set.of(profileOwner(sDeviceState, WORK_PROFILE).componentName().getPackageName()));
 
         assertThat(
-                profileOwner(sDeviceState, WORK_PROFILE).crossProfileApps()
-                        .canRequestInteractAcrossProfiles()
-        ).isFalse();
+                        profileOwner(sDeviceState, WORK_PROFILE)
+                                .crossProfileApps()
+                                .canRequestInteractAcrossProfiles())
+                .isFalse();
     }
 
     @Test
@@ -851,12 +931,15 @@ public final class CrossProfileAppsTest {
     @EnsureHasWorkProfile
     public void canInteractAcrossProfiles_appOpIsSetOnAllProfiles_returnsTrue() {
         try (TestAppInstance primaryApp = sCrossProfileTestApp.install();
-             TestAppInstance workApp = sCrossProfileTestApp.install(workProfile(sDeviceState))) {
-            sCrossProfileTestApp.pkg().appOps().set(
-                    AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
-            sCrossProfileTestApp.pkg().appOps(workProfile(sDeviceState)).set(
-                    AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES,
-                    AppOpsMode.ALLOWED);
+                TestAppInstance workApp = sCrossProfileTestApp.install(workProfile(sDeviceState))) {
+            sCrossProfileTestApp
+                    .pkg()
+                    .appOps()
+                    .set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
+            sCrossProfileTestApp
+                    .pkg()
+                    .appOps(workProfile(sDeviceState))
+                    .set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
 
             assertThat(primaryApp.crossProfileApps().canInteractAcrossProfiles()).isTrue();
             assertThat(workApp.crossProfileApps().canInteractAcrossProfiles()).isTrue();
@@ -868,12 +951,15 @@ public final class CrossProfileAppsTest {
     @EnsureHasWorkProfile
     public void canInteractAcrossProfiles_appOpDisabledOnCaller_returnsFalse() {
         try (TestAppInstance primaryApp = sCrossProfileTestApp.install();
-             TestAppInstance workApp = sCrossProfileTestApp.install(workProfile(sDeviceState))) {
-            sCrossProfileTestApp.pkg().appOps().set(
-                    AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.DEFAULT);
-            sCrossProfileTestApp.pkg().appOps(workProfile(sDeviceState)).set(
-                    AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES,
-                    AppOpsMode.ALLOWED);
+                TestAppInstance workApp = sCrossProfileTestApp.install(workProfile(sDeviceState))) {
+            sCrossProfileTestApp
+                    .pkg()
+                    .appOps()
+                    .set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.DEFAULT);
+            sCrossProfileTestApp
+                    .pkg()
+                    .appOps(workProfile(sDeviceState))
+                    .set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
 
             assertThat(primaryApp.crossProfileApps().canInteractAcrossProfiles()).isFalse();
         }
@@ -884,12 +970,15 @@ public final class CrossProfileAppsTest {
     @EnsureHasWorkProfile
     public void canInteractAcrossProfiles_appOpDisabledOnOtherProfile_returnsFalse() {
         try (TestAppInstance primaryApp = sCrossProfileTestApp.install();
-             TestAppInstance workApp = sCrossProfileTestApp.install(workProfile(sDeviceState))) {
-            sCrossProfileTestApp.pkg().appOps().set(
-                    AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
-            sCrossProfileTestApp.pkg().appOps(workProfile(sDeviceState)).set(
-                    AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES,
-                    AppOpsMode.DEFAULT);
+                TestAppInstance workApp = sCrossProfileTestApp.install(workProfile(sDeviceState))) {
+            sCrossProfileTestApp
+                    .pkg()
+                    .appOps()
+                    .set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
+            sCrossProfileTestApp
+                    .pkg()
+                    .appOps(workProfile(sDeviceState))
+                    .set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.DEFAULT);
 
             assertThat(primaryApp.crossProfileApps().canInteractAcrossProfiles()).isFalse();
         }
@@ -899,25 +988,25 @@ public final class CrossProfileAppsTest {
     @RequireRunOnInitialUser
     public void canInteractAcrossProfiles_noOtherProfile_returnsFalse() {
         try (TestAppInstance primaryApp = sCrossProfileTestApp.install()) {
-            sCrossProfileTestApp.pkg().appOps().set(
-                    AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
+            sCrossProfileTestApp
+                    .pkg()
+                    .appOps()
+                    .set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
 
             assertThat(primaryApp.crossProfileApps().canInteractAcrossProfiles()).isFalse();
         }
     }
 
-
-
     @Test
     @RequireRunOnInitialUser
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
-    @PermissionTest({
-            INTERACT_ACROSS_PROFILES, INTERACT_ACROSS_USERS, INTERACT_ACROSS_USERS_FULL})
+    @PermissionTest({INTERACT_ACROSS_PROFILES, INTERACT_ACROSS_USERS, INTERACT_ACROSS_USERS_FULL})
     // TODO(b/191637162): When we can adopt permissions for testapps, we can use testapps here
     public void canInteractAcrossProfiles_permissionIsSet_returnsTrue() {
-        TestApis.packages().instrumented().appOps(workProfile(sDeviceState)).set(
-                AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES,
-                AppOpsMode.ALLOWED);
+        TestApis.packages()
+                .instrumented()
+                .appOps(workProfile(sDeviceState))
+                .set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
 
         assertThat(sCrossProfileApps.canInteractAcrossProfiles()).isTrue();
     }
@@ -927,9 +1016,12 @@ public final class CrossProfileAppsTest {
     @EnsureHasNoProfile
     public void createRequestInteractAcrossProfilesIntent_canNotRequest_throwsException() {
         try (TestAppInstance primaryApp = sCrossProfileTestApp.install()) {
-            assertThrows(SecurityException.class,
-                    () -> primaryApp.crossProfileApps()
-                            .createRequestInteractAcrossProfilesIntent());
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            primaryApp
+                                    .crossProfileApps()
+                                    .createRequestInteractAcrossProfilesIntent());
         }
     }
 
@@ -938,15 +1030,18 @@ public final class CrossProfileAppsTest {
     @EnsureHasWorkProfile
     public void createRequestInteractAcrossProfilesIntent_canRequest_returnsIntent() {
         try (TestAppInstance primaryApp = sCrossProfileTestApp.install();
-             TestAppInstance workApp = sCrossProfileTestApp.install(workProfile(sDeviceState))) {
-            sCrossProfileTestApp.pkg().appOps().set(
-                    AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
-            sCrossProfileTestApp.pkg().appOps(workProfile(sDeviceState)).set(
-                    AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES,
-                    AppOpsMode.ALLOWED);
+                TestAppInstance workApp = sCrossProfileTestApp.install(workProfile(sDeviceState))) {
+            sCrossProfileTestApp
+                    .pkg()
+                    .appOps()
+                    .set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
+            sCrossProfileTestApp
+                    .pkg()
+                    .appOps(workProfile(sDeviceState))
+                    .set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
 
-            Intent intent = primaryApp.crossProfileApps()
-                    .createRequestInteractAcrossProfilesIntent();
+            Intent intent =
+                    primaryApp.crossProfileApps().createRequestInteractAcrossProfilesIntent();
 
             assertThat(intent.getAction()).isEqualTo(ACTION_MANAGE_CROSS_PROFILE_ACCESS);
             assertThat(intent.getData().getSchemeSpecificPart())
@@ -957,31 +1052,46 @@ public final class CrossProfileAppsTest {
     @Test
     @RequireRunOnWorkProfile
     public void setCrossProfilePackages_packageRemoved_packageReceivesBroadcast() {
-        try (TestAppInstance parentTestApp = sCrossProfileTestApp.install(TestApis.users().instrumented().parent());
-            TestAppInstance workTestApp = sCrossProfileTestApp.install()) {
-            dpc(sDeviceState).devicePolicyManager()
+        try (TestAppInstance parentTestApp =
+                        sCrossProfileTestApp.install(TestApis.users().instrumented().parent());
+                TestAppInstance workTestApp = sCrossProfileTestApp.install()) {
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setCrossProfilePackages(
-                            dpc(sDeviceState).componentName(), Set.of(sCrossProfileTestApp.packageName()));
+                            dpc(sDeviceState).componentName(),
+                            Set.of(sCrossProfileTestApp.packageName()));
             parentTestApp.appOps().setPermission(INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
             workTestApp.appOps().setPermission(INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
             EventLogs.resetLogs(); // Ignore any broadcasts related to setting the appOps
 
-            dpc(sDeviceState).devicePolicyManager()
-                    .setCrossProfilePackages(
-                            dpc(sDeviceState).componentName(), Set.of());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setCrossProfilePackages(dpc(sDeviceState).componentName(), Set.of());
 
-            assertThat(parentTestApp.events().broadcastReceived()
-                    .whereIntent().action().isEqualTo(ACTION_CAN_INTERACT_ACROSS_PROFILES_CHANGED))
+            assertThat(
+                            parentTestApp
+                                    .events()
+                                    .broadcastReceived()
+                                    .whereIntent()
+                                    .action()
+                                    .isEqualTo(ACTION_CAN_INTERACT_ACROSS_PROFILES_CHANGED))
                     .eventOccurred();
-            assertThat(workTestApp.events().broadcastReceived()
-                    .whereIntent().action().isEqualTo(ACTION_CAN_INTERACT_ACROSS_PROFILES_CHANGED))
+            assertThat(
+                            workTestApp
+                                    .events()
+                                    .broadcastReceived()
+                                    .whereIntent()
+                                    .action()
+                                    .isEqualTo(ACTION_CAN_INTERACT_ACROSS_PROFILES_CHANGED))
                     .eventOccurred();
         }
     }
 
-    @CrossUserTest({@UserPair(from = INITIAL_USER, to = PRIVATE_PROFILE),
-            @UserPair(from = WORK_PROFILE, to = PRIVATE_PROFILE),
-            @UserPair(from = CLONE_PROFILE, to = PRIVATE_PROFILE)})
+    @CrossUserTest({
+        @UserPair(from = INITIAL_USER, to = PRIVATE_PROFILE),
+        @UserPair(from = WORK_PROFILE, to = PRIVATE_PROFILE),
+        @UserPair(from = CLONE_PROFILE, to = PRIVATE_PROFILE)
+    })
     @Postsubmit(reason = "new test")
     public void getTargetUserProfiles_excludeHiddenProfiles() {
         TestApis.packages().instrumented().installExisting(otherUser(sDeviceState));
@@ -991,25 +1101,31 @@ public final class CrossProfileAppsTest {
         assertThat(targetProfiles).doesNotContain(otherUser(sDeviceState).userHandle());
     }
 
-    @CrossUserTest({@UserPair(from = INITIAL_USER, to = PRIVATE_PROFILE),
-            @UserPair(from = WORK_PROFILE, to = PRIVATE_PROFILE),
-            @UserPair(from = CLONE_PROFILE, to = PRIVATE_PROFILE)})
+    @CrossUserTest({
+        @UserPair(from = INITIAL_USER, to = PRIVATE_PROFILE),
+        @UserPair(from = WORK_PROFILE, to = PRIVATE_PROFILE),
+        @UserPair(from = CLONE_PROFILE, to = PRIVATE_PROFILE)
+    })
     @Postsubmit(reason = "new test")
     public void startMainActivity_hiddenProfile_throwsException() {
         TestApis.packages().instrumented().installExisting(otherUser(sDeviceState));
 
-        assertThrows(SecurityException.class, () -> {
-            sCrossProfileApps.startMainActivity(MAIN_ACTIVITY,
-                    otherUser(sDeviceState).userHandle());
-        });
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    sCrossProfileApps.startMainActivity(
+                            MAIN_ACTIVITY, otherUser(sDeviceState).userHandle());
+                });
     }
 
     @CrossUserTest(@UserPair(from = INITIAL_USER, to = PRIVATE_PROFILE))
     @Postsubmit(reason = "new test")
     public void canInteractAcrossProfiles_initialUserToHiddenProfile_returnsFalse() {
         try (TestAppInstance primaryApp = sCrossProfileTestApp.install()) {
-            sCrossProfileTestApp.pkg().appOps().set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES,
-                    AppOpsMode.ALLOWED);
+            sCrossProfileTestApp
+                    .pkg()
+                    .appOps()
+                    .set(AppOpsManager.OPSTR_INTERACT_ACROSS_PROFILES, AppOpsMode.ALLOWED);
 
             assertThat(primaryApp.crossProfileApps().canInteractAcrossProfiles()).isFalse();
         }

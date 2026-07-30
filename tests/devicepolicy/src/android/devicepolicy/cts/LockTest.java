@@ -61,8 +61,7 @@ public class LockTest {
 
     private static final long TIMEOUT = 10000;
 
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     private static final DevicePolicyManager sLocalDevicePolicyManager =
             TestApis.context().instrumentedContext().getSystemService(DevicePolicyManager.class);
@@ -76,8 +75,8 @@ public class LockTest {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null || Flags.lockNowCoexistence());
 
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().lockNow());
+        assertThrows(
+                SecurityException.class, () -> dpc(sDeviceState).devicePolicyManager().lockNow());
     }
 
     @RequireDoesNotHaveFeature(FEATURE_AUTOMOTIVE)
@@ -90,8 +89,8 @@ public class LockTest {
         // TODO(b/371032678): Remove assumption after flag rollout.
         assumeTrue(dpc(sDeviceState).componentName() != null || Flags.lockNowCoexistence());
 
-        Assume.assumeFalse("LockNow on profile won't turn off screen",
-                dpc(sDeviceState).user().isProfile());
+        Assume.assumeFalse(
+                "LockNow on profile won't turn off screen", dpc(sDeviceState).user().isProfile());
         dpc(sDeviceState).devicePolicyManager().lockNow();
 
         Poll.forValue("isScreenOn", () -> TestApis.device().isScreenOn())
@@ -137,33 +136,45 @@ public class LockTest {
     @Postsubmit(reason = "New test")
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#setMaximumTimeToLock")
     public void setMaximumTimeToLock_notPermitted_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager()
-                        .setMaximumTimeToLock(dpc(sDeviceState).componentName(), TIMEOUT));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setMaximumTimeToLock(dpc(sDeviceState).componentName(), TIMEOUT));
     }
 
     @PolicyAppliesTest(policy = MaximumTimeToLock.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setMaximumTimeToLock",
-            "android.app.admin.DevicePolicyManager#getMaximumTimeToLock"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setMaximumTimeToLock",
+                "android.app.admin.DevicePolicyManager#getMaximumTimeToLock"
+            })
     @Ignore // Incorrect logic
     public void setMaximumTimeToLock_maximumTimeToLockIsSet() {
-        long originalTimeout = dpc(sDeviceState).devicePolicyManager()
-                .getMaximumTimeToLock(dpc(sDeviceState).componentName());
+        long originalTimeout =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getMaximumTimeToLock(dpc(sDeviceState).componentName());
 
         assertThat(TestApis.devicePolicy().getMaximumTimeToLock()).isEqualTo(TIMEOUT);
 
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setMaximumTimeToLock(dpc(sDeviceState).componentName(), TIMEOUT);
 
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setMaximumTimeToLock(
-                    dpc(sDeviceState).componentName(), originalTimeout);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setMaximumTimeToLock(dpc(sDeviceState).componentName(), originalTimeout);
         }
     }
 
-    @Ignore("b/461439459 Re-enable once either the feature flag is added or tests are moved to a different suite.")
+    @Ignore(
+            "b/461439459 Re-enable once either the feature flag is added or tests are moved to a"
+                + " different suite.")
     @Postsubmit(reason = "New test")
     @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_MAXIMUM_TIME_TO_LOCK)
     @ApiTest(
@@ -195,21 +206,28 @@ public class LockTest {
 
     @PolicyDoesNotApplyTest(policy = MaximumTimeToLock.class)
     @Postsubmit(reason = "New test")
-    @ApiTest(apis = {"android.app.admin.DevicePolicyManager#setMaximumTimeToLock",
-            "android.app.admin.DevicePolicyManager#getMaximumTimeToLock"})
+    @ApiTest(
+            apis = {
+                "android.app.admin.DevicePolicyManager#setMaximumTimeToLock",
+                "android.app.admin.DevicePolicyManager#getMaximumTimeToLock"
+            })
     public void setMaximumTimeToLock_doesNotApply_maximumTimeToLockIsNotSet() {
-        long originalTimeout = dpc(sDeviceState).devicePolicyManager()
-                .getMaximumTimeToLock(dpc(sDeviceState).componentName());
+        long originalTimeout =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getMaximumTimeToLock(dpc(sDeviceState).componentName());
 
         try {
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setMaximumTimeToLock(dpc(sDeviceState).componentName(), TIMEOUT);
 
             assertThat(TestApis.devicePolicy().getMaximumTimeToLock()).isNotEqualTo(TIMEOUT);
 
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setMaximumTimeToLock(
-                    dpc(sDeviceState).componentName(), originalTimeout);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setMaximumTimeToLock(dpc(sDeviceState).componentName(), originalTimeout);
         }
     }
 }

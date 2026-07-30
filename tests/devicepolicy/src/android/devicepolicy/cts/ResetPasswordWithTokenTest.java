@@ -84,9 +84,7 @@ public final class ResetPasswordWithTokenTest {
     private final KeyguardManager sLocalKeyguardManager =
             sContext.getSystemService(KeyguardManager.class);
 
-    @ClassRule
-    @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = ResetPasswordWithToken.class)
@@ -99,11 +97,18 @@ public final class ResetPasswordWithTokenTest {
         try {
             boolean possible = canSetResetPasswordToken(TOKEN);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().isResetPasswordTokenActive(
-                    dpc(sDeviceState).componentName()) || !possible).isTrue();
+            assertThat(
+                            dpc(sDeviceState)
+                                            .devicePolicyManager()
+                                            .isResetPasswordTokenActive(
+                                                    dpc(sDeviceState).componentName())
+                                    || !possible)
+                    .isTrue();
         } finally {
             // Remove password token
-            dpc(sDeviceState).devicePolicyManager().clearResetPasswordToken(dpc(sDeviceState).componentName());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearResetPasswordToken(dpc(sDeviceState).componentName());
         }
     }
 
@@ -117,8 +122,15 @@ public final class ResetPasswordWithTokenTest {
 
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            assertThat(dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                    dpc(sDeviceState).componentName(), VALID_PIN, TOKEN, /* flags = */ 0)).isTrue();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .resetPasswordWithToken(
+                                            dpc(sDeviceState).componentName(),
+                                            VALID_PIN,
+                                            TOKEN,
+                                            /* flags= */ 0))
+                    .isTrue();
         } finally {
             removePasswordAndToken(TOKEN);
         }
@@ -133,8 +145,15 @@ public final class ResetPasswordWithTokenTest {
                         || Flags.resetPasswordWithTokenCoexistence());
 
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
-        assertThat(dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                dpc(sDeviceState).componentName(), VALID_PIN, BAD_TOKEN, /* flags = */ 0)).isFalse();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .resetPasswordWithToken(
+                                        dpc(sDeviceState).componentName(),
+                                        VALID_PIN,
+                                        BAD_TOKEN,
+                                        /* flags= */ 0))
+                .isFalse();
     }
 
     @Postsubmit(reason = "new test")
@@ -146,8 +165,13 @@ public final class ResetPasswordWithTokenTest {
                         || Flags.resetPasswordWithTokenCoexistence());
 
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
-        dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                dpc(sDeviceState).componentName(), /* password = */ null, TOKEN, /* flags = */ 0);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .resetPasswordWithToken(
+                        dpc(sDeviceState).componentName(),
+                        /* password= */ null,
+                        TOKEN,
+                        /* flags= */ 0);
 
         // Device is not secure when no password is set
         assertThat(sLocalKeyguardManager.isDeviceSecure()).isFalse();
@@ -163,8 +187,10 @@ public final class ResetPasswordWithTokenTest {
 
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                    dpc(sDeviceState).componentName(), VALID_PIN, TOKEN, /* flags = */ 0);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .resetPasswordWithToken(
+                            dpc(sDeviceState).componentName(), VALID_PIN, TOKEN, /* flags= */ 0);
 
             // Device is secure when a password is set
             assertThat(sLocalKeyguardManager.isDeviceSecure()).isTrue();
@@ -181,9 +207,12 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // Add complex password restriction
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 6,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 6,
                     /* minSymbols */ 0,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 0,
@@ -192,8 +221,15 @@ public final class ResetPasswordWithTokenTest {
                     /* minUpperCase */ 0);
 
             // Password cannot be set as it does not satisfy the password restriction
-            assertThat(dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                    dpc(sDeviceState).componentName(), NOT_COMPLEX_PIN, TOKEN, /* flags = */ 0)).isFalse();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .resetPasswordWithToken(
+                                            dpc(sDeviceState).componentName(),
+                                            NOT_COMPLEX_PIN,
+                                            TOKEN,
+                                            /* flags= */ 0))
+                    .isFalse();
         } finally {
             removeAllPasswordRestrictions();
             removePasswordAndToken(TOKEN);
@@ -208,9 +244,12 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // Add complex password restriction
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 6,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 6,
                     /* minSymbols */ 0,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 0,
@@ -219,16 +258,20 @@ public final class ResetPasswordWithTokenTest {
                     /* minUpperCase */ 0);
 
             // Password can be set as it satisfies the password restriction
-            assertThat(dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                    dpc(sDeviceState).componentName(), COMPLEX_PASSWORD_WITH_SYMBOL_LENGTH_7, TOKEN,
-                    /* flags = */ 0)).isTrue();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .resetPasswordWithToken(
+                                            dpc(sDeviceState).componentName(),
+                                            COMPLEX_PASSWORD_WITH_SYMBOL_LENGTH_7,
+                                            TOKEN,
+                                            /* flags= */ 0))
+                    .isTrue();
         } finally {
             removeAllPasswordRestrictions();
             removePasswordAndToken(TOKEN);
         }
     }
-
-
 
     @Postsubmit(reason = "new test")
     @PolicyAppliesTest(policy = PasswordQuality.class)
@@ -239,9 +282,12 @@ public final class ResetPasswordWithTokenTest {
             TestApis.users().instrumented().setPin(NOT_COMPLEX_PIN);
 
             // Add complex password restriction
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 6,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 6,
                     /* minSymbols */ 0,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 0,
@@ -250,8 +296,8 @@ public final class ResetPasswordWithTokenTest {
                     /* minUpperCase */ 0);
 
             // Password is insufficient because it does not satisfy the password restriction
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .isActivePasswordSufficient()).isFalse();
+            assertThat(dpc(sDeviceState).devicePolicyManager().isActivePasswordSufficient())
+                    .isFalse();
         } finally {
             removeAllPasswordRestrictions();
             TestApis.users().instrumented().clearPin();
@@ -266,9 +312,12 @@ public final class ResetPasswordWithTokenTest {
         try {
             TestApis.users().instrumented().setPassword(COMPLEX_PASSWORD_WITH_SYMBOL_LENGTH_7);
             // Add complex password restriction
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 6,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 6,
                     /* minSymbols */ 0,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 0,
@@ -277,13 +326,14 @@ public final class ResetPasswordWithTokenTest {
                     /* minUpperCase */ 0);
 
             // Password is sufficient because it satisfies the password restriction
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .isActivePasswordSufficient()).isTrue();
+            assertThat(dpc(sDeviceState).devicePolicyManager().isActivePasswordSufficient())
+                    .isTrue();
         } finally {
             removeAllPasswordRestrictions();
             TestApis.users().instrumented().clearPassword();
         }
     }
+
     // TODO(281954641): Remove RESET_PASSWORD_TOKEN stuff where it's not needed (probably move
     //  these tests to a new class)
 
@@ -294,24 +344,33 @@ public final class ResetPasswordWithTokenTest {
     public void isActivePasswordSufficient_passwordNoLongerSatisfiesRestriction_false() {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(dpc(sDeviceState).componentName(),
-                    PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 0,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 0,
                     /* minSymbols */ 1,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 0,
                     /* minLetters */ 0,
                     /* minLowerCase */ 0,
                     /* minUpperCase */ 0);
-            dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(dpc(sDeviceState).componentName(),
-                    COMPLEX_PASSWORD_WITH_SYMBOL_LENGTH_7, TOKEN, /* flags = */ 0);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .resetPasswordWithToken(
+                            dpc(sDeviceState).componentName(),
+                            COMPLEX_PASSWORD_WITH_SYMBOL_LENGTH_7,
+                            TOKEN,
+                            /* flags= */ 0);
             // Set a slightly stronger password restriction
-            dpc(sDeviceState).devicePolicyManager().setPasswordMinimumSymbols(
-                    dpc(sDeviceState).componentName(), 2);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordMinimumSymbols(dpc(sDeviceState).componentName(), 2);
 
             // Password is no longer sufficient because it does not satisfy the new restriction
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .isActivePasswordSufficient()).isFalse();
+            assertThat(dpc(sDeviceState).devicePolicyManager().isActivePasswordSufficient())
+                    .isFalse();
         } finally {
             removeAllPasswordRestrictions();
             removePasswordAndToken(TOKEN);
@@ -325,11 +384,16 @@ public final class ResetPasswordWithTokenTest {
     public void setPasswordQuality_success() {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_SOMETHING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_SOMETHING);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().getPasswordQuality(
-                    dpc(sDeviceState).componentName())).isEqualTo(PASSWORD_QUALITY_SOMETHING);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPasswordQuality(dpc(sDeviceState).componentName()))
+                    .isEqualTo(PASSWORD_QUALITY_SOMETHING);
         } finally {
             removeAllPasswordRestrictions();
         }
@@ -342,14 +406,16 @@ public final class ResetPasswordWithTokenTest {
     public void setPasswordQuality_something_passwordWithAMinLengthOfFourRequired() {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_SOMETHING);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_SOMETHING);
 
             assertPasswordSucceeds(NUMERIC_PIN_LENGTH_4);
             assertPasswordSucceeds(ALPHABETIC_PASSWORD_LENGTH_4);
             assertPasswordSucceeds(ALPHANUMERIC_PASSWORD_LENGTH_4);
             assertPasswordFails(NUMERIC_PIN_LENGTH_3); // Password too short
-            assertPasswordFails(/* password = */ null);
+            assertPasswordFails(/* password= */ null);
         } finally {
             removeAllPasswordRestrictions();
             removePasswordAndToken(TOKEN);
@@ -363,8 +429,10 @@ public final class ResetPasswordWithTokenTest {
     public void setPasswordQuality_numeric_passwordWithAtLeastOneNumberOrLetterRequired() {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_NUMERIC);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_NUMERIC);
 
             assertPasswordSucceeds(NUMERIC_PIN_LENGTH_4);
             assertPasswordSucceeds(ALPHANUMERIC_PASSWORD_LENGTH_4);
@@ -383,8 +451,10 @@ public final class ResetPasswordWithTokenTest {
     public void setPasswordQuality_alphabetic_passwordWithAtLeastOneLetterRequired() {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_ALPHABETIC);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_ALPHABETIC);
 
             assertPasswordSucceeds(ALPHABETIC_PASSWORD_LENGTH_4);
             assertPasswordSucceeds(ALPHANUMERIC_PASSWORD_LENGTH_4);
@@ -402,8 +472,10 @@ public final class ResetPasswordWithTokenTest {
     public void setPasswordQuality_alphanumeric_passwordWithBothALetterAndANumberRequired() {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_ALPHANUMERIC);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_ALPHANUMERIC);
 
             assertPasswordSucceeds(ALPHANUMERIC_PASSWORD_LENGTH_4);
             assertPasswordFails(NUMERIC_PIN_LENGTH_4);
@@ -421,9 +493,12 @@ public final class ResetPasswordWithTokenTest {
     public void setPasswordQuality_complex_passwordWithAMinLengthOfFourRequired() {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 0,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 0,
                     /* minSymbols */ 0,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 0,
@@ -448,13 +523,19 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_NUMERIC is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_NUMERIC);
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_NUMERIC);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPasswordMinimumLength(dpc(sDeviceState).componentName(), 4);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getPasswordMinimumLength(dpc(sDeviceState).componentName())).isEqualTo(4);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPasswordMinimumLength(dpc(sDeviceState).componentName()))
+                    .isEqualTo(4);
         } finally {
             removeAllPasswordRestrictions();
             removePasswordAndToken(TOKEN);
@@ -469,9 +550,12 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 6,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 6,
                     /* minSymbols */ 0,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 0,
@@ -495,13 +579,19 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPasswordMinimumUpperCase(dpc(sDeviceState).componentName(), 1);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getPasswordMinimumUpperCase(dpc(sDeviceState).componentName())).isEqualTo(1);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPasswordMinimumUpperCase(dpc(sDeviceState).componentName()))
+                    .isEqualTo(1);
         } finally {
             removeAllPasswordRestrictions();
             removePasswordAndToken(TOKEN);
@@ -516,9 +606,12 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 0,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 0,
                     /* minSymbols */ 0,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 0,
@@ -541,13 +634,19 @@ public final class ResetPasswordWithTokenTest {
     public void setPasswordMinimumLowerCase_success() {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPasswordMinimumLowerCase(dpc(sDeviceState).componentName(), 1);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getPasswordMinimumLowerCase(dpc(sDeviceState).componentName())).isEqualTo(1);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPasswordMinimumLowerCase(dpc(sDeviceState).componentName()))
+                    .isEqualTo(1);
         } finally {
             removeAllPasswordRestrictions();
             removePasswordAndToken(TOKEN);
@@ -562,9 +661,12 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 0,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 0,
                     /* minSymbols */ 0,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 0,
@@ -586,13 +688,19 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPasswordMinimumLetters(dpc(sDeviceState).componentName(), 1);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getPasswordMinimumLetters(dpc(sDeviceState).componentName())).isEqualTo(1);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPasswordMinimumLetters(dpc(sDeviceState).componentName()))
+                    .isEqualTo(1);
         } finally {
             removeAllPasswordRestrictions();
             removePasswordAndToken(TOKEN);
@@ -607,9 +715,12 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 0,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 0,
                     /* minSymbols */ 0,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 0,
@@ -631,13 +742,19 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPasswordMinimumNumeric(dpc(sDeviceState).componentName(), 1);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getPasswordMinimumNumeric(dpc(sDeviceState).componentName())).isEqualTo(1);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPasswordMinimumNumeric(dpc(sDeviceState).componentName()))
+                    .isEqualTo(1);
         } finally {
             removeAllPasswordRestrictions();
             removePasswordAndToken(TOKEN);
@@ -652,9 +769,12 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 0,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 0,
                     /* minSymbols */ 0,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 1,
@@ -676,13 +796,19 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPasswordMinimumSymbols(dpc(sDeviceState).componentName(), 1);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getPasswordMinimumSymbols(dpc(sDeviceState).componentName())).isEqualTo(1);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPasswordMinimumSymbols(dpc(sDeviceState).componentName()))
+                    .isEqualTo(1);
         } finally {
             removeAllPasswordRestrictions();
             removePasswordAndToken(TOKEN);
@@ -697,9 +823,12 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 0,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 0,
                     /* minSymbols */ 1,
                     /* minNonLetter */ 0,
                     /* minNumeric */ 0,
@@ -724,13 +853,19 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            dpc(sDeviceState).devicePolicyManager()
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
                     .setPasswordMinimumNonLetter(dpc(sDeviceState).componentName(), 1);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager()
-                    .getPasswordMinimumNonLetter(dpc(sDeviceState).componentName())).isEqualTo(1);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPasswordMinimumNonLetter(dpc(sDeviceState).componentName()))
+                    .isEqualTo(1);
         } finally {
             removeAllPasswordRestrictions();
             removePasswordAndToken(TOKEN);
@@ -745,9 +880,12 @@ public final class ResetPasswordWithTokenTest {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
             // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            setComplexPasswordRestrictions(/* minLength */ 0,
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            setComplexPasswordRestrictions(
+                    /* minLength */ 0,
                     /* minSymbols */ 0,
                     /* minNonLetter */ 1,
                     /* minNumeric */ 0,
@@ -771,13 +909,19 @@ public final class ResetPasswordWithTokenTest {
     public void setRequiredPasswordComplexity_passwordQualityAlreadySet_clearsPasswordQuality() {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_MEDIUM);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_MEDIUM);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().getPasswordQuality(
-                    dpc(sDeviceState).componentName())).isEqualTo(PASSWORD_QUALITY_UNSPECIFIED);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPasswordQuality(dpc(sDeviceState).componentName()))
+                    .isEqualTo(PASSWORD_QUALITY_UNSPECIFIED);
             assertThat(dpc(sDeviceState).devicePolicyManager().getRequiredPasswordComplexity())
                     .isEqualTo(PASSWORD_COMPLEXITY_MEDIUM);
         } finally {
@@ -792,13 +936,19 @@ public final class ResetPasswordWithTokenTest {
     public void setPasswordQuality_passwordComplexityAlreadySet_clearsPasswordComplexity() {
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_MEDIUM);
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(dpc(sDeviceState).componentName(),
-                    PASSWORD_QUALITY_COMPLEX);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_MEDIUM);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().getPasswordQuality(
-                    dpc(sDeviceState).componentName())).isEqualTo(PASSWORD_QUALITY_COMPLEX);
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .getPasswordQuality(dpc(sDeviceState).componentName()))
+                    .isEqualTo(PASSWORD_QUALITY_COMPLEX);
             assertThat(dpc(sDeviceState).devicePolicyManager().getRequiredPasswordComplexity())
                     .isEqualTo(PASSWORD_COMPLEXITY_NONE);
         } finally {
@@ -816,12 +966,24 @@ public final class ResetPasswordWithTokenTest {
 
         assumeTrue(RESET_PASSWORD_TOKEN_DISABLED, canSetResetPasswordToken(TOKEN));
         try {
-            dpc(sDeviceState).devicePolicyManager().clearResetPasswordToken(dpc(sDeviceState).componentName());
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .clearResetPasswordToken(dpc(sDeviceState).componentName());
 
-            assertThat(dpc(sDeviceState).devicePolicyManager().isResetPasswordTokenActive(
-                    dpc(sDeviceState).componentName())).isFalse();
-            assertThat(dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                    dpc(sDeviceState).componentName(), VALID_PIN, TOKEN, /* flags = */ 0)).isFalse();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .isResetPasswordTokenActive(dpc(sDeviceState).componentName()))
+                    .isFalse();
+            assertThat(
+                            dpc(sDeviceState)
+                                    .devicePolicyManager()
+                                    .resetPasswordWithToken(
+                                            dpc(sDeviceState).componentName(),
+                                            VALID_PIN,
+                                            TOKEN,
+                                            /* flags= */ 0))
+                    .isFalse();
         } finally {
             removePasswordAndToken(TOKEN);
         }
@@ -831,17 +993,24 @@ public final class ResetPasswordWithTokenTest {
     @PolicyAppliesTest(policy = PasswordQuality.class)
     @Postsubmit(reason = "new test")
     public void passwordMinimumLength_featureUnsupported_ignored() {
-        int valueBefore = dpc(sDeviceState).devicePolicyManager().getPasswordMinimumLength(
-                dpc(sDeviceState).componentName());
+        int valueBefore =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPasswordMinimumLength(dpc(sDeviceState).componentName());
 
         // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-        dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                dpc(sDeviceState).componentName(), PASSWORD_QUALITY_NUMERIC);
-        dpc(sDeviceState).devicePolicyManager().setPasswordMinimumLength(dpc(sDeviceState).componentName(), 42);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordQuality(dpc(sDeviceState).componentName(), PASSWORD_QUALITY_NUMERIC);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordMinimumLength(dpc(sDeviceState).componentName(), 42);
 
         assertWithMessage("getPasswordMinimumLength()")
-                .that(dpc(sDeviceState).devicePolicyManager()
-                        .getPasswordMinimumLength(dpc(sDeviceState).componentName()))
+                .that(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPasswordMinimumLength(dpc(sDeviceState).componentName()))
                 .isEqualTo(valueBefore);
     }
 
@@ -849,17 +1018,24 @@ public final class ResetPasswordWithTokenTest {
     @PolicyAppliesTest(policy = PasswordQuality.class)
     @Postsubmit(reason = "new test")
     public void passwordMinimumNumeric_ignored() {
-        int valueBefore = dpc(sDeviceState).devicePolicyManager().getPasswordMinimumNumeric(
-                dpc(sDeviceState).componentName());
+        int valueBefore =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPasswordMinimumNumeric(dpc(sDeviceState).componentName());
 
         // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-        dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-        dpc(sDeviceState).devicePolicyManager().setPasswordMinimumNumeric(dpc(sDeviceState).componentName(), 42);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordQuality(dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordMinimumNumeric(dpc(sDeviceState).componentName(), 42);
 
         assertWithMessage("getPasswordMinimumNumeric()")
-                .that(dpc(sDeviceState).devicePolicyManager().getPasswordMinimumNumeric(
-                        dpc(sDeviceState).componentName()))
+                .that(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPasswordMinimumNumeric(dpc(sDeviceState).componentName()))
                 .isEqualTo(valueBefore);
     }
 
@@ -867,18 +1043,24 @@ public final class ResetPasswordWithTokenTest {
     @PolicyAppliesTest(policy = PasswordQuality.class)
     @Postsubmit(reason = "new test")
     public void passwordMinimumLowerCase_ignored() {
-        int valueBefore = dpc(sDeviceState).devicePolicyManager().getPasswordMinimumLowerCase(
-                dpc(sDeviceState).componentName());
+        int valueBefore =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPasswordMinimumLowerCase(dpc(sDeviceState).componentName());
 
         // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-        dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-        dpc(sDeviceState).devicePolicyManager().setPasswordMinimumLowerCase(dpc(sDeviceState).componentName(),
-                42);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordQuality(dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordMinimumLowerCase(dpc(sDeviceState).componentName(), 42);
 
         assertWithMessage("getPasswordMinimumLowerCase()")
-                .that(dpc(sDeviceState).devicePolicyManager().getPasswordMinimumLowerCase(
-                        dpc(sDeviceState).componentName()))
+                .that(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPasswordMinimumLowerCase(dpc(sDeviceState).componentName()))
                 .isEqualTo(valueBefore);
     }
 
@@ -886,18 +1068,24 @@ public final class ResetPasswordWithTokenTest {
     @PolicyAppliesTest(policy = PasswordQuality.class)
     @Postsubmit(reason = "new test")
     public void passwordMinimumUpperCase_ignored() {
-        int valueBefore = dpc(sDeviceState).devicePolicyManager().getPasswordMinimumUpperCase(
-                dpc(sDeviceState).componentName());
+        int valueBefore =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPasswordMinimumUpperCase(dpc(sDeviceState).componentName());
 
         // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-        dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-        dpc(sDeviceState).devicePolicyManager().setPasswordMinimumUpperCase(dpc(sDeviceState).componentName(),
-                42);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordQuality(dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordMinimumUpperCase(dpc(sDeviceState).componentName(), 42);
 
         assertWithMessage("getPasswordMinimumUpperCase()")
-                .that(dpc(sDeviceState).devicePolicyManager().getPasswordMinimumUpperCase(
-                        dpc(sDeviceState).componentName()))
+                .that(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPasswordMinimumUpperCase(dpc(sDeviceState).componentName()))
                 .isEqualTo(valueBefore);
     }
 
@@ -905,17 +1093,24 @@ public final class ResetPasswordWithTokenTest {
     @PolicyAppliesTest(policy = PasswordQuality.class)
     @Postsubmit(reason = "new test")
     public void passwordMinimumLetters_ignored() {
-        int valueBefore = dpc(sDeviceState).devicePolicyManager().getPasswordMinimumLetters(
-                dpc(sDeviceState).componentName());
+        int valueBefore =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPasswordMinimumLetters(dpc(sDeviceState).componentName());
 
         // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-        dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-        dpc(sDeviceState).devicePolicyManager().setPasswordMinimumLetters(dpc(sDeviceState).componentName(), 42);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordQuality(dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordMinimumLetters(dpc(sDeviceState).componentName(), 42);
 
         assertWithMessage("getPasswordMinimumLetters()")
-                .that(dpc(sDeviceState).devicePolicyManager().getPasswordMinimumLetters(
-                        dpc(sDeviceState).componentName()))
+                .that(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPasswordMinimumLetters(dpc(sDeviceState).componentName()))
                 .isEqualTo(valueBefore);
     }
 
@@ -923,17 +1118,24 @@ public final class ResetPasswordWithTokenTest {
     @PolicyAppliesTest(policy = PasswordQuality.class)
     @Postsubmit(reason = "new test")
     public void passwordMinimumSymbols_ignored() {
-        int valueBefore = dpc(sDeviceState).devicePolicyManager().getPasswordMinimumSymbols(
-                dpc(sDeviceState).componentName());
+        int valueBefore =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPasswordMinimumSymbols(dpc(sDeviceState).componentName());
 
         // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-        dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-        dpc(sDeviceState).devicePolicyManager().setPasswordMinimumSymbols(dpc(sDeviceState).componentName(), 42);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordQuality(dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordMinimumSymbols(dpc(sDeviceState).componentName(), 42);
 
         assertWithMessage("getPasswordMinimumSymbols()")
-                .that(dpc(sDeviceState).devicePolicyManager().getPasswordMinimumSymbols(
-                        dpc(sDeviceState).componentName()))
+                .that(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPasswordMinimumSymbols(dpc(sDeviceState).componentName()))
                 .isEqualTo(valueBefore);
     }
 
@@ -941,84 +1143,128 @@ public final class ResetPasswordWithTokenTest {
     @PolicyAppliesTest(policy = PasswordQuality.class)
     @Postsubmit(reason = "new test")
     public void passwordMinimumNonLetter_ignored() {
-        int valueBefore = dpc(sDeviceState).devicePolicyManager().getPasswordMinimumNonLetter(
-                dpc(sDeviceState).componentName());
+        int valueBefore =
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .getPasswordMinimumNonLetter(dpc(sDeviceState).componentName());
 
         // The restriction is only imposed if PASSWORD_QUALITY_COMPLEX is set
-        dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
-        dpc(sDeviceState).devicePolicyManager().setPasswordMinimumNonLetter(dpc(sDeviceState).componentName(),
-                42);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordQuality(dpc(sDeviceState).componentName(), PASSWORD_QUALITY_COMPLEX);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .setPasswordMinimumNonLetter(dpc(sDeviceState).componentName(), 42);
 
         assertWithMessage("getPasswordMinimumNonLetter()")
-                .that(dpc(sDeviceState).devicePolicyManager().getPasswordMinimumNonLetter(
-                        dpc(sDeviceState).componentName()))
+                .that(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .getPasswordMinimumNonLetter(dpc(sDeviceState).componentName()))
                 .isEqualTo(valueBefore);
     }
 
     @CannotSetPolicyTest(policy = ResetPasswordWithToken.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void setResetPasswordToken_notPermitted_throwsSecurityException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().setResetPasswordToken(
-                        dpc(sDeviceState).componentName(), TOKEN));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setResetPasswordToken(dpc(sDeviceState).componentName(), TOKEN));
     }
 
     @CannotSetPolicyTest(policy = ResetPasswordWithToken.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void resetPasswordWithToken_notPermitted_throwsSecurityException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                        dpc(sDeviceState).componentName(), NOT_COMPLEX_PIN, TOKEN, 0));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .resetPasswordWithToken(
+                                        dpc(sDeviceState).componentName(),
+                                        NOT_COMPLEX_PIN,
+                                        TOKEN,
+                                        0));
     }
 
     @CannotSetPolicyTest(policy = ResetPasswordWithToken.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void clearResetPasswordToken_notPermitted_throwsSecurityException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().clearResetPasswordToken(
-                        dpc(sDeviceState).componentName()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .clearResetPasswordToken(dpc(sDeviceState).componentName()));
     }
 
     @CannotSetPolicyTest(policy = ResetPasswordWithToken.class, includeNonDeviceAdminStates = false)
     @Postsubmit(reason = "new test")
     public void isResetPasswordTokenActive_notPermitted_throwsSecurityException() {
-        assertThrows(SecurityException.class,
-                () -> dpc(sDeviceState).devicePolicyManager().isResetPasswordTokenActive(
-                        dpc(sDeviceState).componentName()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .isResetPasswordTokenActive(dpc(sDeviceState).componentName()));
     }
 
     private void assertPasswordSucceeds(String password) {
-        assertThat(dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                dpc(sDeviceState).componentName(), password, TOKEN, /* flags = */ 0)).isTrue();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .resetPasswordWithToken(
+                                        dpc(sDeviceState).componentName(),
+                                        password,
+                                        TOKEN,
+                                        /* flags= */ 0))
+                .isTrue();
         assertThat(dpc(sDeviceState).devicePolicyManager().isActivePasswordSufficient()).isTrue();
     }
 
     private void assertPasswordFails(String password) {
-        assertThat(dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                dpc(sDeviceState).componentName(), password, TOKEN, /* flags = */ 0)).isFalse();
+        assertThat(
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .resetPasswordWithToken(
+                                        dpc(sDeviceState).componentName(),
+                                        password,
+                                        TOKEN,
+                                        /* flags= */ 0))
+                .isFalse();
     }
 
     private void removeAllPasswordRestrictions() {
         try {
-            dpc(sDeviceState).devicePolicyManager().setPasswordQuality(
-                    dpc(sDeviceState).componentName(), PASSWORD_QUALITY_UNSPECIFIED);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setPasswordQuality(
+                            dpc(sDeviceState).componentName(), PASSWORD_QUALITY_UNSPECIFIED);
         } catch (SecurityException e) {
-            if (
-                    e.getMessage().contains(
-                            "may not apply password quality requirements device-wide")) {
+            if (e.getMessage()
+                    .contains("may not apply password quality requirements device-wide")) {
                 // Fine as this is expected for profile owners acting on parent
             } else {
                 throw e;
             }
         } finally {
-            dpc(sDeviceState).devicePolicyManager().setRequiredPasswordComplexity(
-                    PASSWORD_COMPLEXITY_NONE);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setRequiredPasswordComplexity(PASSWORD_COMPLEXITY_NONE);
         }
     }
 
-    private void setComplexPasswordRestrictions(int minLength, int minSymbols, int minNonLetter,
-            int minNumeric, int minLetters, int minLowerCase, int minUpperCase) {
+    private void setComplexPasswordRestrictions(
+            int minLength,
+            int minSymbols,
+            int minNonLetter,
+            int minNumeric,
+            int minLetters,
+            int minLowerCase,
+            int minUpperCase) {
         RemoteDevicePolicyManager dpm = dpc(sDeviceState).devicePolicyManager();
         dpm.setPasswordMinimumLength(dpc(sDeviceState).componentName(), minLength);
         dpm.setPasswordMinimumSymbols(dpc(sDeviceState).componentName(), minSymbols);
@@ -1030,11 +1276,17 @@ public final class ResetPasswordWithTokenTest {
     }
 
     private void removePasswordAndToken(byte[] token) {
-        dpc(sDeviceState).devicePolicyManager().resetPasswordWithToken(
-                dpc(sDeviceState).componentName(), /* password = */ null, token, /* flags = */ 0);
-        dpc(sDeviceState).devicePolicyManager().clearResetPasswordToken(dpc(sDeviceState).componentName());
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .resetPasswordWithToken(
+                        dpc(sDeviceState).componentName(),
+                        /* password= */ null,
+                        token,
+                        /* flags= */ 0);
+        dpc(sDeviceState)
+                .devicePolicyManager()
+                .clearResetPasswordToken(dpc(sDeviceState).componentName());
     }
-
 
     // If ResetPasswordWithTokenTest for managed profile is executed before device owner and
     // primary user profile owner tests, password reset token would have been disabled for the
@@ -1042,8 +1294,9 @@ public final class ResetPasswordWithTokenTest {
     // and do not fail the test in this case.
     private boolean canSetResetPasswordToken(byte[] token) {
         try {
-            dpc(sDeviceState).devicePolicyManager().setResetPasswordToken(
-                    dpc(sDeviceState).componentName(), token);
+            dpc(sDeviceState)
+                    .devicePolicyManager()
+                    .setResetPasswordToken(dpc(sDeviceState).componentName(), token);
             return true;
         } catch (SecurityException e) {
             if (allowFailure(e)) {

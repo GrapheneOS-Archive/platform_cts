@@ -42,12 +42,12 @@ import android.telephony.TelephonyManager;
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest;
 import com.android.bedstead.enterprise.annotations.PolicyDoesNotApplyTest;
+import com.android.bedstead.enterprise.policies.DefaultSmsApplication;
+import com.android.bedstead.enterprise.policies.DefaultSmsApplicationSystemOnly;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.EnsureGlobalSettingSet;
 import com.android.bedstead.harrier.annotations.Postsubmit;
-import com.android.bedstead.enterprise.policies.DefaultSmsApplication;
-import com.android.bedstead.enterprise.policies.DefaultSmsApplicationSystemOnly;
 import com.android.bedstead.multiuser.annotations.RequireNotHeadlessSystemUserMode;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
@@ -66,17 +66,23 @@ import java.util.Objects;
 // TODO(b/198442101): Add tests for the COPE case when we can sideload system apps
 @RunWith(BedsteadJUnit4.class)
 public final class DefaultSmsApplicationTest {
-    @ClassRule
-    @Rule
-    public static DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static DeviceState sDeviceState = new DeviceState();
 
     private static final Context sContext = TestApis.context().instrumentedContext();
-    private static final TestApp sSmsApp = testApps(sDeviceState)
-            .query()
-            .whereActivities().contains(
-                    activity().where().intentFilters().contains(
-                            intentFilter().where().actions().contains(Intent.ACTION_SENDTO)))
-            .get();
+    private static final TestApp sSmsApp =
+            testApps(sDeviceState)
+                    .query()
+                    .whereActivities()
+                    .contains(
+                            activity()
+                                    .where()
+                                    .intentFilters()
+                                    .contains(
+                                            intentFilter()
+                                                    .where()
+                                                    .actions()
+                                                    .contains(Intent.ACTION_SENDTO)))
+                    .get();
     private static final String FAKE_SMS_APP_NAME = "FakeSmsAppName";
 
     private ComponentName mAdmin;
@@ -99,13 +105,15 @@ public final class DefaultSmsApplicationTest {
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = DefaultSmsApplication.class)
     @RequireNotHeadlessSystemUserMode(reason = "b/279731298")
-    @EnsureGlobalSettingSet(key =
-            Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS, value = "1")
+    @EnsureGlobalSettingSet(
+            key = Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS,
+            value = "1")
     public void setDefaultSmsApplication_works() {
-        //TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
+        // TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
         if (mDpm.isOrganizationOwnedDeviceWithManagedProfile()) {
-            mDpm.setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
-                    ManagedSubscriptionsPolicy.TYPE_ALL_MANAGED_SUBSCRIPTIONS));
+            mDpm.setManagedSubscriptionsPolicy(
+                    new ManagedSubscriptionsPolicy(
+                            ManagedSubscriptionsPolicy.TYPE_ALL_MANAGED_SUBSCRIPTIONS));
         }
         assumeTrue(isSmsCapable());
         String previousSmsAppName = getDefaultSmsPackage();
@@ -114,10 +122,11 @@ public final class DefaultSmsApplicationTest {
             assertThat(getDefaultSmsPackage()).isEqualTo(smsApp.packageName());
         } finally {
             mDpm.setDefaultSmsApplication(mAdmin, previousSmsAppName);
-            //TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
+            // TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
             if (mDpm.isOrganizationOwnedDeviceWithManagedProfile()) {
-                mDpm.setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
-                        ManagedSubscriptionsPolicy.TYPE_ALL_PERSONAL_SUBSCRIPTIONS));
+                mDpm.setManagedSubscriptionsPolicy(
+                        new ManagedSubscriptionsPolicy(
+                                ManagedSubscriptionsPolicy.TYPE_ALL_PERSONAL_SUBSCRIPTIONS));
             }
         }
     }
@@ -125,15 +134,17 @@ public final class DefaultSmsApplicationTest {
     // TODO(b/198588696): Add support is @RequireSmsCapable and @RequireNotSmsCapable
     @Postsubmit(reason = "new test")
     @PolicyDoesNotApplyTest(policy = DefaultSmsApplication.class)
-    @EnsureGlobalSettingSet(key =
-            Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS, value = "1")
+    @EnsureGlobalSettingSet(
+            key = Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS,
+            value = "1")
     @EnsureHasPermission(INTERACT_ACROSS_USERS)
     public void setDefaultSmsApplication_unchanged() {
         assumeTrue(isSmsCapable());
-        //TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
+        // TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
         if (mDpm.isOrganizationOwnedDeviceWithManagedProfile()) {
-            mDpm.setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
-                    ManagedSubscriptionsPolicy.TYPE_ALL_MANAGED_SUBSCRIPTIONS));
+            mDpm.setManagedSubscriptionsPolicy(
+                    new ManagedSubscriptionsPolicy(
+                            ManagedSubscriptionsPolicy.TYPE_ALL_MANAGED_SUBSCRIPTIONS));
         }
         String previousSmsAppInTest = getDefaultSmsPackage();
         String previousSmsAppInDpc = getDefaultSmsPackageInDpc();
@@ -144,10 +155,11 @@ public final class DefaultSmsApplicationTest {
                     .isEqualTo(previousSmsAppInTest);
         } finally {
             mDpm.setDefaultSmsApplication(mAdmin, previousSmsAppInDpc);
-            //TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
+            // TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
             if (mDpm.isOrganizationOwnedDeviceWithManagedProfile()) {
-                mDpm.setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
-                        ManagedSubscriptionsPolicy.TYPE_ALL_PERSONAL_SUBSCRIPTIONS));
+                mDpm.setManagedSubscriptionsPolicy(
+                        new ManagedSubscriptionsPolicy(
+                                ManagedSubscriptionsPolicy.TYPE_ALL_PERSONAL_SUBSCRIPTIONS));
             }
         }
     }
@@ -155,14 +167,16 @@ public final class DefaultSmsApplicationTest {
     // TODO(b/198588696): Add support is @RequireSmsCapable and @RequireNotSmsCapable
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = DefaultSmsApplication.class)
-    @EnsureGlobalSettingSet(key =
-            Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS, value = "1")
+    @EnsureGlobalSettingSet(
+            key = Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS,
+            value = "1")
     public void setDefaultSmsApplication_smsPackageDoesNotExist_unchanged() {
         assumeTrue(isSmsCapable());
-        //TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
+        // TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
         if (mDpm.isOrganizationOwnedDeviceWithManagedProfile()) {
-            mDpm.setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
-                    ManagedSubscriptionsPolicy.TYPE_ALL_MANAGED_SUBSCRIPTIONS));
+            mDpm.setManagedSubscriptionsPolicy(
+                    new ManagedSubscriptionsPolicy(
+                            ManagedSubscriptionsPolicy.TYPE_ALL_MANAGED_SUBSCRIPTIONS));
         }
         String previousSmsAppName = getDefaultSmsPackage();
 
@@ -172,10 +186,11 @@ public final class DefaultSmsApplicationTest {
             assertThat(getDefaultSmsPackage()).isEqualTo(previousSmsAppName);
         } finally {
             mDpm.setDefaultSmsApplication(mAdmin, previousSmsAppName);
-            //TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
+            // TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
             if (mDpm.isOrganizationOwnedDeviceWithManagedProfile()) {
-                mDpm.setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
-                        ManagedSubscriptionsPolicy.TYPE_ALL_PERSONAL_SUBSCRIPTIONS));
+                mDpm.setManagedSubscriptionsPolicy(
+                        new ManagedSubscriptionsPolicy(
+                                ManagedSubscriptionsPolicy.TYPE_ALL_PERSONAL_SUBSCRIPTIONS));
             }
         }
     }
@@ -185,23 +200,25 @@ public final class DefaultSmsApplicationTest {
     public void setDefaultSmsApplication_nullAdmin_throwsException() {
         try (TestAppInstance smsApp = sSmsApp.install()) {
 
-            assertThrows(NullPointerException.class, () ->
-                    mDpm.setDefaultSmsApplication(
-                            /* admin= */ null, smsApp.packageName()));
+            assertThrows(
+                    NullPointerException.class,
+                    () -> mDpm.setDefaultSmsApplication(/* admin= */ null, smsApp.packageName()));
         }
     }
 
     // TODO(b/198588696): Add support is @RequireSmsCapable and @RequireNotSmsCapable
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = DefaultSmsApplication.class)
-    @EnsureGlobalSettingSet(key =
-            Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS, value = "1")
+    @EnsureGlobalSettingSet(
+            key = Settings.Global.ALLOW_WORK_PROFILE_TELEPHONY_FOR_NON_DPM_ROLE_HOLDERS,
+            value = "1")
     public void setDefaultSmsApplication_notSmsCapable_unchanged() {
         assumeFalse(isSmsCapable());
-        //TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
+        // TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
         if (mDpm.isOrganizationOwnedDeviceWithManagedProfile()) {
-            mDpm.setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
-                    ManagedSubscriptionsPolicy.TYPE_ALL_MANAGED_SUBSCRIPTIONS));
+            mDpm.setManagedSubscriptionsPolicy(
+                    new ManagedSubscriptionsPolicy(
+                            ManagedSubscriptionsPolicy.TYPE_ALL_MANAGED_SUBSCRIPTIONS));
         }
         String previousSmsAppName = getDefaultSmsPackage();
         try (TestAppInstance smsApp = sSmsApp.install()) {
@@ -212,14 +229,15 @@ public final class DefaultSmsApplicationTest {
             // ManagedSubscriptionsPolicy on the work profile, so asserting isSmsCapable here again
             // to check that if device is actually smsCapable or else assert that default sms app
             // does not changes.
-            assertThat(isSmsCapable() || Objects.equals(getDefaultSmsPackage(),
-                    previousSmsAppName)).isTrue();
+            assertThat(isSmsCapable() || Objects.equals(getDefaultSmsPackage(), previousSmsAppName))
+                    .isTrue();
         } finally {
             mDpm.setDefaultSmsApplication(mAdmin, previousSmsAppName);
-            //TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
+            // TODO(b/273529454): replace with EnsureTelephonyEnabledInUser annotation
             if (mDpm.isOrganizationOwnedDeviceWithManagedProfile()) {
-                mDpm.setManagedSubscriptionsPolicy(new ManagedSubscriptionsPolicy(
-                        ManagedSubscriptionsPolicy.TYPE_ALL_PERSONAL_SUBSCRIPTIONS));
+                mDpm.setManagedSubscriptionsPolicy(
+                        new ManagedSubscriptionsPolicy(
+                                ManagedSubscriptionsPolicy.TYPE_ALL_PERSONAL_SUBSCRIPTIONS));
             }
         }
     }
@@ -227,14 +245,15 @@ public final class DefaultSmsApplicationTest {
     @Ignore("b/300397938")
     @Postsubmit(reason = "new test")
     // We don't include non device admin states as passing a null admin is a NullPointerException
-    @CannotSetPolicyTest(policy = {
-            DefaultSmsApplication.class, DefaultSmsApplicationSystemOnly.class},
+    @CannotSetPolicyTest(
+            policy = {DefaultSmsApplication.class, DefaultSmsApplicationSystemOnly.class},
             includeNonDeviceAdminStates = false)
     public void setDefaultSmsApplication_invalidAdmin_throwsException() {
         try (TestAppInstance smsApp = sSmsApp.install()) {
 
-            assertThrows(SecurityException.class, () ->
-                    mDpm.setDefaultSmsApplication(mAdmin, smsApp.packageName()));
+            assertThrows(
+                    SecurityException.class,
+                    () -> mDpm.setDefaultSmsApplication(mAdmin, smsApp.packageName()));
         }
     }
 

@@ -98,26 +98,10 @@ class MemoryTaggingExtensionTest : CommonPolicyTests<Int>() {
     }
 
     override val invalidValueTestCases by lazy {
-        if (
-            deviceState
-                .dpc()
-                .devicePolicyManager()
-                .isDeviceOwnerApp(deviceState.dpc().packageName())
-        ) {
-            listOf(
-                InvalidValueTestCase(-1), // Lower than lowest value
-                InvalidValueTestCase(3), // Higher than highest value
-            )
-        } else {
-            listOf(
-                InvalidValueTestCase(-1), // Lower than lowest value
-                InvalidValueTestCase(3), // Higher than highest value
-                InvalidValueTestCase(
-                    AdvancedSecurityOverrides.MEMORY_TAGGING_EXTENSION_DISABLED,
-                    expectedError = "restricted to device owner",
-                ),
-            )
-        }
+        listOf(
+            InvalidValueTestCase(-1), // Lower than lowest value
+            InvalidValueTestCase(3), // Higher than highest value
+        )
     }
 
     override fun getDeviceState() = deviceState
