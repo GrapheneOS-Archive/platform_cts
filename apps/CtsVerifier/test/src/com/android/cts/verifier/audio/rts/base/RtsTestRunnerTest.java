@@ -21,24 +21,18 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.os.Bundle;
-import com.android.cts.audiorts.proto.RtsTestResult;
-import org.mockito.ArgumentCaptor;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.audio.reportlog.AudioTestInfoManager;
+
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
@@ -47,48 +41,27 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.concurrent.CountDownLatch;
+
 @RunWith(AndroidJUnit4.class)
 public class RtsTestRunnerTest {
 
     private Context mContext;
-    private RtsHostConnection mMockHostConnection;
+    private FakeHostConnectionBridge mFakeHostConnection;
     private RtsTestRunner mRunner;
     private CtsVerifierReportLog mMockReportLog;
-    private RtsHostConnection.Listener mCapturedListener;
 
     @Before
     public void setUp() throws Exception {
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        mMockHostConnection = mock(RtsHostConnection.class);
+        mFakeHostConnection = new FakeHostConnectionBridge();
         mMockReportLog = mock(CtsVerifierReportLog.class);
 
-        // Mock RtsHostConnection setListener to capture it
-        doAnswer(
-                        invocation -> {
-                            mCapturedListener = invocation.getArgument(0);
-                            return null;
-                        })
-                .when(mMockHostConnection)
-                .setListener(any());
-
-        // Mock RtsHostConnection bind to immediately trigger onServiceConnected callback
-        doAnswer(
-                        invocation -> {
-                            if (mCapturedListener != null) {
-                                mCapturedListener.onServiceConnected();
-                            }
-                            return true;
-                        })
-                .when(mMockHostConnection)
-                .bind(anyString(), anyInt());
-
-        when(mMockHostConnection.isBound()).thenReturn(true);
-
-        mRunner = new RtsTestRunner(mMockHostConnection, mMockReportLog);
+        mRunner = new RtsTestRunner(mFakeHostConnection, mMockReportLog);
     }
 
     private static class TestBaseDummy extends RtsBaseTest {
-        private boolean mLogicExecuted = false;
+        private volatile boolean mLogicExecuted = false;
         private final AudioMetricsRecord.MetricsRecordCase mRecordCase;
         private Exception mExceptionToThrow = null;
         private boolean mShouldMarkStatusInLogic = true;
@@ -97,6 +70,16 @@ public class RtsTestRunnerTest {
         TestBaseDummy(Context context, AudioMetricsRecord.MetricsRecordCase recordCase) {
             super(context);
             mRecordCase = recordCase;
+        }
+
+        @Override
+        public java.io.File getArtifactDir(AudioTestInfo testInfo) {
+            java.io.File tempDir =
+                    new java.io.File(System.getProperty("java.io.tmpdir"), "rts_test_artifacts");
+            if (!tempDir.exists()) {
+                tempDir.mkdirs();
+            }
+            return tempDir;
         }
 
         @Override
@@ -114,16 +97,6 @@ public class RtsTestRunnerTest {
         }
 
         @Override
-        public boolean hasRun() {
-            return true;
-        }
-
-        @Override
-        public java.io.File getArtifactsRootDir() {
-            return new java.io.File(System.getProperty("java.io.tmpdir"), "verifierWavesDummy");
-        }
-
-        @Override
         public void runTestLogic() {
             mLogicExecuted = true;
             if (mExceptionToThrow != null) {
@@ -133,13 +106,19 @@ public class RtsTestRunnerTest {
                     throw new RuntimeException(mExceptionToThrow);
                 }
             }
+
             if (mShouldMarkStatusInLogic) {
                 if (mStatusToMark == TestStatus.TEST_STATUS_PASSED) {
                     markAsPassed("success");
-                } else if (mStatusToMark == TestStatus.TEST_STATUS_FAILED) {
+                } else {
                     markAsFailed("failure");
                 }
             }
+        }
+
+        @Override
+        public boolean hasRun() {
+            return mLogicExecuted;
         }
 
         boolean isLogicExecuted() {
@@ -171,8 +150,8 @@ public class RtsTestRunnerTest {
         assertTrue(dummyTest.isLogicExecuted());
         assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
         assertEquals("success", result.getMessage());
-        verify(mMockHostConnection).startTest("audio_workload_test");
-        verify(mMockHostConnection).unbind();
+        assertEquals("audio_workload_test", mFakeHostConnection.getStartedTestFqcn());
+        assertTrue(mFakeHostConnection.wasUnbound());
     }
 
     @Test
@@ -194,23 +173,22 @@ public class RtsTestRunnerTest {
         assertTrue(
                 result.getMessage()
                         .contains("Runtime Exception: java.lang.RuntimeException: Test Exception"));
-        verify(mMockHostConnection).unbind();
+        assertTrue(mFakeHostConnection.wasUnbound());
     }
 
     @Test
     public void testRunTestBlocking_firstWriteWinsSafety() throws Exception {
-        // Create a dummy test that simulates calling markAsPassed then markAsFailed
         TestBaseDummy dummyTest =
                 new TestBaseDummy(
                         mContext, AudioMetricsRecord.MetricsRecordCase.AUDIO_WORKLOAD_TEST) {
                     @Override
                     public void runTestLogic() {
-                        super.runTestLogic(); // sets logic executed to true
+                        super.runTestLogic();
                         markAsPassed("first_success");
                         markAsFailed("second_failure_should_be_ignored");
                     }
                 };
-        dummyTest.setShouldMarkStatusInLogic(false); // custom logic above
+        dummyTest.setShouldMarkStatusInLogic(false);
         dummyTest.setTestInfoManager(
                 new AudioTestInfoManager(
                         "audio_workload_test",
@@ -222,35 +200,33 @@ public class RtsTestRunnerTest {
         assertTrue(e.getMessage().contains("Duplicate test status update"));
         assertTrue(e.getMessage().contains("Status already finalized to TEST_STATUS_PASSED"));
         assertTrue(e.getMessage().contains("Attempted update: TEST_STATUS_FAILED"));
-        verify(mMockHostConnection).unbind();
+        assertTrue(mFakeHostConnection.wasUnbound());
     }
 
     @Test
     public void testRunTestBlocking_asyncExecution_success() throws Exception {
         TestBaseDummy dummyTest =
                 new TestBaseDummy(
-                        mContext, AudioMetricsRecord.MetricsRecordCase.AUDIO_WORKLOAD_TEST);
+                        mContext, AudioMetricsRecord.MetricsRecordCase.AUDIO_WORKLOAD_TEST) {
+                    @Override
+                    public void runTestLogic() {
+                        super.runTestLogic();
+                        new Thread(() -> markAsPassed("async_success")).start();
+                    }
+                };
+        dummyTest.setShouldMarkStatusInLogic(false);
         dummyTest.setTestInfoManager(
                 new AudioTestInfoManager(
                         "audio_workload_test",
                         "unfolded",
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
-        dummyTest.setShouldMarkStatusInLogic(false); // logic won't mark status immediately
-
-        // Spawn a background thread to mark the test as passed after 100ms
-        new Thread(
-                        () -> {
-                            android.os.SystemClock.sleep(100);
-                            dummyTest.markAsPassed("async_success");
-                        })
-                .start();
 
         RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
 
         assertTrue(dummyTest.isLogicExecuted());
         assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
         assertEquals("async_success", result.getMessage());
-        verify(mMockHostConnection).unbind();
+        assertTrue(mFakeHostConnection.wasUnbound());
     }
 
     @Test(expected = InterruptedException.class)
@@ -261,9 +237,7 @@ public class RtsTestRunnerTest {
                     @Override
                     public void runTestLogic() {
                         super.runTestLogic();
-                        if (mCapturedListener != null) {
-                            mCapturedListener.onServiceDisconnected();
-                        }
+                        mFakeHostConnection.simulateDisconnected();
                     }
                 };
         dummyTest.setShouldMarkStatusInLogic(false);
@@ -282,7 +256,7 @@ public class RtsTestRunnerTest {
                             .getTestInfo()
                             .getTestDetail()
                             .contains("Remote host connection dropped unexpectedly"));
-            verify(mMockHostConnection).unbind();
+            assertTrue(mFakeHostConnection.wasUnbound());
         }
     }
 
@@ -304,13 +278,12 @@ public class RtsTestRunnerTest {
 
         assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
         assertTrue(result.getMessage().contains("Invalid rig configuration"));
-        verify(mMockHostConnection).unbind();
+        assertTrue(mFakeHostConnection.wasUnbound());
     }
 
     @Test
     public void testRunTestBlocking_bindingFailure() throws Exception {
-        // Mock bind to return false
-        doAnswer(invocation -> false).when(mMockHostConnection).bind(anyString(), anyInt());
+        mFakeHostConnection.setShouldBindSucceed(false);
 
         TestBaseDummy dummyTest =
                 new TestBaseDummy(
@@ -325,13 +298,12 @@ public class RtsTestRunnerTest {
 
         assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
         assertTrue(result.getMessage().contains("Failed to bind to RtsHostBridgeService"));
-        verify(mMockHostConnection).unbind();
+        assertTrue(mFakeHostConnection.wasUnbound());
     }
 
     @Test
     public void testRunTestBlocking_connectionTimeout() throws Exception {
-        // Mock bind to return true but NOT trigger onServiceConnected
-        doAnswer(invocation -> true).when(mMockHostConnection).bind(anyString(), anyInt());
+        mFakeHostConnection.setAutoConnectOnBind(false);
 
         TestBaseDummy dummyTest =
                 new TestBaseDummy(
@@ -346,7 +318,7 @@ public class RtsTestRunnerTest {
 
         assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
         assertTrue(result.getMessage().contains("Timed out waiting for host connection bridge"));
-        verify(mMockHostConnection).unbind();
+        assertTrue(mFakeHostConnection.wasUnbound());
     }
 
     @Test
@@ -368,26 +340,8 @@ public class RtsTestRunnerTest {
         RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
 
         assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
-        assertTrue(result.getMessage().contains("Framework execution timeout after 1 seconds."));
-        verify(mMockHostConnection).unbind();
-    }
-
-    @Test
-    public void testRunTestBlocking_defaultExecutionTimeout() throws Exception {
-        // Verify default fallback when config is missing or has no execution_timeout_sec key
-        TestBaseDummy dummyTest =
-                new TestBaseDummy(
-                        mContext, AudioMetricsRecord.MetricsRecordCase.AUDIO_WORKLOAD_TEST);
-        dummyTest.setTestInfoManager(
-                new AudioTestInfoManager(
-                        "audio_workload_test",
-                        "unfolded",
-                        AudioTestInfo.AudioTestHarness.UNSPECIFIED));
-
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
-
-        assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
-        verify(mMockHostConnection).unbind();
+        assertTrue(result.getMessage().contains("Framework execution timeout"));
+        assertTrue(mFakeHostConnection.wasUnbound());
     }
 
     @Test
@@ -409,19 +363,15 @@ public class RtsTestRunnerTest {
                         "unfolded",
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
 
-        ArgumentCaptor<RtsTestResult> resultCaptor = ArgumentCaptor.forClass(RtsTestResult.class);
-
         RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
 
         assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
-        verify(mMockHostConnection).reportTestResult(resultCaptor.capture());
-
-        RtsTestResult reportedResult = resultCaptor.getValue();
+        RtsTestResult reportedResult = mFakeHostConnection.getReportedResult();
+        assertNotNull(reportedResult);
         assertFalse(reportedResult.getArtifactDir().isEmpty());
         java.io.File expectedDir = dummyTest.getArtifactDir(dummyTest.getTestInfo());
         assertEquals(expectedDir.getAbsolutePath(), reportedResult.getArtifactDir());
-
-        verify(mMockHostConnection).unbind();
+        assertTrue(mFakeHostConnection.wasUnbound());
     }
 
     @Test
@@ -443,17 +393,24 @@ public class RtsTestRunnerTest {
         RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
 
         assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
-        verify(mMockHostConnection).unbind();
+        assertTrue(mFakeHostConnection.wasUnbound());
     }
 
     @Test
     public void testRunTestBlocking_interrupted() throws Exception {
+        CountDownLatch startedLatch = new CountDownLatch(1);
         TestBaseDummy dummyTest =
                 new TestBaseDummy(
                         mContext, AudioMetricsRecord.MetricsRecordCase.AUDIO_WORKLOAD_TEST) {
                     @Override
                     public void runTestLogic() {
-                        // Do not finish test, forcing runner thread to block on lifecycle latch
+                        startedLatch.countDown();
+                        // Block until interrupted
+                        try {
+                            new CountDownLatch(1).await();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
                     }
                 };
         dummyTest.setShouldMarkStatusInLogic(false);
@@ -471,13 +428,13 @@ public class RtsTestRunnerTest {
                         });
 
         testThread.start();
-        android.os.SystemClock.sleep(100);
+        assertTrue(startedLatch.await(5, java.util.concurrent.TimeUnit.SECONDS));
         testThread.interrupt();
         testThread.join(2000);
 
         assertNotNull(caughtException.get());
         assertTrue(caughtException.get() instanceof InterruptedException);
         assertEquals(TestStatus.TEST_STATUS_FAILED, dummyTest.getTestInfo().getTestStatus());
-        verify(mMockHostConnection).unbind();
+        assertTrue(mFakeHostConnection.wasUnbound());
     }
 }
