@@ -515,7 +515,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
   def run_rts_test(
       self,
       test_fqcn: str,
-      timeout_sec: int = 300,
+      execution_timeout_sec: int = rts_constants.DEFAULT_EXECUTION_TIMEOUT_SEC,
       audio_api: int = 8192,
       **extras,
   ) -> None:
@@ -523,12 +523,14 @@ class RtsTestExecutor(base_test.BaseTestClass):
 
     Args:
       test_fqcn: FQCN of the test case to execute on device.
-      timeout_sec: Max allowed duration in seconds for the test.
+      execution_timeout_sec: Max allowed duration in seconds for the test.
       audio_api: Flag identifying the audio backend to invoke (Oboe/AAudio/etc).
       **extras: Additional intent parameters to inject on start.
     """
     logging.info("Initiating RTS Test Lifecycle for: %s", test_fqcn)
 
+    multiplier = float(self.user_params.get("timeout_multiplier", 1.0))
+    scaled_timeout = int(execution_timeout_sec * multiplier)
     rig_name = self.user_params.get("rig_name", "")
 
     cmd = [
@@ -547,6 +549,9 @@ class RtsTestExecutor(base_test.BaseTestClass):
         "--ei",
         "port",
         str(self.device_grpc_port),
+        "--ei",
+        rts_constants.EXTRA_EXECUTION_TIMEOUT_SEC,
+        str(scaled_timeout),
         "--es",
         "rig_name",
         rig_name,
@@ -559,11 +564,11 @@ class RtsTestExecutor(base_test.BaseTestClass):
     )
     self.dut.adb.shell(cmd)
 
-    multiplier = float(self.user_params.get("timeout_multiplier", 1.0))
-    scaled_timeout = int(timeout_sec * multiplier)
-
     try:
-      self.wait_and_assert_rts_test_result(test_fqcn, timeout=scaled_timeout)
+      self.wait_and_assert_rts_test_result(
+          test_fqcn,
+          timeout=scaled_timeout + rts_constants.HOST_TIMEOUT_BUFFER_SEC,
+      )
     except Exception as e:
       if isinstance(e, (signals.TestPass, signals.TestSkip)):
         raise
@@ -619,7 +624,9 @@ class RtsTestExecutor(base_test.BaseTestClass):
       )
 
   def wait_and_assert_rts_test_result(
-      self, test_fqcn: str, timeout: int = 30
+      self,
+      test_fqcn: str,
+      timeout: int = rts_constants.DEFAULT_EXECUTION_TIMEOUT_SEC,
   ) -> None:
     """Waits for test completion and asserts PASS or SKIP.
 
