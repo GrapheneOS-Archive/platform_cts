@@ -352,7 +352,7 @@ public class RtsTestRunnerTest {
     @Test
     public void testRunTestBlocking_executionTimeout() throws Exception {
         Bundle config = new Bundle();
-        config.putInt("timeout_sec", 1); // 1 second timeout
+        config.putInt(RtsConstants.EXTRA_EXECUTION_TIMEOUT_SEC, 1); // 1 second timeout
 
         TestBaseDummy dummyTest =
                 new TestBaseDummy(
@@ -368,7 +368,25 @@ public class RtsTestRunnerTest {
         RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
 
         assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
-        assertTrue(result.getMessage().contains("Framework execution timeout"));
+        assertTrue(result.getMessage().contains("Framework execution timeout after 1 seconds."));
+        verify(mMockHostConnection).unbind();
+    }
+
+    @Test
+    public void testRunTestBlocking_defaultExecutionTimeout() throws Exception {
+        // Verify default fallback when config is missing or has no execution_timeout_sec key
+        TestBaseDummy dummyTest =
+                new TestBaseDummy(
+                        mContext, AudioMetricsRecord.MetricsRecordCase.AUDIO_WORKLOAD_TEST);
+        dummyTest.setTestInfoManager(
+                new AudioTestInfoManager(
+                        "audio_workload_test",
+                        "unfolded",
+                        AudioTestInfo.AudioTestHarness.UNSPECIFIED));
+
+        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+
+        assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
         verify(mMockHostConnection).unbind();
     }
 

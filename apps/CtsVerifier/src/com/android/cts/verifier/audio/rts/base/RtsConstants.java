@@ -37,6 +37,9 @@ public final class RtsConstants {
     public static final String EXTRA_END_TIME_MS = "end_time_ms";
     public static final String EXTRA_DISPLAY_MODE = "display_mode";
     public static final String EXTRA_RIG_NAME = "rig_name";
+    public static final String EXTRA_EXECUTION_TIMEOUT_SEC = "execution_timeout_sec";
+
+    public static final int DEFAULT_EXECUTION_TIMEOUT_SEC = 300;
 
     // Display Mode values, mirrored from TestListActivity.DisplayMode.
     public static final String DISPLAY_MODE_UNFOLDED = "unfolded";
