@@ -67,6 +67,7 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
+import android.server.wm.WindowManagerStateHelper;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
@@ -3258,14 +3259,11 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
                         .hasSystemFeature(PackageManager.FEATURE_SCREEN_LANDSCAPE));
 
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        try (FixedDeviceOrientationSession session =
-                        new FixedDeviceOrientationSession(
-                                FixedDeviceOrientationSession.Orientation.LANDSCAPE);
-                MockImeSession imeSession =
-                        MockImeSession.create(
-                                instrumentation.getContext(),
-                                instrumentation.getUiAutomation(),
-                                new ImeSettings.Builder())) {
+        try (MockImeSession imeSession =
+                MockImeSession.create(
+                        instrumentation.getContext(),
+                        instrumentation.getUiAutomation(),
+                        new ImeSettings.Builder())) {
 
             final ImeEventStream stream = imeSession.openEventStream();
             final String marker = getTestMarker(FOCUSED_EDIT_TEXT_TAG);
@@ -3303,7 +3301,13 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             expectEvent(stream, editorMatcher("onStartInput", marker), TIMEOUT);
 
             final Display display = editText.getDisplay();
-            try (UinputTouchDevice stylus = new UinputStylus(instrumentation, display)) {
+            try (UinputTouchDevice stylus = new UinputStylus(instrumentation, display);
+                    FixedDeviceOrientationSession session =
+                            new FixedDeviceOrientationSession(
+                                    FixedDeviceOrientationSession.Orientation.LANDSCAPE)) {
+                new WindowManagerStateHelper()
+                        .waitForAppTransitionIdleOnDisplay(display.getDisplayId());
+
                 // 1. Initiate handwriting session in landscape mode
                 final int touchSlop = getTouchSlop();
                 int startX = editText.getWidth() / 2;
