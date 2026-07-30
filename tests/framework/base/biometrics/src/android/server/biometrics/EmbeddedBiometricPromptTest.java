@@ -22,11 +22,12 @@ import static android.hardware.biometrics.Flags.FLAG_EMBEDDED_BP_API;
 import static android.hardware.biometrics.SensorProperties.STRENGTH_STRONG;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -34,8 +35,10 @@ import static org.mockito.Mockito.verify;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
+import android.hardware.biometrics.BiometricPromptStyleSpec;
 import android.hardware.biometrics.BiometricTestSession;
 import android.hardware.biometrics.EmbeddedBiometricPrompt;
 import android.hardware.biometrics.FallbackOption;
@@ -46,6 +49,7 @@ import android.hardware.biometrics.SensorProperties;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcel;
 import android.platform.test.annotations.Presubmit;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.server.biometrics.util.Utils;
@@ -56,6 +60,7 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.server.biometrics.nano.BiometricServiceStateProto;
 
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -183,6 +188,8 @@ public class EmbeddedBiometricPromptTest extends BiometricTestBase {
         assertEquals("TestSubtitle", prompt.getSubtitle().toString());
         assertEquals("TestDescription", prompt.getDescription().toString());
         assertEquals(contentView, prompt.getContentView());
+        assertEquals(-1L, prompt.getExistingAuthSessionId());
+        assertNull(prompt.getStyleSpec());
 
         final List<FallbackOption> fallbacks = prompt.getFallbackOptions();
         assertNotNull(fallbacks);
@@ -409,7 +416,9 @@ public class EmbeddedBiometricPromptTest extends BiometricTestBase {
                 prompt.startAuthenticationSession(
                         new CancellationSignal(), START_MODE_IMMEDIATE, executor, callback);
 
-                verify(callback, timeout(3000)).onSessionStarted(anyLong());
+                final ArgumentCaptor<Long> sessionIdCaptor = ArgumentCaptor.forClass(Long.class);
+                verify(callback, timeout(3000)).onSessionStarted(sessionIdCaptor.capture());
+                assertEquals((long) sessionIdCaptor.getValue(), prompt.getExistingAuthSessionId());
 
                 waitForState(BiometricServiceStateProto.STATE_AUTH_STARTED_UI_SHOWING);
 
@@ -446,5 +455,89 @@ public class EmbeddedBiometricPromptTest extends BiometricTestBase {
                                 .setTitle("Title")
                                 .setExistingAuthSessionId(9999999L)
                                 .build());
+    }
+
+    /** Test {@link BiometricPromptStyleSpec} constructor and getters. */
+    @ApiTest(
+            apis = {
+                "android.hardware.biometrics.BiometricPromptStyleSpec#BiometricPromptStyleSpec",
+                "android.hardware.biometrics.BiometricPromptStyleSpec#getBackgroundColor",
+                "android.hardware.biometrics.BiometricPromptStyleSpec#getWidth",
+                "android.hardware.biometrics.BiometricPromptStyleSpec#getHeight",
+                "android.hardware.biometrics.BiometricPromptStyleSpec#getCornerRadius"
+            })
+    @Test
+    public void testBiometricPromptStyleSpec_constructorAndGetters() {
+        final int backgroundColor = Color.BLUE;
+        final int width = 100;
+        final int height = 200;
+        final int cornerRadius = 15;
+
+        final BiometricPromptStyleSpec spec =
+                new BiometricPromptStyleSpec(backgroundColor, width, height, cornerRadius);
+
+        assertEquals(backgroundColor, spec.getBackgroundColor());
+        assertEquals(width, spec.getWidth());
+        assertEquals(height, spec.getHeight());
+        assertEquals(cornerRadius, spec.getCornerRadius());
+    }
+
+    /** Test {@link BiometricPromptStyleSpec} parceling implementation. */
+    @ApiTest(
+            apis = {
+                "android.hardware.biometrics.BiometricPromptStyleSpec#describeContents",
+                "android.hardware.biometrics.BiometricPromptStyleSpec#writeToParcel",
+                "android.hardware.biometrics.BiometricPromptStyleSpec#CREATOR"
+            })
+    @Test
+    public void testBiometricPromptStyleSpec_parcelable() {
+        final int backgroundColor = Color.RED;
+        final int width = 300;
+        final int height = 400;
+        final int cornerRadius = 25;
+
+        final BiometricPromptStyleSpec spec =
+                new BiometricPromptStyleSpec(backgroundColor, width, height, cornerRadius);
+
+        assertEquals(0, spec.describeContents());
+
+        final Parcel parcel = Parcel.obtain();
+        try {
+            spec.writeToParcel(parcel, 0);
+            parcel.setDataPosition(0);
+
+            final BiometricPromptStyleSpec createdFromParcel =
+                    BiometricPromptStyleSpec.CREATOR.createFromParcel(parcel);
+
+            assertEquals(spec, createdFromParcel);
+            assertEquals(backgroundColor, createdFromParcel.getBackgroundColor());
+            assertEquals(width, createdFromParcel.getWidth());
+            assertEquals(height, createdFromParcel.getHeight());
+            assertEquals(cornerRadius, createdFromParcel.getCornerRadius());
+        } finally {
+            parcel.recycle();
+        }
+
+        final BiometricPromptStyleSpec[] array = BiometricPromptStyleSpec.CREATOR.newArray(5);
+        assertNotNull(array);
+        assertEquals(5, array.length);
+    }
+
+    /** Test {@link BiometricPromptStyleSpec} equals and hashCode. */
+    @Test
+    public void testBiometricPromptStyleSpec_equalsAndHashCode() {
+        final BiometricPromptStyleSpec spec1 =
+                new BiometricPromptStyleSpec(Color.BLACK, 100, 200, 10);
+        final BiometricPromptStyleSpec spec2 =
+                new BiometricPromptStyleSpec(Color.BLACK, 100, 200, 10);
+        final BiometricPromptStyleSpec spec3 =
+                new BiometricPromptStyleSpec(Color.WHITE, 100, 200, 10);
+
+        assertEquals(spec1, spec2);
+        assertEquals(spec1.hashCode(), spec2.hashCode());
+
+        assertNotEquals(spec1, spec3);
+        assertNotEquals(spec1, null);
+        assertNotEquals(spec1, new Object());
     }
 }
