@@ -42,7 +42,6 @@ import android.content.pm.ServiceInfo;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.os.Bundle;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.DeviceConfig;
@@ -53,7 +52,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.compatibility.common.util.DeviceConfigStateHelper;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
-import com.android.media.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -295,8 +293,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
 
     // This test tests activity manager internal API to set media foreground service inactive.
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testNotifyInactiveMediaForegroundServiceInternal() throws Exception {
         ApplicationInfo app1Info =
                 mContext.getPackageManager().getApplicationInfo(PACKAGE_NAME_APP1, 0);
@@ -321,8 +317,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     // This test tests activity manager internal API to set media foreground service
     // inactive/active.
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testNotifyMediaServiceInternal() throws Exception {
         ApplicationInfo app1Info =
                 mContext.getPackageManager().getApplicationInfo(PACKAGE_NAME_APP1, 0);
@@ -351,8 +345,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test(expected = IllegalStateException.class)
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testNotifyMediaServiceAfterStopForegroundInternal() throws Exception {
         ApplicationInfo app1Info =
                 mContext.getPackageManager().getApplicationInfo(PACKAGE_NAME_APP1, 0);
@@ -390,8 +382,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     // This test tests activity manager internal API to set media foreground service active
     // with compat change disabled.
     @Test(expected = IllegalStateException.class)
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testNotifyInactiveMediaForegroundServiceInternalWithDisableCompatChanges()
             throws Exception {
         ApplicationInfo app1Info =
@@ -419,8 +409,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     // This test tests activity manager internal API to set media foreground service
     // inactive/active with compat change disabled.
     @Test(expected = IllegalStateException.class)
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testNotifyMediaServiceInternalWithDisableCompatChanges() throws Exception {
         ApplicationInfo app1Info =
                 mContext.getPackageManager().getApplicationInfo(PACKAGE_NAME_APP1, 0);
@@ -451,8 +439,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testAppInBgWithUserEngagedMediaSessionIsInBg() throws Exception {
         ApplicationInfo app1Info =
                 mContext.getPackageManager().getApplicationInfo(PACKAGE_NAME_APP1, 0);
@@ -487,8 +473,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void
             testAppInBgWithActivePlayingMediaSessionWithMediaControllerAndNoNotificationIsStillInBg()
                     throws Exception {
@@ -505,8 +489,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testAppInFgWithActivePlayingMediaSessionAndNotificationGoesToBgIsStillInBg()
             throws Exception {
         ApplicationInfo app1Info =
@@ -555,8 +537,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void
             testAppInFgWithActivePlayingMediaSessionWithMediaControllerAndNotificationGoesToFgs()
                     throws Exception {
@@ -586,8 +566,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testAppInFgWithActiveStoppedMediaSessionAndNotificationGoesToBgIsStillInBg()
             throws Exception {
         ApplicationInfo app1Info =
@@ -648,8 +626,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void
             testAppInFgWithActiveStoppedMediaSessionWithMediaControllerAndNotificationGoesToBgIsStillInBg()
                     throws Exception {
@@ -695,8 +671,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void
             testAppInBgWithActivePlayingMediaSessionWithMediaControllerAndNotificationGoesToFgs()
                     throws Exception {
@@ -723,8 +697,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testAppInBgWithUserDisengagedMediaSessionAndNotificationGoesToBg()
             throws Exception {
         ApplicationInfo app1Info =
@@ -747,8 +719,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testAppInBgWithStoppedMediaSessionAndNotificationGoesToBg() throws Exception {
         ApplicationInfo app1Info =
                 mContext.getPackageManager().getApplicationInfo(PACKAGE_NAME_APP1, 0);
@@ -770,8 +740,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testAppInBgWithNonActiveMediaSessionAndNotificationRemainsInFgs() throws Exception {
         ApplicationInfo app1Info =
                 mContext.getPackageManager().getApplicationInfo(PACKAGE_NAME_APP1, 0);
@@ -804,8 +772,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testAppInBgWithActivePlayingMediaSessionAndNotificationReleaseItsSessionGoesToBg()
             throws Exception {
         ApplicationInfo app1Info =
@@ -839,8 +805,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void
             testAppInBgWithNonActivePlayingMediaSessionWithMediaControllerAndNotificationGoesToFgs()
                     throws Exception {
@@ -877,8 +841,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testAppInBgWithActiveMediaSessionMultiplePlayPauseStopCycle() throws Exception {
         ApplicationInfo app1Info =
                 mContext.getPackageManager().getApplicationInfo(PACKAGE_NAME_APP1, 0);
@@ -926,8 +888,6 @@ public final class ActivityManagerNotifyMediaFGSTypeTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(
-            Flags.FLAG_ENABLE_NOTIFYING_ACTIVITY_MANAGER_WITH_MEDIA_SESSION_STATUS_CHANGE)
     public void testAppInBgWithInActiveMediaSessionGoesToFgWhenMediaSessionActive()
             throws Exception {
         ApplicationInfo app1Info =
