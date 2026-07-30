@@ -45,6 +45,8 @@ import static android.view.WindowManager.DISPLAY_IME_POLICY_LOCAL;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
+import static com.android.window.flags.Flags.FLAG_DEPRECATE_ACTIVITY_EMBEDDING_PERMISSION;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -59,6 +61,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.ActivityLauncher;
 import android.server.wm.CommandSession.ActivitySession;
 import android.server.wm.Condition;
@@ -75,6 +81,7 @@ import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.TestUtils;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 
 /**
@@ -85,6 +92,9 @@ import org.junit.Test;
  */
 @Presubmit
 public class MultiDisplaySecurityTests extends MultiDisplayTestBase {
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     @Override
@@ -229,6 +239,7 @@ public class MultiDisplaySecurityTests extends MultiDisplayTestBase {
      * does not have required permission to embed an activity from other app.
      */
     @Test
+    @RequiresFlagsDisabled(FLAG_DEPRECATE_ACTIVITY_EMBEDDING_PERMISSION)
     public void testCantAccessPublicVirtualDisplayNoEmbeddingPermission() {
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setPublicDisplay(true)
@@ -243,6 +254,7 @@ public class MultiDisplaySecurityTests extends MultiDisplayTestBase {
      * for a public virtual display and an activity that does not support embedding.
      */
     @Test
+    @RequiresFlagsDisabled(FLAG_DEPRECATE_ACTIVITY_EMBEDDING_PERMISSION)
     public void testCantAccessPublicVirtualDisplayActivityEmbeddingNotAllowed() {
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setPublicDisplay(true)
@@ -255,11 +267,11 @@ public class MultiDisplaySecurityTests extends MultiDisplayTestBase {
     }
 
     /**
-     * Tests
-     * {@link android.app.ActivityManager#isActivityStartAllowedOnDisplay(Context, int, Intent)}
-     * for a public virtual display and an activity that supports embedding.
+     * Tests {@link android.app.ActivityManager#isActivityStartAllowedOnDisplay(Context, int,
+     * Intent)} for a public virtual display and an activity that supports embedding.
      */
     @Test
+    @RequiresFlagsDisabled(FLAG_DEPRECATE_ACTIVITY_EMBEDDING_PERMISSION)
     public void testCanAccessPublicVirtualDisplayActivityEmbeddingAllowed() {
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setPublicDisplay(true)
@@ -269,6 +281,19 @@ public class MultiDisplaySecurityTests extends MultiDisplayTestBase {
                 () -> assertTrue(isActivityStartAllowedOnDisplay(
                         newDisplay.mId, SECOND_ACTIVITY)),
                 "android.permission.ACTIVITY_EMBEDDING");
+    }
+
+    /**
+     * Tests {@link android.app.ActivityManager#isActivityStartAllowedOnDisplay(Context, int,
+     * Intent)} for a public virtual display when ACTIVITY_EMBEDDING permission is deprecated.
+     */
+    @Test
+    @RequiresFlagsEnabled(FLAG_DEPRECATE_ACTIVITY_EMBEDDING_PERMISSION)
+    public void testCantAccessPublicVirtualDisplay() {
+        final DisplayContent newDisplay =
+                createManagedVirtualDisplaySession().setPublicDisplay(true).createDisplay();
+
+        assertFalse(isActivityStartAllowedOnDisplay(newDisplay.mId, SECOND_ACTIVITY));
     }
 
     /**
@@ -308,12 +333,12 @@ public class MultiDisplaySecurityTests extends MultiDisplayTestBase {
     }
 
     /**
-     * Tests
-     * {@link android.app.ActivityManager#isActivityStartAllowedOnDisplay(Context, int, Intent)}
-     * for a private virtual display by UID present on that display and target activity that allows
-     * embedding.
+     * Tests {@link android.app.ActivityManager#isActivityStartAllowedOnDisplay(Context, int,
+     * Intent)} for a private virtual display by UID present on that display and target activity
+     * that allows embedding.
      */
     @Test
+    @RequiresFlagsDisabled(FLAG_DEPRECATE_ACTIVITY_EMBEDDING_PERMISSION)
     public void testCanAccessPrivateVirtualDisplayByUidPresentOnDisplayActivityEmbeddingAllowed() {
         final DisplayContent newDisplay = createManagedVirtualDisplaySession()
                 .setPublicDisplay(false)

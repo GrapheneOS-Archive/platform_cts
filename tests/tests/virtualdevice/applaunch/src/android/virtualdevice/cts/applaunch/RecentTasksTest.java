@@ -22,6 +22,8 @@ import static android.companion.virtual.VirtualDeviceParams.POLICY_TYPE_RECENTS;
 
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
+import static com.android.window.flags.Flags.FLAG_DEPRECATE_ACTIVITY_EMBEDDING_PERMISSION;
+
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.Activity;
@@ -31,6 +33,7 @@ import android.companion.virtual.VirtualDeviceParams;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.platform.test.annotations.AppModeFull;
+import android.platform.test.annotations.RequiresFlagsDisabled;
 import android.virtualdevice.cts.applaunch.AppComponents.EmptyActivity;
 import android.virtualdevice.cts.applaunch.AppComponents.SecondActivity;
 import android.virtualdevice.cts.common.VirtualDeviceRule;
@@ -93,6 +96,7 @@ public class RecentTasksTest {
     }
 
     @Test
+    @RequiresFlagsDisabled(FLAG_DEPRECATE_ACTIVITY_EMBEDDING_PERMISSION)
     public void activityLaunchedOnUntrustedDisplayWithCustomRecentPolicy_includedInRecents() {
         VirtualDevice virtualDevice = createVirtualDeviceWithRecentsPolicy(DEVICE_POLICY_CUSTOM);
         VirtualDisplay virtualDisplay = createUntrustedVirtualDisplay(virtualDevice);
