@@ -149,8 +149,12 @@ def check_line_fit(color, mults, values, thresh_max_level_diff):
     mults: list of multiplication values for gain*m, exp/m
     values: mean values for chan
     thresh_max_level_diff: threshold for max difference
+
+  Returns:
+    list of marginal pass messages.
   """
 
+  marginal_messages = []
   m, b = np.polyfit(mults, values, 1).tolist()
   min_val = min(values)
   max_val = max(values)
@@ -160,6 +164,12 @@ def check_line_fit(color, mults, values, thresh_max_level_diff):
   if max_diff >= thresh_max_level_diff:
     raise AssertionError(f'max_diff: {max_diff:.4f}, '
                          f'THRESH: {thresh_max_level_diff:.3f}')
+  elif max_diff >= (thresh_max_level_diff *
+                    its_session_utils.MARGINAL_PASS_FACTOR):
+    marginal_messages.append(
+        f'Channel {color} max_diff marginally passing: {max_diff:.4f}, '
+        f'THRESH: {thresh_max_level_diff:.3f}'
+    )
   if not _THRESH_MAX_LEVEL > b > _THRESH_MIN_LEVEL:
     raise AssertionError(f'b: {b:.2f}, THRESH_MIN: {_THRESH_MIN_LEVEL}, '
                          f'THRESH_MAX: {_THRESH_MAX_LEVEL}')
@@ -171,6 +181,13 @@ def check_line_fit(color, mults, values, thresh_max_level_diff):
     if abs(v - b) >= _THRESH_MAX_OUTLIER_DIFF:
       raise AssertionError(f'v: {v:.2f}, b: {b:.2f}, '
                            f'THRESH_DIFF: {_THRESH_MAX_OUTLIER_DIFF}')
+    elif abs(v - b) >= (_THRESH_MAX_OUTLIER_DIFF *
+                        its_session_utils.MARGINAL_PASS_FACTOR):
+      marginal_messages.append(
+          f'Channel {color} outlier diff marginally passing: v: {v:.2f}, '
+          f'b: {b:.2f}, THRESH_DIFF: {_THRESH_MAX_OUTLIER_DIFF}'
+      )
+  return marginal_messages
 
 
 def get_raw_active_array_size(props):
@@ -200,6 +217,7 @@ class ExposureXIsoTest(its_base_test.ItsBaseTest):
     raw_gb_means = []
     raw_b_means = []
     thresh_max_level_diff = _THRESH_MAX_LEVEL_DIFF
+    marginal_messages = []
 
     with its_session_utils.ItsSession(
         device_id=self.dut.serial,
@@ -266,9 +284,21 @@ class ExposureXIsoTest(its_base_test.ItsBaseTest):
         if not 0 <= s_req - s_res < s_req * _THRESH_ROUND_DOWN_ISO:
           raise AssertionError(f's_req: {s_req}, s_res: {s_res}, '
                                f'RTOL=-{_THRESH_ROUND_DOWN_ISO*100}%')
+        elif s_req - s_res >= (s_req * _THRESH_ROUND_DOWN_ISO *
+                               its_session_utils.MARGINAL_PASS_FACTOR):
+          marginal_messages.append(
+              f's_req vs s_res marginally passing: s_req: {s_req}, '
+              f's_res: {s_res}, RTOL=-{_THRESH_ROUND_DOWN_ISO*100}%'
+          )
         if not 0 <= e_req - e_res < e_req * thresh_round_down_exp:
           raise AssertionError(f'e_req: {e_req}ns, e_res: {e_res}ns, '
                                f'RTOL=-{thresh_round_down_exp*100}%')
+        elif e_req - e_res >= (e_req * thresh_round_down_exp *
+                               its_session_utils.MARGINAL_PASS_FACTOR):
+          marginal_messages.append(
+              f'e_req vs e_res marginally passing: e_req: {e_req}ns, '
+              f'e_res: {e_res}ns, RTOL=-{thresh_round_down_exp*100}%'
+          )
         s_e_product_res = s_res * e_res
         req_res_ratio = s_e_product / s_e_product_res
         logging.debug('Capture result s: %d, e: %dns', s_res, e_res)
@@ -312,13 +342,21 @@ class ExposureXIsoTest(its_base_test.ItsBaseTest):
                      raw_b_means, test_name_with_path)
       for ch, color in enumerate(['R', 'Gr', 'Gb', 'B']):
         values = [raw_r_means, raw_gr_means, raw_gb_means, raw_b_means][ch]
-        check_line_fit(color, mults, values, thresh_max_level_diff)
+        marginal_messages.extend(
+            check_line_fit(color, mults, values, thresh_max_level_diff)
+        )
 
     plot_rgb_means(f'RGB (1x: iso={s}, exp={e})', mults,
                    r_means, g_means, b_means, test_name_with_path)
     for ch, color in enumerate(['R', 'G', 'B']):
       values = [r_means, g_means, b_means][ch]
-      check_line_fit(color, mults, values, thresh_max_level_diff)
+      marginal_messages.extend(
+          check_line_fit(color, mults, values, thresh_max_level_diff)
+      )
+
+    if marginal_messages:
+      logging.warning('%s\n %s', its_session_utils.MARGINAL_PASSING_MESSAGE,
+                      marginal_messages)
 
 if __name__ == '__main__':
   test_runner.main()

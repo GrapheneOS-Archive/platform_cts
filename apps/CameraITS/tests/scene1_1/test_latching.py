@@ -120,10 +120,30 @@ class LatchingTest(its_base_test.ItsBaseTest):
       plt.savefig(f'{name_with_log_path}_plot_means.png')
 
       # check G mean pattern for correctness
+      marginal_messages = []
       g_avg_for_caps = sum(g_means) / len(g_means)
       g_high = [g / g_avg_for_caps > 1 for g in g_means]
       if g_high != _PATTERN_CHECK:
         raise AssertionError(f'G means: {g_means}, TEMPLATE: {_REQ_PATTERN}')
+      else:
+        for i, (g, is_high) in enumerate(zip(g_means, _PATTERN_CHECK)):
+          ratio = g / g_avg_for_caps
+          if is_high and ratio < (
+              1 + (1 - its_session_utils.MARGINAL_PASS_FACTOR)):
+            marginal_messages.append(
+                f'Frame {i} ({_REQ_PATTERN[i]}) G mean ratio {ratio:.3f} '
+                f'is marginally > 1.'
+            )
+          elif not is_high and ratio > (
+              1 - (1 - its_session_utils.MARGINAL_PASS_FACTOR)):
+            marginal_messages.append(
+                f'Frame {i} ({_REQ_PATTERN[i]}) G mean ratio {ratio:.3f} '
+                f'is marginally <= 1.'
+            )
+
+      if marginal_messages:
+        logging.warning('%s\n %s', its_session_utils.MARGINAL_PASSING_MESSAGE,
+                        marginal_messages)
 
 if __name__ == '__main__':
   test_runner.main()
