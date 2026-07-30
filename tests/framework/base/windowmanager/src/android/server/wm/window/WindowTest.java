@@ -21,6 +21,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -87,6 +88,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
@@ -772,6 +774,27 @@ public class WindowTest {
         } finally {
             dialog.dismiss();
         }
+    }
+
+    @Test
+    public void testMirrorWallpaperSurface_withoutPermission_throwsSecurityException()
+            throws Throwable {
+        Object wms =
+                Class.forName("android.view.WindowManagerGlobal")
+                        .getMethod("getWindowManagerService")
+                        .invoke(null);
+
+        assertThrows(
+                SecurityException.class,
+                () -> {
+                    try {
+                        Class.forName("android.view.IWindowManager")
+                                .getMethod("mirrorWallpaperSurface", int.class)
+                                .invoke(wms, Display.DEFAULT_DISPLAY);
+                    } catch (InvocationTargetException e) {
+                        throw e.getTargetException();
+                    }
+                });
     }
 
     private void checkPresentationButtonFocus(final boolean button1Focused,
