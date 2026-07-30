@@ -32,6 +32,8 @@ import kotlin.test.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+import java.util.UUID
+
 /**
  * Test [android.companion.AssociationInfo.Builder].
  *
@@ -60,7 +62,7 @@ class AssociationInfoBuilderTest : CoreTestBase() {
             }
             if (Flags.trustPairing()) {
                 setTrustTypes(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_PROACTIVE_ASSISTANCE, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION))
-                setObfuscatedId(OBFUSCATED_ID)
+                setAssociationToken(ASSOCIATION_TOKEN)
             }
         }.build()
 
@@ -79,12 +81,12 @@ class AssociationInfoBuilderTest : CoreTestBase() {
         }
         if (Flags.trustPairing()) {
             assertTrue(newAssociationInfo.trustTypes.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_PROACTIVE_ASSISTANCE, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
-            assertEquals(actual = newAssociationInfo.obfuscatedId, expected = OBFUSCATED_ID)
+            assertEquals(actual = newAssociationInfo.associationToken, expected = ASSOCIATION_TOKEN)
         }
     }
 
     companion object {
         private const val DISPLAY_NAME = "My Device"
-        private const val OBFUSCATED_ID = "obfuscated_id_123"
+        private val ASSOCIATION_TOKEN = UUID.fromString("12345678-1234-1234-1234-123456789abc")
     }
 }
