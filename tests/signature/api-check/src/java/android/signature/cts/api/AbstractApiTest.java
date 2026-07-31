@@ -38,6 +38,7 @@ import com.android.compatibility.common.util.DynamicConfigDeviceSide;
 import com.android.compatibility.common.util.SystemUtil;
 import com.google.common.base.Suppliers;
 
+import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.runner.RunWith;
@@ -78,9 +79,13 @@ public abstract class AbstractApiTest {
      */
     private Collection<String> expectedFailures = Collections.emptyList();
 
+    @After
+    public void tearDown() throws Exception {
+        SystemUtil.runShellCommand(getInstrumentation(), "settings delete global hidden_api_blacklist_exemptions");
+    }
+
     @AfterClass
-    public static void tearDown() {
-        SystemUtil.runShellCommand("settings delete global hidden_api_blacklist_exemptions");
+    public static void closeResourceStore() {
         ResourceStore.close();
     }
 
