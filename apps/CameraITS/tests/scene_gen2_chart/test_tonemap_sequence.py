@@ -11,13 +11,14 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Verifies android.tonemap.mode parameter is applied correctly for
-uniform and non-uniform distribution."""
+"""Verifies android.tonemap.mode parameter is applied correctly.
+
+Tests uniform and non-uniform distributions.
+"""
 
 
 import logging
 import os.path
-import numpy as np
 from matplotlib import pyplot as plt
 from mobly import test_runner
 

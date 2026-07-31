@@ -302,8 +302,13 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
       self, result, test_failures, database):
     """Handle the verification result for one combination.
 
-    This function appends test failure for video stabilization and store
+    This function appends test failure for video stabilization and stores
     the verification result to protobuf.
+
+    Args:
+      result: dict; The verification result for a combination.
+      test_failures: dict; Test failures mapped by category.
+      database: protobuf database to store feature combination results.
     """
     logging.debug('Verification result: %s', result)
 
@@ -555,7 +560,7 @@ class FeatureCombinationTest(its_base_test.ItsBaseTest):
                   logging.debug('%s not supported', combination_name)
 
               passed = True
-              combined_failure_msg = ""
+              combined_failure_msg = ''
               # If a superset of features are already tested, skip and assuming
               # the subset of those features are supported. Do not skip [60, *]
               # even if its superset feature passes (b/385753212).

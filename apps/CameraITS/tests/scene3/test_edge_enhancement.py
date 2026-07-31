@@ -110,8 +110,6 @@ def do_capture_and_determine_sharpness(
   return {'edge_mode': edge_mode_res, 'sharpness': np.mean(sharpness_list)}
 
 
-
-
 class EdgeEnhancementTest(its_base_test.ItsBaseTest):
   """Test that the android.edge.mode param is applied correctly.
 
