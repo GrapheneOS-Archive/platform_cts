@@ -30,7 +30,7 @@ import android.hardware.radio.sim.CarrierRestrictions;
 import android.hardware.radio.voice.CdmaSignalInfoRecord;
 import android.hardware.radio.voice.UusInfo;
 import android.os.Build;
-import android.os.Looper;
+import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.telephony.Annotation;
 import android.telephony.BarringInfo;
@@ -47,8 +47,6 @@ import android.util.Log;
 import android.util.SparseArray;
 
 import androidx.test.InstrumentationRegistry;
-
-import com.android.compatibility.common.util.TestThread;
 
 import java.util.Arrays;
 import java.util.List;
@@ -108,41 +106,13 @@ public class MockModemManager {
 
     private void waitForSubscriptionCondition(BooleanSupplier condition, long maxWaitMillis)
             throws Exception {
-        SubscriptionManager sm =
-                (SubscriptionManager)
-                        sContext.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
-
-        TestThread t =
-                new TestThread(
-                        () -> {
-                            Looper.prepare();
-
-                            SubscriptionManager.OnSubscriptionsChangedListener listener =
-                                    new SubscriptionManager.OnSubscriptionsChangedListener() {
-                                        @Override
-                                        public void onSubscriptionsChanged() {
-                                            if (condition.getAsBoolean()) {
-                                                Looper.myLooper().quitSafely();
-                                            }
-                                        }
-                                    };
-
-                            sm.addOnSubscriptionsChangedListener(listener);
-                            try {
-                                Log.d(TAG, "before loop()....");
-                                if (!condition.getAsBoolean()) Looper.loop();
-                                Log.d(TAG, "after loop()....");
-                            } finally {
-                                sm.removeOnSubscriptionsChangedListener(listener);
-                            }
-                        });
-
-        if (condition.getAsBoolean()) return;
-        t.start();
-        try {
-            t.joinAndCheck(maxWaitMillis);
-        } catch (Throwable e) {
-            throw new Exception("waitForSubscriptionCondition failed: " + e.getMessage(), e);
+        long startTime = SystemClock.elapsedRealtime();
+        while (!condition.getAsBoolean()) {
+            if (SystemClock.elapsedRealtime() - startTime > maxWaitMillis) {
+                throw new Exception("waitForSubscriptionCondition failed: "
+                        + "Thread did not finish within allotted time.");
+            }
+            Thread.sleep(50);
         }
     }
 
