@@ -56,7 +56,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /** Device-side test class for privileged routing. */
 public class PrivilegedMediaRoutingDeviceTest {
@@ -572,6 +574,72 @@ public class PrivilegedMediaRoutingDeviceTest {
                                         .anyMatch(r -> r.getId().equals(route.getId())))
                 .findFirst()
                 .orElse(null);
+    }
+
+    @Test
+    public void stopScan_doesNotReleaseDisplayExtensionSession() throws Exception {
+        mSystemProxyRouter = MediaRouter2.getInstance(mContext, MediaRouter2.PACKAGE_NAME_SYSTEM);
+        mSystemProxyScanState =
+                PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
+                        mContext,
+                        mSystemProxyRouter,
+                        /* registerDiscoveryPreference= */ false,
+                        Set.of(ROUTING_TYPE_DISPLAY_EXTENSION));
+        mSystemProxyScanState.service.notifyRoutes(List.of(DISPLAY_EXTENSION_ROUTE));
+        var discoveredRoutes =
+                PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
+                        mSystemProxyRouter,
+                        Set.of(ROUTE_NAME_DISPLAY_EXTENSION),
+                        /* throwIfNotFound= */ true);
+        MediaRoute2Info route = discoveredRoutes.iterator().next();
+        CountDownLatch transferLatch = new CountDownLatch(1);
+        CountDownLatch stopLatch = new CountDownLatch(1);
+        mSystemProxyRouterTransferCallback =
+                new MediaRouter2.TransferCallback() {
+                    @Override
+                    public void onTransfer(
+                            @NonNull RoutingController oldController,
+                            @NonNull RoutingController newController) {
+                        if (newController.getSelectedRoutes().stream()
+                                .anyMatch(r -> r.getId().equals(route.getId()))) {
+                            transferLatch.countDown();
+                        }
+                    }
+
+                    @Override
+                    public void onStop(@NonNull RoutingController controller) {
+                        stopLatch.countDown();
+                    }
+                };
+        mSystemProxyRouter.registerTransferCallback(
+                Runnable::run, mSystemProxyRouterTransferCallback);
+        mSystemProxyRouter.transferTo(route);
+        boolean success =
+                transferLatch.await(
+                        PrivilegedMediaRoutingTestsUtils.TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertThat(success).isTrue();
+        List<RoutingController> controllers = mSystemProxyRouter.getControllers();
+        RoutingController displayExtensionController = getControllerWithRoute(controllers, route);
+        assertThat(displayExtensionController).isNotNull();
+        assertThat(displayExtensionController.isReleased()).isFalse();
+
+        // We stop scanning for ROUTING_TYPE_DISPLAY_EXTENSION, to see if the selected route
+        // disappears.
+        PrivilegedMediaRoutingTestsUtils.cleanup(mSystemProxyScanState, mSystemProxyRouter);
+        mSystemProxyScanState = null;
+
+        // We check that the controller for the ROUTING_TYPE_DISPLAY_EXTENSION route is not
+        // released, nor its selected routes are empty. But we need to give it some time because
+        // even if the controller was released, it'd take some time for the state change to
+        // propagate to us.
+        Supplier<Boolean> supplier =
+                () ->
+                        displayExtensionController.isReleased()
+                                || displayExtensionController.getSelectedRoutes().isEmpty();
+        Boolean result =
+                PollingCheck.waitFor(
+                        PrivilegedMediaRoutingTestsUtils.TIMEOUT_MS, supplier, Function.identity());
+        assertThat(result).isFalse();
     }
 
     private boolean isPrivilegedRoute(MediaRoute2Info route) {

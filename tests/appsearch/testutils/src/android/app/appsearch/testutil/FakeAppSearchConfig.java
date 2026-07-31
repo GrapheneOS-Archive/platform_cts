@@ -128,6 +128,12 @@ public final class FakeAppSearchConfig implements ServiceAppSearchConfig {
     }
 
     @Override
+    public int getMaxAccumulatedResultBytes() {
+        throwIfClosed();
+        return DEFAULT_LIMIT_CONFIG_MAX_ACCUMULATED_RESULT_BYTES;
+    }
+
+    @Override
     public int getCachedBytesOptimizeThreshold() {
         throwIfClosed();
         return DEFAULT_BYTES_OPTIMIZE_THRESHOLD;

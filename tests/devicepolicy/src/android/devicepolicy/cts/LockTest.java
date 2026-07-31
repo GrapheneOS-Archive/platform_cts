@@ -174,7 +174,7 @@ public class LockTest {
 
     @Ignore(
             "b/461439459 Re-enable once either the feature flag is added or tests are moved to a"
-                + " different suite.")
+                    + " different suite.")
     @Postsubmit(reason = "New test")
     @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_MAXIMUM_TIME_TO_LOCK)
     @ApiTest(

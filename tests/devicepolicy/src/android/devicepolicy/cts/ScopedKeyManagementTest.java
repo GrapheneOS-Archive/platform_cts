@@ -303,9 +303,7 @@ public final class ScopedKeyManagementTest {
 
         String alias = uniqueAlias("invalid", KEYPAIR_SCOPE_DEVICE);
 
-        assertThrows(
-                SecurityException.class,
-                () -> dpm().hasKeyPair(alias, KEYPAIR_SCOPE_DEVICE));
+        assertThrows(SecurityException.class, () -> dpm().hasKeyPair(alias, KEYPAIR_SCOPE_DEVICE));
     }
 
     @Test
@@ -808,9 +806,7 @@ public final class ScopedKeyManagementTest {
         try (AutoRemovableKey key = createAutoRemovableKey(RSA, keyPairScope)) {
             boolean granted =
                     dpm().grantKeyPairToApp(
-                                    key.getAlias(),
-                                    sContext.getPackageName(),
-                                    keyPairScope);
+                                    key.getAlias(), sContext.getPackageName(), keyPairScope);
             assertThat(granted).isTrue();
         }
     }
@@ -833,9 +829,7 @@ public final class ScopedKeyManagementTest {
         try (AutoRemovableKey key = createAutoRemovableKey(RSA, keyPairScope)) {
             boolean granted =
                     dpm().grantKeyPairToApp(
-                                    key.getAlias(),
-                                    sContext.getPackageName(),
-                                    keyPairScope);
+                                    key.getAlias(), sContext.getPackageName(), keyPairScope);
             assertThat(granted).isTrue();
 
             Map<Integer, Set<String>> grants = dpm().getKeyPairGrants(key.getAlias(), keyPairScope);
@@ -862,16 +856,12 @@ public final class ScopedKeyManagementTest {
         try (AutoRemovableKey key = createAutoRemovableKey(RSA, keyPairScope)) {
             boolean granted =
                     dpm().grantKeyPairToApp(
-                                    key.getAlias(),
-                                    sContext.getPackageName(),
-                                    keyPairScope);
+                                    key.getAlias(), sContext.getPackageName(), keyPairScope);
             assertThat(granted).isTrue();
 
             boolean revoked =
                     dpm().revokeKeyPairFromApp(
-                                    key.getAlias(),
-                                    sContext.getPackageName(),
-                                    keyPairScope);
+                                    key.getAlias(), sContext.getPackageName(), keyPairScope);
             assertThat(revoked).isTrue();
 
             Map<Integer, Set<String>> grants = dpm().getKeyPairGrants(key.getAlias(), keyPairScope);
@@ -1224,9 +1214,7 @@ public final class ScopedKeyManagementTest {
     @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
     @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
     public void getWifiKeyGrant_deviceScope_unaffiliatedUser_returnsNull() throws Exception {
-        assumeTrue(
-                "Device-scoped key operations require affiliation",
-                dpm().isAffiliatedUser());
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
 
         try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE)) {
             KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
@@ -1241,9 +1229,7 @@ public final class ScopedKeyManagementTest {
     @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
     @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
     public void hasWifiKeyGrant_deviceScope_unaffiliatedUser_returnsFalse() throws Exception {
-        assumeTrue(
-                "Device-scoped key operations require affiliation",
-                dpm().isAffiliatedUser());
+        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
 
         try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE)) {
             KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);

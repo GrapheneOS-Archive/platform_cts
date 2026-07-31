@@ -1,0 +1,73 @@
+<!--
+  Copyright 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<div class="test-detail-container" id="details-{{ cam_id }}-{{ scene_name }}-{{ test.class_name }}">
+    <div class="section-header">
+        <div class="test-title-area">
+            <h1>{{ test.test_name }}</h1>
+            <span class="test-class-subtitle">{{ test.class_name }}</span>
+        </div>
+        <div class="meta-badges">
+            {% set result = test.result or 'UNKNOWN' %}
+            <span class="verdict-badge {{ result | lower }}">{{ result }}</span>
+            <span class="duration-badge">⏱️ {{ "%.2f" | format(test.duration) }}s</span>
+        </div>
+    </div>
+
+    <div class="info-grid">
+        <div class="info-card">
+            <span class="info-label">DUT Build ID</span>
+            <span class="info-value">{{ test.device_build_id or 'Unknown' }}</span>
+        </div>
+        <div class="info-card">
+            <span class="info-label">DUT Product</span>
+            <span class="info-value">{{ test.device_product or 'Unknown' }}</span>
+        </div>
+        <div class="info-card" style="grid-column: span 2;">
+            <span class="info-label">DUT Build Fingerprint</span>
+            <span class="info-value code">{{ test.device_fingerprint or 'Unknown' }}</span>
+        </div>
+    </div>
+
+    {% if test.stacktrace %}
+        <div class="card" style="border-color: rgba(248, 113, 113, 0.4);">
+            <h3 class="card-title" style="color: var(--accent-red);">🔴 Traceback Details</h3>
+            <div class="error-details-box">{{ test.details or 'Test execution failure' }}</div>
+            <pre class="stacktrace-container">{{ test.stacktrace }}</pre>
+        </div>
+    {% endif %}
+
+    <div class="card">
+        <h3 class="card-title">🖼️ Test Images & Artifacts</h3>
+        {% if test.images and test.images | length > 0 %}
+            <div class="gallery-grid">
+                {% for img in test.images %}
+                    <div class="gallery-card-wrapper">
+                        <div class="gallery-card" onclick="openModal(this.querySelector('.gallery-img'))">
+                            <img src="{{ img.base64_data or img.relative_path }}" class="gallery-img" alt="{{ img.filename }}" />
+                        </div>
+                        <div class="gallery-img-name" title="{{ img.filename }}">{{ img.filename }}</div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="empty-text">No images generated during this test execution.</p>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        {% include "log_viewer.html" %}
+    </div>
+</div>

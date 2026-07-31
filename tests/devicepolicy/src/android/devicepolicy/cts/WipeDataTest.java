@@ -63,8 +63,7 @@ import org.junit.runner.RunWith;
 
 @RunWith(BedsteadJUnit4.class)
 public final class WipeDataTest {
-    @ClassRule @Rule
-    public static final DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -88,8 +87,13 @@ public final class WipeDataTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#wipeData")
     @EnsureDoesNotHavePermission({MANAGE_DEVICE_POLICY_WIPE_DATA, MASTER_CLEAR})
     public void wipeData_notAuthorized_throwsException() {
-        assertThrows(SecurityException.class,
-                () -> TestApis.context().instrumentedContext().getSystemService(DevicePolicyManager.class).wipeDevice(/* flags= */ 0));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        TestApis.context()
+                                .instrumentedContext()
+                                .getSystemService(DevicePolicyManager.class)
+                                .wipeDevice(/* flags= */ 0));
     }
 
     @Postsubmit(reason = "new test")
@@ -101,7 +105,8 @@ public final class WipeDataTest {
     @EnsureHasDeviceOwner
     @RequiresFlagsDisabled(FLAG_ALLOW_REMOVING_LAST_NON_HEADLESS_USER)
     public void wipeData_noAdditionalUsers_throwsException() {
-        assertThrows("Should prevent the removal of last full user",
+        assertThrows(
+                "Should prevent the removal of last full user",
                 IllegalStateException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().wipeData(/* flags= */ 0));
     }
@@ -120,8 +125,9 @@ public final class WipeDataTest {
         dpc(sDeviceState).devicePolicyManager().wipeData(/* flags= */ 0);
 
         Poll.forValue("initial user exists", initialUser::exists)
-                        .toBeEqualTo(false)
-                                .errorOnFail().await();
+                .toBeEqualTo(false)
+                .errorOnFail()
+                .await();
     }
 
     @Postsubmit(reason = "new test")
@@ -132,7 +138,8 @@ public final class WipeDataTest {
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#wipeData")
     @RequiresFlagsDisabled(FLAG_ALLOW_REMOVING_LAST_NON_HEADLESS_USER)
     public void wipeData_systemUser_throwsIllegalStateException() {
-        assertThrows("System user should not be removed",
+        assertThrows(
+                "System user should not be removed",
                 IllegalStateException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().wipeData(/* flags= */ 0));
     }
@@ -145,10 +152,12 @@ public final class WipeDataTest {
     @RequireHeadlessSystemUserMode(reason = "tests headless user behaviour")
     @RequiresFlagsDisabled(FLAG_ALLOW_REMOVING_LAST_NON_HEADLESS_USER)
     public void wipeData_headless_lastUser_throwsIllegalStateException() {
-        assertThrows("Last full user should not be removed",
+        assertThrows(
+                "Last full user should not be removed",
                 IllegalStateException.class,
                 () -> dpc(sDeviceState).devicePolicyManager().wipeData(/* flags= */ 0));
     }
+
     @Postsubmit(reason = "new test")
     @Test
     @EnsureHasDeviceOwner

@@ -20,29 +20,72 @@ import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentat
 
 import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.provider.Settings;
 import android.voiceinteraction.common.Utils;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.compatibility.common.util.SettingsStateChangerRule;
 
 import org.junit.Before;
 import org.junit.Rule;
+import org.junit.rules.RuleChain;
+import org.junit.rules.TestRule;
 import org.junit.runner.RunWith;
+import org.junit.runners.model.Statement;
 
-import androidx.test.ext.junit.runners.AndroidJUnit4;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Base class for all test cases
- */
+/** Base class for all test cases */
 @RunWith(AndroidJUnit4.class)
-abstract class AbstractVoiceInteractionTestCase {
+public abstract class AbstractVoiceInteractionTestCase {
 
     protected final Context mContext = getInstrumentation().getTargetContext();
 
+    public static final AtomicReference<CountDownLatch> sServiceReadyLatch =
+            new AtomicReference<>(new CountDownLatch(1));
+
+    private final TestRule mReadyReceiverRule =
+            (base, description) ->
+                    new Statement() {
+                        @Override
+                        public void evaluate() throws Throwable {
+                            CountDownLatch latch = new CountDownLatch(1);
+                            sServiceReadyLatch.set(latch);
+                            BroadcastReceiver receiver =
+                                    new BroadcastReceiver() {
+                                        @Override
+                                        public void onReceive(Context context, Intent intent) {
+                                            if (Utils.ACTION_READY.equals(intent.getAction())) {
+                                                latch.countDown();
+                                            }
+                                        }
+                                    };
+                            mContext.registerReceiver(
+                                    receiver,
+                                    new IntentFilter(Utils.ACTION_READY),
+                                    Context.RECEIVER_EXPORTED);
+                            try {
+                                base.evaluate();
+                            } finally {
+                                mContext.unregisterReceiver(receiver);
+                            }
+                        }
+                    };
+
     @Rule
-    public final SettingsStateChangerRule mServiceSetterRule = new SettingsStateChangerRule(
-            mContext, Settings.Secure.VOICE_INTERACTION_SERVICE, Utils.SERVICE_NAME);
+    public final TestRule mServiceRuleChain =
+            RuleChain.outerRule(mReadyReceiverRule)
+                    .around(
+                            new SettingsStateChangerRule(
+                                    mContext,
+                                    Settings.Secure.VOICE_INTERACTION_SERVICE,
+                                    Utils.SERVICE_NAME));
 
     @Before
     public void prepareDevice() throws Exception {

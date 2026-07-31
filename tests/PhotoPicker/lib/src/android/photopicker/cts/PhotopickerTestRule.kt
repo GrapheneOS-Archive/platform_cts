@@ -32,7 +32,6 @@ import androidx.test.uiautomator.Until
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.regex.Pattern
-import junit.framework.Assert.assertNotNull
 import junit.framework.Assert.assertTrue
 import junit.framework.Assert.fail
 import org.junit.Assume
@@ -462,13 +461,33 @@ class PhotoPickerTestRule(private val context: Context) : TestRule {
         val buttonPattern = Pattern.compile(buttonPatternString)
         val buttonSelector = By.text(buttonPattern)
 
+        // 1. If the activity has already returned a result (common on older versions),
+        // we skip the confirmation button check entirely.
+        if (activity.isResultReturned()) {
+            Log.d(TAG, "Activity result already returned, skipping confirmation button search.")
+            return
+        }
+
+        // 2. Otherwise, wait for the confirmation button to appear.
         val button = device.wait(Until.findObject(buttonSelector), UI_TIMEOUT)
-        assertNotNull(
-            "Could not find the confirmation button matching regex: '$buttonPatternString'",
-            button,
+        if (button != null) {
+            button.click()
+            device.waitForIdle()
+            return
+        }
+
+        // 3. If the button timed out, check one last time if the activity returned a result
+        // while we were waiting (e.g. if the picker finished asynchronously).
+        if (activity.isResultReturned()) {
+            Log.d(TAG, "Activity result returned during wait, skipping failure.")
+            return
+        }
+
+        // 4. If the button is not found and the activity hasn't returned, fail the test.
+        fail(
+            "Could not find the confirmation button matching regex: '$buttonPatternString' " +
+                "and no activity result was returned within ${UI_TIMEOUT}ms"
         )
-        button.click()
-        device.waitForIdle()
     }
 
     /**

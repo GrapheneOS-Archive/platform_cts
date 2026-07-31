@@ -33,6 +33,14 @@ android_test_helper_app {
     ],
     // sign this app with a different cert than CtsUsePermissionDiffCert
     certificate: ":cts-testkey1",
+    lint: {
+        extra_check_modules: ["AndroidFrameworkLintChecker"],
+        error_checks: [
+            "UnsafeParcelApi",
+            "UnsafeIntentApi",
+            "UnsafeBundleApi",
+        ],
+    },
 }
 
 java_library {

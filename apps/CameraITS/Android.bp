@@ -31,6 +31,7 @@ genrule {
         ".gitignore",
         "Android.bp",
         "OWNERS",
+        "tools/libs/**/*",
     ],
     tools: ["soong_zip"],
     out: ["camera-its.zip"],

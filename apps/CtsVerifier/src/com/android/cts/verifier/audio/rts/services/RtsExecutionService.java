@@ -31,6 +31,7 @@ import com.android.cts.audiorts.proto.RtsTestEntry;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.rts.RtsTestRegistry;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
+import com.android.cts.verifier.audio.rts.base.HostConnectionBridge;
 import com.android.cts.verifier.audio.rts.base.RigCapability;
 import com.android.cts.verifier.audio.rts.base.RtsBaseTest;
 import com.android.cts.verifier.audio.rts.base.RtsConstants;
@@ -228,7 +229,7 @@ public class RtsExecutionService extends Service {
         RtsHostConnection connection =
                 new RtsHostConnection(
                         this,
-                        new RtsHostConnection.Listener() {
+                        new HostConnectionBridge.Listener() {
                             @Override
                             public void onServiceConnected() {
                                 if (mActiveConnection.get() != connectionHolder[0]) {

@@ -1,4 +1,14 @@
 {
+    "presubmit": [
+        {
+            "name": "CtsNativeMediaAAudioTestCases",
+            "options" : [
+                {
+                    "instrumentation-arg": "tests_regex:='android\\.nativemedia\\.aaudio\\.AAudioTests#(?!AAudioTestXRuns).*$'"
+                }
+            ]
+        }
+    ],
     "postsubmit": [
         {
             "name": "CtsNativeMediaAAudioTestCases"

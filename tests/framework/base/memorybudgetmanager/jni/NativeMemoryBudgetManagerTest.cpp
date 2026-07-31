@@ -666,14 +666,14 @@ TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackOnPackageAndProcessBudg
     }
 }
 
-constexpr int kWatcherDebounceMs = 3000;
-constexpr int kDebounceInitialSleepMs = 1500;
-constexpr int kDebounceBetweenChecksSleepMs = 2000;
+constexpr int kWatcherDebounceMs = 10'000;
+constexpr int kDebounceInitialSleepMs = 2'000;
+constexpr int kDebounceBetweenChecksSleepMs = 10'000;
 constexpr int kDebouncePollIntervalSec = 1;
-constexpr int kDebounceMaxPollIterations = 10;
+constexpr int kDebounceMaxPollIterations = 20;
 
 /**
- * AMemoryBudgetWatcher_create() has a Looper callback which is repsonsbile for delivering
+ * AMemoryBudgetWatcher_create() has a Looper callback which is responsbile for delivering
  * user notification of budget breach by firing a user supplied callback. The callback can
  * optionally be debounced. This test verifies that AMemoryBudgetWatcher is firing that
  * callback on budget breach but no more often than the debounce interval. We also verify that

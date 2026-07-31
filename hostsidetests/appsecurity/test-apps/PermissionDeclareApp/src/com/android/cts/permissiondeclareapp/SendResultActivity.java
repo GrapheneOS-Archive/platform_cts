@@ -30,7 +30,7 @@ public class SendResultActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         // For simplicity, we're willing to grant whatever they asked for
-        final ClipData reqClip = getIntent().getParcelableExtra(Intent.EXTRA_TEXT);
+        final ClipData reqClip = getIntent().getParcelableExtra(Intent.EXTRA_TEXT, ClipData.class);
         final int reqMode = getIntent().getIntExtra(Intent.EXTRA_INDEX, 0);
 
         final Intent result = new Intent();

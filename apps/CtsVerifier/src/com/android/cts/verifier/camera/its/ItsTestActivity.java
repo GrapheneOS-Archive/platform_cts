@@ -164,7 +164,7 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
     private static final Pattern PERF_METRICS_YUV_JPEG_CAPTURE_SAMENESS_PATTERN =
             Pattern.compile("test_yuv_jpeg_capture_sameness_.*");
     private static final Pattern PERF_METRICS_MULTI_CAMERA_SWITCH_PATTERN =
-            Pattern.compile("test_multi_camera_switch_*");
+            Pattern.compile("test_multi_camera_switch_.*");
     /* TODO b/346817862 - More concise regex. */
     private static final Pattern PERF_METRICS_YUV_PLUS_RAW_PATTERN =
             Pattern.compile("test_yuv_plus_raw.*");

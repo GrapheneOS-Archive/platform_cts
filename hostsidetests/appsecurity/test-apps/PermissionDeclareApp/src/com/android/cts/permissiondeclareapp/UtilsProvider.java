@@ -52,32 +52,32 @@ public class UtilsProvider extends ContentProvider {
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
         final Context context = getContext();
-        final Intent intent = extras.getParcelable(Intent.EXTRA_INTENT);
+        final Intent intent = extras.getParcelable(Intent.EXTRA_INTENT, Intent.class);
         final String action = intent.getAction();
 
         final long token = Binder.clearCallingIdentity();
         try {
             if (ACTION_GRANT_URI.equals(action)) {
-                final Uri uri = intent.getParcelableExtra(EXTRA_URI);
+                final Uri uri = intent.getParcelableExtra(EXTRA_URI, Uri.class);
                 context.grantUriPermission(intent.getStringExtra(EXTRA_PACKAGE_NAME), uri,
                         intent.getIntExtra(EXTRA_MODE, 0));
 
             } else if (ACTION_REVOKE_URI.equals(action)) {
-                final Uri uri = intent.getParcelableExtra(EXTRA_URI);
+                final Uri uri = intent.getParcelableExtra(EXTRA_URI, Uri.class);
                 context.revokeUriPermission(uri, intent.getIntExtra(EXTRA_MODE, 0));
 
             } else if (ACTION_START_ACTIVITY.equals(action)) {
-                final Intent newIntent = intent.getParcelableExtra(EXTRA_INTENT);
+                final Intent newIntent = intent.getParcelableExtra(EXTRA_INTENT, Intent.class);
                 newIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 context.startActivity(newIntent);
 
             } else if (ACTION_START_ACTIVITIES.equals(action)) {
-                final Intent newIntent = intent.getParcelableExtra(EXTRA_INTENT);
+                final Intent newIntent = intent.getParcelableExtra(EXTRA_INTENT, Intent.class);
                 newIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 context.startActivities(new Intent[] { newIntent });
 
             } else if (ACTION_START_SERVICE.equals(action)) {
-                final Intent newIntent = intent.getParcelableExtra(EXTRA_INTENT);
+                final Intent newIntent = intent.getParcelableExtra(EXTRA_INTENT, Intent.class);
                 context.startService(newIntent);
 
             } else if (ACTION_VERIFY_OUTGOING_PERSISTED.equals(action)) {
@@ -102,7 +102,7 @@ public class UtilsProvider extends ContentProvider {
     }
 
     private void verifyOutgoingPersisted(Context context, Intent intent) {
-        final Uri uri = intent.getParcelableExtra(EXTRA_URI);
+        final Uri uri = intent.getParcelableExtra(EXTRA_URI, Uri.class);
         final List<UriPermission> perms = context.getContentResolver()
                 .getOutgoingPersistedUriPermissions();
         if (uri != null) {

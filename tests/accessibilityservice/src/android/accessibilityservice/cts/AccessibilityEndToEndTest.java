@@ -1065,6 +1065,8 @@ public class AccessibilityEndToEndTest extends StsExtraBusinessLogicTestCase {
         editNode.refresh();
         final AccessibilityNodeInfo labelForNode = editNode.getLabelFor();
         assertThat(labelForNode).isNotNull();
+        // Refresh in case the returned labelForNode came from the cache before the labeling update.
+        labelForNode.refresh();
         // Labeled node should indicate that it is labeled by the other one
         assertThat(labelForNode.getLabeledBy()).isEqualTo(editNode);
     }

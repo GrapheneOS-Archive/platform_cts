@@ -398,7 +398,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testShareIdentity_explicitIdentityShared_identityAvailableToActivity()
             throws Exception {
         // The APIs to share a launching app's identity were introduced to allow a launched
@@ -421,7 +421,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testShareIdentity_defaultIdentityNotShared_identityNotAvailableToActivity()
             throws Exception {
         TestData testData = new TestData(new CountDownLatch(1));
@@ -442,7 +442,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testShareIdentity_explicitIdentityNotShared_identityNotAvailableToActivity()
             throws Exception {
         TestData testData = new TestData(new CountDownLatch(1));
@@ -463,7 +463,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testShareIdentity_identityNotSharedSameUid_identityAvailableToActivity()
             throws Exception {
         // While an external app must opt-in to sharing its identity with a launched activity,
@@ -489,7 +489,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "3.1/C-0-1")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_IMPLICIT_SHARE_LAUNCHING_IDENTITY_FOR_RESULT)
     public void testShareIdentity_startActivityForResult_identityAvailableToActivity()
             throws Exception {
@@ -511,7 +511,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "3.1/C-0-1")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_IMPLICIT_SHARE_LAUNCHING_IDENTITY_FOR_RESULT)
     public void testShareIdentity_startActivityForResultForwarded_identityNotAvailable()
             throws Exception {
@@ -549,7 +549,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testShareIdentity_sendBroadcastToRuntimeReceiverIdentityShared_identityAvailable()
             throws Exception {
         TestData testData = new TestData(new CountDownLatch(1));
@@ -565,7 +565,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testShareIdentity_sendBroadcastToManifestReceiverIdentityShared_identityAvailable()
             throws Exception {
         TestData testData = new TestData(new CountDownLatch(1));
@@ -582,7 +582,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testShareIdentity_sendBroadcastToRuntimeReceiverIdentityNotShared_identityNotAvailable()
             throws Exception {
@@ -605,7 +605,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testShareIdentity_sendBroadcastToManifestReceiverIdentityNotShared_identityNotAvailable()
             throws Exception {
@@ -628,7 +628,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testShareIdentity_sendBroadcastToRuntimeReceiverDefault_identityNotAvailable()
             throws Exception {
         TestData testData = new TestData(new CountDownLatch(1));
@@ -650,7 +650,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testShareIdentity_sendBroadcastToManifestReceiverDefault_identityNotAvailable()
             throws Exception {
         TestData testData = new TestData(new CountDownLatch(1));
@@ -672,7 +672,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testShareIdentity_sendOrderedBroadcastToRuntimeReceiverIdentityShared_identityAvailable()
             throws Exception {
@@ -690,7 +690,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testShareIdentity_sendOrderedBroadcastToManifestReceiverIdentityShared_identityAvailable()
             throws Exception {
@@ -709,7 +709,7 @@ public class ShareIdentityTest {
 
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testShareIdentity_sendOrderedBroadcastToRuntimeReceiverIdentityNotShared_identityNotAvailable()
             throws Exception {
@@ -732,7 +732,7 @@ public class ShareIdentityTest {
     }
 
     @Test
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testShareIdentity_sendOrderedBroadcastToManifestReceiverIdentityNotShared_identityNotAvailable()
             throws Exception {
@@ -757,7 +757,7 @@ public class ShareIdentityTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller", "android.app.ComponentCaller#getUid",
             "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityInitialCallerShareIdentity_explicitIdentityShared_identityAvailableToActivity()
@@ -785,7 +785,7 @@ public class ShareIdentityTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller", "android.app.ComponentCaller#getUid",
             "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityInitialCallerShareIdentity_defaultIdentityNotShared_identityNotAvailableToActivity()
@@ -813,7 +813,7 @@ public class ShareIdentityTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller", "android.app.ComponentCaller#getUid",
             "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityInitialCallerShareIdentity_explicitIdentityNotShared_identityNotAvailableToActivity()
@@ -841,7 +841,7 @@ public class ShareIdentityTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller", "android.app.ComponentCaller#getUid",
             "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityInitialCallerShareIdentity_identityNotSharedSameUid_identityAvailableToActivity()
@@ -877,7 +877,7 @@ public class ShareIdentityTest {
                 "android.app.ComponentCaller#getUid",
                 "android.app.ComponentCaller#getPackage"
             })
-    @CddTest(requirement = "3.1/C-0-1")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_IMPLICIT_SHARE_LAUNCHING_IDENTITY_FOR_RESULT)
     public void
             testActivityInitialCallerShareIdentity_startActivityForResult_identityNotAvailableToActivity()
@@ -904,7 +904,7 @@ public class ShareIdentityTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent)", "android.app.ComponentCaller#getUid",
             "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityNewIntentGetCurrentCallerShareIdentity_explicitIdentityShared_identityAvailableToActivity()
@@ -933,7 +933,7 @@ public class ShareIdentityTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent)", "android.app.ComponentCaller#getUid",
             "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityNewIntentGetCurrentCallerShareIdentity_defaultIdentityNotShared_identityNotAvailableToActivity()
@@ -961,7 +961,7 @@ public class ShareIdentityTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent)", "android.app.ComponentCaller#getUid",
             "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityNewIntentGetCurrentCallerShareIdentity_explicitIdentityNotShared_identityNotAvailableToActivity()
@@ -990,7 +990,7 @@ public class ShareIdentityTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent)", "android.app.ComponentCaller#getUid",
             "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityNewIntentGetCurrentCallerShareIdentity_identityNotSharedSameUid_identityAvailableToActivity()
@@ -1024,7 +1024,7 @@ public class ShareIdentityTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#getUid", "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityNewIntentOverloadCallerShareIdentity_explicitIdentityShared_identityAvailableToActivity()
@@ -1052,7 +1052,7 @@ public class ShareIdentityTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#getUid", "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityNewIntentOverloadCallerShareIdentity_defaultIdentityNotShared_identityNotAvailableToActivity()
@@ -1080,7 +1080,7 @@ public class ShareIdentityTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#getUid", "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityNewIntentOverloadCallerShareIdentity_explicitIdentityNotShared_identityNotAvailableToActivity()
@@ -1108,7 +1108,7 @@ public class ShareIdentityTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#getUid", "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityNewIntentOverloadCallerShareIdentity_identityNotSharedSameUid_identityAvailableToActivity()
@@ -1143,7 +1143,7 @@ public class ShareIdentityTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent)",
             "android.app.ComponentCaller#getUid", "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityResultGetCurrentCallerShareIdentity_defaultIdentityNotShared_identityNotAvailableToActivity()
@@ -1173,7 +1173,7 @@ public class ShareIdentityTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent)",
             "android.app.ComponentCaller#getUid", "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityResultGetCurrentCallerShareIdentity_identityNotSharedSameUid_identityAvailableToActivity()
@@ -1205,7 +1205,7 @@ public class ShareIdentityTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#getUid", "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityResultOverloadCallerShareIdentity_defaultIdentityNotShared_identityNotAvailableToActivity()
@@ -1234,7 +1234,7 @@ public class ShareIdentityTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#getUid", "android.app.ComponentCaller#getPackage"})
-    @CddTest(requirement = "4/C-0-2")
+    @CddTest(requirements = {"3.1/C-0-1"})
     @RequiresFlagsEnabled(android.security.Flags.FLAG_CONTENT_URI_PERMISSION_APIS)
     public void
     testActivityResultGetOverloadCallerShareIdentity_identityNotSharedSameUid_identityAvailableToActivity()

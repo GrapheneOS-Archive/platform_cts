@@ -173,7 +173,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_throwsIfCallerOfApiDoesNotHaveTheSameAccessToContentUri(
             @TestParameter ModeFlags modeFlagsToCheck) throws Exception {
@@ -192,7 +192,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_throwsIfContentUriWasNotPassedAtLaunch(
             @TestParameter ModeFlags modeFlagsToCheck) throws Exception {
@@ -209,7 +209,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_returnsCorrectResultEvenIfCallerOfActivityGrantsAndDies(
             @TestParameter ModeFlags modeFlagsToCheck) throws Exception {
@@ -227,7 +227,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_getDataContentUriViaPermission_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck) throws Exception {
@@ -245,7 +245,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_getDataContentUriViaPermission_hasRead()
             throws Exception {
@@ -262,7 +262,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_getDataContentUriViaPermission_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -280,7 +280,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_clipDataContentUri_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck) throws Exception {
@@ -299,7 +299,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_clipDataContentUri_hasRead()
             throws Exception {
@@ -317,7 +317,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_clipDataContentUri_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -336,7 +336,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_extraStreamContentUri_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck) throws Exception {
@@ -355,7 +355,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_extraStreamContentUri_hasRead()
             throws Exception {
@@ -373,7 +373,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_extraStreamContentUri_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -392,7 +392,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_arrayListExtraStreamsContentUri_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck) throws Exception {
@@ -413,7 +413,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_arrayListExtraStreamsContentUri_hasRead()
             throws Exception {
@@ -433,7 +433,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_arrayListExtraStreamsContentUri_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -454,7 +454,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_unknownExtraContentUri_throwsIllegalArgumentException(
             @TestParameter ModeFlags modeFlagsToCheck) throws Exception {
@@ -472,7 +472,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityInitialCaller_checkContentUriPermission_passingNonUriExtraStreamDoesNotAffectRetrievalOfExtras()
             throws Exception {
@@ -495,7 +495,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getInitialCaller",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testActivityInitialCaller_checkContentUriPermission_contentUriViaGrant(
             @TestParameter ModeFlags modeFlagsToCheck) throws Exception {
         Intent intent = getUriInDataSendBroadcastTestIntent(TestProvider.getContentUri(),
@@ -550,7 +550,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_throwsIfCallerOfApiDoesNotHaveTheSameAccessToContentUri(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -580,7 +580,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_throwsIfContentUriWasNotPassedAtLaunch(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -610,7 +610,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_returnsCorrectResultEvenIfCallerOfActivityGrantsAndDies(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -640,7 +640,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_getDataContentUriViaPermission_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -670,7 +670,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_getDataContentUriViaPermission_hasRead(
             @TestParameter NewIntentCallerActivity newIntentCallerActivity) throws Exception {
@@ -698,7 +698,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_getDataContentUriViaPermission_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -728,7 +728,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_clipDataContentUri_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -760,7 +760,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_clipDataContentUri_hasRead(
             @TestParameter NewIntentCallerActivity newIntentCallerActivity) throws Exception {
@@ -790,7 +790,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_clipDataContentUri_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -822,7 +822,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_extraStreamContentUri_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -854,7 +854,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_extraStreamContentUri_hasRead(
             @TestParameter NewIntentCallerActivity newIntentCallerActivity) throws Exception {
@@ -884,7 +884,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_extraStreamContentUri_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -916,7 +916,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_arrayListExtraStreamsContentUri_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -952,7 +952,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_arrayListExtraStreamsContentUri_hasRead(
             @TestParameter NewIntentCallerActivity newIntentCallerActivity) throws Exception {
@@ -986,7 +986,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_arrayListExtraStreamsContentUri_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -1022,7 +1022,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_unknownExtraContentUri_throwsIllegalArgumentException(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -1053,7 +1053,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityNewIntentCaller_checkContentUriPermission_passingNonUriExtraStreamDoesNotAffectRetrievalOfExtras(
             @TestParameter NewIntentCallerActivity newIntentCallerActivity) throws Exception {
@@ -1090,7 +1090,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onNewIntent(Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testActivityNewIntentCaller_checkContentUriPermission_contentUriViaGrant(
             @TestParameter ModeFlags modeFlagsToCheck,
             @TestParameter NewIntentCallerActivity newIntentCallerActivity) throws Exception {
@@ -1119,7 +1119,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getCaller", "android.app.Activity#getIntent",
             "android.app.Activity#setIntent"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testActivityGetSetNewIntentCaller(
             @TestParameter NewIntentGetSetCallerActivity activity) throws Exception {
         Intent intent = new Intent();
@@ -1143,7 +1143,7 @@ public class ComponentCallerTest {
 
     @Test
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testActivityGetCurrentCaller_throwsIfCalledOutsideOnNewIntent() throws Exception {
         Intent intent = new Intent();
         intent.setComponent(new ComponentName(mContext,
@@ -1216,7 +1216,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_throwsIfCallerOfApiDoesNotHaveTheSameAccessToContentUri(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -1246,7 +1246,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_throwsIfContentUriWasNotPassedAtLaunch(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -1274,7 +1274,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_getDataContentUriViaPermission_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -1303,7 +1303,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_getDataContentUriViaPermission_hasRead(
             @TestParameter ResultCallerActivity resultCallerActivity) throws Exception {
@@ -1330,7 +1330,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_getDataContentUriViaPermission_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -1359,7 +1359,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_clipDataContentUri_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -1390,7 +1390,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_clipDataContentUri_hasRead(
             @TestParameter ResultCallerActivity resultCallerActivity) throws Exception {
@@ -1418,7 +1418,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_clipDataContentUri_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -1448,7 +1448,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_extraStreamContentUri_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -1476,7 +1476,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_extraStreamContentUri_hasRead(
             @TestParameter ResultCallerActivity resultCallerActivity) throws Exception {
@@ -1502,7 +1502,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_extraStreamContentUri_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -1530,7 +1530,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_arrayListExtraStreamsContentUri_noPermission(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -1560,7 +1560,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_arrayListExtraStreamsContentUri_hasRead(
             @TestParameter ResultCallerActivity resultCallerActivity) throws Exception {
@@ -1588,7 +1588,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_arrayListExtraStreamsContentUri_hasReadButNoWrite(
             @TestParameter(valuesProvider = WriteModeFlagsProvider.class)
@@ -1618,7 +1618,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_unknownExtraContentUri_throwsIllegalArgumentException(
             @TestParameter ModeFlags modeFlagsToCheck,
@@ -1646,7 +1646,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void
     testActivityResultCaller_checkContentUriPermission_passingNonUriExtraStreamDoesNotAffectRetrievalOfExtras(
             @TestParameter ResultCallerActivity resultCallerActivity) throws Exception {
@@ -1680,7 +1680,7 @@ public class ComponentCallerTest {
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller",
             "android.app.Activity#onActivityResult(int,int,Intent,ComponentCaller)",
             "android.app.ComponentCaller#checkContentUriPermission"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testActivityResultCaller_checkContentUriPermission_contentUriViaGrant(
             @TestParameter ModeFlags modeFlagsToCheck,
             @TestParameter ResultCallerActivity resultCallerActivity) throws Exception {
@@ -1755,7 +1755,7 @@ public class ComponentCallerTest {
     @Test
     @ApiTest(apis = {"android.app.Activity#getCaller", "android.app.Activity#getIntent",
             "android.app.Activity#setIntent"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testActivityGetSetIntentResultCaller(
             @TestParameter ResultGetSetCallerActivity activity) throws Exception {
         Intent intent = new Intent();
@@ -1774,7 +1774,7 @@ public class ComponentCallerTest {
 
     @Test
     @ApiTest(apis = {"android.app.Activity#getCurrentCaller"})
-    @CddTest(requirements = {"4/C-0-2"})
+    @CddTest(requirements = {"3.1/C-0-1"})
     public void testActivityGetCurrentCaller_throwsIfCalledOutsideOnActivityResult()
             throws Exception {
         Intent intent = new Intent();

@@ -67,14 +67,14 @@ class CellularDataUsageTest {
             )
 
         Poll.forValue("isDataEnabledForReason DATA_ENABLED_REASON_DEVICE_POLICY") {
-            TestApis.permissions()
-                .withPermission(android.Manifest.permission.READ_PHONE_STATE)
-                .use {
-                    telephonyManager.isDataEnabledForReason(
-                        TelephonyManager.DATA_ENABLED_REASON_DEVICE_POLICY
-                    )
-                }
-        }
+                TestApis.permissions()
+                    .withPermission(android.Manifest.permission.READ_PHONE_STATE)
+                    .use {
+                        telephonyManager.isDataEnabledForReason(
+                            TelephonyManager.DATA_ENABLED_REASON_DEVICE_POLICY
+                        )
+                    }
+            }
             .errorOnFail()
             .toBeEqualTo(false)
 
@@ -102,14 +102,14 @@ class CellularDataUsageTest {
             )
 
         Poll.forValue("isDataEnabledForReason DATA_ENABLED_REASON_DEVICE_POLICY") {
-            TestApis.permissions()
-                .withPermission(android.Manifest.permission.READ_PHONE_STATE)
-                .use {
-                    telephonyManager.isDataEnabledForReason(
-                        TelephonyManager.DATA_ENABLED_REASON_DEVICE_POLICY
-                    )
-                }
-        }
+                TestApis.permissions()
+                    .withPermission(android.Manifest.permission.READ_PHONE_STATE)
+                    .use {
+                        telephonyManager.isDataEnabledForReason(
+                            TelephonyManager.DATA_ENABLED_REASON_DEVICE_POLICY
+                        )
+                    }
+            }
             .errorOnFail()
             .toBeEqualTo(true)
     }

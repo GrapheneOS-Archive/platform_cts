@@ -32,7 +32,7 @@ command -v python >/dev/null 2>&1 || \
 python -V 2>&1 | grep -q "Python 3.*" || \
     echo ">> Require python version 3" >&2
 
-for M in numpy PIL matplotlib scipy.stats scipy.spatial serial
+for M in numpy PIL matplotlib scipy.stats scipy.spatial serial jinja2 bs4
 do
     python -c "import $M" >/dev/null 2>&1 || \
         echo ">> Require Python $M module" >&2
