@@ -121,7 +121,6 @@ public abstract class BaseJobSchedulerTest {
                 new DeviceConfigStateHelper(DeviceConfig.NAMESPACE_JOB_SCHEDULER);
         SystemUtil.runShellCommand("cmd jobscheduler cache-config-changes on");
         // Disable batching behavior.
-        mDeviceConfigStateHelper.set("min_ready_cpu_only_jobs_count", "0");
         mDeviceConfigStateHelper.set("min_ready_non_active_jobs_count", "0");
         mDeviceConfigStateHelper.set("conn_transport_batch_threshold", "");
         // Disable flex behavior.
