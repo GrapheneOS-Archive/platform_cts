@@ -123,7 +123,6 @@ import com.android.cts.input.UinputTouchDevice;
 import com.android.cts.input.UinputTouchScreen;
 import com.android.cts.mockime.ImeEventStream;
 import com.android.cts.mockime.MockImeSession;
-import com.android.window.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -2376,7 +2375,6 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                 "android.view.SurfaceControlViewHost.LayoutParams#setFocusable"
             })
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SCVH_SET_FOCUSABLE_API)
     public void testLayoutParams_setFocusable() throws Throwable {
         mEmbeddedView = new Button(mActivity);
 
@@ -2443,7 +2441,6 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
                 "android.view.SurfaceControlViewHost.LayoutParams#getTitle"
             })
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_SCVH_SET_FOCUSABLE_API)
     public void testGetLayoutParams() throws Throwable {
         mEmbeddedView = new Button(mActivity);
         addSurfaceViewAbove(DEFAULT_SURFACE_VIEW_WIDTH, DEFAULT_SURFACE_VIEW_HEIGHT);
