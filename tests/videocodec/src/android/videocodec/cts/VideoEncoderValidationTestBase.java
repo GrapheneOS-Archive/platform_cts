@@ -36,7 +36,10 @@ import android.mediav2.common.cts.CodecEncoderTestBase;
 import android.mediav2.common.cts.DecodeStreamToYuv;
 import android.mediav2.common.cts.EncoderConfigParams;
 import android.mediav2.common.cts.RawResource;
+import android.os.Bundle;
 import android.util.Log;
+
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.Preconditions;
 
@@ -59,6 +62,12 @@ import java.util.TreeMap;
 public class VideoEncoderValidationTestBase extends CodecEncoderTestBase {
     private static final String LOG_TAG = VideoEncoderValidationTestBase.class.getSimpleName();
 
+    // Limit default raw YUV extraction to Integer.MAX_VALUE (decode all frames) by default.
+    // Parameterized test runs on storage-constrained devices can override this via the
+    // "max-decode-frames" instrumentation argument to prevent storage exhaustion (ENOSPC).
+    private static final int DEFAULT_MAX_DECODE_FRAMES = Integer.MAX_VALUE;
+    private static final int MIN_MAX_DECODE_FRAMES = 100;
+
     protected static final boolean ENABLE_LOGS = false;
     protected static final StringBuilder DIAGNOSTICS = new StringBuilder();
 
@@ -70,6 +79,29 @@ public class VideoEncoderValidationTestBase extends CodecEncoderTestBase {
     long mFileReadOffset;
     long mFileLength;
 
+    private static int getMaxDecodeFrames() {
+        try {
+            Bundle args = InstrumentationRegistry.getArguments();
+            if (args != null && args.containsKey("max-decode-frames")) {
+                String value = args.getString("max-decode-frames");
+                if (value != null) {
+                    int requested = Integer.parseInt(value);
+                    if (requested < MIN_MAX_DECODE_FRAMES) {
+                        Log.w(LOG_TAG, "Requested max-decode-frames (" + requested
+                                + ") is less than minimum required (" + MIN_MAX_DECODE_FRAMES
+                                + "), enforcing minimum threshold.");
+                        return MIN_MAX_DECODE_FRAMES;
+                    }
+                    return requested;
+                }
+            }
+        } catch (IllegalStateException e) {
+            Log.w(LOG_TAG, "Registry not ready, using default: ", e);
+        } catch (NumberFormatException e) {
+            Log.w(LOG_TAG, "Invalid format, using default: ", e);
+        }
+        return DEFAULT_MAX_DECODE_FRAMES;
+    }
 
     static void logAllFilesInCacheDir(boolean isStartOfTest) {
         if (isStartOfTest) DIAGNOSTICS.setLength(0);
@@ -88,7 +120,7 @@ public class VideoEncoderValidationTestBase extends CodecEncoderTestBase {
 
     static void decodeStreamsToYuv(List<VideoEncoderInput.CompressedResource> resources,
             HashMap<String, RawResource> streamYuvMap, String prefix) {
-        decodeStreamsToYuv(resources, streamYuvMap, Integer.MAX_VALUE, prefix);
+        decodeStreamsToYuv(resources, streamYuvMap, getMaxDecodeFrames(), prefix);
     }
 
     static void decodeStreamsToYuv(List<VideoEncoderInput.CompressedResource> resources,
