@@ -42,6 +42,7 @@ android_test {
     data: [
         ":CtsAppFunctionsTestAgentHelper",
         ":CtsAppFunctionsTestHelper",
+        ":CtsAppFunctionsTestHelperDynamicSchema",
     ],
     srcs: [
         "src/**/*.java",
