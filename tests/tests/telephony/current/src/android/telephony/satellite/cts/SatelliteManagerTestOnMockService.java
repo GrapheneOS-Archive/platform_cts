@@ -462,6 +462,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
             sendSatelliteDatagramSuccess(false, false);
 
             // Forcefully stop the Pointing UI app
+            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
             sMockSatelliteServiceManager.clearStopPointingUiActivity();
             assertTrue(
                     "Failed to stop external mock pointing UI",
@@ -469,7 +470,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
             assertTrue(
                     "Timed out waiting for mock pointing UI activity to stop",
                     sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStopped(1));
-            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
             // Check if the Pointing UI app restarted
             assertTrue(
                     "Timed out waiting for mock pointing UI activity to start",
@@ -477,6 +477,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
 
             // Kill the Pointing UI app multiple times and check if it is restarted everytime
             for (int i = 0; i < 10; i++) {
+                sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
                 sMockSatelliteServiceManager.clearStopPointingUiActivity();
                 // Forcefully stop the Pointing UI app again
                 assertTrue(
@@ -485,7 +486,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
                 assertTrue(
                         "Timed out waiting for mock pointing UI activity to stop",
                         sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStopped(1));
-                sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
                 // Check if the Pointing UI app has restarted
                 assertTrue(
                         "Timed out waiting for mock pointing UI activity to start",
