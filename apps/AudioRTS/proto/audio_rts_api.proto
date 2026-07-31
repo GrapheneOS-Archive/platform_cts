@@ -2,11 +2,11 @@ syntax = "proto3";
 
 package audio_rts;
 
+import "adl/proto/testmetrics/ctsv_audio_metrics.proto";
+
 option java_package = "com.android.cts.audiorts.proto";
 option java_multiple_files = true;
 option java_outer_classname = "AudioRtsServiceProto";
-
-import "adl/proto/testmetrics/ctsv_audio_metrics.proto";
 
 // ----------- Test Synchronization Service -----------
 // Service for notifying the host when a test starts or ends, and for
@@ -18,6 +18,31 @@ service TestSyncService {
   // Dynamically registers discovered verification targets from the client to the host runner
   rpc RegisterRtsTests(RegisterRtsTestsRequest) returns (RegisterRtsTestsResponse) {}
 }
+
+// ----------- Rig Control Service -----------
+// Service running on Host to control physical Audio Rig hardware peripherals
+service RigControlService {
+  // Enable or disable channels on the rig's physical switch connected to the
+  // DUT
+  rpc SetPeripheralConnection(SetPeripheralConnectionRequest)
+      returns (RigControlResponse);
+
+  // Reset physical rig hardware peripherals (disable all peripherals)
+  rpc ResetRig(ResetRigRequest) returns (RigControlResponse);
+}
+
+// Physical audio hardware capabilities and instruments available in the rig
+enum RigCapability {
+  RIG_CAPABILITY_UNSPECIFIED = 0;
+  RIG_CAPABILITY_USB_LOOPBACK = 1;
+  RIG_CAPABILITY_REFERENCE_MIC = 2;
+  RIG_CAPABILITY_HDMI = 3;
+  RIG_CAPABILITY_USB_HEADSET = 4;
+  RIG_CAPABILITY_BUILTIN_SPEAKER = 5;
+  RIG_CAPABILITY_BUILTIN_MIC = 6;
+}
+
+// ---------------------- Test Sync Messages ----------------------
 
 message StartTestRequest {
   string test_fqcn = 1;
@@ -52,4 +77,19 @@ message RegisterRtsTestsResponse {
 message RtsTestResult {
   android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord audio_metrics_record = 1;
   string artifact_dir = 2;
+}
+
+// ---------------------- Rig Control Messages ----------------------
+
+message SetPeripheralConnectionRequest {
+  RigCapability capability = 1;  // Target physical rig capability
+  bool connected = 2;            // true to connect to DUT; false to disconnect
+}
+
+message ResetRigRequest {}
+
+message RigControlResponse {
+  bool success = 1;
+
+  string error_message = 2;
 }
