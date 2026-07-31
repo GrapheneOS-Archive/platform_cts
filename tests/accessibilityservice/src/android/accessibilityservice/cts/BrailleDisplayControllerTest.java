@@ -110,6 +110,7 @@ public class BrailleDisplayControllerTest {
     // normal app privileges but userdebug-shell can act as the system user.
     private static final String FAKE_HIDRAW_DIR =
             "/data/system/" + BrailleDisplayControllerTest.class.getSimpleName();
+    private static final String FAKE_HIDRAW_DEVICE_PREFIX = "/dev/hidraw_fake_";
 
     private static Instrumentation sInstrumentation;
     private static UiAutomation sUiAutomation;
@@ -209,6 +210,7 @@ public class BrailleDisplayControllerTest {
         mBluetoothDevice1 = bluetoothManager.getAdapter().getRemoteDevice(BT_ADDRESS1);
         mBluetoothDevice2 = bluetoothManager.getAdapter().getRemoteDevice(BT_ADDRESS2);
         mIsUserdebugOrEng = !"user".equals(Build.TYPE);
+        deleteTestFiles();
         if (mIsUserdebugOrEng) {
             executeSystemShellCommand("mkdir " + FAKE_HIDRAW_DIR);
             TestUtils.waitUntil(FAKE_HIDRAW_DIR + " should exist", () ->
@@ -241,14 +243,19 @@ public class BrailleDisplayControllerTest {
         }, new Handler(mService.getMainLooper()));
     }
 
+    private void deleteTestFiles() throws Exception {
+        if (mIsUserdebugOrEng) {
+            executeSystemShellCommand("rm -rf " + FAKE_HIDRAW_DIR);
+            executeRootShellCommand("rm -f " + FAKE_HIDRAW_DEVICE_PREFIX + "*");
+        }
+    }
+
     @After
     public void cleanup() throws Exception {
         if (mController != null) {
             mController.disconnect();
         }
-        if (mIsUserdebugOrEng) {
-            executeSystemShellCommand("rm -rf " + FAKE_HIDRAW_DIR);
-        }
+        deleteTestFiles();
         // Individual tests should clean up their own test HIDRAW nodes,
         // but this can sometimes take a moment to propagate.
         TestUtils.waitOn(mDeviceWaitObject, () -> {
@@ -291,7 +298,8 @@ public class BrailleDisplayControllerTest {
         // These values are all valid defaults copied from cts/tests/tests/hardware/res/raw,
         // but none are actually read in the tests because the tests use the data provided by
         // BrailleDisplayController.setTestBrailleDisplayData.
-        String registerCommand = """
+        String registerCommand =
+                """
                 {
                   "id": ID,
                   "command": "register",
@@ -307,7 +315,8 @@ public class BrailleDisplayControllerTest {
                     0x01, 0x95, 0x0a, 0x81, 0x02, 0x95, 0x01, 0x75, 0x06, 0x81, 0x01, 0xc0
                   ]
                 }
-                """.replace("ID", expectedPath.equals(sHidrawNode0) ? "0" : "1");
+                """
+                        .replace("ID", expectedPath.equals(sHidrawNode0) ? "0" : "1");
 
         final int expectedDeviceCount;
         synchronized (mDeviceWaitObject) {
@@ -327,16 +336,17 @@ public class BrailleDisplayControllerTest {
     }
 
     /**
-     * Runs a shell command as the {@code system} user.
+     * Runs a shell command as the given user.
      *
      * <p>Supports redirection (e.g. {@code echo hello > file}) and returns the output as a String.
      */
-    private static String executeSystemShellCommand(String command) throws Exception {
+    private static String executeShellCommandAsUser(String user, String command) throws Exception {
         // The standard UiAutomation#executeShellCommand is implemented by Runtime#exec
         // which doesn't support using redirection.
         // This implementation works around this by executing `sh` directly, and then
         // providing the requested shell command as stdin for `sh`.
-        ParcelFileDescriptor[] stdoutStdin = sUiAutomation.executeShellCommandRw("su system sh");
+        ParcelFileDescriptor[] stdoutStdin =
+                sUiAutomation.executeShellCommandRw("su " + user + " sh");
         ParcelFileDescriptor stdout = stdoutStdin[0];
         ParcelFileDescriptor stdin = stdoutStdin[1];
         try (OutputStream stream = new ParcelFileDescriptor.AutoCloseOutputStream(stdin)) {
@@ -347,12 +357,29 @@ public class BrailleDisplayControllerTest {
         }
     }
 
+    private static String executeSystemShellCommand(String command) throws Exception {
+        return executeShellCommandAsUser("system", command);
+    }
+
+    private static String executeRootShellCommand(String command) throws Exception {
+        return executeShellCommandAsUser("root", command);
+    }
+
     private static String createFakeHidrawNode(String name) throws Exception {
-        String path = Path.of(FAKE_HIDRAW_DIR, name).toString();
-        executeSystemShellCommand("touch " + path);
-        TestUtils.waitUntil(path + " should exist", () ->
-                !executeSystemShellCommand("ls " + path).isEmpty());
-        return path;
+        String realPath = Path.of(FAKE_HIDRAW_DIR, name).toString();
+        executeSystemShellCommand("touch " + realPath);
+        TestUtils.waitUntil(
+                realPath + " should exist",
+                () -> !executeSystemShellCommand("ls " + realPath).isEmpty());
+        // The system expects that the test braille display path begins with /dev/hidraw*.
+        // Create a fake /dev/hidraw* node using a symlink; this symlinking in /dev/ is
+        // only possible on debug builds with root access, not production builds.
+        String symlinkPath = FAKE_HIDRAW_DEVICE_PREFIX + name;
+        executeRootShellCommand("ln -sf " + realPath + " " + symlinkPath);
+        TestUtils.waitUntil(
+                symlinkPath + " should exist",
+                () -> !executeRootShellCommand("ls " + symlinkPath).isEmpty());
+        return symlinkPath;
     }
 
     private static byte[] expectConnectionSuccess(BrailleDisplayController controller,
