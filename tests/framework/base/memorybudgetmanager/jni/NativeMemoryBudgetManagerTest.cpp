@@ -496,20 +496,18 @@ protected:
  * Test basic usage of AMemoryBudgetManager_getPackageCurrentUsageBytes
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetPackageCurrentUsageBytes) {
-    if (isIsolatedProcess()) {
-        GTEST_SKIP() << "Isolated process cannot access cgroups to get package usage";
-    }
     long bytes = AMemoryBudgetManager_getPackageCurrentUsageBytes();
-    EXPECT_GT(bytes, 0);
+    if (isIsolatedProcess()) {
+        EXPECT_EQ(bytes, -EPERM);
+    } else {
+        EXPECT_GT(bytes, 0);
+    }
 }
 
 /**
  * Test basic usage of AMemoryBudgetManager_getProcessCurrentUsageBytes
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetProcessCurrentUsageBytes) {
-    if (isIsolatedProcess()) {
-        GTEST_SKIP() << "Isolated process cannot access cgroups to get process usage";
-    }
     int64_t bytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
     EXPECT_GT(bytes, 0);
 }
@@ -518,22 +516,20 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetProcessCurrentUsageBytes) {
  * Test that we can get the package memory.events fd and read it into a string.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetPackageMemoryPressureFdContent) {
-    if (isIsolatedProcess()) {
-        GTEST_SKIP() << "Isolated process cannot access cgroups to get package memory events fd";
-    }
     int fd = AMemoryBudgetManager_getPackageMemoryEventsFd();
-    ASSERT_GE(fd, 0);
-    std::string content = readMemEventsAndCloseFd(fd);
-    EXPECT_FALSE(content.empty());
+    if (isIsolatedProcess()) {
+        EXPECT_EQ(fd, -EPERM);
+    } else {
+        ASSERT_GE(fd, 0);
+        std::string content = readMemEventsAndCloseFd(fd);
+        EXPECT_FALSE(content.empty());
+    }
 }
 
 /**
  * Test that we can get the process memory.events and fd read it into a string.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetProcessMemoryPressureFdContent) {
-    if (isIsolatedProcess()) {
-        GTEST_SKIP() << "Isolated process cannot access cgroups to get process memory events fd";
-    }
     int fd = AMemoryBudgetManager_getProcessMemoryEventsFd();
     ASSERT_GE(fd, 0);
     std::string content = readMemEventsAndCloseFd(fd);
@@ -571,11 +567,12 @@ static int nativeTestParseEvents(int fd) {
  * struct has values which make sense.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testParsePackageEvents) {
-    if (isIsolatedProcess()) {
-        GTEST_SKIP() << "Isolated process cannot access cgroups to parse package events";
-    }
     int fd = AMemoryBudgetManager_getPackageMemoryEventsFd();
-    EXPECT_EQ(nativeTestParseEvents(fd), 0);
+    if (isIsolatedProcess()) {
+        EXPECT_EQ(fd, -EPERM);
+    } else {
+        EXPECT_EQ(nativeTestParseEvents(fd), 0);
+    }
 }
 
 /**
@@ -584,9 +581,6 @@ TEST_F(NativeMemoryBudgetManagerTest, testParsePackageEvents) {
  * struct has values which make sense.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testParseProcessEvents) {
-    if (isIsolatedProcess()) {
-        GTEST_SKIP() << "Isolated process cannot access cgroups to parse process events";
-    }
     int fd = AMemoryBudgetManager_getProcessMemoryEventsFd();
     EXPECT_EQ(nativeTestParseEvents(fd), 0);
 }
@@ -820,6 +814,36 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledProcessBudget) {
 
     AMemoryBudgetResult result = AMemoryBudgetManager_getProcessBudgetBytes(&bytes);
     EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED);
+}
+
+/**
+ * Test that isolated processes can read their budget.
+ */
+TEST_F(NativeMemoryBudgetManagerTest, testGetIsolatedProcessBudget) {
+    if (!isIsolatedProcess()) {
+        GTEST_SKIP() << "Skipping isolated process test on non-isolated process";
+    }
+    uint64_t bytes = 0;
+
+    AMemoryBudgetResult result = AMemoryBudgetManager_getProcessBudgetBytes(&bytes);
+    EXPECT_TRUE(result == AMEMORY_BUDGET_RESULT_SUCCESS ||
+                result == AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED);
+    if (result == AMEMORY_BUDGET_RESULT_SUCCESS) {
+        EXPECT_GT(bytes, 0);
+    }
+}
+
+/**
+ * Test that isolated processes cannot read their package budget.
+ */
+TEST_F(NativeMemoryBudgetManagerTest, testGetIsolatedPackageBudgetFails) {
+    if (!isIsolatedProcess()) {
+        GTEST_SKIP() << "Skipping isolated process test on non-isolated process";
+    }
+    uint64_t bytes = 0;
+
+    AMemoryBudgetResult result = AMemoryBudgetManager_getPackageBudgetBytes(&bytes);
+    EXPECT_EQ(result, AMEMORY_BUDGET_RESULT_ERROR_PERMISSION_DENIED);
 }
 
 /**
