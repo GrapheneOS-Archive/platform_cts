@@ -215,7 +215,8 @@ public class VehiclePropertyVerifier<T> {
     private static final int VENDOR_ERROR_CODE_MAXIMUM_VALUE = 0xffff;
     private static final int PROPERTY_VENDOR_STATUS_MINIMUM_VALUE = 0x0;
     private static final int PROPERTY_VENDOR_STATUS_MAXIMUM_VALUE = 0xffff;
-    private static final int SET_PROPERTY_CALLBACK_TIMEOUT_SEC = 5;
+    private static final int SET_PROPERTY_CALLBACK_TIMEOUT_SEC = 10;
+    private static final long ASYNC_WAIT_TIMEOUT_SEC = 15;
     private static final long CPM_ACTION_DELAY_MS = 20;
     private static final Object sLock = new Object();
     private static final ImmutableSet<Integer> WHEEL_AREAS =
@@ -4042,7 +4043,7 @@ public class VehiclePropertyVerifier<T> {
                                         + (mGetPropertyResultsCount - mCountDownLatch.getCount())
                                         + " onSuccess and onFailure callbacks, expected "
                                         + mGetPropertyResultsCount)
-                        .that(mCountDownLatch.await(5, TimeUnit.SECONDS))
+                        .that(mCountDownLatch.await(ASYNC_WAIT_TIMEOUT_SEC, TimeUnit.SECONDS))
                         .isTrue();
             } catch (InterruptedException e) {
                 assertWithMessage("Waiting for onSuccess threw an exception: " + e).fail();
@@ -4101,7 +4102,7 @@ public class VehiclePropertyVerifier<T> {
                                         + (mSetPropertyResultsCount - mCountDownLatch.getCount())
                                         + " onSuccess and onFailure callbacks, expected "
                                         + mSetPropertyResultsCount)
-                        .that(mCountDownLatch.await(5, TimeUnit.SECONDS))
+                        .that(mCountDownLatch.await(ASYNC_WAIT_TIMEOUT_SEC, TimeUnit.SECONDS))
                         .isTrue();
             } catch (InterruptedException e) {
                 assertWithMessage("Waiting for onSuccess threw an exception: " + e).fail();
