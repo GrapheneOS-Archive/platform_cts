@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class RtsTestRunner {
     private static final String TAG = "RtsTestRunner";
 
-    private final RtsHostConnection mHostConnection;
+    private final HostConnectionBridge mHostConnection;
     private final CtsVerifierReportLog mReportLog;
 
     private volatile CountDownLatch mConnectionLatch;
@@ -78,8 +78,8 @@ public class RtsTestRunner {
         }
     }
 
-    private final RtsHostConnection.Listener mConnectionListener =
-            new RtsHostConnection.Listener() {
+    private final HostConnectionBridge.Listener mConnectionListener =
+            new HostConnectionBridge.Listener() {
                 @Override
                 public void onServiceConnected() {
                     Log.d(TAG, "Connection bridge established. Signaling connection latch.");
@@ -105,7 +105,7 @@ public class RtsTestRunner {
             };
 
     /** Protected constructor for injecting mocks during testing. */
-    protected RtsTestRunner(RtsHostConnection hostConnection, CtsVerifierReportLog reportLog) {
+    protected RtsTestRunner(HostConnectionBridge hostConnection, CtsVerifierReportLog reportLog) {
         mHostConnection = hostConnection;
         mReportLog = reportLog;
         if (mHostConnection != null) {
@@ -179,10 +179,10 @@ public class RtsTestRunner {
                                 mHasDuplicateWrite.set(true);
                                 mDuplicateWriteMessage =
                                         "Duplicate test status update. Status already finalized"
-                                            + " to "
-                                            + mFirstStatus.name()
-                                            + ". Attempted update: "
-                                            + status.name();
+                                                + " to "
+                                                + mFirstStatus.name()
+                                                + ". Attempted update: "
+                                                + status.name();
                                 finishTest();
                                 return;
                             }

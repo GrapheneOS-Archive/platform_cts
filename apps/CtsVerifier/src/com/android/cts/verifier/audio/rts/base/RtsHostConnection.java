@@ -41,36 +41,32 @@ import java.util.Objects;
  * Android-style connection proxy class that orchestrates bindings to the remote bridge service,
  * passing dynamic intent endpoints parameters continuously between distinct runs.
  */
-public class RtsHostConnection {
+public class RtsHostConnection implements HostConnectionBridge {
     private static final String TAG = "RtsHostConnection";
 
     private RtsHostBridgeService mHostBridgeService;
     private boolean mIsBound = false;
     private final Context mContext;
-    private volatile Listener mListener;
+    private volatile HostConnectionBridge.Listener mListener;
 
     private String mTargetHost;
     private int mTargetPort = -1;
-
-    public interface Listener {
-        void onServiceConnected();
-
-        void onServiceDisconnected();
-    }
 
     public RtsHostConnection(Context context) {
         this(context, null);
     }
 
-    public RtsHostConnection(Context context, Listener listener) {
+    public RtsHostConnection(Context context, HostConnectionBridge.Listener listener) {
         mContext = context.getApplicationContext();
         mListener = listener;
     }
 
-    public void setListener(Listener listener) {
+    @Override
+    public void setListener(HostConnectionBridge.Listener listener) {
         mListener = listener;
     }
 
+    @Override
     public synchronized boolean bind(String host, int port) {
         mTargetHost = host;
         mTargetPort = port;
@@ -96,6 +92,7 @@ public class RtsHostConnection {
         return mContext.bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
     }
 
+    @Override
     public synchronized void unbind() {
         if (mIsBound) {
             mContext.unbindService(mConnection);
@@ -106,6 +103,7 @@ public class RtsHostConnection {
         mTargetPort = -1;
     }
 
+    @Override
     public boolean isBound() {
         return mIsBound;
     }
@@ -114,6 +112,7 @@ public class RtsHostConnection {
         return (mHostBridgeService != null) ? mHostBridgeService.getTestSyncStub() : null;
     }
 
+    @Override
     public boolean registerRtsTestTargets(List<RtsTestEntry> entries, @NonNull String displayMode) {
         Objects.requireNonNull(displayMode, "displayMode must not be null");
         TestSyncServiceGrpc.TestSyncServiceBlockingStub stub = getTestSyncStub();
@@ -129,6 +128,7 @@ public class RtsHostConnection {
         return false;
     }
 
+    @Override
     public void reportTestResult(RtsTestResult result) {
         TestSyncServiceGrpc.TestSyncServiceBlockingStub stub = getTestSyncStub();
         if (stub != null) {
@@ -137,6 +137,7 @@ public class RtsHostConnection {
         }
     }
 
+    @Override
     public void startTest(String testFqcn) {
         TestSyncServiceGrpc.TestSyncServiceBlockingStub stub = getTestSyncStub();
         if (stub != null) {
