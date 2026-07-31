@@ -40,7 +40,9 @@ public class BUG_475542441 extends NonRootSecurityTestCase {
 
             // Run DeviceTest in AttackerApp to trigger the exploit
             final String testPkg = "android.security.cts.bug_475542441.attacker";
-            runDeviceTests(new DeviceTestRunOptions(testPkg));
+            runDeviceTests(
+                    new DeviceTestRunOptions(testPkg)
+                            .setDisableHiddenApiCheck(/* disableHiddenApiCheck= */ true));
         } catch (Exception e) {
             assumeNoException(e);
         }
