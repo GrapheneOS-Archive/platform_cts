@@ -19,11 +19,8 @@ package android.bluetooth.cts
 import android.bluetooth.BluetoothLeAudioCodecConfig
 import android.bluetooth.test_utils.TestUtil.isBleSupported
 import android.os.Parcel
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.android.bluetooth.flags.Flags
 import com.android.compatibility.common.util.CddTest
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
@@ -35,8 +32,6 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BluetoothLeAudioCodecTest {
-    @get:Rule val checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
-
     private val codecTypeArray =
         intArrayOf(
             BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_LC3,
@@ -297,7 +292,6 @@ class BluetoothLeAudioCodecTest {
         assertThat(toBuilderCodecConfig.maxOctetsPerFrame).isEqualTo(maxOctetsPerFrame)
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_LEAUDIO_CODEC_ID_SUPPORT)
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     fun getCodecId() {
@@ -322,7 +316,6 @@ class BluetoothLeAudioCodecTest {
             .isEqualTo(BluetoothLeAudioCodecConfig.SOURCE_CODEC_TYPE_VENDOR_SPECIFIC)
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_LEAUDIO_CODEC_ID_SUPPORT)
     @CddTest(requirements = ["7.4.3/C-2-1"])
     @Test
     fun setInvalidCodecId() {
