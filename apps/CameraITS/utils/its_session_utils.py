@@ -3176,6 +3176,14 @@ def load_scene(cam, props, scene, tablet, chart_distance, lighting_check=True,
   if chart_scaling is not None:
     logging.debug('Using chart_scaling specified in config file')
     scene_path = os.path.join(os.environ['CAMERA_ITS_TOP'], 'tests', scene_name)
+    if not os.path.exists(scene_path):
+      for sub_dir in ['scene_extensions', 'scene_tele']:
+        temp_path = os.path.join(
+            os.environ['CAMERA_ITS_TOP'], 'tests', sub_dir, scene_name
+        )
+        if os.path.exists(temp_path):
+          scene_path = temp_path
+          break
     if math.isclose(chart_scaling, 1.0):
       file_name = f'{scene}' + file_extension
     else:
