@@ -76,6 +76,8 @@ class FutureResultActivity : Activity() {
         private val nextRequestCode = AtomicInteger(0)
     }
 
+    private val launchedRequestCodes = ConcurrentHashMap.newKeySet<Int>()
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val future = requests.remove(requestCode)
@@ -93,7 +95,20 @@ class FutureResultActivity : Activity() {
         val requestCode = nextRequestCode.getAndIncrement()
         val future = CompletableFuture<Result>()
         requests[requestCode] = future
+        launchedRequestCodes.add(requestCode)
         startActivityForResult(intent, requestCode)
         return future
+    }
+
+    /**
+     * Checks if all activities launched by this instance have returned their results.
+     *
+     * @return `true` if at least one activity was launched and all launched activities have
+     *   completed. `false` if no activities have been launched yet or if there are still pending
+     *   requests.
+     */
+    fun isResultReturned(): Boolean {
+        if (launchedRequestCodes.isEmpty()) return false
+        return launchedRequestCodes.none { requests.containsKey(it) }
     }
 }
