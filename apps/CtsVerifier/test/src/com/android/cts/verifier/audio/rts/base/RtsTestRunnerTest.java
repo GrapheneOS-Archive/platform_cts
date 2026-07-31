@@ -61,6 +61,7 @@ public class RtsTestRunnerTest {
     }
 
     private static class TestBaseDummy extends RtsBaseTest {
+        private volatile boolean mSetupExecuted = false;
         private volatile boolean mLogicExecuted = false;
         private final AudioMetricsRecord.MetricsRecordCase mRecordCase;
         private Exception mExceptionToThrow = null;
@@ -70,6 +71,15 @@ public class RtsTestRunnerTest {
         TestBaseDummy(Context context, AudioMetricsRecord.MetricsRecordCase recordCase) {
             super(context);
             mRecordCase = recordCase;
+        }
+
+        @Override
+        public void onTestSetup() {
+            mSetupExecuted = true;
+        }
+
+        boolean isSetupExecuted() {
+            return mSetupExecuted;
         }
 
         @Override
@@ -435,6 +445,52 @@ public class RtsTestRunnerTest {
         assertNotNull(caughtException.get());
         assertTrue(caughtException.get() instanceof InterruptedException);
         assertEquals(TestStatus.TEST_STATUS_FAILED, dummyTest.getTestInfo().getTestStatus());
+        assertTrue(mFakeHostConnection.wasUnbound());
+    }
+
+    @Test
+    public void testRunTestBlocking_onTestSetupExecuted() throws Exception {
+        TestBaseDummy dummyTest =
+                new TestBaseDummy(
+                        mContext, AudioMetricsRecord.MetricsRecordCase.AUDIO_WORKLOAD_TEST);
+        dummyTest.setTestInfoManager(
+                new AudioTestInfoManager(
+                        "audio_workload_test",
+                        "unfolded",
+                        AudioTestInfo.AudioTestHarness.UNSPECIFIED));
+
+        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+
+        assertTrue(dummyTest.isSetupExecuted());
+        assertTrue(dummyTest.isLogicExecuted());
+        assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
+        assertTrue(mFakeHostConnection.wasUnbound());
+    }
+
+    @Test
+    public void testRunTestBlocking_onTestSetupFailureSkipsLogic() throws Exception {
+        TestBaseDummy dummyTest =
+                new TestBaseDummy(
+                        mContext, AudioMetricsRecord.MetricsRecordCase.AUDIO_WORKLOAD_TEST) {
+                    @Override
+                    public void onTestSetup() {
+                        super.onTestSetup();
+                        markAsFailed("Setup failed due to missing device");
+                    }
+                };
+        dummyTest.setShouldMarkStatusInLogic(false);
+        dummyTest.setTestInfoManager(
+                new AudioTestInfoManager(
+                        "audio_workload_test",
+                        "unfolded",
+                        AudioTestInfo.AudioTestHarness.UNSPECIFIED));
+
+        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+
+        assertTrue(dummyTest.isSetupExecuted());
+        assertFalse(dummyTest.isLogicExecuted());
+        assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
+        assertEquals("Setup failed due to missing device", result.getMessage());
         assertTrue(mFakeHostConnection.wasUnbound());
     }
 }
