@@ -30,15 +30,15 @@ import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioT
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * Universal abstract framework template class extended by individual automated Subsystem Test Suite
  * (RTS) items. Governs isolated execution worker threads, time-bounded lifecycle blocks, and
  * thread-safe teardown consolidations.
  */
-// TODO(fredjksung): Remove AudioRTS annotation for base class once actual tests are implemented.
-@AudioRTS(enabled = false)
 public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifactReporter {
     private static final String TAG = "RtsBaseTest";
 
@@ -49,7 +49,9 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
     private AudioTestInfoManager mTestInfoManager;
 
     public RtsBaseTest(Context context) {
-        mContext = context.getApplicationContext();
+        Objects.requireNonNull(context, "context must not be null");
+        Context appCtx = context.getApplicationContext();
+        mContext = (appCtx != null) ? appCtx : context;
     }
 
     protected Context getContext() {
@@ -62,7 +64,15 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
     }
 
     protected void writeArtifact(String fileName, byte[] content) {
+        if (fileName == null || content == null) {
+            Log.e(TAG, "writeArtifact called with null fileName or content");
+            return;
+        }
         File dir = getArtifactDir(getTestInfo());
+        if (dir == null) {
+            Log.e(TAG, "Artifact directory is null");
+            return;
+        }
         if (!dir.exists()) {
             if (!dir.mkdirs()) {
                 Log.e(TAG, "Failed to create directory: " + dir.getAbsolutePath());
@@ -79,47 +89,53 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
     }
 
     protected void writeArtifact(String fileName, String content) {
-        writeArtifact(fileName, content.getBytes());
+        if (fileName == null || content == null) {
+            Log.e(TAG, "writeArtifact called with null fileName or content");
+            return;
+        }
+        writeArtifact(fileName, content.getBytes(StandardCharsets.UTF_8));
     }
 
     public void setTestConfig(Bundle config) {
         mConfig = config;
     }
 
-    Bundle getConfig() {
+    public Bundle getConfig() {
         return mConfig;
     }
 
     protected String getConfigString(String key, String defaultValue) {
-        return (mConfig != null && mConfig.containsKey(key))
-                ? mConfig.getString(key)
+        return (mConfig != null && key != null)
+                ? mConfig.getString(key, defaultValue)
                 : defaultValue;
     }
 
     protected int getConfigInt(String key, int defaultValue) {
-        return (mConfig != null && mConfig.containsKey(key)) ? mConfig.getInt(key) : defaultValue;
-    }
-
-    protected boolean getConfigBoolean(String key, boolean defaultValue) {
-        return (mConfig != null && mConfig.containsKey(key))
-                ? mConfig.getBoolean(key)
+        return (mConfig != null && key != null)
+                ? mConfig.getInt(key, defaultValue)
                 : defaultValue;
     }
 
-    void setTestInfoManager(AudioTestInfoManager manager) {
+    protected boolean getConfigBoolean(String key, boolean defaultValue) {
+        return (mConfig != null && key != null)
+                ? mConfig.getBoolean(key, defaultValue)
+                : defaultValue;
+    }
+
+    public void setTestInfoManager(AudioTestInfoManager manager) {
         mTestInfoManager = manager;
     }
 
-    void setReportLog(CtsVerifierReportLog reportLog) {
+    public void setReportLog(CtsVerifierReportLog reportLog) {
         mReportLog = reportLog;
     }
 
     static AudioTestHarness mapRigNameToHarness(String rigName) {
-        if (rigName == null || rigName.isEmpty()) {
+        if (rigName == null || rigName.trim().isEmpty()) {
             return AudioTestHarness.UNSPECIFIED;
         }
 
-        String upperRigName = rigName.toUpperCase(Locale.ROOT);
+        String upperRigName = rigName.trim().toUpperCase(Locale.ROOT);
         for (AudioTestHarness harness : AudioTestHarness.values()) {
             if (harness.name().equals(upperRigName)) {
                 return harness;

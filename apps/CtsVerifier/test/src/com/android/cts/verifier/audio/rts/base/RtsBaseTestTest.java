@@ -33,7 +33,6 @@ import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.audio.reportlog.AudioTestInfoManager;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
-import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.AudioTestHarness;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
@@ -122,6 +121,8 @@ public class RtsBaseTestTest {
         assertNotNull(test.getContext());
         assertEquals(mContext.getApplicationContext(), test.getContext());
         assertEquals(mContext.getApplicationContext(), test.getReporterContext());
+
+        assertThrows(NullPointerException.class, () -> new DummyRtsTest(null));
     }
 
     @Test
@@ -189,6 +190,7 @@ public class RtsBaseTestTest {
     public void testMapRigNameToHarness_nullOrEmpty_returnsUnspecified() {
         assertEquals(AudioTestHarness.UNSPECIFIED, RtsBaseTest.mapRigNameToHarness(null));
         assertEquals(AudioTestHarness.UNSPECIFIED, RtsBaseTest.mapRigNameToHarness(""));
+        assertEquals(AudioTestHarness.UNSPECIFIED, RtsBaseTest.mapRigNameToHarness("   "));
     }
 
     @Test
