@@ -17,8 +17,10 @@
 package android.voiceinteraction.cts.testcore;
 
 import android.app.DirectAction;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Bundle;
 import android.os.RemoteCallback;
 import android.util.Log;
@@ -47,13 +49,47 @@ public class VoiceInteractionSessionControl {
         mContext = context;
     }
 
+    /** Waits until MainInteractionService is bound and broadcasts ACTION_READY. */
+    public void waitForServiceReady() throws Exception {
+        CountDownLatch sharedLatch =
+                android.voiceinteraction.cts.AbstractVoiceInteractionTestCase.sServiceReadyLatch
+                        .get();
+        if (sharedLatch != null) {
+            if (!sharedLatch.await(Utils.getAdjustedOperationTimeoutMs(), TimeUnit.MILLISECONDS)) {
+                Log.w(TAG, "Service ACTION_READY broadcast not received in time via shared latch");
+            }
+            return;
+        }
+        final CountDownLatch latch = new CountDownLatch(1);
+        final BroadcastReceiver receiver =
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        latch.countDown();
+                    }
+                };
+        mContext.registerReceiver(
+                receiver, new IntentFilter(Utils.ACTION_READY), Context.RECEIVER_EXPORTED);
+        try {
+            if (!latch.await(Utils.getAdjustedOperationTimeoutMs(), TimeUnit.MILLISECONDS)) {
+                Log.w(TAG, "Service ACTION_READY broadcast not received in time");
+            }
+        } finally {
+            mContext.unregisterReceiver(receiver);
+        }
+    }
+
     protected void startVoiceInteractionSession(Intent intent) throws Exception {
+        waitForServiceReady();
+
         final CountDownLatch latch = new CountDownLatch(1);
 
-        final RemoteCallback callback = new RemoteCallback((result) -> {
-            mControl = result.getParcelable(Utils.VOICE_INTERACTION_KEY_CONTROL);
-            latch.countDown();
-        });
+        final RemoteCallback callback =
+                new RemoteCallback(
+                        (result) -> {
+                            mControl = result.getParcelable(Utils.VOICE_INTERACTION_KEY_CONTROL);
+                            latch.countDown();
+                        });
 
         intent.putExtra(Utils.VOICE_INTERACTION_KEY_CALLBACK, callback);
 
@@ -62,8 +98,7 @@ public class VoiceInteractionSessionControl {
 
         final long timeoutMs = Utils.getAdjustedOperationTimeoutMs();
         if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
-            throw new TimeoutException("activity not started in " + timeoutMs
-                    + "ms");
+            throw new TimeoutException("activity not started in " + timeoutMs + "ms");
         }
     }
 

@@ -36,7 +36,6 @@ import android.platform.test.annotations.AppModeFull;
 import android.provider.Settings;
 import android.util.Log;
 import android.voiceinteraction.common.Utils;
-import android.voiceinteraction.service.MainInteractionService;
 import android.voiceinteraction.service.MainInteractionSession;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -251,9 +250,7 @@ public class VoiceInteractionManifestAttributesTest {
                     }
                 };
         mContext.registerReceiver(
-                receiver,
-                new IntentFilter(MainInteractionService.ACTION_READY),
-                Context.RECEIVER_EXPORTED);
+                receiver, new IntentFilter(Utils.ACTION_READY), Context.RECEIVER_EXPORTED);
 
         try {
             runShellCommand(

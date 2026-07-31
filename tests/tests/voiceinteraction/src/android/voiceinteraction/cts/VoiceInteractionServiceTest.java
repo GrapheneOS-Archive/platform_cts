@@ -31,6 +31,7 @@ import static com.android.bedstead.harrier.UserType.WORK_PROFILE;
 import static com.android.bedstead.multiuser.MultiUserDeviceStateExtensionsKt.privateProfile;
 import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.testApps;
 import static com.android.compatibility.common.util.ActivitiesWatcher.ActivityLifecycle.RESUMED;
+import static com.android.eventlib.truth.EventLogsSubject.assertThat;
 import static com.android.queryable.queries.ActivityQuery.activity;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -287,15 +288,23 @@ public class VoiceInteractionServiceTest {
         assertThat(obtainedAssistData).isEqualTo(isAvailable);
     }
 
-    private TestAppInstance startActivityAndShowSession(UserReference userToStartActivity) {
+    private TestAppInstance startActivityAndShowSession(UserReference userToStartActivity)
+            throws Exception {
         sScreenshotEnabledManager.set("1");
         sStructureEnabledMgr.set("1");
         TestAppInstance instance = sTestApp.install(userToStartActivity);
         TestAppActivityReference activityReference =
                 instance.activities().query().whereActivity().exported().isTrue().get();
         activityReference.start();
-        mService.showSession(new Bundle(), VoiceInteractionSession.SHOW_WITH_SCREENSHOT
-                | VoiceInteractionSession.SHOW_WITH_ASSIST);
+        assertThat(activityReference.events().activityResumed()).eventOccurred();
+        // Give WindowManager time to register the work/private profile activity as the top
+        // foreground window across user profile boundaries before showing session.
+        // Without this brief stabilization window, onShowArgs can be null in ~60% of runs.
+        SystemClock.sleep(1000L * Utils.getAdjustedOperationTimeoutMs() / 5000L);
+        mService.showSession(
+                new Bundle(),
+                VoiceInteractionSession.SHOW_WITH_SCREENSHOT
+                        | VoiceInteractionSession.SHOW_WITH_ASSIST);
         return instance;
     }
 
@@ -535,7 +544,8 @@ public class VoiceInteractionServiceTest {
             }
 
             if (attempt == maxRetries) {
-                throw new AssertionError("Failed to initialize detector after " + maxRetries + " attempts");
+                throw new AssertionError(
+                        "Failed to initialize detector after " + maxRetries + " attempts");
             }
             SystemClock.sleep(1000); // Let system settle
             mService.resetState(); // Reset test service state
@@ -693,7 +703,8 @@ public class VoiceInteractionServiceTest {
             }
 
             if (attempt == maxRetries) {
-                throw new AssertionError("Failed to initialize detector after " + maxRetries + " attempts");
+                throw new AssertionError(
+                        "Failed to initialize detector after " + maxRetries + " attempts");
             }
             SystemClock.sleep(1000); // Let system settle
             mService.resetState(); // Reset test service state
