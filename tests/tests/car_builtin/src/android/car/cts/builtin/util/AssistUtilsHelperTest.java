@@ -156,6 +156,7 @@ public final class AssistUtilsHelperTest {
             return;
         }
 
+        listener.reset();
         AssistUtilsHelper.hideCurrentSession(mContext);
 
         listener.waitForSessionChange();
