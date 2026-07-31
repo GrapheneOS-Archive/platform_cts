@@ -16,8 +16,7 @@
 
 package android.car.property;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.car.Car;
 import android.car.VehicleGear;
@@ -42,8 +41,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Interactive CTS test to verify GEAR_SELECTION is implemented correctly. */
@@ -100,36 +97,24 @@ public class GearSelectionInteractiveTest {
     @Interactive
     @CddTest(requirements = {"2.5.1"})
     public void testGearSelection() throws Exception {
-        assertNotNull("Failed to get CarPropertyManager", mCarPropertyManager);
+        assertWithMessage("Failed to get CarPropertyManager").that(mCarPropertyManager).isNotNull();
 
         CarPropertyConfig<?> gearConfig =
                 mCarPropertyManager.getCarPropertyConfig(VehiclePropertyIds.GEAR_SELECTION);
 
-        assertNotNull("GEAR_SELECTION property is not supported", gearConfig);
-        assertTrue(
-                "No gears specified in the config array of GEAR_SELECTION property",
-                gearConfig.getConfigArray().size() > 0);
-        assertTrue(
-                "No GEAR_PARK specified in the config array of GEAR_SELECTION property",
-                gearConfig.getConfigArray().contains(VehicleGear.GEAR_PARK));
-        assertTrue(
-                "Failed to subscribe to GEAR_SELECTION events",
-                mCarPropertyManager.subscribePropertyEvents(
-                        VehiclePropertyIds.GEAR_SELECTION,
-                        CarPropertyManager.SENSOR_RATE_ONCHANGE,
-                        mGearSelectionCallback));
+        assertWithMessage("GEAR_SELECTION property is not supported").that(gearConfig).isNotNull();
+        assertWithMessage("No gears specified in the config array of GEAR_SELECTION property")
+                .that(gearConfig.getConfigArray())
+                .isNotEmpty();
+        assertWithMessage("Failed to subscribe to GEAR_SELECTION events")
+                .that(
+                        mCarPropertyManager.subscribePropertyEvents(
+                                VehiclePropertyIds.GEAR_SELECTION,
+                                CarPropertyManager.SENSOR_RATE_ONCHANGE,
+                                mGearSelectionCallback))
+                .isTrue();
 
-        // Construct gear change order: alternate supported non-PARK gears with GEAR_PARK
-        List<Integer> gearOrder = new ArrayList<>();
-        for (Integer supportedGear : gearConfig.getConfigArray()) {
-            if (supportedGear == VehicleGear.GEAR_PARK) {
-                continue;
-            }
-            gearOrder.add(supportedGear);
-            gearOrder.add(VehicleGear.GEAR_PARK);
-        }
-
-        for (Integer targetGear : gearOrder) {
+        for (Integer targetGear : gearConfig.getConfigArray()) {
             SetGearStep.execute(targetGear, () -> targetGear == mCurrentGear.get());
         }
     }

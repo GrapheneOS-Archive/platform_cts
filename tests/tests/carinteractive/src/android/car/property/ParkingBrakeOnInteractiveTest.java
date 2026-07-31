@@ -16,8 +16,7 @@
 
 package android.car.property;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.car.Car;
 import android.car.VehiclePropertyIds;
@@ -103,21 +102,22 @@ public class ParkingBrakeOnInteractiveTest {
     @Interactive
     @CddTest(requirements = {"2.5.1"})
     public void testParkingBrakeOn() throws Exception {
-        assertNotNull("Failed to get CarPropertyManager", mCarPropertyManager);
+        assertWithMessage("Failed to get CarPropertyManager").that(mCarPropertyManager).isNotNull();
 
         CarPropertyConfig<?> config =
                 mCarPropertyManager.getCarPropertyConfig(VehiclePropertyIds.PARKING_BRAKE_ON);
 
-        assertNotNull("PARKING_BRAKE_ON property is not supported", config);
-        assertTrue(
-                "Failed to subscribe to PARKING_BRAKE_ON events",
-                mCarPropertyManager.subscribePropertyEvents(
-                        VehiclePropertyIds.PARKING_BRAKE_ON,
-                        CarPropertyManager.SENSOR_RATE_ONCHANGE,
-                        mParkingBrakeCallback));
-        assertTrue(
-                "Timed out waiting for initial PARKING_BRAKE_ON callback",
-                mInitialCallbackLatch.await(CALLBACK_TIMEOUT_SEC, TimeUnit.SECONDS));
+        assertWithMessage("PARKING_BRAKE_ON property is not supported").that(config).isNotNull();
+        assertWithMessage("Failed to subscribe to PARKING_BRAKE_ON events")
+                .that(
+                        mCarPropertyManager.subscribePropertyEvents(
+                                VehiclePropertyIds.PARKING_BRAKE_ON,
+                                CarPropertyManager.SENSOR_RATE_ONCHANGE,
+                                mParkingBrakeCallback))
+                .isTrue();
+        assertWithMessage("Timed out waiting for initial PARKING_BRAKE_ON callback")
+                .that(mInitialCallbackLatch.await(CALLBACK_TIMEOUT_SEC, TimeUnit.SECONDS))
+                .isTrue();
 
         boolean initialState = mCurrentParkingBrakeOn.get();
         for (boolean targetState : new boolean[] {!initialState, initialState}) {
