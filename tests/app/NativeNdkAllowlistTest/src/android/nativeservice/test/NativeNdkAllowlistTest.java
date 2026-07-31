@@ -79,11 +79,11 @@ public class NativeNdkAllowlistTest {
         List<String[]> bannedFunctions = new ArrayList<>();
         String[][] contents = getFileContents();
         for (String[] file : contents) {
-            String symbolFileName = file[0];
+            String libraryName = file[0];
             String content = file[1];
             for (String line : content.split("\n")) {
                 if (!line.trim().isEmpty()) {
-                    bannedFunctions.add(new String[]{line.trim(), symbolFileName});
+                    bannedFunctions.add(new String[]{line.trim(), libraryName});
                 }
             }
         }
@@ -94,7 +94,7 @@ public class NativeNdkAllowlistTest {
     public String mBannedFunction;
 
     @Parameter(1)
-    public String mSymbolFileName;
+    public String mLibraryName;
 
     @Before
     public void setUp() throws Exception {
@@ -178,8 +178,8 @@ public class NativeNdkAllowlistTest {
     // b. Crashes with an unexpected message, which is detected by the stderr assertion.
     // c. Returns normally, which is detected by assertThrows.
     public void testBannedFunctions() throws Exception {
-        if (!mSymbolFileName.isEmpty()) {
-            String libName = mSymbolFileName.replace(".map.txt", ".so");
+        if (!mLibraryName.isEmpty()) {
+            String libName = mLibraryName + ".so";
             mService.loadLibrary(libName);
         }
         assertThrows(RemoteException.class, () -> mService.callFunc(mBannedFunction));
