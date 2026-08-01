@@ -323,6 +323,9 @@ public abstract class BaseJobSchedulerTest {
         } else {
             SystemUtil.runShellCommand(getInstrumentation(), "cmd battery unplug");
         }
+        // Sync battery stats rules/handlers to avoid a race condition between setting
+        // the plug state and the level, ensuring that broadcasts queue in order.
+        SystemUtil.runShellCommand(getInstrumentation(), "dumpsys batterystats --sync");
         int seq = Integer.parseInt(SystemUtil.runShellCommand(getInstrumentation(),
                 "cmd battery set -f level " + level).trim());
 
