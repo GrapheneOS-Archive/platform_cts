@@ -96,8 +96,8 @@ class NetworkLoggingTest {
                 val hasDeviceController =
                     description.getAnnotation(EnsureHasDeviceController::class.java) != null
 
-                if (hasDeviceController) {
-                    waitForDpmsCleanup()
+                if (hasDeviceController && Flags.multiUserManagementDeviceProvisioning()) {
+                    waitForMultiuserManagedDeviceProvisioningAllowed()
                 }
                 base.evaluate()
             }
@@ -151,7 +151,20 @@ class NetworkLoggingTest {
     )
     @CanSetPolicyTest(policy = [NetworkLogging::class, GlobalNetworkLogging::class])
     @Postsubmit(reason = "new test")
-    fun retrieveNetworkLogs_withInvalidBatch_returnsNull() {
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
+    fun retrieveNetworkLogs_withInvalidBatch_returnsNull_streamlined() {
+        runRetrieveNetworkLogsWithInvalidBatchReturnsNullTest()
+    }
+
+    @CanSetPolicyTest(policy = [NetworkLogging::class, GlobalNetworkLogging::class])
+    @Postsubmit(reason = "new test")
+    @RequireFlagsDisabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
+    @EnsureHasNoAdditionalUser
+    fun retrieveNetworkLogs_withInvalidBatch_returnsNull_nonStreamlined() {
+        runRetrieveNetworkLogsWithInvalidBatchReturnsNullTest()
+    }
+
+    private fun runRetrieveNetworkLogsWithInvalidBatchReturnsNullTest() {
         if (isProfileOwnerOnUser(deviceState.dpc())) {
             Assume.assumeTrue(
                 "Profile Owner on user is only allowed under streamlining flag",
@@ -172,7 +185,20 @@ class NetworkLoggingTest {
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#isNetworkLoggingEnabled"])
     @CanSetPolicyTest(policy = [NetworkLogging::class, GlobalNetworkLogging::class])
     @Postsubmit(reason = "new test")
-    fun isNetworkLoggingEnabled_networkLoggingIsNotEnabled_returnsFalse() {
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
+    fun isNetworkLoggingEnabled_networkLoggingIsNotEnabled_returnsFalse_streamlined() {
+        runIsNetworkLoggingEnabledNetworkLoggingIsNotEnabledReturnsFalseTest()
+    }
+
+    @CanSetPolicyTest(policy = [NetworkLogging::class, GlobalNetworkLogging::class])
+    @Postsubmit(reason = "new test")
+    @RequireFlagsDisabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
+    @EnsureHasNoAdditionalUser
+    fun isNetworkLoggingEnabled_networkLoggingIsNotEnabled_returnsFalse_nonStreamlined() {
+        runIsNetworkLoggingEnabledNetworkLoggingIsNotEnabledReturnsFalseTest()
+    }
+
+    private fun runIsNetworkLoggingEnabledNetworkLoggingIsNotEnabledReturnsFalseTest() {
         if (isProfileOwnerOnUser(deviceState.dpc())) {
             Assume.assumeTrue(
                 "Profile Owner on user is only allowed under streamlining flag",
@@ -197,7 +223,35 @@ class NetworkLoggingTest {
                 "android.app.admin.DevicePolicyManager#retrieveNetworkLogs",
             ]
     )
-    fun networkLogging_logsContainDnsEvents() {
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
+    fun networkLogging_logsContainDnsEvents_streamlined() {
+        runNetworkLoggingLogsContainDnsEventsTest()
+    }
+
+    @Postsubmit(reason = "new test")
+    @PolicyAppliesTest(policy = [NetworkLogging::class, GlobalNetworkLogging::class])
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setNetworkLoggingEnabled",
+                "android.app.admin.DeviceAdminReceiver#onNetworkLogsAvailable",
+                "android.app.admin.DelegatedAdminReceiver#onNetworkLogsAvailable",
+                "android.app.admin.DevicePolicyManager#retrieveNetworkLogs",
+            ]
+    )
+    @RequireFlagsDisabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
+    @EnsureHasNoAdditionalUser
+    fun networkLogging_logsContainDnsEvents_nonStreamlined() {
+        runNetworkLoggingLogsContainDnsEventsTest()
+    }
+
+    private fun runNetworkLoggingLogsContainDnsEventsTest() {
+        if (isProfileOwnerOnUser(deviceState.dpc())) {
+            Assume.assumeTrue(
+                "Profile Owner on user is only allowed under streamlining flag",
+                Flags.policyStreamliningNetworkLoggingEnabled(),
+            )
+        }
         removeUnaffiliatedUsersIfLoggingDeviceWide()
 
         try {
@@ -264,7 +318,35 @@ class NetworkLoggingTest {
                 "android.app.admin.DevicePolicyManager#retrieveNetworkLogs",
             ]
     )
-    fun networkLogging_logsContainConnectEvents() {
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
+    fun networkLogging_logsContainConnectEvents_streamlined() {
+        runNetworkLoggingLogsContainConnectEventsTest()
+    }
+
+    @Postsubmit(reason = "new test")
+    @PolicyAppliesTest(policy = [NetworkLogging::class, GlobalNetworkLogging::class])
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setNetworkLoggingEnabled",
+                "android.app.admin.DeviceAdminReceiver#onNetworkLogsAvailable",
+                "android.app.admin.DelegatedAdminReceiver#onNetworkLogsAvailable",
+                "android.app.admin.DevicePolicyManager#retrieveNetworkLogs",
+            ]
+    )
+    @RequireFlagsDisabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
+    @EnsureHasNoAdditionalUser
+    fun networkLogging_logsContainConnectEvents_nonStreamlined() {
+        runNetworkLoggingLogsContainConnectEventsTest()
+    }
+
+    private fun runNetworkLoggingLogsContainConnectEventsTest() {
+        if (isProfileOwnerOnUser(deviceState.dpc())) {
+            Assume.assumeTrue(
+                "Profile Owner on user is only allowed under streamlining flag",
+                Flags.policyStreamliningNetworkLoggingEnabled(),
+            )
+        }
         removeUnaffiliatedUsersIfLoggingDeviceWide()
 
         try {
@@ -376,6 +458,7 @@ class NetworkLoggingTest {
     @EnsureHasAdditionalUser
     @EnsureHasProfileOwner(onUser = ADDITIONAL_USER, affiliationIds = ["affiliated"])
     @ApiTest(apis = ["android.app.admin.DevicePolicyManager#retrieveNetworkLogs"])
+    @RequireFlagsEnabled(Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED)
     fun retrieveNetworkLogs_affiliatedAdditionalUser_doesNotThrowException() {
         if (isProfileOwnerOnUser(deviceState.dpc())) {
             Assume.assumeTrue(
@@ -698,12 +781,36 @@ class NetworkLoggingTest {
         TestApis.users().ensureNoOtherUsers()
     }
 
-    private fun waitForDpmsCleanup() {
-        Log.d(TAG, "DeviceController test detected. Waiting for DPMS state to clear...")
+    private fun waitForMultiuserManagedDeviceProvisioningAllowed() {
+        Log.d(
+            TAG,
+            "DeviceController test detected. " +
+                "Waiting for multi-user managed device provisioning to be allowed...",
+        )
         val dpm =
             TestApis.context()
                 .instrumentedContext()
                 .getSystemService(DevicePolicyManager::class.java)!!
+        val initialCheck =
+            TestApis.permissions()
+                .withPermission("android.permission.MANAGE_PROFILE_AND_DEVICE_OWNERS")
+                .use {
+                    dpm.checkProvisioningPrecondition(
+                        DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                        "com.android.DevicePolicyManagerRoleHolder",
+                    )
+                }
+        if (
+            initialCheck == DevicePolicyManager.STATUS_MULTIUSER_MANAGEMENT_NOT_SUPPORTED ||
+                initialCheck == DevicePolicyManager.STATUS_INCOMPATIBLE_OS_BUILD ||
+                initialCheck == DevicePolicyManager.STATUS_DEVICE_ADMIN_NOT_SUPPORTED
+        ) {
+            Log.d(
+                TAG,
+                "Provisioning action not supported (code $initialCheck). Skipping cleanup wait.",
+            )
+            return
+        }
 
         val originalStates = TestApis.users().all().associateWith { it.setupComplete }
         originalStates.keys.forEach { it.setupComplete = false }
