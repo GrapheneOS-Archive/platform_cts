@@ -21,6 +21,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import android.app.ActivityManager;
 import android.app.Flags;
 import android.app.MemoryBudgetManager;
 import android.content.Context;
@@ -441,5 +442,41 @@ public class MemoryBudgetManagerTest {
         Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
         MemoryBudgetManager manager = getMemoryBudgetManager();
         assertThrows(IllegalArgumentException.class, () -> manager.setProcessBudgetBytes(-1));
+    }
+
+    /**
+     * Test that calling {@link MemoryBudgetManager#setPackageBudgetBytes(long)} with a budget
+     * that exceeds system limits throws {@link IllegalArgumentException}.
+     */
+    @Test
+    public void testSetPackageBudgetBytesExceedsLimitThrows() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        long hugeBudget = getExceedLimitBudget();
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> manager.setPackageBudgetBytes(hugeBudget));
+    }
+
+    /**
+     * Test that calling {@link MemoryBudgetManager#setProcessBudgetBytes(long)} with a budget
+     * that exceeds system limits throws {@link IllegalArgumentException}.
+     */
+    @Test
+    public void testSetProcessBudgetBytesExceedsLimitThrows() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        long hugeBudget = getExceedLimitBudget();
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> manager.setProcessBudgetBytes(hugeBudget));
+    }
+
+    private static long getExceedLimitBudget() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        ActivityManager activityManager = context.getSystemService(ActivityManager.class);
+        ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
+        activityManager.getMemoryInfo(memoryInfo);
+        return memoryInfo.totalMem + 1024 * 1024 * 1024L; // totalMem + 1GB
     }
 }
