@@ -396,7 +396,7 @@ public class ChoreographerTest {
 
     @DisabledOnRavenwood(reason = "Flaky on Ravenwood due to lack of VSYNC")
     @Test
-    @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_NO_MORE_RESYNC)
+    @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_ANIMATION_TIME_API)
     public void testAnimationTimeMatchesAnimationUtils() {
         final BasicVsyncCallback callback =
                 new BasicVsyncCallback() {

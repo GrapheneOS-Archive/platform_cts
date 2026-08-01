@@ -10,6 +10,10 @@
             android:name=".ForegroundActivity"
             android:supportsPictureInPicture="true"
             android:exported="true" />
+        <!-- Required because shared PipActivity.onPause() attempts to launch BackgroundActivity -->
+        <activity
+            android:name=".BackgroundActivity"
+            android:exported="true" />
         <activity
             android:name=".PipActivity"
             android:exported="true"

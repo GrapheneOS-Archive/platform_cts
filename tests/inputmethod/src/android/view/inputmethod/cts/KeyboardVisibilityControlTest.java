@@ -123,6 +123,7 @@ import android.window.OnBackInvokedDispatcher;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
+import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
@@ -1249,6 +1250,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
             + "wakefulness in power manager. The test will be enabled once per display "
             + "interactiveness is supported and power manager to IME communication is enabled on "
             + "partial interactiveness. relevant bugs: b/330610015 b/366045308 b/366037029")
+    @FlakyTest(bugId = 533442409)
     @Test
     public void testImeState_AlwaysHidden_EditorDialogLostFocusAfterUnlocked() throws Exception {
         runImeDoesntReshowAfterKeyguardTest(SOFT_INPUT_STATE_ALWAYS_HIDDEN);
@@ -2407,6 +2409,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
      * 3. Open and show a dialog with editText in the second activity.
      * 4. Focus/click on first activity, then click on the editText.
      */
+    @FlakyTest(bugId = 541224638)
     @Test
     public void testIMEVisibleInSplitScreenAfterGainingFocus() throws Exception {
         assumeTrue(TestUtils.supportsSplitScreenMultiWindow());

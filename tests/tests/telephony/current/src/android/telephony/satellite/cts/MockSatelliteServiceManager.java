@@ -1376,7 +1376,7 @@ class MockSatelliteServiceManager {
         logd("stopExternalSatelliteService");
         try {
             TelephonyUtils.executeShellCommand(mInstrumentation,
-                    "am force-stop " + EXTERNAL_SATELLITE_PACKAGE);
+                    "am crash " + EXTERNAL_SATELLITE_PACKAGE);
             return true;
         } catch (Exception ex) {
             loge("stopExternalSatelliteService: ex=" + ex);
@@ -1388,7 +1388,7 @@ class MockSatelliteServiceManager {
         logd("stopExternalSatelliteGatewayService");
         try {
             TelephonyUtils.executeShellCommand(mInstrumentation,
-                    "am force-stop " + EXTERNAL_SATELLITE_GATEWAY_PACKAGE);
+                    "am crash " + EXTERNAL_SATELLITE_GATEWAY_PACKAGE);
             return true;
         } catch (Exception ex) {
             loge("stopExternalSatelliteGatewayService: ex=" + ex);
@@ -1404,7 +1404,7 @@ class MockSatelliteServiceManager {
         logd("stopExternalMockPointingUi");
         try {
             TelephonyUtils.executeShellCommand(mInstrumentation,
-                    "am force-stop " + EXTERNAL_POINTING_UI_PACKAGE);
+                    "am crash " + EXTERNAL_POINTING_UI_PACKAGE);
             return true;
         } catch (Exception ex) {
             loge("stopExternalMockPointingUi: ex=" + ex);

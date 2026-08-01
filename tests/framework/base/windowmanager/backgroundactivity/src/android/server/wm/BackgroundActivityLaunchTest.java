@@ -64,7 +64,6 @@ import static android.server.wm.backgroundactivity.appb.Components.APP_B_PACKAGE
 import static android.server.wm.backgroundactivity.appb.Components.APP_B_TEST_SERVICE;
 import static android.server.wm.backgroundactivity.appb33.Components.APP_B_33_FOREGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appb33.Components.APP_B_33_TEST_SERVICE;
-import static android.server.wm.backgroundactivity.appc.Components.APP_C_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appc.Components.APP_C_BIND_SERVICE_ACTIVITY;
 import static android.server.wm.backgroundactivity.appc33.Components.APP_C_33_BIND_SERVICE_ACTIVITY;
 import static android.server.wm.backgroundactivity.common.Components.EVENT_NOTIFIER_EXTRA;
@@ -209,6 +208,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         EventReceiver receiver =
                 new EventReceiver(Event.APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY);
         Intent intent = new Intent("StartNextMatchingActivityAction");
+        intent.setPackage(APP_A_PACKAGE_NAME);
         intent.setComponent(APP_A_START_NEXT_MATCHING_ACTIVITY);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(EVENT_NOTIFIER_EXTRA, receiver.getNotifier());
@@ -2110,10 +2110,15 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         mContext.startActivity(intent);
 
-        // Verify AppA SdkHost is in PiP
+        // Verify AppA SdkHost is in PiP (task may be null briefly during window transition)
         mWmState.waitForWithAmState(
-                state -> state.getTaskByActivity(APP_A_SDK_HOST_PIP_ACTIVITY).getWindowingMode()
-                        == android.app.WindowConfiguration.WINDOWING_MODE_PINNED,
+                state -> {
+                    WindowManagerState.Task task =
+                            state.getTaskByActivity(APP_A_SDK_HOST_PIP_ACTIVITY);
+                    return task != null
+                            && task.getWindowingMode()
+                                    == android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
+                },
                 "waiting for activity to enter PINNED windowing mode");
 
         // Create PendingIntent in AppA for AppA's BackgroundActivity
@@ -2191,10 +2196,14 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         mContext.startActivity(intent);
 
-        // Verify AppA PCC is in PiP
+        // Verify AppA PCC is in PiP (task may be null briefly during window transition)
         mWmState.waitForWithAmState(
-                state -> state.getTaskByActivity(APP_A_PCC_PIP_ACTIVITY).getWindowingMode()
-                        == android.app.WindowConfiguration.WINDOWING_MODE_PINNED,
+                state -> {
+                    WindowManagerState.Task task = state.getTaskByActivity(APP_A_PCC_PIP_ACTIVITY);
+                    return task != null
+                            && task.getWindowingMode()
+                                    == android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
+                },
                 "waiting for activity to enter PINNED windowing mode");
 
         // Create PendingIntent in AppA for AppA's BackgroundActivity

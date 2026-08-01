@@ -220,11 +220,11 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
     @Test
     @RequiresFlagsEnabled(FLAG_AGENT_AUTH_XDEVICE_TOKEN)
     fun testCreateCrossDeviceAuth_unassociatedDevice_throwsException() {
-        val obfuscatedDeviceId = "non_existent_device"
+        val associationToken = UUID.randomUUID()
 
         val outcomeReceiver = TestCrossDeviceOutcomeReceiver<ByteArray>()
         authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
-            obfuscatedDeviceId,
+            associationToken,
             testExecutor,
             outcomeReceiver
         )
@@ -1156,7 +1156,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
         assertThrows(NullPointerException::class.java) {
             authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
-                "device_id",
+                UUID.randomUUID(),
                 nullValue(),
                 outcomeReceiver
             )
@@ -1164,7 +1164,7 @@ public class AuthenticationPolicyManagerCrossDeviceTest {
 
         assertThrows(NullPointerException::class.java) {
             authenticationPolicyManager.createCrossDeviceAuthenticationRequest(
-                "device_id",
+                UUID.randomUUID(),
                 DIRECT_EXECUTOR,
                 nullValue()
             )

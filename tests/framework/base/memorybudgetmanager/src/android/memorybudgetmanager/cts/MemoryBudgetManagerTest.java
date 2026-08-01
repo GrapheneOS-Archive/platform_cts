@@ -18,8 +18,10 @@ package android.memorybudgetmanager.cts;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import android.app.ActivityManager;
 import android.app.Flags;
 import android.app.MemoryBudgetManager;
 import android.content.Context;
@@ -114,6 +116,14 @@ public class MemoryBudgetManagerTest {
         waitUntil(
                 () -> manager.getProcessCurrentUsageBytes() >= budgetBytes,
                 BUDGET_REACHED_TIMEOUT_MS);
+    }
+
+    private static void waitUntilPackageBudgetSet(MemoryBudgetManager manager, long budgetBytes) {
+        waitUntil(() -> manager.getPackageBudgetBytes() == budgetBytes, BUDGET_REACHED_TIMEOUT_MS);
+    }
+
+    private static void waitUntilProcessBudgetSet(MemoryBudgetManager manager, long budgetBytes) {
+        waitUntil(() -> manager.getProcessBudgetBytes() == budgetBytes, BUDGET_REACHED_TIMEOUT_MS);
     }
 
     private static MemoryBudgetManager getMemoryBudgetManager() {
@@ -306,5 +316,167 @@ public class MemoryBudgetManagerTest {
         } finally {
             thread.quitSafely();
         }
+    }
+
+    /**
+     * Test that {@link MemoryBudgetManager#getPackageBudgetBytes()} returns a valid positive budget
+     * or {@link MemoryBudgetManager#LIMIT_IS_DISABLED} when no package budget is set.
+     */
+    @Test
+    public void testGetPackageBudgetBytes() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        long bytes = manager.getPackageBudgetBytes();
+        assertTrue(
+                "Expected positive or disabled package budget bytes, got: " + bytes,
+                bytes > 0 || bytes == MemoryBudgetManager.LIMIT_IS_DISABLED);
+    }
+
+    /**
+     * Test that {@link MemoryBudgetManager#getProcessBudgetBytes()} returns a valid positive budget
+     * or {@link MemoryBudgetManager#LIMIT_IS_DISABLED} when no process budget is set.
+     */
+    @Test
+    public void testGetProcessBudgetBytes() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        long bytes = manager.getProcessBudgetBytes();
+        assertTrue(
+                "Expected positive or disabled process budget bytes, got: " + bytes,
+                bytes > 0 || bytes == MemoryBudgetManager.LIMIT_IS_DISABLED);
+    }
+
+    /**
+     * Test setting a package budget via {@link MemoryBudgetManager#setPackageBudgetBytes(long)} and
+     * clearing it via {@link MemoryBudgetManager#clearPackageBudget()}.
+     */
+    @Test
+    public void testSetAndClearPackageBudgetBytes() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        long initialBudget = manager.getPackageBudgetBytes();
+        long usage = manager.getPackageCurrentUsageBytes();
+        long baselineBytes = usage > 0 ? usage : 30 * MB;
+        long targetBudget = Math.max(40 * MB, baselineBytes + 10 * MB);
+
+        try {
+            manager.setPackageBudgetBytes(targetBudget);
+            waitUntilPackageBudgetSet(manager, targetBudget);
+            assertEquals(
+                    "Package budget should match the value set",
+                    targetBudget,
+                    manager.getPackageBudgetBytes());
+
+            long secondTargetBudget = targetBudget + 10 * MB;
+            manager.setPackageBudgetBytes(secondTargetBudget);
+            waitUntilPackageBudgetSet(manager, secondTargetBudget);
+            assertEquals(
+                    "Package budget should match the updated value set",
+                    secondTargetBudget,
+                    manager.getPackageBudgetBytes());
+        } finally {
+            manager.clearPackageBudget();
+        }
+        waitUntilPackageBudgetSet(manager, initialBudget);
+        assertEquals(
+                "Package budget should be restored after clear",
+                initialBudget,
+                manager.getPackageBudgetBytes());
+    }
+
+    /**
+     * Test setting a process budget via {@link MemoryBudgetManager#setProcessBudgetBytes(long)} and
+     * clearing it via {@link MemoryBudgetManager#clearProcessBudget()}.
+     */
+    @Test
+    public void testSetAndClearProcessBudgetBytes() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        long initialBudget = manager.getProcessBudgetBytes();
+        long usage = manager.getProcessCurrentUsageBytes();
+        long baselineBytes = usage > 0 ? usage : 30 * MB;
+        long targetBudget = Math.max(40 * MB, baselineBytes + 10 * MB);
+
+        try {
+            manager.setProcessBudgetBytes(targetBudget);
+            waitUntilProcessBudgetSet(manager, targetBudget);
+            assertEquals(
+                    "Process budget should match the value set",
+                    targetBudget,
+                    manager.getProcessBudgetBytes());
+
+            long secondTargetBudget = targetBudget + 10 * MB;
+            manager.setProcessBudgetBytes(secondTargetBudget);
+            waitUntilProcessBudgetSet(manager, secondTargetBudget);
+            assertEquals(
+                    "Process budget should match the updated value set",
+                    secondTargetBudget,
+                    manager.getProcessBudgetBytes());
+        } finally {
+            manager.clearProcessBudget();
+        }
+        waitUntilProcessBudgetSet(manager, initialBudget);
+        assertEquals(
+                "Process budget should be restored after clear",
+                initialBudget,
+                manager.getProcessBudgetBytes());
+    }
+
+    /**
+     * Test that calling {@link MemoryBudgetManager#setPackageBudgetBytes(long)} with an invalid
+     * negative budget throws {@link IllegalArgumentException}.
+     */
+    @Test
+    public void testSetPackageBudgetBytesInvalid() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        assertThrows(IllegalArgumentException.class, () -> manager.setPackageBudgetBytes(-1));
+    }
+
+    /**
+     * Test that calling {@link MemoryBudgetManager#setProcessBudgetBytes(long)} with an invalid
+     * negative budget throws {@link IllegalArgumentException}.
+     */
+    @Test
+    public void testSetProcessBudgetBytesInvalid() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        assertThrows(IllegalArgumentException.class, () -> manager.setProcessBudgetBytes(-1));
+    }
+
+    /**
+     * Test that calling {@link MemoryBudgetManager#setPackageBudgetBytes(long)} with a budget
+     * that exceeds system limits throws {@link IllegalArgumentException}.
+     */
+    @Test
+    public void testSetPackageBudgetBytesExceedsLimitThrows() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        long hugeBudget = getExceedLimitBudget();
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> manager.setPackageBudgetBytes(hugeBudget));
+    }
+
+    /**
+     * Test that calling {@link MemoryBudgetManager#setProcessBudgetBytes(long)} with a budget
+     * that exceeds system limits throws {@link IllegalArgumentException}.
+     */
+    @Test
+    public void testSetProcessBudgetBytesExceedsLimitThrows() {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        long hugeBudget = getExceedLimitBudget();
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> manager.setProcessBudgetBytes(hugeBudget));
+    }
+
+    private static long getExceedLimitBudget() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        ActivityManager activityManager = context.getSystemService(ActivityManager.class);
+        ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
+        activityManager.getMemoryInfo(memoryInfo);
+        return memoryInfo.totalMem + 1024 * 1024 * 1024L; // totalMem + 1GB
     }
 }

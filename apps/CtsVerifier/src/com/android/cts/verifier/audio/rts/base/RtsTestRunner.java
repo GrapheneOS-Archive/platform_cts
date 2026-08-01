@@ -235,15 +235,20 @@ public class RtsTestRunner {
                         test.getTestInfo().getTestStatus(), test.getTestInfo().getTestDetail());
             }
 
-            // 3. Run actual test logic
+            // 3. Run test setup and test logic
             test.clearArtifacts(test.getTestInfo());
-            test.runTestLogic();
+            test.onTestSetup();
+            if (test.getTestInfo().getTestStatus() != TestStatus.TEST_STATUS_FAILED) {
+                test.runTestLogic();
 
-            // 4. Block thread waiting for test completion (or timeout)
-            Log.d(TAG, "Waiting for test completion (timeout=" + executionTimeoutSec + "s)...");
-            if (!mLifecycleLatch.await(executionTimeoutSec, TimeUnit.SECONDS)) {
-                test.markAsFailed(
-                        "Framework execution timeout after " + executionTimeoutSec + " seconds.");
+                // 4. Block thread waiting for test completion (or timeout)
+                Log.d(TAG, "Waiting for test completion (timeout=" + executionTimeoutSec + "s)...");
+                if (!mLifecycleLatch.await(executionTimeoutSec, TimeUnit.SECONDS)) {
+                    test.markAsFailed(
+                            "Framework execution timeout after "
+                                    + executionTimeoutSec
+                                    + " seconds.");
+                }
             }
 
         } catch (TimeoutException e) {

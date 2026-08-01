@@ -111,9 +111,7 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
     }
 
     protected int getConfigInt(String key, int defaultValue) {
-        return (mConfig != null && key != null)
-                ? mConfig.getInt(key, defaultValue)
-                : defaultValue;
+        return (mConfig != null && key != null) ? mConfig.getInt(key, defaultValue) : defaultValue;
     }
 
     protected boolean getConfigBoolean(String key, boolean defaultValue) {
@@ -153,6 +151,18 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
      * complete.
      */
     protected abstract void runTestLogic();
+
+    /**
+     * Synchronous setup hook executed prior to {@link #runTestLogic()}.
+     *
+     * <p>Subclasses can override this method to perform synchronous local preparation (e.g. backing
+     * up volume settings, initializing buffers, or issuing synchronous gRPC calls to configure rig
+     * hardware peripherals).
+     *
+     * <p>If setup fails, call {@link #markAsFailed(String)} or throw an exception to skip test
+     * logic execution and proceed directly to {@link #onTestCleanup()}.
+     */
+    protected void onTestSetup() {}
 
     /** Teardown hook allowing concrete tests to safely release local resources before reporting. */
     protected void onTestCleanup() {}
