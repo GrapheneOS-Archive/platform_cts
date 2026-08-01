@@ -100,6 +100,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 
 /**
  * A class for verifying the implementation for one VHAL property.
@@ -1614,8 +1615,24 @@ public class VehiclePropertyVerifier<T> {
      *
      * <p>Returns empty list if we don't know possible values.
      */
+    @SuppressWarnings("unchecked")
     public List<T> getPossibleValues(int areaId) {
         CarPropertyConfig<T> carPropertyConfig = getCarPropertyConfig();
+        if (isAtLeastB()) {
+            AreaIdConfig<T> areaIdConfig = carPropertyConfig.getAreaIdConfig(areaId);
+            if (areaIdConfig.hasSupportedValuesList()) {
+                List<T> supportedValues = getSupportedValuesList(areaId);
+                if (supportedValues != null) {
+                    return supportedValues;
+                }
+            }
+            if (areaIdConfig.hasMinSupportedValue() && areaIdConfig.hasMaxSupportedValue()) {
+                List<T> minMaxSupportedValues = getMinMaxSupportedValues(areaId);
+                if (minMaxSupportedValues != null) {
+                    return minMaxSupportedValues;
+                }
+            }
+        }
         if (mSupportedValuesGenerator.isPresent()) {
             return mSupportedValuesGenerator
                     .get()
@@ -1623,9 +1640,63 @@ public class VehiclePropertyVerifier<T> {
         } else if (Boolean.class.equals(carPropertyConfig.getPropertyType())) {
             return (List<T>) List.of(Boolean.TRUE, Boolean.FALSE);
         } else if (Integer.class.equals(carPropertyConfig.getPropertyType())) {
-            return (List<T>) getPossibleIntegerValues(areaId);
+            return (List<T>) getPossibleIntegerValuesFromConfig(areaId);
         }
         return List.of();
+    }
+
+    private List<T> getSupportedValuesList(int areaId) {
+        List<T> supportedValues = mCarPropertyManager.getSupportedValuesList(mPropertyId, areaId);
+        if (supportedValues == null) {
+            return null;
+        }
+        return supportedValues.stream()
+                .filter(val -> !mAllPossibleUnwritableValues.contains(val))
+                .filter(val -> !mAllPossibleUnavailableValues.contains(val))
+                .toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<T> getMinMaxSupportedValues(int areaId) {
+        CarPropertyConfig<T> carPropertyConfig = getCarPropertyConfig();
+        MinMaxSupportedValue<T> minMaxSupportedValue =
+                mCarPropertyManager.getMinMaxSupportedValue(mPropertyId, areaId);
+        T minValue = minMaxSupportedValue.getMinValue();
+        T maxValue = minMaxSupportedValue.getMaxValue();
+        if (minValue == null || maxValue == null) {
+            return null;
+        }
+        if (carPropertyConfig.getPropertyType() == Integer.class) {
+            return (List<T>) generateIntegerPossibleValues((Integer) minValue, (Integer) maxValue);
+        } else if (carPropertyConfig.getPropertyType() == Long.class) {
+            return (List<T>) generateLongPossibleValues((Long) minValue, (Long) maxValue);
+        } else if (carPropertyConfig.getPropertyType() == Float.class) {
+            return (List<T>) generateFloatPossibleValues((Float) minValue, (Float) maxValue);
+        }
+        return null;
+    }
+
+    /** Generates a list of floats containing min, max, and all intermediate whole numbers. */
+    public static List<Float> generateFloatPossibleValues(float min, float max) {
+        List<Float> possibleValues = new ArrayList<>();
+        possibleValues.add(min);
+        int start = (int) Math.floor(min) + 1;
+        int end = (int) Math.ceil(max) - 1;
+        for (int setValue = start; setValue <= end; setValue++) {
+            possibleValues.add((float) setValue);
+        }
+        possibleValues.add(max);
+        return possibleValues;
+    }
+
+    /** Generates a list of integers inclusive of min and max. */
+    public static List<Integer> generateIntegerPossibleValues(int min, int max) {
+        return IntStream.rangeClosed(min, max).boxed().collect(Collectors.toList());
+    }
+
+    /** Generates a list of longs inclusive of min and max. */
+    public static List<Long> generateLongPossibleValues(long min, long max) {
+        return LongStream.rangeClosed(min, max).boxed().collect(Collectors.toList());
     }
 
     public static boolean isAtLeastR() {
@@ -1656,8 +1727,8 @@ public class VehiclePropertyVerifier<T> {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN;
     }
 
-    /** Gets the possible values for an integer property. */
-    private List<Integer> getPossibleIntegerValues(int areaId) {
+    /** Gets the possible values for an integer property from static config. */
+    private List<Integer> getPossibleIntegerValuesFromConfig(int areaId) {
         CarPropertyConfig<T> carPropertyConfig = getCarPropertyConfig();
         List<Integer> possibleValues = new ArrayList<>();
         if (mVerifySetterWithConfigArrayValues) {
@@ -1688,13 +1759,8 @@ public class VehiclePropertyVerifier<T> {
                                     + VehiclePropertyIds.toString(mPropertyId))
                     .that(minValue != null && maxValue != null)
                     .isTrue();
-            List<Integer> valuesToSet =
-                    IntStream.rangeClosed(minValue.intValue(), maxValue.intValue())
-                            .boxed()
-                            .collect(Collectors.toList());
-            for (int i = 0; i < valuesToSet.size(); i++) {
-                possibleValues.add(valuesToSet.get(i));
-            }
+            possibleValues.addAll(
+                    generateIntegerPossibleValues(minValue.intValue(), maxValue.intValue()));
         }
         return possibleValues;
     }
