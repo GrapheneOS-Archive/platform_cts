@@ -1935,13 +1935,12 @@ public class VehiclePropertyVerifiers {
                                     evChargeCurrentDrawLimitConfigArray.get(0);
 
                             assertWithMessage(
-                                            "EV_CHARGE_CURRENT_DRAW_LIMIT value must be greater"
-                                                    + " than 0")
+                                            "EV_CHARGE_CURRENT_DRAW_LIMIT value must be at least 0")
                                     .that(evChargeCurrentDrawLimit)
-                                    .isGreaterThan(0);
+                                    .isAtLeast(0);
                             assertWithMessage(
-                                            "EV_CHARGE_CURRENT_DRAW_LIMIT value must be less than"
-                                                + " or equal to max current draw by the vehicle")
+                                            "EV_CHARGE_CURRENT_DRAW_LIMIT value must be at most"
+                                                    + " max current draw allowed by vehicle")
                                     .that(evChargeCurrentDrawLimit)
                                     .isAtMost(maxCurrentDrawThresholdAmps);
                         })
@@ -1949,8 +1948,12 @@ public class VehiclePropertyVerifiers {
                         (verifierContext, carPropertyConfig, areaId) -> {
                             // First value in the configArray specifies the max current draw allowed
                             // by the vehicle.
-                            return ImmutableList.of(
-                                    carPropertyConfig.getConfigArray().get(0).floatValue());
+                            int maxDraw = carPropertyConfig.getConfigArray().get(0);
+                            ImmutableList.Builder<Float> builder = ImmutableList.builder();
+                            for (int i = 0; i <= maxDraw; i++) {
+                                builder.add((float) i);
+                            }
+                            return builder.build();
                         });
     }
 
@@ -1995,10 +1998,9 @@ public class VehiclePropertyVerifiers {
 
                             if (evChargePercentLimitConfigArray.isEmpty()) {
                                 assertWithMessage(
-                                                "EV_CHARGE_PERCENT_LIMIT value must be greater than"
-                                                        + " 0")
+                                                "EV_CHARGE_PERCENT_LIMIT value must be at least 0")
                                         .that(evChargePercentLimit)
-                                        .isGreaterThan(0);
+                                        .isAtLeast(0);
                                 assertWithMessage(
                                                 "EV_CHARGE_PERCENT_LIMIT value must be at most 100")
                                         .that(evChargePercentLimit)
@@ -2022,10 +2024,10 @@ public class VehiclePropertyVerifiers {
                                 }
                             } else {
                                 // If the configArray is not specified, then values between 0 and
-                                // 100 percent must
-                                // be supported.
-                                possibleValues.add(0f);
-                                possibleValues.add(100f);
+                                // 100 percent must be supported.
+                                for (int i = 0; i <= 100; i++) {
+                                    possibleValues.add((float) i);
+                                }
                             }
                             return possibleValues.build();
                         });
@@ -3983,10 +3985,11 @@ public class VehiclePropertyVerifiers {
                                 }
                             } else {
                                 // If the configArray is not specified, then use min/max values.
-                                Float minValueFloat = (Float) carPropertyConfig.getMinValue(areaId);
-                                Float maxValueFloat = (Float) carPropertyConfig.getMaxValue(areaId);
-                                possibleValues.add(minValueFloat);
-                                possibleValues.add(maxValueFloat);
+                                float min = (Float) carPropertyConfig.getMinValue(areaId);
+                                float max = (Float) carPropertyConfig.getMaxValue(areaId);
+                                possibleValues.addAll(
+                                        VehiclePropertyVerifier.generateFloatPossibleValues(
+                                                min, max));
                             }
                             return possibleValues.build();
                         });
