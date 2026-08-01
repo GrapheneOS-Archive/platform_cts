@@ -83,7 +83,7 @@ public class HotwordAudioEgressEventReportedStatsTest extends DeviceTestCase imp
         ConfigUtils.removeConfig(getDevice());
         ReportUtils.clearReports(getDevice());
         DeviceUtils.installStatsdTestApp(getDevice(), mCtsBuild);
-        DeviceUtils.installTestApp(getDevice(), TEST_APK, TEST_PKG, mCtsBuild);
+        DeviceUtils.installTestAppWithAdb(getDevice(), TEST_APK, TEST_PKG, mCtsBuild);
         Thread.sleep(AtomTestUtils.WAIT_TIME_LONG);
 
         // Upload config to collect HotwordAudioEgressEventReported event.
