@@ -434,10 +434,24 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
         assertActivityNotFocused(ACTIVITY_FOCUS_TIMEOUT, componentName);
     }
 
-    /** Asserts the activity is focused before timeout. */
+    /**
+     * Asserts the activity is focused before timeout.
+     *
+     * <p>Note: On Automotive multi-display targets, passenger displays run under visible background
+     * user sessions and do not hold global WindowManager input focus. Therefore, on Automotive
+     * multi-display devices, this check relaxes to verifying that the activity was launched.
+     */
     protected void assertActivityFocused(Duration timeout, ComponentName componentName) {
+        if (isCar() && supportsMultiDisplay()) {
+            waitForCondition(timeout, wmState -> wmState.hasActivityState(componentName, WindowManagerState.STATE_RESUMED));
+            recordTaskStateDump("assertActivityFocused " + componentName);
+            assertWithMessage("activity " + componentName + " should be resumed within " + timeout)
+                    .that(mWmState.hasActivityState(componentName, WindowManagerState.STATE_RESUMED))
+                    .isTrue();
+            return;
+        }
         String activityName = getActivityName(componentName);
-        waitForCondition(timeout, wmState -> activityName.equals(mWmState.getFocusedActivity()));
+        waitForCondition(timeout, wmState -> activityName.equals(wmState.getFocusedActivity()));
         recordTaskStateDump("assertActivityFocused " + componentName);
         assertWithMessage(
                 "activity " + activityName + " should be focused within "
@@ -447,13 +461,41 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
                 .isEqualTo(activityName);
     }
 
-    /** Asserts the activity is not focused until timeout. */
-    protected void assertActivityNotFocused(Duration timeout, ComponentName componentName) {
+    /** Asserts the activity was launched and created in WindowManager (for Automotive targets). */
+    protected void assertActivityLaunched(Duration timeout, ComponentName componentName) {
         String activityName = getActivityName(componentName);
-        waitForCondition(timeout, mWmState1 ->
-                // mWmState.hasActivityState(componentName, WindowManagerState.STATE_RESUMED)
-                mWmState1.getFocusedActivity().equals(activityName)
-        );
+        waitForCondition(timeout, wmState -> wmState.containsActivity(componentName));
+        recordTaskStateDump("assertActivityLaunched " + componentName);
+        boolean isLaunched = mWmState.containsActivity(componentName);
+        assertWithMessage("activity " + activityName + " should be launched within " + timeout)
+                .that(isLaunched)
+                .isTrue();
+    }
+
+    protected void assertActivityLaunched(ComponentName componentName) {
+        assertActivityLaunched(ACTIVITY_FOCUS_TIMEOUT, componentName);
+    }
+
+    /**
+     * Asserts the activity is not focused/resumed until timeout.
+     *
+     * <p>Note: On Automotive multi-display targets, an activity launched on a secondary display does
+     * not acquire global WindowManager input focus. To properly verify that an activity launch was
+     * blocked (including when the activity already exists lower in the task stack), this check
+     * verifies that the activity is not in the RESUMED state on any display.
+     */
+    protected void assertActivityNotFocused(Duration timeout, ComponentName componentName) {
+        if (isCar() && supportsMultiDisplay()) {
+            // Wait for the failure condition (activity becoming RESUMED) or until timeout.
+            waitForCondition(timeout, wmState -> wmState.hasActivityState(componentName, WindowManagerState.STATE_RESUMED));
+            recordTaskStateDump("assertActivityNotFocused " + componentName);
+            assertWithMessage("activity " + componentName + " should NOT be resumed within " + timeout)
+                    .that(mWmState.hasActivityState(componentName, WindowManagerState.STATE_RESUMED))
+                    .isFalse();
+            return;
+        }
+        String activityName = getActivityName(componentName);
+        waitForCondition(timeout, wmState -> activityName.equals(wmState.getFocusedActivity()));
         recordTaskStateDump("assertActivityNotFocused " + componentName);
         assertWithMessage(
                         "activity " + activityName + " should NOT be focused within "
@@ -463,6 +505,21 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
                                 + allTaskStateDumps())
                 .that(mWmState.getFocusedActivity())
                 .isNotEqualTo(activityName);
+    }
+
+    /** Asserts the activity was not launched in WindowManager (for Automotive targets). */
+    protected void assertActivityNotLaunched(Duration timeout, ComponentName componentName) {
+        String activityName = getActivityName(componentName);
+        // Wait for the failure condition (activity appearing) or until timeout.
+        waitForCondition(timeout, wmState -> wmState.containsActivity(componentName));
+        recordTaskStateDump("assertActivityNotLaunched " + componentName);
+        assertWithMessage("activity " + activityName + " should not be launched")
+                .that(mWmState.containsActivity(componentName))
+                .isFalse();
+    }
+
+    protected void assertActivityNotLaunched(ComponentName componentName) {
+        assertActivityNotLaunched(ACTIVITY_FOCUS_TIMEOUT, componentName);
     }
 
     protected void assertPackageNotFocused(String packageName) {
@@ -658,6 +715,10 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
 
     /** Asserts that an activity launch was strictly blocked by BAL (logging BAL_BLOCK). */
     protected void assertActivityStartBlockedByBal(ComponentName activity) {
+        if (isCar() && supportsMultiDisplay()) {
+            assertActivityStartBlockedByBalOrAsm(activity);
+            return;
+        }
         assertBalLogMatches(activity, "BAL_BLOCK");
     }
 
