@@ -1640,6 +1640,9 @@ public class JobThrottlingTest {
             mUiDevice.executeShellCommand("cmd battery set ac 1");
             final int curLevel = Integer.parseInt(
                     mUiDevice.executeShellCommand("dumpsys battery get level").trim());
+            // Sync battery stats rules/handlers to avoid a race condition between setting
+            // the plug state and the level, ensuring that broadcasts queue in order.
+            mUiDevice.executeShellCommand("dumpsys batterystats --sync");
             command = "cmd battery set -f level " + Math.min(100, curLevel + 1);
         } else {
             command = "cmd battery unplug -f";
