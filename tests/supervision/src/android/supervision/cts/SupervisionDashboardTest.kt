@@ -16,10 +16,8 @@
 
 package android.supervision.cts
 
-import android.app.supervision.flags.Flags
 import android.content.Intent
 import android.provider.Settings
-import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.annotations.RequireNotAutomotive
 import com.android.compatibility.common.util.ApiTest
@@ -34,7 +32,6 @@ class SupervisionDashboardTest : BaseSupervisionTest() {
 
     @Test
     @ApiTest(apis = ["android.provider.Settings#ACTION_SUPERVISION_SETTINGS"])
-    @RequireFlagsEnabled(Flags.FLAG_ENABLE_SUPERVISION_SETTINGS_UI_UPDATES)
     @RequireNotAutomotive(reason = "Activity not present on automotive")
     fun supervisionSettingsIntent_resolvesToSettings() {
         assume().that(getPackageInfo("com.android.settings")).isNotNull()
