@@ -3271,6 +3271,7 @@ public class StylusHandwritingTest extends EndToEndImeTestBase {
             // Launch an Activity with a full-screen EditText
             final AtomicReference<EditText> editTextRef = new AtomicReference<>();
             new TestActivity.Starter()
+                    .asNewTask()
                     .withWindowingMode(WINDOWING_MODE_FULLSCREEN)
                     .startSync(
                             activity -> {
