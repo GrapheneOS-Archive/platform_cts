@@ -1042,11 +1042,12 @@ public class AtomTests {
 
         String packageName = context.getPackageName();
         String certHash = getCertificateHashAsString(packageName, context);
+        String rule = certHash + ":" + packageName;
 
         ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(telephonyManager,
             (tm) -> tm.setCarrierTestOverride(
                 null, null, null, null, null, null, null,
-                certHash, null));
+                rule, null));
 
         sleep(ATOM_PROPAGATION_DELAY_MS);
 
