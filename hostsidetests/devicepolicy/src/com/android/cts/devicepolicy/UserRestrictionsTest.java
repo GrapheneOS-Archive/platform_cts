@@ -22,6 +22,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import static org.junit.Assume.assumeTrue;
 
 import com.android.cts.devicepolicy.DeviceAdminFeaturesCheckerRule.RequiresAdditionalFeatures;
+import com.android.cts.devicepolicy.SingleUserDeviceManagementRule.RequiresSingleUserDeviceManagementModes;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.log.LogUtil.CLog;
 
@@ -88,6 +89,7 @@ public final class UserRestrictionsTest extends BaseDeviceOwnerTest {
     }
 
     @Test
+    @RequiresSingleUserDeviceManagementModes
     public void testUserRestrictions_deviceOwnerOnly() throws Exception {
         setDo();
 
@@ -192,10 +194,9 @@ public final class UserRestrictionsTest extends BaseDeviceOwnerTest {
         );
     }
 
-    /**
-     * DO + PO combination.  Make sure global DO restrictions are visible on secondary users.
-     */
+    /** DO + PO combination. Make sure global DO restrictions are visible on secondary users. */
     @Test
+    @RequiresSingleUserDeviceManagementModes
     public void testUserRestrictions_layering() throws Exception {
         assumeSupportsSecondaryUsers();
         setDo();
@@ -285,10 +286,11 @@ public final class UserRestrictionsTest extends BaseDeviceOwnerTest {
     }
 
     /**
-     * DO sets profile global restrictions (only ENSURE_VERIFY_APPS), should affect all
-     * users (not a particularly special case but to be sure).
+     * DO sets profile global restrictions (only ENSURE_VERIFY_APPS), should affect all users (not a
+     * particularly special case but to be sure).
      */
     @Test
+    @RequiresSingleUserDeviceManagementModes
     public void testUserRestrictions_profileGlobalRestrictionsAsDo() throws Exception {
         assumeSupportsSecondaryUsers();
         setDo();

@@ -15,8 +15,10 @@
  */
 package com.android.cts.devicepolicy;
 
+import com.android.cts.devicepolicy.SingleUserDeviceManagementRule.RequiresSingleUserDeviceManagementModes;
 import com.android.tradefed.log.LogUtil.CLog;
 
+@RequiresSingleUserDeviceManagementModes
 public final class DeviceAdminServiceDeviceOwnerTest extends BaseDeviceAdminServiceTest {
 
     @Override

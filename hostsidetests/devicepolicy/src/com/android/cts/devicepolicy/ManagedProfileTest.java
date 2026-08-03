@@ -21,6 +21,7 @@ import static org.junit.Assert.fail;
 
 import android.platform.test.annotations.LargeTest;
 
+import com.android.cts.devicepolicy.SingleUserDeviceManagementRule.RequiresSingleUserDeviceManagementModes;
 import com.android.ddmlib.Log.LogLevel;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.log.LogUtil.CLog;
@@ -168,6 +169,7 @@ public final class ManagedProfileTest extends BaseManagedProfileTest {
 
     @LargeTest
     @Test
+    @RequiresSingleUserDeviceManagementModes
     public void testCannotSetDeviceOwnerWhenProfilePresent() throws Exception {
         try {
             installAppAsUser(DEVICE_OWNER_APK, mParentUserId);
