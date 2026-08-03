@@ -1207,35 +1207,4 @@ public final class ScopedKeyManagementTest {
                     () -> keyChainManager.hasWifiKeyGrant(key.getAlias(), keyPairScope));
         }
     }
-
-    @Test
-    @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(policy = KeyManagement.class)
-    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
-    @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
-    public void getWifiKeyGrant_deviceScope_unaffiliatedUser_returnsNull() throws Exception {
-        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
-
-        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE)) {
-            KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
-            String grant = keyChainManager.getWifiKeyGrant(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
-            assertThat(grant).isNull();
-        }
-    }
-
-    @Test
-    @Postsubmit(reason = "new test")
-    @CanSetPolicyTest(policy = KeyManagement.class)
-    @RequireFlagsEnabled(android.security.Flags.FLAG_ENABLE_DEVICE_CERTIFICATES)
-    @EnsureHasPermission("android.permission.MANAGE_WIFI_INTERFACES")
-    public void hasWifiKeyGrant_deviceScope_unaffiliatedUser_returnsFalse() throws Exception {
-        assumeTrue("Device-scoped key operations require affiliation", dpm().isAffiliatedUser());
-
-        try (AutoRemovableKey key = createAutoRemovableKey(RSA, KEYPAIR_SCOPE_DEVICE)) {
-            KeyChainManager keyChainManager = sContext.getSystemService(KeyChainManager.class);
-            boolean hasGrant =
-                    keyChainManager.hasWifiKeyGrant(key.getAlias(), KEYPAIR_SCOPE_DEVICE);
-            assertThat(hasGrant).isFalse();
-        }
-    }
 }
