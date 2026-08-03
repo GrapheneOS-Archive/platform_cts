@@ -27,7 +27,6 @@ import static com.android.cts.pcc.featuretests.services.PccStorageService.EXTRA_
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 import android.app.privatecompute.PccClient;
 import android.app.usage.StorageStats;
@@ -46,6 +45,7 @@ import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.cts.pcc.featuretests.services.PccStorageService;
 
 import org.junit.After;
@@ -57,8 +57,10 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.Callable;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 // TODO: b/498514368 - Verify StorageStats API behaviour when querying stats for different package
 @RunWith(BedsteadJUnit4.class)
@@ -82,6 +84,7 @@ public class PccStorageStatsTest {
     private static final long PCC_TEST_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
     private static final long APP_TEST_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
     private static final long TEST_BUFFER = 10 * 1024 * 1024; // 10 MB
+    private static final long POLLING_TIMEOUT_MS = 10_000;
     private static final String TEST_FILE = "test_file.dat";
     private static final String TEST_CACHE_FILE = "test_cache_file.dat";
     private static final String TEST_DE_FILE = "test_de_file.dat";
@@ -148,111 +151,102 @@ public class PccStorageStatsTest {
 
         mContext.unbindService(mConnection);
         mBinderQueue.clear();
+    }
 
-        // Allow some time for file IO to be accounted by system
-        Thread.sleep(2000);
+    private void assertStatsWithPolling(
+            Callable<StorageStats> fetchStats, long minDataSize, long minCacheSize)
+            throws Exception {
+        AtomicReference<StorageStats> lastStats = new AtomicReference<>();
+        PollingCheck.waitFor(
+                POLLING_TIMEOUT_MS,
+                () -> {
+                    try {
+                        StorageStats stats = fetchStats.call();
+                        lastStats.set(stats);
+                        return stats.getDataBytes() >= minDataSize
+                                && stats.getDataBytes() < minDataSize + TEST_BUFFER
+                                && stats.getCacheBytes() >= minCacheSize
+                                && stats.getCacheBytes() < minCacheSize + TEST_BUFFER;
+                    } catch (Exception e) {
+                        return false;
+                    }
+                },
+                () -> {
+                    StorageStats stats = lastStats.get();
+                    if (stats == null) {
+                        return "Failed to fetch storage stats within timeout";
+                    }
+                    long dataBytes = stats.getDataBytes();
+                    long cacheBytes = stats.getCacheBytes();
+                    StringBuilder sb = new StringBuilder();
+                    if (dataBytes < minDataSize || dataBytes >= minDataSize + TEST_BUFFER) {
+                        sb.append("Data verification failed. Total data: ")
+                                .append(dataBytes)
+                                .append(". Expected data range: [")
+                                .append(minDataSize)
+                                .append(", ")
+                                .append(minDataSize + TEST_BUFFER)
+                                .append("). ");
+                    }
+                    if (cacheBytes < minCacheSize || cacheBytes >= minCacheSize + TEST_BUFFER) {
+                        sb.append("Cache verification failed. Total cache: ")
+                                .append(cacheBytes)
+                                .append(". Expected cache range: [")
+                                .append(minCacheSize)
+                                .append(", ")
+                                .append(minCacheSize + TEST_BUFFER)
+                                .append(").");
+                    }
+                    return sb.toString();
+                });
     }
 
     @Test
     @EnsureDoesNotHavePermission(android.Manifest.permission.PACKAGE_USAGE_STATS)
     public void queryStatsForPackage_queryForOwnPackageWithoutPermission_onlyAppStatsReturned()
             throws Exception {
-        StorageStats stats =
-                mStorageStatsManager.queryStatsForPackage(
-                        StorageManager.UUID_DEFAULT, mPackageName, Process.myUserHandle());
-
-        long minSize = APP_UID_DATA_SIZE;
-        assertTrue(
-                "Data verification failed. Total data: "
-                        + stats.getDataBytes()
-                        + ". Expected data: "
-                        + minSize,
-                stats.getDataBytes() >= minSize && stats.getDataBytes() < minSize + TEST_BUFFER);
-
-        long minCacheSize = APP_UID_CACHE_SIZE;
-        assertTrue(
-                "Cache Data verification failed. Total data: "
-                        + stats.getCacheBytes()
-                        + ". Expected data: "
-                        + minCacheSize,
-                stats.getCacheBytes() >= minCacheSize
-                        && stats.getCacheBytes() < minCacheSize + TEST_BUFFER);
+        assertStatsWithPolling(
+                () ->
+                        mStorageStatsManager.queryStatsForPackage(
+                                StorageManager.UUID_DEFAULT, mPackageName, Process.myUserHandle()),
+                APP_UID_DATA_SIZE,
+                APP_UID_CACHE_SIZE);
     }
 
     @Test
     @EnsureHasPermission(android.Manifest.permission.PACKAGE_USAGE_STATS)
     public void queryStatsForPackage_queryForOwnPackageWithPermission_bothPccAndAppStatsReturned()
             throws Exception {
-        StorageStats stats =
-                mStorageStatsManager.queryStatsForPackage(
-                        StorageManager.UUID_DEFAULT, mPackageName, Process.myUserHandle());
-
-        long minSize = PCC_UID_DATA_SIZE + APP_UID_DATA_SIZE;
-        assertTrue(
-                "Data verification failed. Total data: "
-                        + stats.getDataBytes()
-                        + ". Expected data: "
-                        + minSize,
-                stats.getDataBytes() >= minSize && stats.getDataBytes() < minSize + TEST_BUFFER);
-
-        long minCacheSize = PCC_UID_CACHE_SIZE + APP_UID_CACHE_SIZE;
-        assertTrue(
-                "Cache Data verification failed. Total data: "
-                        + stats.getCacheBytes()
-                        + ". Expected data: "
-                        + minCacheSize,
-                stats.getCacheBytes() >= minCacheSize
-                        && stats.getCacheBytes() < minCacheSize + TEST_BUFFER);
+        assertStatsWithPolling(
+                () ->
+                        mStorageStatsManager.queryStatsForPackage(
+                                StorageManager.UUID_DEFAULT, mPackageName, Process.myUserHandle()),
+                PCC_UID_DATA_SIZE + APP_UID_DATA_SIZE,
+                PCC_UID_CACHE_SIZE + APP_UID_CACHE_SIZE);
     }
 
     @Test
     @EnsureDoesNotHavePermission(android.Manifest.permission.PACKAGE_USAGE_STATS)
     public void queryStatsForUid_queryForOwnUidWithoutPermission_onlyAppStatsReturned()
             throws Exception {
-        StorageStats stats =
-                mStorageStatsManager.queryStatsForUid(StorageManager.UUID_DEFAULT, Process.myUid());
-
-        long minSize = APP_UID_DATA_SIZE;
-        assertTrue(
-                "Data verification failed. Total data: "
-                        + stats.getDataBytes()
-                        + ". Expected data: "
-                        + minSize,
-                stats.getDataBytes() >= minSize && stats.getDataBytes() < minSize + TEST_BUFFER);
-
-        long minCacheSize = APP_UID_CACHE_SIZE;
-        assertTrue(
-                "Cache Data verification failed. Total data: "
-                        + stats.getCacheBytes()
-                        + ". Expected data: "
-                        + minCacheSize,
-                stats.getCacheBytes() >= minCacheSize
-                        && stats.getCacheBytes() < minCacheSize + TEST_BUFFER);
+        assertStatsWithPolling(
+                () ->
+                        mStorageStatsManager.queryStatsForUid(
+                                StorageManager.UUID_DEFAULT, Process.myUid()),
+                APP_UID_DATA_SIZE,
+                APP_UID_CACHE_SIZE);
     }
 
     @Test
     @EnsureHasPermission(android.Manifest.permission.PACKAGE_USAGE_STATS)
     public void queryStatsForUid_queryForOwnUidWithPermission_onlyAppStatsReturned()
             throws Exception {
-        StorageStats stats =
-                mStorageStatsManager.queryStatsForUid(StorageManager.UUID_DEFAULT, Process.myUid());
-
-        long minSize = APP_UID_DATA_SIZE;
-        assertTrue(
-                "Data verification failed. Total data: "
-                        + stats.getDataBytes()
-                        + ". Expected data: "
-                        + minSize,
-                stats.getDataBytes() >= minSize && stats.getDataBytes() < minSize + TEST_BUFFER);
-
-        long minCacheSize = APP_UID_CACHE_SIZE;
-        assertTrue(
-                "Cache Data verification failed. Total data: "
-                        + stats.getCacheBytes()
-                        + ". Expected data: "
-                        + minCacheSize,
-                stats.getCacheBytes() >= minCacheSize
-                        && stats.getCacheBytes() < minCacheSize + TEST_BUFFER);
+        assertStatsWithPolling(
+                () ->
+                        mStorageStatsManager.queryStatsForUid(
+                                StorageManager.UUID_DEFAULT, Process.myUid()),
+                APP_UID_DATA_SIZE,
+                APP_UID_CACHE_SIZE);
     }
 
     @Test
@@ -270,25 +264,9 @@ public class PccStorageStatsTest {
     @EnsureHasPermission(android.Manifest.permission.PACKAGE_USAGE_STATS)
     public void queryStatsForUid_queryForPccUidWithPermission_onlyPccStatsReturned()
             throws Exception {
-        StorageStats stats =
-                mStorageStatsManager.queryStatsForUid(StorageManager.UUID_DEFAULT, sPccUid);
-
-        // Assert that only Pcc data is included
-        long minSize = PCC_UID_DATA_SIZE;
-        assertTrue(
-                "Data verification failed. Total data: "
-                        + stats.getDataBytes()
-                        + ". Expected data: "
-                        + minSize,
-                stats.getDataBytes() >= minSize && stats.getDataBytes() < minSize + TEST_BUFFER);
-
-        long minCacheSize = PCC_UID_CACHE_SIZE;
-        assertTrue(
-                "Cache Data verification failed. Total data: "
-                        + stats.getCacheBytes()
-                        + ". Expected data: "
-                        + minCacheSize,
-                stats.getCacheBytes() >= minCacheSize
-                        && stats.getCacheBytes() < minCacheSize + TEST_BUFFER);
+        assertStatsWithPolling(
+                () -> mStorageStatsManager.queryStatsForUid(StorageManager.UUID_DEFAULT, sPccUid),
+                PCC_UID_DATA_SIZE,
+                PCC_UID_CACHE_SIZE);
     }
 }
