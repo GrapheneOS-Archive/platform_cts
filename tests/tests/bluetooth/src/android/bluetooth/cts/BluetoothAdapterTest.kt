@@ -543,6 +543,9 @@ class BluetoothAdapterTest {
             adapter::clearBluetooth,
         )
         Permissions.with(BLUETOOTH_PRIVILEGED, BLUETOOTH_CONNECT).use { adapter.clearBluetooth() }
+
+        assertThat(BlockingBluetoothAdapter.disable()).isTrue()
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
     }
 
     @Test
@@ -574,6 +577,8 @@ class BluetoothAdapterTest {
         } finally {
             context.unregisterReceiver(mockReceiver)
         }
+        assertThat(BlockingBluetoothAdapter.disable()).isTrue()
+        assertThat(BlockingBluetoothAdapter.enable()).isTrue()
     }
 
     private fun assertConnectionStateName(connectionState: Int, name: String) {
