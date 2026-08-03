@@ -76,6 +76,9 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
     @Option(name = "test-time", description = "Time in seconds to run the workload per iteration.")
     private int mTestTimeS = 3;
 
+    @Option(name = "start-delay", description = "Time in seconds to delay the start of the Wattson markers. Useful if need to wait for device to settle")
+    private int mStartDelayS = 0;
+
     @Rule public TestMetrics mMetrics = new TestMetrics();
 
     @Before
@@ -264,6 +267,9 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
     }
 
     protected void setWattsonMarkers(int timeS) throws Exception {
+        if (mStartDelayS > 0) {
+            TimeUnit.SECONDS.sleep(mStartDelayS);
+        }
         mDevice.executeShellV2Command("echo 'I|0|wattson_start' >/sys/kernel/tracing/trace_marker");
         TimeUnit.SECONDS.sleep(timeS);
         mDevice.executeShellV2Command("echo 'I|0|wattson_stop' >/sys/kernel/tracing/trace_marker");
