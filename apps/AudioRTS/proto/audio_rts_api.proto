@@ -67,7 +67,7 @@ message RegisterRtsTestsRequest {
 
 message RtsTestEntry {
   string test_fqcn = 1;
-  repeated string required_rig_capabilities = 2;
+  repeated RigCapability required_rig_capabilities = 2;
 }
 
 message RegisterRtsTestsResponse {
@@ -90,6 +90,5 @@ message ResetRigRequest {}
 
 message RigControlResponse {
   bool success = 1;
-
   string error_message = 2;
 }
