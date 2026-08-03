@@ -178,10 +178,8 @@ public class DreamManagerServiceTests extends ActivityManagerTestBase {
                 mDreamActivityName,
                 DEFAULT_DISPLAY,
                 "Dream activity should be the top resumed activity");
-        mWmState.waitForValidState(mWmState.getHomeActivityName());
-        mWmState.assertVisibility(mWmState.getHomeActivityName(), false);
-        mWmState.waitForValidState(SHOW_WHEN_LOCKED_ACTIVITY);
-        mWmState.assertVisibility(SHOW_WHEN_LOCKED_ACTIVITY, false);
+        mWmState.waitAndAssertVisibilityGone(mWmState.getHomeActivityName());
+        mWmState.waitAndAssertVisibilityGone(SHOW_WHEN_LOCKED_ACTIVITY);
 
         assertTrue(mDreamCoordinator.isDreaming());
 
