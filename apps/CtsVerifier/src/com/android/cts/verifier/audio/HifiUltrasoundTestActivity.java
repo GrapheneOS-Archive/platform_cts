@@ -23,6 +23,7 @@ import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.os.AsyncTask;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.method.ScrollingMovementMethod;
 import android.util.Log;
@@ -126,12 +127,17 @@ public class HifiUltrasoundTestActivity extends AudioTestBaseActivity {
     Log.d(TAG, "PROPERTY_SUPPORT_MIC_NEAR_ULTRASOUND = " + micSupport);
     Log.d(TAG, "PROPERTY_SUPPORT_SPEAKER_NEAR_ULTRASOUND = " + spkrSupport);
 
-    if (!micSupport) {
-      showSkipDialog(R.string.skip_reason_lacks_support_template, "microphone near ultrasound");
-      info.append(getResources().getString(R.string.hifi_ultrasound_test_mic_no_support));
-    }
-    if (!spkrSupport) {
-      info.append(getResources().getString(R.string.hifi_ultrasound_test_spkr_no_support));
+    if (Build.IS_EMULATOR) {
+      showSkipDialog(R.string.skip_reason_device_is_emulator);
+      info.append(getResources().getString(R.string.skip_reason_device_is_emulator));
+    } else {
+      if (!micSupport) {
+        showSkipDialog(R.string.skip_reason_lacks_support_template, "microphone near ultrasound");
+        info.append(getResources().getString(R.string.hifi_ultrasound_test_mic_no_support));
+      }
+      if (!spkrSupport) {
+        info.append(getResources().getString(R.string.hifi_ultrasound_test_spkr_no_support));
+      }
     }
     updateTestState();
 
@@ -145,7 +151,7 @@ public class HifiUltrasoundTestActivity extends AudioTestBaseActivity {
     final int recordRate = audioRecorder.getSampleRate();
 
     recorderButton = (Button) findViewById(R.id.recorder_button);
-    recorderButton.setEnabled(micSupport);
+    recorderButton.setEnabled(micSupport && !Build.IS_EMULATOR);
     recorderButton.setOnClickListener(new View.OnClickListener() {
       private void stopRecording() {
         audioRecorder.stop();
@@ -213,7 +219,7 @@ public class HifiUltrasoundTestActivity extends AudioTestBaseActivity {
     });
 
     playerButton = (Button) findViewById(R.id.player_button);
-    playerButton.setEnabled(spkrSupport);
+    playerButton.setEnabled(spkrSupport && !Build.IS_EMULATOR);
     playerButton.setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View v) {
@@ -372,6 +378,10 @@ public class HifiUltrasoundTestActivity extends AudioTestBaseActivity {
   }
 
   private void updateTestState() {
+      if (Build.IS_EMULATOR) {
+          markAsSkipped(SkipReason.DEVICE_IS_EMULATOR);
+          return;
+      }
       if (!micSupport) {
           markAsSkipped(SkipReason.MIC_NEAR_ULTRASOUND_UNSUPPORTED);
           return;
