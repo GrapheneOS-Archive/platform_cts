@@ -51,7 +51,120 @@ SERVICE_NAME_OVERRIDES = {
     "IWindowManager": "window",
     "DevicePolicyManagerService": "dpm",
     "DevicePolicyManager": "dpm",
-    "IDevicePolicyManager": "dpm"
+    "IDevicePolicyManager": "dpm",
+    "SettingsService": "settings",
+    "DeviceConfigService": "device_config"
+}
+
+SETPROP_MAPPINGS = {
+    "setprop": [{
+        "package": "android.os",
+        "class": "SystemProperties",
+        "method": "set",
+        "parameters": ["java.lang.String", "java.lang.String"]
+    }]
+}
+
+SETTINGS_MAPPINGS = {
+    "get": [{
+        "package": "com.android.providers.settings",
+        "class": "SettingsService",
+        "method": "getForUser",
+        "parameters": ["android.content.IContentProvider", "int", "int", "java.lang.String", "java.lang.String"]
+    }],
+    "put": [{
+        "package": "com.android.providers.settings",
+        "class": "SettingsService",
+        "method": "putForUser",
+        "parameters": ["android.content.IContentProvider", "int", "int", "java.lang.String", "java.lang.String", "java.lang.String", "java.lang.String", "boolean", "boolean"]
+    }],
+    "delete": [{
+        "package": "com.android.providers.settings",
+        "class": "SettingsService",
+        "method": "deleteForUser",
+        "parameters": ["android.content.IContentProvider", "int", "int", "java.lang.String", "java.lang.String"]
+    }],
+    "list": [{
+        "package": "com.android.providers.settings",
+        "class": "SettingsService",
+        "method": "listForUser",
+        "parameters": ["android.content.IContentProvider", "int", "java.lang.String"]
+    }],
+    "reset": [{
+        "package": "com.android.providers.settings",
+        "class": "SettingsService",
+        "method": "resetForUser",
+        "parameters": ["android.content.IContentProvider", "int", "int", "java.lang.String", "java.lang.String"]
+    }]
+}
+
+DEVICE_CONFIG_MAPPINGS = {
+    "get": [{
+        "package": "android.provider",
+        "class": "DeviceConfig",
+        "method": "getProperty",
+        "parameters": ["java.lang.String", "java.lang.String"]
+    }],
+    "put": [{
+        "package": "android.provider",
+        "class": "DeviceConfig",
+        "method": "setProperty",
+        "parameters": ["java.lang.String", "java.lang.String", "java.lang.String", "boolean"]
+    }],
+    "override": [{
+        "package": "android.provider",
+        "class": "DeviceConfig",
+        "method": "setLocalOverride",
+        "parameters": ["java.lang.String", "java.lang.String", "java.lang.String"]
+    }],
+    "clear_override": [{
+        "package": "android.provider",
+        "class": "DeviceConfig",
+        "method": "clearLocalOverride",
+        "parameters": ["java.lang.String", "java.lang.String"]
+    }],
+    "delete": [{
+        "package": "android.provider",
+        "class": "DeviceConfig",
+        "method": "deleteProperty",
+        "parameters": ["java.lang.String", "java.lang.String"]
+    }],
+    "list": [{
+        "package": "com.android.providers.settings",
+        "class": "DeviceConfigService",
+        "method": "listAll",
+        "parameters": ["android.content.IContentProvider"]
+    }],
+    "list_namespaces": [{
+        "package": "com.android.providers.settings",
+        "class": "DeviceConfigService",
+        "method": "listNamespaces",
+        "parameters": ["android.content.IContentProvider"]
+    }],
+    "list_local_overrides": [{
+        "package": "com.android.providers.settings",
+        "class": "DeviceConfigService",
+        "method": "listLocalOverrides",
+        "parameters": ["android.content.IContentProvider"]
+    }],
+    "reset": [{
+        "package": "com.android.providers.settings",
+        "class": "DeviceConfigService",
+        "method": "resetForUser",
+        "parameters": ["android.content.IContentProvider", "int", "int", "java.lang.String", "java.lang.String"]
+    }],
+    "set_sync_disabled_for_tests": [{
+        "package": "android.provider",
+        "class": "DeviceConfig",
+        "method": "setSyncDisabledMode",
+        "parameters": ["int"]
+    }],
+    "get_sync_disabled_for_tests": [{
+        "package": "android.provider",
+        "class": "DeviceConfig",
+        "method": "getSyncDisabledMode",
+        "parameters": []
+    }]
 }
 
 def find_class_file(root_dir, current_file_path, class_name):
@@ -287,13 +400,19 @@ def get_method_body_and_cmd_var(content, method_name):
     return None, None
 
 def extract_mappings(file_path, root_dir):
+    class_name_default = os.path.basename(file_path).replace(".java", "")
+    if file_path in ["setprop", "SystemProperties"] or class_name_default == "SystemProperties":
+        return SETPROP_MAPPINGS, "SystemProperties"
+    if class_name_default == "SettingsService":
+        return SETTINGS_MAPPINGS, "SettingsService"
+    if class_name_default == "DeviceConfigService":
+        return DEVICE_CONFIG_MAPPINGS, "DeviceConfigService"
+
     if not os.path.exists(file_path):
         raise FileNotFoundError(f"File not found: {file_path}")
 
     with open(file_path, 'r', errors='ignore') as f:
         content = f.read()
-
-    class_name_default = os.path.basename(file_path).replace(".java", "")
 
     # 1. Find constants
     constants = {}
@@ -843,15 +962,24 @@ def main():
         if errors > 0:
             sys.exit(1)
 
-    elif args.service and args.file:
-        try:
-            mappings, _ = extract_mappings(args.file, root_dir)
+    elif args.service:
+        if args.service == "setprop":
             output = {
-                args.service: mappings
+                "setprop": SETPROP_MAPPINGS
             }
             print(json.dumps(output, indent=2))
-        except Exception as e:
-            print(f"Error: {e}", file=sys.stderr)
+        elif args.file:
+            try:
+                mappings, _ = extract_mappings(args.file, root_dir)
+                output = {
+                    args.service: mappings
+                }
+                print(json.dumps(output, indent=2))
+            except Exception as e:
+                print(f"Error: {e}", file=sys.stderr)
+                sys.exit(1)
+        else:
+            print(f"Error: Single service mode requires both service and file arguments (unless service is 'setprop')", file=sys.stderr)
             sys.exit(1)
     else:
         # Default mode: Discover all handlers and resolve service names
@@ -881,6 +1009,15 @@ def main():
                         consolidated_output[service_name] = mappings
             except Exception as e:
                 print(f"Warning: Failed to process {rel_path}: {e}", file=sys.stderr)
+
+        if "settings" not in consolidated_output:
+            consolidated_output["settings"] = SETTINGS_MAPPINGS
+
+        if "device_config" not in consolidated_output:
+            consolidated_output["device_config"] = DEVICE_CONFIG_MAPPINGS
+
+        if "setprop" not in consolidated_output:
+            consolidated_output["setprop"] = SETPROP_MAPPINGS
 
         print(json.dumps(consolidated_output, indent=2))
 
