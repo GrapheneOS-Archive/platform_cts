@@ -3353,7 +3353,11 @@ public class ImageDecoderTest {
                     "dngs/test_b470967228.dng",
                     "dngs/test_b462431872.dng",
                     "dngs/test_b442571110.dng",
-                    "dngs/test_b513832249.dng");
+                    "dngs/test_b513832249.dng",
+                    "dngs/test_b503545094.dng",
+                    "dngs/test_b503553100.dng",
+                    "dngs/test_b532345517.dng",
+                    "dngs/test_b512581304.dng");
         }
     }
 
