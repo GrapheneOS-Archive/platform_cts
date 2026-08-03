@@ -439,6 +439,7 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
             }
 
             // Satellite network is lost, no callback as hysteresis timeout is not expired
+            ntnStateListener.clearModeChanges();
             sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, false);
             assertFalse(ntnStateListener.waitForModeChanged(1));
             ntnStateListener.clearModeChanges();
