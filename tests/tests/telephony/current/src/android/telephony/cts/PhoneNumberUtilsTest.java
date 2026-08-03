@@ -287,6 +287,27 @@ public class PhoneNumberUtilsTest {
         assertEquals(PhoneNumberUtils.TOA_International, PhoneNumberUtils
                 .toaFromString("+88888888"));
         assertEquals(PhoneNumberUtils.TOA_Unknown, PhoneNumberUtils.toaFromString("88888888"));
+
+        // Test Singapore number formatting with + prefix (Anti-scam requirement)
+        assertEquals("+65 12345678", PhoneNumberUtils.formatNumber("+6512345678", "SG"));
+    }
+
+    @Test
+    public void testFormatNumber_SingaporeOverseasCall_PreservesPlus() {
+        String formatted = PhoneNumberUtils.formatNumber("+6581234567", "SG");
+        assertTrue("Formatted number should contain '+65'", formatted.contains("+65"));
+    }
+
+    @Test
+    public void testFormatNumber_SingaporeLocalNumber_DoesNotAddPlus() {
+        String formatted = PhoneNumberUtils.formatNumber("12345678", "SG");
+        assertFalse("Formatted local number should not contain '+65'", formatted.contains("+65"));
+    }
+
+    @Test
+    public void testFormatNumber_SingaporeNumberFromUS_PreservesPlus() {
+        String formatted = PhoneNumberUtils.formatNumber("+6512345678", "US");
+        assertTrue("Formatted number should contain '+65'", formatted.contains("+65"));
     }
 
     @Test
