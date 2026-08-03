@@ -58,9 +58,9 @@ per-file UserRemovalRequestTest.java=xiangw@google.com
 per-file UserSwitchRequestTest.java=xiangw@google.com
 
 # Audio CTS files
-per-file CarAudioFocusEnforcementTest.java=hubertmis@google.com
-per-file CarAudioFocusTest.java=hubertmis@google.com
-per-file CarAudioManagerTest.java=hubertmis@google.com
+per-file CarAudioFocusEnforcementTest.java=hubertmis@google.com,lbienczyk@google.com
+per-file CarAudioFocusTest.java=hubertmis@google.com,lbienczyk@google.com
+per-file CarAudioManagerTest.java=hubertmis@google.com,lbienczyk@google.com
 
 # Diagnostic related CTS files
 # TODO(b/282199666): Find an owner for  CarInfoManagerTest
