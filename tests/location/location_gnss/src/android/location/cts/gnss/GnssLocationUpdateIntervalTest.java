@@ -203,7 +203,7 @@ public class GnssLocationUpdateIntervalTest extends GnssTestCase {
         // Warm up the GNSS engine by
         //   if hasBiasUncertainty == true,
         //       wait until biasUncertainty < 1ms,
-        //   or if hasElapsedRealtimeUncertainty == true,
+        //   AND if hasElapsedRealtimeUncertainty == true,
         //       wait until elapsedRealtimeUncertainty < 1ms,
         //   else, wait for a few location fixes.
         TestGnssMeasurementListener measurementListener = new TestGnssMeasurementListener(TAG);
@@ -215,7 +215,7 @@ public class GnssLocationUpdateIntervalTest extends GnssTestCase {
             if (success) {
                 Log.i(TAG, "Successfully warmed up GNSS by getting < 1ms biasUncertainty.");
             }
-            success = success || measurementListener.awaitSmallElapsedRealtimeUncertainty();
+            success = success && measurementListener.awaitSmallElapsedRealtimeUncertainty();
             if (success) {
                 Log.i(TAG, "Successfully warmed up GNSS by getting < 1ms "
                         + "elapsedRealtimeUncertainty.");
