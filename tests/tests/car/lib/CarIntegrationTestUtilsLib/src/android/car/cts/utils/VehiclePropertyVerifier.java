@@ -1742,10 +1742,8 @@ public class VehiclePropertyVerifier<T> {
         if (!mAllPossibleEnumValues.isEmpty() && isAtLeastU()) {
             AreaIdConfig areaIdConfig = carPropertyConfig.getAreaIdConfig(areaId);
             for (Integer value : (List<Integer>) areaIdConfig.getSupportedEnumValues()) {
-                if ((mAllPossibleUnwritableValues.isEmpty()
-                                || !mAllPossibleUnwritableValues.contains(value))
-                        && (mAllPossibleUnavailableValues.isEmpty()
-                                || !mAllPossibleUnavailableValues.contains(value))) {
+                if (!mAllPossibleUnwritableValues.contains(value)
+                        && !mAllPossibleUnavailableValues.contains(value)) {
                     possibleValues.add(value);
                 }
             }
@@ -1772,13 +1770,10 @@ public class VehiclePropertyVerifier<T> {
             verifySetPropertyFails(carPropertyConfig.getAreaIds()[0]);
             return;
         }
-        if (Boolean.class.equals(carPropertyConfig.getPropertyType())
-                || Float.class.equals(carPropertyConfig.getPropertyType())) {
-            verifyPropertySetter();
-        } else if (Integer.class.equals(carPropertyConfig.getPropertyType())) {
-            verifyIntegerPropertySetter();
-        } else if (mPropertyId == VehiclePropertyIds.HVAC_TEMPERATURE_VALUE_SUGGESTION) {
+        if (mPropertyId == VehiclePropertyIds.HVAC_TEMPERATURE_VALUE_SUGGESTION) {
             verifyHvacTemperatureValueSuggestionSetter();
+        } else {
+            verifyPropertySetter();
         }
     }
 
@@ -1813,41 +1808,32 @@ public class VehiclePropertyVerifier<T> {
                 verifySetProperty(areaId, valueToSet);
             }
         }
-    }
-
-    private void verifyIntegerPropertySetter() {
-        verifyPropertySetter();
-        CarPropertyConfig<T> carPropertyConfig = getCarPropertyConfig();
         if (!mAllPossibleEnumValues.isEmpty() && isAtLeastU()) {
             for (AreaIdConfig<?> areaIdConfig : carPropertyConfig.getAreaIdConfigs()) {
                 if (!canWrite(carPropertyConfig, areaIdConfig.getAreaId())) {
                     continue;
                 }
                 for (T valueToSet : (List<T>) areaIdConfig.getSupportedEnumValues()) {
-                    if (!mAllPossibleUnwritableValues.isEmpty()
-                            && mAllPossibleUnwritableValues.contains(valueToSet)) {
+                    if (mAllPossibleUnwritableValues.contains(valueToSet)) {
                         assertThrows(
                                 "Trying to set an unwritable value: "
                                         + valueToSet
                                         + " to property: "
                                         + mPropertyId
-                                        + " should throw an "
-                                        + "IllegalArgumentException",
+                                        + " should throw an IllegalArgumentException",
                                 IllegalArgumentException.class,
                                 () ->
                                         mCarPropertyManager.setProperty(
                                                 carPropertyConfig.getPropertyType(), mPropertyId,
                                                 areaIdConfig.getAreaId(), valueToSet));
                     }
-                    if (!mAllPossibleUnavailableValues.isEmpty()
-                            && mAllPossibleUnavailableValues.contains(valueToSet)) {
+                    if (mAllPossibleUnavailableValues.contains(valueToSet)) {
                         assertThrows(
                                 "Trying to set an unavailable value: "
                                         + valueToSet
                                         + " to property: "
                                         + mPropertyId
-                                        + " should throw an "
-                                        + "PropertyNotAvailableException",
+                                        + " should throw a PropertyNotAvailableException",
                                 PropertyNotAvailableException.class,
                                 () ->
                                         mCarPropertyManager.setProperty(
