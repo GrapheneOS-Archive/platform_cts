@@ -41,8 +41,8 @@ import android.hardware.display.BrightnessChangeEvent;
 import android.hardware.display.BrightnessConfiguration;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
-import android.os.SystemProperties;
 import android.os.SystemClock;
+import android.os.SystemProperties;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -57,6 +57,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.permissions.PermissionContext;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.server.testutils.TestUtils;
 
 import com.google.common.collect.Range;
@@ -479,8 +480,10 @@ public class BrightnessTest extends TestBase {
             assertEquals(expectedBrightness, actualBrightness, /* delta= */ BRIGHTNESS_DELTA);
 
             if (shouldCheckIntBrightness()) {
-                int actualBrightnessInt = getSettingsCurrentBrightness();
                 int expectedBrightnessInt = brightnessFloatToInt(expectedBrightness);
+                PollingCheck.waitFor(
+                        1000, () -> getSettingsCurrentBrightness() == expectedBrightnessInt);
+                int actualBrightnessInt = getSettingsCurrentBrightness();
                 assertEquals(expectedBrightnessInt, actualBrightnessInt);
             }
         }
