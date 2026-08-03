@@ -27,6 +27,7 @@
         <option name="test-file-name" value="CtsAppInteractionTestCases.apk" />
         <option name="test-file-name" value="CtsAppFunctionsTestHelper.apk" />
         <option name="test-file-name" value="CtsAppFunctionsTestAgentHelper.apk" />
+        <option name="test-file-name" value="CtsAppFunctionsTestHelperDynamicSchema.apk" />
     </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest">
         <option name="package" value="android.app.appinteraction.cts"/>
