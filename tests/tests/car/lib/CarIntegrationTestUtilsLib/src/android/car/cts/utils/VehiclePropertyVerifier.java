@@ -91,6 +91,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -1356,6 +1357,10 @@ public class VehiclePropertyVerifier<T> {
 
     /** Stores the property's current values for all areas so that they can be restored later. */
     public void storeCurrentValues() {
+        // This property behaves as a method call, so no need to store current values.
+        if (mPropertyId == VehiclePropertyIds.HVAC_TEMPERATURE_VALUE_SUGGESTION) {
+            return;
+        }
         storeCurrentValuesForProperty(getCarPropertyConfig(), mAllPossibleUnwritableValues);
     }
 
@@ -1928,43 +1933,25 @@ public class VehiclePropertyVerifier<T> {
     }
 
     private void verifyHvacTemperatureValueSuggestionSetter() {
-        CarPropertyConfig<T> carPropertyConfig = getCarPropertyConfig();
-        CarPropertyConfig<?> hvacTemperatureSetCarPropertyConfig =
-                getCarPropertyConfig(VehiclePropertyIds.HVAC_TEMPERATURE_SET);
-        if (hvacTemperatureSetCarPropertyConfig == null) {
-            return;
-        }
-        List<Integer> hvacTemperatureSetConfigArray =
-                hvacTemperatureSetCarPropertyConfig.getConfigArray();
-        if (hvacTemperatureSetConfigArray.isEmpty()) {
-            return;
-        }
-        float minTempInCelsius = hvacTemperatureSetConfigArray.get(0).floatValue() / 10f;
-        float minTempInFahrenheit = hvacTemperatureSetConfigArray.get(3).floatValue() / 10f;
-
-        Float[] temperatureRequest =
-                new Float[] {
-                    /* requestedValue= */ minTempInCelsius,
-                    /* units= */ (float) 0x30, // VehicleUnit#CELSIUS
-                    /* suggestedValueInCelsius= */ 0f,
-                    /* suggestedValueInFahrenheit= */ 0f
-                };
-        Float[] expectedTemperatureResponse =
-                new Float[] {
-                    /* requestedValue= */ minTempInCelsius,
-                    /* units= */ (float) 0x30, // VehicleUnit#CELSIUS
-                    /* suggestedValueInCelsius= */ minTempInCelsius,
-                    /* suggestedValueInFahrenheit= */ minTempInFahrenheit
-                };
-        for (int areaId : carPropertyConfig.getAreaIds()) {
-            CarPropertyValue<Float[]> updatedCarPropertyValue =
+        int areaId = 0;
+        verifySetPropertyWithNullValueThrowsException(areaId);
+        for (T valueToSet : getPossibleValues(areaId)) {
+            CarPropertyValue<T> updatedCarPropertyValue =
                     setPropertyAndWaitForChange(
                             mCarPropertyManager,
                             mPropertyId,
-                            Float[].class,
+                            mPropertyType,
                             areaId,
-                            temperatureRequest,
-                            expectedTemperatureResponse);
+                            valueToSet,
+                            receivedValue -> {
+                                Float[] request = (Float[]) valueToSet;
+                                Float[] response = (Float[]) receivedValue;
+                                return response != null
+                                        && response.length == 4
+                                        && Arrays.stream(response).allMatch(Objects::nonNull)
+                                        && floatEquals(request[0], response[0])
+                                        && floatEquals(request[1], response[1]);
+                            });
             if (updatedCarPropertyValue != null) {
                 verifyCarPropertyValue(
                         updatedCarPropertyValue, areaId, CAR_PROPERTY_VALUE_SOURCE_CALLBACK);
@@ -3745,17 +3732,31 @@ public class VehiclePropertyVerifier<T> {
         private final String mPropertyName;
         private final int mAreaId;
         private final T mExpectedSetValue;
+        private final Predicate<T> mIsExpectedValuePredicate;
         private final CountDownLatch mCountDownLatch = new CountDownLatch(1);
         private final long mCreationTimeNanos = SystemClock.elapsedRealtimeNanos();
-        private CarPropertyValue<?> mUpdatedCarPropertyValue = null;
+        private CarPropertyValue<T> mUpdatedCarPropertyValue = null;
         private T mReceivedValue = null;
         private Integer mSetErrorCode = null;
 
         SetterCallback(int propertyId, int areaId, T expectedSetValue) {
+            this(
+                    propertyId,
+                    areaId,
+                    expectedSetValue,
+                    receivedValue -> valueEquals(expectedSetValue, receivedValue));
+        }
+
+        SetterCallback(
+                int propertyId,
+                int areaId,
+                T expectedSetValue,
+                Predicate<T> isExpectedValuePredicate) {
             mPropertyId = propertyId;
             mPropertyName = VehiclePropertyIds.toString(propertyId);
             mAreaId = areaId;
             mExpectedSetValue = expectedSetValue;
+            mIsExpectedValuePredicate = isExpectedValuePredicate;
         }
 
         private String valueToString(T value) {
@@ -3805,7 +3806,7 @@ public class VehiclePropertyVerifier<T> {
          *     conditions are met, or {@code null} if all {@link #onErrorEvent(int, int)} conditions
          *     are met.
          */
-        public CarPropertyValue<?> waitForPropertyEvent(int timeoutInSec) {
+        CarPropertyValue<T> waitForPropertyEvent(int timeoutInSec) {
             try {
                 assertWithMessage(
                                 "Never received onChangeEvent(s) or onErrorEvent(s) for "
@@ -3853,10 +3854,10 @@ public class VehiclePropertyVerifier<T> {
             }
             mReceivedValue = (T) carPropertyValue.getValue();
             if (carPropertyValue.getStatus() == CarPropertyValue.STATUS_AVAILABLE
-                    && !valueEquals(mExpectedSetValue, mReceivedValue)) {
+                    && !mIsExpectedValuePredicate.test(mReceivedValue)) {
                 return;
             }
-            mUpdatedCarPropertyValue = carPropertyValue;
+            mUpdatedCarPropertyValue = (CarPropertyValue<T>) carPropertyValue;
             mCountDownLatch.countDown();
         }
 
@@ -4348,7 +4349,8 @@ public class VehiclePropertyVerifier<T> {
                 SetPropertyRequest setPropertyRequest =
                         mCarPropertyManager.generateSetPropertyRequest(
                                 mPropertyId, areaId, possibleValues.get(index));
-                if (!canRead(carPropertyConfig, areaId)) {
+                if (!canRead(carPropertyConfig, areaId)
+                        || mPropertyId == VehiclePropertyIds.HVAC_TEMPERATURE_VALUE_SUGGESTION) {
                     setPropertyRequest.setWaitForPropertyUpdate(false);
                 }
                 requestIdToAreaIdMap.put(setPropertyRequest.getRequestId(), areaId);
@@ -4726,7 +4728,12 @@ public class VehiclePropertyVerifier<T> {
             int areaId,
             U valueToSet) {
         return setPropertyAndWaitForChange(
-                carPropertyManager, propertyId, propertyType, areaId, valueToSet, valueToSet);
+                carPropertyManager,
+                propertyId,
+                propertyType,
+                areaId,
+                valueToSet,
+                receivedValue -> valueEquals(valueToSet, receivedValue));
     }
 
     private static <U> CarPropertyValue<U> setPropertyAndWaitForChange(
@@ -4735,9 +4742,10 @@ public class VehiclePropertyVerifier<T> {
             Class<U> propertyType,
             int areaId,
             U valueToSet,
-            U expectedValueToGet) {
+            Predicate<U> isExpectedValuePredicate) {
         spaceOutCarPropertyManagerActions();
-        SetterCallback setterCallback = new SetterCallback(propertyId, areaId, expectedValueToGet);
+        SetterCallback<U> setterCallback =
+                new SetterCallback<>(propertyId, areaId, valueToSet, isExpectedValuePredicate);
         assertWithMessage(
                         "Failed to register setter callback for "
                                 + VehiclePropertyIds.toString(propertyId))

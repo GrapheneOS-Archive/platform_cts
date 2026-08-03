@@ -3577,6 +3577,95 @@ public class VehiclePropertyVerifiers {
             getHvacTemperatureValueSuggestionVerifierBuilder() {
         return VehiclePropertyVerifier.<Float[]>newDefaultBuilder(
                         VehiclePropertyIds.HVAC_TEMPERATURE_VALUE_SUGGESTION)
+                .setSupportedValuesGenerator(
+                        (verifierContext, carPropertyConfig, areaId) -> {
+                            CarPropertyConfig<?> hvacTemperatureSetCarPropertyConfig =
+                                    verifierContext
+                                            .getCarPropertyManager()
+                                            .getCarPropertyConfig(
+                                                    VehiclePropertyIds.HVAC_TEMPERATURE_SET);
+                            if (hvacTemperatureSetCarPropertyConfig == null) {
+                                return ImmutableList.of();
+                            }
+                            ImmutableList.Builder<Float[]> possibleValues = ImmutableList.builder();
+                            List<Integer> configArray =
+                                    hvacTemperatureSetCarPropertyConfig.getConfigArray();
+                            if (configArray.isEmpty()) {
+                                int hvacTemperatureSetAreaId =
+                                        hvacTemperatureSetCarPropertyConfig.getAreaIds()[0];
+                                float minC =
+                                        (Float)
+                                                hvacTemperatureSetCarPropertyConfig.getMinValue(
+                                                        hvacTemperatureSetAreaId);
+                                float maxC =
+                                        (Float)
+                                                hvacTemperatureSetCarPropertyConfig.getMaxValue(
+                                                        hvacTemperatureSetAreaId);
+                                possibleValues.add(
+                                        new Float[] {
+                                            /* requestedValue= */ minC,
+                                            /* units= */ (float) VehicleUnit.CELSIUS,
+                                            /* suggestedValueInCelsius= */ 0f,
+                                            /* suggestedValueInFahrenheit= */ 0f
+                                        });
+                                possibleValues.add(
+                                        new Float[] {
+                                            /* requestedValue= */ maxC,
+                                            /* units= */ (float) VehicleUnit.CELSIUS,
+                                            /* suggestedValueInCelsius= */ 0f,
+                                            /* suggestedValueInFahrenheit= */ 0f
+                                        });
+                            } else {
+                                float minC = configArray.get(0).floatValue() / 10f;
+                                float maxC = configArray.get(1).floatValue() / 10f;
+                                float minF = configArray.get(3).floatValue() / 10f;
+                                float maxF = configArray.get(4).floatValue() / 10f;
+                                possibleValues.add(
+                                        new Float[] {
+                                            /* requestedValue= */ minC,
+                                            /* units= */ (float) VehicleUnit.CELSIUS,
+                                            /* suggestedValueInCelsius= */ 0f,
+                                            /* suggestedValueInFahrenheit= */ 0f
+                                        });
+                                possibleValues.add(
+                                        new Float[] {
+                                            /* requestedValue= */ maxC,
+                                            /* units= */ (float) VehicleUnit.CELSIUS,
+                                            /* suggestedValueInCelsius= */ 0f,
+                                            /* suggestedValueInFahrenheit= */ 0f
+                                        });
+                                possibleValues.add(
+                                        new Float[] {
+                                            /* requestedValue= */ minF,
+                                            /* units= */ (float) VehicleUnit.FAHRENHEIT,
+                                            /* suggestedValueInCelsius= */ 0f,
+                                            /* suggestedValueInFahrenheit= */ 0f
+                                        });
+                                possibleValues.add(
+                                        new Float[] {
+                                            /* requestedValue= */ maxF,
+                                            /* units= */ (float) VehicleUnit.FAHRENHEIT,
+                                            /* suggestedValueInCelsius= */ 0f,
+                                            /* suggestedValueInFahrenheit= */ 0f
+                                        });
+                            }
+                            // Test intermediate Fahrenheit values
+                            possibleValues.add(
+                                    new Float[] {
+                                        /* requestedValue= */ 67.0f,
+                                        /* units= */ (float) VehicleUnit.FAHRENHEIT,
+                                        /* suggestedValueInCelsius= */ 0f,
+                                        /* suggestedValueInFahrenheit= */ 0f
+                                    });
+                            possibleValues.add(
+                                    new Float[] {
+                                        /* requestedValue= */ 78.0f,
+                                        /* units= */ (float) VehicleUnit.FAHRENHEIT,
+                                        /* suggestedValueInCelsius= */ 0f,
+                                        /* suggestedValueInFahrenheit= */ 0f
+                                    });
+                            return possibleValues.build();
+                        })
                 .setCarPropertyConfigVerifier(
                         (verifierContext, carPropertyConfig) -> {
                             // HVAC_TEMPERATURE_VALUE_SUGGESTION's access must be read+write.
@@ -4529,6 +4618,22 @@ public class VehiclePropertyVerifiers {
         if (hvacTemperatureSetCarPropertyConfig == null) {
             return;
         }
+
+        int areaId = hvacTemperatureSetCarPropertyConfig.getAreaIds()[0];
+        float minValue = (Float) hvacTemperatureSetCarPropertyConfig.getMinValue(areaId);
+        float maxValue = (Float) hvacTemperatureSetCarPropertyConfig.getMaxValue(areaId);
+
+        assertWithMessage(
+                        "Suggested temperature in Celsius "
+                                + "must be at least the min HVAC_TEMPERATURE_SET temp value.")
+                .that(suggestedTempInCelsius)
+                .isAtLeast(minValue);
+        assertWithMessage(
+                        "Suggested temperature in Celsius "
+                                + "must be at most the max HVAC_TEMPERATURE_SET temp value.")
+                .that(suggestedTempInCelsius)
+                .isAtMost(maxValue);
+
         List<Integer> hvacTemperatureSetConfigArray =
                 hvacTemperatureSetCarPropertyConfig.getConfigArray();
         if (hvacTemperatureSetConfigArray.isEmpty()) {
