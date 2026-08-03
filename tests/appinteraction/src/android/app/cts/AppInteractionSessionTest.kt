@@ -16,12 +16,15 @@
 
 package android.app.cts
 
+import android.app.AppInteractionDeniedException
 import android.app.AppInteractionException
 import android.app.AppInteractionManager
 import android.app.AppInteractionManager.ACCESS_FLAG_MASK_ALL
+import android.app.AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE
 import android.app.AppInteractionManager.ACCESS_FLAG_USER_GRANTED
 import android.app.AppInteractionSession
 import android.content.Context
+import android.content.IntentSender
 import android.os.Bundle
 import android.os.OutcomeReceiver
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
@@ -64,11 +67,7 @@ class AppInteractionSessionTest {
 
     @After
     fun tearDown() {
-        manager.setAppInteractionFlags(
-            0,
-            context.packageName,
-            TARGET_PKG_NAME,
-        )
+        manager.setAppInteractionFlags(0, context.packageName, TARGET_PKG_NAME)
     }
 
     @Test
@@ -337,7 +336,38 @@ class AppInteractionSessionTest {
 
     @Test
     @ApiTest(apis = ["android.app.AppInteractionSession#update"])
-    fun updateSession_success() = doBlocking {
+    fun updateSession_additionalTargetPackagesAlreadyAllowed_success() = doBlocking {
+        manager.setAppInteractionFlags(
+            ACCESS_FLAG_USER_GRANTED,
+            context.packageName,
+            ADDITIONAL_TARGET_PKG_NAME,
+        )
+        try {
+            manager
+                .createSession(
+                    AppInteractionSession.CreateParams.Builder()
+                        .setOnStartIntentSenderCallback({ it.run() }, {})
+                        .setTargetPackages(listOf(TARGET_PKG_NAME))
+                        .build()
+                )
+                .use { session ->
+                    val updateParams =
+                        AppInteractionSession.UpdateParams.Builder()
+                            .setOnStartIntentSenderCallback({ it.run() }, {})
+                            .setAdditionalTargetPackages(listOf(ADDITIONAL_TARGET_PKG_NAME))
+                            .build()
+
+                    val result = session.update(updateParams)
+
+                    assertThat(result.exceptionOrNull()).isNull()
+                }
+        } finally {
+            manager.setAppInteractionFlags(0, context.packageName, ADDITIONAL_TARGET_PKG_NAME)
+        }
+    }
+
+    @Test
+    fun updateSession_additionalTargetPackagesRequestable_receivesIntentSender() = doBlocking {
         manager
             .createSession(
                 AppInteractionSession.CreateParams.Builder()
@@ -346,16 +376,70 @@ class AppInteractionSessionTest {
                     .build()
             )
             .use { session ->
+                val intentSenderLatch = CountDownLatch(1)
+                var intentSender: IntentSender? = null
                 val updateParams =
                     AppInteractionSession.UpdateParams.Builder()
-                        .setOnStartIntentSenderCallback({ it.run() }, {})
-                        .setAdditionalTargetPackages(listOf("com.example.app2"))
+                        .setOnStartIntentSenderCallback(
+                            { it.run() },
+                            { sender ->
+                                intentSender = sender
+                                intentSenderLatch.countDown()
+                            },
+                        )
+                        .setAdditionalTargetPackages(listOf(ADDITIONAL_TARGET_PKG_NAME))
                         .build()
 
-                val result = session.update(updateParams)
+                session.update(
+                    updateParams,
+                    Runnable::run,
+                    object : OutcomeReceiver<Void, AppInteractionException> {
+                        override fun onResult(result: Void) {}
 
-                assertThat(result.isSuccess).isTrue()
+                        override fun onError(exception: AppInteractionException) {}
+                    },
+                )
+
+                val intentSenderReceived =
+                    intentSenderLatch.await(LONG_TIMEOUT_SECOND, TimeUnit.SECONDS)
+                assertThat(intentSenderReceived).isTrue()
+                assertThat(intentSender).isNotNull()
             }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.AppInteractionSession#update"])
+    fun updateSession_additionalTargetPackagesNotRequestable_returnsException() = doBlocking {
+        manager.setAppInteractionFlags(
+            ACCESS_FLAG_UNREQUESTABLE,
+            context.packageName,
+            ADDITIONAL_TARGET_PKG_NAME,
+        )
+        try {
+            manager
+                .createSession(
+                    AppInteractionSession.CreateParams.Builder()
+                        .setOnStartIntentSenderCallback({ it.run() }, {})
+                        .setTargetPackages(listOf(TARGET_PKG_NAME))
+                        .build()
+                )
+                .use { session ->
+                    val updateParams =
+                        AppInteractionSession.UpdateParams.Builder()
+                            .setOnStartIntentSenderCallback({ it.run() }, {})
+                            .setAdditionalTargetPackages(listOf(ADDITIONAL_TARGET_PKG_NAME))
+                            .build()
+
+                    val result = session.update(updateParams)
+
+                    val error = result.exceptionOrNull()
+                    assertThat(error).isInstanceOf(AppInteractionDeniedException::class.java)
+                    assertThat((error as AppInteractionDeniedException).reason)
+                        .isEqualTo(AppInteractionDeniedException.REASON_AUTO_DENIED)
+                }
+        } finally {
+            manager.setAppInteractionFlags(0, context.packageName, ADDITIONAL_TARGET_PKG_NAME)
+        }
     }
 
     @Test
@@ -425,6 +509,7 @@ class AppInteractionSessionTest {
 
     private companion object {
         const val TARGET_PKG_NAME = "android.app.appfunctions.cts.helper"
+        const val ADDITIONAL_TARGET_PKG_NAME = "android.app.appfunctions.cts.dynamic.schema"
 
         const val SHORT_TIMEOUT_SECOND = 2L
         const val LONG_TIMEOUT_SECOND = 5L

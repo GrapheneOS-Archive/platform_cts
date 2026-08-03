@@ -28,10 +28,27 @@
         <option name="test-file-name" value="CtsDreamsTestCases.apk" />
         <option name="test-file-name" value="CtsDreamOverlayTestApp.apk" />
     </target_preparer>
+    <target_preparer class="com.android.tradefed.targetprep.RebootTargetPreparer">
+        <option name="pre-reboot" value="true" />
+    </target_preparer>
+    <target_preparer class="com.android.compatibility.common.tradefed.targetprep.StayAwakePreparer" />
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <!-- Clear any leftover PIN credentials from interrupted test runs -->
+        <option name="run-command" value="locksettings clear --old 1234" />
+        <!-- Ensure post-reboot broadcasts finish before tests run -->
+        <option name="run-command" value="am wait-for-broadcast-idle" />
+        <option name="run-command" value="am wait-for-broadcast-barrier" />
+        <!-- Wake up screen, dismiss bouncer/keyguard, and go home -->
+        <option name="run-command" value="input keyevent KEYCODE_WAKEUP" />
+        <option name="run-command" value="wm dismiss-keyguard" />
+        <option name="run-command" value="input keyevent KEYCODE_MENU" />
+        <option name="run-command" value="input keyevent KEYCODE_HOME" />
+        <!-- Dismiss system dialogs -->
+        <option name="run-command" value="am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS" />
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.app.dream.cts.app" />
         <option name="run-command" value="cmd statusbar low-light disable" />
-	<option name="teardown-command" value="cmd statusbar low-light clear" />
+        <option name="teardown-command" value="cmd statusbar low-light clear" />
+        <option name="teardown-command" value="locksettings clear --old 1234" />
     </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="android.dreams.cts" />

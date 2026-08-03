@@ -57,6 +57,20 @@ def _get_test_shortname(test_fqcn: str) -> str:
   return test_fqcn.split(".")[-1]
 
 
+def _format_capability_name(cap_val: int | str) -> str:
+  """Normalizes and validates a capability against proto RigCapability enum.
+
+  Raises:
+    ValueError: If cap_val is not a valid defined RigCapability in proto.
+  """
+  if isinstance(cap_val, int):
+    return audio_rts_api_pb2.RigCapability.Name(cap_val)
+
+  name = str(cap_val).strip().upper()
+  audio_rts_api_pb2.RigCapability.Value(name)
+  return name
+
+
 class RtsTestExecutor(base_test.BaseTestClass):
   """Universal Mobly test suite.
 
@@ -389,28 +403,26 @@ class RtsTestExecutor(base_test.BaseTestClass):
         [raw_caps] if isinstance(raw_caps, str) else list(raw_caps)
     )
 
+    # Convert and validate rig capabilities once
+    rig_caps_set = {
+        _format_capability_name(capability)
+        for capability in rig_capabilities_list
+    }
+
     # Filter/choose a subset of capabilities using the 'hardware' parameter if defined
     hardware_param = self.user_params.get("hardware")
     if hardware_param:
-      if isinstance(hardware_param, str):
-        chosen_hw = [
-            hw_item.strip().upper()
-            for hw_item in hardware_param.split(",")
-            if hw_item.strip()
-        ]
-      else:
-        chosen_hw = [
-            str(hw_item).strip().upper()
-            for hw_item in hardware_param
-            if str(hw_item).strip()
-        ]
-
-      rig_caps_set = {
-          str(capability).strip().upper()
-          for capability in rig_capabilities_list
-          if str(capability).strip()
-      }
-      matched_hw = [hw_item for hw_item in chosen_hw if hw_item in rig_caps_set]
+      hw_items = (
+          hardware_param.split(",")
+          if isinstance(hardware_param, str)
+          else hardware_param
+      )
+      chosen_hw = [
+          _format_capability_name(item)
+          for item in hw_items
+          if str(item).strip()
+      ]
+      matched_hw = [hw for hw in chosen_hw if hw in rig_caps_set]
 
       if chosen_hw and not matched_hw:
         logging.warning(
@@ -427,13 +439,9 @@ class RtsTestExecutor(base_test.BaseTestClass):
             matched_hw,
             rig_caps_set,
         )
-      rig_capabilities_list = matched_hw
+      return set(matched_hw)
 
-    return {
-        str(capability).strip().upper()
-        for capability in rig_capabilities_list
-        if str(capability).strip()
-    }
+    return rig_caps_set
 
   def _filter_targets_by_user_params(
       self, registered_entries: list[audio_rts_api_pb2.RtsTestEntry]
@@ -456,7 +464,11 @@ class RtsTestExecutor(base_test.BaseTestClass):
       logging.info(
           "  - %s | Hardware: %s",
           test_shortname,
-          list(entry.required_rig_capabilities),
+          [
+              _format_capability_name(req)
+              for req in entry.required_rig_capabilities
+              if req != audio_rts_api_pb2.RIG_CAPABILITY_UNSPECIFIED
+          ],
       )
     logging.info("==================================================")
 
@@ -473,12 +485,12 @@ class RtsTestExecutor(base_test.BaseTestClass):
       if req_set and test_shortname not in req_set:
         continue
 
-      # 2. Capability-Based Routing: Does the rig have ALL hardware this test requires?
       test_requirements = {
-          req.strip().upper()
+          _format_capability_name(req)
           for req in entry.required_rig_capabilities
-          if req.strip()
+          if req != audio_rts_api_pb2.RIG_CAPABILITY_UNSPECIFIED
       }
+
 
       if not test_requirements.issubset(rig_capabilities):
         missing = test_requirements - rig_capabilities

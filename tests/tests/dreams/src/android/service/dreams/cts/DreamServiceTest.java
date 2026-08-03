@@ -19,7 +19,6 @@ import static android.app.WindowConfiguration.ACTIVITY_TYPE_DREAM;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
 import static android.app.WindowConfiguration.WINDOWING_MODE_PINNED;
 import static android.server.wm.CliIntentExtra.extraString;
-import static android.server.wm.WindowManagerState.STATE_RESUMED;
 import static android.server.wm.app.Components.PIP_ACTIVITY;
 import static android.server.wm.app.Components.PipActivity.EXTRA_ENTER_PIP_ON_PAUSE;
 
@@ -57,8 +56,6 @@ import android.view.KeyEvent;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.android.compatibility.common.util.PollingCheck;
-
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -68,10 +65,7 @@ import org.junit.runner.RunWith;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Build/Install/Run:
- *     atest CtsDreamsTestCases:DreamServiceTest
- */
+/** Build/Install/Run: atest CtsDreamsTestCases:DreamServiceTest */
 @RunWith(AndroidJUnit4.class)
 public class DreamServiceTest extends ActivityManagerTestBase {
     private static final int TIMEOUT_MS = 30_000;
@@ -83,8 +77,7 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     private static final String CONTROLLED_DREAM_SERVICE_COMPONENT =
             DREAM_APP_PACKAGE_NAME + "/.ControlledTestDreamService";
 
-    @Rule
-    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+    @Rule public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -92,8 +85,8 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     private final DreamCoordinator mDreamCoordinator = new DreamCoordinator(mContext);
 
     /**
-     * A simple {@link BroadcastReceiver} implementation that counts down a
-     * {@link CountDownLatch} when a matching message is received
+     * A simple {@link BroadcastReceiver} implementation that counts down a {@link CountDownLatch}
+     * when a matching message is received
      */
     static final class DreamBroadcastReceiver extends BroadcastReceiver {
         final CountDownLatch mLatch;
@@ -127,10 +120,12 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         try {
             mDreamCoordinator.stopDream();
             mDreamCoordinator.waitForNotDreaming(TIMEOUT_MS);
+            mWmState.waitForDreamGone();
         } finally {
             mDreamCoordinator.restoreDefaults();
             stopTestPackage(DREAM_APP_PACKAGE_NAME);
             Components.forceStopPackage();
+            mWmState.waitForAppTransitionIdleOnDisplay(Display.DEFAULT_DISPLAY);
         }
     }
 
@@ -147,35 +142,32 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     public void testOnWindowStartingActionModeTyped() {
         DreamService dreamService = new DreamService();
 
-        ActionMode actionMode = dreamService.onWindowStartingActionMode(
-                null, ActionMode.TYPE_FLOATING);
+        ActionMode actionMode =
+                dreamService.onWindowStartingActionMode(null, ActionMode.TYPE_FLOATING);
 
         assertEquals(actionMode, null);
     }
 
     @Test
     public void testDreamInSeparateProcess() {
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_AUTOMOTIVE));
+        assumeFalse(
+                mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
 
         final ComponentName dreamService =
                 ComponentName.unflattenFromString(DREAM_SERVICE_COMPONENT);
         final ComponentName dreamActivity = mDreamCoordinator.setActiveDream(dreamService);
 
         startDreamAndVerifyResumed(dreamActivity);
-        waitAndAssertResumedActivity(dreamActivity,
-                "Dream activity should be the top resumed activity");
     }
 
     @Test
     public void testMetadataParsing() throws PackageManager.NameNotFoundException {
         final String dreamComponent = DREAM_APP_PACKAGE_NAME + "/.TestDreamService";
-        final String testSettingsActivity =
-                DREAM_APP_PACKAGE_NAME + "/.TestDreamSettingsActivity";
+        final String testSettingsActivity = DREAM_APP_PACKAGE_NAME + "/.TestDreamSettingsActivity";
         final DreamService.DreamMetadata metadata = getDreamMetadata(dreamComponent);
 
-        assertThat(metadata.settingsActivity).isEqualTo(
-                ComponentName.unflattenFromString(testSettingsActivity));
+        assertThat(metadata.settingsActivity)
+                .isEqualTo(ComponentName.unflattenFromString(testSettingsActivity));
         assertThat(metadata.showComplications).isFalse();
         assertThat(metadata.dreamCategory).isEqualTo(DreamService.DREAM_CATEGORY_HOME_PANEL);
         assertThat(metadata.userSelectable).isTrue();
@@ -226,31 +218,29 @@ public class DreamServiceTest extends ActivityManagerTestBase {
 
     private DreamService.DreamMetadata getDreamMetadata(String dreamComponent)
             throws PackageManager.NameNotFoundException {
-        final ServiceInfo si = mContext.getPackageManager().getServiceInfo(
-                ComponentName.unflattenFromString(dreamComponent),
-                PackageManager.ComponentInfoFlags.of(PackageManager.GET_META_DATA));
+        final ServiceInfo si =
+                mContext.getPackageManager()
+                        .getServiceInfo(
+                                ComponentName.unflattenFromString(dreamComponent),
+                                PackageManager.ComponentInfoFlags.of(PackageManager.GET_META_DATA));
         return DreamService.getDreamMetadata(mContext, si);
     }
 
     @Test
     public void testDreamServiceOnDestroyCallback() throws InterruptedException {
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_AUTOMOTIVE));
+        assumeFalse(
+                mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
 
         final ComponentName dreamService =
                 ComponentName.unflattenFromString(DREAM_SERVICE_COMPONENT);
         final ComponentName dreamActivity = mDreamCoordinator.setActiveDream(dreamService);
 
         startDreamAndVerifyResumed(dreamActivity);
-        waitAndAssertResumedActivity(dreamActivity,
-                "Dream activity should be the top resumed activity");
 
         // Listen for the dream to end
         final CountDownLatch countDownLatch = new CountDownLatch(1);
         final BroadcastReceiver receiver = new DreamBroadcastReceiver(countDownLatch);
-        mContext.registerReceiver(
-                receiver,
-                new IntentFilter(Intent.ACTION_DREAMING_STOPPED));
+        mContext.registerReceiver(receiver, new IntentFilter(Intent.ACTION_DREAMING_STOPPED));
         try {
             removeRootTasksWithDreamTypeActivity();
             assertThat(countDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
@@ -269,19 +259,17 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         launchActivity(PIP_ACTIVITY, extraString(EXTRA_ENTER_PIP_ON_PAUSE, "true"));
 
         // Asserts that the pinned stack does not exist.
-        mWmState.assertDoesNotContainStack("Must not contain pinned stack.",
-                WINDOWING_MODE_PINNED, ACTIVITY_TYPE_STANDARD);
+        mWmState.assertDoesNotContainStack(
+                "Must not contain pinned stack.", WINDOWING_MODE_PINNED, ACTIVITY_TYPE_STANDARD);
 
         final ComponentName dreamService =
                 ComponentName.unflattenFromString(DREAM_SERVICE_COMPONENT);
         final ComponentName dreamActivity = mDreamCoordinator.setActiveDream(dreamService);
         startDreamAndVerifyResumed(dreamActivity);
-        waitAndAssertResumedActivity(dreamActivity,
-                "Dream activity should be the top resumed activity");
 
         // Asserts that the pinned stack does not exist.
-        mWmState.assertDoesNotContainStack("Must not contain pinned stack.",
-                WINDOWING_MODE_PINNED, ACTIVITY_TYPE_STANDARD);
+        mWmState.assertDoesNotContainStack(
+                "Must not contain pinned stack.", WINDOWING_MODE_PINNED, ACTIVITY_TYPE_STANDARD);
     }
 
     private ControlledDreamSession startControlledDream(boolean interactive)
@@ -299,13 +287,13 @@ public class DreamServiceTest extends ActivityManagerTestBase {
                 mDreamCoordinator.waitForNotDreaming(ATTEMPT_TIMEOUT_MS);
                 removeRootTasksWithDreamTypeActivity();
                 dreamSession =
-                    new ControlledDreamSession(mContext, dreamComponent, mDreamCoordinator);
+                        new ControlledDreamSession(mContext, dreamComponent, mDreamCoordinator);
                 final IControlledDream dream = dreamSession.start();
                 dream.setInteractive(interactive);
                 waitAndAssertResumedActivity(dreamActivity, "Dream activity should be resumed");
                 dreamSession.awaitLifecycle(
-                    ControlledDreamSession.DREAM_LIFECYCLE_ON_FOCUS_GAINED,
-                    EXTENDED_ATTEMPT_TIMEOUT_MS / 1000);
+                        ControlledDreamSession.DREAM_LIFECYCLE_ON_FOCUS_GAINED,
+                        EXTENDED_ATTEMPT_TIMEOUT_MS / 1000);
                 started = true;
                 break; // Success!
             } catch (AssertionError | InterruptedException e) {
@@ -327,16 +315,18 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     @Test
     public void testKeyHandling_InsecureKeyguardDismissesOnConfirmKey()
             throws RemoteException, InterruptedException {
-        var unused = setupInsecureKeyguard();
-        final ControlledDreamSession dreamSession = startControlledDream(/* interactive= */ false);
+        try (LockScreenSession lockScreenSession = setupInsecureKeyguard()) {
+            final ControlledDreamSession dreamSession =
+                    startControlledDream(/* interactive= */ false);
 
-        injectKey(KeyEvent.KEYCODE_SPACE, false, true);
+            injectKey(KeyEvent.KEYCODE_SPACE, false, true);
 
-        dreamSession.awaitLifecycle(ControlledDreamSession.DREAM_LIFECYCLE_ON_WAKEUP);
+            dreamSession.awaitLifecycle(ControlledDreamSession.DREAM_LIFECYCLE_ON_WAKEUP);
 
-        // Assert keyguard is gone
-        mWmState.waitAndAssertKeyguardGone();
-        dreamSession.stop();
+            // Assert keyguard is gone
+            mWmState.waitAndAssertKeyguardGone();
+            dreamSession.stop();
+        }
     }
 
     /**
@@ -345,43 +335,55 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     @Test
     public void testKeyHandling_SecureKeyguardConfirmKeyPromptsBouncer()
             throws InterruptedException, RemoteException {
-        final LockScreenSession lockScreenSession = setupSecureKeyguard();
-        final ControlledDreamSession dreamSession = startControlledDream(/* interactive= */ false);
+        try (LockScreenSession lockScreenSession = setupSecureKeyguard()) {
+            final ControlledDreamSession dreamSession =
+                    startControlledDream(/* interactive= */ false);
 
-        // Confirm and enter credentials
-        injectKey(KeyEvent.KEYCODE_SPACE, true, true);
-        // Ensure keyguard is still visible
-        mWmState.waitAndAssertKeyguardShowingAndOccluded();
-        lockScreenSession.enterLockCredentialAndConfirm();
+            // Confirm and enter credentials
+            injectKey(KeyEvent.KEYCODE_SPACE, true, true);
+            // Ensure keyguard is still visible
+            mWmState.waitAndAssertKeyguardShowingAndOccluded();
+            lockScreenSession.enterLockCredentialAndConfirm();
 
-        mWmState.waitForHomeActivityVisible();
+            mWmState.waitForHomeActivityVisible();
+            mWmState.waitForKeyguardGone();
+            mWmState.waitForAppTransitionIdleOnDisplay(Display.DEFAULT_DISPLAY);
 
-        dreamSession.stop();
+            dreamSession.stop();
+            // Explicitly call gotoKeyguard to force a synchronous keyguard state transition before
+            // close() cleanup, avoiding test flakiness
+            lockScreenSession.gotoKeyguard();
+        }
     }
 
     /**
-     * Checks that interactive dreams are given priority on consuming keys and no action is taken
-     * in the case a confirm key is consumed.
+     * Checks that interactive dreams are given priority on consuming keys and no action is taken in
+     * the case a confirm key is consumed.
      */
     @Test
     public void testKeyHandling_InteractiveDreamConsumesConfirmNoWakeup()
             throws InterruptedException, RemoteException {
-        var unused = setupSecureKeyguard();
+        try (LockScreenSession lockScreenSession = setupSecureKeyguard()) {
 
-        // Start the dream session
-        final ControlledDreamSession dreamSession = startControlledDream(/* interactive= */ true);
-        final IControlledDream dream = dreamSession.getControlledDream();
+            // Start the dream session
+            final ControlledDreamSession dreamSession =
+                    startControlledDream(/* interactive= */ true);
+            final IControlledDream dream = dreamSession.getControlledDream();
 
-        // Add space bar as a consumed key
-        dream.setConsumedKeys(new int[]{ KeyEvent.KEYCODE_SPACE});
+            // Add space bar as a consumed key
+            dream.setConsumedKeys(new int[] {KeyEvent.KEYCODE_SPACE});
 
-        // Dispatch confirm key
-        injectKey(KeyEvent.KEYCODE_SPACE, true, true);
+            // Dispatch confirm key
+            injectKey(KeyEvent.KEYCODE_SPACE, true, true);
 
-        // Assert that the device is still dreaming
-        assertThat(mDreamCoordinator.isDreaming()).isTrue();
+            // Assert that the device is still dreaming
+            assertThat(mDreamCoordinator.isDreaming()).isTrue();
 
-        dreamSession.stop();
+            dreamSession.stop();
+            // Explicitly call gotoKeyguard to force a synchronous keyguard state transition before
+            // close() cleanup, avoiding test flakiness
+            lockScreenSession.gotoKeyguard();
+        }
     }
 
     /**
@@ -391,30 +393,44 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     @Test
     public void testKeyHandling_InteractiveDreamDoesNotConsumeConfirmPromptsBouncer()
             throws InterruptedException, RemoteException {
-        final LockScreenSession lockScreenSession = setupSecureKeyguard();
+        try (LockScreenSession lockScreenSession = setupSecureKeyguard()) {
 
-        // Start the dream session
-        final ControlledDreamSession dreamSession = startControlledDream(/* interactive= */ true);
-        final IControlledDream dream = dreamSession.getControlledDream();
+            // Start the dream session
+            final ControlledDreamSession dreamSession =
+                    startControlledDream(/* interactive= */ true);
 
-        // Confirm and enter credentials
-        injectKey(KeyEvent.KEYCODE_SPACE, true, true);
+            // Confirm and enter credentials
+            injectKey(KeyEvent.KEYCODE_SPACE, true, true);
 
-        // Ensure keyguard is still visible
-        mWmState.waitAndAssertKeyguardShowingAndOccluded();
-        lockScreenSession.enterLockCredentialAndConfirm();
+            // Ensure keyguard is still visible
+            mWmState.waitAndAssertKeyguardShowingAndOccluded();
+            lockScreenSession.enterLockCredentialAndConfirm();
 
-        mWmState.waitForHomeActivityVisible();
+            mWmState.waitForHomeActivityVisible();
+            mWmState.waitForKeyguardGone();
+            mWmState.waitForAppTransitionIdleOnDisplay(Display.DEFAULT_DISPLAY);
 
-        dreamSession.stop();
+            dreamSession.stop();
+            // Explicitly call gotoKeyguard to force a synchronous keyguard state transition before
+            // close() cleanup, avoiding test flakiness
+            lockScreenSession.gotoKeyguard();
+        }
     }
 
+    /**
+     * Creates a new {@link LockScreenSession}.
+     *
+     * <p>The caller must manage the returned instance within a try-with-resources block in the test
+     * method to ensure {@link AutoCloseable#close} cleans up the session at the end of the test.
+     * Placing try-with-resources inside this helper would cause close() to run immediately before
+     * the test executes.
+     */
     private LockScreenSession setupSecureKeyguard() {
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_AUTOMOTIVE));
-        assumeFalse(mContext.getPackageManager().hasSystemFeature(
-                PackageManager.FEATURE_LEANBACK));
-        final LockScreenSession lockScreenSession = createManagedLockScreenSession();
+        assumeFalse(
+                mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
+        assumeFalse(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK));
+        final LockScreenSession lockScreenSession =
+                new LockScreenSession(mInstrumentation, mWmState);
 
         lockScreenSession.setLockCredential();
 
@@ -425,10 +441,19 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         return lockScreenSession;
     }
 
+    /**
+     * Creates a new {@link LockScreenSession}.
+     *
+     * <p>The caller must manage the returned instance within a try-with-resources block in the test
+     * method to ensure {@link AutoCloseable#close} cleans up the session at the end of the test.
+     * Placing try-with-resources inside this helper would cause close() to run immediately before
+     * the test executes.
+     */
     private LockScreenSession setupInsecureKeyguard() {
         assumeTrue(supportsInsecureLock());
         waitForDeviceInsecure();
-        final LockScreenSession lockScreenSession = createManagedLockScreenSession();
+        final LockScreenSession lockScreenSession =
+                new LockScreenSession(mInstrumentation, mWmState);
 
         lockScreenSession.gotoKeyguard();
         mWmState.waitForKeyguardShowingAndNotOccluded();
@@ -449,18 +474,12 @@ public class DreamServiceTest extends ActivityManagerTestBase {
     }
 
     private void removeRootTasksWithDreamTypeActivity() {
-        runWithShellPermission(() -> {
-            mAtm.removeRootTasksWithActivityTypes(new int[]{ACTIVITY_TYPE_DREAM});
-        });
+        runWithShellPermission(
+                () -> {
+                    mAtm.removeRootTasksWithActivityTypes(new int[] {ACTIVITY_TYPE_DREAM});
+                });
         waitForIdle();
         mWmState.waitForDreamGone();
-    }
-
-    private void waitForDreamActivityResumed(ComponentName dreamActivity, long timeoutMs) {
-        PollingCheck.waitFor(timeoutMs, () -> {
-            mWmState.computeState();
-            return mWmState.hasActivityState(dreamActivity, STATE_RESUMED);
-        }, "Dream activity should be resumed");
     }
 
     private void startDreamAndVerifyResumed(ComponentName dreamActivity) {
@@ -472,7 +491,8 @@ public class DreamServiceTest extends ActivityManagerTestBase {
                 mDreamCoordinator.waitForNotDreaming(ATTEMPT_TIMEOUT_MS);
                 removeRootTasksWithDreamTypeActivity();
                 mDreamCoordinator.startDream();
-                waitForDreamActivityResumed(dreamActivity, EXTENDED_ATTEMPT_TIMEOUT_MS);
+                waitAndAssertResumedActivity(
+                        dreamActivity, "Dream activity should be the top resumed activity");
                 started = true;
                 break;
             } catch (AssertionError e) {
@@ -484,4 +504,3 @@ public class DreamServiceTest extends ActivityManagerTestBase {
         assertTrue("Dream activity should be resumed", started);
     }
 }
-

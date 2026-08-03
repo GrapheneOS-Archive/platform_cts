@@ -27,8 +27,8 @@ import android.content.pm.PackageManager;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.cts.audiorts.proto.RigCapability;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
-import com.android.cts.verifier.audio.rts.base.RigCapability;
 
 import org.junit.Before;
 import org.junit.Test;

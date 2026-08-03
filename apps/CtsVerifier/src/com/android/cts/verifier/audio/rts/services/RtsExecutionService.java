@@ -27,13 +27,14 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
+import com.android.cts.audiorts.proto.RigCapability;
 import com.android.cts.audiorts.proto.RtsTestEntry;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.rts.RtsTestRegistry;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
 import com.android.cts.verifier.audio.rts.base.HostConnectionBridge;
-import com.android.cts.verifier.audio.rts.base.RigCapability;
 import com.android.cts.verifier.audio.rts.base.RtsBaseTest;
+
 import com.android.cts.verifier.audio.rts.base.RtsConstants;
 import com.android.cts.verifier.audio.rts.base.RtsHostConnection;
 import com.android.cts.verifier.audio.rts.base.RtsTestRunner;
@@ -288,7 +289,7 @@ public class RtsExecutionService extends Service {
 
                     if (rtsAnnotation != null) {
                         for (RigCapability capability : rtsAnnotation.requiredRigCapabilities()) {
-                            entryBuilder.addRequiredRigCapabilities(capability.name());
+                            entryBuilder.addRequiredRigCapabilities(capability);
                         }
                     }
 

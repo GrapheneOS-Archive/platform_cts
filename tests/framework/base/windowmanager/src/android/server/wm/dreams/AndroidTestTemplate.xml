@@ -45,6 +45,10 @@
         <option name="cleanup-apks" value="true"/>
         <option name="force-install-mode" value="FULL"/>
     </target_preparer>
+    <target_preparer class="com.android.tradefed.targetprep.RebootTargetPreparer">
+        <option name="pre-reboot" value="true" />
+    </target_preparer>
+    <target_preparer class="com.android.compatibility.common.tradefed.targetprep.StayAwakePreparer" />
     <!-- Necessary for Automotive devices - no-op for other Android verticals -->
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <option name="run-command"
@@ -53,7 +57,12 @@
                 value="settings put secure android.car.ENABLE_INITIAL_NOTICE_SCREEN_TO_USER 1" />
     </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
-      <!-- Disable hidden API checking, see b/166236554 -->
+        <!-- Ensure post-reboot broadcasts finish before tests run -->
+        <option name="run-command" value="am wait-for-broadcast-idle" />
+        <option name="run-command" value="am wait-for-broadcast-barrier" />
+        <!-- Dismiss system dialogs -->
+        <option name="run-command" value="am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS" />
+        <!-- Disable hidden API checking, see b/166236554 -->
         <option name="run-command" value="settings put global hidden_api_policy 1" />
         <option name="teardown-command" value="settings delete global hidden_api_policy" />
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.server.wm.app"  />

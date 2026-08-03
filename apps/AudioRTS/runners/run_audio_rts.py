@@ -155,8 +155,9 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
       "-hw",
       "--hardware",
       help=(
-          "Optional physical hardware dependency filter (e.g., 'USB_INTERFACE'"
-          " or 'USB_HEADSET')"
+          "Optional physical hardware capability filter defined in"
+          " rig_capabilities_matrix.yaml (e.g., 'RIG_CAPABILITY_USB_HEADSET' or"
+          " 'RIG_CAPABILITY_HDMI')"
       ),
   )
   parser.add_argument(
@@ -685,7 +686,7 @@ def _discover_tests_for_testbed(
         first_run=True,
         output_config_path=single_config_path,
         discovery_output_path=discovery_output_path,
-          event_log_path=None,
+        event_log_path=None,
     )
     code = _run_single_config(
         config_path=single_config_path,

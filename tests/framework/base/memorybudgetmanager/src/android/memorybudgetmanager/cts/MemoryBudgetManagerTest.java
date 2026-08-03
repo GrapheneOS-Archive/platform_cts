@@ -430,7 +430,11 @@ public class MemoryBudgetManagerTest {
     public void testSetPackageBudgetBytesInvalid() {
         Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
         MemoryBudgetManager manager = getMemoryBudgetManager();
-        assertThrows(IllegalArgumentException.class, () -> manager.setPackageBudgetBytes(-1));
+        try {
+            assertThrows(IllegalArgumentException.class, () -> manager.setPackageBudgetBytes(-1));
+        } finally {
+            manager.clearPackageBudget();
+        }
     }
 
     /**
@@ -441,7 +445,11 @@ public class MemoryBudgetManagerTest {
     public void testSetProcessBudgetBytesInvalid() {
         Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
         MemoryBudgetManager manager = getMemoryBudgetManager();
-        assertThrows(IllegalArgumentException.class, () -> manager.setProcessBudgetBytes(-1));
+        try {
+            assertThrows(IllegalArgumentException.class, () -> manager.setProcessBudgetBytes(-1));
+        } finally {
+            manager.clearProcessBudget();
+        }
     }
 
     /**
@@ -453,9 +461,13 @@ public class MemoryBudgetManagerTest {
         Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
         MemoryBudgetManager manager = getMemoryBudgetManager();
         long hugeBudget = getExceedLimitBudget();
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> manager.setPackageBudgetBytes(hugeBudget));
+        try {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> manager.setPackageBudgetBytes(hugeBudget));
+        } finally {
+            manager.clearPackageBudget();
+        }
     }
 
     /**
@@ -467,9 +479,13 @@ public class MemoryBudgetManagerTest {
         Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
         MemoryBudgetManager manager = getMemoryBudgetManager();
         long hugeBudget = getExceedLimitBudget();
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> manager.setProcessBudgetBytes(hugeBudget));
+        try {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> manager.setProcessBudgetBytes(hugeBudget));
+        } finally {
+            manager.clearProcessBudget();
+        }
     }
 
     private static long getExceedLimitBudget() {
