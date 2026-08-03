@@ -16,6 +16,8 @@
 
 package com.android.cts.verifier.audio.rts.base;
 
+import com.android.cts.audiorts.proto.RigCapability;
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;

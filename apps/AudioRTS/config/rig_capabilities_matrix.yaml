@@ -1,9 +1,18 @@
 # Master mapping of Audio RTS Rig Names to their physical hardware capabilities.
-# These capabilities are matched against the @RequiredHardware annotations in the Java tests.
+# These capabilities match the required_rig_capabilities declared by DUT client tests (@AudioRTS).
+# Capabilities follow the RigCapability enum defined in audio_rts_api.proto:
+#   - RIG_CAPABILITY_USB_LOOPBACK
+#   - RIG_CAPABILITY_REFERENCE_MIC
+#   - RIG_CAPABILITY_HDMI
+#   - RIG_CAPABILITY_USB_HEADSET
+#   - RIG_CAPABILITY_BUILTIN_SPEAKER
+#   - RIG_CAPABILITY_BUILTIN_MIC
 #
 # Examples:
 # audio_rts_rig_v1:
-#   - "USB_AUDIO"
+#   - "RIG_CAPABILITY_USB_HEADSET"
+#   - "RIG_CAPABILITY_HDMI"
 
 # Items will be added when the rig_v1 is finalized.
 audio_rts_rig_v1: []
+
