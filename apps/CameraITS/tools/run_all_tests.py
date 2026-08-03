@@ -635,8 +635,14 @@ def is_device_folded(device_id):
   """
   cmd = (f'adb -s {device_id} shell cmd device_state state')
   result = subprocess.getoutput(cmd)
-  if 'CLOSE' in result:
+  result_upper = result.upper()
+  if any(state in result_upper for state in ('CLOSE', 'CLOSED', 'FOLDED')):
     return True
+  for line in result.splitlines():
+    line_clean = line.strip()
+    if (line_clean == '0' or line_clean.endswith(': 0') or
+        'STATE 0' in line_clean.upper() or 'STATE: 0' in line_clean.upper()):
+      return True
   return False
 
 

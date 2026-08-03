@@ -297,7 +297,14 @@ public abstract class DialogTestListActivity extends PassFailButtons.TestListAct
         private String mManualInstruction;
 
         public DialogTestListItem(Context context, String nameId, String testId) {
-            super(TestListAdapter.TestListItem.newBuilder(nameId).setTestName(testId));
+            this(context, nameId, testId, false);
+        }
+
+        public DialogTestListItem(Context context, String nameId, String testId,
+                boolean passInEitherMode) {
+            super(TestListAdapter.TestListItem.newBuilder(nameId)
+                    .setTestName(testId)
+                    .setPassInEitherMode(passInEitherMode));
         }
 
         public DialogTestListItem(Context context, int nameResId, String testId) {
