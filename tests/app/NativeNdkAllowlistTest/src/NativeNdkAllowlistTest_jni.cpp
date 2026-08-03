@@ -25,7 +25,7 @@ extern "C" JNIEXPORT jobjectArray JNICALL
 Java_android_nativeservice_test_NativeNdkAllowlistTest_getFileContents(JNIEnv* env,
                                                                        jclass /* clazz */) {
     size_t count = 0;
-    while (kFileContents[count].symbol_file_name != nullptr) {
+    while (kFileContents[count].library_name != nullptr) {
         count++;
     }
 
@@ -36,15 +36,15 @@ Java_android_nativeservice_test_NativeNdkAllowlistTest_getFileContents(JNIEnv* e
 
     for (size_t i = 0; i < count; i++) {
         jobjectArray element = env->NewObjectArray(2, stringClass, nullptr);
-        jstring symbolFileName = env->NewStringUTF(kFileContents[i].symbol_file_name);
+        jstring libraryName = env->NewStringUTF(kFileContents[i].library_name);
         jstring content = env->NewStringUTF(kFileContents[i].content);
 
-        env->SetObjectArrayElement(element, 0, symbolFileName);
+        env->SetObjectArrayElement(element, 0, libraryName);
         env->SetObjectArrayElement(element, 1, content);
 
         env->SetObjectArrayElement(result, i, element);
 
-        env->DeleteLocalRef(symbolFileName);
+        env->DeleteLocalRef(libraryName);
         env->DeleteLocalRef(content);
         env->DeleteLocalRef(element);
     }
