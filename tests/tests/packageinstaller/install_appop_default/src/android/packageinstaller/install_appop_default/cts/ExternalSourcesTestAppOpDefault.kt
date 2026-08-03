@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 package android.packageinstaller.install_appop_default.cts
-
 import android.app.AppOpsManager.MODE_DEFAULT
+import android.content.pm.Flags
 import android.platform.test.annotations.AppModeFull
 import androidx.test.InstrumentationRegistry
 import androidx.test.filters.MediumTest
@@ -26,6 +26,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.android.compatibility.common.util.AppOpsUtils
 import com.google.common.truth.Truth.assertThat
+import java.util.regex.Pattern
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -51,7 +52,11 @@ class ExternalSourcesTest : PackageInstallerTestBase() {
     }
 
     private fun assertInstallBlocked(errorMessage: String) {
-        assertUiObject(errorMessage, By.res(ALERT_DIALOG_TITLE_ID))
+        if (Flags.useThreeButtonSideloadingAppScreen()) {
+            assertUiObject(errorMessage, By.res(Pattern.compile(".*:id/button_always_allow")))
+        } else {
+            assertUiObject(errorMessage, By.res(ALERT_DIALOG_TITLE_ID))
+        }
         uiDevice.pressBack()
     }
 
@@ -62,8 +67,9 @@ class ExternalSourcesTest : PackageInstallerTestBase() {
     }
 
     private fun defaultSourceTest(startInstallation: () -> Unit) {
-        assertFalse("Package $packageName with default app ops state allowed to install packages",
-                pm.canRequestPackageInstalls())
+        assertFalse(
+            "Package $packageName with default app ops state allowed to install packages",
+            pm.canRequestPackageInstalls())
 
         startInstallation()
         assertInstallBlocked("Install blocking dialog not shown when app op set to default")

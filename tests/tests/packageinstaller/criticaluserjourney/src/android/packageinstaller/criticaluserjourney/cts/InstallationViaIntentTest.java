@@ -37,9 +37,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         clickInstallButton(/* checkInstallingDialog= */ true);
 
@@ -53,9 +56,129 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
-        toggleToGrantRequestInstallPackagesPermission();
+        clickInstallButton(/* checkInstallingDialog= */ true);
+
+        assertInstallSuccessDialogAndLaunchTestApp(/* isAppUpdating= */ false);
+        assertTestPackageInstalled();
+    }
+
+    @Test
+    public void newInstall_threeButton_allowOnce_installButton_success() throws Exception {
+        org.junit.Assume.assumeTrue(android.content.pm.Flags.useThreeButtonSideloadingAppScreen());
+        denyRequestInstallPackagesPermission();
+        startInstallationViaIntent();
+
+        waitForUiIdle();
+
+        clickAllowOnceButton();
+
+        clickInstallButton(/* checkInstallingDialog= */ true);
+
+        assertInstallSuccessDialogAndLaunchTestApp(/* isAppUpdating= */ false);
+        assertTestPackageInstalled();
+    }
+
+    @Test
+    public void newInstall_threeButton_alwaysAllow_installButton_success() throws Exception {
+        org.junit.Assume.assumeTrue(android.content.pm.Flags.useThreeButtonSideloadingAppScreen());
+        denyRequestInstallPackagesPermission();
+        startInstallationViaIntent();
+
+        waitForUiIdle();
+
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
+
+        clickInstallButton(/* checkInstallingDialog= */ true);
+
+        assertInstallSuccessDialogAndLaunchTestApp(/* isAppUpdating= */ false);
+        assertTestPackageInstalled();
+    }
+
+    @Test
+    public void newInstall_threeButton_dontAllow_failed() throws Exception {
+        org.junit.Assume.assumeTrue(android.content.pm.Flags.useThreeButtonSideloadingAppScreen());
+        denyRequestInstallPackagesPermission();
+        startInstallationViaIntent();
+
+        waitForUiIdle();
+
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickDontAllowButton();
+        } else {
+            clickSettingsButton();
+            exitGrantPermissionSettings();
+        }
+
+        assertTestPackageNotInstalled();
+    }
+
+    @Test
+    public void newInstall_threeButton_alwaysAllow_cancel_reinstall_showsInstallDialog()
+            throws Exception {
+        org.junit.Assume.assumeTrue(android.content.pm.Flags.useThreeButtonSideloadingAppScreen());
+        denyRequestInstallPackagesPermission();
+        startInstallationViaIntent();
+
+        waitForUiIdle();
+
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
+        assertTestAppInstallDialog();
+
+        clickCancelButton();
+        assertTestPackageNotInstalled();
+
+        startInstallationViaIntent();
+        waitForUiIdle();
+
+        // The three-button UI should not appear; instead, directly to the install dialog since
+        // always allow persists
+        assertTestAppInstallDialog();
+
+        clickInstallButton(/* checkInstallingDialog= */ true);
+
+        assertInstallSuccessDialogAndLaunchTestApp(/* isAppUpdating= */ false);
+        assertTestPackageInstalled();
+    }
+
+    @Test
+    public void newInstall_threeButton_allowOnce_cancel_reinstall_showsThreeButton()
+            throws Exception {
+        org.junit.Assume.assumeTrue(android.content.pm.Flags.useThreeButtonSideloadingAppScreen());
+        denyRequestInstallPackagesPermission();
+        startInstallationViaIntent();
+
+        waitForUiIdle();
+
+        clickAllowOnceButton();
+        assertTestAppInstallDialog();
+
+        clickCancelButton();
+        assertTestPackageNotInstalled();
+
+        startInstallationViaIntent();
+        waitForUiIdle();
+
+        // The three-button UI should appear again because allow once was for a single installation
+        // session
+        clickAllowOnceButton();
+        assertTestAppInstallDialog();
 
         clickInstallButton(/* checkInstallingDialog= */ true);
 
@@ -69,9 +192,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppInstallDialog();
 
@@ -86,9 +212,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppInstallDialog();
 
@@ -103,9 +232,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppInstallDialog();
 
@@ -120,9 +252,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        exitGrantPermissionSettings();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickDontAllowButton();
+        } else {
+            clickSettingsButton();
+            exitGrantPermissionSettings();
+        }
 
         assertTestPackageNotInstalled();
     }
@@ -213,9 +348,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         clickUpdateButton(/* checkInstallingDialog= */ true);
 
@@ -234,9 +372,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         clickUpdateButton(/* checkInstallingDialog= */ true);
 
@@ -252,9 +393,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         clickUpdateButton(/* checkInstallingDialog= */ true);
 
@@ -270,9 +414,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppUpdateDialog();
 
@@ -289,9 +436,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppUpdateDialog();
 
@@ -308,9 +458,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppUpdateDialog();
 
@@ -327,9 +480,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        exitGrantPermissionSettings();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickDontAllowButton();
+        } else {
+            clickSettingsButton();
+            exitGrantPermissionSettings();
+        }
 
         assertTestPackageInstalled();
     }
@@ -447,9 +603,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         clickUpdateButton(/* checkInstallingDialog= */ false, /* isUpdatedViaPackageUri= */ true);
 
@@ -468,9 +627,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         clickUpdateButton(/* checkInstallingDialog= */ false, /* isUpdatedViaPackageUri= */ true);
 
@@ -486,9 +648,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         clickUpdateButton(/* checkInstallingDialog= */ false, /* isUpdatedViaPackageUri= */ true);
 
@@ -505,9 +670,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppUpdateDialog();
 
@@ -524,9 +692,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppUpdateDialog();
 
@@ -543,9 +714,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppUpdateDialog();
 
@@ -562,9 +736,12 @@ public class InstallationViaIntentTest extends InstallationTestBase {
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        exitGrantPermissionSettings();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickDontAllowButton();
+        } else {
+            clickSettingsButton();
+            exitGrantPermissionSettings();
+        }
 
         assertTestPackageInstalled();
     }

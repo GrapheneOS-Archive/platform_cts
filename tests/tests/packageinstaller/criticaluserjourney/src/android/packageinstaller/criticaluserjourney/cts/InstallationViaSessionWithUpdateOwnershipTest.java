@@ -34,9 +34,12 @@ public class InstallationViaSessionWithUpdateOwnershipTest extends UpdateOwnersh
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         clickUpdateAnywayButton();
 
@@ -50,9 +53,12 @@ public class InstallationViaSessionWithUpdateOwnershipTest extends UpdateOwnersh
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppUpdateAnywayDialog();
 
@@ -68,9 +74,12 @@ public class InstallationViaSessionWithUpdateOwnershipTest extends UpdateOwnersh
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppUpdateAnywayDialog();
 
@@ -86,9 +95,12 @@ public class InstallationViaSessionWithUpdateOwnershipTest extends UpdateOwnersh
 
         waitForUiIdle();
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         assertTestAppUpdateAnywayDialog();
 
