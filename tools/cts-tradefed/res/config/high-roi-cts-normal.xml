@@ -552,10 +552,6 @@
     <!-- CtsAnimationTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] -->
     <option name="compatibility:include-filter" value="CtsAnimationTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.animation.cts.LayoutAnimationTest#testIsRunning"/>
     <!-- CtsAnomalyDetectorTests -->
-    <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.AnomalyDetectorManagerTest#setAnomalyDetectorRules_flexibleRuleNested_doesNotThrow"/>
-    <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.AstNodeTest#testAstNodeBuilder"/>
-    <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.RuleDataSourceTest#testRuleDataSourceBuilder"/>
-    <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.RuleEnablementTest#testRuleEnablement"/>
     <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.RuleTest#buildRule_binderSpamEmptyBundle_throwsIllegalArgumentException"/>
     <!-- CtsApacheHttpLegacyCurrentApiSignatureTestCases -->
     <option name="compatibility:include-filter" value="CtsApacheHttpLegacyCurrentApiSignatureTestCases android.signature.cts.api.current.http.SignatureTest#testRuntimeCompatibilityWithCurrentApi"/>
