@@ -1282,11 +1282,34 @@ public class JobThrottlingTest {
         runJob();
         assertTrue("New job didn't start in RESTRICTED bucket",
                 mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
-        BatteryUtils.runDumpsysBatterySetLevel(1);
-        assertTrue("New job didn't stop when battery too low",
-                mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
-        assertEquals(JobParameters.STOP_REASON_APP_STANDBY,
-                mTestAppInterface.getLastParams().getStopReason());
+        try {
+            // 1. Send the low battery broadcast manually via the shell to all users.
+            // We broadcast manually because BatteryService suppresses BATTERY_LOW broadcasts
+            // when plugged in/charging (which is the required state for RESTRICTED bucket jobs to
+            // start).
+            mUiDevice.executeShellCommand(
+                    "am broadcast -a android.intent.action.BATTERY_LOW --user all "
+                            + "--receiver-foreground");
+
+            // 2. Wait for JobScheduler to update the battery-not-low status to false
+            waitUntil("JobScheduler didn't update battery-not-low status to false",
+                    () -> "false".equals(mUiDevice.executeShellCommand(
+                            "cmd jobscheduler get-battery-not-low").trim()));
+
+            // 3. Assert that the job stopped
+            assertTrue("New job didn't stop when battery too low",
+                    mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
+            assertEquals(JobParameters.STOP_REASON_APP_STANDBY,
+                    mTestAppInterface.getLastParams().getStopReason());
+        } finally {
+            // Ensure battery is restored to OKAY state after testing low battery constraints.
+            mUiDevice.executeShellCommand(
+                    "am broadcast -a android.intent.action.BATTERY_OKAY --user all "
+                            + "--receiver-foreground");
+            waitUntil("JobScheduler didn't update battery-not-low status to true",
+                    () -> "true".equals(mUiDevice.executeShellCommand(
+                            "cmd jobscheduler get-battery-not-low").trim()));
+        }
     }
 
     @Test
