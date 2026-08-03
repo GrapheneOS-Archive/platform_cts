@@ -721,6 +721,26 @@ public final class CtsTouchUtils {
     }
 
     /**
+     * Emulates a long press in the center of the passed {@link View} and waits for a given action to verify.
+     *
+     * @param instrumentation the instrumentation used to run the test
+     * @param activityTestRule the activity rule
+     * @param view the view to "long press"
+     * @param actionToVerify the action to verify during the long press (e.g. Mockito verify)
+     */
+    public void emulateLongPressOnViewCenter(Instrumentation instrumentation,
+            ActivityTestRule<?> activityTestRule, View view, Runnable actionToVerify) {
+        final int touchSlop = ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
+        final int[] viewOnScreenXY = new int[2];
+        view.getLocationOnScreen(viewOnScreenXY);
+        int xOnScreen = viewOnScreenXY[0] + view.getWidth() / 2;
+        int yOnScreen = viewOnScreenXY[1] + view.getHeight() / 2;
+
+        emulateLongPressOnScreen(instrumentation, activityTestRule,
+                xOnScreen, yOnScreen, touchSlop, actionToVerify);
+    }
+
+    /**
      * Emulates a long press confirmed on a point relative to the top-left corner of the passed
      * {@link View}. Offset parameters are used to compute the final screen coordinates of the
      * press point.
@@ -780,6 +800,29 @@ public final class CtsTouchUtils {
         injectMoveEventForTap(instrumentation, downTime, touchSlop, xOnScreen, yOnScreen);
         SystemClock.sleep((long) (ViewConfiguration.getLongPressTimeout() * 1.5f) + extraWaitMs);
         if (upGesture) {
+            injectUpEvent(instrumentation, downTime, false, xOnScreen, yOnScreen, null);
+        }
+
+        // Wait for the system to process all events in the queue
+        if (activityTestRule != null) {
+            WidgetTestUtils.runOnMainAndDrawSync(activityTestRule,
+                    activityTestRule.getActivity().getWindow().getDecorView(), null);
+        } else {
+            instrumentation.waitForIdleSync();
+        }
+    }
+
+    private void emulateLongPressOnScreen(Instrumentation instrumentation,
+            ActivityTestRule<?> activityTestRule,
+            int xOnScreen, int yOnScreen, int touchSlop, Runnable actionToVerify) {
+        final long downTime = SystemClock.uptimeMillis();
+
+        injectDownEvent(instrumentation, downTime, xOnScreen, yOnScreen, null);
+        injectMoveEventForTap(instrumentation, downTime, touchSlop, xOnScreen, yOnScreen);
+
+        try {
+            actionToVerify.run();
+        } finally {
             injectUpEvent(instrumentation, downTime, false, xOnScreen, yOnScreen, null);
         }
 

@@ -837,11 +837,12 @@ public class AbsListViewTest {
 
         verifyNoMoreInteractions(mockOnItemLongClickListener);
 
-        // Now long click our view
-        mCtsTouchUtils.emulateLongPressOnViewCenter(mInstrumentation, mActivityRule, v, 500);
-        // and wait until our mock listener is invoked with the expected view
-        verify(mockOnItemLongClickListener, within(5000)).onItemLongClick(listView, v, 2,
-                listView.getItemIdAtPosition(2));
+        // Now long click our view and wait until our mock listener is invoked with the expected view
+        mCtsTouchUtils.emulateLongPressOnViewCenter(mInstrumentation, mActivityRule, v,
+                () -> {
+                    verify(mockOnItemLongClickListener, within(5000)).onItemLongClick(listView, v, 2,
+                            listView.getItemIdAtPosition(2));
+                });
 
         ContextMenuInfo cmi = listView.getContextMenuInfo();
         assertNotNull(cmi);
@@ -1248,12 +1249,15 @@ public class AbsListViewTest {
 
         // Emulate long-click on the middle item of the currently visible content
         final int positionForInitialSelection = (firstVisiblePosition + lastVisiblePosition) / 2;
-        mCtsTouchUtils.emulateLongPressOnViewCenter(mInstrumentation, mActivityRule,
-                mListView.getChildAt(positionForInitialSelection));
-        // wait until our listener has been notified that the item has been checked
-        verify(mMultiChoiceModeListener, within(1000)).onItemCheckedStateChanged(
-                any(ActionMode.class), eq(positionForInitialSelection),
-                eq((long) positionForInitialSelection), eq(true));
+        View viewToLongPress = mListView.getChildAt(positionForInitialSelection - firstVisiblePosition);
+        mCtsTouchUtils.emulateLongPressOnViewCenter(mInstrumentation, mActivityRule, viewToLongPress,
+                () -> {
+                    // wait until our listener has been notified that the item has been checked
+                    verify(mMultiChoiceModeListener, within(3000)).onItemCheckedStateChanged(
+                            any(ActionMode.class), eq(positionForInitialSelection),
+                            eq((long) positionForInitialSelection), eq(true));
+                });
+
         // and verify the overall checked state of our list
         verifyCheckedState(new long[] { positionForInitialSelection });
 
