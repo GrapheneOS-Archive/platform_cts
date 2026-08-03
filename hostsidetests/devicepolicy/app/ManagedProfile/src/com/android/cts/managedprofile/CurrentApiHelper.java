@@ -183,7 +183,12 @@ public class CurrentApiHelper {
             if (isPrimitiveTypeName(typeName)) {
                 return PRIMITIVE_TYPES.get(typeName);
             } else {
-                return Class.forName(typeName);
+                try {
+                    return Class.forName(typeName);
+                } catch (ClassNotFoundException e) {
+                    // Type parameters (e.g. "T", "E") erase to Object at runtime
+                    return Object.class;
+                }
             }
 
         } else {
@@ -191,7 +196,11 @@ public class CurrentApiHelper {
             if (isPrimitiveTypeName(typeName)) {
                 return Class.forName(prefix + PRIMITIVE_ENCODINGS.get(typeName));
             } else {
-                return Class.forName(prefix + "L" + typeName + ";");
+                try {
+                    return Class.forName(prefix + "L" + typeName + ";");
+                } catch (ClassNotFoundException e) {
+                    return Class.forName(prefix + "Ljava.lang.Object;");
+                }
             }
         }
     }
