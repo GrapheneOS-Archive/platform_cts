@@ -1,9 +1,6 @@
 # Bug component: 47509
 
-aleparisi@google.com
-eyalkarpel@google.com
-sananthakumar@google.com
-zarian@google.com
+include platform/vendor/xts:/gts-tests/tests/properties/OWNERS
 zhizhounq@google.com
 
 # For cleanups and bug fixes
