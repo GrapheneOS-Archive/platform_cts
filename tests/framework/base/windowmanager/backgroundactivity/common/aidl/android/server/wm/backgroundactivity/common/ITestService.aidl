@@ -34,4 +34,5 @@ interface ITestService {
     void finishActivity(in int activityId);
     void sendBroadcast(in Intent intent, in Bundle options);
     IBinder loadSdk(in String sdkName);
+    void triggerStartNextMatchingActivity();
 }

@@ -165,6 +165,11 @@ public class TestServiceClient implements ITestService {
         return mTestService.loadSdk(sdkName);
     }
 
+    @Override
+    public void triggerStartNextMatchingActivity() throws RemoteException {
+        mTestService.triggerStartNextMatchingActivity();
+    }
+
     /**
      * Loads the named SDK and returns a {@link TestServiceClient} wrapping its binder interface.
      */

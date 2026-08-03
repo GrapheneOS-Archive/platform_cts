@@ -19,14 +19,21 @@ package android.server.wm.backgroundactivity.appa;
 import static android.server.wm.backgroundactivity.common.Components.EVENT_NOTIFIER_EXTRA;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
-import android.os.Handler;
 import android.os.ResultReceiver;
 import android.os.StrictMode;
 import android.server.wm.backgroundactivity.common.Components;
+import android.server.wm.backgroundactivity.common.TestService;
 
 import androidx.annotation.Nullable;
 
+/**
+ * Activity used to test {@link Activity#startNextMatchingActivity(Intent)}.
+ *
+ * <p>After launching and moving to background, this activity registers a callback with {@link
+ * TestService} to invoke {@code startNextMatchingActivity} on demand.
+ */
 public class StartNextMatchingActivity extends Activity {
 
     @Override
@@ -37,10 +44,21 @@ public class StartNextMatchingActivity extends Activity {
                 ResultReceiver.class);
         receiver.send(Components.Event.APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY, null);
 
+        TestService.setStartNextMatchingRunnable(
+                () ->
+                        runOnUiThread(
+                                () -> {
+                                    startNextMatchingActivity(getIntent());
+                                    TestService.setStartNextMatchingRunnable(null);
+                                }));
+
         moveTaskToBack(true);
-        new Handler().postDelayed(() -> {
-            startNextMatchingActivity(getIntent());
-        }, 5000);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        TestService.setStartNextMatchingRunnable(null);
     }
 }
 
