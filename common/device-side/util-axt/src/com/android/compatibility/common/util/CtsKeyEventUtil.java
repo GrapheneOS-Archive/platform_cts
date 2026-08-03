@@ -247,8 +247,6 @@ public final class CtsKeyEventUtil {
     private void sendKey(Instrumentation instrumentation, KeyEvent event, boolean waitForIdle) {
         validateNotAppThread();
 
-        mUserHelper.injectDisplayIdIfNeeded(event);
-
         long downTime = event.getDownTime();
         long eventTime = event.getEventTime();
         int action = event.getAction();
@@ -271,7 +269,8 @@ public final class CtsKeyEventUtil {
 
         final KeyEvent newEvent = new KeyEvent(downTime, eventTime, action, code, repeatCount,
                 metaState, deviceId, scanCode, flags, source);
-
+        newEvent.setDisplayId(event.getDisplayId());
+        mUserHelper.injectDisplayIdIfNeeded(newEvent);
         instrumentation.sendKeySync(newEvent);
         if (waitForIdle) {
             instrumentation.waitForIdleSync();
