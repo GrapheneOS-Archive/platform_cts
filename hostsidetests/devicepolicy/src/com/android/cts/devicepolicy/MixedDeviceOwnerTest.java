@@ -25,6 +25,7 @@ import android.platform.test.flag.junit.host.HostFlagsValueProvider;
 
 import com.android.cts.devicepolicy.DeviceAdminFeaturesCheckerRule.IgnoreOnHeadlessSystemUserMode;
 import com.android.cts.devicepolicy.DeviceAdminFeaturesCheckerRule.TemporarilyIgnoreOnHeadlessSystemUserMode;
+import com.android.cts.devicepolicy.SingleUserDeviceManagementRule.RequiresSingleUserDeviceManagementModes;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.log.LogUtil.CLog;
 
@@ -38,9 +39,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Set of tests for device owner use cases that also apply to profile owners.
- * Tests that should be run identically in both cases are added in DeviceAndProfileOwnerTest.
+ * Set of tests for device owner use cases that also apply to profile owners. Tests that should be
+ * run identically in both cases are added in DeviceAndProfileOwnerTest.
  */
+@RequiresSingleUserDeviceManagementModes
 public final class MixedDeviceOwnerTest extends DeviceAndProfileOwnerTest {
 
     private static final String ARG_SECURITY_LOGGING_BATCH_NUMBER = "batchNumber";

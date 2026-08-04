@@ -27,6 +27,7 @@ import android.platform.test.annotations.LargeTest;
 
 import com.android.compatibility.common.tradefed.build.CompatibilityBuildHelper;
 import com.android.cts.devicepolicy.DeviceAdminFeaturesCheckerRule.IgnoreOnHeadlessSystemUserMode;
+import com.android.cts.devicepolicy.SingleUserDeviceManagementRule.RequiresSingleUserDeviceManagementModes;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.util.RunUtil;
 
@@ -42,9 +43,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
-/**
- * Set of tests for Device Owner use cases.
- */
+/** Set of tests for Device Owner use cases. */
+@RequiresSingleUserDeviceManagementModes
 public final class DeviceOwnerTest extends BaseDeviceOwnerTest {
 
     private static final String FEATURE_AUTOMOTIVE_SPLITSCREEN_MULTITASKING =
