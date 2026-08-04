@@ -49,8 +49,8 @@ import android.provider.DeviceConfig;
 import android.provider.Settings;
 import android.util.Log;
 
-import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.LargeTest;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 import androidx.test.uiautomator.UiDevice;
 
@@ -109,7 +109,8 @@ public class JobThrottlingTest {
         NEVER
     }
 
-    private final Context mContext = InstrumentationRegistry.getTargetContext();
+    private final Context mContext =
+            InstrumentationRegistry.getInstrumentation().getTargetContext();
     private final UiDevice mUiDevice = UiDevice.getInstance(
             InstrumentationRegistry.getInstrumentation());
     private NetworkingHelper mNetworkingHelper;
@@ -143,8 +144,6 @@ public class JobThrottlingTest {
 
     @Before
     public void setUp() throws Exception {
-        mNetworkingHelper =
-                new NetworkingHelper(InstrumentationRegistry.getInstrumentation(), mContext);
         mPowerManager = mContext.getSystemService(PowerManager.class);
 
         makeTestPackageIdle();
@@ -204,6 +203,20 @@ public class JobThrottlingTest {
         // test.
         mUiDevice.executeShellCommand("am kill-all");
         mUserHelper = new UserHelper(mContext);
+    }
+
+    /**
+     * Lazily instantiates and returns the {@link NetworkingHelper} instance.
+     *
+     * <p>Lazy initialization prevents non-networking tests from failing in environments
+     * that lack saved Wi-Fi networks.
+     */
+    private NetworkingHelper getNetworkingHelper() throws Exception {
+        if (mNetworkingHelper == null) {
+            mNetworkingHelper =
+                    new NetworkingHelper(InstrumentationRegistry.getInstrumentation(), mContext);
+        }
+        return mNetworkingHelper;
     }
 
     @Test
@@ -481,7 +494,7 @@ public class JobThrottlingTest {
         try (TestNotificationListener.NotificationHelper notificationHelper =
                      new TestNotificationListener.NotificationHelper(
                              mContext, TestAppInterface.TEST_APP_PACKAGE)) {
-            mNetworkingHelper.setAllNetworksEnabled(true);
+            getNetworkingHelper().setAllNetworksEnabled(true);
             mTestAppInterface.postUiInitiatingNotification(
                     Map.of(TestJobSchedulerReceiver.EXTRA_AS_USER_INITIATED, true),
                     Map.of(TestJobSchedulerReceiver.EXTRA_REQUIRED_NETWORK_TYPE, NETWORK_TYPE_ANY));
@@ -647,13 +660,14 @@ public class JobThrottlingTest {
     public void testJobsInRestrictedBucket_NoRequiredNetwork() throws Exception {
         assumeTrue("app standby not enabled", mAppStandbyEnabled);
         assumeTrue("device doesn't have battery", BatteryUtils.hasBattery());
-        assumeFalse("not testable, since ethernet is connected", hasEthernetConnection());
+        assumeFalse("not testable, since ethernet is connected",
+                getNetworkingHelper().hasEthernetConnection());
 
         // Disable coalescing and the parole session
         mDeviceConfigStateHelper.set("qc_timing_session_coalescing_duration_ms", "0");
         mDeviceConfigStateHelper.set("qc_max_session_count_restricted", "0");
 
-        mNetworkingHelper.setAllNetworksEnabled(false);
+        getNetworkingHelper().setAllNetworksEnabled(false);
         setScreenState(true);
 
         setChargingState(false);
@@ -684,14 +698,15 @@ public class JobThrottlingTest {
     public void testJobsInRestrictedBucket_WithRequiredNetwork() throws Exception {
         assumeTrue("app standby not enabled", mAppStandbyEnabled);
         assumeTrue("device doesn't have battery", BatteryUtils.hasBattery());
-        assumeFalse("not testable, since ethernet is connected", hasEthernetConnection());
-        assumeTrue(mNetworkingHelper.hasWifiFeature());
+        assumeFalse("not testable, since ethernet is connected",
+                getNetworkingHelper().hasEthernetConnection());
+        assumeTrue(getNetworkingHelper().hasWifiFeature());
 
         // Disable coalescing and the parole session
         mDeviceConfigStateHelper.set("qc_timing_session_coalescing_duration_ms", "0");
         mDeviceConfigStateHelper.set("qc_max_session_count_restricted", "0");
 
-        mNetworkingHelper.setAllNetworksEnabled(false);
+        getNetworkingHelper().setAllNetworksEnabled(false);
         setScreenState(true);
 
         setChargingState(false);
@@ -720,8 +735,8 @@ public class JobThrottlingTest {
         assertFalse("New job started in RESTRICTED bucket", mTestAppInterface.awaitJobStart(3_000));
 
         // Add network
-        mNetworkingHelper.setAllNetworksEnabled(true);
-        mNetworkingHelper.setWifiMeteredState(false);
+        getNetworkingHelper().setAllNetworksEnabled(true);
+        getNetworkingHelper().setWifiMeteredState(false);
         runJob();
         assertTrue("New job didn't start in RESTRICTED bucket",
                 mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
@@ -1043,7 +1058,7 @@ public class JobThrottlingTest {
         // support visible background users.
         assumeFalse("NotificationListeners do not support visible background users",
                 mUserHelper.isVisibleBackgroundUser());
-        mNetworkingHelper.setAllNetworksEnabled(true);
+        getNetworkingHelper().setAllNetworksEnabled(true);
 
         try (TestNotificationListener.NotificationHelper notificationHelper =
                      new TestNotificationListener.NotificationHelper(
@@ -1070,7 +1085,7 @@ public class JobThrottlingTest {
         // support visible background users.
         assumeFalse("NotificationListeners do not support visible background users",
                 mUserHelper.isVisibleBackgroundUser());
-        mNetworkingHelper.setAllNetworksEnabled(true);
+        getNetworkingHelper().setAllNetworksEnabled(true);
 
         try (TestNotificationListener.NotificationHelper notificationHelper =
                      new TestNotificationListener.NotificationHelper(
@@ -1101,7 +1116,7 @@ public class JobThrottlingTest {
         // support visible background users.
         assumeFalse("NotificationListeners do not support visible background users",
                 mUserHelper.isVisibleBackgroundUser());
-        mNetworkingHelper.setAllNetworksEnabled(true);
+        getNetworkingHelper().setAllNetworksEnabled(true);
 
         try (TestNotificationListener.NotificationHelper notificationHelper =
                      new TestNotificationListener.NotificationHelper(
@@ -1127,7 +1142,7 @@ public class JobThrottlingTest {
         // support visible background users.
         assumeFalse("NotificationListeners do not support visible background users",
                 mUserHelper.isVisibleBackgroundUser());
-        mNetworkingHelper.setAllNetworksEnabled(true);
+        getNetworkingHelper().setAllNetworksEnabled(true);
 
         try (TestNotificationListener.NotificationHelper notificationHelper =
                      new TestNotificationListener.NotificationHelper(
@@ -1172,10 +1187,11 @@ public class JobThrottlingTest {
             throws Exception {
         assumeTrue("app standby not enabled", mAppStandbyEnabled);
         // Tests cannot disable ethernet network.
-        assumeFalse("not testable, since ethernet is connected", hasEthernetConnection());
+        assumeFalse("not testable, since ethernet is connected",
+                getNetworkingHelper().hasEthernetConnection());
 
         assumeTrue(BatteryUtils.hasBattery());
-        assumeTrue(mNetworkingHelper.hasWifiFeature());
+        assumeTrue(getNetworkingHelper().hasWifiFeature());
 
         setTestPackageStandbyBucket(Bucket.RESTRICTED);
 
@@ -1184,8 +1200,8 @@ public class JobThrottlingTest {
         mDeviceConfigStateHelper.set("qc_max_session_count_restricted", "0");
 
         // Satisfy all additional constraints.
-        mNetworkingHelper.setAllNetworksEnabled(true);
-        mNetworkingHelper.setWifiMeteredState(false);
+        getNetworkingHelper().setAllNetworksEnabled(true);
+        getNetworkingHelper().setWifiMeteredState(false);
         setChargingState(true);
         BatteryUtils.runDumpsysBatterySetLevel(100);
         setScreenState(false);
@@ -1196,7 +1212,7 @@ public class JobThrottlingTest {
         runJob();
         assertTrue("New job didn't start in RESTRICTED bucket",
                 mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
-        mNetworkingHelper.setAllNetworksEnabled(false);
+        getNetworkingHelper().setAllNetworksEnabled(false);
         assertTrue("New job didn't stop when connectivity dropped",
                 mTestAppInterface.awaitJobStop(DEFAULT_WAIT_TIMEOUT));
         assertEquals(expectedStopReason, mTestAppInterface.getLastParams().getStopReason());
@@ -1618,8 +1634,8 @@ public class JobThrottlingTest {
     }
 
     static void setScreenState(UiDevice uiDevice, boolean on) throws Exception {
-        PowerManager powerManager =
-                InstrumentationRegistry.getContext().getSystemService(PowerManager.class);
+        PowerManager powerManager = InstrumentationRegistry.getInstrumentation()
+                .getTargetContext().getSystemService(PowerManager.class);
         if (on) {
             uiDevice.executeShellCommand("input keyevent KEYCODE_WAKEUP");
             uiDevice.executeShellCommand("wm dismiss-keyguard");
@@ -1676,9 +1692,6 @@ public class JobThrottlingTest {
                 + " -u " + UserHandle.myUserId() + " " + TEST_APP_PACKAGE + " " + mTestJobId);
     }
 
-    private boolean hasEthernetConnection() {
-        return mNetworkingHelper.hasEthernetConnection();
-    }
 
     private String getJobState() throws Exception {
         return mUiDevice.executeShellCommand("cmd jobscheduler get-job-state --user cur "
