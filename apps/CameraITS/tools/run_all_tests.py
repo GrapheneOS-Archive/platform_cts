@@ -35,6 +35,7 @@ import lighting_control_utils
 from mobly.controllers import android_device
 from mobly.snippet import errors as mobly_errors
 import numpy as np
+import report_generator
 import yaml
 
 
@@ -1381,6 +1382,22 @@ def main():
       scenes_str = ', '.join(scenes_executed)
       f.write(f'{scenes_str} took {grand_total} seconds\n')
     print(f'All scenes took {grand_total} seconds\n')
+
+    # Generate ITS HTML report into topdir and mobly_output_logs_path
+    # so that partners can view test artifacts and results in a
+    # structured HTML report.
+    try:
+      mobly_report_path = report_generator.generate_report(
+          mobly_output_logs_path
+      )
+      top_report_path = report_generator.generate_report(topdir)
+      logging.info(
+          'Successfully generated Camera ITS HTML report at %s and %s',
+          mobly_report_path,
+          top_report_path,
+      )
+    except (ImportError, OSError, yaml.YAMLError) as e:
+      logging.warning('Failed to generate Camera ITS HTML report: %s', e)
 
     # Log results per camera
     if num_testbeds is None or testbed_index == _MAIN_TESTBED:
