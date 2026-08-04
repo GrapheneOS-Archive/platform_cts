@@ -65,6 +65,8 @@ public class CtsCalMediaDeviceTest {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         mContext = instrumentation.getTargetContext();
         mUiDevice = UiDevice.getInstance(instrumentation);
+        // Start test from the home launcher
+        mUiDevice.pressHome();
     }
 
     @After
