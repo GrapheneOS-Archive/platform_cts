@@ -161,6 +161,10 @@ public class AlwaysOnHotwordDetectorTest {
                                 new UUID(7, 5), /* data= */ null, KEYPHRASE_ARRAY)),
                 MANAGE_VOICE_KEYPHRASES);
 
+        // Adopt permissions before detector creation so RECORD_AUDIO is held
+        // during potential HAL session recovery.
+        adoptSoundTriggerPermissions();
+
         // Create alwaysOnHotwordDetector
         getService().createAlwaysOnHotwordDetectorWithOnFailureCallback(
                 /* useExecutor= */ true, /* mainThread= */ true, options);
@@ -182,6 +186,9 @@ public class AlwaysOnHotwordDetectorTest {
                 .isEqualTo(SandboxedDetectionInitializer.INITIALIZATION_STATUS_SUCCESS);
 
         assertThat(mAlwaysOnHotwordDetector).isNotNull();
+        // Re-adopt permissions after detector creation since
+        // createAlwaysOnHotwordDetector drops them.
+        adoptSoundTriggerPermissions();
 
         // verify we have entered the ENROLLED state
         getService().waitAvailabilityChangedCalled();
@@ -235,10 +242,9 @@ public class AlwaysOnHotwordDetectorTest {
     @Test
     public void testStartRecognition_success() throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
         // Start recognition
-        mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+        assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                .isTrue();
         RecognitionSession recognitionSession = waitForFutureDoneAndAssertSuccessful(
                 mInstrumentationObserver.getOnRecognitionStartedFuture());
         assertThat(recognitionSession).isNotNull();
@@ -266,11 +272,10 @@ public class AlwaysOnHotwordDetectorTest {
     @Test
     public void testHalIsDead_onFailureReceived() throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         // We don't get callbacks if we don't have a recognition started
-        mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+        assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                .isTrue();
         assertThat(waitForFutureDoneAndAssertSuccessful(
                 mInstrumentationObserver.getOnRecognitionStartedFuture())).isNotNull();
 
@@ -297,12 +302,11 @@ public class AlwaysOnHotwordDetectorTest {
     @Test
     public void testRecognitionResumedFailed_onFailureReceived() throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         SoundTriggerInstrumentation instrumentation =
                 mInstrumentationObserver.getGlobalCallbackObserver().getInstrumentation();
-        mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+        assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                .isTrue();
         RecognitionSession recognitionSession = waitForFutureDoneAndAssertSuccessful(
                 mInstrumentationObserver.getOnRecognitionStartedFuture());
         assertThat(recognitionSession).isNotNull();
@@ -339,12 +343,11 @@ public class AlwaysOnHotwordDetectorTest {
     public void testAbortRecognitionAndOnResourceAvailable_recognitionPausedAndResumed()
             throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         SoundTriggerInstrumentation instrumentation =
                 mInstrumentationObserver.getGlobalCallbackObserver().getInstrumentation();
-        mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+        assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                .isTrue();
         RecognitionSession recognitionSession = waitForFutureDoneAndAssertSuccessful(
                 mInstrumentationObserver.getOnRecognitionStartedFuture());
         assertThat(recognitionSession).isNotNull();
@@ -399,11 +402,10 @@ public class AlwaysOnHotwordDetectorTest {
 
         final PowerManager powerManager = sContext.getSystemService(PowerManager.class);
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         try {
-            mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+            assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                    .isTrue();
             assertThat(
                     waitForFutureDoneAndAssertSuccessful(
                             mInstrumentationObserver.getOnRecognitionStartedFuture())).isNotNull();
@@ -440,11 +442,10 @@ public class AlwaysOnHotwordDetectorTest {
 
         final PowerManager powerManager = sContext.getSystemService(PowerManager.class);
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         try {
-            mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+            assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                    .isTrue();
             assertThat(
                     waitForFutureDoneAndAssertSuccessful(
                             mInstrumentationObserver.getOnRecognitionStartedFuture())).isNotNull();
@@ -487,11 +488,10 @@ public class AlwaysOnHotwordDetectorTest {
 
         final PowerManager powerManager = sContext.getSystemService(PowerManager.class);
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         try {
-            mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+            assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                    .isTrue();
             assertThat(
                     waitForFutureDoneAndAssertSuccessful(
                             mInstrumentationObserver.getOnRecognitionStartedFuture())).isNotNull();
@@ -533,12 +533,12 @@ public class AlwaysOnHotwordDetectorTest {
 
         final PowerManager powerManager = sContext.getSystemService(PowerManager.class);
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
         try {
-            mAlwaysOnHotwordDetector.startRecognition(
-                    AlwaysOnHotwordDetector.RECOGNITION_FLAG_RUN_IN_BATTERY_SAVER,
-                    new byte[]{1, 2, 3, 4, 5});
+            assertThat(
+                            mAlwaysOnHotwordDetector.startRecognition(
+                                    AlwaysOnHotwordDetector.RECOGNITION_FLAG_RUN_IN_BATTERY_SAVER,
+                                    new byte[] {1, 2, 3, 4, 5}))
+                    .isTrue();
             assertThat(
                     waitForFutureDoneAndAssertSuccessful(
                             mInstrumentationObserver.getOnRecognitionStartedFuture())).isNotNull();
@@ -574,12 +574,12 @@ public class AlwaysOnHotwordDetectorTest {
 
         final PowerManager powerManager = sContext.getSystemService(PowerManager.class);
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
         try {
-            mAlwaysOnHotwordDetector.startRecognition(
-                    AlwaysOnHotwordDetector.RECOGNITION_FLAG_RUN_IN_BATTERY_SAVER,
-                    new byte[]{1, 2, 3, 4, 5});
+            assertThat(
+                            mAlwaysOnHotwordDetector.startRecognition(
+                                    AlwaysOnHotwordDetector.RECOGNITION_FLAG_RUN_IN_BATTERY_SAVER,
+                                    new byte[] {1, 2, 3, 4, 5}))
+                    .isTrue();
             assertThat(
                     waitForFutureDoneAndAssertSuccessful(
                             mInstrumentationObserver.getOnRecognitionStartedFuture())).isNotNull();
@@ -617,13 +617,13 @@ public class AlwaysOnHotwordDetectorTest {
 
         final PowerManager powerManager = sContext.getSystemService(PowerManager.class);
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         try {
-            mAlwaysOnHotwordDetector.startRecognition(
-                    AlwaysOnHotwordDetector.RECOGNITION_FLAG_RUN_IN_BATTERY_SAVER,
-                    new byte[]{1, 2, 3, 4, 5});
+            assertThat(
+                            mAlwaysOnHotwordDetector.startRecognition(
+                                    AlwaysOnHotwordDetector.RECOGNITION_FLAG_RUN_IN_BATTERY_SAVER,
+                                    new byte[] {1, 2, 3, 4, 5}))
+                    .isTrue();
             assertThat(
                     waitForFutureDoneAndAssertSuccessful(
                             mInstrumentationObserver.getOnRecognitionStartedFuture())).isNotNull();
@@ -659,7 +659,6 @@ public class AlwaysOnHotwordDetectorTest {
     @Test
     public void testAfterDestroy_detectorIsInvalid() throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        adoptSoundTriggerPermissions();
         mAlwaysOnHotwordDetector.destroy();
 
         assertThrows(IllegalStateException.class, () ->
@@ -680,8 +679,6 @@ public class AlwaysOnHotwordDetectorTest {
     @Test
     public void testOnPhoneCall_recognitionPausedAndResumed() throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         SoundTriggerInstrumentation instrumentation =
                 mInstrumentationObserver.getGlobalCallbackObserver().getInstrumentation();
@@ -690,7 +687,7 @@ public class AlwaysOnHotwordDetectorTest {
         final var firstRecogSessionFuture = Futures.transformAsync(modelSessionFuture,
                 ModelSessionObserver::getOnRecognitionStartedFuture, Runnable::run);
 
-        mAlwaysOnHotwordDetector.startRecognition();
+        assertThat(mAlwaysOnHotwordDetector.startRecognition()).isTrue();
         final ModelSessionObserver modelSession
             = waitForFutureDoneAndAssertSuccessful(modelSessionFuture);
         final RecognitionSession firstRecogSession = waitForFutureDoneAndAssertSuccessful(
@@ -732,8 +729,6 @@ public class AlwaysOnHotwordDetectorTest {
     public void testStartRecognitionDuringContention_succeedsPausesThenResumes()
         throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         SoundTriggerInstrumentation instrumentation =
                 mInstrumentationObserver.getGlobalCallbackObserver().getInstrumentation();
@@ -772,8 +767,6 @@ public class AlwaysOnHotwordDetectorTest {
 
         final PowerManager powerManager = sContext.getSystemService(PowerManager.class);
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         try {
             BatteryUtils.runDumpsysBatteryUnplug();
@@ -820,8 +813,6 @@ public class AlwaysOnHotwordDetectorTest {
     public void testStartRecognitionFail_leavesModelUnrequested()
         throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         SoundTriggerInstrumentation instrumentation =
                 mInstrumentationObserver.getGlobalCallbackObserver().getInstrumentation();
@@ -865,10 +856,9 @@ public class AlwaysOnHotwordDetectorTest {
     public void testOnDetected_appropriateAppOpsNoted() throws Exception {
         // Set up recognition
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
         // Start recognition
-        mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+        assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                .isTrue();
         RecognitionSession recognitionSession = waitForFutureDoneAndAssertSuccessful(
                 mInstrumentationObserver.getOnRecognitionStartedFuture());
         assertThat(recognitionSession).isNotNull();
@@ -911,10 +901,9 @@ public class AlwaysOnHotwordDetectorTest {
     public void testOnRejected_noAppOpsNoted() throws Exception {
         // Set up recognition
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
         // Start recognition
-        mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+        assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                .isTrue();
         RecognitionSession recognitionSession = waitForFutureDoneAndAssertSuccessful(
                 mInstrumentationObserver.getOnRecognitionStartedFuture());
         assertThat(recognitionSession).isNotNull();
@@ -958,8 +947,6 @@ public class AlwaysOnHotwordDetectorTest {
         assumeTrue(sContext.getSystemService(SensorPrivacyManager.class).supportsSensorToggle(
                     SensorPrivacyManager.Sensors.MICROPHONE));
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
         // Wire futures
         SoundTriggerInstrumentation instrumentation =
                 mInstrumentationObserver.getGlobalCallbackObserver().getInstrumentation();
@@ -970,7 +957,8 @@ public class AlwaysOnHotwordDetectorTest {
                 ModelSessionObserver::getOnRecognitionStartedFuture, Runnable::run);
 
         // Start recognition
-        mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+        assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                .isTrue();
         final ModelSessionObserver modelSession
             = waitForFutureDoneAndAssertSuccessful(modelSessionFuture);
         assertThat(waitForFutureDoneAndAssertSuccessful(firstRecogSessionFuture)).isNotNull();
@@ -1011,8 +999,6 @@ public class AlwaysOnHotwordDetectorTest {
     @Test
     public void testRecognitionNotRequested_afterResumeFailed() throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         SoundTriggerInstrumentation instrumentation =
                 mInstrumentationObserver.getGlobalCallbackObserver().getInstrumentation();
@@ -1023,8 +1009,8 @@ public class AlwaysOnHotwordDetectorTest {
         final var firstRecogSessionFuture = Futures.transformAsync(modelSessionFuture,
                 ModelSessionObserver::getOnRecognitionStartedFuture, Runnable::run);
 
-
-        mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+        assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                .isTrue();
         final var modelSession = waitForFutureDoneAndAssertSuccessful(modelSessionFuture);
         assertThat(modelSession).isNotNull();
         final var firstRecogSession = waitForFutureDoneAndAssertSuccessful(
@@ -1075,10 +1061,9 @@ public class AlwaysOnHotwordDetectorTest {
     @Test
     public void testDestroy_halModelUnloadedAndClientDetached() throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
-        mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+        assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                .isTrue();
         assertThat(waitForFutureDoneAndAssertSuccessful(
                 mInstrumentationObserver.getOnRecognitionStartedFuture())).isNotNull();
 
@@ -1106,8 +1091,6 @@ public class AlwaysOnHotwordDetectorTest {
     @Test
     public void testDestroy_clientDetachedWhenNoModelLoaded() throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         waitForVoidFutureAndAssertSuccessful(
                 mInstrumentationObserver.getGlobalCallbackObserver().getOnClientAttachedFuture());
@@ -1130,8 +1113,6 @@ public class AlwaysOnHotwordDetectorTest {
     @Test
     public void testDestroy_doubleCallsAreNoop() throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
         waitForVoidFutureAndAssertSuccessful(
                 mInstrumentationObserver.getGlobalCallbackObserver().getOnClientAttachedFuture());
 
@@ -1166,8 +1147,6 @@ public class AlwaysOnHotwordDetectorTest {
     @Test
     public void testDestroy_destroyAndRecreateCreatesNewHotwordDetectionService() throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
 
         mAlwaysOnHotwordDetector.destroy();
 
@@ -1192,10 +1171,9 @@ public class AlwaysOnHotwordDetectorTest {
     @Test
     public void testOnDetected_timestampIsAfterRecognitionStarted() throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
         // Start recognition
-        mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+        assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                .isTrue();
         RecognitionSession recognitionSession = waitForFutureDoneAndAssertSuccessful(
                 mInstrumentationObserver.getOnRecognitionStartedFuture());
         assertThat(recognitionSession).isNotNull();
@@ -1211,23 +1189,23 @@ public class AlwaysOnHotwordDetectorTest {
         assertThat(detectResult.getHalEventReceivedMillis()).isAtLeast(timestampCheckpoint);
     }
 
-    @ApiTest(apis = {
-            "android.media.voice.KeyphraseModelManager#updateKeyphraseSoundModel",
-            "android.service.voice.AlwaysOnHotwordDetector#startRecognition",
-            "android.service.voice.AlwaysOnHotwordDetector.Callback#onAvailabilityChanged",
-            "android.service.voice.AlwaysOnHotwordDetector.Callback#onFailure",
-            "android.service.voice.AlwaysOnHotwordDetector"
-                    + ".Callback#onHotwordDetectionServiceInitialized",
-            "android.service.voice.VoiceInteractionService#createAlwaysOnHotwordDetector",
-    })
+    @ApiTest(
+            apis = {
+                "android.media.voice.KeyphraseModelManager#updateKeyphraseSoundModel",
+                "android.service.voice.AlwaysOnHotwordDetector#startRecognition",
+                "android.service.voice.AlwaysOnHotwordDetector.Callback#onAvailabilityChanged",
+                "android.service.voice.AlwaysOnHotwordDetector.Callback#onFailure",
+                "android.service.voice.AlwaysOnHotwordDetector"
+                        + ".Callback#onHotwordDetectionServiceInitialized",
+                "android.service.voice.VoiceInteractionService#createAlwaysOnHotwordDetector",
+            })
     @Test
     public void testDspEnrollment_enrollmentStopsRunningSession_onFailureAndEnrolledReceived()
             throws Exception {
         createAndEnrollAlwaysOnHotwordDetector();
-        // Grab permissions for more than a single call since we get callbacks
-        adoptSoundTriggerPermissions();
         // Start recognition
-        mAlwaysOnHotwordDetector.startRecognition(0, new byte[]{1, 2, 3, 4, 5});
+        assertThat(mAlwaysOnHotwordDetector.startRecognition(0, new byte[] {1, 2, 3, 4, 5}))
+                .isTrue();
         ModelSessionObserver modelSessionObserver = waitForFutureDoneAndAssertSuccessful(
                 mInstrumentationObserver.getGlobalCallbackObserver().getOnModelLoadedFuture());
         assertThat(modelSessionObserver).isNotNull();
@@ -1264,9 +1242,11 @@ public class AlwaysOnHotwordDetectorTest {
         getService().initOnFailureLatch();
         getService().initAvailabilityChangeLatch();
 
-        mEnrollOverrideRule.getModelManager().updateKeyphraseSoundModel(
-                new SoundTrigger.KeyphraseSoundModel(new UUID(5, 7),
-                        new UUID(7, 5), /* data= */ null, KEYPHRASE_ARRAY));
+        mEnrollOverrideRule
+                .getModelManager()
+                .updateKeyphraseSoundModel(
+                        new SoundTrigger.KeyphraseSoundModel(
+                                new UUID(5, 7), new UUID(7, 5), /* data= */ null, KEYPHRASE_ARRAY));
 
         getService().waitAvailabilityChangedCalled();
         assertThat(getService().getHotwordDetectionServiceAvailabilityResult()).isEqualTo(
