@@ -194,7 +194,22 @@ public final class Processor extends AbstractProcessor {
                             MethodSignature.Visibility.PUBLIC,
                             "java.lang.String",
                             "getSystemServiceName",
-                            List.of("java.lang.Class<?>")));
+                            List.of("java.lang.Class<?>")),
+                    MethodSignature.forHardcoded(
+                            MethodSignature.Visibility.PUBLIC,
+                            "void",
+                            "addResolvedDeviceWidePolicyCallback",
+                            List.of(
+                                    "android.app.admin.PolicyIdentifier<T>",
+                                    "java.util.concurrent.Executor",
+                                    "android.app.admin.ResolvedDeviceWidePolicyCallback<T>")),
+                    MethodSignature.forHardcoded(
+                            MethodSignature.Visibility.PUBLIC,
+                            "void",
+                            "removeResolvedDeviceWidePolicyCallback",
+                            List.of(
+                                    "android.app.admin.PolicyIdentifier<T>",
+                                    "android.app.admin.ResolvedDeviceWidePolicyCallback<T>")));
 
     /** A set of all classes listed in test-current.txt. */
     static final ImmutableSet<ClassSignature> CLASSES_LISTED_IN_TEST_CURRENT_FILE =
@@ -233,6 +248,16 @@ public final class Processor extends AbstractProcessor {
                     "NullParcelableAccountManagerCallback");
     private static final ClassName NULL_HANDLER_CALLBACK_CLASSNAME =
             ClassName.get("com.android.bedstead.remoteframeworkclasses", "NullParcelableHandler");
+    private static final ClassName NULL_PARCELABLE_EXECUTOR_CLASSNAME =
+            ClassName.get("com.android.bedstead.remoteframeworkclasses", "NullParcelableExecutor");
+    private static final ClassName PARCELABLE_RESOLVED_DEVICE_WIDE_POLICY_CALLBACK_CLASSNAME =
+            ClassName.get(
+                    "com.android.bedstead.remoteframeworkclasses",
+                    "ParcelableResolvedDeviceWidePolicyCallback");
+    private static final ClassName PARCELABLE_RESOLVED_PER_USER_POLICY_CALLBACK_CLASSNAME =
+            ClassName.get(
+                    "com.android.bedstead.remoteframeworkclasses",
+                    "ParcelableResolvedPerUserPolicyCallback");
 
     private static final ClassName PARCELABLE_POLICY_IDENTIFIER =
             ClassName.get(
@@ -289,6 +314,9 @@ public final class Processor extends AbstractProcessor {
         generateWrapper(NULL_PARCELABLE_ACTIVITY_CLASSNAME);
         generateWrapper(NULL_PARCELABLE_ACCOUNT_MANAGER_CALLBACK_CLASSNAME);
         generateWrapper(NULL_HANDLER_CALLBACK_CLASSNAME);
+        generateWrapper(NULL_PARCELABLE_EXECUTOR_CLASSNAME);
+        generateWrapper(PARCELABLE_RESOLVED_DEVICE_WIDE_POLICY_CALLBACK_CLASSNAME);
+        generateWrapper(PARCELABLE_RESOLVED_PER_USER_POLICY_CALLBACK_CLASSNAME);
         generateWrapper(PARCELABLE_POLICY_IDENTIFIER);
         generateWrapper(PARCELABLE_PACKAGE_IDENTIFIER);
         generateWrapper(PARCELABLE_ATTESTED_KEY_PAIR_CLASSNAME);
@@ -337,10 +365,10 @@ public final class Processor extends AbstractProcessor {
                                         frameworkClass.getQualifiedName().toString(),
                                         mElementUtils))
                         .stream()
-                        .filter(api -> !usesBlocklistedType(api))
-                        .filter(api -> !parametersHaveWildcards(api.method))
                         .map(api -> expandTemplatedMethods(api))
                         .flatMap(Collection::stream)
+                        .filter(api -> !usesBlocklistedType(api))
+                        .filter(api -> !parametersHaveWildcards(api.method))
                         .sorted(Comparator.comparing(api -> api.method.name))
                         .collect(Collectors.toList());
 
@@ -397,6 +425,13 @@ public final class Processor extends AbstractProcessor {
             return false; // Special case hacked in methods
         }
 
+        if (api.originalMethod != null
+                && (ALLOWLISTED_METHODS.contains(MethodSignature.forMethodSpec(api.originalMethod))
+                        || TemplatedMethodExpander.Companion.getSupportedMethods()
+                                .containsKey(MethodSignature.forMethodSpec(api.originalMethod)))) {
+            return false;
+        }
+
         if (isBlocklistedType(method.returnType)) {
             return true;
         }
@@ -449,13 +484,17 @@ public final class Processor extends AbstractProcessor {
                                 .addMember(
                                         "parcelableWrappers",
                                         "{$T.class, $T.class, $T.class, $T.class, $T.class,"
-                                            + " $T.class, $T.class, $T.class, $T.class, $T.class}",
+                                            + " $T.class, $T.class, $T.class, $T.class, $T.class,"
+                                            + " $T.class, $T.class, $T.class}",
                                         NULL_PARCELABLE_REMOTE_DEVICE_POLICY_MANAGER_CLASSNAME,
                                         NULL_PARCELABLE_REMOTE_CONTENT_RESOLVER_CLASSNAME,
                                         NULL_PARCELABLE_REMOTE_BLUETOOTH_ADAPTER_CLASSNAME,
                                         NULL_PARCELABLE_ACTIVITY_CLASSNAME,
                                         NULL_PARCELABLE_ACCOUNT_MANAGER_CALLBACK_CLASSNAME,
                                         NULL_HANDLER_CALLBACK_CLASSNAME,
+                                        NULL_PARCELABLE_EXECUTOR_CLASSNAME,
+                                        PARCELABLE_RESOLVED_DEVICE_WIDE_POLICY_CALLBACK_CLASSNAME,
+                                        PARCELABLE_RESOLVED_PER_USER_POLICY_CALLBACK_CLASSNAME,
                                         PARCELABLE_POLICY_IDENTIFIER,
                                         PARCELABLE_PACKAGE_IDENTIFIER,
                                         PARCELABLE_ATTESTED_KEY_PAIR_CLASSNAME,
@@ -513,13 +552,17 @@ public final class Processor extends AbstractProcessor {
                         .addMember(
                                 "parcelableWrappers",
                                 "{$T.class, $T.class, $T.class, $T.class, $T.class, $T.class,"
-                                        + " $T.class, $T.class, $T.class, $T.class}",
+                                        + " $T.class, $T.class, $T.class, $T.class, $T.class,"
+                                        + " $T.class, $T.class}",
                                 NULL_PARCELABLE_REMOTE_DEVICE_POLICY_MANAGER_CLASSNAME,
                                 NULL_PARCELABLE_REMOTE_CONTENT_RESOLVER_CLASSNAME,
                                 NULL_PARCELABLE_REMOTE_BLUETOOTH_ADAPTER_CLASSNAME,
                                 NULL_PARCELABLE_ACTIVITY_CLASSNAME,
                                 NULL_PARCELABLE_ACCOUNT_MANAGER_CALLBACK_CLASSNAME,
                                 NULL_HANDLER_CALLBACK_CLASSNAME,
+                                NULL_PARCELABLE_EXECUTOR_CLASSNAME,
+                                PARCELABLE_RESOLVED_DEVICE_WIDE_POLICY_CALLBACK_CLASSNAME,
+                                PARCELABLE_RESOLVED_PER_USER_POLICY_CALLBACK_CLASSNAME,
                                 PARCELABLE_POLICY_IDENTIFIER,
                                 PARCELABLE_PACKAGE_IDENTIFIER,
                                 PARCELABLE_ATTESTED_KEY_PAIR_CLASSNAME,

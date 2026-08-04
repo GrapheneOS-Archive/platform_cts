@@ -202,44 +202,6 @@ public class TestAppInstance implements AutoCloseable, ConnectionListener {
         }
     }
 
-    // TODO(b/455548894): Remove when direct subscriptions work.
-    /** Subscribe to policy changes. */
-    public void subscribeToAutoTimePolicy() {
-        try (ProfileConnectionHolder h = mConnector.connect()) {
-            mTestAppController.other().subscribeToAutoTimePolicy();
-        } catch (UnavailableProfileException e) {
-            throw new IllegalStateException("Could not connect to test app", e);
-        }
-    }
-
-    /** Set policy. */
-    public void setAutoTimePolicy(int scope, int value) {
-        try (ProfileConnectionHolder h = mConnector.connect()) {
-            mTestAppController.other().setAutoTimePolicy(scope, value);
-        } catch (UnavailableProfileException e) {
-            throw new IllegalStateException("Could not connect to test app", e);
-        }
-    }
-
-    // TODO(b/455548894): Remove when direct subscriptions work.
-    /** Subscribe to policy changes. */
-    public void subscribeToUniversalClipboardPolicy() {
-        try (ProfileConnectionHolder h = mConnector.connect()) {
-            mTestAppController.other().subscribeToUniversalClipboardPolicy();
-        } catch (UnavailableProfileException e) {
-            throw new IllegalStateException("Could not connect to test app", e);
-        }
-    }
-
-    /** Set policy. */
-    public void setUniversalClipboardPolicy(int scope, Integer value) {
-        try (ProfileConnectionHolder h = mConnector.connect()) {
-            mTestAppController.other().setUniversalClipboardPolicy(scope, value);
-        } catch (UnavailableProfileException e) {
-            throw new IllegalStateException("Could not connect to test app", e);
-        }
-    }
-
     /** Unregister the receiver */
     public TestAppInstance unregisterReceiver(IntentFilter intentFilter) {
         if (!mRegisteredBroadcastReceivers.containsKey(intentFilter)) {

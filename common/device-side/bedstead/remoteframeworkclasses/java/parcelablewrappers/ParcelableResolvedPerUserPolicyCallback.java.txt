@@ -1,0 +1,112 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.bedstead.remoteframeworkclasses;
+
+import android.app.admin.PolicyIdentifier;
+import android.app.admin.ResolvedPerUserPolicyCallback;
+import android.os.Binder;
+import android.os.IBinder;
+import android.os.Parcel;
+import android.os.Parcelable;
+import android.os.RemoteException;
+import android.os.UserHandle;
+
+import com.google.android.enterprise.connectedapps.annotations.CustomParcelableWrapper;
+import com.google.android.enterprise.connectedapps.internal.Bundler;
+import com.google.android.enterprise.connectedapps.internal.BundlerType;
+
+import java.util.Objects;
+
+/**
+ * Custom Parcelable to transport a {@link ResolvedPerUserPolicyCallback} across process boundaries via standard IBinder IPC.
+ */
+@CustomParcelableWrapper(originalType = ResolvedPerUserPolicyCallback.class)
+public final class ParcelableResolvedPerUserPolicyCallback<T> implements Parcelable {
+
+    private final IBinder mCallbackBinder;
+
+    @SuppressWarnings("unchecked")
+    public static <F> ParcelableResolvedPerUserPolicyCallback<F> of(
+            Bundler bundler, BundlerType type,
+            ResolvedPerUserPolicyCallback<F> callback) {
+
+        if (callback == null) {
+            return new ParcelableResolvedPerUserPolicyCallback<>((IBinder) null);
+        }
+
+        IBinder binder = new Binder() {
+            @Override
+            protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+                if (code == CallbackUtils.TRANSACTION_ON_VALUE_CHANGED) {
+                    String identifier = data.readString();
+                    PolicyIdentifier<F> id = PolicyIdentifier.createForTesting(identifier);
+
+                    int userId = data.readInt();
+                    UserHandle user = userId >= 0 ? UserHandle.of(userId) : null;
+
+                    F typedNew = (F) CallbackUtils.readTypedValue(data);
+                    F typedOld = (F) CallbackUtils.readTypedValue(data);
+
+                    callback.onValueChanged(id, user, typedNew, typedOld);
+                    return true;
+                }
+                return super.onTransact(code, data, reply, flags);
+            }
+        };
+
+        return new ParcelableResolvedPerUserPolicyCallback<>(binder);
+    }
+
+    private ParcelableResolvedPerUserPolicyCallback(IBinder binder) {
+        mCallbackBinder = binder;
+    }
+
+    private ParcelableResolvedPerUserPolicyCallback(Parcel in) {
+        mCallbackBinder = in.readStrongBinder();
+    }
+
+    public ResolvedPerUserPolicyCallback<T> get() {
+        Objects.requireNonNull(mCallbackBinder, "callbackBinder must not be null");
+
+        return (id, user, newValue, oldValue) ->
+                CallbackUtils.sendUserCallback(mCallbackBinder, id, user, newValue, oldValue);
+    }
+
+    @Override
+    public void writeToParcel(Parcel dest, int flags) {
+        dest.writeStrongBinder(mCallbackBinder);
+    }
+
+    @Override
+    public int describeContents() {
+        return 0;
+    }
+
+    @SuppressWarnings("rawtypes")
+    public static final Creator<ParcelableResolvedPerUserPolicyCallback> CREATOR =
+            new Creator<ParcelableResolvedPerUserPolicyCallback>() {
+                @Override
+                public ParcelableResolvedPerUserPolicyCallback createFromParcel(Parcel in) {
+                    return new ParcelableResolvedPerUserPolicyCallback(in);
+                }
+
+                @Override
+                public ParcelableResolvedPerUserPolicyCallback[] newArray(int size) {
+                    return new ParcelableResolvedPerUserPolicyCallback[size];
+                }
+            };
+}

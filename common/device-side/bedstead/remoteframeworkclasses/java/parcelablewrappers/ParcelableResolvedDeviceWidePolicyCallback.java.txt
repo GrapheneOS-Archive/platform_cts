@@ -1,0 +1,108 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.bedstead.remoteframeworkclasses;
+
+import android.app.admin.PolicyIdentifier;
+import android.app.admin.ResolvedDeviceWidePolicyCallback;
+import android.os.Binder;
+import android.os.IBinder;
+import android.os.Parcel;
+import android.os.Parcelable;
+import android.os.RemoteException;
+
+import com.google.android.enterprise.connectedapps.annotations.CustomParcelableWrapper;
+import com.google.android.enterprise.connectedapps.internal.Bundler;
+import com.google.android.enterprise.connectedapps.internal.BundlerType;
+
+import java.util.Objects;
+
+/**
+ * Custom Parcelable to transport a {@link ResolvedDeviceWidePolicyCallback} across process boundaries via standard IBinder IPC.
+ */
+@CustomParcelableWrapper(originalType = ResolvedDeviceWidePolicyCallback.class)
+public final class ParcelableResolvedDeviceWidePolicyCallback<T> implements Parcelable {
+
+    private final IBinder mCallbackBinder;
+
+    @SuppressWarnings("unchecked")
+    public static <F> ParcelableResolvedDeviceWidePolicyCallback<F> of(
+            Bundler bundler, BundlerType type,
+            ResolvedDeviceWidePolicyCallback<F> callback) {
+
+        if (callback == null) {
+            return new ParcelableResolvedDeviceWidePolicyCallback<>((IBinder) null);
+        }
+
+        IBinder binder = new Binder() {
+            @Override
+            protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+                if (code == CallbackUtils.TRANSACTION_ON_VALUE_CHANGED) {
+                    String identifier = data.readString();
+                    PolicyIdentifier<F> id = PolicyIdentifier.createForTesting(identifier);
+
+                    F typedNew = (F) CallbackUtils.readTypedValue(data);
+                    F typedOld = (F) CallbackUtils.readTypedValue(data);
+
+                    callback.onValueChanged(id, typedNew, typedOld);
+                    return true;
+                }
+                return super.onTransact(code, data, reply, flags);
+            }
+        };
+
+        return new ParcelableResolvedDeviceWidePolicyCallback<>(binder);
+    }
+
+    private ParcelableResolvedDeviceWidePolicyCallback(IBinder binder) {
+        mCallbackBinder = binder;
+    }
+
+    private ParcelableResolvedDeviceWidePolicyCallback(Parcel in) {
+        mCallbackBinder = in.readStrongBinder();
+    }
+
+    public ResolvedDeviceWidePolicyCallback<T> get() {
+        Objects.requireNonNull(mCallbackBinder, "callbackBinder must not be null");
+
+        return (id, newValue, oldValue) ->
+                CallbackUtils.sendCallback(mCallbackBinder, id, newValue, oldValue);
+    }
+
+    @Override
+    public void writeToParcel(Parcel dest, int flags) {
+        dest.writeStrongBinder(mCallbackBinder);
+    }
+
+    @Override
+    public int describeContents() {
+        return 0;
+    }
+
+    @SuppressWarnings("rawtypes")
+    public static final Creator<ParcelableResolvedDeviceWidePolicyCallback> CREATOR =
+            new Creator<ParcelableResolvedDeviceWidePolicyCallback>() {
+                @Override
+                public ParcelableResolvedDeviceWidePolicyCallback createFromParcel(Parcel in) {
+                    return new ParcelableResolvedDeviceWidePolicyCallback(in);
+                }
+
+                @Override
+                public ParcelableResolvedDeviceWidePolicyCallback[] newArray(int size) {
+                    return new ParcelableResolvedDeviceWidePolicyCallback[size];
+                }
+            };
+}
