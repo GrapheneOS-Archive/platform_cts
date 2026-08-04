@@ -18,6 +18,7 @@ package android.view.inputmethod.cts.util;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.app.Instrumentation;
 import android.app.UiAutomation;
@@ -48,20 +49,16 @@ public final class InputMethodVisibilityVerifier {
     private InputMethodVisibilityVerifier() {
     }
 
-    @NonNull
-    private static boolean containsWatermark(@NonNull UiAutomation uiAutomation) {
-        final Bitmap screenshot = uiAutomation.takeScreenshot();
-        assertNotNull("The screenshot provided by UiAutomation is null", screenshot);
+    private static boolean containsWatermark(@NonNull Bitmap screenshot) {
         return Watermark.detect(screenshot);
     }
 
-    @NonNull
-    private static boolean notContainsWatermark(@NonNull UiAutomation uiAutomation) {
-        return !containsWatermark(uiAutomation);
+    private static boolean notContainsWatermark(@NonNull Bitmap screenshot) {
+        return !containsWatermark(screenshot);
     }
 
     private static boolean waitUntil(
-            @NonNull Duration timeout, @NonNull Predicate<UiAutomation> condition) {
+            @NonNull Duration timeout, @NonNull Predicate<Bitmap> condition) {
         final Duration startTime = Duration.ofMillis(SystemClock.elapsedRealtime());
         final Duration endTime = startTime.plus(timeout);
         SystemClock.sleep(SCREENSHOT_DELAY);
@@ -81,16 +78,27 @@ public final class InputMethodVisibilityVerifier {
         }
 
         final UiAutomation uiAutomation = instrumentation.getUiAutomation();
-        if (condition.test(uiAutomation)) {
-            return true;
-        }
-        while (Duration.ofMillis(SystemClock.elapsedRealtime()).compareTo(endTime) < 0) {
-            SystemClock.sleep(SCREENSHOT_TIME_SLICE);
-            if (condition.test(uiAutomation)) {
+
+        Bitmap screenshot = null;
+        boolean retrievedScreenshot = false;
+
+        do {
+            screenshot = uiAutomation.takeScreenshot();
+            retrievedScreenshot = retrievedScreenshot || screenshot != null;
+
+            if (screenshot != null && condition.test(screenshot)) {
                 return true;
             }
+            SystemClock.sleep(SCREENSHOT_TIME_SLICE);
+        } while (Duration.ofMillis(SystemClock.elapsedRealtime()).compareTo(endTime) < 0);
+
+        screenshot = uiAutomation.takeScreenshot();
+
+        if (!retrievedScreenshot && screenshot == null) {
+            fail("Failed to retrieve any screenshot.");
         }
-        return condition.test(uiAutomation);
+
+        return screenshot != null && condition.test(screenshot);
     }
 
     /**
