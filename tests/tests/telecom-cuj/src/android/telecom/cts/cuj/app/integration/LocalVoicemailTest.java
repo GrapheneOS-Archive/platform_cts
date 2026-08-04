@@ -449,18 +449,7 @@ public class LocalVoicemailTest extends BaseAppVerifier {
             // There is no direct way to observe that a call is in local vm state, so we will check
             // the audio mode and make sure it is still `MODE_CALL_REDIRECT`.
             // If it moves to MODE_RINGTONE then something went wrong; we shouldn't play a ringtone.
-            int newAudioMode = mAudioManager.getMode();
-            assertNotEquals(
-                    "The ringer mode was set to silent so we shouldn't play a ringtone",
-                    AudioManager.MODE_RINGTONE,
-                    newAudioMode);
-            // It turns out the device didn't play a ringtone, so we can assume that local VM
-            // should still be active.
-            assertEquals(
-                    "Local voicemail should still be in progress when a ringing call added "
-                            + "that does not result in a playing ringtone.",
-                    AudioManager.MODE_CALL_REDIRECT,
-                    newAudioMode);
+            assertAudioMode(AudioManager.MODE_CALL_REDIRECT);
 
             // Answer the second incoming call.
             managedApp.setCallState(incomingCall2Id, Call.STATE_ACTIVE, true, new Bundle());
