@@ -34,6 +34,7 @@ android_test {
         "com.android.window.flags.window-aconfig-java",
         "compatibility-device-util-axt",
         "cts-input-lib",
+        "cts-inputmethod-util",
         "cts-wm-components-lib",
         "cts-wm-app-base",
         "cts-wm-overlayapp-base",
