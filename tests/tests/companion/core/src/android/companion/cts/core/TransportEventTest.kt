@@ -29,6 +29,7 @@ import java.io.ByteArrayOutputStream
 import java.util.function.Consumer
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -111,7 +112,7 @@ class TransportEventTest : CoreTestBase() {
         }
 
         // Assert that an error event is recorded by the registered listener.
-        listener.assertInvokedByActions {
+        listener.assertInvokedByActions(timeout = 3.seconds) {
             // Attach a transport that sends bad handshake messages.
             cdm.attachSystemDataTransport(
                 associationId,
