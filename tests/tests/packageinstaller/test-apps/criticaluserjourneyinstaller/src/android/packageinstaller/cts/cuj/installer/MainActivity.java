@@ -158,16 +158,27 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (mRequestInstallerReceiver != null) {
-            getApplicationContext().unregisterReceiver(mRequestInstallerReceiver);
-            mRequestInstallerReceiver = null;
-        }
+        unregisterRequestInstallerReceiver();
         sTestPackageName = null;
     }
 
     private void cleanUp() {
         cleanUpSessions();
-        getApplicationContext().unregisterReceiver(mRequestInstallerReceiver);
+        unregisterRequestInstallerReceiver();
+    }
+
+    private void unregisterRequestInstallerReceiver() {
+        if (mRequestInstallerReceiver != null) {
+            try {
+                getApplicationContext().unregisterReceiver(mRequestInstallerReceiver);
+            } catch (IllegalArgumentException e) {
+                Log.w(
+                        TAG,
+                        "RequestInstallerReceiver was not registered or already unregistered",
+                        e);
+            }
+            mRequestInstallerReceiver = null;
+        }
     }
 
     private void cleanUpSessions() {
