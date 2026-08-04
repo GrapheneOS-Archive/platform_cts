@@ -527,9 +527,9 @@ public class AudioManagerTest {
     @AppModeFull(reason = "Instant apps cannot hold android.permission.MODIFY_AUDIO_SETTINGS")
     @Test
     public void testAccessMode() throws Exception {
-        mAudioManager.setMode(MODE_RINGTONE);
+        setModeAndWaitForHandler(MODE_RINGTONE);
         assertEquals(MODE_RINGTONE, mAudioManager.getMode());
-        mAudioManager.setMode(MODE_IN_COMMUNICATION);
+        setModeAndWaitForHandler(MODE_IN_COMMUNICATION);
         assertEquals(MODE_IN_COMMUNICATION, mAudioManager.getMode());
 
         if (Flags.assistantVolumeControl()) {
@@ -539,16 +539,16 @@ public class AudioManagerTest {
                         .adoptShellPermissionIdentity(
                                 Manifest.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED,
                                 Manifest.permission.MANAGE_ASSISTANT_AUDIO);
-                mAudioManager.setMode(MODE_ASSISTANT_CONVERSATION);
+                setModeAndWaitForHandler(MODE_ASSISTANT_CONVERSATION);
 
                 assertEquals(MODE_ASSISTANT_CONVERSATION, mAudioManager.getMode());
             } finally {
-                mAudioManager.setMode(MODE_NORMAL);
+                setModeAndWaitForHandler(MODE_NORMAL);
                 getInstrumentation().getUiAutomation().dropShellPermissionIdentity();
             }
         }
 
-        mAudioManager.setMode(MODE_NORMAL);
+        setModeAndWaitForHandler(MODE_NORMAL);
         assertEquals(MODE_NORMAL, mAudioManager.getMode());
     }
 
