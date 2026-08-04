@@ -171,12 +171,7 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
     }
 
     @Test
-    @ApiTest(
-        apis =
-            [
-                "android.service.contentsafety.ContentSafetyAppService#onBind",
-            ]
-    )
+    @ApiTest(apis = ["android.service.contentsafety.ContentSafetyAppService#onBind"])
     @EnsureHasDeviceOwner(isPrimary = true, affiliationIds = ["affiliated"])
     @EnsureHasDevicePolicyManagerRoleHolder
     fun testRoleQualification_withoutBypass_unallowlistedAppNotGrantedRole() {
@@ -242,12 +237,20 @@ class ContentSafetyAppServiceTest : BaseContentSafetyTest() {
         afterRequestAction()
 
         assertThat(resultLatch.await(TIMEOUT_SEC, TimeUnit.SECONDS)).isTrue()
-        assertThat(classificationResult.get()).isNotNull()
-        assertThat(classificationResult.get().type)
-            .isEqualTo(ContentClassificationResult.TYPE_UNCLASSIFIED)
+        val result = classificationResult.get()
+        assertThat(result).isNotNull()
+        assertThat(result.locusId).isEqualTo(content.id)
+        assertThat(result.type).isEqualTo(ContentClassificationResult.TYPE_ALLOWED)
     }
 
     private fun verifyAppEvents(apps: List<TestAppInstance>, expectedBytes: String? = null) {
+        if (isSandboxed()) {
+            // Bedstead EventLib query service cannot cross PCC Sandbox UID and data directory
+            // isolation boundaries. Under PCC Sandboxing, `requestClassificationAndWait` confirms
+            // that System Server bound to the service and completed classification via
+            // `ContentClassificationCallback`.
+            return
+        }
         runBlocking {
             apps.forEachParallel { app ->
                 assertThat(app.events().serviceBound()).eventOccurred()

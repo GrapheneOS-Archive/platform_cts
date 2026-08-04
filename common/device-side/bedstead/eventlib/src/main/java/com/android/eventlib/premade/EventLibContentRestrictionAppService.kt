@@ -15,6 +15,7 @@
  */
 package com.android.eventlib.premade
 
+import android.annotation.SuppressLint
 import android.app.contentsafety.ClassifiableContent
 import android.app.contentsafety.ContentClassificationResult
 import android.content.Intent
@@ -56,6 +57,7 @@ open class EventLibContentRestrictionAppService : ContentSafetyAppService() {
         ServiceBoundEvent.logger(this, getClassName(), intent).log()
     }
 
+    @SuppressLint("NewApi")
     override fun onClassifyContent(content: ClassifiableContent): ContentClassificationResult {
         var rawBytes: ByteArray? = null
         content.data?.let { pfd ->
@@ -95,10 +97,12 @@ open class EventLibContentRestrictionAppService : ContentSafetyAppService() {
         ContentRestrictionAppServiceOnClassifyContentEvent.logger(this, getClassName(), content)
             .setRawBytes(rawBytes)
             .log()
-        return ContentClassificationResult(
-            content.id,
-            ContentClassificationResult.TYPE_UNCLASSIFIED,
-        )
+        val type = if (content.data != null && (rawBytes == null || rawBytes.isEmpty())) {
+            ContentClassificationResult.TYPE_BLOCKED
+        } else {
+            ContentClassificationResult.TYPE_ALLOWED
+        }
+        return ContentClassificationResult(content.id, type)
     }
 
     override fun dump(fd: FileDescriptor?, writer: PrintWriter, args: Array<String?>) {
