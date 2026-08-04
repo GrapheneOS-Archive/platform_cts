@@ -163,7 +163,13 @@ class MockSatelliteServiceManager {
     private final Object mListeningEnabledLock = new Object();
     private final Semaphore mMockPointingUiActivitySemaphore = new Semaphore(0);
     private final MockPointingUiActivityStatusReceiver mMockPointingUiActivityStatusReceiver =
-            new MockPointingUiActivityStatusReceiver(mMockPointingUiActivitySemaphore);
+            new MockPointingUiActivityStatusReceiver(mMockPointingUiActivitySemaphore,
+                    MockPointingUiActivity.ACTION_MOCK_POINTING_UI_ACTIVITY_STARTED);
+
+    private final Semaphore mMockExternalPointingUiActivitySemaphore = new Semaphore(0);
+    private final MockPointingUiActivityStatusReceiver mMockExternalPointingUiActivityStatusReceiver =
+            new MockPointingUiActivityStatusReceiver(mMockExternalPointingUiActivitySemaphore,
+                    ExternalMockPointingUi.ACTION_MOCK_POINTING_UI_ACTIVITY_STARTED);
     private final boolean mIsSatelliteServicePackageConfigured;
     boolean mIsPointingUiOverridden = false;
     private final Semaphore mSetSatellitePlmnSemaphore = new Semaphore(0);
@@ -705,6 +711,7 @@ class MockSatelliteServiceManager {
                     + "setSatellitePointingUiClassName ex=" + ex);
             return false;
         }
+        unregisterForExternalMockPointingUiActivityStatus();
         unregisterForMockPointingUiActivityStatus();
         mIsPointingUiOverridden = false;
         return true;
@@ -770,6 +777,10 @@ class MockSatelliteServiceManager {
 
     void clearMockPointingUiActivityStatusChanges() {
         mMockPointingUiActivitySemaphore.drainPermits();
+    }
+
+    void clearExternalMockPointingUiActivityStatusChanges() {
+        mMockExternalPointingUiActivitySemaphore.drainPermits();
     }
 
     void clearRemoteGatewayServiceConnectedStatusChanges() {
@@ -1026,6 +1037,22 @@ class MockSatelliteServiceManager {
                 }
             } catch (Exception ex) {
                 loge("MockPointingUiActivityStarted: Got exception=" + ex);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    boolean waitForEventMockExternalPointingUiActivityStarted(int expectedNumberOfEvents) {
+        for (int i = 0; i < expectedNumberOfEvents; i++) {
+            try {
+                if (!mMockExternalPointingUiActivitySemaphore.tryAcquire(
+                        TIMEOUT, TimeUnit.MILLISECONDS)) {
+                    loge("Timeout to receive MockExternalPointingUiActivityStarted");
+                    return false;
+                }
+            } catch (Exception ex) {
+                loge("MockExternalPointingUiActivityStarted: Got exception=" + ex);
                 return false;
             }
         }
@@ -2074,11 +2101,23 @@ class MockSatelliteServiceManager {
         IntentFilter intentFilter = new IntentFilter(
                 ExternalMockPointingUi.ACTION_MOCK_POINTING_UI_ACTIVITY_STARTED);
         mInstrumentation.getContext().registerReceiver(
-                mMockPointingUiActivityStatusReceiver, intentFilter, Context.RECEIVER_EXPORTED);
+                mMockExternalPointingUiActivityStatusReceiver, intentFilter, Context.RECEIVER_EXPORTED);
     }
 
     private void unregisterForMockPointingUiActivityStatus() {
-        mInstrumentation.getContext().unregisterReceiver(mMockPointingUiActivityStatusReceiver);
+        try {
+            mInstrumentation.getContext().unregisterReceiver(mMockPointingUiActivityStatusReceiver);
+        } catch (IllegalArgumentException e) {
+            logd("Receiver not registered: mMockPointingUiActivityStatusReceiver");
+        }
+    }
+
+    private void unregisterForExternalMockPointingUiActivityStatus() {
+        try {
+            mInstrumentation.getContext().unregisterReceiver(mMockExternalPointingUiActivityStatusReceiver);
+        } catch (IllegalArgumentException e) {
+            logd("Receiver not registered: mMockExternalPointingUiActivityStatusReceiver");
+        }
     }
 
     private static void logd(@NonNull String log) {
@@ -2091,21 +2130,20 @@ class MockSatelliteServiceManager {
 
     private static class MockPointingUiActivityStatusReceiver extends BroadcastReceiver {
         private Semaphore mSemaphore;
+        private String mAction;
         static final String EXTRA_IS_EMERGENCY = "isEmergency";
         private boolean mIsEmergency = false;
 
-        MockPointingUiActivityStatusReceiver(Semaphore semaphore) {
+        MockPointingUiActivityStatusReceiver(Semaphore semaphore, String action) {
             mSemaphore = semaphore;
+            mAction = action;
         }
 
         @Override
         public void onReceive(Context context, Intent intent) {
             logd("MockPointingUiActivityStatusReceiver: onReceive " + intent.getAction());
-            if ((MockPointingUiActivity.ACTION_MOCK_POINTING_UI_ACTIVITY_STARTED.equals(
-                    intent.getAction()))
-                    || (ExternalMockPointingUi.ACTION_MOCK_POINTING_UI_ACTIVITY_STARTED.equals(
-                    intent.getAction()))) {
-                logd("MockPointingUiActivityStatusReceiver: onReceive");
+            if (mAction.equals(intent.getAction())) {
+                logd("MockPointingUiActivityStatusReceiver: onReceive matches " + mAction);
                 mIsEmergency = intent.getBooleanExtra(EXTRA_IS_EMERGENCY, false);
                 try {
                     mSemaphore.release();
