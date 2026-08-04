@@ -164,6 +164,11 @@
             color: var(--accent-red);
         }
 
+        .scene-badge.skip {
+            background-color: rgba(251, 191, 36, 0.15);
+            color: var(--accent-yellow);
+        }
+
         .tests-list {
             list-style: none;
             padding-left: 0;
