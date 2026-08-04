@@ -54,6 +54,7 @@ import com.android.compatibility.common.util.MediaUtils;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -76,11 +77,18 @@ public class MediaCodecCapabilitiesTest extends MediaPlayerTestBase {
     private static final int TIMEOUT_US = 1000000; // 1 sec
     private static final int IFRAME_INTERVAL = 10; // 10 seconds between I-frames
 
-    private static final MediaCodecList sAllCodecs = new MediaCodecList(MediaCodecList.ALL_CODECS);
-    private static final MediaCodecInfo[] sAllInfos = sAllCodecs.getCodecInfos();
-    private static final MediaCodecList sRegularCodecs =
-            new MediaCodecList(MediaCodecList.REGULAR_CODECS);
-    private static final MediaCodecInfo[] sRegularInfos = sRegularCodecs.getCodecInfos();
+    private static MediaCodecList sAllCodecs;
+    private static MediaCodecInfo[] sAllInfos;
+    private static MediaCodecList sRegularCodecs;
+    private static MediaCodecInfo[] sRegularInfos;
+
+    @BeforeClass
+    public static void setUpClass() {
+        sAllCodecs = new MediaCodecList(MediaCodecList.ALL_CODECS);
+        sAllInfos = sAllCodecs.getCodecInfos();
+        sRegularCodecs = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
+        sRegularInfos = sRegularCodecs.getCodecInfos();
+    }
 
     @Before
     @Override
