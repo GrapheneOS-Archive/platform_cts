@@ -35,4 +35,5 @@ android_test {
         "cts",
         "general-tests",
     ],
+    create_pcc_variant: true,
 }
