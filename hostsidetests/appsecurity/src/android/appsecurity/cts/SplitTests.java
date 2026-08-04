@@ -201,15 +201,12 @@ public class SplitTests extends BaseAppSecurityTest {
 
     @Before
     public void setUp() throws Exception {
-        Utils.prepareSingleUser(getDevice());
         getDevice().uninstallPackage(PKG);
-        getDevice().uninstallPackage(PKG_NO_RESTART);
     }
 
     @After
     public void tearDown() throws Exception {
         getDevice().uninstallPackage(PKG);
-        getDevice().uninstallPackage(PKG_NO_RESTART);
     }
 
     @Test
@@ -735,19 +732,23 @@ public class SplitTests extends BaseAppSecurityTest {
         testFeatureWithoutRestart(true);
     }
     private void testFeatureWithoutRestart(boolean instant) throws Exception {
-        // always install as a full app; we're testing that the instant app can be
-        // updated without restarting and need a broadcast receiver to ensure the
-        // correct behaviour. So, this component must be visible to instant apps.
-        new InstallMultiple().addFile(APK).run();
+        try {
+            // always install as a full app; we're testing that the instant app can be
+            // updated without restarting and need a broadcast receiver to ensure the
+            // correct behaviour. So, this component must be visible to instant apps.
+            new InstallMultiple().addFile(APK).run();
 
-        new InstallMultiple(instant).addFile(APK_NO_RESTART_BASE).run();
-        runDeviceTests(PKG, CLASS, "testBaseInstalled", instant);
-        new InstallMultiple(instant)
-                .addArg("--dont-kill")
-                .inheritFrom(PKG_NO_RESTART)
-                .addFile(APK_NO_RESTART_FEATURE)
-                .run();
-        runDeviceTests(PKG, CLASS, "testFeatureInstalled", instant);
+            new InstallMultiple(instant).addFile(APK_NO_RESTART_BASE).run();
+            runDeviceTests(PKG, CLASS, "testBaseInstalled", instant);
+            new InstallMultiple(instant)
+                    .addArg("--dont-kill")
+                    .inheritFrom(PKG_NO_RESTART)
+                    .addFile(APK_NO_RESTART_FEATURE)
+                    .run();
+            runDeviceTests(PKG, CLASS, "testFeatureInstalled", instant);
+        } finally {
+            getDevice().uninstallPackage(PKG_NO_RESTART);
+        }
     }
 
     @Test
