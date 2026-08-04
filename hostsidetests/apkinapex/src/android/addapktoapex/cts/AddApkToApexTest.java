@@ -19,6 +19,7 @@ package android.addapktoapex.cts;
 import static com.android.cts.shim.lib.ShimPackage.SHIM_APEX_PACKAGE_NAME;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assume.assumeTrue;
 
@@ -96,7 +97,63 @@ public final class AddApkToApexTest extends BaseHostJUnit4Test {
         assertThat(result).contains(appActivityPath);
     }
 
+    /**
+     * Verifies that if an APK is installed on /data/app with a different signing certificate than
+     * an APK introduced in an APEX update, PackageManager automatically removes the incompatible
+     * /data/app version and reverts to the APEX version across a reboot.
+     */
+    @Test
+    public void testApkInApex_signatureMismatch_removesDataAppAndRetainsApexVersion()
+            throws Exception {
+        assumeTrue("Device does not support updating APEX", mHostUtils.isApexUpdateSupported());
+        assumeTrue("Shim apex is already updated", getShimApexVersionCode(getDevice()) == 1);
+
+        final String apexWithApk = "com.android.apex.cts.shim.v2_add_apk_to_apex.apex";
+        final String diffCertApk = "CtsShimAddApkToApexDiffCertPrebuilt.apk";
+        final String appPackageName = "android.addapktoapex.app";
+        final String appActivityPath = appPackageName + "/.AddApkToApexDeviceActivity";
+
+        // Step 1: Pre-install the app on /data/app signed with a different certificate (cert_a)
+        String installError =
+                getDevice().installPackage(mHostUtils.getTestFile(diffCertApk), false, "-t");
+        assertThat(installError).isNull();
+
+        // Confirm the pre-installed app is on /data/app and the file exists at the path presented
+        // by PackageManager.
+        String initialPath = getDevice().executeShellCommand("pm path " + appPackageName);
+        assertThat(initialPath).startsWith("package:/data/app/");
+        String initialApkPath = initialPath.replace("package:", "").trim();
+        assertThat(getDevice().doesFileExist(initialApkPath)).isTrue();
+
+        // Step 2: Stage and install the APEX containing the app signed with cert_b
+        updateApexAndReboot(apexWithApk);
+        assumeTrue("Shim apex did not get updated", getShimApexVersionCode(getDevice()) == 2);
+
+        // Step 3: Verify that PackageManager removed /data/app and fell back to /apex/
+        String postRebootPath = getDevice().executeShellCommand("pm path " + appPackageName);
+        assertWithMessage("Incompatible /data/app update should be removed after APEX install")
+                .that(postRebootPath)
+                .doesNotContain("/data/app/");
+        assertWithMessage("Package should fall back to the APEX version on disk")
+                .that(postRebootPath)
+                .startsWith("package:/apex/");
+        assertWithMessage("Previous /data/app APK path should no longer exist on disk")
+                .that(getDevice().doesFileExist(initialApkPath))
+                .isFalse();
+
+        // Step 4: Verify that the APEX version of the app launches successfully
+        getDevice().executeShellCommand("am start -W -n " + appActivityPath);
+        String result =
+                getDevice()
+                        .executeShellCommand(
+                                "dumpsys activity activities | grep -E ' ResumedActivity.*"
+                                        + appActivityPath
+                                        + "'");
+        assertThat(result).contains(appActivityPath);
+    }
+
     private void updateApexAndReboot(String apk) throws Exception  {
+
         String error = mHostUtils.installStagedPackage(mHostUtils.getTestFile(apk));
         assertThat(error).isNull();
         getDevice().reboot();
