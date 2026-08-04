@@ -248,6 +248,11 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
         runShellCommand("cmd allowlist clear-shell-allowlist " + ALLOWLIST_ID_REGISTERED_STORE);
     }
 
+    /** Deny the REQUEST_INSTALL_PACKAGES AppOps permission to the CUJ Installer. */
+    public static void denyRequestInstallPackagesPermission() throws Exception {
+        AppOpsUtils.setOpMode(INSTALLER_PACKAGE_NAME, OPSTR_REQUEST_INSTALL_PACKAGES, MODE_DEFAULT);
+    }
+
     private static void copyTestFiles() throws Exception {
         copyTestFile(INSTALLER_APK_V2_NAME);
         copyTestFile(REGISTERED_APP_STORE_APK_NAME);
@@ -1150,6 +1155,27 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
             assertTitleIsInstallerLabel();
         }
         clickAndWaitForNewWindow(findPackageInstallerObject(BUTTON_SETTINGS_LABEL));
+    }
+
+    /** Click the Allow once button for unknown source installation. */
+    public static void clickAllowOnceButton() throws Exception {
+        clickAndWaitForNewWindow(
+                findPackageInstallerObject(
+                        By.res(Pattern.compile(".*:id/button_allow_once")), true));
+    }
+
+    /** Click the Always allow button for unknown source installation. */
+    public static void clickAlwaysAllowButton() throws Exception {
+        clickAndWaitForNewWindow(
+                findPackageInstallerObject(
+                        By.res(Pattern.compile(".*:id/button_always_allow")), true));
+    }
+
+    /** Click the Don't allow button for unknown source installation. */
+    public static void clickDontAllowButton() throws Exception {
+        clickAndWaitForNewWindow(
+                findPackageInstallerObject(
+                        By.res(Pattern.compile(".*:id/button_dont_allow")), true));
     }
 
     /** Click the OK button and wait for the dialog to disappear. */

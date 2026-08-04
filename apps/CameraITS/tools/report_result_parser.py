@@ -570,6 +570,7 @@ def parse_test_run_dir(run_path, base_dir):
 
 def build_report_data(base_dir):
   """Scans the base_dir and collects all camera/scene/test execution results."""
+  base_dir = os.path.normpath(base_dir)
   camera_dirs = []
   if os.path.basename(base_dir).startswith('cam_id_'):
     camera_dirs = [base_dir]
@@ -598,7 +599,6 @@ def build_report_data(base_dir):
 
       # Scan testbed runs
       testbed_root = os.path.join(scene_path, 'TEST_BED_TABLET_SCENES')
-      scene_pass = True
       scene_run = False
 
       if os.path.exists(testbed_root) and os.path.isdir(testbed_root):
@@ -607,17 +607,20 @@ def build_report_data(base_dir):
           if not os.path.isdir(run_path) or run_item == 'latest':
             continue
 
-          test_entry = parse_test_run_dir(run_path, base_dir)
-          if not test_entry:
+          test_result = parse_test_run_dir(run_path, base_dir)
+          if not test_result:
             continue
 
-          if test_entry['result'] == 'FAIL':
-            scene_pass = False
           scene_run = True
-          scene_tests.append(test_entry)
+          scene_tests.append(test_result)
 
       if scene_run:
-        scene_status = 'PASS' if scene_pass else 'FAIL'
+        if any(t['result'] in ('FAIL', 'ERROR') for t in scene_tests):
+          scene_status = 'FAIL'
+        elif all(t['result'] == 'SKIP' for t in scene_tests):
+          scene_status = 'SKIP'
+        else:
+          scene_status = 'PASS'
       cameras_data[cam_id]['scenes'][scene_item] = {
           'status': scene_status,
           'tests': scene_tests,

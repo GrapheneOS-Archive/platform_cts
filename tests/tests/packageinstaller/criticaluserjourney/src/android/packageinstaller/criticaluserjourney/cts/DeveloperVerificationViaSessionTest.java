@@ -43,9 +43,12 @@ public class DeveloperVerificationViaSessionTest extends DeveloperVerificationTe
 
         startMultiPackageInstallViaPackageInstallerSession(/* isUpdate= */ false);
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         // Confirm install for first package
         clickAndWaitForNewWindow(findPackageInstallerObject(BUTTON_INSTALL_LABEL));
@@ -87,9 +90,12 @@ public class DeveloperVerificationViaSessionTest extends DeveloperVerificationTe
 
         startMultiPackageInstallViaPackageInstallerSession(/* isUpdate= */ true);
 
-        clickSettingsButton();
-
-        toggleToGrantRequestInstallPackagesPermission();
+        if (android.content.pm.Flags.useThreeButtonSideloadingAppScreen()) {
+            clickAlwaysAllowButton();
+        } else {
+            clickSettingsButton();
+            toggleToGrantRequestInstallPackagesPermission();
+        }
 
         // Confirm update for first package
         clickAndWaitForNewWindow(findPackageInstallerObject(BUTTON_UPDATE_LABEL));

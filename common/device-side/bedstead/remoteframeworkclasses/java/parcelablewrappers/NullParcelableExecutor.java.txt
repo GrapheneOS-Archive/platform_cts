@@ -1,0 +1,74 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.bedstead.remoteframeworkclasses;
+
+import android.os.Parcel;
+import android.os.Parcelable;
+
+import com.google.android.enterprise.connectedapps.annotations.CustomParcelableWrapper;
+import com.google.android.enterprise.connectedapps.internal.Bundler;
+import com.google.android.enterprise.connectedapps.internal.BundlerType;
+
+import java.util.concurrent.Executor;
+
+/**
+ * This parcelable wrapper just passes null to callers.
+ *
+ * <p>It is not functional and only enables use of {@link Executor} for clients
+ * which do not need to actually use the {@link Executor} param or return value.
+ */
+@CustomParcelableWrapper(originalType = Executor.class)
+public final class NullParcelableExecutor implements Parcelable {
+
+    /**
+     * Create a wrapper for a given {@link Executor}.
+     */
+    public static NullParcelableExecutor of(
+            Bundler bundler, BundlerType type,
+            Executor executor) {
+        return new NullParcelableExecutor();
+    }
+
+    private NullParcelableExecutor() {
+    }
+
+    public Executor get() {
+        return Runnable::run;
+    }
+
+    @Override
+    public void writeToParcel(Parcel dest, int flags) {
+    }
+
+    @Override
+    public int describeContents() {
+        return 0;
+    }
+
+    public static final Creator<NullParcelableExecutor> CREATOR =
+            new Creator<NullParcelableExecutor>() {
+                @Override
+                public NullParcelableExecutor createFromParcel(Parcel in) {
+                    return new NullParcelableExecutor();
+                }
+
+                @Override
+                public NullParcelableExecutor[] newArray(int size) {
+                    return new NullParcelableExecutor[size];
+                }
+            };
+}

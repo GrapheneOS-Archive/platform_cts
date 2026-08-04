@@ -67,7 +67,6 @@ import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
-import com.android.internal.telephony.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -1096,7 +1095,6 @@ public class PhoneStateListenerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_CELL_IDENTITY_FOR_BARRING_INFO)
     public void testOnBarringInfoChanged_validatesCellIdentity() throws Throwable {
         assertFalse(mOnBarringInfoChangedCalled);
         mHandler.post(

@@ -225,14 +225,14 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
     @Before
     public void setUp() throws Exception {
         logd("setUp start: " + testName.getMethodName());
+        assumeTrue(
+                "Device does not support satellite with mock service",
+                shouldTestSatelliteWithMockService());
         // Use assumeTrue instead of throwing sInitError directly so that tests are marked
         // as skipped rather than failing with an instrumentation runner crash.
         assumeTrue(
                 "Initialization failed: " + (sInitError != null ? sInitError.getMessage() : ""),
                 sInitError == null);
-        assumeTrue(
-                "Device does not support to test satellite with mock service",
-                shouldTestSatelliteWithMockService());
         disableWifi();
         assumeTrue(
                 "MockSatelliteServiceManager is null but expected not null",
@@ -321,9 +321,7 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
     public void tearDown() throws Exception {
         logd("tearDown start");
         if (!shouldTestSatelliteWithMockService()) return;
-        assumeTrue(
-                "MockSatelliteServiceManager is null but expected not null",
-                sMockSatelliteServiceManager != null);
+        if (sMockSatelliteServiceManager == null) return;
         sMockSatelliteServiceManager.setErrorCode(SatelliteResult.SATELLITE_RESULT_SUCCESS);
         sMockSatelliteServiceManager.setWaitToSend(false);
         sMockSatelliteServiceManager.setShouldRespondTelephony(true);

@@ -20,31 +20,43 @@ import android.content.Context;
 import android.os.Process;
 import android.os.health.HealthStats;
 import android.os.health.SystemHealthManager;
-import android.test.InstrumentationTestCase;
+import android.platform.test.annotations.AppModeFull;
 
+import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
+import androidx.test.platform.app.InstrumentationRegistry;
 
-import junit.framework.Assert;
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
 
-/**
- * Provides test cases for android.os.health.TimerStat.
- */
-public class SystemHealthManagerTest extends InstrumentationTestCase {
-    /**
-     * Tests that takeMyUidSnapshot returns a HealthStats object.
-     */
+import org.junit.Assert;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/** Provides test cases for android.os.health.SystemHealthManager. */
+@RunWith(AndroidJUnit4.class)
+public class SystemHealthManagerTest {
+    private SystemHealthManager mSystemHealthManager;
+
+    @Before
+    public void setUp() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        mSystemHealthManager = context.getSystemService(SystemHealthManager.class);
+    }
+
+    /** Tests that takeMyUidSnapshot returns a HealthStats object. */
+    @Test
     @SmallTest
     public void testTakeMyUidSnapshot() throws Exception {
-        final Context context = getInstrumentation().getTargetContext();
-        final SystemHealthManager healthy = context.getSystemService(SystemHealthManager.class);
-
         // SystemHealthManager attempts to avoid making simultaneous calls to the backend, so the
         // number of backend calls below is expected to be fewer than 10.
         Thread[] threads = new Thread[10];
         HealthStats[] results = new HealthStats[threads.length];
         for (int i = 0; i < threads.length; i++) {
             int index = i;
-            threads[index] = new Thread(() -> results[index] = healthy.takeMyUidSnapshot());
+            threads[index] =
+                    new Thread(() -> results[index] = mSystemHealthManager.takeMyUidSnapshot());
             threads[index].start();
         }
 
@@ -54,82 +66,62 @@ public class SystemHealthManagerTest extends InstrumentationTestCase {
         }
     }
 
-    /**
-     * Tests that takeUidSnapshot with this uid returns a HealthStats object.
-     */
+    /** Tests that takeUidSnapshot with this uid returns a HealthStats object. */
+    @Test
     @SmallTest
     public void testTakeUidSnapshotWithMe() throws Exception {
-        final Context context = getInstrumentation().getTargetContext();
-        final SystemHealthManager healthy = context.getSystemService(SystemHealthManager.class);
-
-        Assert.assertNotNull(healthy.takeUidSnapshot(Process.myUid()));
+        Assert.assertNotNull(mSystemHealthManager.takeUidSnapshot(Process.myUid()));
     }
 
-    /**
-     * Tests that takeUidSnapshot on the system process throws a SecurityException.
-     */
+    /** Tests that takeUidSnapshot on the system process throws a SecurityException. */
+    @Test
+    @AppModeFull(reason = "Instant apps don't support Bedstead permissions APIs")
     @SmallTest
-    public void testTakeMyUidSnapshotWithSystem() throws Exception {
-        final Context context = getInstrumentation().getTargetContext();
-        final SystemHealthManager healthy = context.getSystemService(SystemHealthManager.class);
-
-        boolean threw = false;
-        try {
-            healthy.takeUidSnapshot(Process.SYSTEM_UID);
-        } catch (SecurityException ex) {
-            threw = true;
+    public void testTakeUidSnapshotWithSystem() throws Exception {
+        try (PermissionContext p =
+                TestApis.permissions().withoutPermission("android.permission.BATTERY_STATS")) {
+            Assert.assertThrows(
+                    SecurityException.class,
+                    () -> mSystemHealthManager.takeUidSnapshot(Process.SYSTEM_UID));
         }
-
-        Assert.assertTrue(threw);
     }
 
-    /**
-     * Tests that takeUidSnapshots with an empty array returns an empty array.
-     */
+    /** Tests that takeUidSnapshots with an empty array returns an empty array. */
+    @Test
     @SmallTest
     public void testTakeUidSnapshotsWithEmptyArray() throws Exception {
-        final Context context = getInstrumentation().getTargetContext();
-        final SystemHealthManager healthy = context.getSystemService(SystemHealthManager.class);
-
-        final HealthStats[] result = healthy.takeUidSnapshots(new int[0]);
+        final HealthStats[] result = mSystemHealthManager.takeUidSnapshots(new int[0]);
         Assert.assertEquals(0, result.length);
     }
 
-    /**
-     * Tests that takeUidSnapshots with this uid returns a HealthStats object.
-     */
+    /** Tests that takeUidSnapshots with this uid returns a HealthStats object. */
+    @Test
     @SmallTest
     public void testTakeUidSnapshotsWithMe() throws Exception {
-        final Context context = getInstrumentation().getTargetContext();
-        final SystemHealthManager healthy = context.getSystemService(SystemHealthManager.class);
-
-        final HealthStats[] result = healthy.takeUidSnapshots(new int[] {
-                    Process.myUid(),
-                    Process.myUid(),
-                });
+        final HealthStats[] result =
+                mSystemHealthManager.takeUidSnapshots(
+                        new int[] {
+                            Process.myUid(), Process.myUid(),
+                        });
         Assert.assertEquals(2, result.length);
         Assert.assertNotNull(result[0]);
         Assert.assertNotNull(result[1]);
     }
 
-    /**
-     * Tests that takeUidSnapshot on the system process throws a SecurityException.
-     */
+    /** Tests that takeUidSnapshots on the system process throws a SecurityException. */
+    @Test
+    @AppModeFull(reason = "Instant apps don't support Bedstead permissions APIs")
     @SmallTest
-    public void testTakeMyUidSnapshotsWithSystem() throws Exception {
-        final Context context = getInstrumentation().getTargetContext();
-        final SystemHealthManager healthy = context.getSystemService(SystemHealthManager.class);
-
-        boolean threw = false;
-        try {
-            healthy.takeUidSnapshots(new int[] {
-                        Process.myUid(),
-                        Process.SYSTEM_UID,
-                    });
-        } catch (SecurityException ex) {
-            threw = true;
+    public void testTakeUidSnapshotsWithSystem() throws Exception {
+        try (PermissionContext p =
+                TestApis.permissions().withoutPermission("android.permission.BATTERY_STATS")) {
+            Assert.assertThrows(
+                    SecurityException.class,
+                    () ->
+                            mSystemHealthManager.takeUidSnapshots(
+                                    new int[] {
+                                        Process.myUid(), Process.SYSTEM_UID,
+                                    }));
         }
-
-        Assert.assertTrue(threw);
     }
 }

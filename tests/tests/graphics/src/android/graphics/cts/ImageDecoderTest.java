@@ -2671,8 +2671,15 @@ public class ImageDecoderTest {
                         });
         assertNotNull(result);
         if (partialResult[0] == null) {
-            // In case this is supported
-            assertTrue(result.hasGainmap());
+            // In case this is supported or targetSdkVersion <= 37 where
+            // gainmap failures are swallowed
+            Context targetContext =
+                    InstrumentationRegistry.getTargetContext();
+            int targetSdkVersion =
+                    targetContext.getApplicationInfo().targetSdkVersion;
+            if (targetSdkVersion > 37) {
+                assertTrue(result.hasGainmap());
+            }
             return;
         }
         assertEquals(partialResult[0].getError(), DecodeException.GAINMAP_EXTRACTION_FAILED);
@@ -3346,7 +3353,11 @@ public class ImageDecoderTest {
                     "dngs/test_b470967228.dng",
                     "dngs/test_b462431872.dng",
                     "dngs/test_b442571110.dng",
-                    "dngs/test_b513832249.dng");
+                    "dngs/test_b513832249.dng",
+                    "dngs/test_b503545094.dng",
+                    "dngs/test_b503553100.dng",
+                    "dngs/test_b532345517.dng",
+                    "dngs/test_b512581304.dng");
         }
     }
 

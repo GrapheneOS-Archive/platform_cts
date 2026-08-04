@@ -58,11 +58,13 @@ public class CtsAppTestUtils {
             throws Exception {
         executeShellCmd(instrumentation, "input keyevent KEYCODE_WAKEUP");
         executeShellCmd(instrumentation, "wm dismiss-keyguard");
+        // Wait for the display to turn on (interactive) and the keyguard to be dismissed.
+        // Unlocking the keyguard is asynchronous and can take significantly longer on slow virtual
+        // devices (e.g. keyguard transition animations under emulator CPU load).
         CommonTestUtils.waitUntil("Device does not wake up after 5 seconds", 5,
-                () ->  {
-                    return isScreenInteractive(context)
-                            && !isKeyguardLocked(context);
-                });
+                () -> isScreenInteractive(context));
+        CommonTestUtils.waitUntil("Device does not unlock after 30 seconds", 30,
+                () -> !isKeyguardLocked(context));
     }
 
     public static String makeUidIdle(Instrumentation instrumentation, String packageName)

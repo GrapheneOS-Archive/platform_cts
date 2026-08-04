@@ -15,6 +15,7 @@
 
 import itertools
 import os
+import sys
 import unittest
 import yaml
 
@@ -272,4 +273,12 @@ class RunAllUnitTests(unittest.TestCase):
 
 
 if __name__ == '__main__':
-  unittest.main()
+  suite = unittest.TestSuite()
+  suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(RunAllUnitTests))
+  suite.addTests(
+      unittest.defaultTestLoader.discover(
+          os.path.dirname(__file__), pattern='*_test.py'
+      )
+  )
+  result = unittest.TextTestRunner().run(suite)
+  sys.exit(0 if result.wasSuccessful() else 1)

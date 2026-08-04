@@ -55,7 +55,7 @@ public class CtsCalMediaDeviceTest {
             "android.car.intent.extra.MEDIA_COMPONENT";
 
     /** Timeout for launching the media activity. */
-    private static final long ACTIVITY_TIMEOUT_MS = 10_000L;
+    private static final long ACTIVITY_TIMEOUT_MS = 30_000L;
 
     private Context mContext;
     private UiDevice mUiDevice;

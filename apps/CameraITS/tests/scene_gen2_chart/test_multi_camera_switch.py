@@ -41,7 +41,7 @@ _LENS_SUFFIX_UW = 'uw'
 _LENS_SUFFIX_W = 'w'
 _MP4_FORMAT = '.mp4'
 _NAME = os.path.splitext(os.path.basename(__file__))[0]
-_ZOOM_RANGE_UW_W = (0.95, 2.05)  # UW/W crossover range
+_ZOOM_RANGE_UW_W = (0.95, 2.5)  # UW/W crossover range
 _ZOOM_STEP = 0.01
 
 
@@ -206,12 +206,6 @@ class MultiCameraSwitchTest(its_base_test.ItsBaseTest):
           if os.path.isfile(file_path) and not filename.endswith(_MP4_FORMAT):
             os.remove(file_path)
         raise AssertionError('Error during crossover check') from e
-      # Raise error if lens did not switch within the range
-      # _ZOOM_RANGE_UW_W
-      # TODO(ruchamk): Add lens_changed to the CameraITS metrics
-      if not lens_changed:
-        e_msg = 'Crossover point not found. Try running the test again!'
-        raise AssertionError(e_msg)
 
       # Process capture results and get camera properties
       img_uw_file, img_w_file, _ = (

@@ -213,10 +213,36 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(EVENT_NOTIFIER_EXTRA, receiver.getNotifier());
         mContext.startActivity(intent);
-        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT); // activity started
-        pressHomeAndWaitHomeResumed(); // cancel grace period
+        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT); // activity started & moved to back
+
+        // 1. Pressing Home updates mLastStopAppSwitchesTime in ATMS, invalidating App A's grace
+        // period.
+        // 2. resumeAppSwitches() re-enables app switches (APP_SWITCH_ALLOW = 2) to ensure BAL block
+        //    is enforced specifically by BAL rules rather than global app-switch restriction.
+        pressHomeAndResumeAppSwitch();
+
+        // 3. Trigger startNextMatchingActivity synchronously from App A while in background.
+        getTestService(APP_A_TEST_SERVICE).triggerStartNextMatchingActivity();
+
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
         assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
+    }
+
+    @Test
+    public void testStartNextMatchingActivity_whenForeground_allowed() throws Exception {
+        EventReceiver receiver =
+                new EventReceiver(Event.APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY);
+        Intent intent = new Intent("StartNextMatchingActivityAction");
+        intent.setComponent(APP_A_START_NEXT_MATCHING_ACTIVITY);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        intent.putExtra(EVENT_NOTIFIER_EXTRA, receiver.getNotifier());
+        mContext.startActivity(intent);
+        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
+
+        // Trigger startNextMatchingActivity while App A is in foreground (has BAL privilege)
+        getTestService(APP_A_TEST_SERVICE).triggerStartNextMatchingActivity();
+
+        assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test

@@ -60,6 +60,7 @@ public class ApplicationLocalesChangedAtomTests extends DeviceTestCase implement
     @Override
     protected void setUp() throws Exception {
         super.setUp();
+        resetAppLocales();
         ConfigUtils.removeConfig(getDevice());
         ReportUtils.clearReports(getDevice());
         ConfigUtils.uploadConfigForPushedAtom(getDevice(), DeviceUtils.STATSD_ATOM_TEST_PKG,

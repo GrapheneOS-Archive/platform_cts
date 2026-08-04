@@ -23,6 +23,7 @@ import com.squareup.javapoet.ParameterSpec
 import com.squareup.javapoet.ParameterizedTypeName
 import com.squareup.javapoet.TypeName
 import com.squareup.javapoet.TypeVariableName
+import com.squareup.javapoet.WildcardTypeName
 
 /*
  * Expand the templated input method into multiple concrete type-specific methods.
@@ -98,6 +99,15 @@ class TemplatedMethodExpander(private val originalApi: Api) {
                         .toTypedArray()
                 ParameterizedTypeName.get(originalType.rawType, *typeArgs)
             }
+            is WildcardTypeName -> {
+                val upperBounds = originalType.upperBounds.map { fixType(it, concreteType) }
+                val lowerBounds = originalType.lowerBounds.map { fixType(it, concreteType) }
+                when {
+                    lowerBounds.isNotEmpty() -> WildcardTypeName.supertypeOf(lowerBounds[0])
+                    upperBounds.isNotEmpty() -> WildcardTypeName.subtypeOf(upperBounds[0])
+                    else -> originalType
+                }
+            }
             else -> originalType
         }
     }
@@ -151,6 +161,40 @@ class TemplatedMethodExpander(private val originalApi: Api) {
                     "T",
                     "getResolvedDeviceWidePolicy",
                     listOf("android.app.admin.PolicyIdentifier<T>"),
+                ) to policyStreamliningConcreteTypes,
+                MethodSignature.forHardcoded(
+                    "void",
+                    "addResolvedDeviceWidePolicyCallback",
+                    listOf(
+                        "android.app.admin.PolicyIdentifier<T>",
+                        "java.util.concurrent.Executor",
+                        "android.app.admin.ResolvedDeviceWidePolicyCallback<T>",
+                    ),
+                ) to policyStreamliningConcreteTypes,
+                MethodSignature.forHardcoded(
+                    "void",
+                    "removeResolvedDeviceWidePolicyCallback",
+                    listOf(
+                        "android.app.admin.PolicyIdentifier<T>",
+                        "android.app.admin.ResolvedDeviceWidePolicyCallback<T>",
+                    ),
+                ) to policyStreamliningConcreteTypes,
+                MethodSignature.forHardcoded(
+                    "void",
+                    "addResolvedPerUserPolicyCallback",
+                    listOf(
+                        "android.app.admin.PolicyIdentifier<T>",
+                        "java.util.concurrent.Executor",
+                        "android.app.admin.ResolvedPerUserPolicyCallback<T>",
+                    ),
+                ) to policyStreamliningConcreteTypes,
+                MethodSignature.forHardcoded(
+                    "void",
+                    "removeResolvedPerUserPolicyCallback",
+                    listOf(
+                        "android.app.admin.PolicyIdentifier<T>",
+                        "android.app.admin.ResolvedPerUserPolicyCallback<T>",
+                    ),
                 ) to policyStreamliningConcreteTypes,
             )
     }

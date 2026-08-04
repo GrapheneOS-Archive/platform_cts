@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
 import logging
 import os
+import sys
 import time
-import cv2
 
+import cv2
 import its_session_utils
 import lighting_control_utils
 from mobly import base_test
@@ -25,6 +25,19 @@ from mobly import utils
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import adb
 from snippet_uiautomator import uiautomator
+
+
+_CAMERA_ITS_TOP = os.environ.get(
+    'CAMERA_ITS_TOP',
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+)
+_TOOLS_DIR = os.path.join(_CAMERA_ITS_TOP, 'tools')
+if _TOOLS_DIR not in sys.path:
+  sys.path.insert(0, _TOOLS_DIR)
+# pylint: disable=g-import-not-at-top
+# Do not move report_generator to the top of the file.
+import report_generator
+# pylint: enable=g-import-not-at-top
 
 
 ADAPTIVE_BRIGHTNESS_OFF = '0'
@@ -306,6 +319,18 @@ class ItsBaseTest(base_test.BaseTestClass):
   def on_fail(self, record):
     logging.debug('%s on FAIL.', record.test_name)
 
+  def _get_device_info(self):
+    """Gets device build info dictionary from self.dut if available."""
+    try:
+      return {
+          'fingerprint': self.dut.build_info.get('build_fingerprint', ''),
+          'product': self.dut.build_info.get('build_product', ''),
+          'build_id': self.dut.build_info.get('build_id', ''),
+      }
+    except AttributeError as e:
+      logging.debug('Failed to get device build info from self.dut: %s', e)
+      return {}
+
   def teardown_class(self):
     # edit root_output_path and summary_writer path
     # to add test name to output directory
@@ -313,12 +338,28 @@ class ItsBaseTest(base_test.BaseTestClass):
     summary_head, summary_tail = os.path.split(self.summary_writer._path)
     self.summary_writer._path = os.path.join(
         f'{summary_head}_{self.__class__.__name__}', summary_tail)
-    os.rename(self.root_output_path,
-              f'{self.root_output_path}_{self.__class__.__name__}')
+    final_output_path = f'{self.root_output_path}_{self.__class__.__name__}'
+    os.rename(self.root_output_path, final_output_path)
     # print root_output_path so that it can be written to report log.
     # Note: Do not replace print with logging.debug here.
-    print('root_output_path:',
-          f'{self.root_output_path}_{self.__class__.__name__}')
+    print('root_output_path:', final_output_path)
+
+    # Generate HTML report for this single test execution
+    device_info = self._get_device_info()
+    camera_id = getattr(self, 'camera_id', 'unknown')
+    scene = getattr(self, 'scene', 'unknown')
+
+    try:
+      report_path = report_generator.generate_report_for_single_run(
+          final_output_path, camera_id, scene, device_info=device_info
+      )
+      if report_path:
+        logging.info(
+            'Successfully generated single-run HTML report at %s',
+            report_path,
+        )
+    except (IOError, ValueError) as e:
+      logging.warning('Failed to generate HTML report for single run: %s', e)
 
 
 class UiAutomatorItsBaseTest(ItsBaseTest):

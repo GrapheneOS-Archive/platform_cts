@@ -762,7 +762,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
         waitForCarrierConfigChanged();
 
-        int subId = SubscriptionManager.getSubscriptionId(slotId);
+        int subId = waitForActiveSubscription(slotId);
         // Set phone number
         setPhoneNumber(subId, phoneNumber);
 
@@ -799,7 +799,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         waitForSimApplicationState(slotId, TelephonyManager.SIM_STATE_LOADED);
         waitForCarrierConfigChanged();
 
-        int subId = SubscriptionManager.getSubscriptionId(slotId);
+        int subId = waitForActiveSubscription(slotId);
         // Set phone number
         setPhoneNumber(subId, phoneNumber);
 
@@ -978,7 +978,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
     protected static void enableCarrierRoamingSatelliteConfigs(
             int slotId, @CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_TYPE int connectType)
             throws Exception {
-        int subId = SubscriptionManager.getSubscriptionId(slotId);
+        int subId = waitForActiveSubscription(slotId);
         logd(
                 TAG,
                 "enableCarrierRoamingSatelliteConfigs slotId:"
@@ -1071,7 +1071,7 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
 
         int connectType = CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_HYBRID;
 
-        int subId = SubscriptionManager.getSubscriptionId(slotId);
+        int subId = waitForActiveSubscription(slotId);
         logd(
                 TAG,
                 "enableHybridCarrierRoamingSatelliteConfigs slotId:"
@@ -2649,6 +2649,27 @@ public class CarrierRoamingSatelliteTestBase extends SatelliteManagerTestBase {
         EnableResponse result = resultQueue.poll(TIMEOUT, TimeUnit.MILLISECONDS);
         assertNotNull("Timeout waiting for requestIsEnabled result", result);
         assertEquals(expectedEnabled, result.isEnabled());
+    }
+
+    protected static int waitForActiveSubscription(int slotId) {
+        final int[] subIdHolder = new int[] {SubscriptionManager.INVALID_SUBSCRIPTION_ID};
+        try {
+            PollingCheck.check(
+                    "Timed out waiting for valid and active subId on slot " + slotId,
+                    TIMEOUT,
+                    () -> {
+                        int subId = SubscriptionManager.getSubscriptionId(slotId);
+                        if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                                && isActiveSubId(subId)) {
+                            subIdHolder[0] = subId;
+                            return true;
+                        }
+                        return false;
+                    });
+        } catch (Exception e) {
+            loge(TAG, "waitForActiveSubscription: exception for slotId=" + slotId + ", e=" + e);
+        }
+        return subIdHolder[0];
     }
 }
 

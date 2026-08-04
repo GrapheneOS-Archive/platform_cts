@@ -241,7 +241,7 @@ public class NotificationTrampolineTestService extends Service {
         @Override
         protected void onResume() {
             super.onResume();
-            Messenger callback = getIntent().getParcelableExtra(EXTRA_CALLBACK);
+            Messenger callback = getIntent().getParcelableExtra(EXTRA_CALLBACK, Messenger.class);
             IBinder activityRef = getIntent().getExtras().getBinder(EXTRA_ACTIVITY_REF);
             if (activityRef instanceof ActivityReference) {
                 ((ActivityReference) activityRef).activity = new WeakReference<>(this);

@@ -26,7 +26,6 @@ import static org.junit.Assume.assumeTrue;
 
 import android.app.Notification;
 import android.content.Context;
-import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -99,7 +98,9 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
     @Before
     public void setUp() throws Exception {
         logd(TAG, "setUp()");
-        if (!shouldTestHybridConnectCarrierRoamingSatellite()) return;
+        assumeTrue(
+                "Device does not support hybrid connect carrier roaming satellite",
+                shouldTestHybridConnectCarrierRoamingSatellite());
         clearAllEventsInMockServiceManagers();
     }
 
@@ -205,7 +206,6 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
     @Ignore("b/449612427 - Need to fix and re-enable this test.")
     public void testCarrierRoamingNtnModeListener_AutoConnect() throws Exception {
         logd(TAG, "testCarrierRoamingNtnModeListener_AutoConnect");
-        if (!shouldTestHybridConnectCarrierRoamingSatellite()) return;
         setUp_AutoConnect(true);
 
         CarrierRoamingNtnListenerTest listener = new CarrierRoamingNtnListenerTest();
@@ -260,7 +260,6 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
     @Test
     public void testCarrierRoamingNtnModeListener_ManualConnect() throws Exception {
         logd(TAG, "testCarrierRoamingNtnModeListener_ManualConnect");
-        if (!shouldTestHybridConnectCarrierRoamingSatellite()) return;
         setUp_ManualConnect(true);
 
         CarrierRoamingNtnListenerTest listener = new CarrierRoamingNtnListenerTest();
@@ -332,7 +331,6 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
     @NotificationsTest
     public void testNotificationContent_AutoConnect() throws Exception {
         logd(TAG, "testNotificationContent_AutoConnect");
-        if (!shouldTestHybridConnectCarrierRoamingSatellite()) return;
 
         CarrierRoamingNtnListenerTest ntnStateListener = new CarrierRoamingNtnListenerTest();
         ntnStateListener.clearModeChanges();
@@ -403,7 +401,6 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
     @NotificationsTest
     public void testNotificationDismissed_AutoConnect() throws Exception {
         logd(TAG, "testNotificationDismissed_AutoConnect");
-        if (!shouldTestHybridConnectCarrierRoamingSatellite()) return;
 
         CarrierRoamingNtnListenerTest ntnStateListener = new CarrierRoamingNtnListenerTest();
         ntnStateListener.clearModeChanges();
@@ -442,6 +439,7 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
             }
 
             // Satellite network is lost, no callback as hysteresis timeout is not expired
+            ntnStateListener.clearModeChanges();
             sMockModemManager.changeNetworkService(SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_FET, false);
             assertFalse(ntnStateListener.waitForModeChanged(1));
             ntnStateListener.clearModeChanges();
@@ -483,7 +481,6 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
     public void testHybridUserRestrictionFlow() throws Exception {
         logd(TAG, "testHybridUserRestrictionFlow");
-        if (!shouldTestHybridConnectCarrierRoamingSatellite()) return;
         setUp_ManualConnect(true);
 
         int subId = sEsosSubId;
@@ -530,7 +527,6 @@ public class HybridConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
     public void testHybridUserRestrictionFlowWithOos() throws Exception {
         logd(TAG, "testHybridUserRestrictionFlowWithOos");
-        if (!shouldTestHybridConnectCarrierRoamingSatellite()) return;
         setUp_ManualConnect(true);
 
         int subId = sEsosSubId;

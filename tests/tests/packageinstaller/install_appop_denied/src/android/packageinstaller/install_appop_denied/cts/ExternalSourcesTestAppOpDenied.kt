@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 package android.packageinstaller.install_appop_denied.cts
-
 import android.app.AppOpsManager.MODE_ERRORED
 import android.platform.test.annotations.AppModeFull
 import androidx.test.ext.junit.runners.AndroidJUnit4

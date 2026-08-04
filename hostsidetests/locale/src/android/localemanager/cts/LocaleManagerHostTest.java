@@ -23,6 +23,7 @@ import com.android.tradefed.device.ITestDevice;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
 import com.android.tradefed.testtype.IDeviceTest;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -50,11 +51,15 @@ public class LocaleManagerHostTest implements IDeviceTest {
     private static final String GET_APP_LOCALES_SHELL_OUTPUT_FORMAT =
             "Locales for %s for user 0 are [%s]\n";
     private static final String DEFAULT_LANGUAGE_TAGS_GET_APP_LOCALES_SHELL_OUTPUT =
-            String.format(GET_APP_LOCALES_SHELL_OUTPUT_FORMAT,
-                    INSTALLED_PACKAGE_NAME, DEFAULT_LANGUAGE_TAGS);
+            String.format(
+                    GET_APP_LOCALES_SHELL_OUTPUT_FORMAT,
+                    INSTALLED_PACKAGE_NAME,
+                    DEFAULT_LANGUAGE_TAGS);
     private static final String EMPTY_LANGUAGE_TAGS_GET_APP_LOCALES_SHELL_OUTPUT =
-            String.format(GET_APP_LOCALES_SHELL_OUTPUT_FORMAT,
-                    INSTALLED_PACKAGE_NAME, EMPTY_LANGUAGE_TAGS);
+            String.format(
+                    GET_APP_LOCALES_SHELL_OUTPUT_FORMAT,
+                    INSTALLED_PACKAGE_NAME,
+                    EMPTY_LANGUAGE_TAGS);
 
     private ITestDevice mDevice;
 
@@ -72,6 +77,11 @@ public class LocaleManagerHostTest implements IDeviceTest {
     public void setUp() throws Exception {
         ITestDevice device = getDevice();
         assertNotNull("Device not set", device);
+        resetAppLocales();
+    }
+
+    @After
+    public void tearDown() throws Exception {
         resetAppLocales();
     }
 
@@ -114,30 +124,22 @@ public class LocaleManagerHostTest implements IDeviceTest {
         getDevice().reboot();
     }
 
-
     private void resetAppLocales() throws Exception {
         executeSetApplicationLocalesCommand(INSTALLED_PACKAGE_NAME, EMPTY_LANGUAGE_TAGS);
     }
 
-
     private void executeSetApplicationLocalesCommand(String packageName, String languageTags)
             throws Exception {
-        getDevice().executeShellCommand(
-                String.format(
-                        "cmd locale set-app-locales %s --user 0 --locales %s",
-                        packageName,
-                        languageTags
-                )
-        );
+        getDevice()
+                .executeShellCommand(
+                        String.format(
+                                "cmd locale set-app-locales %s --user 0 --locales %s",
+                                packageName, languageTags));
     }
 
     private String executeGetApplicationLocalesCommand(String packageName) throws Exception {
-        return getDevice().executeShellCommand(
-                String.format(
-                        "cmd locale get-app-locales %s --user 0",
-                        packageName
-                )
-        );
+        return getDevice()
+                .executeShellCommand(
+                        String.format("cmd locale get-app-locales %s --user 0", packageName));
     }
-
 }

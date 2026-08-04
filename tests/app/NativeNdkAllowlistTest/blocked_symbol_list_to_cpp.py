@@ -43,16 +43,16 @@ extern const FileContent kFileContents[] = {
       with open(input_file, 'r', encoding='utf-8') as f:
         lines = f.readlines()
 
-      symbol_file_name = ""
+      library_name = ""
       if lines and lines[0].startswith('# '):
-        symbol_file_name = lines[0].strip()[2:]
+        library_name = lines[0].strip()[2:]
 
       content = "".join(line for line in lines if not line.startswith('#'))
 
       cpp_content = to_cpp_string(content)
-      cpp_symbol_file_name = to_cpp_string(symbol_file_name)
+      cpp_library_name = to_cpp_string(library_name)
 
-      out.write(f'    {{ {cpp_symbol_file_name}, {cpp_content} }},\n')
+      out.write(f'    {{ {cpp_library_name}, {cpp_content} }},\n')
 
     out.write('    { nullptr, nullptr }\n')
     out.write('};\n')

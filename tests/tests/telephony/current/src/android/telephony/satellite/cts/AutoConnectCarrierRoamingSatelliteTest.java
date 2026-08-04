@@ -24,7 +24,6 @@ import static junit.framework.Assert.assertEquals;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -34,7 +33,6 @@ import android.app.PendingIntent;
 import android.hardware.radio.AccessNetwork;
 import android.hardware.radio.network.NetworkInfo;
 import android.hardware.radio.network.SatelliteTechnology;
-import android.os.OutcomeReceiver;
 import android.os.PersistableBundle;
 import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -53,8 +51,6 @@ import android.telephony.TelephonyRegistryManager;
 import android.telephony.ims.ImsManager;
 import android.telephony.ims.ImsMmTelManager;
 import android.telephony.mockmodem.MockModemManager;
-import android.telephony.satellite.EnableRequestAttributes;
-import android.telephony.satellite.EnableResponse;
 import android.telephony.satellite.PlmnSatelliteConfig;
 import android.telephony.satellite.SatelliteEntitlementStatus;
 import android.telephony.satellite.SatelliteManager;
@@ -96,7 +92,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -193,7 +188,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @Before
     public void setUp() throws Exception {
         logd(TAG, "setUp()");
-        if (!shouldTestSatelliteWithMockService()) return;
+        assumeTrue(
+                "Device does not support satellite with mock service",
+                shouldTestSatelliteWithMockService());
         setUpAutoConnectTestEnvironment(
                 SLOT_ID_0, MOCK_SIM_PROFILE_ID_TWN_CHT, "", true);
         setUpSatelliteAccessAllowedAtDefaultTestLocation();
@@ -226,7 +223,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
     public void testEnableSatelliteForAutoAndByUser() throws Exception {
         logd(TAG, "testEnableSatelliteForAutoAndByUser");
-        if (!shouldTestSatelliteWithMockService()) return;
 
         int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
 
@@ -263,7 +259,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
     public void testAutoUserRestrictionFlow() throws Exception {
         logd(TAG, "testAutoUserRestrictionFlow");
-        if (!shouldTestSatelliteWithMockService()) return;
 
         int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
 
@@ -316,7 +311,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @Ignore("b/438236284 - Need to fix and re-enable this test.")
     public void testCarrierRoamingNtnModeListener() throws Exception {
         logd(TAG, "testCarrierRoamingNtnModeListener");
-        if (!shouldTestSatelliteWithMockService()) return;
 
         CarrierRoamingNtnListenerTest listener = new CarrierRoamingNtnListenerTest();
         listener.clearModeChanges();
@@ -337,7 +331,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
             listener.clearModeChanges();
 
             // Callback is received after hysteresis timeout
-            assertTrue("Timed out waiting for NTN mode change", listener.waitForModeChanged(1, EXTERNAL_DEPENDENT_TIMEOUT));
+            assertTrue(
+                    "Timed out waiting for NTN mode change",
+                    listener.waitForModeChanged(1, EXTERNAL_DEPENDENT_TIMEOUT));
             assertFalse("Failed to verify NTN mode is enabled", listener.getNtnMode());
 
             // Move back to satellite in service mode
@@ -356,7 +352,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @Ignore("b/438236284 - Need to fix and re-enable this test.")
     public void testQuerySatelliteEntitlementService_success() throws Exception {
         logd(TAG, "testQuerySatelliteEntitlementService_success");
-        if (!shouldTestSatelliteWithMockService()) return;
         testQuerySatelliteEntitlementService_success(
                 SLOT_ID_0, CarrierConfigManager.CARRIER_ROAMING_NTN_CONNECT_AUTOMATIC);
     }
@@ -365,7 +360,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresPermission(Manifest.permission.SATELLITE_COMMUNICATION)
     public void testRequestEntitlementRefresh_Success_And_BypassThrottling() throws Exception {
         logd(TAG, "testRequestEntitlementRefresh_Success_And_BypassThrottling");
-        if (!shouldTestSatelliteWithMockService()) return;
         int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
         requestSatelliteEnabled(subId, true);
         testRequestEntitlementRefresh_Success_And_BypassThrottling(SLOT_ID_0);
@@ -375,7 +369,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresPermission(Manifest.permission.SATELLITE_COMMUNICATION)
     public void testRequestEntitlementRefresh_NoPermission_ThrowsSecurityException() {
         logd(TAG, "testRequestEntitlementRefresh_NoPermission_ThrowsSecurityException");
-        if (!shouldTestSatelliteWithMockService()) return;
         testRequestEntitlementRefresh_NoPermission_ThrowsSecurityException(SLOT_ID_0);
     }
 
@@ -383,7 +376,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresPermission(Manifest.permission.SATELLITE_COMMUNICATION)
     public void testRequestEntitlementRefresh_NullArguments_ThrowsNPE() {
         logd(TAG, "testRequestEntitlementRefresh_NullArguments_ThrowsNPE");
-        if (!shouldTestSatelliteWithMockService()) return;
         testRequestEntitlementRefresh_NullArguments_ThrowsNPE(SLOT_ID_0);
     }
 
@@ -391,7 +383,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresPermission(Manifest.permission.SATELLITE_COMMUNICATION)
     public void testRequestEntitlementRefresh_InvalidSubId() throws Exception {
         logd(TAG, "testRequestEntitlementRefresh_InvalidSubId");
-        if (!shouldTestSatelliteWithMockService()) return;
         testRequestEntitlementRefresh_InvalidSubId(SubscriptionManager.INVALID_SUBSCRIPTION_ID);
     }
 
@@ -399,7 +390,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresPermission(Manifest.permission.SATELLITE_COMMUNICATION)
     public void testNotifyEntitlementStatusChanged() throws Exception {
         logd(TAG, "testNotifyEntitlementStatusChanged");
-        if (!shouldTestSatelliteWithMockService()) return;
         int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
         requestSatelliteEnabled(subId, true);
         testNotifyEntitlementStatusChanged(SLOT_ID_0);
@@ -410,7 +400,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     public void testNotifyEntitlementStatusChanged_NoPermission_ThrowsSecurityException()
             throws Exception {
         logd(TAG, "testNotifyEntitlementStatusChanged_NoPermission_ThrowsSecurityException");
-        if (!shouldTestSatelliteWithMockService()) return;
         testNotifyEntitlementStatusChanged_NoPermission_ThrowsSecurityException(SLOT_ID_0);
     }
 
@@ -418,7 +407,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL_26Q4)
     public void testOnSatelliteEntitlementStatusUpdated() throws Exception {
         logd(TAG, "testOnSatelliteEntitlementStatusUpdated");
-        if (!shouldTestSatelliteWithMockService()) return;
 
         // [Setup] Override entitlement query conditions and set max allowed data mode
         assumeTrue(
@@ -564,7 +552,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @Ignore("b/438236293 - Need to fix and re-enable this test.")
     public void testSatelliteConstrainedNetwork() throws Exception {
         logd(TAG, "testSatelliteConstrainedNetwork");
-        if (!shouldTestSatelliteWithMockService()) return;
         testSatelliteConstrainedNetwork(SLOT_ID_0);
     }
 
@@ -573,7 +560,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     public void testNoSatelliteConstrainedNetworkConnection_WithNonConstrainedDataMode()
             throws Exception {
         logd(TAG, "testNoConstrainedNetworkConnection");
-        if (!shouldTestSatelliteWithMockService()) return;
         testNoSatelliteConstrainedNetworkConnection_WithNonConstrainedDataMode(SLOT_ID_0);
     }
 
@@ -582,7 +568,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     public void testNoSatelliteConstrainedNetworkConnection_WithBandwidthNotConstrainedCapability()
             throws Exception {
         logd(TAG, "testNoConstrainedNetworkConnection");
-        if (!shouldTestSatelliteWithMockService()) return;
         testNoSatelliteConstrainedNetworkConnection_WithBandwidthNotConstrainedCapability(
                 SLOT_ID_0);
     }
@@ -670,7 +655,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @Test
     public void testSmsAtomCheckPlmn_AutoConnect() throws Exception {
         logd(TAG, "testSmsAtomCheckPlmn_AutoConnect");
-        if (!shouldTestSatelliteWithMockService()) return;
 
         // Clear existing atoms
         sMockSatelliteServiceManager.executeTelephonyDebugServiceDumpsys(
@@ -715,7 +699,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @Test
     public void testConfigureEmergencyAndDisasterPlmns() throws Exception {
         logd(TAG, "testConfigureEmergencyAndDisasterPlmns");
-        if (!shouldTestSatelliteWithMockService()) return;
 
         assumeTrue(
                 "Failed to override satellite entitlement query conditions",
@@ -825,10 +808,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
      */
     @Test
     public void testNtn5gNrSsrsrpThresholdsValidCheck() throws Exception {
-        if (!shouldTestSatelliteWithMockService()) {
-            logd(TAG, "Skipping testNtn5gNrSsrsrpThresholds: Mock service not available.");
-            return;
-        }
 
         int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
         if (!isActiveSubId(subId)) {
@@ -924,10 +903,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
      */
     @Test
     public void testNtn5gNrSssinrThresholdsValidCheck() throws Exception {
-        if (!shouldTestSatelliteWithMockService()) {
-            logd(TAG, "Skipping testNtn5gNrSssinrThresholds: Mock service not available.");
-            return;
-        }
 
         int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
         if (!isActiveSubId(subId)) {
@@ -1023,10 +998,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
      */
     @Test
     public void testNtn5gNrSsrsrqThresholdsValidCheck() throws Exception {
-        if (!shouldTestSatelliteWithMockService()) {
-            logd(TAG, "Skipping testNtn5gNrSsrsrqThresholds: Mock service not available.");
-            return;
-        }
 
         int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
         if (!isActiveSubId(subId)) {
@@ -1119,7 +1090,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @Test
     public void testVoWiFiRoamingModeSettingUsingNonTerrestrialNetwork() throws Exception {
         logd(TAG, "testVoWiFiRoamingModeSettingUsingNonTerrestrialNetwork");
-        if (!shouldTestSatelliteWithMockService()) return;
         int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
         requestSatelliteEnabled(subId, true);
 
@@ -1150,7 +1120,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_26Q2_APIS)
     public void testGetPlmnSatelliteConfig() {
         logd("testGetPlmnSatelliteConfig");
-        if (!shouldTestSatelliteWithMockService()) return;
 
         int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
 
@@ -1218,7 +1187,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     public void testNtnTechnologyResolution_FallbackToCarrierConfigWhenModemTechIsNone()
             throws Exception {
         logd(TAG, "testNtnTechnologyResolution_FallbackToCarrierConfigWhenModemTechIsNone");
-        if (!shouldTestSatelliteWithMockService()) return;
         assumeTrue(
                 "Skipping test: HAL version is lower than 2.4",
                 getHalVersion(TelephonyManager.HAL_SERVICE_NETWORK) >= RADIO_HAL_VERSION_2_4);
@@ -1309,7 +1277,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_26Q2_APIS)
     public void testGetCarrierRoamingNtnAvailableServices() {
         logd("testGetCarrierRoamingNtnAvailableServices");
-        if (!shouldTestSatelliteWithMockService()) return;
 
         int subId = SubscriptionManager.getSubscriptionId(SLOT_ID_0);
 
@@ -1369,7 +1336,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresFlagsEnabled({Flags.FLAG_NR_NTN, Flags.FLAG_SATELLITE_26Q2_APIS})
     public void testSetSatelliteNetworkInfo() throws Exception {
         logd(TAG, "testSetSatelliteNetworkInfo");
-        if (!shouldTestSatelliteWithMockService()) return;
         assumeTrue(
                 "Skipping test: HAL version is lower than 2.4",
                 getHalVersion(TelephonyManager.HAL_SERVICE_NETWORK) >= RADIO_HAL_VERSION_2_4);
@@ -1512,7 +1478,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @Test
     public void testEntitlementStatusDisabled() throws Exception {
         logd(TAG, "testEntitlementStatusDisabled");
-        if (!shouldTestSatelliteWithMockService()) return;
 
         assumeTrue(
                 "Failed to override satellite entitlement query conditions",
@@ -1646,7 +1611,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresFlagsEnabled({Flags.FLAG_NR_NTN, Flags.FLAG_SATELLITE_26Q2_APIS})
     public void testNtnRecognition_WithUnlistedPlmn_BasedOnModemReport() throws Exception {
         logd(TAG, "testNtnRecognition_WithUnlistedPlmn_BasedOnModemReport");
-        if (!shouldTestSatelliteWithMockService()) return;
         assumeTrue(
                 "Skipping test: HAL version is lower than 2.4",
                 getHalVersion(TelephonyManager.HAL_SERVICE_NETWORK) >= RADIO_HAL_VERSION_2_4);
@@ -1773,7 +1737,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @NotificationsTest
     public void testCarrierRoamingNtnModeEmergencyOnly() throws Exception {
         logd(TAG, "testCarrierRoamingNtnModeEmergencyOnly");
-        if (!shouldTestSatelliteWithMockService()) return;
 
         // Ensure clean start from TN OOS and Technology NONE
         sMockModemManager.setSatelliteTechnology(SLOT_ID_0, SatelliteTechnology.SAT_TECH_NONE);
@@ -1863,7 +1826,6 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     })
     public void testAutoEnablementConfiguresModem() throws Exception {
         logd(TAG, "testAutoEnablementConfiguresModem");
-        if (!shouldTestSatelliteWithMockService()) return;
         assumeTrue(
                 "Skipping test: HAL version is lower than 2.4",
                 getHalVersion(TelephonyManager.HAL_SERVICE_NETWORK) >= RADIO_HAL_VERSION_2_4);

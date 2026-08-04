@@ -138,6 +138,51 @@ Result: PASS
         len(report_data['cam_id_0']['scenes']['scene1_1']['tests']), 1
     )
 
+  def test_build_report_data_statuses(self):
+    scenes = {
+        'scene_pass': 'PASS',
+        'scene_fail': 'FAIL',
+        'scene_skip': 'SKIP',
+        'scene_error': 'ERROR',
+    }
+    cam_dir = os.path.join(self.test_dir, 'cam_id_0')
+    for scene_name, result in scenes.items():
+      scene_dir = os.path.join(cam_dir, scene_name)
+      testbed_dir = os.path.join(scene_dir, 'TEST_BED_TABLET_SCENES')
+      run_dir = os.path.join(testbed_dir, 'run1')
+      os.makedirs(run_dir)
+      yaml_content = f"""---
+Type: Record
+Test Class: {scene_name}Test
+Test Name: test_{scene_name}
+Result: {result}
+---
+"""
+      with open(
+          os.path.join(run_dir, 'test_summary.yaml'), 'w', encoding='utf-8'
+      ) as f:
+        f.write(yaml_content)
+
+    # Test mixed: PASS and SKIP should be PASS
+    scene_mixed_dir = os.path.join(cam_dir, 'scene_mixed')
+    testbed_mixed = os.path.join(scene_mixed_dir, 'TEST_BED_TABLET_SCENES')
+    run1 = os.path.join(testbed_mixed, 'run1')
+    run2 = os.path.join(testbed_mixed, 'run2')
+    os.makedirs(run1)
+    os.makedirs(run2)
+    with open(os.path.join(run1, 'test_summary.yaml'), 'w') as f:
+      f.write("---\nType: Record\nTest Class: T1\nTest Name: t1\nResult: PASS\n---\n")
+    with open(os.path.join(run2, 'test_summary.yaml'), 'w') as f:
+      f.write("---\nType: Record\nTest Class: T2\nTest Name: t2\nResult: SKIP\n---\n")
+
+    report_data = report_result_parser.build_report_data(self.test_dir)
+    scenes_data = report_data['cam_id_0']['scenes']
+    self.assertEqual(scenes_data['scene_pass']['status'], 'PASS')
+    self.assertEqual(scenes_data['scene_fail']['status'], 'FAIL')
+    self.assertEqual(scenes_data['scene_skip']['status'], 'SKIP')
+    self.assertEqual(scenes_data['scene_error']['status'], 'FAIL')
+    self.assertEqual(scenes_data['scene_mixed']['status'], 'PASS')
+
   def test_extract_metrics_solid_color_test_pattern(self):
     log_content = """
 Primary color red.RGB means: [np.float64(10.0), np.float64(20.0), np.float64(30.0)], expected: (12, 22, 32)

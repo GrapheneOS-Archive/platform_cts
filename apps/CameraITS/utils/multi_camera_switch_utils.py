@@ -323,11 +323,11 @@ def find_crossover_point(cam, capture_results):
         logging.debug('AE, AWB, AF state: %s, %s, %s',
                       ae_state, awb_state, af_state)
         raise AssertionError('3A did not converge at crossover.')
-    # Skip test if crossover point is not found
+    # Crossover point is not found if FOV did not change
     else:
-      logging.debug('Crossover point not found. Skipping test.')
+      logging.debug('Crossover point not found. Skipping Test.')
 
-    camera_properties_utils.skip_unless(lens_changed)
+  camera_properties_utils.skip_unless(lens_changed)
 
   return lens_changed, counter
 

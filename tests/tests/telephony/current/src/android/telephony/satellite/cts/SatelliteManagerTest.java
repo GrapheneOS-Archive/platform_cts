@@ -52,6 +52,7 @@ import android.telephony.satellite.SatelliteSubscriberInfo;
 import android.telephony.satellite.SatelliteSubscriberProvisionStatus;
 import android.telephony.satellite.SelectedNbIotSatelliteSubscriptionCallback;
 import android.util.Log;
+import android.util.Pair;
 
 import com.android.internal.telephony.flags.Flags;
 
@@ -212,7 +213,7 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     public void setUp() throws Exception {
         logd("setUp");
 
-        if (!shouldTestSatellite()) return;
+        assumeTrue("Device does not support satellite", shouldTestSatellite());
         assumeTrue("sSatelliteManager is null", sSatelliteManager != null);
     }
 
@@ -224,7 +225,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testSatelliteTransmissionUpdates() throws Exception {
-        if (!shouldTestSatellite()) return;
 
         LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
         SatelliteTransmissionUpdateCallbackTest callback =
@@ -262,7 +262,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testProvisionSatelliteService() {
-        if (!shouldTestSatellite()) return;
 
         LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
         String mText = "This is test provision data.";
@@ -289,56 +288,72 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
                         getContext().getMainExecutor(), satelliteProvisionStateCallback);
         assertEquals(SatelliteManager.SATELLITE_RESULT_SUCCESS, registerError);
 
+        List<SatelliteSubscriberInfo> initialProvisionedList = getSatelliteSubscriberInfoList(true);
+
         if (isSatelliteProvisioned()) {
-            if (!deprovisionSatellite()) {
-                Log.d(TAG, "testProvisionSatelliteService: deprovisionSatellite failed");
-                return;
-            }
+            // Deprovision all satellite subscriptions to clear device-level provision status
+            deprovisionSatelliteForDevice();
             assertTrue(
                     "Timed out waiting for satellite deprovisioning callback",
                     satelliteProvisionStateCallback.waitUntilResult(1));
             assertFalse(satelliteProvisionStateCallback.isProvisioned);
         }
 
-        CancellationSignal cancellationSignal = new CancellationSignal();
-        sSatelliteManager.provisionService(
-                TOKEN,
-                testProvisionData,
-                cancellationSignal,
-                getContext().getMainExecutor(),
-                error::offer);
-        cancellationSignal.cancel();
-        Integer errorCode;
         try {
-            errorCode = error.poll(TIMEOUT, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException ex) {
-            fail("testProvisionSatelliteService: Got InterruptedException ex=" + ex);
-            return;
-        }
-        assertNotNull(errorCode);
-        Log.d(TAG, "testProvisionSatelliteService: provision result=" + errorCode);
+            CancellationSignal cancellationSignal = new CancellationSignal();
+            sSatelliteManager.provisionService(
+                    TOKEN,
+                    testProvisionData,
+                    cancellationSignal,
+                    getContext().getMainExecutor(),
+                    error::offer);
+            cancellationSignal.cancel();
+            Integer errorCode;
+            try {
+                errorCode = error.poll(TIMEOUT, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException ex) {
+                fail("testProvisionSatelliteService: Got InterruptedException ex=" + ex);
+                return;
+            }
+            assertNotNull(errorCode);
+            Log.d(TAG, "testProvisionSatelliteService: provision result=" + errorCode);
 
-        if (sIsProvisionable) {
-            /** Modem might send either 1 or 2 provision state change events. */
-            satelliteProvisionStateCallback.waitUntilResult(2);
-            assertFalse(satelliteProvisionStateCallback.isProvisioned);
-            assertFalse(isSatelliteProvisioned());
+            if (sIsProvisionable) {
+                /* Modem might send either 1 or 2 provision state change events. */
+                satelliteProvisionStateCallback.waitUntilResult(2);
+                assertFalse(satelliteProvisionStateCallback.isProvisioned);
+                assertFalse(isSatelliteProvisioned());
 
-            assertTrue("Failed to provision satellite", provisionSatellite());
-            assertTrue(
-                    "Timed out waiting for provision state change",
-                    satelliteProvisionStateCallback.waitUntilResult(1));
-            assertTrue(
-                    "Satellite should be provisioned",
-                    satelliteProvisionStateCallback.isProvisioned);
-            assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
+                assertTrue("Failed to provision satellite", provisionSatellite());
+                assertTrue(
+                        "Timed out waiting for provision state change",
+                        satelliteProvisionStateCallback.waitUntilResult(1));
+                assertTrue(
+                        "Satellite should be provisioned",
+                        satelliteProvisionStateCallback.isProvisioned);
+                assertTrue("Satellite should be provisioned", isSatelliteProvisioned());
+            }
+        } finally {
+            if (!initialProvisionedList.isEmpty()) {
+                logd(
+                        "Restoring initial provisioned satellite subscriptions: "
+                                + initialProvisionedList.size());
+                Pair<Boolean, Integer> pairResult = provisionSatellite(initialProvisionedList);
+                assertNotNull(pairResult);
+                assertTrue("Failed to restore satellite subscriptions", pairResult.first);
+                assertTrue(
+                        "Timed out waiting for satellite provisioning callback during restore",
+                        satelliteProvisionStateCallback.waitUntilResult(1));
+                assertTrue(
+                        "Satellite should be provisioned after restore",
+                        satelliteProvisionStateCallback.isProvisioned);
+            }
+            sSatelliteManager.unregisterForProvisionStateChanged(satelliteProvisionStateCallback);
         }
-        sSatelliteManager.unregisterForProvisionStateChanged(satelliteProvisionStateCallback);
     }
 
     @Test
     public void testDeprovisionSatelliteService() {
-        if (!shouldTestSatellite()) return;
 
         LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
 
@@ -350,7 +365,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRegisterForSatelliteProvisionStateChanged() {
-        if (!shouldTestSatellite()) return;
 
         SatelliteProvisionStateCallbackTest satelliteProvisionStateCallback =
                 new SatelliteProvisionStateCallbackTest();
@@ -363,7 +377,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestIsSatelliteProvisioned() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<Boolean> provisioned = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -388,7 +401,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestSatelliteEnabled() throws Exception {
-        if (!shouldTestSatellite()) return;
 
         LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
 
@@ -492,7 +504,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
     public void testRequestSatelliteEnabledWithEnableRequestAttributes() {
-        if (!shouldTestSatellite()) return;
 
         LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
 
@@ -509,7 +520,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestIsSatelliteEnabled() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<Boolean> enabled = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -536,7 +546,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
     public void testRequestIsSatelliteEnabledWithEnableRequestAttributes() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<EnableResponse> enableResponse =
                 new AtomicReference<>();
@@ -565,7 +574,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestIsSatelliteSupported() throws Exception {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<Boolean> supported = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -602,7 +610,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestSatelliteCapabilities() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<SatelliteCapabilities> capabilities = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -626,7 +633,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testSatelliteModemStateChanged() {
-        if (!shouldTestSatellite()) return;
 
         SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
 
@@ -720,7 +726,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testSatelliteDatagramCallback() throws Exception {
-        if (!shouldTestSatellite()) return;
 
         SatelliteDatagramCallbackTest callback = new SatelliteDatagramCallbackTest();
 
@@ -739,7 +744,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testPollPendingSatelliteDatagrams() throws Exception {
-        if (!shouldTestSatellite()) return;
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
 
@@ -753,7 +757,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testSendSatelliteDatagram() {
-        if (!shouldTestSatellite()) return;
 
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
 
@@ -775,7 +778,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestIsSatelliteCommunicationAllowedForCurrentLocation() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<Boolean> enabled = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -799,7 +801,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestTimeForNextSatelliteVisibility() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<Duration> nextVisibilityDuration = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -824,7 +825,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestSelectedNbIotSatelliteSubscriptionId() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<Integer> selectedSubscriptionId = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -849,7 +849,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRegisterForSelectedNbIotSatelliteSubscriptionChanged() {
-        if (!shouldTestSatellite()) return;
 
         SelectedNbIotSatelliteSubscriptionCallback callback =
                 selectedSubId ->
@@ -863,7 +862,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testUnregisterForSelectedNbIotSatelliteSubscriptionChanged() {
-        if (!shouldTestSatellite()) return;
 
         SelectedNbIotSatelliteSubscriptionCallback callback =
                 selectedSubId ->
@@ -881,7 +879,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_SYSTEM_APIS)
     public void testRegisterForSelectedNbIotSatelliteSubscriptionChangedWithNull() {
-        if (!shouldTestSatellite()) return;
 
         grantSatellitePermission();
 
@@ -905,7 +902,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestSatelliteAttachEnabledForCarrier() throws Exception {
-        if (!shouldTestSatellite()) return;
 
         LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
 
@@ -933,7 +929,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestIsSatelliteAttachEnabledForCarrier() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<Boolean> enabled = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -971,7 +966,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testAddSatelliteAttachRestrictionForCarrier() {
-        if (!shouldTestSatellite()) return;
 
         LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
 
@@ -998,7 +992,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRemoveSatelliteAttachRestrictionForCarrier() {
-        if (!shouldTestSatellite()) return;
 
         LinkedBlockingQueue<Integer> error = new LinkedBlockingQueue<>(1);
 
@@ -1025,7 +1018,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testGetSatelliteCommunicationRestrictionReasons() {
-        if (!shouldTestSatellite()) return;
 
         // Throws IllegalArgumentException as it has SubscriptionManager.INVALID_SUBSCRIPTION_ID.
         assertThrows(
@@ -1042,7 +1034,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestNtnSignalStrength() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<NtnSignalStrength> enabled = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -1068,7 +1059,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRegisterForNtnSignalStrengthChanged() {
-        if (!shouldTestSatellite()) return;
 
         NtnSignalStrengthCallback callback = new NtnSignalStrengthCallback() {
             @Override
@@ -1085,7 +1075,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testUnregisterForNtnSignalStrengthChanged() {
-        if (!shouldTestSatellite()) return;
 
         NtnSignalStrengthCallback callback = new NtnSignalStrengthCallback() {
             @Override
@@ -1111,7 +1100,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRegisterForSatelliteCapabilitiesChanged() {
-        if (!shouldTestSatellite()) return;
 
         SatelliteCapabilitiesCallback callback =
                 capabilities -> logd("onSatelliteCapabilitiesChanged(" + capabilities + ")");
@@ -1124,7 +1112,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testUnregisterForSatelliteCapabilitiesChanged() {
-        if (!shouldTestSatellite()) return;
 
         SatelliteCapabilitiesCallback callback =
                 capabilities -> logd("onSatelliteCapabilitiesChanged(" + capabilities + ")");
@@ -1139,7 +1126,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testGetAggregateSatellitePlmnListForCarrier() {
-        if (!shouldTestSatellite()) return;
 
         // Throws IllegalArgumentException as it has SubscriptionManager.INVALID_SUBSCRIPTION_ID.
         assertThrows(
@@ -1156,7 +1142,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testGetAllSatellitePlmns() {
-        if (!shouldTestSatellite()) return;
 
         // Throws SecurityException as we do not have SATELLITE_COMMUNICATION permission.
         assertThrows(
@@ -1166,7 +1151,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRegisterForSatelliteSupportedStateChanged() {
-        if (!shouldTestSatellite()) return;
 
         SatelliteSupportedStateCallbackTest satelliteSupportedStateCallback =
                 new SatelliteSupportedStateCallbackTest();
@@ -1179,7 +1163,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRegisterForCommunicationAccessStateChanged() {
-        if (!shouldTestSatellite()) return;
 
         SatelliteCommunicationAccessStateCallbackTest satelliteCommunicationAllowedStateCallback =
                 new SatelliteCommunicationAccessStateCallbackTest();
@@ -1195,7 +1178,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testUnregisterForCommunicationAccessStateChanged() {
-        if (!shouldTestSatellite()) return;
 
         SatelliteCommunicationAccessStateCallbackTest satelliteCommunicationAllowedStateCallback =
                 new SatelliteCommunicationAccessStateCallbackTest();
@@ -1217,7 +1199,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestSatelliteSubscriberProvisionStatus() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<List<SatelliteSubscriberProvisionStatus>> enabled =
                 new AtomicReference<>();
@@ -1247,7 +1228,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRequestSatelliteDisplayName() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<CharSequence> displayNameForSubscription = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -1272,7 +1252,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testProvisionSatellite() {
-        if (!shouldTestSatellite()) return;
 
         final AtomicReference<Boolean> enabled = new AtomicReference<>();
         final AtomicReference<Integer> errorCode = new AtomicReference<>();
@@ -1312,7 +1291,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testSendIntent_ActionSatelliteSubscribersChanged() {
-        if (!shouldTestSatellite()) return;
 
         Context context = getContext();
         Intent intent = new Intent(ACTION_SATELLITE_SUBSCRIBER_ID_LIST_CHANGED);
@@ -1322,7 +1300,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testRegisterForSatelliteDisallowedReasonsChanged() {
-        if (!shouldTestSatellite()) return;
 
         SatelliteDisallowedReasonsCallback callback = new SatelliteDisallowedReasonsCallback() {
             @Override
@@ -1339,7 +1316,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
     @Test
     public void testUnregisterForSatelliteDisallowedReasonsChanged() {
-        if (!shouldTestSatellite()) return;
 
         SatelliteDisallowedReasonsCallback callback = new SatelliteDisallowedReasonsCallback() {
             @Override
@@ -1366,7 +1342,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_SYSTEM_APIS)
     public void testRegisterForSatelliteDisallowedReasonsChangedWithNull() {
-        if (!shouldTestSatellite()) return;
 
         grantSatellitePermission();
 
@@ -1395,7 +1370,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_25Q4_APIS)
     public void testGetSatelliteDataOptimizedApps() {
-        if (!shouldTestSatellite()) return;
         grantSatellitePermission();
 
         String ctsPackageName = getContext().getPackageName();
@@ -1418,7 +1392,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
     public void testAutomaticSatelliteToggleAndStatus() throws Exception {
-        if (!shouldTestSatellite()) return;
 
         grantSatellitePermission();
         try {
@@ -1474,7 +1447,6 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL)
     public void testAutomaticSatelliteToggle_NotUser_ReturnsNotSupported() throws Exception {
-        if (!shouldTestSatellite()) return;
 
         grantSatellitePermission();
         try {

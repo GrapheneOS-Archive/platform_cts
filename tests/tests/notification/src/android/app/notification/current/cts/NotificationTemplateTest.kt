@@ -290,24 +290,28 @@ class NotificationTemplateTest : NotificationTemplateTestBase() {
 
         style.bigPicture(bitmap)
         builder.build().let {
-            assertThat(
-                it.extras.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)!!.sameAs(bitmap)
-            ).isTrue()
+            val picture = it.extras.getParcelable(
+                Notification.EXTRA_PICTURE,
+                Bitmap::class.java
+            )
+            assertThat(picture!!.sameAs(bitmap)).isTrue()
             assertThat(it.extras.get(Notification.EXTRA_PICTURE_ICON)).isNull()
         }
 
         style.bigPicture(iconWithUri)
         builder.build().let {
             assertThat(it.extras.get(Notification.EXTRA_PICTURE)).isNull()
-            assertThat(it.extras.getParcelable<Icon>(Notification.EXTRA_PICTURE_ICON))
+            assertThat(it.extras.getParcelable(Notification.EXTRA_PICTURE_ICON, Icon::class.java))
                     .isSameInstanceAs(iconWithUri)
         }
 
         style.bigPicture(iconWithBitmap)
         builder.build().let {
-            assertThat(
-                it.extras.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)!!.sameAs(bitmap)
-            ).isTrue()
+            val picture = it.extras.getParcelable(
+                Notification.EXTRA_PICTURE,
+                Bitmap::class.java
+            )
+            assertThat(picture!!.sameAs(bitmap)).isTrue()
             assertThat(it.extras.get(Notification.EXTRA_PICTURE_ICON)).isNull()
         }
     }
@@ -455,8 +459,9 @@ class NotificationTemplateTest : NotificationTemplateTestBase() {
             assertThat(iconView.scaleType).isEqualTo(ImageView.ScaleType.CENTER_CROP)
         }
         assertThat(
-            builder.build().extras.getParcelable<Bitmap>(
-                Notification.EXTRA_PICTURE
+            builder.build().extras.getParcelable(
+                Notification.EXTRA_PICTURE,
+                Bitmap::class.java
             )!!.sameAs(picture)
         ).isTrue()
     }
@@ -804,8 +809,11 @@ class NotificationTemplateTest : NotificationTemplateTestBase() {
         val extras = notification.extras
         assertThat(extras.getCharSequence(Notification.EXTRA_VERIFICATION_TEXT))
                 .isEqualTo("Verified!")
-        assertThat(extras.getParcelable<Icon>(Notification.EXTRA_VERIFICATION_ICON)?.resId)
-                .isEqualTo(R.drawable.ic_info)
+        val verificationIcon = extras.getParcelable(
+            Notification.EXTRA_VERIFICATION_ICON,
+            Icon::class.java
+        )
+        assertThat(verificationIcon?.resId).isEqualTo(R.drawable.ic_info)
 
         val views = builder.createBigContentView()
         checkViews(views) {

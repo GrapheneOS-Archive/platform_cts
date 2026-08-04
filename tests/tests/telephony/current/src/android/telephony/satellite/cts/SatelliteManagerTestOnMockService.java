@@ -223,9 +223,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
 
     @Test
     public void testServiceIsPublicAccessible() {
-        if (!shouldTestSatellite()) {
-            return;
-        }
         SatelliteManager satelliteManager = (SatelliteManager) getContext().getSystemService(
                 Context.SATELLITE_SERVICE);
         assertThat(satelliteManager).isNotNull();
@@ -233,9 +230,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
 
     @Test
     public void testRegisterStateChangeListener_unregisterNotRegistered_noOp() {
-        if (!shouldTestSatelliteWithMockService()) {
-            return;
-        }
         SatelliteStateChangeListener listener = new TestSatelliteStateChangeListener();
         // listener is not registered, unregistering is no-op
         sSatelliteManager.unregisterStateChangeListener(listener);
@@ -243,10 +237,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
 
     @Test
     public void testRegisterStateChangeListener_withReadPhoneStatePermission_noThrows() {
-        if (!shouldTestSatelliteWithMockService()) {
-            return;
-        }
-
         // READ_PHONE_STATE has been granted for this test suite in AndroidManifest
         assertThat(getContext().checkSelfPermission(Manifest.permission.READ_PHONE_STATE))
                 .isEqualTo(PackageManager.PERMISSION_GRANTED);
@@ -261,10 +251,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
 
     @Test
     public void testStateChangeListener_onRegistration_getNotified() {
-        if (!shouldTestSatelliteWithMockService()) {
-            return;
-        }
-
         assertThat(mIsEnabled).isTrue();
         SatelliteStateChangeListener listener = new TestSatelliteStateChangeListener();
         try {
@@ -285,10 +271,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
 
     @Test
     public void testStateChangeListener_duringRegistration_getNotified() {
-        if (!shouldTestSatelliteWithMockService()) {
-            return;
-        }
-
         assertThat(mIsEnabled).isTrue();
         SatelliteStateChangeListener listener = new TestSatelliteStateChangeListener();
         try {
@@ -309,10 +291,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
 
     @Test
     public void testStateChangeListener_afterRegistration_notNotified() {
-        if (!shouldTestSatelliteWithMockService()) {
-            return;
-        }
-
         assertThat(mIsEnabled).isTrue();
         SatelliteStateChangeListener listener = new TestSatelliteStateChangeListener();
         try {
@@ -443,10 +421,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
 
     @Test
     public void testPointingUICrashHandling() {
-        if (!shouldTestSatelliteWithMockService()) {
-            return;
-        }
-
         try {
             grantSatellitePermission();
 
@@ -849,13 +823,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_SYSTEM_SELECTION_SPECIFIER_ENHANCEMENT)
     public void testRequestPointingUiAppLaunchIntent() throws Exception {
-        if (!shouldTestSatelliteWithMockService()) {
-            logd(
-                    "testRequestPointingUiAppLaunchIntent: skipping test due to mock service not"
-                            + " available");
-            return;
-        }
-
         logd("testRequestPointingUiAppLaunchIntent: start");
         try {
             grantSatellitePermission();
@@ -5646,9 +5613,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
     @Test
     public void testSatelliteLocationSettingsEnabledDisabled() {
         logd("testSatelliteLocationSettingsEnabledDisabled");
-        if (!shouldTestSatelliteWithMockService()) {
-            return;
-        }
         assumeTrue(
                 "MockSatelliteServiceManager is null but expected not null",
                 sMockSatelliteServiceManager != null);
@@ -6752,7 +6716,6 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
     public void testGetSatelliteDataSupportMode() {
         logd("testGetSatelliteDataSupportMode");
 
-        if (!shouldTestSatellite()) return;
         grantSatellitePermission();
 
         logd("sub_id:" + sNtnOnlySubId);

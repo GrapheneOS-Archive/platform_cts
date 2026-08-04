@@ -15,21 +15,23 @@ It allows developers and testers to quickly visualize test results, see passing/
 
 ## Usage
 
-You can generate a report for a full test suite run or a single test run.
+The HTML report generator is automatically integrated into the Camera ITS test runners. Reports are generated automatically at the end of full suite executions (via `run_all_tests.py`) and single test runs (via `its_base_test.py`).
+
+You can also invoke the tool manually to generate or regenerate reports.
 
 ### Full Test Suite Report
 
-To generate a report for a full execution directory (containing one or more camera IDs):
+To manually generate a report for a full execution directory (containing one or more camera IDs):
 
 ```bash
-python3 report_generator.py <path_to_base_dir>
+python3 apps/CameraITS/tools/report_generator.py <path_to_base_dir>
 ```
 
 This will generate a file named `CameraITS_<folder_name>_report.html` in the base directory.
 
 ### Single Run Report
 
-The tool can also be invoked programmatically (or via `its_base_test.py`) to generate a report for a single test run:
+The tool can also be invoked programmatically to generate a report for a single test run:
 
 ```python
 import report_generator
@@ -52,11 +54,10 @@ The tool is split into three main modules:
 
 ## Running Tests
 
-Unit tests are provided for the parsing and HTML generation logic. To run them:
+Unit tests are automatically discovered and executed using the main test runner. To run all unit tests in the `tools` directory:
 
 ```bash
 export CAMERA_ITS_TOP=$PWD/apps/CameraITS
-export PYTHONPATH=$CAMERA_ITS_TOP/tools
-python3 apps/CameraITS/tools/report_result_parser_test.py
-python3 apps/CameraITS/tools/report_html_generator_test.py
+export PYTHONPATH=$CAMERA_ITS_TOP/utils:$CAMERA_ITS_TOP/tools
+python3 apps/CameraITS/tools/run_all_unit_tests.py
 ```
