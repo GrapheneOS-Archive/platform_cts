@@ -1025,29 +1025,17 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
 
         long endTime = System.currentTimeMillis();
         UsageEvents events = queryEventsAsShell(startTime, endTime);
-        boolean found = false;
-        Event event = new Event();
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event);
-            if (event.getEventType() == Event.NOTIFICATION_SEEN) {
-                found = true;
-            }
-        }
-        assertFalse(found);
+        assertFalse(hasEventType(events, Event.NOTIFICATION_SEEN));
         // Pull down shade
         mUiDevice.openNotification();
-        outer:
+        boolean found = false;
         for (int i = 0; i < 5; i++) {
             Thread.sleep(500);
             endTime = System.currentTimeMillis();
             events = queryEventsAsShell(startTime, endTime);
-            found = false;
-            while (events.hasNextEvent()) {
-                events.getNextEvent(event);
-                if (event.getEventType() == Event.NOTIFICATION_SEEN) {
-                    found = true;
-                    break outer;
-                }
+            found = hasEventType(events, Event.NOTIFICATION_SEEN);
+            if (found) {
+                break;
             }
         }
         assertTrue(found);
@@ -1313,15 +1301,33 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
     @AppModeFull(reason = "No usage events access in instant apps")
     @Test
     public void testUserUnlockedEventExists() throws Exception {
-        final UsageEvents events = mUsageStatsManager.queryEvents(0, System.currentTimeMillis());
-        while (events.hasNextEvent()) {
-            final Event event = new Event();
-            events.getNextEvent(event);
-            if (event.mEventType == Event.USER_UNLOCKED) {
-                return;
-            }
-        }
-        fail("Couldn't find a user unlocked event.");
+        // Need to be able to create a secondary user to actively trigger a fresh USER_UNLOCKED
+        // event as the USER_UNLOCKED is only emitted after the device is unlocked for the
+        // first time for a given user, so it's not guaranteed to exist for User 0.
+        assumeTrue(UserManager.supportsMultipleUsers());
+        final long startTimeMs = System.currentTimeMillis();
+        // Pass waitFlag = true to wait until the user's CE storage is unlocked, which
+        // triggers UsageStatsService to emit Event.USER_UNLOCKED for this user.
+        final int userId = createUser("testUserUnlockedEventExists");
+        assertTrue("Failed to start user", startUser(userId, /* waitFlag= */ true));
+
+        // Querying another user's usage stats requires INTERACT_ACROSS_USERS permission, so we run
+        // with shell permission identity.
+        SystemUtil.runWithShellPermissionIdentity(() -> {
+            // UsageStatsService processes USER_UNLOCKED asynchronously on a background handler
+            // thread. We poll until the event is persisted to avoid race conditions.
+            // Note: The queryEvents(beginTime, endTime) overload always queries User 0
+            // (getCallingUserId()). We must use UsageEventsQuery with setUserId(userId) to query
+            // the secondary user's events.
+            waitUntil(() -> {
+                final UsageEventsQuery query = new UsageEventsQuery.Builder(
+                        startTimeMs, System.currentTimeMillis())
+                        .setUserId(userId)
+                        .build();
+                return hasEventType(mUsageStatsManager.queryEvents(query), Event.USER_UNLOCKED);
+            }, true);
+        });
+        // the created user is cleaned up in cleanUp()
     }
 
     @AppModeFull(reason = "No usage stats access in instant apps")
@@ -2281,13 +2287,8 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
                 "text/plain", null, "android.intent.action.SEND");
         UsageEvents events = mUsageStatsManager.queryEvents(
                 startTime - 1000, System.currentTimeMillis() + 1000);
-        while (events.hasNextEvent()) {
-            final Event event = new Event();
-            events.getNextEvent(event);
-            if (event.mEventType == Event.CHOOSER_ACTION) {
-                fail("Able to report a chooser action event with a non-existent package.");
-            }
-        }
+        assertFalse("Able to report a chooser action event with a non-existent package.",
+                hasEventType(events, Event.CHOOSER_ACTION));
 
         // attempt to report an event with a null/empty contentType, should fail.
         startTime = System.currentTimeMillis();
@@ -2305,13 +2306,8 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
                 "android.intent.action.SEND");
         events = mUsageStatsManager.queryEvents(
                 startTime - 1000, System.currentTimeMillis() + 1000);
-        while (events.hasNextEvent()) {
-            final Event event = new Event();
-            events.getNextEvent(event);
-            if (event.mEventType == Event.CHOOSER_ACTION) {
-                fail("Able to report a chooser action event with a null/empty contentType.");
-            }
-        }
+        assertFalse("Able to report a chooser action event with a null/empty contentType.",
+                hasEventType(events, Event.CHOOSER_ACTION));
 
         // attempt to report an event with a null/empty action, should fail.
         startTime = System.currentTimeMillis();
@@ -2321,13 +2317,8 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
                 TEST_APP_PKG, /* userId= */ mContext.getUserId(), "text/plain", null, " ");
         events = mUsageStatsManager.queryEvents(
                 startTime - 1000, System.currentTimeMillis() + 1000);
-        while (events.hasNextEvent()) {
-            final Event event = new Event();
-            events.getNextEvent(event);
-            if (event.mEventType == Event.CHOOSER_ACTION) {
-                fail("Able to report a chooser action event with a null/empty action.");
-            }
-        }
+        assertFalse("Able to report a chooser action event with a null/empty action.",
+                hasEventType(events, Event.CHOOSER_ACTION));
 
         // report an event with valid args - event should be found.
         startTime = System.currentTimeMillis();
@@ -2337,19 +2328,9 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
                 "text/plain",
                 null,
                 "android.intent.action.SEND");
-        Thread.sleep(500); // wait a little for the event to report via the handler.
-        events = mUsageStatsManager.queryEvents(
-                startTime - 1000, System.currentTimeMillis() + 1000);
-        boolean foundEvent = false;
-        while (events.hasNextEvent()) {
-            final Event event = new Event();
-            events.getNextEvent(event);
-            if (event.mEventType == Event.CHOOSER_ACTION) {
-                foundEvent = true;
-                break;
-            }
-        }
-        assertTrue("Couldn't find the reported chooser action event.", foundEvent);
+        final long queryStartTime = startTime - 1000;
+        waitUntil(() -> hasEventType(mUsageStatsManager.queryEvents(
+                queryStartTime, System.currentTimeMillis() + 1000), Event.CHOOSER_ACTION), true);
     }
 
     @AppModeFull(reason = "No usage events access in instant apps")
@@ -2982,5 +2963,23 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
                 return false;
             }
         }, true);
+    }
+
+    /**
+     * Iterates through the given {@link UsageEvents} and returns {@code true} if any event
+     * matches the specified {@code eventType}.
+     */
+    private boolean hasEventType(UsageEvents events, int eventType) {
+        if (events == null) {
+            return false;
+        }
+        final Event event = new Event();
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event);
+            if (event.getEventType() == eventType) {
+                return true;
+            }
+        }
+        return false;
     }
 }
