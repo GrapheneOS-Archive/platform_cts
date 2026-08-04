@@ -160,14 +160,20 @@ public class VirtualDeviceRule implements TestRule {
 
     @Override
     public Statement apply(final Statement base, final Description description) {
-        assumeNotNull(mVirtualDeviceManager);
-        return RuleChain
-                .outerRule(mCheckFlagsRule)
-                .around(new AdoptShellPermissionsRule(
-                        getInstrumentation().getUiAutomation(), mPermissions))
-                .around(mFakeAssociationRule)
-                .around(mTrackerRule)
-                .apply(base, description);
+        return new Statement() {
+            @Override
+            public void evaluate() throws Throwable {
+                assumeNotNull(mVirtualDeviceManager);
+                RuleChain.outerRule(mCheckFlagsRule)
+                        .around(
+                                new AdoptShellPermissionsRule(
+                                        getInstrumentation().getUiAutomation(), mPermissions))
+                        .around(mFakeAssociationRule)
+                        .around(mTrackerRule)
+                        .apply(base, description)
+                        .evaluate();
+            }
+        };
     }
 
     /**
