@@ -26,13 +26,14 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.IBinder;
 import android.os.Process;
-import android.provider.DeviceConfig;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import com.android.server.am.Flags;
+import org.junit.Rule;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
-import org.junit.Assume;
-import com.android.bedstead.nene.TestApis;
-import com.android.bedstead.permissions.PermissionContext;
 import com.google.common.util.concurrent.AbstractFuture;
 import java.io.BufferedReader;
 import java.io.File;
@@ -55,6 +56,10 @@ import org.junit.runner.RunWith;
 @SdkSuppress(minSdkVersion = 38)
 @RunWith(AndroidJUnit4.class)
 public class IsolatedProcessCgroupTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private Context mContext;
 
     @Before
@@ -63,9 +68,8 @@ public class IsolatedProcessCgroupTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ISOLATED_PROCESS_ACCOUNTING)
     public void testIsolatedProcessCgroup() throws Exception {
-        Assume.assumeTrue("Isolated process accounting flag is disabled",
-                isIsolatedProcessAccountingEnabled());
         final IsolatedServiceConnection peer = new IsolatedServiceConnection();
         final Intent intent = new Intent(mContext, IsolatedCgroupService.class);
         assertTrue(mContext.bindService(intent, peer, Context.BIND_AUTO_CREATE));
@@ -104,16 +108,6 @@ public class IsolatedProcessCgroupTest {
             } catch (TimeoutException e) {
                 throw new RuntimeException(e);
             }
-        }
-    }
-
-    private boolean isIsolatedProcessAccountingEnabled() {
-        try (PermissionContext p = TestApis.permissions().withPermission(
-                "android.permission.READ_DEVICE_CONFIG")) {
-            return DeviceConfig.getBoolean(
-                    "system_performance",
-                    "com.android.server.am.isolated_process_accounting",
-                    false);
         }
     }
 
