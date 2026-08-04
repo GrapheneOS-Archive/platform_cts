@@ -43,6 +43,7 @@
         <option name="install-arg" value="-t" />
         <option name="test-file-name" value="CtsSuspendTestApp.apk" />
         <option name="test-file-name" value="CreateUserForwarderApp.apk" />
+        <option name="test-file-name" value="CtsMockInputMethod.apk" />
     </target_preparer>
     <target_preparer class="com.android.compatibility.common.tradefed.targetprep.CrashReporter" />
 
