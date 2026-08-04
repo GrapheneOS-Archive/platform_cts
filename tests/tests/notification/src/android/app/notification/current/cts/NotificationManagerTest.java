@@ -3690,8 +3690,12 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                 .getString(Notification.EXTRA_MEDIA_REMOTE_DEVICE));
         assertEquals(deviceIcon, sbn.getNotification().extras
                 .getInt(Notification.EXTRA_MEDIA_REMOTE_ICON));
-        assertEquals(deviceIntent, sbn.getNotification().extras
-                .getParcelable(Notification.EXTRA_MEDIA_REMOTE_INTENT));
+        assertEquals(
+                deviceIntent,
+                sbn.getNotification()
+                        .extras
+                        .getParcelable(
+                                Notification.EXTRA_MEDIA_REMOTE_INTENT, PendingIntent.class));
     }
 
     @Test
@@ -3744,8 +3748,12 @@ public class NotificationManagerTest extends BaseNotificationManagerTest {
                 .getString(Notification.EXTRA_MEDIA_REMOTE_DEVICE));
         assertEquals(deviceIcon, sbn.getNotification().extras
                 .getInt(Notification.EXTRA_MEDIA_REMOTE_ICON));
-        assertEquals(deviceIntent, sbn.getNotification().extras
-                .getParcelable(Notification.EXTRA_MEDIA_REMOTE_INTENT));
+        assertEquals(
+                deviceIntent,
+                sbn.getNotification()
+                        .extras
+                        .getParcelable(
+                                Notification.EXTRA_MEDIA_REMOTE_INTENT, PendingIntent.class));
     }
 
     @Test
