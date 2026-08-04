@@ -37,7 +37,6 @@ android_test {
         "bedstead-flags",
         "bedstead-root",
         "testng",
-        "CtsAppFunctionsTestUtils",
     ],
     sdk_version: "test_current",
     data: [
