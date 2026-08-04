@@ -201,10 +201,6 @@ public class TvInputManagerTest extends ActivityInstrumentationTestCase2<TvViewS
     }
 
     private void cleanupStubHardwareTvInputService() {
-        // Restore the base shell permissions
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                .adoptShellPermissionIdentity(BASE_SHELL_PERMISSIONS);
-
         PackageManager pm = getActivity().getPackageManager();
         ComponentName component =
                 new ComponentName(getActivity(), StubHardwareTvInputService.class);
@@ -219,6 +215,11 @@ public class TvInputManagerTest extends ActivityInstrumentationTestCase2<TvViewS
         }.run();
 
         mManager.removeHardwareDevice(DUMMY_DEVICE_ID);
+
+        // Restore the base shell permissions
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(BASE_SHELL_PERMISSIONS);
     }
 
     public TvInputManagerTest() {
