@@ -103,9 +103,13 @@ class CompanionDeviceTestAppActivity : Activity() {
 
     var device: BluetoothDevice? = null
 
-    private var clientSocket: BluetoothSocket? = null
-    private var activeServerSocket: BluetoothSocket? = null
-    private var serverThread: BluetoothServerThread? = null
+    private var bleClientSocket: BluetoothSocket? = null
+    private var bleActiveServerSocket: BluetoothSocket? = null
+    private var bleServerThread: BluetoothServerThread? = null
+
+    private var rfcommClientSocket: BluetoothSocket? = null
+    private var rfcommActiveServerSocket: BluetoothSocket? = null
+    private var rfcommServerThread: RfcommServerThread? = null
     @Volatile private var activeL2capPsm: Int = -1
     private var activeAdvertiseCallback: AdvertiseCallback? = null
 
@@ -285,10 +289,10 @@ class CompanionDeviceTestAppActivity : Activity() {
                 return@setOnClickListener
             }
             try {
-                serverThread?.shutdown()
+                bleServerThread?.shutdown()
             } catch (e: Exception) {}
-            serverThread = BluetoothServerThread()
-            serverThread?.start()
+            bleServerThread = BluetoothServerThread()
+            bleServerThread?.start()
 
             mainHandler.postDelayed({
                 try {
@@ -336,8 +340,19 @@ class CompanionDeviceTestAppActivity : Activity() {
             }, 200)
         }
 
+        findViewById<Button>(R.id.startAdvertisingButton).setOnClickListener {
+            startActivityForResult(
+                Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE),
+                REQUEST_CODE_DISCOVERABLE,
+            )
+        }
+
         findViewById<Button>(R.id.connectLeButton).setOnClickListener {
             connectLeAndAttachTransport()
+        }
+
+        findViewById<Button>(R.id.connectAndAttachButton).setOnClickListener {
+            connectRfcommAndAttachTransport()
         }
 
         findViewById<Button>(R.id.detachTransportButton).setOnClickListener { detachTransport() }
@@ -456,7 +471,8 @@ class CompanionDeviceTestAppActivity : Activity() {
     override fun onStart() {
         super.onStart()
 
-        serverThread = BluetoothServerThread()
+        bleServerThread = BluetoothServerThread()
+        rfcommServerThread = RfcommServerThread()
         if (
             checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) ==
                 PackageManager.PERMISSION_GRANTED &&
@@ -467,7 +483,8 @@ class CompanionDeviceTestAppActivity : Activity() {
             checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
                 PackageManager.PERMISSION_GRANTED
         ) {
-            serverThread?.start()
+            bleServerThread?.start()
+            rfcommServerThread?.start()
         } else {
             requestPermissions(
                 arrayOf(
@@ -501,8 +518,10 @@ class CompanionDeviceTestAppActivity : Activity() {
             activeAdvertiseCallback?.let { bt.bluetoothLeAdvertiser?.stopAdvertising(it) }
         } catch (ignored: Exception) {}
         activeAdvertiseCallback = null
-        serverThread?.shutdown()
-        serverThread = null
+        bleServerThread?.shutdown()
+        bleServerThread = null
+        rfcommServerThread?.shutdown()
+        rfcommServerThread = null
         mainHandler.removeCallbacksAndMessages(null)
     }
 
@@ -514,8 +533,39 @@ class CompanionDeviceTestAppActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_CODE_BLUETOOTH_CONNECT_PERMISSION) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                serverThread?.start()
+                bleServerThread?.start()
+                rfcommServerThread?.start()
             }
+        }
+    }
+
+    private fun connectRfcommAndAttachTransport() {
+        val associationInfo = cdm.myAssociations.maxByOrNull { it.id }
+        if (associationInfo == null || associationInfo.deviceMacAddress == null) {
+            toast("No valid association to connect")
+            return
+        }
+        val macAddress =
+            associationInfo.deviceMacAddress!!.toString().uppercase(Locale.getDefault())
+        val clientDevice = bt.getRemoteDevice(macAddress)
+        toast("Connecting to $macAddress...")
+        try {
+            val socket = clientDevice.createRfcommSocketToServiceRecord(SERVICE_UUID)
+            socket.connect()
+            rfcommClientSocket = socket
+            Log.v(TAG, "Attaching client socket $socket")
+            cdm.attachSystemDataTransport(
+                associationInfo.id,
+                socket.inputStream,
+                socket.outputStream,
+            )
+            Log.i(
+                TAG,
+                "Socket connected and attached on client for association ${associationInfo.id}",
+            )
+        } catch (e: IOException) {
+            Log.e(TAG, "Failed to connect rfcomm socket", e)
+            toast("Failed to connect rfcomm socket: ${e.message}")
         }
     }
 
@@ -601,7 +651,7 @@ class CompanionDeviceTestAppActivity : Activity() {
                                 )
                                 val socket = scannedDevice.createInsecureL2capChannel(scannedPsm)
                                 socket.connect()
-                                clientSocket = socket
+                                bleClientSocket = socket
                                 Log.v(TAG, "Attaching client L2CAP LE socket $socket")
                                 cdm.attachSystemDataTransport(
                                     assocId,
@@ -668,8 +718,14 @@ class CompanionDeviceTestAppActivity : Activity() {
             cdm.myAssociations.forEach { assoc ->
                 cdm.detachSystemDataTransport(assoc.id)
             }
-            clientSocket?.close()
-            clientSocket = null
+            bleClientSocket?.close()
+            bleClientSocket = null
+            bleActiveServerSocket?.close()
+            bleActiveServerSocket = null
+            rfcommClientSocket?.close()
+            rfcommClientSocket = null
+            rfcommActiveServerSocket?.close()
+            rfcommActiveServerSocket = null
             toast("Transport detached")
             Log.i(TAG, "Transport detached for association ${associationInfo.id}")
         } catch (e: Exception) {
@@ -723,7 +779,7 @@ class CompanionDeviceTestAppActivity : Activity() {
                 Log.i(TAG, "Listening for remote L2CAP LE connections on PSM $activeL2capPsm...")
                 while (true) {
                     val socket = serverSocket?.accept() ?: break
-                    activeServerSocket = socket
+                    bleActiveServerSocket = socket
                     Log.v(TAG, "Attaching L2CAP LE server socket $socket")
                     val associationInfo = cdm.myAssociations.maxByOrNull { it.id }
                     if (associationInfo != null) {
@@ -761,16 +817,66 @@ class CompanionDeviceTestAppActivity : Activity() {
         fun shutdown() {
             try {
                 serverSocket?.close()
-                activeServerSocket?.close()
-                activeServerSocket = null
-                clientSocket?.close()
-                clientSocket = null
+                bleActiveServerSocket?.close()
+                bleActiveServerSocket = null
+                bleClientSocket?.close()
+                bleClientSocket = null
                 val associationInfo = cdm.myAssociations.maxByOrNull { it.id }
                 if (associationInfo != null) {
                     cdm.detachSystemDataTransport(associationInfo.id)
                 }
             } catch (e: IOException) {
                 Log.v(TAG, "Error shutting down server socket: ${e.message}")
+            }
+        }
+    }
+
+    private inner class RfcommServerThread : Thread() {
+        private var serverSocket: BluetoothServerSocket? = null
+
+        override fun run() {
+            try {
+                Log.v(TAG, "Listening for remote RFCOMM connections...")
+                serverSocket = bt.listenUsingRfcommWithServiceRecord(SERVICE_NAME, SERVICE_UUID)
+                while (true) {
+                    val socket = serverSocket?.accept() ?: break
+                    rfcommActiveServerSocket = socket
+                    Log.v(TAG, "Attaching RFCOMM server socket $socket")
+                    val associationInfo = cdm.myAssociations.maxByOrNull { it.id }
+                    if (associationInfo != null) {
+                        cdm.attachSystemDataTransport(
+                            associationInfo.id,
+                            socket.inputStream,
+                            socket.outputStream,
+                        )
+                        Log.i(
+                            TAG,
+                            "Socket connected and attached on RFCOMM server for " +
+                                "association ${associationInfo.id}",
+                        )
+                        mainHandler.post {
+                            toast("RFCOMM socket connected & attached on server!")
+                        }
+                    }
+                }
+            } catch (e: IOException) {
+                Log.v(TAG, "RFCOMM server thread closed or failed: ${e.message}")
+            }
+        }
+
+        fun shutdown() {
+            try {
+                serverSocket?.close()
+                rfcommActiveServerSocket?.close()
+                rfcommActiveServerSocket = null
+                rfcommClientSocket?.close()
+                rfcommClientSocket = null
+                val associationInfo = cdm.myAssociations.maxByOrNull { it.id }
+                if (associationInfo != null) {
+                    cdm.detachSystemDataTransport(associationInfo.id)
+                }
+            } catch (e: IOException) {
+                Log.v(TAG, "Error shutting down RFCOMM server socket: ${e.message}")
             }
         }
     }
