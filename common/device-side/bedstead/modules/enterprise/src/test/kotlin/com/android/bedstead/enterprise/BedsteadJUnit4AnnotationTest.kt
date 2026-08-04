@@ -126,6 +126,17 @@ class FinancedDeviceOwnerWithDelegationPolicy
 )
 class PermissionOnlyPolicy
 
+@EnterprisePolicy(
+    appOps =
+        [
+            EnterprisePolicy.AppOp(
+                appliedWith = "SOME_APP_OP",
+                appliesTo = APPLIES_TO_OWN_USER,
+            )
+        ]
+)
+class AppOpPolicy
+
 @RunWith(JUnit4::class)
 class BedsteadJUnit4AnnotationTest {
     val annotationGenerator = BedsteadAnnotationGenerator(isHeadlessSystemUserMode = false)
@@ -436,6 +447,19 @@ class BedsteadJUnit4AnnotationTest {
 
         parameterizedAnnotations.assertContainsExactlyAnnotations(
             dynamicNames = listOf("Permission_SOME_PERMISSION,Permission_OTHER_PERMISSION")
+        )
+    }
+
+    @Test
+    fun canSetPolicyTest_appOpOnlyPolicy_returnsAppOpTest() {
+        val parameterizedAnnotations =
+            annotationGenerator.getParameterizedAnnotations(
+                arrayOf(canSetPolicyTest(policy = arrayOf(AppOpPolicy::class.java))),
+                classAnnotations = listOf(),
+            )
+
+        parameterizedAnnotations.assertContainsExactlyAnnotations(
+            dynamicNames = listOf("AppOp_SOME_APP_OP")
         )
     }
 
