@@ -429,9 +429,6 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity {
     }
 
     private void playerTransport(boolean play) {
-        if (!mSPlayer.isAlive()) {
-            mSPlayer.start();
-        }
         mSPlayer.play(play);
     }
 

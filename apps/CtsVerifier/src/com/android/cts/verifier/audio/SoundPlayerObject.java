@@ -42,7 +42,7 @@ public class SoundPlayerObject implements Runnable, AudioTrack.OnPlaybackPositio
 
     private MediaPlayer mMediaPlayer;
     private boolean isInitialized = false;
-    private boolean isRunning = false;
+    private volatile boolean mIsPlaying = false;
 
     private int bufferSize = 65536;
     private PipeShort mDecoderPipe = new PipeShort(bufferSize);
@@ -61,7 +61,7 @@ public class SoundPlayerObject implements Runnable, AudioTrack.OnPlaybackPositio
     private final boolean mUseMediaPlayer; //true: MediaPlayer, false: AudioTrack
     private float mBalance = 0.5f; //0 left, 1 right
 
-    private Object mLock = new Object();
+    private final Object mLock = new Object();
     private MediaCodec mCodec = null;
     private MediaExtractor mExtractor = null;
     private int mInputAudioFormat;
@@ -98,136 +98,129 @@ public class SoundPlayerObject implements Runnable, AudioTrack.OnPlaybackPositio
     }
 
     public void run() {
-        isRunning = true;
         int decodeRounds = 0;
         MediaCodec.BufferInfo buffInfo = new MediaCodec.BufferInfo();
 
-        while (isRunning) {
+        while (mIsPlaying) {
             if (Thread.interrupted()) {
                 log("got thread interrupted!");
-                isRunning = false;
                 return;
             }
-
             if (mUseMediaPlayer) {
                 log("run . using media player");
                 try {
                     Thread.sleep(10);
                 } catch (InterruptedException e) {
-                    e.printStackTrace();
+                    log("interrupted exception in media player run");
                 }
             } else {
-                if (isInitialized && !outputEosSignalled) {
+                if (!outputEosSignalled) {
+                    int bytesPerSample = getBytesPerSample(mInputAudioFormat);
 
-                    synchronized (mLock) {
+                    int valuesAvailable = mDecoderPipe.availableToRead();
+                    if (valuesAvailable > 0 && mAudioTrack != null) {
+                        int valuesOfInterest = valuesAvailable;
+                        if (mMinBufferSizeInSamples < valuesOfInterest) {
+                            valuesOfInterest = mMinBufferSizeInSamples;
+                        }
+                        mDecoderPipe.read(mAudioShortArray, 0, valuesOfInterest);
+                        //inject into output.
+                        mAudioTrack.write(mAudioShortArray, 0, valuesOfInterest);
 
-                        int bytesPerSample = getBytesPerSample(mInputAudioFormat);
+                        //delay
+                        int delayMs = (int)(1000.0f * valuesOfInterest /
+                                (float)(mInputSampleRate * bytesPerSample *
+                                        mInputChannelCount));
+                        delayMs = Math.max(2, delayMs);
 
-                        int valuesAvailable = mDecoderPipe.availableToRead();
-                        if (valuesAvailable > 0 && mAudioTrack != null) {
-                            int valuesOfInterest = valuesAvailable;
-                            if (mMinBufferSizeInSamples < valuesOfInterest) {
-                                valuesOfInterest = mMinBufferSizeInSamples;
-                            }
-                            mDecoderPipe.read(mAudioShortArray, 0, valuesOfInterest);
-                            //inject into output.
-                            mAudioTrack.write(mAudioShortArray, 0, valuesOfInterest);
+                        try {
+                            Thread.sleep(delayMs);
+                        } catch (InterruptedException e) {
+                            log("interrupted exception in audio track run");
+                        }
+                    } else {
+                        //read another block if possible
 
-                            //delay
-                            int delayMs = (int)(1000.0f * valuesOfInterest /
-                                    (float)(mInputSampleRate * bytesPerSample *
-                                            mInputChannelCount));
-                            delayMs = Math.max(2, delayMs);
+                        decodeRounds++;
+                        if (!inputEosSignalled) {
+                            final int inputBufIndex = mCodec.dequeueInputBuffer(TIME_OUT_US);
+                            if (inputBufIndex >= 0) {
+                                ByteBuffer encodedBuf = mCodec.getInputBuffer(inputBufIndex);
+                                final int sampleSize =
+                                        mExtractor.readSampleData(encodedBuf, 0 /* offset */);
+                                long presentationTimeUs = 0;
+                                if (sampleSize < 0) {
+                                    inputEosSignalled = true;
+                                    log("[v] input EOS at decode round " + decodeRounds);
 
-                            try {
-                                Thread.sleep(delayMs);
-                            } catch (InterruptedException e) {
-                                e.printStackTrace();
-                            }
-                        } else {
-                            //read another block if possible
-
-                            decodeRounds++;
-                            if (!inputEosSignalled) {
-                                final int inputBufIndex = mCodec.dequeueInputBuffer(TIME_OUT_US);
-                                if (inputBufIndex >= 0) {
-                                    ByteBuffer encodedBuf = mCodec.getInputBuffer(inputBufIndex);
-                                    final int sampleSize =
-                                            mExtractor.readSampleData(encodedBuf, 0 /* offset */);
-                                    long presentationTimeUs = 0;
-                                    if (sampleSize < 0) {
-                                        inputEosSignalled = true;
-                                        log("[v] input EOS at decode round " + decodeRounds);
-
-                                    } else {
-                                        presentationTimeUs = mExtractor.getSampleTime();
-                                    }
-                                    mCodec.queueInputBuffer(inputBufIndex, 0/*offset*/,
-                                            inputEosSignalled ? 0 : sampleSize, presentationTimeUs,
-                                            (inputEosSignalled && !mLooping) ?
-                                                    MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
-                                    if (!inputEosSignalled) {
-                                        mExtractor.advance();
-                                    }
-
-                                    if (inputEosSignalled && mLooping) {
-                                        log("looping is enabled. Rewinding");
-                                        mExtractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
-                                        inputEosSignalled = false;
-                                    }
                                 } else {
-                                    log("[v] no input buffer available at decode round "
-                                            + decodeRounds);
+                                    presentationTimeUs = mExtractor.getSampleTime();
                                 }
-                            } //!inputEosSignalled
+                                mCodec.queueInputBuffer(inputBufIndex, 0/*offset*/,
+                                        inputEosSignalled ? 0 : sampleSize, presentationTimeUs,
+                                        (inputEosSignalled && !mLooping) ?
+                                                MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
+                                if (!inputEosSignalled) {
+                                    mExtractor.advance();
+                                }
 
-                            final int outputRes = mCodec.dequeueOutputBuffer(buffInfo, TIME_OUT_US);
+                                if (inputEosSignalled && mLooping) {
+                                    log("looping is enabled. Rewinding");
+                                    mExtractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+                                    inputEosSignalled = false;
+                                }
+                            } else {
+                                log("[v] no input buffer available at decode round "
+                                        + decodeRounds);
+                            }
+                        } //!inputEosSignalled
 
-                            if (outputRes >= 0) {
-                                if (buffInfo.size > 0) {
-                                    final int outputBufIndex = outputRes;
-                                    final ByteBuffer decodedBuf =
-                                            mCodec.getOutputBuffer(outputBufIndex);
+                        final int outputRes = mCodec.dequeueOutputBuffer(buffInfo, TIME_OUT_US);
 
-                                    short sValue = 0; //scaled to 16 bits
-                                    int index = 0;
-                                    for (int i = 0; i < buffInfo.size && index <
-                                            mAudioShortArray.length; i += bytesPerSample) {
-                                        switch (mInputAudioFormat) {
-                                            case AudioFormat.ENCODING_PCM_FLOAT:
-                                                sValue = (short) (decodedBuf.getFloat(i) * 32768.0);
-                                                break;
-                                            case AudioFormat.ENCODING_PCM_16BIT:
-                                                sValue = (short) decodedBuf.getShort(i);
-                                                break;
-                                            case AudioFormat.ENCODING_PCM_8BIT:
-                                                sValue = (short) ((decodedBuf.getChar(i) - 128) *
-                                                        128);
-                                                break;
-                                        }
-                                        mAudioShortArray[index] = sValue;
-                                        index++;
+                        if (outputRes >= 0) {
+                            if (buffInfo.size > 0) {
+                                final int outputBufIndex = outputRes;
+                                final ByteBuffer decodedBuf =
+                                        mCodec.getOutputBuffer(outputBufIndex);
+
+                                short sValue = 0; //scaled to 16 bits
+                                int index = 0;
+                                for (int i = 0; i < buffInfo.size && index <
+                                        mAudioShortArray.length; i += bytesPerSample) {
+                                    switch (mInputAudioFormat) {
+                                        case AudioFormat.ENCODING_PCM_FLOAT:
+                                            sValue = (short) (decodedBuf.getFloat(i) * 32768.0);
+                                            break;
+                                        case AudioFormat.ENCODING_PCM_16BIT:
+                                            sValue = (short) decodedBuf.getShort(i);
+                                            break;
+                                        case AudioFormat.ENCODING_PCM_8BIT:
+                                            sValue = (short) ((decodedBuf.getChar(i) - 128) *
+                                                    128);
+                                            break;
                                     }
-                                    mDecoderPipe.write(mAudioShortArray, 0, index);
-                                    mPipe.write(mAudioShortArray, 0, index);
+                                    mAudioShortArray[index] = sValue;
+                                    index++;
+                                }
+                                mDecoderPipe.write(mAudioShortArray, 0, index);
+                                mPipe.write(mAudioShortArray, 0, index);
 
-                                    mCodec.getOutputBuffer(outputBufIndex).position(0);
-                                    mCodec.releaseOutputBuffer(outputBufIndex,
-                                            false/*render to surface*/);
-                                    if ((buffInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) !=
-                                            0) {
-                                        outputEosSignalled = true;
-                                    }
+                                mCodec.getOutputBuffer(outputBufIndex).position(0);
+                                mCodec.releaseOutputBuffer(outputBufIndex,
+                                        false/*render to surface*/);
+                                if ((buffInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) !=
+                                        0) {
+                                    outputEosSignalled = true;
                                 }
-                            } else if (outputRes == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                                log("[w] INFO_OUTPUT_FORMAT_CHANGED at decode round " +
-                                        decodeRounds);
-                                decodeRounds = 0;
-                            } else if (outputRes == MediaCodec.INFO_TRY_AGAIN_LATER) {
-                                log("[w] INFO_TRY_AGAIN_LATER at decode round " + decodeRounds);
-                                if (!mLooping) {
-                                    outputEosSignalled = true; //quit!
-                                }
+                            }
+                        } else if (outputRes == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                            log("[w] INFO_OUTPUT_FORMAT_CHANGED at decode round " +
+                                    decodeRounds);
+                            decodeRounds = 0;
+                        } else if (outputRes == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                            log("[w] INFO_TRY_AGAIN_LATER at decode round " + decodeRounds);
+                            if (!mLooping) {
+                                outputEosSignalled = true; //quit!
                             }
                         }
                     }
@@ -288,19 +281,18 @@ public class SoundPlayerObject implements Runnable, AudioTrack.OnPlaybackPositio
             log("Context can't be null");
             return;
         }
-
-        boolean playing = isPlaying();
-        if (playing) {
-            play(false);
-        }
-        //release player
-        releasePlayer();
-        isInitialized = false;
-
         log("loading uri: " + resId);
         mResId = resId;
-        Uri uri = Uri.parse("android.resource://com.android.cts.verifier/" + resId);
+        Uri uri = Uri.parse("android.resource://" + mContext.getPackageName() + "/" + resId);
+
         if (mUseMediaPlayer) {
+            boolean playing = isPlaying();
+            if (playing) {
+                play(false);
+            }
+            //release player
+            releasePlayer();
+            isInitialized = false;
             mMediaPlayer = new MediaPlayer();
             try {
                 log("opening resource with stream type: " + mStreamType);
@@ -315,9 +307,19 @@ public class SoundPlayerObject implements Runnable, AudioTrack.OnPlaybackPositio
             mMediaPlayer.setLooping(mLooping);
             setBalance(mBalance);
             isInitialized = true;
-
+            log("done preparing media player");
+            if (playing)
+                play(true); //start playing if it was playing before
         } else {
             synchronized (mLock) {
+                boolean playing = isPlaying();
+                if (playing) {
+                    play(false);
+                }
+                //release player
+                releasePlayer();
+                isInitialized = false;
+
                 //TODO: encapsulate MediaPlayer and AudioTrack related code into separate classes
                 // with common interface. Simplify locking code.
                 mDecoderPipe.flush();
@@ -409,12 +411,11 @@ public class SoundPlayerObject implements Runnable, AudioTrack.OnPlaybackPositio
                     e.printStackTrace();
                     log("Error creating codec or extractor: " + e.toString());
                 }
-            }
-        } //mLock
-
-//        log("done preparing media player");
-        if (playing)
-            play(true); //start playing if it was playing before
+                log("done preparing media player");
+                if (playing)
+                    play(true); //start playing if it was playing before
+            } //mLock
+        }
     }
 
     public boolean isPlaying() {
@@ -446,16 +447,13 @@ public class SoundPlayerObject implements Runnable, AudioTrack.OnPlaybackPositio
         return false;
     }
 
-    public void start() {
+    private void start() {
         if (!mUseMediaPlayer) {
             synchronized (mLock) {
                 if (mPlaybackThread == null) {
                     mPlaybackThread = new Thread(this);
                     mPlaybackThread.setName("playbackThread");
                     log("Created playback thread " + mPlaybackThread);
-                }
-
-                if (!mPlaybackThread.isAlive()) {
                     mPlaybackThread.start();
                     mPlaybackThread.setPriority(Thread.MAX_PRIORITY);
                     log("Started playback thread " + mPlaybackThread);
@@ -476,26 +474,40 @@ public class SoundPlayerObject implements Runnable, AudioTrack.OnPlaybackPositio
         } else {
             synchronized (mLock) {
                 log(" called Play : " + play);
-                if (mAudioTrack != null && isInitialized) {
+                if (mAudioTrack != null && isInitialized && play != isPlaying()) {
                     if (play) {
                         log("Play");
                         mDecoderPipe.flush();
                         mPipe.flush();
                         mAudioTrack.play();
+                        mIsPlaying = true;
+                        start();
                     } else {
                         log("pause");
                         mAudioTrack.pause();
-                        isRunning = false;
+                        mIsPlaying = false;
+                        if (mPlaybackThread != null) {
+                            mPlaybackThread.interrupt();
+                            try {
+                                mPlaybackThread.join();
+                            } catch (InterruptedException e) {
+                                log(
+                                        "Interrupted exception while joining playback thread: "
+                                                + e.toString());
+                            }
+                            mPlaybackThread = null;
+                        }
                     }
                 }
             }
-            start();
         }
     }
 
     public void finish() {
-        play(false);
-        releasePlayer();
+        synchronized (mLock) {
+            play(false);
+            releasePlayer();
+        }
     }
 
     private void releasePlayer() {
@@ -504,31 +516,24 @@ public class SoundPlayerObject implements Runnable, AudioTrack.OnPlaybackPositio
             mMediaPlayer.release();
             mMediaPlayer = null;
         }
-
-        isRunning = false;
-        synchronized (mLock) {
-            if (mAudioTrack != null) {
-                mAudioTrack.stop();
-                mAudioTrack.setPlaybackPositionUpdateListener(null);
-                mAudioTrack.release();
-                mAudioTrack = null;
-            }
-        }
-
-        log("Deleting playback thread " + mPlaybackThread);
-        Thread zeThread = mPlaybackThread;
-        mPlaybackThread = null;
-
-        if (zeThread != null) {
-            log("terminating zeThread...");
-            zeThread.interrupt();
+        if (mPlaybackThread != null) {
+            log("terminating playback Thread...");
+            mIsPlaying = false;
+            mPlaybackThread.interrupt();
             try {
-                log("zeThread join...");
-                zeThread.join();
+                log("joining playback thread");
+                mPlaybackThread.join();
             } catch (InterruptedException e) {
                 log("issue deleting playback thread " + e.toString());
-                zeThread.interrupt();
             }
+            mPlaybackThread = null;
+        }
+
+        if (mAudioTrack != null) {
+            mAudioTrack.stop();
+            mAudioTrack.setPlaybackPositionUpdateListener(null);
+            mAudioTrack.release();
+            mAudioTrack = null;
         }
         isInitialized = false;
         log("Done deleting thread");
