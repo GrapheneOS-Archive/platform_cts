@@ -6,11 +6,11 @@
 #
 # The hex strings can be copied into test files (e.g. AndroidKeyStoreTest.java).
 
-# Usage: ./gen_test_vectors.sh [rsa|ec|ed25519|mldsa65|mldsa87]
+# Usage: ./gen_test_vectors.sh [rsa|ec|ed25519|mldsa44|mldsa65|mldsa87]
 ALGO=$1
 
 if [[ -z "$ALGO" ]]; then
-    echo "Usage: $0 [rsa|ec|ed25519|mldsa65|mldsa87]"
+    echo "Usage: $0 [rsa|ec|ed25519|mldsa44|mldsa65|mldsa87]"
     exit 1
 fi
 
@@ -35,6 +35,16 @@ case $ALGO in
     ed25519)
         KEYGEN_OPTIONS="ed25519"
         ;;
+    mldsa44)
+        KEYGEN_OPTIONS="mldsa44"
+        # Private key in seed format from RFC 9881 section C.1.1.1
+        cat <<EOF > userkey.pem
+-----BEGIN PRIVATE KEY-----
+MDQCAQAwCwYJYIZIAWUDBAMRBCKAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZ
+GhscHR4f
+-----END PRIVATE KEY-----
+EOF
+        ;;
     mldsa65)
         KEYGEN_OPTIONS="mldsa65"
         # Private key in seed format from RFC 9881 section C.1.2.1
@@ -56,7 +66,7 @@ GhscHR4f
 EOF
         ;;
     *)
-        echo "Usage: $0 [rsa|ec|ed25519|mldsa65|mldsa87]"
+        echo "Usage: $0 [rsa|ec|ed25519|mldsa44|mldsa65|mldsa87]"
         cd "$ORIGINAL_DIR"
         rm -rf "$WORK_DIR"
         exit 1
@@ -74,7 +84,7 @@ echo "Generating user key and CSR..."
 # We can't use `openssl` to generate the ML-DSA user key since it uses the
 # expanded seed format, which Conscrypt does not support. Instead, we use the
 # private keys in seed format from RFC 9881.
-if [[ "$ALGO" == "mldsa65" || "$ALGO" == "mldsa87" ]]; then
+if [[ "$ALGO" == "mldsa44" || "$ALGO" == "mldsa65" || "$ALGO" == "mldsa87" ]]; then
     openssl req -new -key userkey.pem -nodes \
         -subj "/C=US/O=Android/CN=TestUser" \
         -out userkey.req 2>/dev/null
@@ -100,7 +110,7 @@ openssl x509 -in cacert.pem -outform der -out cacert.der
 
 # Again, we can't use `openssl` for ML-DSA since it uses the expanded seed
 # format, which Conscrypt does not support.
-if [[ "$ALGO" == "mldsa65" || "$ALGO" == "mldsa87" ]]; then
+if [[ "$ALGO" == "mldsa44" || "$ALGO" == "mldsa65" || "$ALGO" == "mldsa87" ]]; then
     der2ascii -pem < userkey.pem > userkey_schema.txt
     ascii2der < userkey_schema.txt > userkey.der
 else
