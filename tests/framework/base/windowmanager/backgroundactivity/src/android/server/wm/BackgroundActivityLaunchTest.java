@@ -233,6 +233,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         EventReceiver receiver =
                 new EventReceiver(Event.APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY);
         Intent intent = new Intent("StartNextMatchingActivityAction");
+        intent.setPackage(APP_A_PACKAGE_NAME);
         intent.setComponent(APP_A_START_NEXT_MATCHING_ACTIVITY);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(EVENT_NOTIFIER_EXTRA, receiver.getNotifier());
