@@ -70,7 +70,7 @@ public class MlDsaTest {
      * Imports an ML-DSA key pair from the test resources into the AndroidKeyStore and returns an
      * ImportedKey instance containing the key pair.
      */
-    // TODO(b/395069350): Delete this method and use TestUtils.importIntoAndroidKeyStore once
+    // TODO(b/542568894): Delete this method and use TestUtils.importIntoAndroidKeyStore once
     // parsing the test resources works.
     // Note: This can't be defined in TestUtils because it's in a different package and can't
     // access the test resources.

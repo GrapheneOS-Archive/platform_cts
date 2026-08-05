@@ -513,7 +513,7 @@ public class KeyFactoryTest {
     @Test
     public void testGeneratePrivateRejectsTransparentKeySpec() throws Exception {
         for (String algorithm : getExpectedAlgorithmsForTee()) {
-            // TODO(b/395069350): Remove this once testGeneratePrivateRejectsTransparentKeySpecMlDsa
+            // TODO(b/542568894): Remove this once testGeneratePrivateRejectsTransparentKeySpecMlDsa
             // is merged into this test (see TODO on that test).
             if (algorithm.startsWith("ML-DSA")) {
                 continue;
@@ -546,7 +546,7 @@ public class KeyFactoryTest {
         }
     }
 
-    // TODO(b/395069350): Merge this test into testGeneratePrivateRejectsTransparentKeySpec once
+    // TODO(b/542568894): Merge this test into testGeneratePrivateRejectsTransparentKeySpec once
     // we figure out why key generation fails with the ML-DSA test resources.
     @Test
     public void testGeneratePrivateRejectsTransparentKeySpecMlDsa() throws Exception {
