@@ -24,6 +24,7 @@ import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.graphics.Bitmap;
 import android.os.SystemClock;
+import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -73,8 +74,17 @@ public final class InputMethodVisibilityVerifier {
         }
     }
 
-    private static boolean waitUntil(
+    @NonNull
+    private static String getErrorMessage(String message, @NonNull String reason) {
+        if (TextUtils.isEmpty(message)) {
+            return reason;
+        }
+        return message + " (" + reason + ")";
+    }
+
+    private static void assertUntil(
             @NonNull Duration timeout,
+            String message,
             @NonNull Function<UiAutomation, Bitmap> screenshotProvider,
             @NonNull Predicate<Bitmap> condition) {
         final Duration startTime = Duration.ofMillis(SystemClock.elapsedRealtime());
@@ -88,7 +98,7 @@ public final class InputMethodVisibilityVerifier {
         instrumentation.waitForIdle(latch::countDown);
         try {
             if (!latch.await(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                return false;
+                fail(getErrorMessage(message, "Timeout waiting for main thread to become idle"));
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -105,7 +115,7 @@ public final class InputMethodVisibilityVerifier {
             retrievedScreenshot = retrievedScreenshot || screenshot != null;
 
             if (screenshot != null && condition.test(screenshot)) {
-                return true;
+                return;
             }
             SystemClock.sleep(SCREENSHOT_TIME_SLICE);
         } while (Duration.ofMillis(SystemClock.elapsedRealtime()).compareTo(endTime) < 0);
@@ -113,10 +123,10 @@ public final class InputMethodVisibilityVerifier {
         screenshot = screenshotProvider.apply(uiAutomation);
 
         if (!retrievedScreenshot && screenshot == null) {
-            fail("Failed to retrieve any screenshot.");
+            fail(getErrorMessage(message, "Failed to retrieve any screenshot."));
         }
 
-        return screenshot != null && condition.test(screenshot);
+        assertTrue(message, screenshot != null && condition.test(screenshot));
     }
 
     /**
@@ -176,12 +186,11 @@ public final class InputMethodVisibilityVerifier {
      */
     public static void expectImeVisible(@NonNull Duration timeout, String message) {
         assertNotNull("Timeout provided to expectImeVisible is null", timeout);
-        assertTrue(
+        assertUntil(
+                timeout,
                 message,
-                waitUntil(
-                        timeout,
-                        UiAutomation::takeScreenshot,
-                        InputMethodVisibilityVerifier::containsWatermark));
+                UiAutomation::takeScreenshot,
+                InputMethodVisibilityVerifier::containsWatermark);
     }
 
     /**
@@ -194,12 +203,11 @@ public final class InputMethodVisibilityVerifier {
      */
     public static void expectImeVisible(@NonNull Duration timeout, String message, int displayId) {
         assertNotNull("Timeout provided to expectImeVisible is null", timeout);
-        assertTrue(
+        assertUntil(
+                timeout,
                 message,
-                waitUntil(
-                        timeout,
-                        uiAutomation -> takeScreenshot(uiAutomation, displayId),
-                        InputMethodVisibilityVerifier::containsWatermark));
+                uiAutomation -> takeScreenshot(uiAutomation, displayId),
+                InputMethodVisibilityVerifier::containsWatermark);
     }
 
     /**
@@ -259,12 +267,11 @@ public final class InputMethodVisibilityVerifier {
      */
     public static void expectImeInvisible(@NonNull Duration timeout, String message) {
         assertNotNull("Timeout provided to expectImeInvisible is null", timeout);
-        assertTrue(
+        assertUntil(
+                timeout,
                 message,
-                waitUntil(
-                        timeout,
-                        UiAutomation::takeScreenshot,
-                        InputMethodVisibilityVerifier::notContainsWatermark));
+                UiAutomation::takeScreenshot,
+                InputMethodVisibilityVerifier::notContainsWatermark);
     }
 
     /**
@@ -278,11 +285,10 @@ public final class InputMethodVisibilityVerifier {
     public static void expectImeInvisible(
             @NonNull Duration timeout, String message, int displayId) {
         assertNotNull("Timeout provided to expectImeInvisible is null", timeout);
-        assertTrue(
+        assertUntil(
+                timeout,
                 message,
-                waitUntil(
-                        timeout,
-                        uiAutomation -> takeScreenshot(uiAutomation, displayId),
-                        InputMethodVisibilityVerifier::notContainsWatermark));
+                uiAutomation -> takeScreenshot(uiAutomation, displayId),
+                InputMethodVisibilityVerifier::notContainsWatermark);
     }
 }
