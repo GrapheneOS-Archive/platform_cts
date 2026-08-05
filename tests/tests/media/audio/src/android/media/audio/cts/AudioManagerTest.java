@@ -43,8 +43,8 @@ import static android.media.AudioManager.VIBRATE_SETTING_ONLY_SILENT;
 import static android.media.AudioManager.VIBRATE_TYPE_NOTIFICATION;
 import static android.media.AudioManager.VIBRATE_TYPE_RINGER;
 import static android.media.AudioTrack.WRITE_BLOCKING;
-import static android.media.audio.Flags.FLAG_MULTI_DEVICE_SUPPORT_API;
 import static android.media.audio.Flags.FLAG_MANAGE_ASSISTANT_AUDIO_PERMISSION_SPECIAL;
+import static android.media.audio.Flags.FLAG_MULTI_DEVICE_SUPPORT_API;
 import static android.media.audio.Flags.FLAG_SCO_MANAGED_BY_AUDIO;
 import static android.media.audio.cts.AudioTestUtil.resetVolumeIndex;
 import static android.media.audio.cts.AudioVolumeTestRule.INIT_VOL;
@@ -1292,6 +1292,7 @@ public class AudioManagerTest {
             mAudioManager.setStreamVolume(
                     STREAM_ASSISTANT, mAudioManager.getStreamMaxVolume(STREAM_ASSISTANT), 0);
             setModeAndWaitForHandler(MODE_ASSISTANT_CONVERSATION);
+            waitForActivePlaybackToIdle();
 
             assertCallChangesStreamVolume(
                     () ->
@@ -1511,6 +1512,7 @@ public class AudioManagerTest {
             setModeAndWaitForHandler(MODE_ASSISTANT_CONVERSATION);
 
             try {
+                waitForActivePlaybackToIdle();
                 final int maxVol = mAudioManager.getStreamMaxVolume(AudioManager.STREAM_ASSISTANT);
                 final int currentVol = mAudioManager.getStreamVolume(AudioManager.STREAM_ASSISTANT);
 
@@ -3743,6 +3745,41 @@ public class AudioManagerTest {
 
     }
 
+    /**
+     * Waits for all active audio playback configurations to become idle using an {@link
+     * AudioPlaybackCallback} without polling or sleeping.
+     *
+     * <p>Preceding tests in a CTS suite can leave audio tracks playing or draining in native
+     * AudioPolicyManager, causing {@code getActiveStreamType(USE_DEFAULT_STREAM_TYPE)} in
+     * AudioService to return the overriding active stream (e.g., STREAM_VOICE_CALL) instead of
+     * STREAM_ASSISTANT. Waiting for active playback configurations to become idle ensures a clean
+     * stream state for default stream volume assertions.
+     */
+    private void waitForActivePlaybackToIdle() throws Exception {
+        if (mAudioManager.getActivePlaybackConfigurations().isEmpty()) {
+            return;
+        }
+        final CompletableFuture<Void> idleFuture = new CompletableFuture<>();
+        final AudioPlaybackCallback callback =
+                new AudioPlaybackCallback() {
+                    @Override
+                    public synchronized void onPlaybackConfigChanged(
+                            List<AudioPlaybackConfiguration> configs) {
+                        if (configs.isEmpty()) {
+                            idleFuture.complete(null);
+                        }
+                    }
+                };
+        mAudioManager.registerAudioPlaybackCallback(
+                callback, new Handler(android.os.Looper.getMainLooper()));
+        try {
+            if (!mAudioManager.getActivePlaybackConfigurations().isEmpty()) {
+                idleFuture.get(FUTURE_WAIT_SECS, TimeUnit.SECONDS);
+            }
+        } finally {
+            mAudioManager.unregisterAudioPlaybackCallback(callback);
+        }
+    }
 
     private void pollWithBackoff(BooleanSupplier isDone, long initialMs,
             long backoff, long maxBackoff, long timeout) {
