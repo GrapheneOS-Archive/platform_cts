@@ -60,6 +60,8 @@ import android.util.Log;
 import android.util.Size;
 import android.view.Surface;
 import android.view.TextureView;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 
 import androidx.test.rule.ActivityTestRule;
@@ -229,6 +231,63 @@ public class Camera2MultiViewTestCase extends Camera2ParameterizedTestCase {
             }
         }
         handler.post(new TransformUpdater(textureView, transformMatrix));
+    }
+
+    /**
+     * Update layout dimensions for TextureViews on the UI thread to match previewSize, preventing
+     * asynchronous UI layout passes from overwriting SurfaceTexture buffer sizes.
+     */
+    protected void updateTextureViewSize(final Size size, final int numViews) {
+        final ConditionVariable layoutDone = new ConditionVariable();
+        Handler handler = new Handler(Looper.getMainLooper());
+        handler.post(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        for (int i = 0; i < numViews; i++) {
+                            ViewGroup.LayoutParams params = mTextureView[i].getLayoutParams();
+                            params.width = size.getWidth();
+                            params.height = size.getHeight();
+                            mTextureView[i].setLayoutParams(params);
+                        }
+                        // ViewTreeObserver is global to the entire window hierarchy. An
+                        // OnGlobalLayoutListener on mTextureView[0] observes the single layout pass
+                        // that measures and positions all views in the hierarchy
+                        // (mTextureView[0..numViews-1]).
+                        final ViewTreeObserver.OnGlobalLayoutListener listener =
+                                new ViewTreeObserver.OnGlobalLayoutListener() {
+                                    @Override
+                                    public void onGlobalLayout() {
+                                        mTextureView[0]
+                                                .getViewTreeObserver()
+                                                .removeOnGlobalLayoutListener(this);
+                                        layoutDone.open();
+                                    }
+                                };
+                        mTextureView[0].getViewTreeObserver().addOnGlobalLayoutListener(listener);
+                        mTextureView[0].requestLayout();
+                        // Post a runnable on the main thread queue as a fallback. onGlobalLayout
+                        // may not be dispatched if the views are already laid out with the exact
+                        // requested dimensions (no layout bounds changed) or during window/activity
+                        // transitions. The posted runnable executes sequentially on the UI thread
+                        // after
+                        // any pending layout traversals, ensuring layoutDone is opened and the
+                        // listener is cleaned up.
+                        mTextureView[0].post(
+                                new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        if (mTextureView[0].getViewTreeObserver().isAlive()) {
+                                            mTextureView[0]
+                                                    .getViewTreeObserver()
+                                                    .removeOnGlobalLayoutListener(listener);
+                                        }
+                                        layoutDone.open();
+                                    }
+                                });
+                    }
+                });
+        assertTrue("Timeout waiting for TextureView layout update", layoutDone.block(5000));
     }
 
     protected void openCamera(String cameraId) throws Exception {
