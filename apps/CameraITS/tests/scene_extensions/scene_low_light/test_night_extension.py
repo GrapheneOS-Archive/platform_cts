@@ -192,7 +192,8 @@ class NightExtensionTest(its_base_test.ItsBaseTest):
 
       its_session_utils.load_scene(
           cam, props, self.scene, self.tablet, self.chart_distance,
-          lighting_check=False, log_path=self.log_path)
+          lighting_check=False, log_path=self.log_path,
+          chart_scaling=self.chart_scaling)
 
       # Determine capture width, height, and format
       for format_name, format_constant in _IMAGE_FORMATS_TO_CONSTANTS:
@@ -256,7 +257,8 @@ class NightExtensionTest(its_base_test.ItsBaseTest):
       self.setup_tablet()
       its_session_utils.load_scene(
           cam, props, self.scene, self.tablet, self.chart_distance,
-          lighting_check=False, log_path=self.log_path)
+          lighting_check=False, log_path=self.log_path,
+          chart_scaling=self.chart_scaling)
 
       out_surfaces = {
           'format': accepted_format, 'width': width, 'height': height}

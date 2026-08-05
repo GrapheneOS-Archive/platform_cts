@@ -190,7 +190,8 @@ class LowLightBoostTest(its_base_test.ItsBaseTest):
 
       its_session_utils.load_scene(
           cam, props, self.scene, self.tablet, self.chart_distance,
-          lighting_check=False, log_path=self.log_path)
+          lighting_check=False, log_path=self.log_path,
+          chart_scaling=self.chart_scaling)
 
       time.sleep(_BRIGHTNESS_SETTING_CHANGE_WAIT_SEC)
       cam.do_3a()
@@ -227,7 +228,8 @@ class LowLightBoostTest(its_base_test.ItsBaseTest):
       self.setup_tablet()
       its_session_utils.load_scene(
           cam, props, self.scene, self.tablet, self.chart_distance,
-          lighting_check=False, log_path=self.log_path)
+          lighting_check=False, log_path=self.log_path,
+          chart_scaling=self.chart_scaling)
 
       # Set tablet brightness to darken scene
       props = cam.get_camera_properties()
