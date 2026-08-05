@@ -90,12 +90,17 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
      */
     private static final String ACTIVITY_CLASS = APP_PKG + ".CarWatchdogTestActivity";
 
-    /**
-     * The command to start a custom performance collection with CarWatchdog.
-     */
+    /** The command to start a custom performance collection with CarWatchdog. */
     private static final String START_CUSTOM_PERF_COLLECTION_CMD =
             "dumpsys android.automotive.watchdog.ICarWatchdog/default --start_perf --max_duration"
-                    + " 600 --interval 1";
+                    + " 600 --interval 1 --filter_packages "
+                    + APP_PKG
+                    + ","
+                    + WATCHDOG_TEST_PKG
+                    + ","
+                    + WATCHDOG_APP_PKG
+                    + ","
+                    + WATCHDOG_APP_PKG_2;
 
     /**
      * The command to stop a custom performance collection in CarWatchdog.
@@ -112,11 +117,10 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
                     + "--reset_resource_overuse_stats %s,%s,%s",
                     APP_PKG, WATCHDOG_APP_SHARED_USER_ID, WATCHDOG_TEST_PKG);
 
-    /**
-     * The command to kill a package due to resource overuse.
-     */
+    /** The command to kill a package due to resource overuse. */
     private static final String RESOURCE_OVERUSE_KILL_CMD =
-            String.format("cmd -w car_service watchdog-resource-overuse-kill %s", WATCHDOG_TEST_PKG);
+            String.format(
+                    "cmd -w car_service watchdog-resource-overuse-kill %s", WATCHDOG_TEST_PKG);
 
     /** The command to wait for car_service to be ready. */
     private static final String WAIT_FOR_CAR_SERVICE_CMD = "cmd -w car_service get-vhal-backend";
@@ -617,10 +621,14 @@ public class CarWatchdogHostTest extends CarHostJUnit4TestCase {
         CLog.i("Waiting for test package %s to be registered", WATCHDOG_TEST_PKG);
         AtomicReference<String> pmOutput = new AtomicReference<>();
         try {
-            PollingCheck.check("Test package not registered after reboot",
+            PollingCheck.check(
+                    "Test package not registered after reboot",
                     DEVICE_RESPONSE_TIMEOUT_MS,
                     () -> {
-                        String result = getDevice().executeShellCommand("pm list instrumentation " + WATCHDOG_TEST_PKG);
+                        String result =
+                                getDevice()
+                                        .executeShellCommand(
+                                                "pm list instrumentation " + WATCHDOG_TEST_PKG);
                         pmOutput.set(result);
                         return result.contains(WATCHDOG_TEST_PKG);
                     });

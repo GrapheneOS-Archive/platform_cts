@@ -327,7 +327,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
 
         boolean hasUsbMic = getUsbMic() != null;
 
-        enableTestUI(hasUsbMic);
+        enableTestUI(true);
 
         if (hasUsbMic) {
             mUsbStatusText.setText(getString(R.string.audio_frequency_ref_mic_detected));
@@ -408,9 +408,6 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
     }
 
     private void playerTransport(boolean play) {
-        if (!mSPlayer.isAlive()) {
-            mSPlayer.start();
-        }
         mSPlayer.play(play);
     }
 

@@ -22,6 +22,7 @@ android_test {
     defaults: ["cts_defaults"],
     platform_apis: true,
     static_libs: [
+        "android.app.supervision.flags-aconfig-java",
         "android.app.usage.flags-aconfig-java",
         "androidx.test.rules",
         "compatibility-device-util-axt",

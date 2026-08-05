@@ -92,6 +92,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -499,16 +500,13 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                 }
 
                 if (mIsFoldableDevice) {
-                    if (!mIsDeviceFolded) {
-                        if (!mToBeTestedCameraIdsUnfolded.contains(cameraId)) {
-                            Log.e(TAG, "Unknown camera id " + cameraId + " reported to ITS");
-                            return;
-                        }
-                    } else {
-                        if (!mToBeTestedCameraIdsFolded.contains(cameraId)) {
-                            Log.e(TAG, "Unknown camera id " + cameraId + " reported to ITS");
-                            return;
-                        }
+                    boolean isValidCamera = (mToBeTestedCameraIdsUnfolded != null
+                            && mToBeTestedCameraIdsUnfolded.contains(cameraId))
+                            || (mToBeTestedCameraIdsFolded != null
+                            && mToBeTestedCameraIdsFolded.contains(cameraId));
+                    if (!isValidCamera) {
+                        Log.e(TAG, "Unknown camera id " + cameraId + " reported to ITS");
+                        return;
                     }
                 } else {
                     if (!mToBeTestedCameraIds.contains(cameraId)) {
@@ -561,7 +559,8 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                         try {
                             JSONObject sceneResult = jsonResults.getJSONObject(scene);
                             if (sceneResult.has(FOLDED_STATE_KEY)) {
-                                camJsonObj.put(FOLDED_STATE_KEY, sceneResult.getString(FOLDED_STATE_KEY));
+                                camJsonObj.put(FOLDED_STATE_KEY,
+                                        sceneResult.getString(FOLDED_STATE_KEY));
                             }
                             Log.v(TAG, sceneResult.toString());
                             String result = sceneResult.optString("result", null);
@@ -569,7 +568,8 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                                 addError(errorKey, "Result for " + scene + " is null");
                                 continue;
                             }
-                            Log.i(TAG, "ITS camera" + cameraId + " " + scene + ": result:" + result);
+                            Log.i(TAG, "ITS camera" + cameraId + " "
+                                    + scene + ": result:" + result);
                             if (!RESULT_VALUES.contains(result)) {
                                 addError(errorKey, "Unknown result for " + scene + ": " + result);
                                 continue;
@@ -578,7 +578,8 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                             if (result.equals(RESULT_PASS) || result.equals(RESULT_FAIL)) {
                                 boolean pass = result.equals(RESULT_PASS);
                                 mExecutedScenes.put(key, pass);
-                                // Get start/end time per camera/scene for result history collection.
+                                // Get start/end time per camera/scene for
+                                // result history collection.
                                 mStartTime = sceneResult.getLong("start");
                                 mEndTime = sceneResult.getLong("end");
                                 String summary = sceneResult.optString("summary");
@@ -586,22 +587,29 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                                     mSummaryMap.put(key, summary);
                                 }
                                 // Create history collection
-                                TestResultHistoryCollection historyCollection = new TestResultHistoryCollection();
+                                TestResultHistoryCollection historyCollection =
+                                        new TestResultHistoryCollection();
                                 List<TestResultHistory.TestDetails> testDetails = new ArrayList<>();
                                 if (!summary.equals("")) {
                                     addSubTestsToDetails(testDetails, summary);
                                 }
                                 mIsAutomated = true;
                                 // Add the scene level history with details
-                                historyCollection.addAll(testId(cameraId, scene),
-                                        new HashSet<TestResultHistory.ExecutionRecord>(), testDetails);
+                                String cleanTestId = testId(cameraId, scene);
+                                int resultStatus = pass
+                                        ? TestResult.TEST_RESULT_PASSED
+                                        : TestResult.TEST_RESULT_FAILED;
+                                historyCollection.addAll(
+                                        cleanTestId,
+                                        new HashSet<
+                                                TestResultHistory.ExecutionRecord>(),
+                                        testDetails);
 
-                                setTestResult(testId(cameraId, scene), pass
-                                        ? TestResult.TEST_RESULT_PASSED : TestResult.TEST_RESULT_FAILED,
+                                setTestResult(cleanTestId, resultStatus,
                                         null /*testDetails*/, historyCollection);
                                 Log.e(
                                         TAG,
-                                        "setTestResult for " + testId(cameraId, scene) + ": " + result);
+                                        "setTestResult for " + cleanTestId + ": " + result);
                             } // do nothing for NOT_EXECUTED scenes
 
                             if (!sceneResult.isNull("mpc_metrics")) {
@@ -609,28 +617,38 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                                 for (int i = 0; i < metrics.length(); i++) {
                                     String mpcResult = metrics.getString(i);
                                     try {
-                                        Requirement updatedReq = matchMpcResult(cameraId, mpcResult);
+                                        Requirement updatedReq =
+                                                matchMpcResult(cameraId, mpcResult);
                                         if (updatedReq == null) {
-                                            addError(errorKey, "Error parsing MPC result string:" + mpcResult);
+                                            addError(errorKey,
+                                                    "Error parsing MPC result string:"
+                                                    + mpcResult);
                                         } else {
                                             updatedMpcReqs.add(updatedReq);
                                         }
                                     } catch (Exception e) {
-                                        addError(errorKey, "Error parsing MPC result string:" + mpcResult, e);
+                                        addError(errorKey,
+                                                "Error parsing MPC result string:"
+                                                + mpcResult, e);
                                     }
                                 }
                             }
 
                             if (!sceneResult.isNull("performance_metrics")) {
-                                JSONArray perfMetrics = sceneResult.getJSONArray("performance_metrics");
+                                JSONArray perfMetrics =
+                                        sceneResult.getJSONArray("performance_metrics");
                                 for (int i = 0; i < perfMetrics.length(); i++) {
                                     String perfResult = perfMetrics.getString(i);
                                     try {
                                         if (!matchPerfMetricsResult(perfResult, camJsonObj)) {
-                                            addError(errorKey, "Error parsing perf result string:" + perfResult);
+                                            addError(errorKey,
+                                                    "Error parsing perf result string:"
+                                                    + perfResult);
                                         }
                                     } catch (Exception e) {
-                                        addError(errorKey, "Error parsing perf result string:" + perfResult, e);
+                                        addError(errorKey,
+                                                "Error parsing perf result string:"
+                                                + perfResult, e);
                                     }
                                 }
                             }
@@ -640,18 +658,23 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                                 try {
                                     JSONArray featureQueryProtos =
                                             sceneResult.getJSONArray(FEATURE_COMBINATION_QUERY_KEY);
-                                    if (featureQueryProtos != null && featureQueryProtos.length() > 0) {
-                                        String featureQueryProtoFileName = featureQueryProtos.getString(0);
+                                    if (featureQueryProtos != null
+                                            && featureQueryProtos.length() > 0) {
+                                        String featureQueryProtoFileName =
+                                                featureQueryProtos.getString(0);
                                         StringBuilder protoStrBuilder = new StringBuilder();
                                         appendFileContentToSummary(
                                                 protoStrBuilder,
                                                 "/sdcard/" + featureQueryProtoFileName,
                                                 /*deleteFile*/ true);
                                         camJsonObj.put(
-                                                FEATURE_COMBINATION_QUERY_KEY, protoStrBuilder.toString());
+                                                FEATURE_COMBINATION_QUERY_KEY,
+                                                protoStrBuilder.toString());
                                     }
                                 } catch (Exception e) {
-                                    addError(errorKey, "Error parsing feature combination query proto", e);
+                                    addError(errorKey,
+                                            "Error parsing feature combination query "
+                                            + "proto", e);
                                 }
                             }
                         } catch (JSONException e) {
@@ -680,8 +703,30 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
                     return;
                 }
 
-                // Set summary if all scenes reported
-                if (mSummaryMap.keySet().containsAll(mAllScenes)) {
+                // Set summary if all scenes reported for the current state
+                Set<ResultKey> expectedScenes = mAllScenes;
+                if (mIsFoldableDevice) {
+                    expectedScenes = new HashSet<>();
+                    List<String> currentCams = mIsDeviceFolded
+                            ? mToBeTestedCameraIdsFolded : mToBeTestedCameraIdsUnfolded;
+                    if (currentCams != null) {
+                        for (ResultKey k : mAllScenes) {
+                            if (currentCams.contains(k.cameraId)) {
+                                if (k.cameraId.contains(mPrimaryFrontCameraId)) {
+                                    if (mIsDeviceFolded && k.sceneId.endsWith("_folded")) {
+                                        expectedScenes.add(k);
+                                    } else if (!mIsDeviceFolded && !k.sceneId.endsWith("_folded")) {
+                                        expectedScenes.add(k);
+                                    }
+                                } else {
+                                    expectedScenes.add(k);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!expectedScenes.isEmpty() && mSummaryMap.keySet().containsAll(expectedScenes)) {
                     // Save test summary
                     StringBuilder summary = new StringBuilder();
                     for (String path : mSummaryMap.values()) {
@@ -1504,12 +1549,10 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
     // To separate the tests in folded and unfolded states, CtsVerifier adds a [folded]
     // suffix to the test id in its internal database depending on the state of the "Folded"
     // toggle button. However, CameraITS has tests that it needs to persist across both folded
-    // and unfolded states.To get the test results to persist, we need CtsVerifier to store and
-    // look up the same test id regardless of the toggle button state.
-    // TODO(b/282804139): Update CTS tests to allow activities to write tests that persist
-    // across the states
+    // and unfolded states. Dual-mode test persistence (b/282804139) is handled by marking
+    // test items as passInEitherMode and recording execution results under both display mode IDs.
     protected String testId(String cam, String scene) {
-        return "Camera_ITS_" + cam + "_" + scene + "[folded]";
+        return "Camera_ITS_" + cam + "_" + scene;
     }
 
     protected boolean isFoldableDevice() {
@@ -1570,43 +1613,57 @@ public abstract class ItsTestActivity extends DialogTestListActivity {
     }
 
     protected void setupItsTestsForFoldableDevice(ArrayTestListAdapter adapter) {
-        List<String> toBeTestedCameraIds = new ArrayList<String>();
-        if (mIsDeviceFolded) {
-            toBeTestedCameraIds = mToBeTestedCameraIdsFolded;
-        } else {
-            toBeTestedCameraIds = mToBeTestedCameraIdsUnfolded;
+        Set<String> toBeTestedCameraIdsSet = new LinkedHashSet<>();
+        if (mToBeTestedCameraIdsFolded != null) {
+            toBeTestedCameraIdsSet.addAll(mToBeTestedCameraIdsFolded);
+        }
+        if (mToBeTestedCameraIdsUnfolded != null) {
+            toBeTestedCameraIdsSet.addAll(mToBeTestedCameraIdsUnfolded);
+        }
+        if (toBeTestedCameraIdsSet.isEmpty()) {
+            List<String> avail = getCameraIdsAvailableForTesting();
+            if (avail != null) {
+                toBeTestedCameraIdsSet.addAll(avail);
+            }
         }
 
-        for (String cam : toBeTestedCameraIds) {
+        for (String cam : toBeTestedCameraIdsSet) {
             List<String> scenes = cam.contains(ItsUtils.CAMERA_ID_TOKENIZER)
                     ? mHiddenPhysicalCameraSceneIds : mSceneIds;
+            boolean passInEitherMode = !cam.contains(mPrimaryFrontCameraId);
             for (String scene : scenes) {
                 // Add camera and scene combinations in mAllScenes to avoid adding n/a scenes for
                 // devices with sub-cameras.
-                if (cam.contains(mPrimaryFrontCameraId) && mIsDeviceFolded) {
-                    scene = scene + "_folded";
+                if (!mAllScenes.contains(new ResultKey(cam, scene))) {
+                    Log.i(TAG, "Adding cam_id: " + cam + " scene: " + scene);
+                    mAllScenes.add(new ResultKey(cam, scene));
+                    adapter.add(new DialogTestListItem(this,
+                            testTitle(cam, scene),
+                            testId(cam, scene),
+                            passInEitherMode));
                 }
-                // Rear camera scenes will be added only once.
-                if (mAllScenes.contains(new ResultKey(cam, scene))) {
-                    continue;
+                if (cam.contains(mPrimaryFrontCameraId)) {
+                    String sceneFolded = scene + "_folded";
+                    if (!mAllScenes.contains(new ResultKey(cam, sceneFolded))) {
+                        Log.i(TAG, "Adding cam_id: " + cam + "scene: " + sceneFolded);
+                        mAllScenes.add(new ResultKey(cam, sceneFolded));
+                        adapter.add(new DialogTestListItem(this,
+                                testTitle(cam, sceneFolded),
+                                testId(cam, sceneFolded),
+                                passInEitherMode));
+                    }
                 }
-                // TODO(ruchamk): Remove extra logging after testing.
-                Log.i(TAG, "Adding cam_id: " + cam + "scene: " + scene);
-                mAllScenes.add(new ResultKey(cam, scene));
-                adapter.add(new DialogTestListItem(this,
-                        testTitle(cam, scene),
-                        testId(cam, scene)));
             }
         }
         Log.d(TAG, "Total combinations to test on this device:"
                 + mAllScenes.size() + " folded? " + mIsDeviceFolded);
         if (mIsDeviceFolded) {
             mFoldedTestSetupDone = true;
-            Log.i(TAG, "mFoldedTestSetupDone");
         } else {
             mUnfoldedTestSetupDone = true;
-            Log.i(TAG, "mUnfoldedTestSetupDone");
         }
+        Log.i(TAG, "mFoldedTestSetupDone: " + mFoldedTestSetupDone
+                + " mUnfoldedTestSetupDone: " + mUnfoldedTestSetupDone);
         if (mFoldedTestSetupDone && mUnfoldedTestSetupDone) {
             Log.d(TAG, "Total combinations to test on this foldable "
                     + "device for both states:" + mAllScenes.size());

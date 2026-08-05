@@ -213,10 +213,22 @@
             android:text="Start BLE Advertising" />
 
         <Button
+            android:id="@+id/startAdvertisingButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Start BT Advertising" />
+
+        <Button
             android:id="@+id/connectLeButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Connect LE and Attach Transport" />
+
+        <Button
+            android:id="@+id/connectAndAttachButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Connect RFCOMM and Attach Transport" />
 
         <Button
             android:id="@+id/detachTransportButton"

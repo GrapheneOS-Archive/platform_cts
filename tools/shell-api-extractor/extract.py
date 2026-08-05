@@ -56,160 +56,62 @@ SERVICE_NAME_OVERRIDES = {
     "DeviceConfigService": "device_config"
 }
 
-SETPROP_MAPPINGS = {
-    "setprop": [{
-        "package": "android.os",
-        "class": "SystemProperties",
-        "method": "set",
-        "parameters": ["java.lang.String", "java.lang.String"]
-    }]
-}
-
-SETTINGS_MAPPINGS = {
-    "get": [{
-        "package": "com.android.providers.settings",
-        "class": "SettingsService",
-        "method": "getForUser",
-        "parameters": ["android.content.IContentProvider", "int", "int", "java.lang.String", "java.lang.String"]
-    }],
-    "put": [{
-        "package": "com.android.providers.settings",
-        "class": "SettingsService",
-        "method": "putForUser",
-        "parameters": ["android.content.IContentProvider", "int", "int", "java.lang.String", "java.lang.String", "java.lang.String", "java.lang.String", "boolean", "boolean"]
-    }],
-    "delete": [{
-        "package": "com.android.providers.settings",
-        "class": "SettingsService",
-        "method": "deleteForUser",
-        "parameters": ["android.content.IContentProvider", "int", "int", "java.lang.String", "java.lang.String"]
-    }],
-    "list": [{
-        "package": "com.android.providers.settings",
-        "class": "SettingsService",
-        "method": "listForUser",
-        "parameters": ["android.content.IContentProvider", "int", "java.lang.String"]
-    }],
-    "reset": [{
-        "package": "com.android.providers.settings",
-        "class": "SettingsService",
-        "method": "resetForUser",
-        "parameters": ["android.content.IContentProvider", "int", "int", "java.lang.String", "java.lang.String"]
-    }]
-}
-
-DEVICE_CONFIG_MAPPINGS = {
-    "get": [{
-        "package": "android.provider",
-        "class": "DeviceConfig",
-        "method": "getProperty",
-        "parameters": ["java.lang.String", "java.lang.String"]
-    }],
-    "put": [{
-        "package": "android.provider",
-        "class": "DeviceConfig",
-        "method": "setProperty",
-        "parameters": ["java.lang.String", "java.lang.String", "java.lang.String", "boolean"]
-    }],
-    "override": [{
-        "package": "android.provider",
-        "class": "DeviceConfig",
-        "method": "setLocalOverride",
-        "parameters": ["java.lang.String", "java.lang.String", "java.lang.String"]
-    }],
-    "clear_override": [{
-        "package": "android.provider",
-        "class": "DeviceConfig",
-        "method": "clearLocalOverride",
-        "parameters": ["java.lang.String", "java.lang.String"]
-    }],
-    "delete": [{
-        "package": "android.provider",
-        "class": "DeviceConfig",
-        "method": "deleteProperty",
-        "parameters": ["java.lang.String", "java.lang.String"]
-    }],
-    "list": [{
-        "package": "com.android.providers.settings",
-        "class": "DeviceConfigService",
-        "method": "listAll",
-        "parameters": ["android.content.IContentProvider"]
-    }],
-    "list_namespaces": [{
-        "package": "com.android.providers.settings",
-        "class": "DeviceConfigService",
-        "method": "listNamespaces",
-        "parameters": ["android.content.IContentProvider"]
-    }],
-    "list_local_overrides": [{
-        "package": "com.android.providers.settings",
-        "class": "DeviceConfigService",
-        "method": "listLocalOverrides",
-        "parameters": ["android.content.IContentProvider"]
-    }],
-    "reset": [{
-        "package": "com.android.providers.settings",
-        "class": "DeviceConfigService",
-        "method": "resetForUser",
-        "parameters": ["android.content.IContentProvider", "int", "int", "java.lang.String", "java.lang.String"]
-    }],
-    "set_sync_disabled_for_tests": [{
-        "package": "android.provider",
-        "class": "DeviceConfig",
-        "method": "setSyncDisabledMode",
-        "parameters": ["int"]
-    }],
-    "get_sync_disabled_for_tests": [{
-        "package": "android.provider",
-        "class": "DeviceConfig",
-        "method": "getSyncDisabledMode",
-        "parameters": []
-    }]
-}
-
 def find_class_file(root_dir, current_file_path, class_name):
     # 1. Same directory
-    current_dir = os.path.dirname(current_file_path)
-    path = os.path.join(current_dir, class_name + ".java")
-    if os.path.exists(path):
-        return path
+    if current_file_path:
+        current_dir = os.path.dirname(current_file_path)
+        path = os.path.join(current_dir, class_name + ".java")
+        if os.path.exists(path):
+            return path
 
+    fqn = None
     # 2. Parse imports in current file to find fully qualified name
-    with open(current_file_path, 'r', errors='ignore') as f:
-        content = f.read()
+    if current_file_path and os.path.exists(current_file_path):
+        with open(current_file_path, 'r', errors='ignore') as f:
+            content = f.read()
 
-    # Look for explicit import: import a.b.ClassName;
-    import_match = re.search(r'import\s+(?:static\s+)?([\w.]+)\.' + class_name + r'\s*;', content)
-    if import_match:
-        fqn = import_match.group(1) + "." + class_name
-        common_roots = [
-            "frameworks/base/core/java",
-            "frameworks/base/services/core/java",
-            "frameworks/base/services/devicepolicy/java",
-            "frameworks/base/services/usage/java",
-        ]
-        for root in common_roots:
-            for ext in [".java", ".aidl"]:
-                full_path = os.path.join(root_dir, root, fqn.replace(".", "/") + ext)
-                if os.path.exists(full_path):
-                    return full_path
+        # Look for explicit import: import a.b.ClassName;
+        import_match = re.search(r'import\s+(?:static\s+)?([\w.]+)\.' + class_name + r'\s*;', content)
+        if import_match:
+            fqn = import_match.group(1) + "." + class_name
+            common_roots = [
+                "frameworks/base/core/java",
+                "frameworks/base/services/core/java",
+                "frameworks/base/services/devicepolicy/java",
+                "frameworks/base/services/usage/java",
+            ]
+            for root in common_roots:
+                for ext in [".java", ".aidl"]:
+                    full_path = os.path.join(root_dir, root, fqn.replace(".", "/") + ext)
+                    if os.path.exists(full_path):
+                        return full_path
 
     # 3. Walk parent directories (fallback heuristic)
-    parent_dir = os.path.dirname(current_dir)
-    for root, dirs, files in os.walk(parent_dir):
-        if class_name + ".java" in files:
-            return os.path.join(root, class_name + ".java")
-        if class_name + ".aidl" in files:
-             return os.path.join(root, class_name + ".aidl")
+    if current_file_path:
+        parent_dir = os.path.dirname(os.path.dirname(current_file_path))
+        if os.path.exists(parent_dir):
+            for root, dirs, files in os.walk(parent_dir):
+                if class_name + ".java" in files:
+                    return os.path.join(root, class_name + ".java")
+                if class_name + ".aidl" in files:
+                     return os.path.join(root, class_name + ".aidl")
 
     # 4. Search globally in frameworks/base and packages/modules as fallback
+    expected_rel_path = fqn.replace(".", "/") + ".java" if fqn else (class_name + ".java")
+    expected_rel_aidl = fqn.replace(".", "/") + ".aidl" if fqn else (class_name + ".aidl")
     for search_base in ["frameworks/base", "packages/modules"]:
         base_path = os.path.join(root_dir, search_base)
         if os.path.exists(base_path):
              for root, dirs, files in os.walk(base_path):
-                 if class_name + ".java" in files:
-                     return os.path.join(root, class_name + ".java")
-                 if class_name + ".aidl" in files:
+                 full_path = os.path.join(root, class_name + ".java")
+                 if os.path.exists(full_path) and full_path.endswith(expected_rel_path):
+                     return full_path
+                 full_path_aidl = os.path.join(root, class_name + ".aidl")
+                 if os.path.exists(full_path_aidl) and full_path_aidl.endswith(expected_rel_aidl):
+                     return full_path_aidl
+                 if not fqn and (class_name + ".java" in files or class_name + ".aidl" in files):
+                     if class_name + ".java" in files:
+                         return os.path.join(root, class_name + ".java")
                      return os.path.join(root, class_name + ".aidl")
     return None
 
@@ -307,6 +209,13 @@ def parse_class_details(file_path, target_method, root_dir):
     for imp in import_matches:
         imports.append(imp)
 
+    def_regex = r'(?:public|protected|private|static|final|native|synchronized|\s)+[\w<>\[\]_.]+\s+' + target_method + r'\s*\(([^)]*)\)\s*(?:throws\s+[\w.,\s]+)?\s*[\{;]'
+    def_match = re.search(def_regex, content)
+    if def_match:
+        params_str = def_match.group(1)
+        resolved_params = parse_parameters(params_str, package, imports, file_path, root_dir)
+        return package, resolved_params
+
     idx = 0
     while True:
         match_idx = content.find(target_method + "(", idx)
@@ -317,12 +226,12 @@ def parse_class_details(file_path, target_method, root_dir):
         if end_idx != -1:
             params_str = content[match_idx + len(target_method) + 1 : end_idx]
             after_params = content[end_idx+1:end_idx+100].strip()
-            pre_content = content[max(0, match_idx-10):match_idx]
+            pre_content = content[max(0, match_idx-50):match_idx]
             is_call = False
-            if pre_content.strip().endswith(".") or "new " in pre_content:
+            if pre_content.strip().endswith(".") or "new " in pre_content or "=" in pre_content or "(" in pre_content:
                  is_call = True
 
-            if not is_call and (after_params.startswith("{") or after_params.startswith("throws") or after_params.startswith(";") or "implements" in after_params or "extends" in after_params):
+            if not is_call and (after_params.startswith("{") or after_params.startswith("throws") or after_params.startswith(";")):
                  resolved_params = parse_parameters(params_str, package, imports, file_path, root_dir)
                  return package, resolved_params
         idx = match_idx + 1
@@ -402,11 +311,18 @@ def get_method_body_and_cmd_var(content, method_name):
 def extract_mappings(file_path, root_dir):
     class_name_default = os.path.basename(file_path).replace(".java", "")
     if file_path in ["setprop", "SystemProperties"] or class_name_default == "SystemProperties":
-        return SETPROP_MAPPINGS, "SystemProperties"
-    if class_name_default == "SettingsService":
-        return SETTINGS_MAPPINGS, "SettingsService"
-    if class_name_default == "DeviceConfigService":
-        return DEVICE_CONFIG_MAPPINGS, "DeviceConfigService"
+        sys_prop_file = find_class_file(root_dir, "", "SystemProperties")
+        if sys_prop_file and os.path.exists(sys_prop_file):
+            pkg, params = parse_class_details(sys_prop_file, "set", root_dir)
+            return {
+                "setprop": [{
+                    "package": pkg or "android.os",
+                    "class": "SystemProperties",
+                    "method": "set",
+                    "parameters": params or ["java.lang.String", "java.lang.String"]
+                }]
+            }, "SystemProperties"
+        raise FileNotFoundError("SystemProperties.java not found")
 
     if not os.path.exists(file_path):
         raise FileNotFoundError(f"File not found: {file_path}")
@@ -421,7 +337,7 @@ def extract_mappings(file_path, root_dir):
         constants[name] = val
 
     # 2. Find candidate fields
-    fields = re.findall(r'(?:private|public|protected|static|final|\s)+(\w+)\s+(\w+)\s*(?:=.*?)?;', content)
+    fields = re.findall(r'(?:private|public|protected)\s+(?:static\s+)?(?:final\s+)?([\w$]+)\s+(\w+)\s*(?:=.*?)?;', content)
     candidate_fields = {}
 
     exclude_types = [
@@ -431,7 +347,8 @@ def extract_mappings(file_path, root_dir):
         "List", "Map", "Set", "ArrayList", "HashMap", "HashSet", "SparseArray", "ArrayMap", "IntArray", "Pair",
         "Object", "Class", "Thread", "Executor", "BiConsumer", "Runnable",
         "Duration", "Injector", "NotificationHelper", "HandoffControllerCache",
-        "return", "throw", "Shell", "BinderService", "LocalService", "Lifecycle"
+        "return", "throw", "Shell", "BinderService", "LocalService", "Lifecycle",
+        "Bundle", "AttributionSource", "IContentProvider"
     ]
 
     for f_type, f_name in fields:
@@ -579,7 +496,137 @@ def extract_mappings(file_path, root_dir):
 
     on_command_body = "".join(body_chars)
 
+    verb_to_cmd = {}
+    matches_v1 = re.findall(r'"([^"]+)"\s*\.(?:equalsIgnoreCase|equals)\s*\([^)]+\)[^;]*?=\s*(?:[\w.]+\.)?([A-Z][A-Z0-9_]+)\b', content, re.DOTALL)
+    for cmd_str, verb_name in matches_v1:
+        verb_to_cmd[verb_name] = cmd_str
+    matches_v2 = re.findall(r'\b\w+\s*\.(?:equalsIgnoreCase|equals)\s*\(\s*"([^"]+)"\s*\)[^;]*?=\s*(?:[\w.]+\.)?([A-Z][A-Z0-9_]+)\b', content, re.DOTALL)
+    for cmd_str, verb_name in matches_v2:
+        verb_to_cmd[verb_name] = cmd_str
 
+    exclude_static_classes = [
+        "String", "Integer", "Long", "Boolean", "Math", "System", "Log", "Slog", "Objects", "Arrays",
+        "Collections", "UserHandle", "ActivityManager", "Binder", "Process", "Flags", "Build",
+        "FastPrintWriter", "Bundle", "AttributionSource", "UserManager", "PrintWriter", "FileDescriptor"
+    ]
+
+    def get_method_body_from_content(m_name):
+        def_pattern = r'\b' + m_name + r'\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\s*\{'
+        def_match = re.search(def_pattern, content)
+        if not def_match:
+            return None
+        h_start_idx = def_match.end() - 1
+        h_body_chars = []
+        h_brace_count = 0
+        h_idx = h_start_idx
+        while h_idx < len(content):
+            h_char = content[h_idx]
+            if h_char == '{':
+                h_brace_count += 1
+            elif h_char == '}':
+                h_brace_count -= 1
+            h_body_chars.append(h_char)
+            if h_brace_count == 0:
+                break
+            h_idx += 1
+        return "".join(h_body_chars)
+
+    def resolve_mappings_for_body(cmd_str, case_body):
+        local_maps = []
+        resolved = False
+        # 1. Instance variable calls: var_name.method(...)
+        for var_name, class_name in candidate_fields.items():
+            for service_call_match in re.finditer(r'\b' + var_name + r'\.(\w+)\s*\(', case_body):
+                method_name = service_call_match.group(1)
+                pkg = ""
+                params = []
+                target_class_file = find_class_file(root_dir, file_path, class_name)
+                if target_class_file:
+                    pkg, params = parse_class_details(target_class_file, method_name, root_dir)
+                mapping = {
+                    "package": pkg,
+                    "class": class_name,
+                    "method": method_name,
+                    "parameters": params
+                }
+                if mapping not in local_maps:
+                    local_maps.append(mapping)
+                    resolved = True
+
+        # 2. Static class calls in case_body: ClassName.method(...)
+        for static_match in re.finditer(r'\b([A-Z]\w+)\.(\w+)\s*\(', case_body):
+            c_name, m_name = static_match.group(1), static_match.group(2)
+            if c_name not in exclude_static_classes:
+                target_c = class_name_default if c_name in [class_name_default, "MyShellCommand"] else c_name
+                target_m = m_name
+                pkg = ""
+                params = []
+                target_class_file = find_class_file(root_dir, file_path, target_c)
+                if target_class_file:
+                    pkg, params = parse_class_details(target_class_file, target_m, root_dir)
+                else:
+                    if target_c == class_name_default:
+                        pkg_match = re.search(r'package\s+([\w.]+)\s*;', content)
+                        pkg = pkg_match.group(1) if pkg_match else ""
+                mapping = {
+                    "package": pkg,
+                    "class": target_c,
+                    "method": target_m,
+                    "parameters": params
+                }
+                if mapping not in local_maps:
+                    local_maps.append(mapping)
+                    resolved = True
+
+        # 3. Direct function calls: method(...)
+        calls = re.findall(r'\b(\w+)\s*\(', case_body)
+        for call in calls:
+            if call not in ["if", "while", "switch", "catch", "for", "super", "this", "synchronized", "parseInt", "equalsIgnoreCase", "equals", "println", "print", "checkRootPermission", "getNextArgRequired", "getNextOption", "getOutPrintWriter", "getErrPrintWriter", "enforceCallingOrSelfPermission", "getContext", "peekNextArg", "getNextArg", "log"]:
+                def_pattern = r'\b' + call + r'\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\s*\{'
+                if re.search(def_pattern, content):
+                     # Check if internal helper method's body calls a static framework method (e.g. DeviceConfig.getSyncDisabledMode())
+                     m_body = get_method_body_from_content(call)
+                     static_in_m = None
+                     if m_body:
+                         for sm in re.finditer(r'\b([A-Z]\w+)\.(\w+)\s*\(', m_body):
+                             if sm.group(1) not in exclude_static_classes and sm.group(1) not in [class_name_default, "MyShellCommand"]:
+                                 static_in_m = (sm.group(1), sm.group(2))
+                                 break
+                     if static_in_m:
+                         target_class, target_method = static_in_m[0], static_in_m[1]
+                     else:
+                         resolved_class, resolved_method = resolve_service_call(call)
+                         target_class = resolved_class or class_name_default
+                         target_method = resolved_method or call
+                     pkg = ""
+                     params = []
+                     target_class_file = find_class_file(root_dir, file_path, target_class)
+                     if target_class_file:
+                         pkg, params = parse_class_details(target_class_file, target_method, root_dir)
+                     else:
+                         if target_class == class_name_default:
+                             pkg_match = re.search(r'package\s+([\w.]+)\s*;', content)
+                             pkg = pkg_match.group(1) if pkg_match else ""
+                     mapping = {
+                          "package": pkg,
+                          "class": target_class,
+                          "method": target_method,
+                          "parameters": params
+                     }
+                     if mapping not in local_maps:
+                         local_maps.append(mapping)
+                         resolved = True
+
+        if not resolved:
+             pkg_match = re.search(r'package\s+([\w.]+)\s*;', content)
+             pkg = pkg_match.group(1) if pkg_match else ""
+             local_maps.append({
+                 "package": pkg,
+                 "class": class_name_default,
+                 "method": "unknown",
+                 "parameters": []
+             })
+        return local_maps
 
     def parse_switch_body(body, cmd_var_name):
         local_mappings = {}
@@ -603,61 +650,12 @@ def extract_mappings(file_path, root_dir):
             cmd_str = cmd_arg.strip('"')
             if cmd_str in constants:
                 cmd_str = constants[cmd_str]
+            if cmd_str in verb_to_cmd:
+                cmd_str = verb_to_cmd[cmd_str]
+            elif cmd_str.isupper():
+                cmd_str = cmd_str.lower()
             case_body = body[match.end() : next_match.start()]
-            local_mappings[cmd_str] = []
-            resolved = False
-            for var_name, class_name in candidate_fields.items():
-                for service_call_match in re.finditer(r'\b' + var_name + r'\.(\w+)\s*\(', case_body):
-                    method_name = service_call_match.group(1)
-                    pkg = ""
-                    params = []
-                    target_class_file = find_class_file(root_dir, file_path, class_name)
-                    if target_class_file:
-                         pkg, params = parse_class_details(target_class_file, method_name, root_dir)
-                    mapping = {
-                         "package": pkg,
-                         "class": class_name,
-                         "method": method_name,
-                         "parameters": params
-                    }
-                    if mapping not in local_mappings[cmd_str]:
-                        local_mappings[cmd_str].append(mapping)
-                        resolved = True
-            calls = re.findall(r'\b(\w+)\s*\(', case_body)
-            for call in calls:
-                if call not in ["if", "while", "switch", "catch", "for", "super", "this", "synchronized", "parseInt", "equals", "println", "print", "checkRootPermission", "getNextArgRequired", "getNextOption", "getOutPrintWriter", "getErrPrintWriter"]:
-                    def_pattern = r'\b' + call + r'\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\s*\{'
-                    if re.search(def_pattern, content):
-                         resolved_class, resolved_method = resolve_service_call(call)
-                         target_class = resolved_class or class_name_default
-                         target_method = resolved_method or call
-                         pkg = ""
-                         params = []
-                         target_class_file = find_class_file(root_dir, file_path, target_class)
-                         if target_class_file:
-                             pkg, params = parse_class_details(target_class_file, target_method, root_dir)
-                         else:
-                             if target_class == class_name_default:
-                                 pkg_match = re.search(r'package\s+([\w.]+)\s*;', content)
-                                 pkg = pkg_match.group(1) if pkg_match else ""
-                         mapping = {
-                              "package": pkg,
-                              "class": target_class,
-                              "method": target_method,
-                              "parameters": params
-                         }
-                         if mapping not in local_mappings[cmd_str]:
-                             local_mappings[cmd_str].append(mapping)
-                             resolved = True
-            if not resolved:
-                 pkg_match = re.search(r'package\s+([\w.]+)\s*;', content)
-                 pkg = pkg_match.group(1) if pkg_match else ""
-                 local_mappings[cmd_str].append({
-                     "package": pkg,
-                     "class": class_name_default,
-                     "method": "unknown",
-                     "parameters": []
-                 })
+            local_mappings[cmd_str] = resolve_mappings_for_body(cmd_str, case_body)
         return local_mappings
 
     def parse_ifelse_body(body, var_name):
@@ -678,6 +676,10 @@ def extract_mappings(file_path, root_dir):
 
         for i in range(len(matches)):
             cmd_str, end_pos, start_pos = matches[i]
+            if cmd_str in verb_to_cmd:
+                cmd_str = verb_to_cmd[cmd_str]
+            elif cmd_str.isupper():
+                cmd_str = cmd_str.lower()
             next_start = matches[i+1][2] if i+1 < len(matches) else len(body)
 
             idx = end_pos
@@ -701,69 +703,17 @@ def extract_mappings(file_path, root_dir):
                     idx += 1
                 case_body = body[block_start : idx - 1]
 
-            local_mappings[cmd_str] = []
-            resolved = False
-            for var_name_field, class_name in candidate_fields.items():
-                for service_call_match in re.finditer(r'\b' + var_name_field + r'\.(\w+)\s*\(', case_body):
-                    method_name = service_call_match.group(1)
-                    pkg = ""
-                    params = []
-                    target_class_file = find_class_file(root_dir, file_path, class_name)
-                    if target_class_file:
-                         pkg, params = parse_class_details(target_class_file, method_name, root_dir)
-                    mapping = {
-                         "package": pkg,
-                         "class": class_name,
-                         "method": method_name,
-                         "parameters": params
-                    }
-                    if mapping not in local_mappings[cmd_str]:
-                        local_mappings[cmd_str].append(mapping)
-                        resolved = True
-
-            calls = re.findall(r'\b(\w+)\s*\(', case_body)
-            for call in calls:
-                if call not in ["if", "while", "switch", "catch", "for", "super", "this", "synchronized", "parseInt", "equals", "println", "print", "checkRootPermission", "getNextArgRequired", "getNextOption", "getOutPrintWriter", "getErrPrintWriter", "enforceCallingOrSelfPermission", "getContext"]:
-                    def_pattern = r'\b' + call + r'\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\s*\{'
-                    if re.search(def_pattern, content):
-                         resolved_class, resolved_method = resolve_service_call(call)
-                         target_class = resolved_class or class_name_default
-                         target_method = resolved_method or call
-                         pkg = ""
-                         params = []
-                         target_class_file = find_class_file(root_dir, file_path, target_class)
-                         if target_class_file:
-                             pkg, params = parse_class_details(target_class_file, target_method, root_dir)
-                         else:
-                             if target_class == class_name_default:
-                                 pkg_match = re.search(r'package\s+([\w.]+)\s*;', content)
-                                 pkg = pkg_match.group(1) if pkg_match else ""
-                         mapping = {
-                              "package": pkg,
-                              "class": target_class,
-                              "method": target_method,
-                              "parameters": params
-                         }
-                         if mapping not in local_mappings[cmd_str]:
-                             local_mappings[cmd_str].append(mapping)
-                             resolved = True
-            if not resolved:
-                 pkg_match = re.search(r'package\s+([\w.]+)\s*;', content)
-                 pkg = pkg_match.group(1) if pkg_match else ""
-                 local_mappings[cmd_str].append({
-                     "package": pkg,
-                     "class": class_name_default,
-                     "method": "unknown",
-                     "parameters": []
-                 })
+            local_mappings[cmd_str] = resolve_mappings_for_body(cmd_str, case_body)
         return local_mappings
 
     def get_mappings(body, var_name):
-        has_switch = re.search(r'\bswitch\s*\(\s*' + var_name + r'\b', body)
-        if has_switch:
-            return parse_switch_body(body, var_name)
-        else:
-            return parse_ifelse_body(body, var_name)
+        switch_match = re.search(r'\bswitch\s*\(\s*(\w+)\s*\)', body)
+        if switch_match:
+            switch_var = switch_match.group(1)
+            res = parse_switch_body(body, switch_var)
+            if res:
+                return res
+        return parse_ifelse_body(body, var_name)
 
     mappings = get_mappings(on_command_body, cmd_var_name)
     if not mappings:
@@ -963,11 +913,16 @@ def main():
             sys.exit(1)
 
     elif args.service:
-        if args.service == "setprop":
-            output = {
-                "setprop": SETPROP_MAPPINGS
-            }
-            print(json.dumps(output, indent=2))
+        if args.service == "setprop" or (args.file and (args.file in ["setprop", "SystemProperties"] or os.path.basename(args.file).replace(".java", "") == "SystemProperties")):
+            try:
+                mappings, _ = extract_mappings("setprop", root_dir)
+                output = {
+                    "setprop": mappings["setprop"] if "setprop" in mappings else mappings
+                }
+                print(json.dumps(output, indent=2))
+            except Exception as e:
+                print(f"Error: {e}", file=sys.stderr)
+                sys.exit(1)
         elif args.file:
             try:
                 mappings, _ = extract_mappings(args.file, root_dir)
@@ -1010,14 +965,31 @@ def main():
             except Exception as e:
                 print(f"Warning: Failed to process {rel_path}: {e}", file=sys.stderr)
 
-        if "settings" not in consolidated_output:
-            consolidated_output["settings"] = SETTINGS_MAPPINGS
-
-        if "device_config" not in consolidated_output:
-            consolidated_output["device_config"] = DEVICE_CONFIG_MAPPINGS
-
         if "setprop" not in consolidated_output:
-            consolidated_output["setprop"] = SETPROP_MAPPINGS
+            try:
+                setprop_map, _ = extract_mappings("setprop", root_dir)
+                if "setprop" in setprop_map:
+                    consolidated_output["setprop"] = setprop_map["setprop"]
+            except Exception as e:
+                pass
+        if "settings" not in consolidated_output:
+            try:
+                settings_file = find_class_file(root_dir, "", "SettingsService")
+                if settings_file:
+                    settings_map, _ = extract_mappings(settings_file, root_dir)
+                    if settings_map:
+                        consolidated_output["settings"] = settings_map
+            except Exception as e:
+                pass
+        if "device_config" not in consolidated_output:
+            try:
+                dc_file = find_class_file(root_dir, "", "DeviceConfigService")
+                if dc_file:
+                    dc_map, _ = extract_mappings(dc_file, root_dir)
+                    if dc_map:
+                        consolidated_output["device_config"] = dc_map
+            except Exception as e:
+                pass
 
         print(json.dumps(consolidated_output, indent=2))
 

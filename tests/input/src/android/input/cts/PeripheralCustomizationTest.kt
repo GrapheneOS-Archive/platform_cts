@@ -31,11 +31,11 @@ import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.AppOpsUtils
+import com.android.compatibility.common.util.PollingCheck
 import com.android.compatibility.common.util.UserHelper
 import com.android.compatibility.common.util.WindowUtil
 import com.android.cts.input.BlockingQueueEventVerifier
 import com.android.cts.input.CaptureEventActivity
-import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F1
 import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F13
 import com.android.cts.input.EvdevInputEventCodes.Companion.KEY_F14
 import com.android.cts.input.UinputKeyboard
@@ -82,6 +82,7 @@ class PeripheralCustomizationTest {
 
     companion object {
         private const val OPSTR_MANAGE_PERIPHERAL = "android:manage_peripheral_customization"
+        private const val CLEANUP_TIMEOUT_MILLIS = 5000L
         private val instrumentation = InstrumentationRegistry.getInstrumentation()
         private val context = instrumentation.targetContext
         private val packageName = context.packageName
@@ -97,6 +98,34 @@ class PeripheralCustomizationTest {
         @AfterClass
         fun tearDownClass() {
             AppOpsUtils.setOpMode(packageName, OPSTR_MANAGE_PERIPHERAL, MODE_DEFAULT)
+        }
+    }
+
+    /**
+     * AutoCloseable session to ensure peripheral customizations are always cleaned up
+     * after testing, regardless of success or failure.
+     */
+    private class CustomizationSession(
+        private val vendorId: Int,
+        private val productId: Int
+    ) : AutoCloseable {
+
+        fun addCustomization(
+            trigger: KeyCustomizationTrigger,
+            action: SimpleCustomizationAction
+        ) {
+            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
+        }
+
+        override fun close() {
+            inputManager.removeAllPeripheralCustomizations(vendorId, productId)
+
+            // Poll until customizations are actually cleared to prevent cross-test pollution
+            PollingCheck.waitFor(
+                CLEANUP_TIMEOUT_MILLIS,
+                { inputManager.getAllPeripheralCustomizations(vendorId, productId).isEmpty() },
+                "Failed to clear customizations for device $vendorId:$productId"
+            )
         }
     }
 
@@ -125,7 +154,7 @@ class PeripheralCustomizationTest {
     fun testIsKeyAllowedForCustomization_allowedKeys() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1", "KEY_VOLUMEUP")
+            listOf("KEY_F13", "KEY_VOLUMEUP")
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
@@ -135,7 +164,7 @@ class PeripheralCustomizationTest {
                 inputManager.isKeyAllowedForCustomization(
                     vendorId,
                     productId,
-                    KeyEvent.KEYCODE_F1
+                    KeyEvent.KEYCODE_F13
                 )
             )
             assertTrue(
@@ -278,20 +307,21 @@ class PeripheralCustomizationTest {
     fun testAddPeripheralCustomization_keyToKey() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1", "KEY_FORWARD")
+            listOf("KEY_F13", "KEY_FORWARD")
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
 
             val trigger = KeyCustomizationTrigger(
-                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F13
             )
             val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_FORWARD)
 
-            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
-
-            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_FORWARD)
+            CustomizationSession(vendorId, productId).use { session ->
+                session.addCustomization(trigger, action)
+                verifyKeyPress(keyboard, KEY_F13, KeyEvent.KEYCODE_FORWARD)
+            }
         }
     }
 
@@ -307,6 +337,9 @@ class PeripheralCustomizationTest {
             instrumentation,
             listOf("KEY_F13", "KEY_FORWARD")
         ).use { keyboard ->
+            // Verify that the system does not intercept the base key before applying customization.
+            verifyKeyPress(keyboard, KEY_F13, KeyEvent.KEYCODE_F13)
+
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
@@ -316,12 +349,14 @@ class PeripheralCustomizationTest {
             )
             val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_FORWARD)
 
-            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
-            verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_FORWARD)
+            CustomizationSession(vendorId, productId).use { session ->
+                session.addCustomization(trigger, action)
+                verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_FORWARD)
 
-            // TODO(b/494450385): Make removePeripheralCustomization synchronous
-            inputManager.removePeripheralCustomization(vendorId, productId, trigger)
-            verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_F13)
+                // TODO(b/494450385): Make removePeripheralCustomization synchronous
+                inputManager.removePeripheralCustomization(vendorId, productId, trigger)
+                verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_F13)
+            }
         }
     }
 
@@ -355,15 +390,15 @@ class PeripheralCustomizationTest {
             )
             val action2 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_MEDIA_PLAY_PAUSE)
 
-            inputManager.addPeripheralCustomization(vendorId, productId, trigger1, action1)
-            inputManager.addPeripheralCustomization(vendorId, productId, trigger2, action2)
+            CustomizationSession(vendorId, productId).use { session ->
+                session.addCustomization(trigger1, action1)
+                session.addCustomization(trigger2, action2)
 
-            verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_FORWARD)
-            verifyKeyPressWithPolling(keyboard, KEY_F14, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_FORWARD)
+                verifyKeyPressWithPolling(keyboard, KEY_F14, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            }
 
-            // TODO(b/494450385): Make removeAllPeripheralCustomizations synchronous
-            inputManager.removeAllPeripheralCustomizations(vendorId, productId)
-
+            // Customizations are automatically removed when the session closes.
             verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_F13)
             verifyKeyPressWithPolling(keyboard, KEY_F14, KeyEvent.KEYCODE_F14)
         }
@@ -376,30 +411,32 @@ class PeripheralCustomizationTest {
     fun testGetPeripheralCustomization_returnsCorrectAction() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1")
+            listOf("KEY_F13")
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
             val trigger = KeyCustomizationTrigger(
-                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F13
             )
             val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_FORWARD)
 
-            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
+            CustomizationSession(vendorId, productId).use { session ->
+                session.addCustomization(trigger, action)
 
-            val result = inputManager.getPeripheralCustomization(vendorId, productId, trigger)
+                val result = inputManager.getPeripheralCustomization(vendorId, productId, trigger)
 
-            // Use type-casting and field comparison to ensure values match
-            assertNotNull(result)
-            assertTrue(result is SimpleCustomizationAction)
-            assertEquals(
-                "Simple customization action type should match",
-                action.type,
-                (result as SimpleCustomizationAction).type
-            )
+                // Use type-casting and field comparison to ensure values match
+                assertNotNull(result)
+                assertTrue(result is SimpleCustomizationAction)
+                assertEquals(
+                    "Simple customization action type should match",
+                    action.type,
+                    (result as SimpleCustomizationAction).type
+                )
+            }
 
-            inputManager.removeAllPeripheralCustomizations(vendorId, productId)
+            // Customizations are automatically cleared and polled in session.close()
             assertNull(inputManager.getPeripheralCustomization(vendorId, productId, trigger))
         }
     }
@@ -435,37 +472,36 @@ class PeripheralCustomizationTest {
     fun testGetAllPeripheralCustomizations_returnsAllAddedActions() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1", "KEY_F2")
+            listOf("KEY_F13", "KEY_F14")
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
             val trigger1 = KeyCustomizationTrigger(
-                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F13
             )
             val action1 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_FORWARD)
             val trigger2 = KeyCustomizationTrigger(
-                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F2
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F14
             )
             val action2 = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_BRIGHTNESS_UP)
 
-            inputManager.addPeripheralCustomization(vendorId, productId, trigger1, action1)
-            inputManager.addPeripheralCustomization(vendorId, productId, trigger2, action2)
-            val allCustomizations = inputManager.getAllPeripheralCustomizations(vendorId, productId)
+            CustomizationSession(vendorId, productId).use { session ->
+                session.addCustomization(trigger1, action1)
+                session.addCustomization(trigger2, action2)
+                val allCustomizations =
+                    inputManager.getAllPeripheralCustomizations(vendorId, productId)
 
-            assertEquals(2, allCustomizations.size)
+                assertEquals(2, allCustomizations.size)
 
-            val resultAction1 = allCustomizations[trigger1] as? SimpleCustomizationAction
-            assertNotNull("Trigger 1 should exist in map", resultAction1)
-            assertEquals(action1.type, resultAction1?.type)
+                val resultAction1 = allCustomizations[trigger1] as? SimpleCustomizationAction
+                assertNotNull("Trigger 1 should exist in map", resultAction1)
+                assertEquals(action1.type, resultAction1?.type)
 
-            val resultAction2 = allCustomizations[trigger2] as? SimpleCustomizationAction
-            assertNotNull("Trigger 2 should exist in map", resultAction2)
-            assertEquals(action2.type, resultAction2?.type)
-
-            inputManager.removeAllPeripheralCustomizations(vendorId, productId)
-            val emptyResults = inputManager.getAllPeripheralCustomizations(vendorId, productId)
-            assertTrue(emptyResults.isEmpty())
+                val resultAction2 = allCustomizations[trigger2] as? SimpleCustomizationAction
+                assertNotNull("Trigger 2 should exist in map", resultAction2)
+                assertEquals(action2.type, resultAction2?.type)
+            }
         }
     }
 
@@ -479,7 +515,7 @@ class PeripheralCustomizationTest {
         val uniquePid = 0xabce
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1"),
+            listOf("KEY_F13"),
             productId = uniquePid,
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
@@ -554,20 +590,21 @@ class PeripheralCustomizationTest {
     fun testAddPeripheralCustomization_keyToCopy() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1", "KEY_COPY")
+            listOf("KEY_F13", "KEY_COPY")
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
 
             val trigger = KeyCustomizationTrigger(
-                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F13
             )
             val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_COPY)
 
-            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
-
-            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_COPY)
+            CustomizationSession(vendorId, productId).use { session ->
+                session.addCustomization(trigger, action)
+                verifyKeyPress(keyboard, KEY_F13, KeyEvent.KEYCODE_COPY)
+            }
         }
     }
 
@@ -584,20 +621,21 @@ class PeripheralCustomizationTest {
     fun testAddPeripheralCustomization_keyToPaste() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1", "KEY_PASTE")
+            listOf("KEY_F13", "KEY_PASTE")
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
 
             val trigger = KeyCustomizationTrigger(
-                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F13
             )
             val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_PASTE)
 
-            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
-
-            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_PASTE)
+            CustomizationSession(vendorId, productId).use { session ->
+                session.addCustomization(trigger, action)
+                verifyKeyPress(keyboard, KEY_F13, KeyEvent.KEYCODE_PASTE)
+            }
         }
     }
 
@@ -614,20 +652,21 @@ class PeripheralCustomizationTest {
     fun testAddPeripheralCustomization_keyToCut() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1", "KEY_CUT")
+            listOf("KEY_F13", "KEY_CUT")
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
 
             val trigger = KeyCustomizationTrigger(
-                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F13
             )
             val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_CUT)
 
-            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
-
-            verifyKeyPress(keyboard, KEY_F1, KeyEvent.KEYCODE_CUT)
+            CustomizationSession(vendorId, productId).use { session ->
+                session.addCustomization(trigger, action)
+                verifyKeyPress(keyboard, KEY_F13, KeyEvent.KEYCODE_CUT)
+            }
         }
     }
 
@@ -645,24 +684,26 @@ class PeripheralCustomizationTest {
     fun testAddPeripheralCustomization_keyToSwitchInputLanguage() {
         UinputKeyboard(
             instrumentation,
-            listOf("KEY_F1", "KEY_LANGUAGE")
+            listOf("KEY_F13", "KEY_LANGUAGE")
         ).use { keyboard ->
             val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
             val vendorId = device.vendorId
             val productId = device.productId
 
             val trigger = KeyCustomizationTrigger(
-                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F1
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F13
             )
             val action =
                     SimpleCustomizationAction(SimpleCustomizationAction.TYPE_SWITCH_INPUT_LANGUAGE)
 
-            inputManager.addPeripheralCustomization(vendorId, productId, trigger, action)
+            CustomizationSession(vendorId, productId).use { session ->
+                session.addCustomization(trigger, action)
 
-            val result = inputManager.getPeripheralCustomization(vendorId, productId, trigger)
-            assertNotNull(result)
-            assertTrue(result is SimpleCustomizationAction)
-            assertEquals(action.type, (result as SimpleCustomizationAction).type)
+                val result = inputManager.getPeripheralCustomization(vendorId, productId, trigger)
+                assertNotNull(result)
+                assertTrue(result is SimpleCustomizationAction)
+                assertEquals(action.type, (result as SimpleCustomizationAction).type)
+            }
         }
     }
 }

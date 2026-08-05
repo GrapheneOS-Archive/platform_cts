@@ -27,6 +27,7 @@ import static org.junit.Assert.fail;
 import android.platform.test.annotations.LargeTest;
 
 import com.android.cts.devicepolicy.DeviceAdminFeaturesCheckerRule.RequiresAdditionalFeatures;
+import com.android.cts.devicepolicy.SingleUserDeviceManagementRule.RequiresSingleUserDeviceManagementModes;
 import com.android.tradefed.device.DeviceNotAvailableException;
 import com.android.tradefed.log.LogUtil.CLog;
 import com.android.tradefed.testtype.DeviceJUnit4ClassRunner;
@@ -107,6 +108,7 @@ public final class OrgOwnedProfileOwnerTest extends BaseDevicePolicyTest {
     }
 
     @Test
+    @RequiresSingleUserDeviceManagementModes
     public void testCanRelinquishControlOverDevice() throws Exception {
         int deviceOwnerUserId = getDeviceOwnerUserId();
         CLog.d("testCanRelinquishControlOverDevice(): mUserId=%d, currentUser=%d, "

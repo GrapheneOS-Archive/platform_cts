@@ -272,8 +272,6 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity {
             Log.v(TAG,"Executing test Thread");
             mTestThread = new Thread(mPlayRunnable);
             resetTestStatus();
-            if (!mSPlayer.isAlive())
-                mSPlayer.start();
             mTestThread.start();
         } else {
             Log.v(TAG,"test Thread already running.");

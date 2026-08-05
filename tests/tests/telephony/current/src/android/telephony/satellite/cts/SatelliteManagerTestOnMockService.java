@@ -430,13 +430,13 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
             assertTrue(
                     "Failed to override external satellite pointing UI class name",
                     sMockSatelliteServiceManager.overrideExternalSatellitePointingUiClassName());
-            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+            sMockSatelliteServiceManager.clearExternalMockPointingUiActivityStatusChanges();
 
             // Start Pointing UI app
-            sendSatelliteDatagramSuccess(false, false);
+            sendSatelliteDatagramSuccess(true, false);
 
             // Forcefully stop the Pointing UI app
-            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+            sMockSatelliteServiceManager.clearExternalMockPointingUiActivityStatusChanges();
             sMockSatelliteServiceManager.clearStopPointingUiActivity();
             assertTrue(
                     "Failed to stop external mock pointing UI",
@@ -447,11 +447,11 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
             // Check if the Pointing UI app restarted
             assertTrue(
                     "Timed out waiting for mock pointing UI activity to start",
-                    sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
+                    sMockSatelliteServiceManager.waitForEventMockExternalPointingUiActivityStarted(1));
 
             // Kill the Pointing UI app multiple times and check if it is restarted everytime
             for (int i = 0; i < 10; i++) {
-                sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+                sMockSatelliteServiceManager.clearExternalMockPointingUiActivityStatusChanges();
                 sMockSatelliteServiceManager.clearStopPointingUiActivity();
                 // Forcefully stop the Pointing UI app again
                 assertTrue(
@@ -463,7 +463,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
                 // Check if the Pointing UI app has restarted
                 assertTrue(
                         "Timed out waiting for mock pointing UI activity to start",
-                        sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
+                        sMockSatelliteServiceManager.waitForEventMockExternalPointingUiActivityStarted(1));
             }
         } finally {
             revokeSatellitePermission();
@@ -934,7 +934,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
             sSatelliteManager.unregisterForModemStateChanged(callback);
 
             logd("testSendSatelliteDatagram_success: sendSatelliteDatagramSuccess");
-            sendSatelliteDatagramSuccess(true, true);
+            sendSatelliteDatagramSuccess(false, true);
         }
         revokeSatellitePermission();
     }
@@ -6393,7 +6393,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
                     .build();
 
             for (int i = 0; i < 5; i++) {
-                sendSatelliteDatagramSuccess(true, true);
+                sendSatelliteDatagramSuccess(false, true);
             }
 
             LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
@@ -7065,7 +7065,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
     }
 
     private void sendSatelliteDatagramSuccess(
-            boolean shouldOverridePointingUiClassName, boolean needFullScreenForPointingUi) {
+            boolean isUsingExternalPointingUi, boolean needFullScreenForPointingUi) {
         SatelliteTransmissionUpdateCallbackTest callback = startTransmissionUpdates();
 
         // Send satellite datagram
@@ -7074,7 +7074,11 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
         LinkedBlockingQueue<Integer> resultListener = new LinkedBlockingQueue<>(1);
         callback.clearSendDatagramStateChanges();
         callback.clearSendDatagramRequested();
-        sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+        if (isUsingExternalPointingUi) {
+            sMockSatelliteServiceManager.clearExternalMockPointingUiActivityStatusChanges();
+        } else {
+            sMockSatelliteServiceManager.clearMockPointingUiActivityStatusChanges();
+        }
         sMockSatelliteServiceManager.clearSentSatelliteDatagramInfo();
         sSatelliteManager.sendDatagram(
                 DATAGRAM_TYPE_SOS_MESSAGE,
@@ -7125,9 +7129,15 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
                 new SatelliteTransmissionUpdateCallbackTest.DatagramStateChangeArgument(
                         SatelliteManager.SATELLITE_DATAGRAM_TRANSFER_STATE_IDLE,
                         0, SatelliteManager.SATELLITE_RESULT_SUCCESS));
-        assertTrue(
-                "Timed out waiting for mock pointing UI activity to start",
-                sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
+        if (isUsingExternalPointingUi) {
+            assertTrue(
+                    "Timed out waiting for mock external pointing UI activity to start",
+                    sMockSatelliteServiceManager.waitForEventMockExternalPointingUiActivityStarted(1));
+        } else {
+            assertTrue(
+                    "Timed out waiting for mock pointing UI activity to start",
+                    sMockSatelliteServiceManager.waitForEventMockPointingUiActivityStarted(1));
+        }
         callback.clearSendDatagramStateChanges();
         sSatelliteManager.stopTransmissionUpdates(callback, getContext().getMainExecutor(),
                 resultListener::offer);

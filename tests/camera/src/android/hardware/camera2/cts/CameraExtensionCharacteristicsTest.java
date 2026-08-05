@@ -148,8 +148,15 @@ public class CameraExtensionCharacteristicsTest {
     private void verifySupportedSizes(CameraExtensionCharacteristics chars, String cameraId,
             Integer extension, int format) throws Exception {
         List<Size> extensionSizes = chars.getExtensionSupportedSizes(extension, format);
-        assertFalse(String.format("No available sizes for extension %d on camera id: %s " +
-                "using format: %x", extension, cameraId, format), extensionSizes.isEmpty());
+        if (Flags.optionalExtensionStillCapture()) {
+            if (extensionSizes.isEmpty()) {
+                // Extension doesn't support still capture
+                return;
+            }
+        } else {
+            assertFalse(String.format("No available sizes for extension %d on camera id: %s " +
+                    "using format: %x", extension, cameraId, format), extensionSizes.isEmpty());
+        }
         try {
             openDevice(cameraId);
             List<Size> cameraSizes = Arrays.asList(
@@ -251,6 +258,33 @@ public class CameraExtensionCharacteristicsTest {
             for (Integer extension : supportedExtensions) {
                 verifySupportedSizes(extensionChars, id, extension, SurfaceTexture.class);
                 verifySupportedSizes(extensionChars, id, extension, ImageFormat.JPEG);
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_OPTIONAL_EXTENSION_STILL_CAPTURE)
+    public void testUnsupportedStillCaptureSizes() throws Exception {
+        for (String id : mTestRule.getCameraIdsUnderTest()) {
+            StaticMetadata staticMeta =
+                    new StaticMetadata(mTestRule.getCameraManager().getCameraCharacteristics(id));
+            if (!staticMeta.isColorOutputSupported()) {
+                continue;
+            }
+            CameraExtensionCharacteristics extensionChars =
+                    mTestRule.getCameraManager().getCameraExtensionCharacteristics(id);
+            List<Integer> supportedExtensions = extensionChars.getSupportedExtensions();
+            for (Integer extension : supportedExtensions) {
+                List<Size> extensionSizes = extensionChars.getExtensionSupportedSizes(extension,
+                        ImageFormat.JPEG);
+                if (extensionSizes.isEmpty()) {
+                    // Extension doesn't support still capture so it shouldn't support
+                    // the following still capture related functionality
+                    assertFalse(extensionChars.isPostviewAvailable(extension));
+                    assertFalse(extensionChars.isCaptureProcessProgressAvailable(extension));
+                    assertNull(extensionChars.getEstimatedCaptureLatencyRangeMillis(extension,
+                            new Size(1920, 1080), ImageFormat.JPEG));
+                }
             }
         }
     }

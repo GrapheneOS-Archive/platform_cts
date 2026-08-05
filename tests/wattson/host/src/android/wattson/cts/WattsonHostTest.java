@@ -42,6 +42,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -75,6 +76,9 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
 
     @Option(name = "test-time", description = "Time in seconds to run the workload per iteration.")
     private int mTestTimeS = 3;
+
+    @Option(name = "start-delay", description = "Time in seconds to delay the start of the Wattson markers. Useful if need to wait for device to settle")
+    private int mStartDelayS = 0;
 
     @Rule public TestMetrics mMetrics = new TestMetrics();
 
@@ -230,19 +234,25 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
     }
 
     protected void logResults(List<JSONObject> outputs, String testNameId) {
-        Map<String, Float> policyEnergyMap = new HashMap<>();
+        Map<String, Float> rawEnergyMap = new HashMap<>();
+        List<String> policyKeys = new ArrayList<>();
         for (JSONObject output : outputs) {
             try {
                 JSONObject cpuSubsystem = output.getJSONObject("wattson_markers_rails")
                         .getJSONArray("period_info").getJSONObject(0).getJSONObject("cpu_subsystem");
 
-                policyEnergyMap.merge("total", (float) cpuSubsystem.getDouble("estimated_mws"), Float::sum);
+                rawEnergyMap.merge("total", (float) cpuSubsystem.getDouble("estimated_mws"), Float::sum);
 
                 for (Iterator<String> it = cpuSubsystem.keys(); it.hasNext(); ) {
                     String key = it.next();
                     if (key.matches("(policy|dsu_scu).*")) {
                         float policyMws = (float) cpuSubsystem.getJSONObject(key).getDouble("estimated_mws");
-                        policyEnergyMap.merge(key, policyMws, Float::sum);
+                        rawEnergyMap.merge(key, policyMws, Float::sum);
+                        if (key.matches("policy\\d+")) {
+                            if (!policyKeys.contains(key)) {
+                                policyKeys.add(key);
+                            }
+                        }
                     }
                 }
             } catch (JSONException e) {
@@ -250,12 +260,51 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
             }
         }
 
-        if (policyEnergyMap.getOrDefault("total", 0.0f) <= 0.0f) {
+        if (rawEnergyMap.getOrDefault("total", 0.0f) <= 0.0f) {
             CLog.i("Wattson not supported on this device. Power metrics will not be logged.");
             return;
         }
 
-        for (Map.Entry<String, Float> entry : policyEnergyMap.entrySet()) {
+        // Sort policy keys numerically by CPU ID suffix (Little -> Mid -> Big)
+        // Compare the numeric suffix of the policy keys (e.g. policy0 -> 0, policy4 -> 4)
+        policyKeys.sort((p1, p2) -> Integer.compare(
+                Integer.parseInt(p1.substring(6)),
+                Integer.parseInt(p2.substring(6))
+        ));
+
+        // Map sorted policies to little, mid, big clusters
+        float littleMws = 0.0f;
+        float midMws = 0.0f;
+        float bigMws = 0.0f;
+
+        int n = policyKeys.size();
+        if (n == 1) {
+            littleMws = rawEnergyMap.getOrDefault(policyKeys.get(0), 0.0f);
+        } else if (n >= 2) {
+            littleMws = rawEnergyMap.getOrDefault(policyKeys.get(0), 0.0f);
+            bigMws = rawEnergyMap.getOrDefault(policyKeys.get(n - 1), 0.0f);
+            for (int i = 1; i < n - 1; i++) {
+                midMws += rawEnergyMap.getOrDefault(policyKeys.get(i), 0.0f);
+            }
+        }
+
+        // Build cluster metrics map (preserve total and dsu_scu, report little/mid/big based on n)
+        Map<String, Float> clusterEnergyMap = new LinkedHashMap<>();
+        clusterEnergyMap.put("Total", rawEnergyMap.getOrDefault("total", 0.0f));
+        if (rawEnergyMap.containsKey("dsu_scu")) {
+            clusterEnergyMap.put("DsuScu", rawEnergyMap.get("dsu_scu"));
+        }
+        if (n >= 1) {
+            clusterEnergyMap.put("LittleCPU", littleMws);
+        }
+        if (n >= 3) {
+            clusterEnergyMap.put("MidCPU", midMws);
+        }
+        if (n >= 2) {
+            clusterEnergyMap.put("BigCPU", bigMws);
+        }
+
+        for (Map.Entry<String, Float> entry : clusterEnergyMap.entrySet()) {
             float avgEnergy = entry.getValue() / outputs.size();
             String metricName = "Wattson" + testNameId + entry.getKey() + "mWs";
             String metricValue = String.format("%.2f", avgEnergy);
@@ -264,6 +313,9 @@ public class WattsonHostTest extends BaseHostJUnit4Test {
     }
 
     protected void setWattsonMarkers(int timeS) throws Exception {
+        if (mStartDelayS > 0) {
+            TimeUnit.SECONDS.sleep(mStartDelayS);
+        }
         mDevice.executeShellV2Command("echo 'I|0|wattson_start' >/sys/kernel/tracing/trace_marker");
         TimeUnit.SECONDS.sleep(timeS);
         mDevice.executeShellV2Command("echo 'I|0|wattson_stop' >/sys/kernel/tracing/trace_marker");

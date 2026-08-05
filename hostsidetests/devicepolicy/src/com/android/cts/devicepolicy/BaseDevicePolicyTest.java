@@ -193,6 +193,10 @@ public abstract class BaseDevicePolicyTest extends BaseHostJUnit4Test {
     public final DeviceAdminFeaturesCheckerRule mFeaturesCheckerRule =
             new DeviceAdminFeaturesCheckerRule(this);
 
+    @Rule
+    public final SingleUserDeviceManagementRule mSingleUserDeviceManagementRule =
+            new SingleUserDeviceManagementRule(this);
+
     @Before
     public void setUp() throws Exception {
         assertNotNull(getBuild());  // ensure build has been set before test is run.

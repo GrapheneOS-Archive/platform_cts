@@ -33,6 +33,7 @@ public final class TileRequestActivity extends Activity {
     private String mTileLabel;
     private StatusBarManager mStatusBarManager;
     private Icon mIcon;
+    private boolean mRequestSent = false;
 
     private ComponentName getTileComponentName() {
         return new ComponentName(this, RequestTileService.class);
@@ -47,7 +48,16 @@ public final class TileRequestActivity extends Activity {
 
         final Intent received = getIntent();
         Log.d(TAG, "Started with " + received);
-        requestTile();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!mRequestSent) {
+            mRequestSent = true;
+            // Post to ensure ActivityManager has updated process state to IMPORTANCE_FOREGROUND
+            getMainExecutor().execute(this::requestTile);
+        }
     }
 
     private void requestTile() {

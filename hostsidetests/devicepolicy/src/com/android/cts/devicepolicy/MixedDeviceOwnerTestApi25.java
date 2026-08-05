@@ -18,10 +18,13 @@ package com.android.cts.devicepolicy;
 
 import static org.junit.Assert.fail;
 
+import com.android.cts.devicepolicy.SingleUserDeviceManagementRule.RequiresSingleUserDeviceManagementModes;
+
 /**
- * Set of tests for device owner use cases that also apply to profile owners.
- * Tests that should be run identically in both cases are added in DeviceAndProfileOwnerTestApi25.
+ * Set of tests for device owner use cases that also apply to profile owners. Tests that should be
+ * run identically in both cases are added in DeviceAndProfileOwnerTestApi25.
  */
+@RequiresSingleUserDeviceManagementModes
 public final class MixedDeviceOwnerTestApi25 extends DeviceAndProfileOwnerTestApi25 {
 
     private boolean mDeviceOwnerSet;

@@ -42,6 +42,7 @@ genrule {
         ":service-thread-sources",
         ":service-uwb-srcs",
         ":services-non-updatable-sources",
+        ":settings-provider-sources",
         ":wifi-service-srcs",
     ],
     cmd: "$(location shell-api-extractor) --root . > $(out)",

@@ -625,9 +625,9 @@ public abstract class ShortcutManagerCtsTestsBase {
         if (actual == null && expectedIcon == null) {
             return; // okay
         }
-        final Drawable expected = expectedIcon.loadDrawable(getTestContext());
-        assertEquals(expected.getIntrinsicWidth(), actual.getIntrinsicWidth());
-        assertEquals(expected.getIntrinsicHeight(), actual.getIntrinsicHeight());
+        int[] expectedDims = getExpectedIconDimensions(expectedIcon);
+        assertEquals(expectedDims[0], actual.getIntrinsicWidth());
+        assertEquals(expectedDims[1], actual.getIntrinsicHeight());
     }
 
     protected void assertIconDimensions(Icon expectedIcon, Drawable actual) {
@@ -639,8 +639,44 @@ public abstract class ShortcutManagerCtsTestsBase {
         if (expected instanceof AdaptiveIconDrawable) {
             assertTrue(actual instanceof AdaptiveIconDrawable);
         }
-        assertEquals(expected.getIntrinsicWidth(), actual.getIntrinsicWidth());
-        assertEquals(expected.getIntrinsicHeight(), actual.getIntrinsicHeight());
+        int[] expectedDims = getExpectedIconDimensions(expectedIcon);
+        assertEquals(expectedDims[0], actual.getIntrinsicWidth());
+        assertEquals(expectedDims[1], actual.getIntrinsicHeight());
+    }
+
+    private int[] getExpectedIconDimensions(Icon icon) {
+        if (icon == null) {
+            return null;
+        }
+        final Drawable drawable = icon.loadDrawable(getTestContext());
+        int width = drawable.getIntrinsicWidth();
+        int height = drawable.getIntrinsicHeight();
+
+        if (icon.getType() == Icon.TYPE_BITMAP || icon.getType() == Icon.TYPE_ADAPTIVE_BITMAP) {
+            // System-level ShortcutService shrinks bitmap-backed icons exceeding max limits.
+            // These limits are dynamically calculated based on the active screen density.
+            int maxDimension = getManager().getIconMaxWidth();
+            double scale = 1.0;
+            if (icon.getType() == Icon.TYPE_ADAPTIVE_BITMAP) {
+                // Adaptive icons include extra insets which inflate the drawable bounds.
+                scale = 1.0 + 2.0 * AdaptiveIconDrawable.getExtraInsetFraction();
+                maxDimension = (int) (maxDimension * scale);
+            }
+
+            int originalWidth = (int) Math.round(width / scale);
+            int originalHeight = (int) Math.round(height / scale);
+
+            // Replicate the system's proportional downscaling logic (ShortcutService.shrinkBitmap).
+            if (originalWidth > maxDimension || originalHeight > maxDimension) {
+                int longerDimension = Math.max(originalWidth, originalHeight);
+                originalWidth = originalWidth * maxDimension / longerDimension;
+                originalHeight = originalHeight * maxDimension / longerDimension;
+
+                width = (int) (originalWidth * scale);
+                height = (int) (originalHeight * scale);
+            }
+        }
+        return new int[] {width, height};
     }
 
     protected Icon loadPackageDrawableIcon(Context packageContext, String resName)
