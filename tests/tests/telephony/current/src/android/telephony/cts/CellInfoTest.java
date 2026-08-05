@@ -198,6 +198,11 @@ public class CellInfoTest {
             notifyAll();
         }
 
+        @Override
+        public synchronized void onError(int errorCode, @Nullable Throwable detail) {
+            notifyAll();
+        }
+
         public synchronized void wait(int millis) throws InterruptedException {
             if (cellInfo == null) {
                 super.wait(millis);
@@ -269,6 +274,8 @@ public class CellInfoTest {
      */
     @Test
     public void testPhoneStateListenerCallback() throws Throwable {
+        if (!isCamped()) fail("Device is not camped to a cell");
+
         CellInfoResultsCallback resultsCallback = new CellInfoResultsCallback();
         // Prime the system by requesting a CellInfoUpdate
         mTm.requestCellInfoUpdate(mSimpleExecutor, resultsCallback);
@@ -282,6 +289,7 @@ public class CellInfoTest {
         // Save the initial listener result as a baseline
         List<CellInfo> referenceList = listener.cellInfo;
         assertFalse("CellInfo does not contain valid results", referenceList.isEmpty());
+        assertNotNull("CellInfoCallback should return valid data", resultsCallback.cellInfo);
         assertTrue("Listener Didn't Receive the Right Data \n"
                 + "referenceList: " + referenceList + "\n"
                 + "resultsCallback.cellInfo: " + resultsCallback.cellInfo,
