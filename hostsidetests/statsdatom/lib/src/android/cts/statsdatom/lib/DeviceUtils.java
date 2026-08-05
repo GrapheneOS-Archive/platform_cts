@@ -182,8 +182,12 @@ public final class DeviceUtils {
             IBuildInfo ctsBuildInfo) throws FileNotFoundException, DeviceNotAvailableException {
         CLog.d("Installing app " + apkName);
         CompatibilityBuildHelper buildHelper = new CompatibilityBuildHelper(ctsBuildInfo);
-        final String result = device.installPackage(
-                buildHelper.getTestFile(apkName), /*reinstall=*/true, /*grantPermissions=*/true);
+        final String result =
+                device.installPackage(
+                        buildHelper.getTestFile(apkName),
+                        /* reinstall= */ true,
+                        /* grantPermissions= */ true,
+                        "--no-streaming");
         assertWithMessage("Failed to install " + apkName + ": " + result).that(result).isNull();
         allowBackgroundServices(device, pkgName);
     }

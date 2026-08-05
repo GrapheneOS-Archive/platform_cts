@@ -49,7 +49,9 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
@@ -77,13 +79,10 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.StatsEvent;
-import android.telephony.TelephonyManager;
-import android.content.pm.PackageInfo;
-import android.content.pm.Signature;
-import java.security.MessageDigest;
 import android.util.StatsLog;
 
 import androidx.annotation.NonNull;
@@ -103,6 +102,7 @@ import org.junit.runner.RunWith;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -841,21 +841,28 @@ public class AtomTests {
         // Request network, and make http query when the network is available.
         cm.requestNetwork(request, callback);
 
-        // If network is not available, throws IllegalStateException.
-        final Network network = callback.waitForAvailable();
-        if (network == null) {
-            throw new IllegalStateException("network with transport " + transport
-                    + " is not available.");
-        }
-
-        final long startTime = SystemClock.elapsedRealtime();
         try {
-            exerciseRemoteHost(cm, network, new URL(HTTPS_HOST_URL));
-            Log.i(TAG, "exerciseRemoteHost successful in " + (SystemClock.elapsedRealtime()
-                    - startTime) + " ms");
-        } catch (Exception e) {
-            Log.e(TAG, "exerciseRemoteHost failed in " + (SystemClock.elapsedRealtime()
-                    - startTime) + " ms: " + e);
+            // If network is not available, assume prerequisite condition is not met.
+            final Network network = callback.waitForAvailable();
+            assumeTrue(
+                    "network with transport " + transport + " is not available.", network != null);
+
+            final long startTime = SystemClock.elapsedRealtime();
+            try {
+                exerciseRemoteHost(cm, network, new URL(HTTPS_HOST_URL));
+                Log.i(
+                        TAG,
+                        "exerciseRemoteHost successful in "
+                                + (SystemClock.elapsedRealtime() - startTime)
+                                + " ms");
+            } catch (Exception e) {
+                Log.e(
+                        TAG,
+                        "exerciseRemoteHost failed in "
+                                + (SystemClock.elapsedRealtime() - startTime)
+                                + " ms: "
+                                + e);
+            }
         } finally {
             cm.unregisterNetworkCallback(callback);
         }
