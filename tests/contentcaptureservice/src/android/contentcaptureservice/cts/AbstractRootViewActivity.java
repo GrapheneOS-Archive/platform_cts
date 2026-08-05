@@ -86,12 +86,16 @@ abstract class AbstractRootViewActivity extends AbstractContentCaptureActivity {
     @Override
     public void onEnterAnimationComplete() {
         if (sOnAnimationVisitor != null) {
-            Log.i(TAG, "onEnterAnimationComplete(): applying visitor on " + this);
-            try {
-                sOnAnimationVisitor.visit(this, mRootView);
-            } finally {
-                sOnAnimationVisitor = null;
-            }
+            Log.i(TAG, "onEnterAnimationComplete(): posting visitor on " + this);
+            mRootView.post(() -> {
+                if (sOnAnimationVisitor != null) {
+                    try {
+                        sOnAnimationVisitor.visit(this, mRootView);
+                    } finally {
+                        sOnAnimationVisitor = null;
+                    }
+                }
+            });
         } else {
             Log.i(TAG, "onEnterAnimationComplete(): no visitor on " + this);
         }
