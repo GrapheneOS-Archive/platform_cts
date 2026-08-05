@@ -265,7 +265,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
 
         boolean hasUsbMic = getUsbMic() != null;
 
-        enableTestUI(hasUsbMic);
+        enableTestUI(true);
 
         if (hasUsbMic) {
             mUsbStatusText.setText(getString(R.string.audio_frequency_ref_mic_detected));
