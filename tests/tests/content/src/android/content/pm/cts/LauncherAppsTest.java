@@ -94,6 +94,7 @@ import org.junit.runner.RunWith;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -191,6 +192,16 @@ public class LauncherAppsTest {
             setDefaultLauncher(mInstrumentation, mDefaultHome);
         }
         uninstallPackage(ARCHIVE_PACKAGE_NAME);
+        SystemUtil.runWithShellPermissionIdentity(() -> {
+            for (PackageInstaller.SessionInfo session : mPackageInstaller.getAllSessions()) {
+                if (Objects.equals(ARCHIVE_PACKAGE_NAME, session.getAppPackageName())) {
+                    try {
+                        mPackageInstaller.abandonSession(session.getSessionId());
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }, Manifest.permission.DELETE_PACKAGES, Manifest.permission.INSTALL_PACKAGES);
     }
 
     @Test
