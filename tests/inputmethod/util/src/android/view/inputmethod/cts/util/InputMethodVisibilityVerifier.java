@@ -122,12 +122,14 @@ public final class InputMethodVisibilityVerifier {
     /**
      * Asserts that {@link com.android.cts.mockime.MockIme} is visible to the user.
      *
-     * <p>This never succeeds when
-     * {@link com.android.cts.mockime.ImeSettings.Builder#setWatermarkEnabled(boolean)} is
-     * explicitly called with {@code false}.</p>
+     * <p>This never succeeds when {@link
+     * com.android.cts.mockime.ImeSettings.Builder#setWatermarkEnabled(boolean)} is explicitly
+     * called with {@code false}.
      *
      * @param timeout timeout in milliseconds.
+     * @deprecated Use {@link #expectImeVisible(Duration)} instead.
      */
+    @Deprecated
     public static void expectImeVisible(long timeout) {
         expectImeVisible(Duration.ofMillis(timeout));
     }
@@ -165,23 +167,12 @@ public final class InputMethodVisibilityVerifier {
     }
 
     /**
-     * Asserts that {@link com.android.cts.mockime.MockIme} is visible to the user.
-     *
-     * @param timeout timeout in milliseconds.
-     * @param message error message shown on failure.
-     * @see #expectImeVisible(long)
-     */
-    public static void expectImeVisible(long timeout, String message) {
-        expectImeVisible(Duration.ofMillis(timeout), message);
-    }
-
-    /**
      * Asserts that {@link com.android.cts.mockime.MockIme} is visible to the user on the current
      * display.
      *
      * @param timeout timeout duration
      * @param message error message shown on failure
-     * @see #expectImeVisible(long)
+     * @see #expectImeVisible(Duration)
      */
     public static void expectImeVisible(@NonNull Duration timeout, String message) {
         assertNotNull("Timeout provided to expectImeVisible is null", timeout);
@@ -214,12 +205,14 @@ public final class InputMethodVisibilityVerifier {
     /**
      * Asserts that {@link com.android.cts.mockime.MockIme} is not visible to the user.
      *
-     * <p>This always succeeds when
-     * {@link com.android.cts.mockime.ImeSettings.Builder#setWatermarkEnabled(boolean)} is
-     * explicitly called with {@code false}.</p>
+     * <p>This always succeeds when {@link
+     * com.android.cts.mockime.ImeSettings.Builder#setWatermarkEnabled(boolean)} is explicitly
+     * called with {@code false}.
      *
      * @param timeout timeout in milliseconds.
+     * @deprecated Use {@link #expectImeInvisible(Duration)} instead.
      */
+    @Deprecated
     public static void expectImeInvisible(long timeout) {
         expectImeInvisible(Duration.ofMillis(timeout));
     }
@@ -262,7 +255,7 @@ public final class InputMethodVisibilityVerifier {
      *
      * @param timeout timeout duration
      * @param message error message shown on failure
-     * @see #expectImeInvisible(long)
+     * @see #expectImeInvisible(Duration)
      */
     public static void expectImeInvisible(@NonNull Duration timeout, String message) {
         assertNotNull("Timeout provided to expectImeInvisible is null", timeout);
