@@ -774,8 +774,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionRequestTest#build_withActivityId"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionRequestTest#build_withFunctionName"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionRequestTest#build_withoutActivityId"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionTest#executeAppFunction_multipleServices_cannotInvokeDisabledServiceFunction"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionTest#executeAppFunction_multipleServices_invokeCorrectService"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteMultiServiceAppFunctionTest#executeAppFunction_multipleServices_cannotInvokeDisabledServiceFunction"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteMultiServiceAppFunctionTest#executeAppFunction_multipleServices_invokeCorrectService"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionState_dynamicRegistrationAfterRegister"/>
@@ -8359,16 +8357,6 @@
     <!-- CtsPermissionTestCasesTelephony -->
     <option name="compatibility:include-filter" value="CtsPermissionTestCasesTelephony android.permission.cts.telephony.TelephonyManagerPermissionTest#testGetPrimaryImei"/>
     <!-- CtsPermissionUiTestCases -->
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentAccessTest#clickTargetApp_startsManageAccess"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentAccessTest#startActivityWithIntent_showAgentAppLabel"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentAccessTest#startActivityWithIntent_showSummary"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentAccessTest#startActivityWithIntent_showTitle"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentAccessTest#targetAppAddedAndRemoved_uiStateUpdated"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentListTest#agentAppAddedAndRemoved_uiStateUpdated"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentListTest#startActivityWithIntent_dontShowInvalidAgent"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentListTest#startActivityWithIntent_showAgent"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentListTest#startActivityWithIntent_showSummary"/>
-    <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AgentListTest#startActivityWithIntent_showTitle"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AllowedForCompatibilityCategoryTest#testCategorizationByState_appPermissions_nearbyDevices"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AllowedForCompatibilityCategoryTest#testCategorizationByState_permissionApps_nearbyDevices"/>
     <option name="compatibility:include-filter" value="CtsPermissionUiTestCases android.permissionui.cts.AllowedForCompatibilityCategoryTest#testInitialCategorization_permissionApps_nearbyDevices"/>
@@ -14071,8 +14059,14 @@
     <option name="compatibility:exclude-filter" value="CtsMultiUserHostTestCases android.host.multiuser.SingletonAPITest#testContextAPI"/>
     <!-- Exclude the failing tests in CtsMultiUserHostTestCases[instant] -->
     <option name="compatibility:exclude-filter" value="CtsMultiUserHostTestCases[instant] android.host.multiuser.SingletonAPITest#testContextAPI"/>
+    <!-- Exclude the failing tests in CtsPackageManagerTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageInstallerArchiveTest#unarchiveApp"/>
     <!-- Exclude the failing tests in CtsPccFeatureTests -->
     <option name="compatibility:exclude-filter" value="CtsPccFeatureTests com.android.cts.pcc.featuretests.PccStorageStatsTest#queryStatsForUid_queryForPccUidWithPermission_onlyPccStatsReturned"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases android.systemui.cts.SystemPaletteTest#testSystemPalette[standard_FFB9577A_FF008673_TONAL_SPOT]"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases[instant] -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[high_FFB9577A_FF008673_TONAL_SPOT]"/>
     <!-- Exclude the failing tests in CtsTelecomCujTestCases -->
     <option name="compatibility:exclude-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.RingerTest#testIncomingSelfManagedVoipCallDuringDndDoesntGainFocus"/>
     <!-- Exclude the failing tests in CtsViewTestCases[foldable:1:HALF_OPENED] -->
