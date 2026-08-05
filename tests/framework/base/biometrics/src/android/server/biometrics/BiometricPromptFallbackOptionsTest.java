@@ -289,7 +289,6 @@ public class BiometricPromptFallbackOptionsTest extends BiometricTestBase {
             apis = {
                 "android.hardware.biometrics.BiometricPrompt.Builder#setHideSystemFallbackOption"
             })
-    @RequiresFlagsEnabled({Flags.FLAG_CLEAR_FALLBACK_OPTION})
     @Test
     public void testIdentityCheckFallbackHidden_whenIdentityCheckActive() throws Exception {
         for (SensorProperties props : mSensorProperties) {
