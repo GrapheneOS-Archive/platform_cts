@@ -25,6 +25,7 @@ import com.android.bedstead.harrier.DeviceStateComponent
 import com.android.bedstead.harrier.UserType
 import com.android.bedstead.harrier.annotations.FailureMode
 import com.android.bedstead.harrier.annotations.RequireFeature
+import com.android.bedstead.harrier.annotations.RequireResourcesBooleanValue
 import com.android.bedstead.harrier.logic
 import com.android.bedstead.multiuser.UsersComponent
 import com.android.bedstead.nene.TestApis.devicePolicy
@@ -40,7 +41,6 @@ import com.android.bedstead.remotedpc.RemoteDpc
 import com.android.bedstead.testapp.TestAppProvider
 import com.android.bedstead.testapp.TestAppQueryBuilder
 import com.android.bedstead.testapps.TestAppsComponent
-import java.util.stream.Collectors
 import org.junit.AssumptionViolatedException
 
 /**
@@ -61,9 +61,7 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
     private var hasChangedDeviceOwnerType = false
     private var deviceOwner: DevicePolicyController? = null
 
-    /**
-     * Gets currently saved device owner
-     */
+    /** Gets currently saved device owner */
     fun getDeviceOwner() = deviceOwner
 
     private fun recordDeviceOwner() {
@@ -71,9 +69,7 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
         originalDeviceOwnerType = (originalDeviceOwner as? DeviceOwner)?.getType()
     }
 
-    /**
-     * See [EnsureHasNoDeviceOwner]
-     */
+    /** See [EnsureHasNoDeviceOwner] */
     fun ensureHasNoDeviceOwner() {
         val currentDeviceOwner = devicePolicy().getDeviceOwner() ?: return
         if (!hasChangedDeviceOwner) {
@@ -85,9 +81,7 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
         currentDeviceOwner.remove()
     }
 
-    /**
-     * See [EnsureHasDeviceOwner]
-     */
+    /** See [EnsureHasDeviceOwner] */
     fun ensureHasDeviceOwner(
         failureMode: FailureMode = FailureMode.FAIL,
         isPrimary: Boolean = false,
@@ -96,9 +90,10 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
         affiliationIds: MutableSet<String> = mutableSetOf(),
         type: Int = DeviceOwnerType.DEFAULT,
         key: String = EnsureHasDeviceOwner.DEFAULT_KEY,
-        dpcQuery: TestAppQueryBuilder = TestAppProvider().query()
+        dpcQuery: TestAppQueryBuilder = TestAppProvider().query(),
     ) {
         RequireFeature(FEATURE_DEVICE_ADMIN, failureMode = failureMode).logic()
+        RequireResourcesBooleanValue("config_disableSingleUserDeviceManagementModes", false).logic()
 
         // TODO(scottjonathan): Should support non-remotedpc device owner (default to remotedpc)
         var dpcQueryMutable = dpcQuery
@@ -106,13 +101,16 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
             testAppComponent.additionalQueryParameters.getOrDefault(key, null)
         )
         if (dpcQueryMutable.isEmptyQuery) {
-            dpcQueryMutable = TestAppProvider()
+            dpcQueryMutable =
+                TestAppProvider()
                     .query()
                     .wherePackageName()
                     .isEqualTo(RemoteDpc.REMOTE_DPC_APP_PACKAGE_NAME_OR_PREFIX)
         }
-        if (headlessDeviceOwnerType == EnsureHasDeviceOwner.HeadlessDeviceOwnerType.AFFILIATED &&
-            users().isHeadlessSystemUserMode()) {
+        if (
+            headlessDeviceOwnerType == EnsureHasDeviceOwner.HeadlessDeviceOwnerType.AFFILIATED &&
+                users().isHeadlessSystemUserMode()
+        ) {
             affiliationIds.add("DEFAULT_AFFILIATED") // To ensure headless PO + DO are affiliated
         }
         val deviceOwnerUser: UserReference? =
@@ -123,12 +121,14 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
             } else {
                 users().system()
             }
-        if (isPrimary && enterpriseComponent.primaryPolicyManager != null &&
-            deviceOwnerUser != enterpriseComponent.primaryPolicyManager?.user()
+        if (
+            isPrimary &&
+                enterpriseComponent.primaryPolicyManager != null &&
+                deviceOwnerUser != enterpriseComponent.primaryPolicyManager?.user()
         ) {
             throw IllegalStateException(
                 "Only one DPC can be marked as primary per test " +
-                        "(current primary is $enterpriseComponent.mPrimaryPolicyManager)"
+                    "(current primary is $enterpriseComponent.mPrimaryPolicyManager)"
             )
         }
         val currentDeviceOwner = devicePolicy().getDeviceOwner()
@@ -145,7 +145,7 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
                     // If we're not on the system user we can't reach the required state
                     throw AssumptionViolatedException(
                         "Can't set Device Owner when running on non-system-user" +
-                                " on this version of Android"
+                            " on this version of Android"
                     )
                 }
                 for (u: UserReference in users().all()) {
@@ -158,7 +158,7 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
                     } catch (e: NeneException) {
                         AnnotationExecutorUtil.failOrSkip(
                             "Error removing user to prepare for DeviceOwner: $e",
-                            failureMode
+                            failureMode,
                         )
                     }
                 }
@@ -169,14 +169,14 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
                 accountsComponent.ensureHasNoAccounts(
                     UserType.ANY,
                     allowPreCreatedAccounts = true,
-                    FailureMode.FAIL
+                    FailureMode.FAIL,
                 )
             } else {
                 // Prior to U this only checked the system user
                 accountsComponent.ensureHasNoAccounts(
                     UserType.SYSTEM_USER,
                     allowPreCreatedAccounts = true,
-                    FailureMode.FAIL
+                    FailureMode.FAIL,
                 )
             }
             if (deviceOwnerUser != null) {
@@ -187,8 +187,12 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
                 hasChangedDeviceOwner = true
                 hasChangedDeviceOwnerType = true
             }
-            deviceOwner = RemoteDpc.setAsDeviceOwner(dpcQueryMutable,
-                deviceOwnerUser).devicePolicyController()
+            deviceOwner =
+                RemoteDpc.setAsDeviceOwner(
+                        dpcQueryMutable,
+                        deviceOwnerUser,
+                    )
+                    .devicePolicyController()
         }
         if (isPrimary) {
             enterpriseComponent.primaryPolicyManager =
@@ -204,15 +208,18 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
         }
         if (type != DeviceOwnerType.FINANCED) {
             // API is not allowed to be called by a financed device owner.
-            val remoteDpcForDeviceOwner =
-                RemoteDpc.forDevicePolicyController(deviceOwner)
-            remoteDpcForDeviceOwner.devicePolicyManager().setAffiliationIds(
-                remoteDpcForDeviceOwner.componentName(),
-                affiliationIds
-            )
+            val remoteDpcForDeviceOwner = RemoteDpc.forDevicePolicyController(deviceOwner)
+            remoteDpcForDeviceOwner
+                .devicePolicyManager()
+                .setAffiliationIds(
+                    remoteDpcForDeviceOwner.componentName(),
+                    affiliationIds,
+                )
         }
-        if ((headlessDeviceOwnerType == EnsureHasDeviceOwner.HeadlessDeviceOwnerType.AFFILIATED &&
-                    users().isHeadlessSystemUserMode())) {
+        if (
+            (headlessDeviceOwnerType == EnsureHasDeviceOwner.HeadlessDeviceOwnerType.AFFILIATED &&
+                users().isHeadlessSystemUserMode())
+        ) {
             // To simulate "affiliated" headless mode - we must also set the profile owner on the
             // initial user
             profileOwnersComponent.ensureHasProfileOwner(
@@ -222,9 +229,7 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
                 affiliationIds = affiliationIds,
                 key = key,
                 dpcQuery = dpcQueryMutable,
-                resolvedDpcTestApp = RemoteDpc
-                        .forDevicePolicyController(deviceOwner)
-                        .testApp()
+                resolvedDpcTestApp = RemoteDpc.forDevicePolicyController(deviceOwner).testApp(),
             )
         }
     }
@@ -261,7 +266,7 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
             } catch (e: NeneException) {
                 AnnotationExecutorUtil.failOrSkip(
                     "Error removing user to prepare for DeviceOwner: $e",
-                    failureMode
+                    failureMode,
                 )
             }
         }
@@ -299,17 +304,15 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
         }
     }
 
-    /**
-     * See [com.android.bedstead.harrier.DeviceState.deviceOwner]
-     */
+    /** See [com.android.bedstead.harrier.DeviceState.deviceOwner] */
     fun deviceOwner(): RemoteDpc {
         checkNotNull(deviceOwner) {
             ("No Harrier-managed device owner. This method should " +
-                    "only be used when Harrier was used to set the Device Owner.")
+                "only be used when Harrier was used to set the Device Owner.")
         }
         check(RemoteDpc.isRemoteDpc(deviceOwner)) {
             ("The device owner is not a RemoteDPC." +
-                    " You must use Nene to query for this device owner.")
+                " You must use Nene to query for this device owner.")
         }
 
         return RemoteDpc.forDevicePolicyController(deviceOwner)
