@@ -114,12 +114,9 @@ public class NotificationHintTest {
     @ApiTest(
             apis = {
                 "android.service.personalcontext.hint.NotificationHint#getNotificationEvent",
-                "android.service.personalcontext.hint.NotificationEvent"
-                        + "$NotificationEnqueuedEvent#getStatusBarNotification",
-                "android.service.personalcontext.hint.NotificationEvent"
-                        + "$NotificationEnqueuedEvent#getNotificationChannel",
-                "android.service.personalcontext.hint.NotificationEvent"
-                        + "$NotificationEnqueuedEvent#getRankingMap",
+                "android.service.personalcontext.hint.NotificationEvent.NotificationEnqueuedEvent#getStatusBarNotification",
+                "android.service.personalcontext.hint.NotificationEvent.NotificationEnqueuedEvent#getNotificationChannel",
+                "android.service.personalcontext.hint.NotificationEvent.NotificationEnqueuedEvent#getRankingMap",
             })
     @Test
     public void testNotificationHintParcelUnparcel() throws Exception {
@@ -156,22 +153,12 @@ public class NotificationHintTest {
     @ApiTest(
             apis = {
                 "android.service.personalcontext.hint.NotificationHint#getNotificationEvent",
-                "android.service.personalcontext.hint.NotificationEvent"
-                        + "$NotificationEnqueuedEvent#getNotificationDetails",
-                "android.service.personalcontext.hint.NotificationDetails#getId",
+                "android.service.personalcontext.hint.NotificationEvent.NotificationEnqueuedEvent#getNotificationDetails",
                 "android.service.personalcontext.hint.NotificationDetails#getKey",
                 "android.service.personalcontext.hint.NotificationDetails#getNotification",
                 "android.service.personalcontext.hint.NotificationDetails#getPackageName",
-                "android.service.personalcontext.hint.NotificationDetails#getPostTime",
+                "android.service.personalcontext.hint.NotificationDetails#getPostTimeMillis",
                 "android.service.personalcontext.hint.NotificationDetails#getUser",
-                "android.service.personalcontext.hint.NotificationDetails.Builder#Builder",
-                "android.service.personalcontext.hint.NotificationDetails.Builder#setNotification",
-                "android.service.personalcontext.hint.NotificationDetails.Builder#setPackageName",
-                "android.service.personalcontext.hint.NotificationDetails.Builder#setId",
-                "android.service.personalcontext.hint.NotificationDetails.Builder#setPostTime",
-                "android.service.personalcontext.hint.NotificationDetails.Builder#setKey",
-                "android.service.personalcontext.hint.NotificationDetails.Builder#setUser",
-                "android.service.personalcontext.hint.NotificationDetails.Builder#build",
             })
     @Test
     public void testNotificationHintDetailsParcelUnparcel() throws Exception {
@@ -186,14 +173,12 @@ public class NotificationHintTest {
         final NotificationListenerService.RankingMap rankingMap = mListener.mRankingMap;
 
         final NotificationDetails details =
-                new NotificationDetails.Builder()
-                        .setNotification(notification.getNotification())
-                        .setPackageName(notification.getPackageName())
-                        .setId(notification.getId())
-                        .setPostTime(notification.getPostTime())
-                        .setKey(notification.getKey())
-                        .setUser(notification.getUser())
-                        .build();
+                new NotificationDetails(
+                        notification.getNotification(),
+                        notification.getPackageName(),
+                        notification.getPostTime(),
+                        notification.getKey(),
+                        notification.getUser());
 
         final NotificationEvent.NotificationEnqueuedEvent enqueuedEvent =
                 new NotificationEvent.NotificationEnqueuedEvent(
@@ -210,9 +195,7 @@ public class NotificationHintTest {
                 .isEqualTo(notification.getKey());
         assertThat(outputEnqueuedEvent.getNotificationDetails().getPackageName())
                 .isEqualTo(notification.getPackageName());
-        assertThat(outputEnqueuedEvent.getNotificationDetails().getId())
-                .isEqualTo(notification.getId());
-        assertThat(outputEnqueuedEvent.getNotificationDetails().getPostTime())
+        assertThat(outputEnqueuedEvent.getNotificationDetails().getPostTimeMillis())
                 .isEqualTo(notification.getPostTime());
         assertThat(outputEnqueuedEvent.getNotificationDetails().getUser())
                 .isEqualTo(notification.getUser());
