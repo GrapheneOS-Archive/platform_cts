@@ -1467,6 +1467,11 @@ public class SingleCallingTest extends BaseAppVerifier {
         setCallStateAndVerify(appControlWrapper, mo, STATE_ACTIVE);
         executeShellCommand(
                 InstrumentationRegistry.getInstrumentation(), COMMAND_WAIT_FOR_AUDIO_ACTIVE);
+        int expectedAudioMode = appControlWrapper.isManagedControl()
+                ? AudioManager.MODE_IN_CALL
+                : AudioManager.MODE_IN_COMMUNICATION;
+        // Wait for the audio mode to be set before requesting audio focus from the "other" app.
+        assertAudioMode(expectedAudioMode);
         if (audioFocusRequest != null) {
             AudioManager audioManager = mContext.getSystemService(AudioManager.class);
             // Try to get communication focus -- this emulates another communication app which does
