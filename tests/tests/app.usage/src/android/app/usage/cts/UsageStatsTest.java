@@ -52,6 +52,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.UiAutomation;
+import android.app.supervision.flags.Flags;
 import android.app.usage.EventStats;
 import android.app.usage.UsageEvents;
 import android.app.usage.UsageEvents.Event;
@@ -80,6 +81,10 @@ import android.permission.cts.PermissionUtils;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeInstant;
 import android.platform.test.annotations.AsbSecurityTest;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.server.wm.WindowManagerState;
 import android.server.wm.WindowManagerStateHelper;
@@ -106,6 +111,7 @@ import com.android.sts.common.util.StsExtraBusinessLogicTestCase;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Ignore;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -199,6 +205,7 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
     private static final long MONTH = 30 * DAY;
     private static final long YEAR = 365 * DAY;
     private static final long TIME_DIFF_THRESHOLD = 200;
+    private static final long DST_BUFFER = 2 * HOUR_IN_MILLIS;
     private static final String CHANNEL_ID = "my_channel";
 
     private static final long TIMEOUT_BINDER_SERVICE_SEC = 2;
@@ -212,6 +219,9 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
     private static final String TEST_NOTIFICATION_TITLE_FMT = "Test title; id=%s";
     private static final String TEST_NOTIFICATION_TEXT_1 = "Test content 1";
     private static final String TEST_NOTIFICATION_TEXT_2 = "Test content 2";
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private Context mContext;
     private UiDevice mUiDevice;
@@ -924,8 +934,41 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
     }
 
     @AppModeFull(reason = "No usage events access in instant apps")
+    @RequiresFlagsDisabled(Flags.FLAG_ENABLE_SUPERVISION_PACKAGE_USAGE_APIS)
     @Test
     public void testPackageUsageStatsIntervals() throws Exception {
+        final SparseLongArray limits = new SparseLongArray();
+        limits.put(UsageStatsManager.INTERVAL_DAILY, DAY);
+        limits.put(UsageStatsManager.INTERVAL_WEEKLY, WEEK);
+        limits.put(UsageStatsManager.INTERVAL_MONTHLY, MONTH);
+        limits.put(UsageStatsManager.INTERVAL_YEARLY, YEAR);
+
+        verifyPackageUsageStatsIntervals(limits);
+    }
+
+    @AppModeFull(reason = "No usage events access in instant apps")
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SUPERVISION_PACKAGE_USAGE_APIS)
+    @Test
+    public void testPackageUsageStatsIntervals_supervisionPackageUsageApisEnabled()
+            throws Exception {
+        final SparseLongArray limits = new SparseLongArray();
+        limits.put(UsageStatsManager.INTERVAL_DAILY, DAY + DST_BUFFER);
+        limits.put(UsageStatsManager.INTERVAL_WEEKLY, WEEK + DST_BUFFER);
+        limits.put(UsageStatsManager.INTERVAL_MONTHLY, 31 * DAY + DST_BUFFER);
+        limits.put(UsageStatsManager.INTERVAL_YEARLY, 366 * DAY + DST_BUFFER);
+
+        verifyPackageUsageStatsIntervals(limits);
+    }
+
+    /**
+     * Helper to verify that usage stats query results return the expected package data, and their
+     * elapsed durations fall within the provided interval limits.
+     *
+     * @param intervalLimits mapping of interval type (e.g. daily, weekly) to its maximum valid
+     *                       duration/limit duration in milliseconds.
+     */
+    private void verifyPackageUsageStatsIntervals(SparseLongArray intervalLimits)
+            throws Exception {
         final long beforeTime = System.currentTimeMillis();
 
         // Launch an Activity.
@@ -944,6 +987,7 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
         for (int i = 0; i < intervalCount; i++) {
             final int intervalType = intervalLengths.keyAt(i);
             final long intervalDuration = intervalLengths.valueAt(i);
+            final long limit = intervalLimits.get(intervalType);
             final long startTime = endTime - (2 * intervalDuration);
             final List<UsageStats> statsList = mUsageStatsManager.queryUsageStats(intervalType,
                     startTime, endTime);
@@ -951,9 +995,8 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
 
             boolean foundPackage = false;
             for (UsageStats stats : statsList) {
-                // Verify that each period is a day long.
-                assertLessThanOrEqual(stats.getLastTimeStamp() - stats.getFirstTimeStamp(),
-                        intervalDuration);
+                // Verify that each period's duration is within bounds.
+                assertLessThanOrEqual(stats.getLastTimeStamp() - stats.getFirstTimeStamp(), limit);
                 if (stats.getPackageName().equals(mTargetPackage) &&
                         stats.getLastTimeUsed() >= beforeTime - TIME_DIFF_THRESHOLD) {
                     foundPackage = true;
