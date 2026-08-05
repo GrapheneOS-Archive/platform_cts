@@ -31,18 +31,17 @@ import androidx.annotation.Nullable;
 /**
  * Activity used to test {@link Activity#startNextMatchingActivity(Intent)}.
  *
- * <p>After launching and moving to background, this activity registers a callback with {@link
- * TestService} to invoke {@code startNextMatchingActivity} on demand.
+ * <p>After launching, this activity registers a callback with {@link TestService} to invoke {@code
+ * startNextMatchingActivity} on demand.
  */
 public class StartNextMatchingActivity extends Activity {
+
+    private boolean mEventSent = false;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         StrictMode.enableDefaults();
-        ResultReceiver receiver = getIntent().getParcelableExtra(EVENT_NOTIFIER_EXTRA,
-                ResultReceiver.class);
-        receiver.send(Components.Event.APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY, null);
 
         TestService.setStartNextMatchingRunnable(
                 () ->
@@ -51,8 +50,19 @@ public class StartNextMatchingActivity extends Activity {
                                     startNextMatchingActivity(getIntent());
                                     TestService.setStartNextMatchingRunnable(null);
                                 }));
+    }
 
-        moveTaskToBack(true);
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!mEventSent) {
+            mEventSent = true;
+            ResultReceiver receiver =
+                    getIntent().getParcelableExtra(EVENT_NOTIFIER_EXTRA, ResultReceiver.class);
+            if (receiver != null) {
+                receiver.send(Components.Event.APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY, null);
+            }
+        }
     }
 
     @Override
