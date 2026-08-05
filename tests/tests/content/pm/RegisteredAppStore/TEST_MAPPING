@@ -2,11 +2,17 @@
   "presubmit": [
     {
       "name": "CtsRegisteredAppStoreTestCases"
+    },
+    {
+      "name": "CtsRegisteredAppStoreUiTestCases"
     }
   ],
   "postsubmit": [
     {
       "name": "CtsRegisteredAppStoreTestCases"
+    },
+    {
+      "name": "CtsRegisteredAppStoreUiTestCases"
     }
   ]
 }

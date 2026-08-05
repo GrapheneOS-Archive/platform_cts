@@ -47,5 +47,30 @@ android_test {
         ":CtsInstallerCujTestRegisteredAppStoreMissingPostNotificationsApp",
         ":CtsInstallerCujTestRegisteredAppStoreMissingInstallPermissionsApp",
     ],
+}
 
+android_test {
+    name: "CtsRegisteredAppStoreUiTestCases",
+    defaults: ["cts_defaults"],
+    sdk_version: "test_current",
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+    libs: ["android.test.runner.stubs"],
+    test_config: "ui/AndroidTest.xml",
+    manifest: "ui/AndroidManifest.xml",
+    static_libs: [
+        "android.permission.flags-aconfig-java",
+        "compatibility-device-util-axt",
+        "cts-wm-util",
+        "flag-junit",
+        "truth",
+    ],
+    srcs: [
+        "ui/src/**/*.java",
+    ],
+    data: [
+        ":CtsInstallerCujTestRegisteredAppStoreApp",
+    ],
 }
