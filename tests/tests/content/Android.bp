@@ -546,6 +546,15 @@ filegroup {
     visibility: [":__subpackages__"],
 }
 
+filegroup {
+    name: "cts_testkey1_files",
+    srcs: [
+        "data/cts-testkey1.pk8",
+        "data/cts-testkey1.x509.pem",
+    ],
+    visibility: [":__subpackages__"],
+}
+
 android_test {
     name: "CtsContentPccTestCases",
     team: "trendy_team_framework_bpm",
