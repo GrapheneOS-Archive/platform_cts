@@ -37,6 +37,7 @@ import com.android.compatibility.common.util.ApiTest;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.security.GeneralSecurityException;
@@ -56,13 +57,20 @@ import javax.crypto.KeyAgreement;
 
 public class KeyAgreementTest {
     private static final String PRIVATE_KEY_ALIAS = "TemporaryPrivateKey";
+    private static KeyStore sKeyStore;
+
+    @BeforeClass
+    public static void setUpClass() throws Exception {
+        sKeyStore = KeyStore.getInstance("AndroidKeyStore");
+        sKeyStore.load(null);
+    }
 
     @Before
     @After
     public void deleteKey() throws Exception {
-        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
-        keyStore.load(null);
-        keyStore.deleteEntry(PRIVATE_KEY_ALIAS);
+        if (sKeyStore != null) {
+            sKeyStore.deleteEntry(PRIVATE_KEY_ALIAS);
+        }
     }
 
     @Test
@@ -133,16 +141,14 @@ public class KeyAgreementTest {
 
     @Test
     public void testGenerateSecret_withLegacyImportedKey_succeeds() throws Exception {
-        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
-        keyStore.load(null);
         Context context = InstrumentationRegistry.getTargetContext();
         Certificate cert =
                 TestUtils.getRawResX509Certificate(context, R.raw.ec_key4_secp256r1_cert);
         PrivateKey privateKey =
                 TestUtils.getRawResPrivateKey(context, R.raw.ec_key4_secp256r1_pkcs8);
-        keyStore.setKeyEntry(
+        sKeyStore.setKeyEntry(
                 PRIVATE_KEY_ALIAS, privateKey, /* password= */ null, new Certificate[] {cert});
-        PrivateKey keystoreKey = (PrivateKey) keyStore.getKey(PRIVATE_KEY_ALIAS, null);
+        PrivateKey keystoreKey = (PrivateKey) sKeyStore.getKey(PRIVATE_KEY_ALIAS, null);
         assertNotNull(keystoreKey);
 
         KeyAgreement ka = getKeyStoreKeyAgreement();
