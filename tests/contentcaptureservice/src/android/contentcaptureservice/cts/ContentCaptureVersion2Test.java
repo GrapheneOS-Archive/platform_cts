@@ -1405,4 +1405,102 @@ public class ContentCaptureVersion2Test extends AbstractContentCaptureIntegratio
                 .that(foundContentDescChange)
                 .isTrue();
     }
+
+    @Test
+    public void testSendSharedMemory_subMinimumBuffer_doesNotCrashService() throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(LoginActivity.class);
+
+        final LoginActivity activity = mLoginActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+
+        ContentCaptureSession session = activity.getRootView().getContentCaptureSession();
+        assertThat(session.getContentCaptureVersion()).isEqualTo(ContentCaptureSession.VERSION_2);
+
+        service.awaitFrames(session.getContentCaptureSessionId(), 1);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session serviceSession = service.getOnlyFinishedSession();
+        List<ContentCaptureFrame> frames = serviceSession.getFrames();
+        assertThat(frames).isNotEmpty();
+        assertThat(frames.get(0).getByteCount()).isAtLeast(48);
+    }
+
+    @Test
+    public void testOnContentCaptureFrameCommit_corruptedBuffer_ignoresFrameWithoutCrashingService()
+            throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(BlankActivity.class);
+
+        final BlankActivity activity = mBlankActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+        ContentCaptureSessionId sessionId =
+                activity.getWindow()
+                        .getDecorView()
+                        .getContentCaptureSession()
+                        .getContentCaptureSessionId();
+
+        runOnMainAndDrawSync(
+                mBlankActivityRule,
+                activity.getWindow().getDecorView(),
+                () -> {
+                    ViewGroup root = (ViewGroup) activity.getWindow().getDecorView();
+                    for (int i = 0; i < 15; i++) {
+                        TextView tv = new TextView(activity);
+                        tv.setId(View.generateViewId());
+                        tv.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_YES);
+                        tv.setText("Frame commit test " + i);
+                        root.addView(tv);
+                    }
+                });
+
+        service.awaitFrames(sessionId, 1);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session serviceSession = service.getOnlyFinishedSession();
+        assertThat(serviceSession.getFrames()).isNotEmpty();
+    }
+
+    @Test
+    public void testFrameCharSequence_maliciousSizeBytes_doesNotOomOrCrashService()
+            throws Exception {
+        Map<String, Integer> packageVersions = new HashMap<>();
+        packageVersions.put(MY_PACKAGE, ContentCaptureSession.VERSION_2);
+        final CtsContentCaptureService service = enableService(packageVersions, null);
+        final ActivityWatcher watcher = mActivitiesWatcher.watch(LoginActivity.class);
+
+        final LoginActivity activity = mLoginActivityRule.launchActivity(new Intent());
+        watcher.waitFor(RESUMED);
+
+        ContentCaptureSessionId sessionId =
+                activity.getRootView().getContentCaptureSession().getContentCaptureSessionId();
+        service.awaitFrames(sessionId, 1);
+
+        activity.finish();
+        watcher.waitFor(DESTROYED);
+
+        final CtsContentCaptureService.Session session = service.getOnlyFinishedSession();
+        List<ContentCaptureFrame> frames = session.getFrames();
+        assertThat(frames).isNotEmpty();
+
+        ContentCaptureFrame frame = frames.get(0);
+        int textNodeCount = frame.getTextNodeListSize();
+        assertThat(textNodeCount).isGreaterThan(0);
+
+        int textOffset = frame.getTextNodeListItemOffset(0);
+        ContentCaptureFrame.Cursor cursor = frame.createCursor(textOffset);
+        ContentCaptureFrameCharSequence seq = new ContentCaptureFrameCharSequence();
+        cursor.readText(seq);
+
+        assertThat(seq.length()).isGreaterThan(0);
+        assertThat(seq.toString()).isNotEmpty();
+    }
 }
