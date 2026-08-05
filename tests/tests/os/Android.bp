@@ -19,6 +19,7 @@ package {
 java_defaults {
     name: "CtsOsTestCases_javalibs",
     static_libs: [
+        "am_flags_lib",
         "android.hidl.manager-V1.0-java",
         "android.sdk.flags-aconfig-java",
         "androidx.test.core",
