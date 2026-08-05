@@ -22,6 +22,7 @@ import android.autofillservice.cts.testcore.AugmentedHelper;
 import android.autofillservice.cts.testcore.AugmentedUiBot;
 import android.autofillservice.cts.testcore.CtsAugmentedAutofillService;
 import android.autofillservice.cts.testcore.CtsAugmentedAutofillService.AugmentedReplier;
+import android.autofillservice.cts.testcore.UiBot;
 import android.content.AutofillOptions;
 import android.view.autofill.AutofillManager;
 
@@ -41,6 +42,12 @@ import org.junit.rules.TestRule;
 // Must be public because of the @ClassRule
 public abstract class AugmentedAutofillManualActivityLaunchTestCase
         extends AutoFillServiceTestCase.ManualActivityLaunch {
+
+    public AugmentedAutofillManualActivityLaunchTestCase() {}
+
+    public AugmentedAutofillManualActivityLaunchTestCase(UiBot uiBot) {
+        super(uiBot);
+    }
 
     protected static AugmentedReplier sAugmentedReplier;
     protected AugmentedUiBot mAugmentedUiBot;
