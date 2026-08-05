@@ -408,9 +408,6 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
     }
 
     private void playerTransport(boolean play) {
-        if (!mSPlayer.isAlive()) {
-            mSPlayer.start();
-        }
         mSPlayer.play(play);
     }
 
