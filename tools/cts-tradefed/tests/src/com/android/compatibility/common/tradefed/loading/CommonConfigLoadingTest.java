@@ -74,28 +74,30 @@ public class CommonConfigLoadingTest {
      * List of the officially supported runners in CTS, they meet all the interfaces criteria as
      * well as support sharding very well. Any new addition should go through a review.
      */
-    private static final Set<String> SUPPORTED_SUITE_TEST_TYPE = new HashSet<>(Arrays.asList(
-            // Suite runners
-            "com.android.compatibility.common.tradefed.testtype.JarHostTest",
-            "com.android.compatibility.testtype.DalvikTest",
-            "com.android.compatibility.testtype.LibcoreTest",
-            "com.drawelements.deqp.runner.DeqpTestRunner",
-            // Tradefed runners
-            "com.android.tradefed.testtype.AndroidJUnitTest",
-            "com.android.tradefed.testtype.ArtRunTest",
-            "com.android.tradefed.testtype.ArtTest",
-            "com.android.tradefed.testtype.GTest",
-            "com.android.tradefed.testtype.HostTest",
-            "com.android.tradefed.testtype.mobly.MoblyBinaryHostTest",
-            "com.android.tradefed.testtype.pandora.PtsBotTest",
-            // VTS specific runners
-            "com.android.tradefed.testtype.binary.KernelTargetTest",
-            "com.android.tradefed.testtype.python.PythonBinaryHostTest",
-            "com.android.tradefed.testtype.binary.ExecutableTargetTest",
-            "com.android.tradefed.testtype.binary.ExecutableHostTest",
-            "com.android.tradefed.testtype.rust.RustBinaryTest",
-            "com.android.tradefed.testtype.rust.RustBinaryHostTest"
-    ));
+    private static final Set<String> SUPPORTED_SUITE_TEST_TYPE =
+            new HashSet<>(
+                    Arrays.asList(
+                            // Suite runners
+                            "com.android.compatibility.common.tradefed.testtype.JarHostTest",
+                            "com.android.compatibility.testtype.DalvikTest",
+                            "com.android.compatibility.testtype.LibcoreTest",
+                            "com.drawelements.deqp.runner.DeqpTestRunner",
+                            // Tradefed runners
+                            "com.android.tradefed.testtype.AndroidJUnitTest",
+                            "com.android.tradefed.testtype.ArtRunTest",
+                            "com.android.tradefed.testtype.ArtTest",
+                            "com.android.tradefed.testtype.GTest",
+                            "com.android.tradefed.testtype.HostTest",
+                            "com.android.tradefed.testtype.mobly.MoblyBinaryHostTest",
+                            "com.android.tradefed.testtype.pandora.PtsBotTest",
+                            "com.android.tradefed.testtype.pandora.PtsBotMoblyTest",
+                            // VTS specific runners
+                            "com.android.tradefed.testtype.binary.KernelTargetTest",
+                            "com.android.tradefed.testtype.python.PythonBinaryHostTest",
+                            "com.android.tradefed.testtype.binary.ExecutableTargetTest",
+                            "com.android.tradefed.testtype.binary.ExecutableHostTest",
+                            "com.android.tradefed.testtype.rust.RustBinaryTest",
+                            "com.android.tradefed.testtype.rust.RustBinaryHostTest"));
 
     /**
      * In Most cases we impose the usage of the AndroidJUnitRunner because it supports all the
