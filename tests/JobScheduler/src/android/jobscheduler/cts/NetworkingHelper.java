@@ -138,7 +138,7 @@ public class NetworkingHelper implements AutoCloseable {
         final List<WifiConfiguration> savedNetworks =
                 ShellIdentityUtils.invokeMethodWithShellPermissions(
                         mWifiManager, WifiManager::getConfiguredNetworks);
-        assertFalse("Need at least one saved wifi network", savedNetworks.isEmpty());
+        assumeFalse("Need at least one saved wifi network", savedNetworks.isEmpty());
 
         setWifiState(true);
         if (mInitialWiFiSSID == null) {
