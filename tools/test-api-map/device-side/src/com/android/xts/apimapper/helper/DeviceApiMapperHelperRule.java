@@ -25,6 +25,7 @@ import com.google.errorprone.annotations.FormatString;
 
 import org.junit.rules.TestWatcher;
 import org.junit.runner.Description;
+import org.objectweb.asm.Type;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -62,8 +63,7 @@ public final class DeviceApiMapperHelperRule extends TestWatcher {
                         descriptor,
                         callerEntity,
                         isAidl);
-                String className =
-                        callerEntity == null ? methodOwner : callerEntity.getClass().getName();
+                String className = getClassName(callerEntity, methodOwner, methodName, descriptor);
                 // Record the method call.
                 if (isAidl) {
                     mAidlStats.onMethodCalled(className, methodName, descriptor);
@@ -103,13 +103,9 @@ public final class DeviceApiMapperHelperRule extends TestWatcher {
         if (!mLogCalls) {
             return;
         }
-        String realClass = callerEntity == null ? methodOwner : callerEntity.getClass().getName();
-        String apiSignature = String.format(
-                "%s:%s:%s",
-                getPackageClass(realClass),
-                methodName,
-                descriptor
-        );
+        String realClass = getClassName(callerEntity, methodOwner, methodName, descriptor);
+        String apiSignature =
+                String.format("%s:%s:%s", getPackageClass(realClass), methodName, descriptor);
         if (mLogs.contains(apiSignature)) {
             return;
         }
@@ -174,5 +170,46 @@ public final class DeviceApiMapperHelperRule extends TestWatcher {
     OnBeforeCallListener getListener() {
         return mListener;
     }
-}
 
+    private static String getClassName(
+            Object callerEntity, String defaultClass, String methodName, String descriptor) {
+        if (callerEntity == null) {
+            return defaultClass;
+        }
+        Class<?> clazz = callerEntity.getClass();
+        if (clazz.isAnonymousClass()) {
+            for (Class<?> iface : clazz.getInterfaces()) {
+                if (hasMethod(iface, methodName, descriptor)) {
+                    return iface.getName();
+                }
+            }
+            Class<?> superClass = clazz.getSuperclass();
+            if (superClass != null && hasMethod(superClass, methodName, descriptor)) {
+                return superClass.getName();
+            }
+        }
+        return clazz.getName();
+    }
+
+    private static boolean hasMethod(Class<?> clazz, String methodName, String descriptor) {
+        if (clazz == null || methodName == null || descriptor == null) {
+            return false;
+        }
+        Class<?> current = clazz;
+        while (current != null) {
+            for (java.lang.reflect.Method m : current.getDeclaredMethods()) {
+                if (m.getName().equals(methodName)
+                        && Type.getMethodDescriptor(m).equals(descriptor)) {
+                    return true;
+                }
+            }
+            for (Class<?> iface : current.getInterfaces()) {
+                if (hasMethod(iface, methodName, descriptor)) {
+                    return true;
+                }
+            }
+            current = current.getSuperclass();
+        }
+        return false;
+    }
+}

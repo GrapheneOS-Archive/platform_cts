@@ -24,6 +24,7 @@ android_library {
     static_libs: [
         "junit",
         "error_prone_annotations",
+        "ow2-asm",
     ],
     manifest: "AndroidManifest.xml",
 }

@@ -157,6 +157,223 @@ public final class DeviceApiMapperHelperRuleTest {
         assertEquals(0, rule.getStats().getCallCount(METHOD_OWNER, METHOD_NAME, DESCRIPTOR));
     }
 
+    private interface TestInterface {
+        void targetMethod();
+    }
+
+    private interface SubTestInterface extends TestInterface {}
+
+    private static class BaseSuperClass {
+        public void baseMethod() {}
+    }
+
+    private static class DerivedSuperClass extends BaseSuperClass {
+        public void overloadedMethod(int x) {}
+    }
+
+    private static class TestSuperClass {
+        public void targetMethod() {}
+    }
+
+    @Test
+    public void testListener_withAnonymousInterfaceEntity() {
+        DeviceApiMapperHelperRule rule = new DeviceApiMapperHelperRule(true);
+        OnBeforeCallListener listener = rule.getListener();
+        Object callerEntity =
+                new TestInterface() {
+                    @Override
+                    public void targetMethod() {}
+                };
+
+        listener.onBeforeCall(
+                CALLER_CLASS,
+                CALLER_METHOD,
+                1,
+                METHOD_OWNER,
+                METHOD_NAME,
+                DESCRIPTOR,
+                callerEntity,
+                false);
+
+        String expectedClass = TestInterface.class.getName();
+        assertEquals(1, rule.getStats().getCallCount(expectedClass, METHOD_NAME, DESCRIPTOR));
+        assertEquals(
+                0,
+                rule.getStats()
+                        .getCallCount(callerEntity.getClass().getName(), METHOD_NAME, DESCRIPTOR));
+        String expectedSignature =
+                DeviceMethodCallStats.getPackageClass(expectedClass)
+                        + ":"
+                        + METHOD_NAME
+                        + ":"
+                        + DESCRIPTOR;
+        assertTrue(rule.getLogs().contains(expectedSignature));
+    }
+
+    @Test
+    public void testListener_withAnonymousSuperClassEntity() {
+        DeviceApiMapperHelperRule rule = new DeviceApiMapperHelperRule(true);
+        OnBeforeCallListener listener = rule.getListener();
+        Object callerEntity = new TestSuperClass() {};
+
+        listener.onBeforeCall(
+                CALLER_CLASS,
+                CALLER_METHOD,
+                1,
+                METHOD_OWNER,
+                METHOD_NAME,
+                DESCRIPTOR,
+                callerEntity,
+                false);
+
+        String expectedClass = TestSuperClass.class.getName();
+        assertEquals(1, rule.getStats().getCallCount(expectedClass, METHOD_NAME, DESCRIPTOR));
+        assertEquals(
+                0,
+                rule.getStats()
+                        .getCallCount(callerEntity.getClass().getName(), METHOD_NAME, DESCRIPTOR));
+        String expectedSignature =
+                DeviceMethodCallStats.getPackageClass(expectedClass)
+                        + ":"
+                        + METHOD_NAME
+                        + ":"
+                        + DESCRIPTOR;
+        assertTrue(rule.getLogs().contains(expectedSignature));
+    }
+
+    @Test
+    public void testListener_withAnonymousEntity_methodNotInInterfaceOrSuperclass() {
+        DeviceApiMapperHelperRule rule = new DeviceApiMapperHelperRule(true);
+        OnBeforeCallListener listener = rule.getListener();
+        Object callerEntity = new TestSuperClass() {};
+
+        String nonExistentMethod = "otherMethodName";
+        listener.onBeforeCall(
+                CALLER_CLASS,
+                CALLER_METHOD,
+                1,
+                METHOD_OWNER,
+                nonExistentMethod,
+                DESCRIPTOR,
+                callerEntity,
+                false);
+
+        // Since TestSuperClass does not have otherMethodName()V, it should NOT map to
+        // TestSuperClass
+        assertEquals(
+                0,
+                rule.getStats()
+                        .getCallCount(
+                                TestSuperClass.class.getName(), nonExistentMethod, DESCRIPTOR));
+        // Instead, it falls back to the anonymous class name
+        assertEquals(
+                1,
+                rule.getStats()
+                        .getCallCount(
+                                callerEntity.getClass().getName(), nonExistentMethod, DESCRIPTOR));
+    }
+
+    @Test
+    public void testListener_withAnonymousEntity_inheritedInterfaceMethod() {
+        DeviceApiMapperHelperRule rule = new DeviceApiMapperHelperRule(true);
+        OnBeforeCallListener listener = rule.getListener();
+        Object callerEntity =
+                new SubTestInterface() {
+                    @Override
+                    public void targetMethod() {}
+                };
+
+        listener.onBeforeCall(
+                CALLER_CLASS,
+                CALLER_METHOD,
+                1,
+                METHOD_OWNER,
+                METHOD_NAME,
+                DESCRIPTOR,
+                callerEntity,
+                false);
+
+        String expectedClass = SubTestInterface.class.getName();
+        assertEquals(1, rule.getStats().getCallCount(expectedClass, METHOD_NAME, DESCRIPTOR));
+        assertEquals(
+                0,
+                rule.getStats()
+                        .getCallCount(callerEntity.getClass().getName(), METHOD_NAME, DESCRIPTOR));
+    }
+
+    @Test
+    public void testListener_withAnonymousEntity_inheritedSuperclassMethod() {
+        DeviceApiMapperHelperRule rule = new DeviceApiMapperHelperRule(true);
+        OnBeforeCallListener listener = rule.getListener();
+        Object callerEntity = new DerivedSuperClass() {};
+
+        listener.onBeforeCall(
+                CALLER_CLASS,
+                CALLER_METHOD,
+                1,
+                METHOD_OWNER,
+                "baseMethod",
+                "()V",
+                callerEntity,
+                false);
+
+        String expectedClass = DerivedSuperClass.class.getName();
+        assertEquals(1, rule.getStats().getCallCount(expectedClass, "baseMethod", "()V"));
+        assertEquals(
+                0,
+                rule.getStats()
+                        .getCallCount(callerEntity.getClass().getName(), "baseMethod", "()V"));
+    }
+
+    @Test
+    public void testListener_withAnonymousEntity_overloadedMethodSignatureMatching() {
+        DeviceApiMapperHelperRule rule = new DeviceApiMapperHelperRule(true);
+        OnBeforeCallListener listener = rule.getListener();
+        Object callerEntity = new DerivedSuperClass() {};
+
+        // Call overloadedMethod(int) which exists on DerivedSuperClass -> maps to DerivedSuperClass
+        listener.onBeforeCall(
+                CALLER_CLASS,
+                CALLER_METHOD,
+                1,
+                METHOD_OWNER,
+                "overloadedMethod",
+                "(I)V",
+                callerEntity,
+                false);
+        assertEquals(
+                1,
+                rule.getStats()
+                        .getCallCount(
+                                DerivedSuperClass.class.getName(), "overloadedMethod", "(I)V"));
+
+        // Call overloadedMethod(String) which does NOT exist on DerivedSuperClass -> falls back to
+        // anonymous class
+        listener.onBeforeCall(
+                CALLER_CLASS,
+                CALLER_METHOD,
+                1,
+                METHOD_OWNER,
+                "overloadedMethod",
+                "(Ljava/lang/String;)V",
+                callerEntity,
+                false);
+        assertEquals(
+                0,
+                rule.getStats()
+                        .getCallCount(
+                                DerivedSuperClass.class.getName(),
+                                "overloadedMethod",
+                                "(Ljava/lang/String;)V"));
+        assertEquals(
+                1,
+                rule.getStats()
+                        .getCallCount(
+                                callerEntity.getClass().getName(),
+                                "overloadedMethod",
+                                "(Ljava/lang/String;)V"));
+    }
+
     @Test
     public void testRuleLifecycle() {
         DeviceApiMapperHelperRule rule = new DeviceApiMapperHelperRule(true);
