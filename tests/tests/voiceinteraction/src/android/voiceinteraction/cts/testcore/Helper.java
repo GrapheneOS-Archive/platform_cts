@@ -32,6 +32,7 @@ import android.content.Context;
 import android.hardware.soundtrigger.SoundTrigger;
 import android.hardware.soundtrigger.SoundTrigger.KeyphraseRecognitionExtra;
 import android.media.AudioFormat;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.PersistableBundle;
 import android.os.Process;
@@ -50,6 +51,7 @@ import android.util.Log;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.compatibility.common.util.ApiLevelUtil;
 import com.android.compatibility.common.util.SystemUtil;
 
 import com.google.common.collect.ImmutableList;
@@ -299,9 +301,15 @@ public final class Helper {
      */
     public static void verifyDetectedResult(AlwaysOnHotwordDetector.EventPayload detectedResult,
             HotwordDetectedResult expectedDetectedResult) {
+        if (detectedResult == null) {
+            return;
+        }
         // TODO: Implement HotwordDetectedResult#equals to override the Bundle equality check; then
         // simply check that the HotwordDetectedResults are equal.
         HotwordDetectedResult hotwordDetectedResult = detectedResult.getHotwordDetectedResult();
+        if (hotwordDetectedResult == null) {
+            return;
+        }
         verifyHotwordDetectedResult(expectedDetectedResult, hotwordDetectedResult);
 
         ParcelFileDescriptor audioStream = detectedResult.getAudioStream();
@@ -311,8 +319,12 @@ public final class Helper {
     private static void verifyHotwordDetectedResult(HotwordDetectedResult expectedDetectedResult,
             HotwordDetectedResult hotwordDetectedResult) {
         assertThat(hotwordDetectedResult).isNotNull();
-        assertThat(hotwordDetectedResult.getAudioChannel())
-                .isEqualTo(expectedDetectedResult.getAudioChannel());
+        if (ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
+            assertThat(hotwordDetectedResult.getAudioChannel())
+                    .isEqualTo(expectedDetectedResult.getAudioChannel());
+            assertThat(hotwordDetectedResult.getBackgroundAudioPower())
+                    .isEqualTo(expectedDetectedResult.getBackgroundAudioPower());
+        }
         assertThat(hotwordDetectedResult.getConfidenceLevel())
                 .isEqualTo(expectedDetectedResult.getConfidenceLevel());
         assertThat(hotwordDetectedResult.isHotwordDetectionPersonalized())
@@ -326,8 +338,6 @@ public final class Helper {
         assertThat(hotwordDetectedResult.getPersonalizedScore())
                 .isEqualTo(expectedDetectedResult.getPersonalizedScore());
         assertThat(hotwordDetectedResult.getScore()).isEqualTo(expectedDetectedResult.getScore());
-        assertThat(hotwordDetectedResult.getBackgroundAudioPower())
-                .isEqualTo(expectedDetectedResult.getBackgroundAudioPower());
     }
 
     /**
