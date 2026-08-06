@@ -8037,19 +8037,19 @@
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.LauncherAppsTest#testResolveActivity_withLockAppsPermission_returnsCorrectLauncherActivityInfo"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.LoadingProgressTest#testIncrementalGetLoadingProgressSuccess"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.LoadingProgressTest#testIncrementalToNonIncrementalMigrationGetLoadingProgressSuccess"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testAddBudget_maxBudgetsLimit_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testAddBudget_replacesDuplicateStateAndFeature"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testCalculateBudgetInBytes"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testConstructor_invalidAdditionalBytesPerDisplayPixel_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testConstructor_invalidAdditionalMbPerDensity_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testConstructor_invalidMaxMb_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testConstructors"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testCopyConstructor"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testCreatorNewArray"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testEqualsAndHashCode"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testParceling"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testSupportedFeature"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testToString"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testAddBudget_maxBudgetsLimit_throwsException"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testAddBudget_replacesDuplicateStateAndFeature"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testCalculateBudgetInBytes"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testConstructor_invalidAdditionalBytesPerDisplayPixel_throwsException"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testConstructor_invalidAdditionalMbPerDensity_throwsException"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testConstructor_invalidMaxMb_throwsException"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testConstructors"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testCopyConstructor"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testCreatorNewArray"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testEqualsAndHashCode"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testParceling"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testSupportedFeature"/>
+    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testToString"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageChangedBroadcastTest#changeNonExportedComponentState_shareTheSameUid_shouldReceiveBroadcast"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageChangedBroadcastTest#changeNonExportedComponent_otherApplication_shouldNotReceiveBroadcast"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageInfoTest#testOnlyForPrivateComputeCoreFlag"/>
