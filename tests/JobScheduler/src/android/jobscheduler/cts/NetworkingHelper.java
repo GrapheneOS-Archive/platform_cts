@@ -495,24 +495,25 @@ public class NetworkingHelper implements AutoCloseable {
                     .build();
             NetworkTracker tracker = new NetworkTracker(nc, enable, mConnectivityManager);
             mConnectivityManager.registerNetworkCallback(nr, tracker);
+            try {
+                if (enable) {
+                    SystemUtil.runShellCommand("svc wifi enable");
+                    waitUntil("Failed to enable Wifi", 30 /* seconds */,
+                            this::isWifiEnabled);
+                    //noinspection deprecation
+                    SystemUtil.runWithShellPermissionIdentity(mWifiManager::reconnect,
+                            android.Manifest.permission.NETWORK_SETTINGS);
+                } else {
+                    SystemUtil.runShellCommand("svc wifi disable");
+                }
 
-            if (enable) {
-                SystemUtil.runShellCommand("svc wifi enable");
-                waitUntil("Failed to enable Wifi", 30 /* seconds */,
-                        this::isWifiEnabled);
-                //noinspection deprecation
-                SystemUtil.runWithShellPermissionIdentity(mWifiManager::reconnect,
-                        android.Manifest.permission.NETWORK_SETTINGS);
-            } else {
-                SystemUtil.runShellCommand("svc wifi disable");
+                tracker.waitForStateChange();
+
+                assertEquals("Wifi must be " + (enable ? "connected to" : "disconnected from")
+                        + " an access point for this test.", enable, isWiFiConnected());
+            } finally {
+                mConnectivityManager.unregisterNetworkCallback(tracker);
             }
-
-            tracker.waitForStateChange();
-
-            assertEquals("Wifi must be " + (enable ? "connected to" : "disconnected from")
-                    + " an access point for this test.", enable, isWiFiConnected());
-
-            mConnectivityManager.unregisterNetworkCallback(tracker);
         }
     }
 

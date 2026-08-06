@@ -1392,14 +1392,15 @@ public final class ConnectivityConstraintTest extends BaseJobSchedulerTest {
             NetworkingHelper.NetworkTracker tracker =
                     new NetworkingHelper.NetworkTracker(nc, true, mCm);
             mCm.registerNetworkCallback(nr, tracker);
+            try {
+                disconnectFromWifi();
 
-            disconnectFromWifi();
-
-            assertWithMessage("Device must have access to a metered network for this test.")
-                    .that(tracker.waitForStateChange())
-                    .isTrue();
-
-            mCm.unregisterNetworkCallback(tracker);
+                assertWithMessage("Device must have access to a metered network for this test.")
+                        .that(tracker.waitForStateChange())
+                        .isTrue();
+            } finally {
+                mCm.unregisterNetworkCallback(tracker);
+            }
         }
     }
 
