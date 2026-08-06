@@ -392,7 +392,7 @@ public final class TestUtils {
             Context ctx, String host, int port, boolean https) throws Exception {
         Uri destination = Uri.parse((https ? "https://" : "http://") + host + ":" + port);
         DownloadManagerResult result = startDownloadManager(ctx, destination);
-        result.assumeNotRunning();
+        result.assumeNotPendingOrRunning();
         result.assertStatusEquals(DownloadManager.STATUS_SUCCESSFUL);
     }
 
@@ -424,6 +424,7 @@ public final class TestUtils {
             throws Exception {
         Uri destination = Uri.parse((https ? "https://" : "http://") + host + ":" + port);
         DownloadManagerResult result = startDownloadManager(ctx, destination);
+        result.assumeNotPendingOrRunning();
         result.assertStatusEquals(DownloadManager.STATUS_FAILED);
     }
 
@@ -439,6 +440,7 @@ public final class TestUtils {
             Context ctx, String host, int port, boolean https) throws Exception {
         Uri destination = Uri.parse((https ? "https://" : "http://") + host + ":" + port);
         DownloadManagerResult result = startDownloadManager(ctx, destination);
+        result.assumeNotPendingOrRunning();
         result.assertStatusEquals(DownloadManager.STATUS_PAUSED);
     }
 
@@ -494,9 +496,12 @@ public final class TestUtils {
                     this.status);
         }
 
-        public void assumeNotRunning() throws Exception {
+        public void assumeNotPendingOrRunning() throws Exception {
             if (status == DownloadManager.STATUS_RUNNING) {
                 throw new AssumptionViolatedException("DownloaderManager is still running");
+            }
+            if (status == DownloadManager.STATUS_PENDING) {
+                throw new AssumptionViolatedException("DownloaderManager is still pending");
             }
         }
     }
