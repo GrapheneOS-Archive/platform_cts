@@ -3592,6 +3592,16 @@ public abstract class ActivityManagerTestBase {
                     ",fixed_content_mode";
 
             /**
+             * See {@code OverlayDisplayAdapter#OVERLAY_DISPLAY_FLAG_DISABLE_WINDOW_INTERACTION}.
+             * Parsed by the system server's {@code OverlayDisplayAdapter} to configure the
+             * simulated display's visualization window by applying {@code
+             * WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE}, preventing simulated display overlays
+             * on the default display from intercepting touch events.
+             */
+            private static final String OVERLAY_DISPLAY_FLAG_DISABLE_WINDOW_INTERACTION =
+                    ",disable_window_interaction";
+
+            /**
              * The displays which are created by this session.
              */
             @NonNull
@@ -3644,6 +3654,7 @@ public abstract class ActivityManagerTestBase {
                     if (!allowContentModeSwitch) {
                         displaySettingsEntry += OVERLAY_DISPLAY_FLAG_FIXED_CONTENT_MODE;
                     }
+                    displaySettingsEntry += OVERLAY_DISPLAY_FLAG_DISABLE_WINDOW_INTERACTION;
                     builder.append(displaySettingsEntry);
                     // Creating n displays needs (n - 1) ';'.
                     if (i < count - 1) {
