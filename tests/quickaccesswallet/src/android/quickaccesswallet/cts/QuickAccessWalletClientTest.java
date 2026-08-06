@@ -20,6 +20,7 @@ import static android.Manifest.permission.MANAGE_DEFAULT_APPLICATIONS;
 import static android.Manifest.permission.MANAGE_ROLE_HOLDERS;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
@@ -77,6 +78,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -84,14 +86,16 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Tests parceling of the {@link WalletCard}
- */
+/** Tests parceling of the {@link WalletCard} */
 @RunWith(AndroidJUnit4.class)
 @AppModeFull
 public class QuickAccessWalletClientTest {
 
     private static final String TAG = "QuickAccessWalletClientTest";
+    private static final Duration TIMEOUT_DEFAULT = Duration.ofSeconds(5);
+    private static final Duration TIMEOUT_SHORT = Duration.ofSeconds(1);
+    private static final Duration TIMEOUT_ROLE_CHANGE = Duration.ofSeconds(2);
+    private static final Duration TIMEOUT_NEGATIVE_CHECK = Duration.ofMillis(250);
     private static final String SETTING_KEY = "lockscreen_show_wallet";
     private static String NFC_PAYMENT_DEFAULT_COMPONENT = "nfc_payment_default_component";
 
@@ -113,16 +117,15 @@ public class QuickAccessWalletClientTest {
     private static final String DOUBLE_TAP_POWER_SETTING_LAUNCH_CAMERA = "0";
     private static final String DOUBLE_TAP_POWER_SETTING_LAUNCH_WALLET = "1";
 
-    private final Context mContext = InstrumentationRegistry.getInstrumentation()
-            .getTargetContext();
+    private final Context mContext =
+            InstrumentationRegistry.getInstrumentation().getTargetContext();
     private final UserSettings mUserSettings = new UserSettings(mContext);
 
     private String mDefaultPaymentApp;
     @Nullable private String mDefaultWalletRoleHolder;
 
     @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Before
     public void setUp() throws Exception {
@@ -140,7 +143,8 @@ public class QuickAccessWalletClientTest {
         // Reset service fields and adopt shell permissions for test execution.
         TestQuickAccessWalletService.resetStaticFields();
         InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation().adoptShellPermissionIdentity(MANAGE_ROLE_HOLDERS);
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(MANAGE_ROLE_HOLDERS);
     }
 
     @After
@@ -165,9 +169,11 @@ public class QuickAccessWalletClientTest {
         // Restore all services to default state.
         setServiceState(
                 TestQuickAccessWalletService.class, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
-        setServiceState(NoPermissionQuickAccessWalletService.class,
+        setServiceState(
+                NoPermissionQuickAccessWalletService.class,
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
-        setServiceState(QuickAccessWalletDelegateTargetActivityService.class,
+        setServiceState(
+                QuickAccessWalletDelegateTargetActivityService.class,
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT);
         TestQuickAccessWalletService.resetStaticFields();
 
@@ -242,7 +248,7 @@ public class QuickAccessWalletClientTest {
         TestPendingIntentListener testPendingIntentListener = new TestPendingIntentListener();
 
         client.getWalletPendingIntent(mContext.getMainExecutor(), testPendingIntentListener);
-        testPendingIntentListener.await(3, TimeUnit.SECONDS);
+        testPendingIntentListener.await(TIMEOUT_DEFAULT);
         assertThat(testPendingIntentListener.mPendingIntent).isNotNull();
 
         TestPendingIntentSentListener intentSentListener = new TestPendingIntentSentListener();
@@ -250,7 +256,7 @@ public class QuickAccessWalletClientTest {
         testPendingIntentListener.mPendingIntent.send(0, intentSentListener,
                 new Handler(Looper.getMainLooper()));
 
-        intentSentListener.await(3, TimeUnit.SECONDS);
+        intentSentListener.await(TIMEOUT_DEFAULT);
 
         String targetActivityPackage = "android.sample.quickaccesswallet.app";
         String targetActivityComponent =
@@ -259,8 +265,6 @@ public class QuickAccessWalletClientTest {
         assertThat(intentSentListener.mIntent).isNotNull();
         assertThat(intentSentListener.mIntent.getComponent())
                 .isEqualTo(new ComponentName(targetActivityPackage, targetActivityComponent));
-
-
     }
 
     @Test
@@ -270,7 +274,7 @@ public class QuickAccessWalletClientTest {
         TestPendingIntentListener testPendingIntentListener = new TestPendingIntentListener();
 
         client.getWalletPendingIntent(mContext.getMainExecutor(), testPendingIntentListener);
-        testPendingIntentListener.await(3, TimeUnit.SECONDS);
+        testPendingIntentListener.await(TIMEOUT_DEFAULT);
         assertThat(testPendingIntentListener.mPendingIntent).isNull();
     }
 
@@ -293,7 +297,7 @@ public class QuickAccessWalletClientTest {
 
         client.getGestureTargetActivityPendingIntent(
                 mContext.getMainExecutor(), testPendingIntentListener);
-        testPendingIntentListener.await(3, TimeUnit.SECONDS);
+        testPendingIntentListener.await(TIMEOUT_DEFAULT);
         assertThat(testPendingIntentListener.mGesturePendingIntent).isNotNull();
 
         TestPendingIntentSentListener intentSentListener = new TestPendingIntentSentListener();
@@ -301,7 +305,7 @@ public class QuickAccessWalletClientTest {
         testPendingIntentListener.mGesturePendingIntent.send(
                 0, intentSentListener, new Handler(Looper.getMainLooper()));
 
-        intentSentListener.await(3, TimeUnit.SECONDS);
+        intentSentListener.await(TIMEOUT_DEFAULT);
 
         String targetActivityPackage = "android.sample.quickaccesswallet.app";
         String targetActivityComponent =
@@ -324,7 +328,7 @@ public class QuickAccessWalletClientTest {
 
         client.getGestureTargetActivityPendingIntent(
                 mContext.getMainExecutor(), testPendingIntentListener);
-        testPendingIntentListener.await(3, TimeUnit.SECONDS);
+        testPendingIntentListener.await(TIMEOUT_DEFAULT);
         assertThat(testPendingIntentListener.mGesturePendingIntent).isNull();
     }
 
@@ -336,7 +340,7 @@ public class QuickAccessWalletClientTest {
 
         client.getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mResponse).isNotNull();
         assertThat(callback.mResponse.getWalletCards()).hasSize(1);
         assertThat(callback.mError).isNull();
@@ -352,7 +356,7 @@ public class QuickAccessWalletClientTest {
 
         client.getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mResponse).isNull();
         assertThat(callback.mError).isNotNull();
     }
@@ -369,7 +373,7 @@ public class QuickAccessWalletClientTest {
 
         client.getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mResponse).isNull();
         assertThat(callback.mError).isNotNull();
     }
@@ -385,7 +389,7 @@ public class QuickAccessWalletClientTest {
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mError).isNotNull();
     }
 
@@ -399,7 +403,7 @@ public class QuickAccessWalletClientTest {
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mError).isNotNull();
     }
 
@@ -413,7 +417,7 @@ public class QuickAccessWalletClientTest {
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
 
         assertThat(callback.mError).isNotNull();
     }
@@ -426,7 +430,7 @@ public class QuickAccessWalletClientTest {
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mError).isNotNull();
     }
 
@@ -442,7 +446,7 @@ public class QuickAccessWalletClientTest {
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mError).isNotNull();
     }
 
@@ -453,7 +457,7 @@ public class QuickAccessWalletClientTest {
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mResponse).isNotNull();
     }
 
@@ -464,7 +468,7 @@ public class QuickAccessWalletClientTest {
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mError).isNotNull();
     }
 
@@ -480,7 +484,7 @@ public class QuickAccessWalletClientTest {
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mError).isNotNull();
     }
 
@@ -495,7 +499,7 @@ public class QuickAccessWalletClientTest {
         TestCallback callback = new TestCallback();
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
 
         assertThat(callback.mError).isNotNull();
     }
@@ -515,7 +519,7 @@ public class QuickAccessWalletClientTest {
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mResponse).isNotNull();
         assertThat(callback.mResponse.getWalletCards()).hasSize(1);
         assertThat(callback.mResponse.getWalletCards().get(0).getCardLocations()).hasSize(1);
@@ -536,7 +540,7 @@ public class QuickAccessWalletClientTest {
 
         QuickAccessWalletClient.create(mContext).getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
 
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
         assertThat(callback.mResponse).isNotNull();
         assertThat(callback.mResponse.getWalletCards()).hasSize(1);
         assertThat(callback.mResponse.getWalletCards().get(0).getCardLocations()).isEmpty();
@@ -547,7 +551,7 @@ public class QuickAccessWalletClientTest {
         TestQuickAccessWalletService.setExpectedRequestCount(1);
         QuickAccessWalletClient.create(mContext)
                 .selectWalletCard(new SelectWalletCardRequest("card1"));
-        TestQuickAccessWalletService.awaitRequests(3, TimeUnit.SECONDS);
+        TestQuickAccessWalletService.awaitRequests(TIMEOUT_DEFAULT);
 
         List<SelectWalletCardRequest> selectRequests =
                 TestQuickAccessWalletService.getSelectRequests();
@@ -562,7 +566,7 @@ public class QuickAccessWalletClientTest {
         TestQuickAccessWalletService.setExpectedRequestCount(1);
 
         QuickAccessWalletClient.create(mContext).notifyWalletDismissed();
-        TestQuickAccessWalletService.awaitRequests(3, TimeUnit.SECONDS);
+        TestQuickAccessWalletService.awaitRequests(TIMEOUT_DEFAULT);
 
         assertThat(TestQuickAccessWalletService.isWalletDismissed()).isTrue();
     }
@@ -573,17 +577,18 @@ public class QuickAccessWalletClientTest {
         TestEventListener listener = new TestEventListener();
         TestQuickAccessWalletService.setExpectedRequestCount(1);
         client.addWalletServiceEventListener(listener);
-        TestQuickAccessWalletService.awaitRequests(1, TimeUnit.SECONDS);
+        // TODO(b/544558013): Use the asserting await method to prevent silent timeouts.
+        TestQuickAccessWalletService.awaitRequestsWithoutAssert(TIMEOUT_SHORT);
 
         TestQuickAccessWalletService.sendEvent(
                 new WalletServiceEvent(WalletServiceEvent.TYPE_NFC_PAYMENT_STARTED));
-        listener.await(300, TimeUnit.SECONDS);
+        listener.await(TIMEOUT_DEFAULT);
 
         assertThat(listener.mEvents).hasSize(1);
     }
 
     @Test
-    public void testRemoveListener_sendEvent_shouldNotBeDelivered() {
+    public void testRemoveListener_sendEvent_shouldNotBeDelivered() throws InterruptedException {
         QuickAccessWalletClient client = QuickAccessWalletClient.create(mContext);
         TestEventListener listener = new TestEventListener();
         client.addWalletServiceEventListener(listener);
@@ -591,11 +596,7 @@ public class QuickAccessWalletClientTest {
 
         TestQuickAccessWalletService.sendEvent(
                 new WalletServiceEvent(WalletServiceEvent.TYPE_NFC_PAYMENT_STARTED));
-        try {
-            listener.await(250, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException ignored) {
-            // It is expected that this time out
-        }
+        assertThat(listener.awaitWithoutAssert(TIMEOUT_NEGATIVE_CHECK)).isFalse();
 
         assertThat(listener.mEvents).hasSize(0);
     }
@@ -608,9 +609,10 @@ public class QuickAccessWalletClientTest {
 
         client.getWalletCards(GET_WALLET_CARDS_REQUEST, new TestCallback());
 
-        TestQuickAccessWalletService.awaitBinding(3, TimeUnit.SECONDS);
+        // TODO(b/544558013): Use the asserting await method to prevent silent timeouts.
+        TestQuickAccessWalletService.awaitBindingWithoutAssert(TIMEOUT_DEFAULT);
         client.disconnect();
-        TestQuickAccessWalletService.awaitUnbinding(3, TimeUnit.SECONDS);
+        TestQuickAccessWalletService.awaitUnbindingWithoutAssert(TIMEOUT_DEFAULT);
     }
 
     @Test
@@ -619,15 +621,16 @@ public class QuickAccessWalletClientTest {
 
         TestCallback callback = new TestCallback();
         client.getWalletCards(GET_WALLET_CARDS_REQUEST, callback);
-        callback.await(3, TimeUnit.SECONDS);
+        callback.await(TIMEOUT_DEFAULT);
 
         TestQuickAccessWalletService.setExpectedUnbindCount(1);
         client.disconnect();
-        TestQuickAccessWalletService.awaitUnbinding(3, TimeUnit.SECONDS);
+        // TODO(b/544558013): Use the asserting await method to prevent silent timeouts.
+        TestQuickAccessWalletService.awaitUnbindingWithoutAssert(TIMEOUT_DEFAULT);
 
         TestCallback callback2 = new TestCallback();
         client.getWalletCards(GET_WALLET_CARDS_REQUEST, callback2);
-        callback2.await(3, TimeUnit.SECONDS);
+        callback2.await(TIMEOUT_DEFAULT);
 
         assertThat(callback.mResponse).isNotNull();
         assertThat(callback2.mResponse).isNotNull();
@@ -746,10 +749,35 @@ public class QuickAccessWalletClientTest {
         return new WalletCard.Builder("cardId", createCardImage(), "card", createPendingIntent());
     }
 
-    private static class TestCallback implements
-            QuickAccessWalletClient.OnWalletCardsRetrievedCallback {
+    private abstract static class BaseLatchCallback {
+        final CountDownLatch mLatch;
 
-        private final CountDownLatch mLatch = new CountDownLatch(1);
+        BaseLatchCallback() {
+            mLatch = new CountDownLatch(1);
+        }
+
+        /** Waits until the callback latch counts down to zero, or until the timeout expires. */
+        void await(Duration duration) throws InterruptedException {
+            assertWithMessage("Timeout waiting for callback")
+                    .that(mLatch.await(duration.toMillis(), TimeUnit.MILLISECONDS))
+                    .isTrue();
+        }
+
+        /**
+         * Waits until the callback latch counts down to zero, or until the timeout expires, without
+         * asserting that the latch counted down.
+         *
+         * @return {@code true} if the count reached zero and {@code false} if the waiting time
+         *     elapsed before the count reached zero.
+         */
+        boolean awaitWithoutAssert(Duration duration) throws InterruptedException {
+            return mLatch.await(duration.toMillis(), TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private static class TestCallback extends BaseLatchCallback
+            implements QuickAccessWalletClient.OnWalletCardsRetrievedCallback {
+
         private GetWalletCardsResponse mResponse;
         private GetWalletCardsError mError;
 
@@ -764,35 +792,25 @@ public class QuickAccessWalletClientTest {
             mError = error;
             mLatch.countDown();
         }
-
-        public void await(int time, TimeUnit unit) throws InterruptedException {
-            mLatch.await(time, unit);
-        }
     }
 
-    private static class TestEventListener implements WalletServiceEventListener {
+    private static class TestEventListener extends BaseLatchCallback
+            implements WalletServiceEventListener {
 
         private final List<WalletServiceEvent> mEvents = new ArrayList<>();
-        private final CountDownLatch mLatch = new CountDownLatch(1);
-
 
         @Override
         public void onWalletServiceEvent(WalletServiceEvent event) {
             mEvents.add(event);
             mLatch.countDown();
         }
-
-        public void await(int time, TimeUnit unit) throws InterruptedException {
-            mLatch.await(time, unit);
-        }
     }
 
-    private static class TestPendingIntentListener
+    private static class TestPendingIntentListener extends BaseLatchCallback
             implements WalletPendingIntentCallback, GesturePendingIntentCallback {
 
         private PendingIntent mPendingIntent;
         private PendingIntent mGesturePendingIntent;
-        private final CountDownLatch mLatch = new CountDownLatch(1);
 
         @Override
         public void onWalletPendingIntentRetrieved(@Nullable PendingIntent walletPendingIntent) {
@@ -805,26 +823,22 @@ public class QuickAccessWalletClientTest {
             mGesturePendingIntent = walletPendingIntent;
             mLatch.countDown();
         }
-
-        public void await(int time, TimeUnit unit) throws InterruptedException {
-            mLatch.await(time, unit);
-        }
     }
 
-    private static class TestPendingIntentSentListener implements PendingIntent.OnFinished {
+    private static class TestPendingIntentSentListener extends BaseLatchCallback
+            implements PendingIntent.OnFinished {
 
         private Intent mIntent;
-        private final CountDownLatch mLatch = new CountDownLatch(1);
 
         @Override
-        public void onSendFinished(PendingIntent pendingIntent, Intent intent, int resultCode,
-                String resultData, Bundle resultExtras) {
+        public void onSendFinished(
+                PendingIntent pendingIntent,
+                Intent intent,
+                int resultCode,
+                String resultData,
+                Bundle resultExtras) {
             mIntent = intent;
             mLatch.countDown();
-        }
-
-        public void await(int time, TimeUnit unit) throws InterruptedException {
-            mLatch.await(time, unit);
         }
     }
 
@@ -869,13 +883,16 @@ public class QuickAccessWalletClientTest {
             CountDownLatch countDownLatch = new CountDownLatch(1);
             AtomicReference<Boolean> result = new AtomicReference<>(false);
             roleManager.setRoleFallbackEnabled(RoleManager.ROLE_WALLET, false);
-            roleManager.setDefaultApplication(RoleManager.ROLE_WALLET,
-                    packageName, 0,
-                    MoreExecutors.directExecutor(), aBoolean -> {
+            roleManager.setDefaultApplication(
+                    RoleManager.ROLE_WALLET,
+                    packageName,
+                    0,
+                    MoreExecutors.directExecutor(),
+                    aBoolean -> {
                         result.set(aBoolean);
                         countDownLatch.countDown();
                     });
-            countDownLatch.await(2000, TimeUnit.MILLISECONDS);
+            countDownLatch.await(TIMEOUT_ROLE_CHANGE.toMillis(), TimeUnit.MILLISECONDS);
             return result.get();
         } catch (RuntimeException e) {
             Log.w(TAG, "Failed to set default wallet role holder", e);
