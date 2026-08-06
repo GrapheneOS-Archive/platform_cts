@@ -20,7 +20,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
 
-import android.content.pm.MemoryBudget;
+import android.content.pm.MemoryBudgetInfo;
 import android.graphics.Rect;
 import android.os.Parcel;
 import android.platform.test.annotations.AppModeFull;
@@ -42,48 +42,48 @@ import java.util.List;
 @RunWith(AndroidJUnit4.class)
 @AppModeFull
 @RequiresFlagsEnabled(android.app.Flags.FLAG_MEMORY_BUDGETS_ENABLED)
-public class MemoryBudgetTest {
+public class MemoryBudgetInfoTest {
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     @Test
     public void testConstructors() {
-        MemoryBudget budget1 = new MemoryBudget(512L, MemoryBudget.STATE_FOREGROUND);
+        MemoryBudgetInfo budget1 = new MemoryBudgetInfo(512L, MemoryBudgetInfo.STATE_FOREGROUND);
         assertThat(budget1.getMaxMb()).isEqualTo(512L);
-        assertThat(budget1.getState()).isEqualTo(MemoryBudget.STATE_FOREGROUND);
-        assertThat(budget1.getFeature()).isEqualTo(MemoryBudget.FEATURE_UNSPECIFIED);
+        assertThat(budget1.getState()).isEqualTo(MemoryBudgetInfo.STATE_FOREGROUND);
+        assertThat(budget1.getFeature()).isEqualTo(MemoryBudgetInfo.FEATURE_UNSPECIFIED);
         assertThat(budget1.getAdditionalBytesPerDisplayPixel()).isEqualTo(0L);
         assertThat(budget1.getAdditionalMbPerDensity()).isEqualTo(0L);
 
-        MemoryBudget budget2 = new MemoryBudget(256L, MemoryBudget.STATE_PERCEPTIBLE, 15L, 30L);
+        MemoryBudgetInfo budget2 = new MemoryBudgetInfo(256L, MemoryBudgetInfo.STATE_PERCEPTIBLE, 15L, 30L);
         assertThat(budget2.getMaxMb()).isEqualTo(256L);
-        assertThat(budget2.getState()).isEqualTo(MemoryBudget.STATE_PERCEPTIBLE);
-        assertThat(budget2.getFeature()).isEqualTo(MemoryBudget.FEATURE_UNSPECIFIED);
+        assertThat(budget2.getState()).isEqualTo(MemoryBudgetInfo.STATE_PERCEPTIBLE);
+        assertThat(budget2.getFeature()).isEqualTo(MemoryBudgetInfo.FEATURE_UNSPECIFIED);
         assertThat(budget2.getAdditionalBytesPerDisplayPixel()).isEqualTo(15L);
         assertThat(budget2.getAdditionalMbPerDensity()).isEqualTo(30L);
 
-        MemoryBudget budget3 =
-                new MemoryBudget(
+        MemoryBudgetInfo budget3 =
+                new MemoryBudgetInfo(
                         1024L,
-                        MemoryBudget.STATE_BACKGROUND,
-                        MemoryBudget.FEATURE_AUTOMOTIVE,
+                        MemoryBudgetInfo.STATE_BACKGROUND,
+                        MemoryBudgetInfo.FEATURE_AUTOMOTIVE,
                         20L,
                         40L);
         assertThat(budget3.getMaxMb()).isEqualTo(1024L);
-        assertThat(budget3.getState()).isEqualTo(MemoryBudget.STATE_BACKGROUND);
-        assertThat(budget3.getFeature()).isEqualTo(MemoryBudget.FEATURE_AUTOMOTIVE);
+        assertThat(budget3.getState()).isEqualTo(MemoryBudgetInfo.STATE_BACKGROUND);
+        assertThat(budget3.getFeature()).isEqualTo(MemoryBudgetInfo.FEATURE_AUTOMOTIVE);
         assertThat(budget3.getAdditionalBytesPerDisplayPixel()).isEqualTo(20L);
         assertThat(budget3.getAdditionalMbPerDensity()).isEqualTo(40L);
     }
 
     @Test
     public void testCopyConstructor() {
-        MemoryBudget orig =
-                new MemoryBudget(
-                        512L, MemoryBudget.STATE_FOREGROUND, MemoryBudget.FEATURE_WATCH, 10L, 25L);
+        MemoryBudgetInfo orig =
+                new MemoryBudgetInfo(
+                        512L, MemoryBudgetInfo.STATE_FOREGROUND, MemoryBudgetInfo.FEATURE_WATCH, 10L, 25L);
 
-        MemoryBudget copy = new MemoryBudget(orig);
+        MemoryBudgetInfo copy = new MemoryBudgetInfo(orig);
 
         assertThat(orig).isNotSameInstanceAs(copy);
         assertThat(orig.getMaxMb()).isEqualTo(copy.getMaxMb());
@@ -99,30 +99,30 @@ public class MemoryBudgetTest {
     public void testConstructor_invalidMaxMb_throwsException() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new MemoryBudget(0L, MemoryBudget.STATE_FOREGROUND));
+                () -> new MemoryBudgetInfo(0L, MemoryBudgetInfo.STATE_FOREGROUND));
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new MemoryBudget(-10L, MemoryBudget.STATE_FOREGROUND));
+                () -> new MemoryBudgetInfo(-10L, MemoryBudgetInfo.STATE_FOREGROUND));
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new MemoryBudget(MemoryBudget.MAX_MAXMB + 1L, MemoryBudget.STATE_FOREGROUND));
+                () -> new MemoryBudgetInfo(MemoryBudgetInfo.MAX_MAXMB + 1L, MemoryBudgetInfo.STATE_FOREGROUND));
     }
 
     @Test
     public void testConstructor_invalidAdditionalBytesPerDisplayPixel_throwsException() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new MemoryBudget(512L, MemoryBudget.STATE_FOREGROUND, -1L, 0L));
+                () -> new MemoryBudgetInfo(512L, MemoryBudgetInfo.STATE_FOREGROUND, -1L, 0L));
 
         assertThrows(
                 IllegalArgumentException.class,
                 () ->
-                        new MemoryBudget(
+                        new MemoryBudgetInfo(
                                 512L,
-                                MemoryBudget.STATE_FOREGROUND,
-                                MemoryBudget.MAX_ADDITIONAL_BYTES_PER_DISPLAY_PIXEL + 1L,
+                                MemoryBudgetInfo.STATE_FOREGROUND,
+                                MemoryBudgetInfo.MAX_ADDITIONAL_BYTES_PER_DISPLAY_PIXEL + 1L,
                                 0L));
     }
 
@@ -130,25 +130,25 @@ public class MemoryBudgetTest {
     public void testConstructor_invalidAdditionalMbPerDensity_throwsException() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new MemoryBudget(512L, MemoryBudget.STATE_FOREGROUND, 0L, -1L));
+                () -> new MemoryBudgetInfo(512L, MemoryBudgetInfo.STATE_FOREGROUND, 0L, -1L));
 
         assertThrows(
                 IllegalArgumentException.class,
                 () ->
-                        new MemoryBudget(
+                        new MemoryBudgetInfo(
                                 512L,
-                                MemoryBudget.STATE_FOREGROUND,
+                                MemoryBudgetInfo.STATE_FOREGROUND,
                                 0L,
-                                MemoryBudget.MAX_ADDITIONAL_MB_PER_DENSITY + 1L));
+                                MemoryBudgetInfo.MAX_ADDITIONAL_MB_PER_DENSITY + 1L));
     }
 
     @Test
     public void testCalculateBudgetInBytes() {
-        MemoryBudget budget =
-                new MemoryBudget(
+        MemoryBudgetInfo budget =
+                new MemoryBudgetInfo(
                         100L,
-                        MemoryBudget.STATE_FOREGROUND,
-                        MemoryBudget.FEATURE_UNSPECIFIED,
+                        MemoryBudgetInfo.STATE_FOREGROUND,
+                        MemoryBudgetInfo.FEATURE_UNSPECIFIED,
                         2L,
                         10L);
 
@@ -163,11 +163,11 @@ public class MemoryBudgetTest {
 
     @Test
     public void testParceling() {
-        MemoryBudget orig =
-                new MemoryBudget(
+        MemoryBudgetInfo orig =
+                new MemoryBudgetInfo(
                         768L,
-                        MemoryBudget.STATE_PERCEPTIBLE,
-                        MemoryBudget.FEATURE_LEANBACK,
+                        MemoryBudgetInfo.STATE_PERCEPTIBLE,
+                        MemoryBudgetInfo.FEATURE_LEANBACK,
                         5L,
                         12L);
 
@@ -175,7 +175,7 @@ public class MemoryBudgetTest {
         try {
             orig.writeToParcel(parcel, 0);
             parcel.setDataPosition(0);
-            MemoryBudget fromParcel = MemoryBudget.CREATOR.createFromParcel(parcel);
+            MemoryBudgetInfo fromParcel = MemoryBudgetInfo.CREATOR.createFromParcel(parcel);
 
             assertThat(fromParcel).isNotNull();
             assertThat(orig.getMaxMb()).isEqualTo(fromParcel.getMaxMb());
@@ -194,59 +194,59 @@ public class MemoryBudgetTest {
 
     @Test
     public void testCreatorNewArray() {
-        MemoryBudget[] array = MemoryBudget.CREATOR.newArray(5);
+        MemoryBudgetInfo[] array = MemoryBudgetInfo.CREATOR.newArray(5);
         assertThat(array).isNotNull();
         assertThat(array.length).isEqualTo(5);
-        for (MemoryBudget budget : array) {
+        for (MemoryBudgetInfo budget : array) {
             assertThat(budget).isNull();
         }
     }
 
     @Test
     public void testEqualsAndHashCode() {
-        MemoryBudget budget1 =
-                new MemoryBudget(
+        MemoryBudgetInfo budget1 =
+                new MemoryBudgetInfo(
                         512L,
-                        MemoryBudget.STATE_FOREGROUND,
-                        MemoryBudget.FEATURE_AUTOMOTIVE,
+                        MemoryBudgetInfo.STATE_FOREGROUND,
+                        MemoryBudgetInfo.FEATURE_AUTOMOTIVE,
                         10L,
                         20L);
-        MemoryBudget budget2 =
-                new MemoryBudget(
+        MemoryBudgetInfo budget2 =
+                new MemoryBudgetInfo(
                         512L,
-                        MemoryBudget.STATE_FOREGROUND,
-                        MemoryBudget.FEATURE_AUTOMOTIVE,
+                        MemoryBudgetInfo.STATE_FOREGROUND,
+                        MemoryBudgetInfo.FEATURE_AUTOMOTIVE,
                         10L,
                         20L);
-        MemoryBudget budgetDiffMaxMb =
-                new MemoryBudget(
+        MemoryBudgetInfo budgetDiffMaxMb =
+                new MemoryBudgetInfo(
                         256L,
-                        MemoryBudget.STATE_FOREGROUND,
-                        MemoryBudget.FEATURE_AUTOMOTIVE,
+                        MemoryBudgetInfo.STATE_FOREGROUND,
+                        MemoryBudgetInfo.FEATURE_AUTOMOTIVE,
                         10L,
                         20L);
-        MemoryBudget budgetDiffState =
-                new MemoryBudget(
+        MemoryBudgetInfo budgetDiffState =
+                new MemoryBudgetInfo(
                         512L,
-                        MemoryBudget.STATE_BACKGROUND,
-                        MemoryBudget.FEATURE_AUTOMOTIVE,
+                        MemoryBudgetInfo.STATE_BACKGROUND,
+                        MemoryBudgetInfo.FEATURE_AUTOMOTIVE,
                         10L,
                         20L);
-        MemoryBudget budgetDiffFeature =
-                new MemoryBudget(
-                        512L, MemoryBudget.STATE_FOREGROUND, MemoryBudget.FEATURE_WATCH, 10L, 20L);
-        MemoryBudget budgetDiffAdditionalBytesPerDisplayPixel =
-                new MemoryBudget(
+        MemoryBudgetInfo budgetDiffFeature =
+                new MemoryBudgetInfo(
+                        512L, MemoryBudgetInfo.STATE_FOREGROUND, MemoryBudgetInfo.FEATURE_WATCH, 10L, 20L);
+        MemoryBudgetInfo budgetDiffAdditionalBytesPerDisplayPixel =
+                new MemoryBudgetInfo(
                         512L,
-                        MemoryBudget.STATE_FOREGROUND,
-                        MemoryBudget.FEATURE_AUTOMOTIVE,
+                        MemoryBudgetInfo.STATE_FOREGROUND,
+                        MemoryBudgetInfo.FEATURE_AUTOMOTIVE,
                         20L,
                         20L);
-        MemoryBudget budgetDiffAdditionalMbPerDensity =
-                new MemoryBudget(
+        MemoryBudgetInfo budgetDiffAdditionalMbPerDensity =
+                new MemoryBudgetInfo(
                         512L,
-                        MemoryBudget.STATE_FOREGROUND,
-                        MemoryBudget.FEATURE_AUTOMOTIVE,
+                        MemoryBudgetInfo.STATE_FOREGROUND,
+                        MemoryBudgetInfo.FEATURE_AUTOMOTIVE,
                         10L,
                         10L);
 
@@ -264,11 +264,11 @@ public class MemoryBudgetTest {
 
     @Test
     public void testToString() {
-        MemoryBudget budget =
-                new MemoryBudget(
+        MemoryBudgetInfo budget =
+                new MemoryBudgetInfo(
                         512L,
-                        MemoryBudget.STATE_FOREGROUND,
-                        MemoryBudget.FEATURE_AUTOMOTIVE,
+                        MemoryBudgetInfo.STATE_FOREGROUND,
+                        MemoryBudgetInfo.FEATURE_AUTOMOTIVE,
                         10L,
                         20L);
         String str = budget.toString();
@@ -282,45 +282,45 @@ public class MemoryBudgetTest {
 
     @Test
     public void testSupportedFeature() {
-        assertThat(MemoryBudget.supportedFeature(MemoryBudget.FEATURE_UNSPECIFIED)).isTrue();
-        assertThat(MemoryBudget.supportedFeature(MemoryBudget.FEATURE_AUTOMOTIVE)).isTrue();
-        assertThat(MemoryBudget.supportedFeature(MemoryBudget.FEATURE_LEANBACK)).isTrue();
-        assertThat(MemoryBudget.supportedFeature(MemoryBudget.FEATURE_WATCH)).isTrue();
-        assertThat(MemoryBudget.supportedFeature(-1)).isFalse();
+        assertThat(MemoryBudgetInfo.supportedFeature(MemoryBudgetInfo.FEATURE_UNSPECIFIED)).isTrue();
+        assertThat(MemoryBudgetInfo.supportedFeature(MemoryBudgetInfo.FEATURE_AUTOMOTIVE)).isTrue();
+        assertThat(MemoryBudgetInfo.supportedFeature(MemoryBudgetInfo.FEATURE_LEANBACK)).isTrue();
+        assertThat(MemoryBudgetInfo.supportedFeature(MemoryBudgetInfo.FEATURE_WATCH)).isTrue();
+        assertThat(MemoryBudgetInfo.supportedFeature(-1)).isFalse();
         // Some large number that we assume isn't representing any feature yet.
-        assertThat(MemoryBudget.supportedFeature(1000)).isFalse();
+        assertThat(MemoryBudgetInfo.supportedFeature(1000)).isFalse();
     }
 
     @Test
     public void testAddBudget_replacesDuplicateStateAndFeature() {
-        List<MemoryBudget> budgetList = new ArrayList<>();
-        MemoryBudget initial =
-                new MemoryBudget(
+        List<MemoryBudgetInfo> budgetList = new ArrayList<>();
+        MemoryBudgetInfo initial =
+                new MemoryBudgetInfo(
                         512L,
-                        MemoryBudget.STATE_FOREGROUND,
-                        MemoryBudget.FEATURE_AUTOMOTIVE,
+                        MemoryBudgetInfo.STATE_FOREGROUND,
+                        MemoryBudgetInfo.FEATURE_AUTOMOTIVE,
                         10L,
                         20L);
-        MemoryBudget replacement =
-                new MemoryBudget(
+        MemoryBudgetInfo replacement =
+                new MemoryBudgetInfo(
                         1024L,
-                        MemoryBudget.STATE_FOREGROUND,
-                        MemoryBudget.FEATURE_AUTOMOTIVE,
+                        MemoryBudgetInfo.STATE_FOREGROUND,
+                        MemoryBudgetInfo.FEATURE_AUTOMOTIVE,
                         15L,
                         30L);
-        MemoryBudget distinct =
-                new MemoryBudget(
+        MemoryBudgetInfo distinct =
+                new MemoryBudgetInfo(
                         256L,
-                        MemoryBudget.STATE_BACKGROUND,
-                        MemoryBudget.FEATURE_AUTOMOTIVE,
+                        MemoryBudgetInfo.STATE_BACKGROUND,
+                        MemoryBudgetInfo.FEATURE_AUTOMOTIVE,
                         5L,
                         10L);
 
-        MemoryBudget.addBudget(budgetList, initial);
-        MemoryBudget.addBudget(budgetList, distinct);
+        MemoryBudgetInfo.addBudget(budgetList, initial);
+        MemoryBudgetInfo.addBudget(budgetList, distinct);
         assertThat(budgetList.size()).isEqualTo(2);
 
-        MemoryBudget.addBudget(budgetList, replacement);
+        MemoryBudgetInfo.addBudget(budgetList, replacement);
         assertThat(budgetList.size()).isEqualTo(2);
         assertThat(budgetList).contains(replacement);
         assertThat(budgetList).contains(distinct);
@@ -329,15 +329,15 @@ public class MemoryBudgetTest {
 
     @Test
     public void testAddBudget_maxBudgetsLimit_throwsException() {
-        List<MemoryBudget> budgetList = new ArrayList<>();
-        for (int i = 0; i < MemoryBudget.MAX_BUDGETS; i++) {
+        List<MemoryBudgetInfo> budgetList = new ArrayList<>();
+        for (int i = 0; i < MemoryBudgetInfo.MAX_BUDGETS; i++) {
             // Give each budget a distinct state so they aren't removed as duplicates.
-            budgetList.add(new MemoryBudget(100L, i));
+            budgetList.add(new MemoryBudgetInfo(100L, i));
         }
-        assertThat(budgetList.size()).isEqualTo(MemoryBudget.MAX_BUDGETS);
+        assertThat(budgetList.size()).isEqualTo(MemoryBudgetInfo.MAX_BUDGETS);
 
-        MemoryBudget extra = new MemoryBudget(100L, MemoryBudget.MAX_BUDGETS + 1);
+        MemoryBudgetInfo extra = new MemoryBudgetInfo(100L, MemoryBudgetInfo.MAX_BUDGETS + 1);
         assertThrows(
-                IllegalArgumentException.class, () -> MemoryBudget.addBudget(budgetList, extra));
+                IllegalArgumentException.class, () -> MemoryBudgetInfo.addBudget(budgetList, extra));
     }
 }
