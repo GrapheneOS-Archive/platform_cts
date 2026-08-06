@@ -849,9 +849,14 @@ def switch_default_camera(dut, facing, log_path):
     else:
       dut.ui(res=flip_camera_node.get('resource-id')).click.wait()
 
-  dut.take_screenshot(
-      log_path, prefix=f'switched_to_{facing}_default_camera'
-      )
+  # Use custom screenshot to avoid Mobly's default 10s timeout issue
+  timestamp = time.strftime('%Y-%m-%d_%H-%M-%S')
+  screenshot_name = f'switched_to_{facing}_default_camera,{dut.serial},{timestamp}.png'
+  device_path = f'/storage/emulated/0/{screenshot_name}'
+  its_device_utils.run_adb_shell_command(
+      dut.serial, f'screencap -p {device_path}')
+  dut.adb.pull([device_path, os.path.join(log_path, screenshot_name)])
+  dut.adb.shell(f'rm {device_path}')
 
 
 def pull_img_files(device_id, input_path, output_path):
