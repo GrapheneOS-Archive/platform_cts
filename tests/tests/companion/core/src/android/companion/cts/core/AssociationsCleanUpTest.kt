@@ -91,18 +91,4 @@ class AssociationsCleanUpTest : CoreTestBase() {
                         targetApp.packageName to MAC_ADDRESS_C
                 ))
     }
-
-    private fun assertAssociationsRemovedFor(app: AppHelper) = waitFor {
-        withShellPermissionIdentity {
-            cdm.getAssociationForPackage(app.userId, app.packageName).isEmpty()
-        }
-    }.let { removed ->
-        if (!removed)
-            throw AssertionError("Associations for ${app.packageName} were not removed.")
-    }
 }
-
-private fun CompanionDeviceManager.getAssociationForPackage(
-    @UserIdInt userId: Int,
-    packageName: String
-): List<AssociationInfo> = allAssociations.filter { it.belongsToPackage(userId, packageName) }
