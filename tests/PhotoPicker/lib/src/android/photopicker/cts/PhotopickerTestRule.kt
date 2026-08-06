@@ -197,7 +197,7 @@ class PhotoPickerTestRule(private val context: Context) : TestRule {
          * individual items.
          */
         private const val REGEX_MEDIA_ITEM_CONTENT_DESCRIPTION =
-            "^(Media|Photo|Video|GIF|Motion)[^s].*"
+            "^(?:Selected )?(?:Media|Photo|Video|GIF|Motion)\\b taken on.*"
 
         private val MEDIA_ITEM_SELECTOR =
             By.desc(Pattern.compile(REGEX_MEDIA_ITEM_CONTENT_DESCRIPTION))
