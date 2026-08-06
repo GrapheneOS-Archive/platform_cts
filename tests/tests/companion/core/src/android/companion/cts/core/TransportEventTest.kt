@@ -21,6 +21,8 @@ import android.annotation.CallSuper
 import android.companion.cts.common.InvocationContainer
 import android.companion.cts.common.InvocationTracker
 import android.companion.cts.common.MAC_ADDRESS_A
+import android.companion.cts.common.MessageDemuxer
+import android.companion.cts.common.MessageFeeder
 import android.companion.cts.common.SIMPLE_EXECUTOR
 import android.platform.test.annotations.AppModeFull
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -111,13 +113,17 @@ class TransportEventTest : CoreTestBase() {
             cdm.addOnTransportEventListener(SIMPLE_EXECUTOR, associationId, listener)
         }
 
+        val input = MessageFeeder()
+        input.feedMessage(0, "BAD_HANDSHAKE_MESSAGE".toByteArray(Charsets.UTF_8))
+        val output = MessageDemuxer {}
+
         // Assert that an error event is recorded by the registered listener.
         listener.assertInvokedByActions(timeout = 3.seconds) {
             // Attach a transport that sends bad handshake messages.
             cdm.attachSystemDataTransport(
                 associationId,
-                ByteArrayInputStream("BAD_HANDSHAKE_MESSAGE".toByteArray(Charsets.UTF_8)),
-                ByteArrayOutputStream(),
+                input,
+                output,
             )
         }
         assertEquals(ERROR_UNKNOWN, listener.invocations[0])
