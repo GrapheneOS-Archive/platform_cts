@@ -111,32 +111,61 @@ public class TestPccInferenceService extends OnDeviceSandboxedInferenceService {
         Log.i(TAG, "onScanContent called");
 
         Content content = request.getContent();
+        long categoriesBitmask = 0L;
         boolean isSensitive = false;
 
         if (content != null && !content.getParts().isEmpty()) {
             for (Part part : content.getParts()) {
-                if (part.getText() != null && part.getText().contains("sensitive")) {
-                    isSensitive = true;
-                    if (part.getText().contains("financial")) {
-                        callback.onResult(
-                                ContentProtectionResponse.createSensitive(
-                                        ContentProtectionResponse.FLAG_CATEGORY_FINANCE));
-                        return;
-                    } else if (part.getText().contains("health")) {
-                        callback.onResult(
-                                ContentProtectionResponse.createSensitive(
-                                        ContentProtectionResponse.FLAG_CATEGORY_HEALTH));
+                String text = part.getText();
+                if (text != null) {
+                    if (text.contains("timeout")) {
+                        Log.i(TAG, "Simulating onScanContent timeout by withholding callback");
                         return;
                     }
-                    break;
+                    if (text.contains("health")) {
+                        categoriesBitmask |= ContentProtectionResponse.FLAG_CATEGORY_HEALTH;
+                        isSensitive = true;
+                    }
+                    if (text.contains("politics")) {
+                        categoriesBitmask |= ContentProtectionResponse.FLAG_CATEGORY_POLITICS;
+                        isSensitive = true;
+                    }
+                    if (text.contains("religion")) {
+                        categoriesBitmask |= ContentProtectionResponse.FLAG_CATEGORY_RELIGION;
+                        isSensitive = true;
+                    }
+                    if (text.contains("finance") || text.contains("financial")) {
+                        categoriesBitmask |= ContentProtectionResponse.FLAG_CATEGORY_FINANCE;
+                        isSensitive = true;
+                    }
+                    if (text.contains("race")) {
+                        categoriesBitmask |= ContentProtectionResponse.FLAG_CATEGORY_RACE;
+                        isSensitive = true;
+                    }
+                    if (text.contains("sexual_orientation")) {
+                        categoriesBitmask |=
+                                ContentProtectionResponse.FLAG_CATEGORY_SEXUAL_ORIENTATION;
+                        isSensitive = true;
+                    }
+                    if (text.contains("biometrics")) {
+                        categoriesBitmask |= ContentProtectionResponse.FLAG_CATEGORY_BIOMETRICS;
+                        isSensitive = true;
+                    }
+                    if (text.contains("trade_unions")) {
+                        categoriesBitmask |= ContentProtectionResponse.FLAG_CATEGORY_TRADE_UNIONS;
+                        isSensitive = true;
+                    }
+                    if (text.contains("sensitive") && categoriesBitmask == 0L) {
+                        categoriesBitmask |= ContentProtectionResponse.FLAG_CATEGORY_HEALTH;
+                        isSensitive = true;
+                    }
                 }
             }
         }
 
         ContentProtectionResponse response =
                 isSensitive
-                        ? ContentProtectionResponse.createSensitive(
-                                ContentProtectionResponse.FLAG_CATEGORY_HEALTH)
+                        ? ContentProtectionResponse.createSensitive(categoriesBitmask)
                         : ContentProtectionResponse.createInsensitive();
 
         callback.onResult(response);
