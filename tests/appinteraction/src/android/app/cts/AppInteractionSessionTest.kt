@@ -30,20 +30,26 @@ import android.os.OutcomeReceiver
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
 import androidx.core.os.asOutcomeReceiver
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.SystemUtil
 import com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity
+import com.android.compatibility.common.util.UiAutomatorUtils2
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +74,7 @@ class AppInteractionSessionTest {
     @After
     fun tearDown() {
         manager.setAppInteractionFlags(0, context.packageName, TARGET_PKG_NAME)
+        manager.setAppInteractionFlags(0, context.packageName, ADDITIONAL_TARGET_PKG_NAME)
     }
 
     @Test
@@ -467,6 +474,67 @@ class AppInteractionSessionTest {
             }
     }
 
+    @Test
+    fun createSession_allowThisTime_updatesWithoutDialogOnSecondRequest() = doBlocking {
+        val intentSenderDeferred = CompletableDeferred<IntentSender>()
+
+        val createParams =
+            AppInteractionSession.CreateParams.Builder()
+                .setOnStartIntentSenderCallback(
+                    { it.run() },
+                    { sender ->
+                        intentSenderDeferred.complete(sender)
+                    },
+                )
+                .setTargetPackages(listOf(ADDITIONAL_TARGET_PKG_NAME))
+                .build()
+
+        val sessionDeferred = async { manager.createSession(createParams) }
+
+        val intentSender = withTimeout(LONG_TIMEOUT_SECOND * 1000) {
+            intentSenderDeferred.await()
+        }
+        assertThat(intentSender).isNotNull()
+        context.startIntentSender(
+            intentSender,
+            android.content.Intent().apply {
+                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+            },
+            0,
+            0,
+            0,
+            null
+        )
+        val allowThisTimeButton =
+            UiAutomatorUtils2.waitFindObject(
+                By.res("com.android.permissioncontroller:id/only_this_time_button"),
+                UI_TIMEOUT_MS,
+            )
+        assertThat(allowThisTimeButton).isNotNull()
+        allowThisTimeButton.click()
+        val session = withTimeout(LONG_TIMEOUT_SECOND * 1000) { sessionDeferred.await() }
+
+        session.use {
+            val updateParams =
+                AppInteractionSession.UpdateParams.Builder()
+                    .setOnStartIntentSenderCallback(
+                        { it.run() },
+                        {
+                            fail(
+                                "Intent sender should not be triggered on" +
+                                    " second request when allow this time is" +
+                                    " selected"
+                            )
+                        },
+                    )
+                    .setAdditionalTargetPackages(listOf(ADDITIONAL_TARGET_PKG_NAME))
+                    .build()
+
+            val result = session.update(updateParams)
+            assertThat(result.exceptionOrNull()).isNull()
+        }
+    }
+
     private suspend fun AppInteractionManager.createSession(
         params: AppInteractionSession.CreateParams
     ): AppInteractionSession {
@@ -513,5 +581,6 @@ class AppInteractionSessionTest {
 
         const val SHORT_TIMEOUT_SECOND = 2L
         const val LONG_TIMEOUT_SECOND = 5L
+        const val UI_TIMEOUT_MS = 10000L
     }
 }
