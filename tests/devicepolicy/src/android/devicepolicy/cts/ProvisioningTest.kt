@@ -1714,6 +1714,7 @@ class ProvisioningTest {
         configName = "config_isMainUserPermanentAdmin",
         requiredValue = false,
     )
+    @EnsureHasNoAccounts(onUser = com.android.bedstead.harrier.UserType.ANY)
     @Test
     @ApiTest(
         apis =
@@ -1731,6 +1732,39 @@ class ProvisioningTest {
             )
             .isEqualTo(DevicePolicyManager.STATUS_OK)
     }
+
+    @Postsubmit(reason = "New test")
+    @EnsureHasNoDpc
+    @EnsureHasPermission(CommonPermissions.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    @RequireFlagsEnabled(Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING)
+    @RequireHeadlessSystemUserMode(
+        reason = "Multi-user device provisioning requires interactive HSUM",
+        interactive = TRUE,
+    )
+    @RequireRunOnSystemUser(switchedToUser = TRUE)
+    @RequireResourcesBooleanValue(
+        configName = "config_enableMultiuserManagement",
+        requiredValue = true,
+    )
+    @EnsureHasAccount
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#checkProvisioningPreCondition",
+                "android.app.admin.DevicePolicyManager#ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE",
+            ]
+    )
+    fun checkProvisioningPreCondition_multiUserDC_hasAccount_returnsAccountsNotEmpty() =
+        withIncompleteSetupOnAllUsers {
+            assertThat(
+                    localDevicePolicyManager.checkProvisioningPrecondition(
+                        DevicePolicyManager.ACTION_PROVISION_MULTIUSER_MANAGED_DEVICE,
+                        DEVICE_ADMIN_COMPONENT_NAME.packageName,
+                    )
+                )
+                .isEqualTo(DevicePolicyManager.STATUS_ACCOUNTS_NOT_EMPTY)
+        }
 
     @Postsubmit(reason = "New test")
     @EnsureHasDeviceController(isPrimary = true)
