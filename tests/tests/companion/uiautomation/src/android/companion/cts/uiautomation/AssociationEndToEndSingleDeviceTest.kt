@@ -72,6 +72,7 @@ class AssociationEndToEndSingleDeviceTest(
     fun test_userConfirmed() = super.test_userConfirmed_foundDevice(singleDevice = true) {
         // Wait until a device is found, which should activate the "positive" button, and click on
         // the button.
+        confirmationUi.scrollToBottom()
         confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
     }
 
