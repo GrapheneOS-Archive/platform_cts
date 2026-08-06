@@ -22,6 +22,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doReturn;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.verify;
 
 import android.Manifest;
 import android.app.Instrumentation;
+import android.content.pm.PackageManager;
 import android.graphics.Rect;
 import android.os.LocaleList;
 import android.platform.test.annotations.AppModeSdkSandbox;
@@ -193,6 +195,8 @@ public class ActionModeTest {
         "android.permission.flags.system_selection_toolbar_session_enabled"
     })
     public void testSetTextSelection() throws Throwable {
+        assumeFloatingToolbarSupported();
+
         ActionMode.Callback2 callback = createActionModeCallback();
 
         ActionMode[] mode = new ActionMode[1];
@@ -221,6 +225,8 @@ public class ActionModeTest {
         "android.permission.flags.system_selection_toolbar_session_enabled"
     })
     public void testClearTextSelection() throws Throwable {
+        assumeFloatingToolbarSupported();
+
         ActionMode.Callback2 callback = createActionModeCallback();
 
         ActionMode[] mode = new ActionMode[1];
@@ -250,6 +256,19 @@ public class ActionModeTest {
         assertTrue(device.wait(Until.gone(By.text(Pattern.compile("(?i)(Browse|Open).*"))), 5000));
 
         mActivityRule.runOnUiThread(() -> mode[0].finish());
+    }
+
+    private void assumeFloatingToolbarSupported() {
+        PackageManager pm = mActivity.getPackageManager();
+        // Floating text selection toolbars rendered by SystemUI are not supported on Wear OS or
+        // Android Auto, as their custom SystemUI implementations do not include or render floating
+        // action modes.
+        assumeFalse(
+                "Floating selection toolbar is not supported on Wear OS",
+                pm.hasSystemFeature(PackageManager.FEATURE_WATCH));
+        assumeFalse(
+                "Floating selection toolbar is not supported on Android Auto",
+                pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
     }
 
     private ActionMode.Callback2 createActionModeCallback() {
