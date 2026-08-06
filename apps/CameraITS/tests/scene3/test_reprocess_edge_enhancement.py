@@ -39,8 +39,6 @@ _PLOT_COLORS = {'yuv': 'r', 'private': 'g', 'none': 'b'}
 _SHARPNESS_RTOL = 0.15
 
 
-
-
 def do_capture_and_determine_sharpness(
     cam, edge_mode, sensitivity, exp, fd, out_surface,
     name_with_log_path, reprocess_format=None):

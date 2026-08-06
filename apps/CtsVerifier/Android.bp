@@ -396,7 +396,8 @@ android_ravenwood_test {
         "src/com/android/cts/verifier/audio/rts/base/*.java",
         "src/com/android/cts/verifier/audio/rts/utils/*.java",
         "src/com/android/cts/verifier/audio/rts/services/RtsHostBridgeService.java",
-        "test/src/com/android/cts/verifier/audio/rts/**/*.java",
+        "test/src/com/android/cts/verifier/audio/rts/base/*.java",
+        "test/src/com/android/cts/verifier/audio/rts/utils/*.java",
     ],
     static_libs: [
         "androidx.test.rules",
@@ -407,4 +408,20 @@ android_ravenwood_test {
         "CtsVerifierLibT",
     ],
     auto_gen_config: true,
+}
+
+java_test_host {
+    name: "RtsTestProcessorTest",
+    srcs: [
+        "src/com/android/cts/verifier/audio/rts/processor/RtsTestProcessor.java",
+        "test/src/com/android/cts/verifier/audio/rts/processor/RtsTestProcessorTest.java",
+    ],
+    static_libs: [
+        "junit",
+        "mockito-host",
+        "objenesis-host",
+    ],
+    test_suites: [
+        "general-tests",
+    ],
 }

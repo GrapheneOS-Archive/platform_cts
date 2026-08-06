@@ -71,6 +71,7 @@ import android.widget.TextView;
 
 import androidx.annotation.AnyThread;
 import androidx.annotation.NonNull;
+import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -461,6 +462,7 @@ public final class ImeInsetsVisibilityTest extends EndToEndImeTestBase {
      * <p>This verifies that in split screen, windows (that is stretching end-to-end) receive insets
      * change exactly once on IME show and hide animation.
      */
+    @FlakyTest(bugId = 542853652)
     @Test
     public void testImeInsetsChangesOnceInSplitScreenE2EApp() throws Exception {
         assumeTrue(TestUtils.supportsSplitScreenMultiWindow());

@@ -45,7 +45,7 @@ def _start_rotation_rig_movement(rot_rig, servo_speed):
   """Starts the rotation rig movement in a separate thread.
 
   Args:
-    rot_rig_data: dict with 'cntl' (controller) and 'ch' (channel) defined.
+    rot_rig: dict with 'cntl' (controller) and 'ch' (channel) defined.
     servo_speed: int; Speed of servo motor.
 
   Returns:
@@ -82,6 +82,7 @@ def _collect_data(cam, dut, lens_facing, log_path,
     lens_facing: str; Facing of camera.
     log_path: str; Log path where video will be saved.
     aspect_ratio: str; Key string for video aspect ratio defined by JCA.
+    video_quality: str; Key string for video quality defined by JCA.
     rot_rig: dict with 'cntl' and 'ch' defined.
     servo_speed: int; Speed of servo motor.
 
@@ -124,9 +125,9 @@ def _initialize_rotation_rig(rotator_cntl, rotator_ch, lighting_ch):
     raise AssertionError(f'You must use a valid controller from '
                          f'{sensor_fusion_utils.VALID_CONTROLLERS}.')
   if rot_rig['cntl'] == gen2_rig_controller_utils.DEFAULT_GEN2_ROTATOR_NAME:
-        _, _ = gen2_rig_controller_utils.setup_gen2_rig(
-            rot_rig['ch'], lighting_ch
-        )
+    _, _ = gen2_rig_controller_utils.setup_gen2_rig(
+        rot_rig['ch'], lighting_ch
+    )
   logging.debug('Video qualities tested: %s',
                 str(ui_interaction_utils.RATIO_TO_UI_DESCRIPTION.keys()))
   return rot_rig

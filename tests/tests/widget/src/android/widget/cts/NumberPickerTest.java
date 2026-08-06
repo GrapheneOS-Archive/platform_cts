@@ -485,6 +485,7 @@ public class NumberPickerTest {
                     -(mNumberPicker.getHeight()),
                     200 /* dragDurationMs */,
                     20 /* moveEventCount */,
+                    false /* waitForAnimations */,
                     null /* eventInjectionListener */); // drag up to the top of the screen.
             Assert.assertTrue("Expected to get to IDLE state within 5 seconds",
                     latch.await(5, TimeUnit.SECONDS));

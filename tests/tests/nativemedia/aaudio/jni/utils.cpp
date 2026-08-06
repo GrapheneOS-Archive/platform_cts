@@ -222,6 +222,76 @@ const char* channelMaskToString(aaudio_channel_mask_t mask) {
     return "CM_UNKNOWN";
 }
 
+const char* acnChannelMaskToString(AAudio_ChannelAcnMask mask) {
+    switch (mask) {
+        case AAUDIO_CHANNEL_ACN_ORDER_0:
+            return "ACN_ORDER_0";
+        case AAUDIO_CHANNEL_ACN_ORDER_1:
+            return "ACN_ORDER_1";
+        case AAUDIO_CHANNEL_ACN_ORDER_2:
+            return "ACN_ORDER_2";
+        case AAUDIO_CHANNEL_ACN_ORDER_3:
+            return "ACN_ORDER_3";
+        case AAUDIO_CHANNEL_ACN_ORDER_4:
+            return "ACN_ORDER_4";
+        case AAUDIO_CHANNEL_ACN_ORDER_5:
+            return "ACN_ORDER_5";
+        case AAUDIO_CHANNEL_ACN_ORDER_6:
+            return "ACN_ORDER_6";
+        case AAUDIO_CHANNEL_ACN_ORDER_7:
+            return "ACN_ORDER_7";
+        case AAUDIO_CHANNEL_ACN_ORDER_8:
+            return "ACN_ORDER_8";
+        case AAUDIO_CHANNEL_ACN_ORDER_9:
+            return "ACN_ORDER_9";
+        case AAUDIO_CHANNEL_ACN_ORDER_10:
+            return "ACN_ORDER_10";
+        case AAUDIO_CHANNEL_ACN_ORDER_11:
+            return "ACN_ORDER_11";
+        case AAUDIO_CHANNEL_ACN_ORDER_12:
+            return "ACN_ORDER_12";
+        case AAUDIO_CHANNEL_ACN_ORDER_13:
+            return "ACN_ORDER_13";
+        case AAUDIO_CHANNEL_ACN_ORDER_14:
+            return "ACN_ORDER_14";
+        case AAUDIO_CHANNEL_ACN_ORDER_0_HRZ:
+            return "ACN_ORDER_0_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_1_HRZ:
+            return "ACN_ORDER_1_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_2_HRZ:
+            return "ACN_ORDER_2_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_3_HRZ:
+            return "ACN_ORDER_3_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_4_HRZ:
+            return "ACN_ORDER_4_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_5_HRZ:
+            return "ACN_ORDER_5_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_6_HRZ:
+            return "ACN_ORDER_6_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_7_HRZ:
+            return "ACN_ORDER_7_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_8_HRZ:
+            return "ACN_ORDER_8_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_9_HRZ:
+            return "ACN_ORDER_9_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_10_HRZ:
+            return "ACN_ORDER_10_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_11_HRZ:
+            return "ACN_ORDER_11_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_12_HRZ:
+            return "ACN_ORDER_12_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_13_HRZ:
+            return "ACN_ORDER_13_HRZ";
+        case AAUDIO_CHANNEL_ACN_ORDER_14_HRZ:
+            return "ACN_ORDER_14_HRZ";
+        case AAUDIO_CHANNEL_ACN_HORIZONTAL:
+            return "ACN_HORIZONTAL_NOT_A_VALID_MASK";
+        case AAUDIO_CHANNEL_ACN_COUNT_MASK:
+            return "ACN_COUNT_MASK_NOT_A_VALID_MASK";
+    }
+    return "ACN_CM_UNKNOWN";
+}
+
 const char* inputPresetToString(aaudio_input_preset_t inputPreset) {
     switch (inputPreset) {
         case AAUDIO_UNSPECIFIED:
@@ -761,4 +831,43 @@ void permissionBarrier() {
     callJavaStaticVoidFunction(nullptr /*env*/, "android/nativemedia/aaudio/AAudioTests",
                                "permissionBarrier", "()V");
     __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, "%s finish", __func__);
+}
+
+// Intentionally duplicates AAudio_isChannelAcnMask from AAudioUtilities as it is not a public API.
+bool isAcnChannelMask(AAudio_ChannelAcnMask channelMask) {
+    switch (channelMask) {
+        case AAUDIO_CHANNEL_ACN_ORDER_0:
+        case AAUDIO_CHANNEL_ACN_ORDER_1:
+        case AAUDIO_CHANNEL_ACN_ORDER_2:
+        case AAUDIO_CHANNEL_ACN_ORDER_3:
+        case AAUDIO_CHANNEL_ACN_ORDER_4:
+        case AAUDIO_CHANNEL_ACN_ORDER_5:
+        case AAUDIO_CHANNEL_ACN_ORDER_6:
+        case AAUDIO_CHANNEL_ACN_ORDER_7:
+        case AAUDIO_CHANNEL_ACN_ORDER_8:
+        case AAUDIO_CHANNEL_ACN_ORDER_9:
+        case AAUDIO_CHANNEL_ACN_ORDER_10:
+        case AAUDIO_CHANNEL_ACN_ORDER_11:
+        case AAUDIO_CHANNEL_ACN_ORDER_12:
+        case AAUDIO_CHANNEL_ACN_ORDER_13:
+        case AAUDIO_CHANNEL_ACN_ORDER_14:
+        case AAUDIO_CHANNEL_ACN_ORDER_0_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_1_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_2_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_3_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_4_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_5_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_6_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_7_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_8_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_9_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_10_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_11_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_12_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_13_HRZ:
+        case AAUDIO_CHANNEL_ACN_ORDER_14_HRZ:
+            return true;
+        default:
+            return false;
+    }
 }

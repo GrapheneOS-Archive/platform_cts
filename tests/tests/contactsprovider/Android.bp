@@ -28,6 +28,9 @@ android_test {
         "truth",
         "android.provider.flags-aconfig-java-export",
         "contactsprovider_flags_java_lib",
+        "android.security.flags-aconfig-java",
+        "android.permission.flags-aconfig-java",
+        "flag-junit",
         "androidx.test.rules",
     ],
 

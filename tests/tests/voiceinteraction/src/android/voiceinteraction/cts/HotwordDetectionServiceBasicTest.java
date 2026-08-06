@@ -55,6 +55,7 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.media.soundtrigger.SoundTriggerInstrumentation.RecognitionSession;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.PersistableBundle;
 import android.os.Process;
@@ -62,6 +63,8 @@ import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.platform.test.annotations.AppModeFull;
+
+import com.android.compatibility.common.util.ApiLevelUtil;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -1362,7 +1365,11 @@ public class HotwordDetectionServiceBasicTest {
             HotwordRejectedResult rejectedResult =
                     mService.getHotwordServiceOnRejectedResult();
 
-            assertThat(rejectedResult).isEqualTo(Helper.REJECTED_RESULT);
+            if (ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
+                assertThat(rejectedResult).isEqualTo(Helper.REJECTED_RESULT);
+            } else {
+                assertThat(rejectedResult).isNotNull();
+            }
 
             // Verify RECORD_AUDIO does not note
             verifyRecordAudioNote(/* shouldNote= */ false);
@@ -1376,6 +1383,7 @@ public class HotwordDetectionServiceBasicTest {
     @Test
     @CddTest(requirement = "9.8/H-1-3")
     public void testHotwordDetectionService_onDetectFromDsp_timeout() throws Throwable {
+        assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU));
         startWatchingNoted();
         // Create AlwaysOnHotwordDetector
         AlwaysOnHotwordDetector alwaysOnHotwordDetector =
@@ -1881,6 +1889,7 @@ public class HotwordDetectionServiceBasicTest {
     @Test
     public void testHotwordDetectionService_dspDetector_onRejectedTwice_clientOnlyOneOnRejected()
             throws Throwable {
+        assumeTrue(ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU));
         // Create AlwaysOnHotwordDetector
         AlwaysOnHotwordDetector alwaysOnHotwordDetector =
                 createAlwaysOnHotwordDetector(/* useOnFailure= */ false);

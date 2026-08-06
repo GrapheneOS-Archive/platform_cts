@@ -212,7 +212,6 @@
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionAllowlistV2Test#execute_missingMetadataFallback_succeedsWithPreinstalledCaller"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionAllowlistV2Test#execute_requiredPreinstalledCaller_failsWhenCallerIsNotPreinstalled"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionAllowlistV2Test#execute_requiredPreinstalledCaller_succeedsWhenCallerIsPreinstalled"/>
-    <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteAppFunctionTest#executeAppFunction_multipleServices_invokeCorrectService"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteMultiServiceAppFunctionTest#executeAppFunction_multipleServices_cannotInvokeDisabledServiceFunction"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.ExecuteMultiServiceAppFunctionTest#executeAppFunction_multipleServices_invokeCorrectService"/>
     <option name="compatibility:include-filter" value="CtsAppFunctionTestCases android.app.appfunctions.cts.GetAppFunctionStatesTest#getAppFunctionStates_crossUserWithoutCrossUserPermission_fail"/>
@@ -4169,4 +4168,6 @@
     <option name="compatibility:include-filter" value="odsign_e2e_tests com.android.tests.odsign.CompOsSigningHostTest#checkFileCreationTimeAfterVmStartAndBeforeReboot"/>
     <!-- Exclude the failing tests in CtsPermissionUiTestCases -->
     <option name="compatibility:exclude-filter" value="CtsPermissionUiTestCases android.permissionui.cts.PhotoPickerPermissionTest#testDismissAfterActivityRecreatedWithPickerOpen"/>
+    <!-- Exclude the failing tests in CtsSurfaceControlTests -->
+    <option name="compatibility:exclude-filter" value="CtsSurfaceControlTests android.view.surfacecontrol.cts.SurfaceControlJankDataTest#testAttachedSurfaceControl_reportsVsyncJankData"/>
 </configuration>

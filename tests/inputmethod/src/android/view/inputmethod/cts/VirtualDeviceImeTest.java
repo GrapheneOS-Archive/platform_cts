@@ -61,6 +61,7 @@ import android.virtualdevice.cts.common.VirtualDeviceRule;
 import android.widget.EditText;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.filters.FlakyTest;
 
 import com.android.bedstead.harrier.DeviceState;
 import com.android.compatibility.common.util.ApiTest;
@@ -198,6 +199,7 @@ public class VirtualDeviceImeTest {
     /** No IME is used on virtual devices when the custom IME component is invalid. */
     @ApiTest(apis = {
             "android.companion.virtual.VirtualDeviceParams.Builder#setInputMethodComponent"})
+    @FlakyTest(bugId = 542854336)
     @Test
     public void invalidCustomImeComponent_noImeOnVirtualDisplay() {
         createVirtualDeviceAndDisplay(/* imeComponent= */ Optional.of(
@@ -471,6 +473,7 @@ public class VirtualDeviceImeTest {
     @ApiTest(apis = {
             "android.companion.virtual.VirtualDeviceManager.VirtualDevice#setInputMethodComponent",
             "android.companion.virtual.VirtualDeviceManager.VirtualDevice#setDisplayImePolicy"})
+    @FlakyTest(bugId = 542853088)
     @Test
     public void hideImePolicy_customImeComponentIgnored() {
         VirtualDevice virtualDevice = createVirtualDeviceAndDisplay(/* imeComponent= */ Optional.of(

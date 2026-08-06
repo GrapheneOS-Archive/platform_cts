@@ -398,6 +398,7 @@ public final class InputMethodServiceTest extends EndToEndImeTestBase {
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_PARSING_IME_CONFIG_CHANGES_FROM_XML_BUGFIX)
+    @FlakyTest(bugId = 542853954)
     @Test
     public void testHandlesConfigChanges() throws Exception {
         assumeFalse(

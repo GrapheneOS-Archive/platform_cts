@@ -59,6 +59,7 @@ CAPTURE_MODE_TOGGLE_BUTTON_JCA_RES_ID = 'CaptureModeToggleButton'
 QUICK_SET_RATIO_3_4_RESOURCE_ID = 'QuickSettingsRatio3:4Button'
 QUICK_SET_RATIO_9_16_RESOURCE_ID = 'QuickSettingsRatio9:16Button'
 QUICK_SET_RATIO_1_1_RESOURCE_ID = 'QuickSettingsRatio1:1Button'
+PREVIEW_DISPLAY_RESOURCE_ID = 'PreviewDisplay'
 CAPTURE_BUTTON_RESOURCE_ID = 'CaptureButton'
 # JCA_PATH ui/components/capture/src/main/java/com/google/jetpackcamera/ui/components/capture/TestTags.kt  pylint: disable=line-too-long
 
@@ -333,7 +334,18 @@ def set_jca_flash_mode(dut, log_path, flash_mode_desc):
     dut.take_screenshot(log_path, prefix='cannot_set_flash_mode')
     raise AssertionError(f'Unable to confirm {flash_mode_desc} exists in UI')
   dut.take_screenshot(log_path, prefix='flash_mode_set')
-  dut.ui(res=QUICK_SETTINGS_RESOURCE_ID).click()
+  _dismiss_quick_settings(dut)
+
+
+def _dismiss_quick_settings(dut):
+  """Dismiss Quick Settings bottom sheet if open by tapping outside on preview."""
+  if dut.ui(res=QUICK_SETTINGS_SCROLL_CONTAINER).exists:
+    logging.debug('Quick Settings bottom sheet is open, tapping preview to dismiss.')
+    if dut.ui(res=PREVIEW_DISPLAY_RESOURCE_ID).exists:
+      dut.ui(res=PREVIEW_DISPLAY_RESOURCE_ID).click()
+    else:
+      dut.ui(pkg=JETPACK_CAMERA_APP_PACKAGE_NAME).click()
+    time.sleep(ACTIVITY_WAIT_TIME_SECONDS)
 
 
 def _make_zoom_ratio_text_field_visible(dut, log_path, text_field):
@@ -349,17 +361,21 @@ def _make_zoom_ratio_text_field_visible(dut, log_path, text_field):
   for attempt in range(ZOOM_RATIO_TEXT_FIELD_VISIBLE_ATTEMPTS):
     logging.debug(
         'Attempt %d to open debug overlay and set zoom ratio', attempt + 1)
-    debug_button_exists = dut.ui(
-        res=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID).wait.exists(
-            UI_OBJECT_WAIT_TIME_SECONDS)
-    if not debug_button_exists:
-      logging.warning(
-          'Debug button not found, trying again on the same screen.')
+    debug_button = dut.ui(res=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID)
+    if not debug_button.exists:
+      debug_button = dut.ui(desc=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID)
+    if not debug_button.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
+      if dut.ui(res=QUICK_SETTINGS_SCROLL_CONTAINER).exists:
+        logging.warning('Quick Settings is open, tapping preview to dismiss.')
+        _dismiss_quick_settings(dut)
+      else:
+        logging.warning(
+            'Debug button not found, clicking JCA screen to refresh UI.')
+        dut.ui(pkg=JETPACK_CAMERA_APP_PACKAGE_NAME).click()
       dut.take_screenshot(
           log_path, prefix='cannot_find_debug_button')
-      dut.ui(pkg=JETPACK_CAMERA_APP_PACKAGE_NAME).click()
       continue
-    dut.ui(res=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID).click()
+    debug_button.click()
     # Wait for debug overlay menu to appear
     set_zoom_ratio_button = dut.ui(
         res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_BUTTON_RESOURCE_ID)
@@ -397,24 +413,30 @@ def jca_ui_zoom(dut, zoom_ratio, log_path):
     AssertionError: If desired zoom ratio cannot be reached.
   """
   zoom_ratio = round(zoom_ratio, 2)  # JCA only supports 2 decimal places
+  if dut.ui(res=QUICK_SETTINGS_SCROLL_CONTAINER).exists:
+    logging.debug('Quick Settings is open at start of jca_ui_zoom, dismissing.')
+    _dismiss_quick_settings(dut)
+
   current_zoom_ratio_text = dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).text
-  if not current_zoom_ratio_text:
-    dut.take_screenshot(log_path, prefix='no_zoom_ratio_text')
-    logging.debug(
-        'No zoom ratio text found, so pressing back button and trying again. '
-        'Current UI dump: %s', dut.ui.dump()
-    )
-    dut.ui.press.back()
-    current_zoom_ratio_text = dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).text
-  logging.debug('current zoom ratio text: %s', current_zoom_ratio_text)
-  current_zoom_ratio = float(current_zoom_ratio_text[:-1])  # remove `x`
-  logging.debug('current zoom ratio: %f', current_zoom_ratio)
-  # Check if debug overlay set zoom ratio text field already exists
-  # If it does, the dialog is already open and we can skip opening debug overlay
+  if current_zoom_ratio_text and current_zoom_ratio_text.endswith('x'):
+    try:
+      current_zoom_ratio = float(current_zoom_ratio_text[:-1])
+      logging.debug(
+          'Initial zoom ratio: %.2f, target zoom ratio: %.2f',
+          current_zoom_ratio,
+          zoom_ratio,
+      )
+    except ValueError:
+      logging.warning(
+          'Could not parse zoom ratio text: %s', current_zoom_ratio_text
+      )
+
   text_field = dut.ui(
-      res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_TEXT_FIELD_RESOURCE_ID)
+      res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_TEXT_FIELD_RESOURCE_ID
+  )
   if not text_field.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
     _make_zoom_ratio_text_field_visible(dut, log_path, text_field)
+
   text_field.set_text(str(zoom_ratio))
   set_zoom_ratio_set_button = dut.ui(
       res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_SET_BUTTON_RESOURCE_ID)
@@ -424,15 +446,29 @@ def jca_ui_zoom(dut, zoom_ratio, log_path):
     logging.debug('JCA UI dump: %s', dut.ui.dump())
     raise AssertionError('Set Zoom Ratio Set button not found!')
   set_zoom_ratio_set_button.click()
-  if not dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).wait.exists(
-      UI_OBJECT_WAIT_TIME_SECONDS
-  ):
+  if text_field.exists:
     dut.ui.press.back()
-    dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).wait.exists(
-        UI_OBJECT_WAIT_TIME_SECONDS
-    )
+  debug_button = dut.ui(res=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID)
+  if not debug_button.exists:
+    debug_button = dut.ui(desc=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID)
+  set_zoom_button = dut.ui(res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_BUTTON_RESOURCE_ID)
+  if set_zoom_button.exists or text_field.exists:
+    if debug_button.exists:
+      logging.debug('Toggling debug overlay off by clicking debug button.')
+      debug_button.click()
+    else:
+      dut.ui.press.back()
+  dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).wait.exists(
+      UI_OBJECT_WAIT_TIME_SECONDS
+  )
   zoom_ratio_text_after_zoom = dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).text
   logging.debug('zoom ratio text after zoom: %s', zoom_ratio_text_after_zoom)
+  if not zoom_ratio_text_after_zoom or not zoom_ratio_text_after_zoom.endswith('x'):
+    dut.take_screenshot(log_path, prefix='invalid_zoom_ratio_text_after_zoom')
+    logging.debug('JCA UI dump: %s', dut.ui.dump())
+    raise AssertionError(
+        f'Invalid zoom ratio text after zoom: "{zoom_ratio_text_after_zoom}"'
+    )
   zoom_ratio_after_zoom = float(zoom_ratio_text_after_zoom[:-1])  # remove `x`
   if not math.isclose(
       zoom_ratio, zoom_ratio_after_zoom, abs_tol=JETPACK_CAMERA_APP_ZOOM_ATOL):

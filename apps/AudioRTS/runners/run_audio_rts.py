@@ -28,11 +28,14 @@ import time
 from typing import NamedTuple
 import uuid
 
-from utils.event_logger import EventLogger
-from utils.event_logger import ResolvedTargetsEvent
-from utils.event_logger import RtsEventType
-from utils.event_logger import RtsTestStatus
-from utils.event_logger import SequenceCompletedEvent
+from utils.ipc import IpcClient
+from utils.ipc import IpcConnectionInfo
+from utils.ipc import IpcMessage
+from utils.ipc import IpcServer
+from utils.ipc import ResolvedTargetsEvent
+from utils.ipc import RtsTestStatus
+from utils.ipc import SequenceCompletedEvent
+from utils.ipc import TestStatusChangeEvent
 from utils.live_dashboard import LiveDashboard
 import utils.logger as logger
 import yaml
@@ -50,8 +53,8 @@ class TestbedSequenceResult(NamedTuple):
   duration_seconds: float
 
 
-class EventLogState(NamedTuple):
-  """State of the event log for a testbed sequence."""
+class TestbedProgressState(NamedTuple):
+  """In-memory execution progress state for a testbed sequence."""
 
   test_statuses: dict[str, tuple[RtsTestStatus | str, str]]
   has_resolved_targets: bool
@@ -368,77 +371,6 @@ def get_test_summary_path(
   )
 
 
-def get_event_log_path(log_dir: str, tb_name: str) -> str:
-  """Returns the standardized file path for a testbed's execution event log."""
-  return os.path.join(
-      get_testbed_log_dir(log_dir, tb_name), "execution_event.jsonl"
-  )
-
-
-def parse_json_event_progress(event_log_path: str) -> EventLogState:
-  """Parses individual test statuses from a testbed's JSON Lines event log.
-
-  Args:
-    event_log_path: Path to the testbed's .jsonl event file.
-
-  Returns:
-    An EventLogState containing parsed test statuses and process metadata.
-  """
-  if not os.path.exists(event_log_path):
-    return EventLogState(
-        test_statuses={},
-        has_resolved_targets=False,
-        is_completed=False,
-        exit_code=None,
-    )
-
-  test_statuses: dict[str, tuple[RtsTestStatus | str, str]] = {}
-  is_completed = False
-  exit_code = None
-  has_resolved_targets = False
-
-  try:
-    with open(event_log_path, "r") as f:
-      for line in f:
-        line_str = line.strip()
-        if not line_str:
-          continue
-        try:
-          data = json.loads(line_str)
-          event = data.get("event")
-          if event == RtsEventType.RESOLVED_TARGETS.value:
-            has_resolved_targets = True
-            for t in data.get("targets", []):
-              short_name = _get_test_shortname(t)
-              if short_name not in test_statuses:
-                test_statuses[short_name] = (RtsTestStatus.PENDING, "")
-          elif event == RtsEventType.TEST_STATUS_CHANGE.value:
-            test_shortname = _get_test_shortname(data.get("test"))
-            status_str = data.get("status")
-            detail_str = data.get("detail", "")
-            try:
-              status = RtsTestStatus(status_str)
-            except ValueError:
-              status = status_str
-            test_statuses[test_shortname] = (status, detail_str)
-          elif event == RtsEventType.SEQUENCE_COMPLETED.value:
-            is_completed = True
-            exit_code = data.get("exit_code", 0)
-        except json.JSONDecodeError:
-          logging.warning("Failed to parse JSON line: %s", line_str)
-        except Exception as e:
-          logging.warning("Failed to process event line %s: %s", line_str, e)
-  except Exception:
-    logging.exception("Failed to read event log file: %s", event_log_path)
-
-  return EventLogState(
-      test_statuses=test_statuses,
-      has_resolved_targets=has_resolved_targets,
-      is_completed=is_completed,
-      exit_code=exit_code,
-  )
-
-
 def get_connected_devices() -> list[str]:
   """Returns a list of connected ADB device serials."""
   try:
@@ -541,8 +473,9 @@ def _prepare_test_config(
     target_tests: list[str],
     first_run: bool,
     output_config_path: str,
+    tb_name: str = "",
     discovery_output_path: str | None = None,
-    event_log_path: str | None = None,
+    ipc_connection_info: IpcConnectionInfo | None = None,
 ) -> None:
   """Reads a source config, modifies the tests and first_run params, and writes to output_config_path."""
   with open(source_config_path, "r") as f:
@@ -551,14 +484,16 @@ def _prepare_test_config(
   test_params = testbed.get("TestParams") or {}
   test_params["tests"] = target_tests
   test_params["first_run"] = first_run
+  test_params["tb_name"] = tb_name or testbed.get("Name") or "unknown_testbed"
   if discovery_output_path:
     test_params["discovery_output_path"] = discovery_output_path
   else:
     test_params.pop("discovery_output_path", None)
-  if event_log_path:
-    test_params["event_log_path"] = event_log_path
+  if ipc_connection_info is not None:
+    test_params["ipc_connection_info"] = ipc_connection_info.to_dict()
   else:
-    test_params.pop("event_log_path", None)
+    test_params.pop("ipc_connection_info", None)
+  test_params.pop("event_log_path", None)
   testbed["TestParams"] = test_params
   with open(output_config_path, "w") as f_out:
     yaml.dump(config_content, stream=f_out, default_flow_style=False)
@@ -668,6 +603,7 @@ def _discover_tests_for_testbed(
     temp_config_path: str,
     remaining_args: list[str],
     log_dir: str,
+    ipc_connection_info: IpcConnectionInfo | None = None,
 ) -> list[str] | None:
   """Performs the dynamic discovery phase for a single testbed."""
   logging.debug(
@@ -685,8 +621,9 @@ def _discover_tests_for_testbed(
         target_tests=[],
         first_run=True,
         output_config_path=single_config_path,
+        tb_name=tb_name,
         discovery_output_path=discovery_output_path,
-        event_log_path=None,
+        ipc_connection_info=ipc_connection_info,
     )
     code = _run_single_config(
         config_path=single_config_path,
@@ -727,6 +664,7 @@ def _resolve_testbed_test_targets(
     requested_tests: list[str],
     remaining_args: list[str],
     log_dir: str,
+    ipc_connection_info: IpcConnectionInfo | None = None,
 ) -> list[str] | None:
   """Performs dynamic discovery if needed, and maps/filters the target tests."""
   # If we only have FQCNs (no short names, not empty), we can skip discovery.
@@ -741,6 +679,7 @@ def _resolve_testbed_test_targets(
       temp_config_path=temp_config_path,
       remaining_args=remaining_args,
       log_dir=log_dir,
+      ipc_connection_info=ipc_connection_info,
   )
 
   if discovered_tests is None:
@@ -771,12 +710,15 @@ def run_testbed_sequence(
     requested_tests: list[str],
     remaining_args: list[str],
     log_dir: str,
+    ipc_connection_info: IpcConnectionInfo | None = None,
 ) -> TestbedSequenceResult:
   """Executes a list of tests sequentially in separate subprocesses for a single testbed."""
   tb_start_time = time.monotonic()
-  event_log_path = get_event_log_path(log_dir, tb_name)
-  os.makedirs(os.path.dirname(event_log_path), exist_ok=True)
-  event_logger = EventLogger(event_log_path)
+  ipc_client = (
+      IpcClient(connection_info=ipc_connection_info)
+      if ipc_connection_info
+      else None
+  )
 
   final_test_targets = _resolve_testbed_test_targets(
       tb_name=tb_name,
@@ -784,22 +726,29 @@ def run_testbed_sequence(
       requested_tests=requested_tests,
       remaining_args=remaining_args,
       log_dir=log_dir,
+      ipc_connection_info=ipc_connection_info,
   )
 
   if final_test_targets is None or not final_test_targets:
     exit_code = -1 if final_test_targets is None else 0
 
-    if final_test_targets is not None:
-      event_logger.emit(ResolvedTargetsEvent(targets=[]))
+    if ipc_client:
+      if final_test_targets is not None:
+        ipc_client.emit(ResolvedTargetsEvent(targets=[], tb_name=tb_name))
 
-    event_logger.emit(
-        SequenceCompletedEvent(exit_code=exit_code, executed_tests=[])
-    )
+      ipc_client.emit(
+          SequenceCompletedEvent(
+              exit_code=exit_code, executed_tests=[], tb_name=tb_name
+          )
+      )
     return TestbedSequenceResult(
         tb_name, exit_code, [], time.monotonic() - tb_start_time
     )
 
-  event_logger.emit(ResolvedTargetsEvent(targets=final_test_targets))
+  if ipc_client:
+    ipc_client.emit(
+        ResolvedTargetsEvent(targets=final_test_targets, tb_name=tb_name)
+    )
 
   # Run configured tests 1-by-1 sequentially (process isolation)
   overall_code = 0
@@ -815,7 +764,8 @@ def run_testbed_sequence(
             target_tests=[test],
             first_run=(index == 0),
             output_config_path=single_config_path,
-            event_log_path=event_log_path,
+            tb_name=tb_name,
+            ipc_connection_info=ipc_connection_info,
         )
         code = _run_single_config(
             config_path=single_config_path,
@@ -830,11 +780,14 @@ def run_testbed_sequence(
       logging.error("Failed executing test %s on %s: %s", test, tb_name, e)
       overall_code = -1
 
-  event_logger.emit(
-      SequenceCompletedEvent(
-          exit_code=overall_code, executed_tests=final_test_targets
-      )
-  )
+  if ipc_client:
+    ipc_client.emit(
+        SequenceCompletedEvent(
+            exit_code=overall_code,
+            executed_tests=final_test_targets,
+            tb_name=tb_name,
+        )
+    )
   tb_duration = time.monotonic() - tb_start_time
   return TestbedSequenceResult(
       tb_name, overall_code, final_test_targets, tb_duration
@@ -881,11 +834,34 @@ def resolve_tests_for_testbeds(
   return resolved_mapping
 
 
+def _get_test_rolling_window(
+    test_statuses: dict[str, tuple[RtsTestStatus | str, str]],
+    num_recent_completed: int = 5,
+    num_upcoming_pending: int = 3,
+) -> tuple[list[tuple[str, RtsTestStatus | str]], int]:
+  """Filters test statuses into a rolling window of recent completed, running, and upcoming pending tests."""
+  completed, running, pending = [], [], []
+  num_recent_completed = max(0, num_recent_completed)
+  num_upcoming_pending = max(0, num_upcoming_pending)
+
+  for t, (s, _) in test_statuses.items():
+    if s == RtsTestStatus.PENDING:
+      pending.append((t, s))
+    elif s == RtsTestStatus.IN_PROGRESS:
+      running.append((t, s))
+    else:
+      completed.append((t, s))
+
+  recent = completed[-num_recent_completed:] if num_recent_completed > 0 else []
+  visible = recent + running + pending[:num_upcoming_pending]
+  return visible, len(test_statuses) - len(visible)
+
+
 def format_testbed_progress_lite(
-    tb_name: str, log_state: EventLogState, is_tty: bool
+    tb_name: str, tb_state: TestbedProgressState, is_tty: bool
 ) -> list[str]:
   """Formats testbed progress lines (detailed when is_tty=True, lite summary when is_tty=False)."""
-  test_statuses = log_state.test_statuses
+  test_statuses = tb_state.test_statuses
 
   if test_statuses:
     unfinished = (RtsTestStatus.PENDING, RtsTestStatus.IN_PROGRESS)
@@ -896,18 +872,21 @@ def format_testbed_progress_lite(
 
   lines = [header]
 
-  if log_state.is_completed and not test_statuses:
-    if log_state.exit_code != 0:
+  if tb_state.is_completed and not test_statuses:
+    if tb_state.exit_code != 0:
       lines.append(" - Failed during initialization")
     else:
       lines.append(" - No tests matched capabilities")
-  elif not log_state.has_resolved_targets:
+  elif not tb_state.has_resolved_targets:
     lines.append(" - Initializing...")
   elif is_tty:
-    for tname, (tstatus, _) in test_statuses.items():
+    visible_tests, hidden_count = _get_test_rolling_window(test_statuses)
+    for tname, tstatus in visible_tests:
       lines.append(f" - {tname}: {tstatus}")
+    if hidden_count > 0:
+      lines.append(f" - ... (+{hidden_count} tests hidden)")
   else:
-    if log_state.is_completed:
+    if tb_state.is_completed:
       lines.append(" - Status: Completed")
     else:
       running = [
@@ -921,12 +900,48 @@ def format_testbed_progress_lite(
   return lines if is_tty else [" ".join(lines)]
 
 
+def _process_testbed_execution_events(
+    ev: IpcMessage,
+    tb_progress_states: dict[str, TestbedProgressState],
+) -> None:
+  """Routes and processes incoming IPC events to update in-memory state."""
+  if isinstance(ev, ResolvedTargetsEvent):
+    tb_name = ev.tb_name or "unknown_testbed"
+    old = tb_progress_states.get(
+        tb_name, TestbedProgressState({}, False, False, None)
+    )
+    initial_statuses = {
+        _get_test_shortname(t): (RtsTestStatus.PENDING, "") for t in ev.targets
+    }
+    tb_progress_states[tb_name] = old._replace(
+        test_statuses={**initial_statuses, **old.test_statuses},
+        has_resolved_targets=True,
+    )
+  elif isinstance(ev, TestStatusChangeEvent):
+    tb_name = ev.tb_name or "unknown_testbed"
+    old = tb_progress_states.get(
+        tb_name, TestbedProgressState({}, False, False, None)
+    )
+    short_name = _get_test_shortname(ev.test)
+    new_statuses = {**old.test_statuses, short_name: (ev.status, ev.detail)}
+    tb_progress_states[tb_name] = old._replace(test_statuses=new_statuses)
+  elif isinstance(ev, SequenceCompletedEvent):
+    tb_name = ev.tb_name or "unknown_testbed"
+    old = tb_progress_states.get(
+        tb_name, TestbedProgressState({}, False, False, None)
+    )
+    tb_progress_states[tb_name] = old._replace(
+        is_completed=True,
+        exit_code=ev.exit_code,
+    )
+
+
 def execute_parallel_pool(
     temp_configs: list[tuple[str, str]],
     resolved_mapping: dict[str, list[str]],
     remaining_args: list[str],
     log_dir: str,
-) -> tuple[dict[str, int], dict[str, float]]:
+) -> tuple[dict[str, int], dict[str, float], dict[str, TestbedProgressState]]:
   """Runs multiple testbed subprocesses concurrently with a live dashboard.
 
   Args:
@@ -937,15 +952,23 @@ def execute_parallel_pool(
     log_dir: Log directory where testbed stdout files are written.
 
   Returns:
-    A tuple of (exit_codes_dict, tb_durations_dict).
+    A tuple of (exit_codes_dict, tb_durations_dict, tb_progress_states).
   """
   futures_mapping = {}
   exit_codes = {}
   tb_durations = {}
+  tb_progress_states: dict[str, TestbedProgressState] = {}
+
+  for tb_name, _ in temp_configs:
+    tb_progress_states[tb_name] = TestbedProgressState({}, False, False, None)
+
+  ipc_server = IpcServer()
+  ipc_server.start()
 
   executor = concurrent.futures.ThreadPoolExecutor(
       max_workers=len(temp_configs)
   )
+  is_cancelled = False
   try:
     for tb_name, temp_config_path in temp_configs:
       requested_tests = resolved_mapping.get(tb_name, [])
@@ -964,6 +987,7 @@ def execute_parallel_pool(
           requested_tests,
           remaining_args,
           log_dir,
+          ipc_server.connection_info,
       )
       futures_mapping[future] = tb_name
 
@@ -984,6 +1008,10 @@ def execute_parallel_pool(
         )
 
       while active_futures:
+        # Drain IPC queue for live progress updates
+        for msg in ipc_server.pull_messages():
+          _process_testbed_execution_events(msg, tb_progress_states)
+
         # Check completion states
         done_futures = [f for f in active_futures if f.done()]
         for f in done_futures:
@@ -1003,11 +1031,12 @@ def execute_parallel_pool(
           last_update_time = now
           status_lines = []
           for _, tb_name in futures_mapping.items():
-            event_log_path = get_event_log_path(log_dir, tb_name)
-            log_state = parse_json_event_progress(event_log_path)
+            tb_state = tb_progress_states.get(
+                tb_name, TestbedProgressState({}, False, False, None)
+            )
             status_lines.extend(
                 format_testbed_progress_lite(
-                    tb_name, log_state, dashboard.is_tty
+                    tb_name, tb_state, dashboard.is_tty
                 )
             )
 
@@ -1015,8 +1044,14 @@ def execute_parallel_pool(
 
         time.sleep(1.0)
 
-    return exit_codes, tb_durations
+      # Wait for in-flight client socket transmissions to finish, then drain
+      ipc_server.wait_until_idle(timeout=1.0)
+      for msg in ipc_server.pull_messages():
+        _process_testbed_execution_events(msg, tb_progress_states)
+
+    return exit_codes, tb_durations, tb_progress_states
   except KeyboardInterrupt:
+    is_cancelled = True
     logging.info(
         "Parallel execution cancelled by operator (Ctrl+C). Terminating..."
     )
@@ -1026,7 +1061,12 @@ def execute_parallel_pool(
       executor.shutdown(wait=False)
     sys.exit(130)
   finally:
-    executor.shutdown(wait=True)
+    try:
+      ipc_server.stop()
+    except Exception:
+      pass
+    if not is_cancelled:
+      executor.shutdown(wait=True)
 
 
 def _get_testbed_rig_mapping(config_content: dict) -> dict[str, str]:
@@ -1092,10 +1132,10 @@ def _write_and_log_testbed_summary(
     tb_name: str,
     tb_duration: float,
     tests: list[str],
+    tb_state: TestbedProgressState,
 ) -> None:
   """Builds, writes, and logs the execution summary for a single testbed."""
   tb_log_dir = get_testbed_log_dir(log_dir, tb_name)
-  event_log_path = get_event_log_path(log_dir, tb_name)
   tb_summary_lines: list[str] = []
 
   def log(msg: str, level: int = logging.INFO) -> None:
@@ -1106,22 +1146,17 @@ def _write_and_log_testbed_summary(
   log(header_line)
   log(f"Testbed: {tb_name}")
   log(f"Output Directory: {tb_log_dir}")
-  if os.path.exists(event_log_path):
-    log(f"Event Log: {event_log_path}")
-  else:
-    log(f"No event log found: {event_log_path}", level=logging.ERROR)
-  log_state = parse_json_event_progress(event_log_path)
 
   if not tests:
-    if log_state.exit_code is None or log_state.exit_code != 0:
+    if tb_state.exit_code is None or tb_state.exit_code != 0:
       log(
-          f"Testbed execution failed (exit code: {log_state.exit_code})",
+          f"Testbed execution failed (exit code: {tb_state.exit_code})",
           level=logging.ERROR,
       )
     else:
       log("No tests are discovered or resolved")
   else:
-    recorded_map = log_state.test_statuses
+    recorded_map = tb_state.test_statuses
 
     summaries = []
     for test_fqcn in tests:
@@ -1220,6 +1255,7 @@ def _write_and_log_execution_summary(
     resolved_mapping: dict[str, list[str]],
     start_run_time: float,
     tb_durations: dict[str, float],
+    tb_progress_states: dict[str, TestbedProgressState],
 ) -> None:
   """Builds, writes, and logs the execution summary for all testbeds."""
   header_line = "=============== Execution Summary ==============="
@@ -1227,7 +1263,12 @@ def _write_and_log_execution_summary(
   for tb_name, _ in temp_configs:
     tests = resolved_mapping.get(tb_name, [])
     tb_duration = tb_durations.get(tb_name, 0.0)
-    _write_and_log_testbed_summary(log_dir, tb_name, tb_duration, tests)
+    tb_state = tb_progress_states.get(
+        tb_name, TestbedProgressState({}, False, False, None)
+    )
+    _write_and_log_testbed_summary(
+        log_dir, tb_name, tb_duration, tests, tb_state
+    )
 
   total_elapsed = int(time.monotonic() - start_run_time)
   logging.info("Total suite execution time: %ds", total_elapsed)
@@ -1303,7 +1344,7 @@ def main() -> int:
       else:
         logging.info("    - (no tests assigned from config or CLI)")
 
-    exit_codes, tb_durations = execute_parallel_pool(
+    exit_codes, tb_durations, tb_progress_states = execute_parallel_pool(
         temp_configs,
         resolved_mapping,
         remaining_args,
@@ -1322,6 +1363,7 @@ def main() -> int:
       resolved_mapping,
       start_run_time,
       tb_durations,
+      tb_progress_states,
   )
 
   failures = [name for name, code in exit_codes.items() if code != 0]

@@ -60,6 +60,7 @@ import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerR
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoWorkProfile;
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile;
+import com.android.bedstead.enterprise.annotations.RequireSingleUserManagementModesEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.EnumTestParameter;
@@ -617,6 +618,7 @@ public class DevicePolicyManagementRoleHolderTest {
     // TODO(b/476350458): enable test for HSUM
     @RequireNotHeadlessSystemUserMode(reason = "No non-testonly test app which supports headless")
     @RequireFeature(FEATURE_DEVICE_ADMIN)
+    @RequireSingleUserManagementModesEnabled
     public void nonTestOnlyDeviceOwner_shouldAllowBypassing_false(
             @EnumTestParameter(DmrhQualificationApi.class) DmrhQualificationApi api) {
         TestApp dpc = getDeviceAdminTestApp(/* isTestOnly */ false);
@@ -639,6 +641,7 @@ public class DevicePolicyManagementRoleHolderTest {
     // TODO(b/476350458): enable test for HSUM
     @RequireNotHeadlessSystemUserMode(reason = "No non-testonly test app which supports headless")
     @RequireFeature(FEATURE_DEVICE_ADMIN)
+    @RequireSingleUserManagementModesEnabled
     public void isPackageQualified_defaultDmrh_nonTestOnlyDeviceOwner_true() {
         String defaultDmrh =
                 DevicePolicyManagementRoleUtils.getDefaultRoleHolderPackageName(sContext);
@@ -671,6 +674,7 @@ public class DevicePolicyManagementRoleHolderTest {
     @EnsureHasPermission(android.Manifest.permission.MANAGE_ROLE_HOLDERS)
     @RequiresFlagsEnabled(android.app.admin.flags.Flags.FLAG_SECURE_ADB_ROLE_BYPASSING)
     @RequireFeature(FEATURE_DEVICE_ADMIN)
+    @RequireSingleUserManagementModesEnabled
     public void testOnlyDeviceOwner_shouldAllowBypassing_true(
             @EnumTestParameter(DmrhQualificationApi.class) DmrhQualificationApi api) {
         TestApp dpc = getDeviceAdminTestApp(/* isTestOnly */ true);

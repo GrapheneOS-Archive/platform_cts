@@ -2255,7 +2255,7 @@ public class AndroidKeyStoreTest {
         }
     }
 
-    // TODO(b/395069350): Delete this method once parsing the test resources works.
+    // TODO(b/542568894): Delete this method once parsing the test resources works.
     // Note: This can't be defined in TestUtils because it's in a different package and can't
     // access the test resources.
     private ImportedKey importMlDsaKeyIntoAndroidKeyStore(
@@ -2290,7 +2290,7 @@ public class AndroidKeyStoreTest {
         for (String algorithm : algorithms) {
             try {
                 mKeyStore.deleteEntry(alias);
-                // TODO(b/395069350): Call TestUtils.importIntoAndroidKeyStore to use the
+                // TODO(b/542568894): Call TestUtils.importIntoAndroidKeyStore to use the
                 // DER-encoded private keys in cts/tests/tests/keystore/res/raw once parsing them
                 // works.
                 importMlDsaKeyIntoAndroidKeyStore(alias, getContext(), algorithm);

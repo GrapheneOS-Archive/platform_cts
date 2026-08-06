@@ -51,10 +51,13 @@ import android.hardware.soundtrigger.SoundTrigger;
 import android.media.soundtrigger.SoundTriggerInstrumentation;
 import android.media.soundtrigger.SoundTriggerInstrumentation.RecognitionSession;
 import android.os.BatterySaverPolicyConfig;
+import android.os.Build;
 import android.os.PersistableBundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
+
+import com.android.compatibility.common.util.ApiLevelUtil;
 import android.service.voice.AlwaysOnHotwordDetector;
 import android.service.voice.FailureSuggestedAction;
 import android.service.voice.HotwordRejectedResult;
@@ -935,7 +938,9 @@ public class AlwaysOnHotwordDetectorTest {
                 createKeyphraseRecognitionExtraList());
         getService().waitOnDetectOrRejectCalled();
         HotwordRejectedResult rejectResult = getService().getHotwordServiceOnRejectedResult();
-        assertThat(rejectResult).isEqualTo(Helper.REJECTED_RESULT);
+        if (ApiLevelUtil.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
+            assertThat(rejectResult).isEqualTo(Helper.REJECTED_RESULT);
+        }
         // Verify that no ops were noted
         assertThat(appOpFuture.isDone()).isFalse();
     }

@@ -18,6 +18,7 @@ package android.virtualdevice.cts.computercontrol
 
 import android.app.Activity
 import android.app.AppInteractionAttribution
+import android.app.AppInteractionManager
 import android.app.Notification
 import android.app.Service
 import android.app.role.RoleManager
@@ -62,9 +63,23 @@ import org.junit.runners.model.Statement
 
 class ComputerControlRule(
     private val setHomeRole: Boolean,
+    val autoGrantConsent: Boolean = true,
     vararg extraPermissions: String
 ) : TestRule {
-    constructor(vararg extraPermissions: String) : this(false, *extraPermissions)
+    constructor(vararg extraPermissions: String) : this(
+        false,
+        true,
+        *extraPermissions,
+    )
+
+    constructor(
+        autoGrantConsent: Boolean,
+        vararg extraPermissions: String,
+    ) : this(
+        false,
+        autoGrantConsent,
+        *extraPermissions,
+    )
 
     val context: Context = InstrumentationRegistry.getInstrumentation().context
     val extension: ComputerControlExtensions by lazy {
@@ -83,6 +98,8 @@ class ComputerControlRule(
 
     // Public to prevent lint errors
     val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
+    private val targetPackagesToResetConsent = mutableSetOf<String>()
+
     private val trackingRule =
         object : ExternalResource() {
             override fun after() {
@@ -96,6 +113,11 @@ class ComputerControlRule(
                     )
                     .that(sessions)
                     .isEmpty()
+
+                if (targetPackagesToResetConsent.isNotEmpty()) {
+                    resetConsent(targetPackagesToResetConsent.toList())
+                    targetPackagesToResetConsent.clear()
+                }
             }
         }
 
@@ -173,6 +195,64 @@ class ComputerControlRule(
                 permissionContext?.close()
             }
         }
+
+    /** Temporarily assumes the given permissions and executes the given runnable. */
+    fun runWithTemporaryPermission(runnable: Runnable, vararg permissions: String) {
+        val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val currentPermissions = uiAutomation.adoptedShellPermissions
+        uiAutomation.adoptShellPermissionIdentity(*permissions)
+        try {
+            runnable.run()
+        } finally {
+            uiAutomation.adoptShellPermissionIdentity(*currentPermissions.toTypedArray())
+        }
+    }
+
+    /** Sets user consent to granted for the test interactor and the given target packages. */
+    fun grantConsent(targetPackageNames: List<String>) {
+        targetPackagesToResetConsent.addAll(targetPackageNames)
+        val appInteractionManager =
+            context.getSystemService(AppInteractionManager::class.java) ?: return
+
+        runWithTemporaryPermission(
+            {
+                val mask = AppInteractionManager.ACCESS_FLAG_MASK_USER
+                for (targetPackageName in targetPackageNames) {
+                    appInteractionManager.updateAccessFlags(
+                        context.packageName,
+                        targetPackageName,
+                        mask,
+                        AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+                    )
+                }
+            },
+            android.Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
+        )
+    }
+
+    /** Resets user consent flags to 0 for the test interactor and the given target packages. */
+    fun resetConsent(targetPackageNames: List<String>) {
+        if (targetPackageNames.isEmpty()) {
+            return
+        }
+        val appInteractionManager =
+            context.getSystemService(AppInteractionManager::class.java) ?: return
+
+        runWithTemporaryPermission(
+            {
+                val mask = AppInteractionManager.ACCESS_FLAG_MASK_USER
+                for (targetPackageName in targetPackageNames) {
+                    appInteractionManager.updateAccessFlags(
+                        context.packageName,
+                        targetPackageName,
+                        mask,
+                        0,
+                    )
+                }
+            },
+            android.Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
+        )
+    }
 
     private val notificationRule =
         object : ExternalResource() {
@@ -253,6 +333,9 @@ class ComputerControlRule(
         extension: ComputerControlExtensions = this.extension,
         block: (ComputerControlSession) -> Unit = {},
     ) {
+        if (autoGrantConsent) {
+            grantConsent(params.targetPackageNames)
+        }
         val callback = ComputerControlSessionCallbackImpl()
         extension.requestSession(params, Executors.newSingleThreadExecutor(), callback)
         val session = callback.awaitSession()
@@ -283,6 +366,9 @@ class ComputerControlRule(
         params: ComputerControlSession.Params,
         extension: ComputerControlExtensions = this.extension,
     ): Int {
+        if (autoGrantConsent) {
+            grantConsent(params.targetPackageNames)
+        }
         val callback = ComputerControlSessionCallbackImpl()
         extension.requestSession(params, Executors.newSingleThreadExecutor(), callback)
         return callback.awaitSessionCreationError()
@@ -297,11 +383,13 @@ class ComputerControlRule(
         packageNames: List<String>,
         extension: ComputerControlExtensions = this.extension,
     ): TestAppAgent {
+        if (autoGrantConsent) {
+            grantConsent(packageNames)
+        }
         val params = createParamsBuilder(context).setTargetPackageNames(packageNames).build()
         val callback = ComputerControlSessionCallbackImpl()
         extension.requestSession(params, Executors.newSingleThreadExecutor(), callback)
-        val session = callback.awaitSession()
-        return TestAppAgent(session)
+        return TestAppAgent(callback.awaitSession())
     }
 
     /** Registers a listener for automated package changes. */

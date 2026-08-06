@@ -88,7 +88,7 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
     private static final long UNLOCK_BROADCAST_WAIT_SECONDS = 10;
     private static final long DEVICE_SETUP_WAIT_MS = 15_000;
     private static final long LOCK_SCREEN_WAIT_MS = 500;
-    private static final long NETWORK_CONNECTIVITY_WAIT_MS = 10_000;
+    private static final long NETWORK_CONNECTIVITY_WAIT_SECONDS = 10;
 
     // This is the PIN set in EncryptionAppTest.testSetUp()
     private static final String DEFAULT_PIN = "1234";
@@ -770,7 +770,7 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
     private void assertNetworkConnectivity() throws DeviceNotAvailableException  {
         HostSideTestUtils.waitUntil(
                 () -> "Resume on reboot needs network connectivity",
-                NETWORK_CONNECTIVITY_WAIT_MS,
-                () -> getDevice().checkConnectivity());
+                NETWORK_CONNECTIVITY_WAIT_SECONDS,
+                () -> getDevice().checkNetworkConnectivity());
     }
 }

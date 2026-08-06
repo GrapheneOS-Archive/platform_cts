@@ -24,6 +24,7 @@ import android.content.ComponentName;
 import android.stats.devicepolicy.EventId;
 
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc;
+import com.android.bedstead.enterprise.annotations.RequireSingleUserManagementModesEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.Postsubmit;
@@ -62,6 +63,7 @@ public final class AdbProvisioningTest {
     @EnsureHasNoDpc
     @Postsubmit(reason = "new test")
     @RequireFeature(FEATURE_DEVICE_ADMIN)
+    @RequireSingleUserManagementModesEnabled
     @Test
     public void setDeviceOwnerUsingAdb_isLogged() throws Exception {
         try (TestAppInstance testApp = sRemoteDpcTestApp.install(TestApis.users().system())) {

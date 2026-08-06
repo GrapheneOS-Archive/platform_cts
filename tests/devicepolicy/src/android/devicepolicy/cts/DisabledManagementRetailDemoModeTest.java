@@ -37,6 +37,7 @@ import android.util.Log;
 
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner;
+import com.android.bedstead.enterprise.annotations.RequireSingleUserManagementModesEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.BeforeClass;
@@ -129,6 +130,7 @@ public final class DisabledManagementRetailDemoModeTest {
 
     @Postsubmit(reason = "new test")
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS)
     @Test
     @ApiTest(apis = "android.app.admin.DevicePolicyManager#checkProvisioningPrecondition")
@@ -239,6 +241,7 @@ public final class DisabledManagementRetailDemoModeTest {
     @Postsubmit(reason = "new test")
     @EnsureHasNoDeviceOwner
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_DEVICE_ADMIN)
+    @RequireSingleUserManagementModesEnabled
     @EnsureHasPermission({
         MANAGE_PROFILE_AND_DEVICE_OWNERS,
         MANAGE_DEVICE_ADMINS,

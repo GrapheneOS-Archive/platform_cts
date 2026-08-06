@@ -677,7 +677,7 @@ public class TestUtils {
         }
         PKCS8EncodedKeySpec privateKeySpec = new PKCS8EncodedKeySpec(pkcs8EncodedForm);
 
-        // TODO(b/395069350): Figure out why key generation fails with the ML-DSA test resources,
+        // TODO(b/542568894): Figure out why key generation fails with the ML-DSA test resources,
         // then add ML-DSA to this list.
         String[] algorithms = new String[] {"EC", "RSA", "XDH", "Ed25519"};
         for (String algo : algorithms) {
@@ -690,21 +690,21 @@ public class TestUtils {
                 "The key should be one of " + Arrays.toString(algorithms));
     }
 
-    // TODO(b/395069350): Delete this and use getRawResPrivateKey() once parsing of
+    // TODO(b/542568894): Delete this and use getRawResPrivateKey() once parsing of
     // cts/tests/tests/keystore/res/raw/mldsa65_pkcs8.der works.
     public static PrivateKey getMlDsa65PrivateKey()
             throws NoSuchAlgorithmException, InvalidKeySpecException {
         return getMlDsaPrivateKey("ML-DSA-65");
     }
 
-    // TODO(b/395069350): Delete this and use getRawResPrivateKey() once parsing of
+    // TODO(b/542568894): Delete this and use getRawResPrivateKey() once parsing of
     // cts/tests/tests/keystore/res/raw/mldsa87_pkcs8.der works.
     public static PrivateKey getMlDsa87PrivateKey()
             throws NoSuchAlgorithmException, InvalidKeySpecException {
         return getMlDsaPrivateKey("ML-DSA-87");
     }
 
-    // TODO(b/395069350): Delete this once ML-DSA test resources work.
+    // TODO(b/542568894): Delete this once ML-DSA test resources work.
     private static PrivateKey getMlDsaPrivateKey(String algorithm)
             throws NoSuchAlgorithmException, InvalidKeySpecException {
         String privateKeyBase64;
@@ -773,7 +773,7 @@ public class TestUtils {
         return importIntoAndroidKeyStore(alias, cert, publicKey, privateKey, params);
     }
 
-    // TODO(b/395069350): Collapse into importIntoAndroidKeyStore variant above that takes the
+    // TODO(b/542568894): Collapse into importIntoAndroidKeyStore variant above that takes the
     // resource IDs as input once ML-DSA test resources work.
     public static ImportedKey importIntoAndroidKeyStore(
             String alias,

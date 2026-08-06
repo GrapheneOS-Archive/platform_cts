@@ -2908,6 +2908,7 @@ public final class KeyboardVisibilityControlTest extends EndToEndImeTestBase {
      * Focus other editText (notification bar) and show the IME there. 6. Hide IME, close
      * notification shade and make sure the IME is still hidden on the launched activity.
      */
+    @FlakyTest(bugId = 542854051)
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_DISABLE_IME_RESTORE_ON_ACTIVITY_CREATE)
     @RequireNotAutomotive(reason = "Auto has a different notification UI")

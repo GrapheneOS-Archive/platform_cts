@@ -19,6 +19,7 @@ import android.app.Flags
 import android.app.Notification
 import android.app.NotificationRule
 import android.app.NotificationRule.Action.PRIMARY_ACTION_HIGHLIGHT
+import android.app.NotificationRule.Action.PRIMARY_ACTION_LOW
 import android.content.Context
 import android.graphics.Color
 import android.net.Uri
@@ -119,6 +120,22 @@ class NotificationRuleTest {
         assertThat(rule.getEditIntentAction()).isNull()
         assertThat(rule.isEnabled()).isTrue()
         assertThat(rule.canBeDisabled()).isTrue()
+    }
+
+    @Test
+    fun testBuilder_minimal() {
+        val rule =
+            NotificationRule.Builder(
+                ruleId,
+                NotificationRule.Action.Builder(PRIMARY_ACTION_HIGHLIGHT).build(),
+            )
+                .setAction(NotificationRule.Action.Builder(PRIMARY_ACTION_LOW).build())
+                .build()
+        assertThat(rule.getId()).isEqualTo(ruleId)
+        assertThat(rule.getEditIntentAction()).isNull()
+        assertThat(rule.isEnabled()).isTrue()
+        assertThat(rule.canBeDisabled()).isTrue()
+        assertThat(rule.action.primaryAction).isEqualTo(PRIMARY_ACTION_LOW)
     }
 
     @Test

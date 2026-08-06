@@ -34,6 +34,7 @@ import com.android.bedstead.enterprise.annotations.EnsureHasNoDeviceOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoProfileOwner;
 import com.android.bedstead.enterprise.annotations.EnsureHasNoWorkProfile;
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner;
+import com.android.bedstead.enterprise.annotations.RequireSingleUserManagementModesEnabled;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.harrier.annotations.AfterClass;
@@ -61,19 +62,21 @@ public class RemoteDpcTest {
     private static final String DEVICE_ADMIN_TESTAPP_PACKAGE_NAME =
             "com.android.bedstead.testapp.DeviceAdminTestApp";
     private static final ComponentName NON_REMOTE_DPC_COMPONENT =
-            new ComponentName(DEVICE_ADMIN_TESTAPP_PACKAGE_NAME,
+            new ComponentName(
+                    DEVICE_ADMIN_TESTAPP_PACKAGE_NAME,
                     "com.android.bedstead.testapp.DeviceAdminTestApp.DeviceAdminReceiver");
 
-    @ClassRule @Rule
-    public static DeviceState sDeviceState = new DeviceState();
+    @ClassRule @Rule public static DeviceState sDeviceState = new DeviceState();
 
-    private static TestApp sNonRemoteDpcTestApp = testApps(sDeviceState).query()
-    // TODO(180478924): Query by feature not package name
-            .wherePackageName().isEqualTo(DEVICE_ADMIN_TESTAPP_PACKAGE_NAME)
-            .get();
+    private static TestApp sNonRemoteDpcTestApp =
+            testApps(sDeviceState)
+                    .query()
+                    // TODO(180478924): Query by feature not package name
+                    .wherePackageName()
+                    .isEqualTo(DEVICE_ADMIN_TESTAPP_PACKAGE_NAME)
+                    .get();
     private static final UserReference sUser = TestApis.users().instrumented();
-    private static final UserReference NON_EXISTING_USER_REFERENCE =
-            TestApis.users().find(99999);
+    private static final UserReference NON_EXISTING_USER_REFERENCE = TestApis.users().find(99999);
     private static final UserHandle NON_EXISTING_USER_HANDLE =
             NON_EXISTING_USER_REFERENCE.userHandle();
 
@@ -100,9 +103,9 @@ public class RemoteDpcTest {
     @EnsureHasNoProfileOwner
     @EnsureHasNoSecondaryUser // TODO(b/202832720): Replace with @EnsureHasOnlyInstrumentedUser
     @EnsureHasNoWorkProfile // TODO(b/202832720): Replace with @EnsureHasOnlyInstrumentedUser
+    @RequireSingleUserManagementModesEnabled
     public void deviceOwner_nonRemoteDpcDeviceOwner_returnsNull() {
-        DeviceOwner deviceOwner =
-                TestApis.devicePolicy().setDeviceOwner(NON_REMOTE_DPC_COMPONENT);
+        DeviceOwner deviceOwner = TestApis.devicePolicy().setDeviceOwner(NON_REMOTE_DPC_COMPONENT);
         try {
             assertThat(RemoteDpc.deviceOwner()).isNull();
         } finally {
@@ -151,10 +154,12 @@ public class RemoteDpcTest {
     @EnsureHasNoWorkProfile
     @RequireRunOnInitialUser
     public void profileOwner_userHandle_noProfileOwner_returnsNull() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         try {
             assertThat(RemoteDpc.profileOwner(profile.userHandle())).isNull();
         } finally {
@@ -168,10 +173,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void profileOwner_userHandle_nonRemoteDpcProfileOwner_returnsNull() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         sNonRemoteDpcTestApp.install(profile);
         try {
             TestApis.devicePolicy().setProfileOwner(profile, NON_REMOTE_DPC_COMPONENT);
@@ -188,10 +195,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void profileOwner_userHandle_remoteDpcProfileOwner_returnsInstance() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         RemoteDpc.setAsProfileOwner(profile);
         try {
             assertThat(RemoteDpc.profileOwner(profile.userHandle())).isNotNull();
@@ -202,8 +211,8 @@ public class RemoteDpcTest {
 
     @Test
     public void profileOwner_userReference_null_throwsException() {
-        assertThrows(NullPointerException.class,
-                () -> RemoteDpc.profileOwner((UserReference) null));
+        assertThrows(
+                NullPointerException.class, () -> RemoteDpc.profileOwner((UserReference) null));
     }
 
     @Test
@@ -211,10 +220,12 @@ public class RemoteDpcTest {
     @EnsureHasNoWorkProfile
     @RequireRunOnInitialUser
     public void profileOwner_userReference_noProfileOwner_returnsNull() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         try {
             assertThat(RemoteDpc.profileOwner(profile)).isNull();
         } finally {
@@ -227,10 +238,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @EnsureHasNoWorkProfile
     public void profileOwner_userReference_nonRemoteDpcProfileOwner_returnsNull() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         sNonRemoteDpcTestApp.install(profile);
         try {
             TestApis.devicePolicy().setProfileOwner(profile, NON_REMOTE_DPC_COMPONENT);
@@ -247,10 +260,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void profileOwner_userReference_remoteDpcProfileOwner_returnsInstance() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         RemoteDpc.setAsProfileOwner(profile);
         try {
             assertThat(RemoteDpc.profileOwner(profile)).isNotNull();
@@ -270,8 +285,8 @@ public class RemoteDpcTest {
     @EnsureHasNoDeviceOwner
     @EnsureHasNoProfileOwner
     public void any_noDeviceOwner_nonRemoteDpcProfileOwner_returnsNull() {
-        ProfileOwner profileOwner = TestApis.devicePolicy().setProfileOwner(sUser,
-                NON_REMOTE_DPC_COMPONENT);
+        ProfileOwner profileOwner =
+                TestApis.devicePolicy().setProfileOwner(sUser, NON_REMOTE_DPC_COMPONENT);
 
         try {
             assertThat(RemoteDpc.any()).isNull();
@@ -286,9 +301,9 @@ public class RemoteDpcTest {
     @RequireRunOnSystemUser
     @EnsureHasNoSecondaryUser // TODO(b/202832720): Replace with @EnsureHasOnlyInstrumentedUser
     @EnsureHasNoWorkProfile // TODO(b/202832720): Replace with @EnsureHasOnlyInstrumentedUser
+    @RequireSingleUserManagementModesEnabled
     public void any_nonRemoteDpcDeviceOwner_noProfileOwner_returnsNull() {
-        DeviceOwner deviceOwner = TestApis.devicePolicy().setDeviceOwner(
-                NON_REMOTE_DPC_COMPONENT);
+        DeviceOwner deviceOwner = TestApis.devicePolicy().setDeviceOwner(NON_REMOTE_DPC_COMPONENT);
 
         try {
             assertThat(RemoteDpc.any()).isNull();
@@ -326,10 +341,12 @@ public class RemoteDpcTest {
     @EnsureHasNoWorkProfile
     @RequireRunOnInitialUser
     public void any_userHandle_noDeviceOwner_nonRemoteDpcProfileOwner_returnsNull() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         sNonRemoteDpcTestApp.install(profile);
         try {
             TestApis.devicePolicy().setProfileOwner(profile, NON_REMOTE_DPC_COMPONENT);
@@ -346,9 +363,9 @@ public class RemoteDpcTest {
     @RequireRunOnSystemUser
     @EnsureHasNoSecondaryUser // TODO(b/202832720): Replace with @EnsureHasOnlyInstrumentedUser
     @EnsureHasNoWorkProfile // TODO(b/202832720): Replace with @EnsureHasOnlyInstrumentedUser
+    @RequireSingleUserManagementModesEnabled
     public void any_userHandle_nonRemoteDpcDeviceOwner_noProfileOwner_returnsNull() {
-        DeviceOwner deviceOwner = TestApis.devicePolicy().setDeviceOwner(
-                NON_REMOTE_DPC_COMPONENT);
+        DeviceOwner deviceOwner = TestApis.devicePolicy().setDeviceOwner(NON_REMOTE_DPC_COMPONENT);
 
         try {
             assertThat(RemoteDpc.any(sUser.userHandle())).isNull();
@@ -372,10 +389,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void any_userHandle_remoteDpcProfileOwner_returnsProfileOwner() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         try {
             RemoteDpc profileOwner = RemoteDpc.setAsProfileOwner(profile);
 
@@ -400,10 +419,12 @@ public class RemoteDpcTest {
     @EnsureHasNoWorkProfile
     @RequireRunOnInitialUser
     public void any_userReference_noDeviceOwner_nonRemoteDpcProfileOwner_returnsNull() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         sNonRemoteDpcTestApp.install(profile);
         try {
             TestApis.devicePolicy().setProfileOwner(profile, NON_REMOTE_DPC_COMPONENT);
@@ -420,9 +441,9 @@ public class RemoteDpcTest {
     @RequireRunOnSystemUser
     @EnsureHasNoSecondaryUser // TODO(b/202832720): Replace with @EnsureHasOnlyInstrumentedUser
     @EnsureHasNoWorkProfile // TODO(b/202832720): Replace with @EnsureHasOnlyInstrumentedUser
+    @RequireSingleUserManagementModesEnabled
     public void any_userReference_nonRemoteDpcDeviceOwner_noProfileOwner_returnsNull() {
-        DeviceOwner deviceOwner = TestApis.devicePolicy().setDeviceOwner(
-                NON_REMOTE_DPC_COMPONENT);
+        DeviceOwner deviceOwner = TestApis.devicePolicy().setDeviceOwner(NON_REMOTE_DPC_COMPONENT);
 
         try {
             assertThat(RemoteDpc.any(sUser)).isNull();
@@ -446,10 +467,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void any_userReference_remoteDpcProfileOwner_returnsProfileOwner() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         try {
             RemoteDpc profileOwner = RemoteDpc.setAsProfileOwner(profile);
 
@@ -460,6 +483,7 @@ public class RemoteDpcTest {
     }
 
     @Test
+    @RequireSingleUserManagementModesEnabled
     public void setAsDeviceOwner_withoutTestAppQuery_setsDefault() {
         RemoteDpc.setAsDeviceOwner();
 
@@ -482,6 +506,7 @@ public class RemoteDpcTest {
     @RequireRunOnSystemUser
     @EnsureHasNoSecondaryUser // TODO(b/202832720): Replace with @EnsureHasOnlyInstrumentedUser
     @EnsureHasNoWorkProfile // TODO(b/202832720): Replace with @EnsureHasOnlyInstrumentedUser
+    @RequireSingleUserManagementModesEnabled
     public void setAsDeviceOwner_alreadyHasDeviceOwner_replacesDeviceOwner() {
         TestApis.devicePolicy().setDeviceOwner(NON_REMOTE_DPC_COMPONENT);
 
@@ -498,6 +523,7 @@ public class RemoteDpcTest {
     @Test
     @EnsureHasNoDeviceOwner
     @EnsureHasNoProfileOwner
+    @RequireSingleUserManagementModesEnabled
     public void setAsDeviceOwner_doesNotHaveDeviceOwner_setsDeviceOwner() {
         RemoteDpc.setAsDeviceOwner();
 
@@ -513,14 +539,14 @@ public class RemoteDpcTest {
 
     @Test
     public void setAsProfileOwner_userHandle_null_throwsException() {
-        assertThrows(NullPointerException.class,
-                () -> RemoteDpc.setAsProfileOwner((UserHandle) null));
+        assertThrows(
+                NullPointerException.class, () -> RemoteDpc.setAsProfileOwner((UserHandle) null));
     }
 
     @Test
     public void setAsProfileOwner_userHandle_nonExistingUser_throwsException() {
-        assertThrows(NeneException.class,
-                () -> RemoteDpc.setAsProfileOwner(NON_EXISTING_USER_HANDLE));
+        assertThrows(
+                NeneException.class, () -> RemoteDpc.setAsProfileOwner(NON_EXISTING_USER_HANDLE));
     }
 
     @Test
@@ -529,10 +555,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void setAsProfileOwner_userHandle_alreadySet_doesNothing() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         try {
             RemoteDpc.setAsProfileOwner(profile.userHandle());
 
@@ -572,10 +600,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void setAsProfileOwner_userHandle_doesNotHaveProfileOwner_setsProfileOwner() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         try {
             RemoteDpc.setAsProfileOwner(profile.userHandle());
 
@@ -593,15 +623,19 @@ public class RemoteDpcTest {
     public void setAsProfileOwner_disallowInstallUnknownSourcesIsDisabled() {
         // This is a temp fix for an issue where DISALLOW_INSTALL_UNKNOWN_SOURCES causes
         // verification failures
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         try {
             RemoteDpc profileOwner = RemoteDpc.setAsProfileOwner(profile.userHandle());
 
-            assertThat(profileOwner.userManager()
-                    .hasUserRestriction(DISALLOW_INSTALL_UNKNOWN_SOURCES))
+            assertThat(
+                            profileOwner
+                                    .userManager()
+                                    .hasUserRestriction(DISALLOW_INSTALL_UNKNOWN_SOURCES))
                     .isFalse();
         } finally {
             profile.remove();
@@ -610,13 +644,15 @@ public class RemoteDpcTest {
 
     @Test
     public void setAsProfileOwner_userReference_null_throwsException() {
-        assertThrows(NullPointerException.class,
+        assertThrows(
+                NullPointerException.class,
                 () -> RemoteDpc.setAsProfileOwner((UserReference) null));
     }
 
     @Test
     public void setAsProfileOwner_userReference_nonExistingUser_throwsException() {
-        assertThrows(NeneException.class,
+        assertThrows(
+                NeneException.class,
                 () -> RemoteDpc.setAsProfileOwner(NON_EXISTING_USER_REFERENCE));
     }
 
@@ -626,10 +662,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void setAsProfileOwner_userReference_alreadySet_doesNothing() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         try {
             RemoteDpc.setAsProfileOwner(profile);
 
@@ -669,10 +707,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void setAsProfileOwner_userReference_doesNotHaveProfileOwner_setsProfileOwner() {
-        UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart();
+        UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart();
         try {
             RemoteDpc.setAsProfileOwner(profile);
 
@@ -711,10 +751,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void remove_profileOwner_removes() {
-        try (UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart()) {
+        try (UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart()) {
             RemoteDpc remoteDPC = RemoteDpc.setAsProfileOwner(profile);
 
             remoteDPC.remove();
@@ -738,10 +780,12 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void frameworkCall_onProfile_makesCall() {
-        try (UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart()) {
+        try (UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart()) {
             RemoteDpc remoteDPC = RemoteDpc.setAsProfileOwner(profile);
 
             // Checking that the call succeeds
@@ -754,8 +798,12 @@ public class RemoteDpcTest {
     public void frameworkCallRequiresProfileOwner_notProfileOwner_throwsSecurityException() {
         RemoteDpc remoteDPC = RemoteDpc.deviceOwner();
 
-        assertThrows(SecurityException.class, () ->
-                remoteDPC.devicePolicyManager().isUsingUnifiedPassword(remoteDPC.componentName()));
+        assertThrows(
+                SecurityException.class,
+                () ->
+                        remoteDPC
+                                .devicePolicyManager()
+                                .isUsingUnifiedPassword(remoteDPC.componentName()));
     }
 
     @Test
@@ -773,7 +821,8 @@ public class RemoteDpcTest {
         DeviceOwner deviceOwner = TestApis.devicePolicy().setDeviceOwner(NON_REMOTE_DPC_COMPONENT);
 
         try {
-            assertThrows(IllegalStateException.class,
+            assertThrows(
+                    IllegalStateException.class,
                     () -> RemoteDpc.forDevicePolicyController(deviceOwner));
         } finally {
             deviceOwner.remove();
@@ -795,36 +844,43 @@ public class RemoteDpcTest {
     @RequireRunOnInitialUser
     @RequireSdkVersion(min = Q, reason = "Cannot use RemoteDPC cross-user prior to Q")
     public void getParentProfileInstance_returnsUsableInstance() {
-        try (UserReference profile = TestApis.users().createUser()
-                .parent(sUser)
-                .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
-                .createAndStart()) {
+        try (UserReference profile =
+                TestApis.users()
+                        .createUser()
+                        .parent(sUser)
+                        .type(TestApis.users().supportedType(UserType.MANAGED_PROFILE_TYPE_NAME))
+                        .createAndStart()) {
             RemoteDpc remoteDpc = RemoteDpc.setAsProfileOwner(profile);
 
             // Confirm that we can call methods on the RemoteDevicePolicyManager which comes from
             // getParentProfileInstance
-            remoteDpc.devicePolicyManager()
+            remoteDpc
+                    .devicePolicyManager()
                     .getParentProfileInstance(remoteDpc.componentName())
                     .getPasswordQuality(remoteDpc.componentName());
 
             // APIs which are not supported on parent instances should throw SecurityException
-            assertThrows(SecurityException.class, () ->
-                    remoteDpc.devicePolicyManager()
-                            .getParentProfileInstance(remoteDpc.componentName())
-                            .getParentProfileInstance(remoteDpc.componentName()));
+            assertThrows(
+                    SecurityException.class,
+                    () ->
+                            remoteDpc
+                                    .devicePolicyManager()
+                                    .getParentProfileInstance(remoteDpc.componentName())
+                                    .getParentProfileInstance(remoteDpc.componentName()));
         }
     }
 
     @Test
     public void setAsProfileOwner_alreadySetToDifferentRemoteDpc_replacesRemoteDpc() {
         try {
-            RemoteDpc.setAsProfileOwner(sUser,
-                    testApps(sDeviceState).query().whereTargetSdkVersion().isLessThan(28));
-            RemoteDpc.setAsProfileOwner(sUser,
+            RemoteDpc.setAsProfileOwner(
+                    sUser, testApps(sDeviceState).query().whereTargetSdkVersion().isLessThan(28));
+            RemoteDpc.setAsProfileOwner(
+                    sUser,
                     testApps(sDeviceState).query().whereTargetSdkVersion().isGreaterThan(28));
 
-            assertThat(TestApis.devicePolicy().getProfileOwner()
-                    .pkg().targetSdkVersion()).isGreaterThan(28);
+            assertThat(TestApis.devicePolicy().getProfileOwner().pkg().targetSdkVersion())
+                    .isGreaterThan(28);
         } finally {
             ProfileOwner profileOwner = TestApis.devicePolicy().getProfileOwner(sUser);
             if (profileOwner != null) {
@@ -834,6 +890,7 @@ public class RemoteDpcTest {
     }
 
     @Test
+    @RequireSingleUserManagementModesEnabled
     public void setAsDeviceOwner_alreadySetToDifferentRemoteDpc_replacesRemoteDpc() {
         try {
             RemoteDpc.setAsDeviceOwner(
@@ -841,8 +898,8 @@ public class RemoteDpcTest {
             RemoteDpc.setAsDeviceOwner(
                     testApps(sDeviceState).query().whereTargetSdkVersion().isGreaterThan(28));
 
-            assertThat(TestApis.devicePolicy().getDeviceOwner()
-                    .pkg().targetSdkVersion()).isGreaterThan(28);
+            assertThat(TestApis.devicePolicy().getDeviceOwner().pkg().targetSdkVersion())
+                    .isGreaterThan(28);
         } finally {
             DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
             if (deviceOwner != null) {
@@ -854,13 +911,13 @@ public class RemoteDpcTest {
     @Test
     public void setAsProfileOwner_matchesExistingRemoteDpc_doesNotReplace() {
         try {
-            RemoteDpc.setAsProfileOwner(sUser,
-                    testApps(sDeviceState).query().whereTargetSdkVersion().isEqualTo(28));
-            RemoteDpc.setAsProfileOwner(sUser,
-                    testApps(sDeviceState).query().whereTargetSdkVersion().isEqualTo(28));
+            RemoteDpc.setAsProfileOwner(
+                    sUser, testApps(sDeviceState).query().whereTargetSdkVersion().isEqualTo(28));
+            RemoteDpc.setAsProfileOwner(
+                    sUser, testApps(sDeviceState).query().whereTargetSdkVersion().isEqualTo(28));
 
-            assertThat(TestApis.devicePolicy().getProfileOwner()
-                    .pkg().targetSdkVersion()).isEqualTo(28);
+            assertThat(TestApis.devicePolicy().getProfileOwner().pkg().targetSdkVersion())
+                    .isEqualTo(28);
         } finally {
             ProfileOwner profileOwner = TestApis.devicePolicy().getProfileOwner(sUser);
             if (profileOwner != null) {
@@ -870,6 +927,7 @@ public class RemoteDpcTest {
     }
 
     @Test
+    @RequireSingleUserManagementModesEnabled
     public void setAsDeviceOwner_matchesExistingRemoteDpc_doesNotReplace() {
         try {
             RemoteDpc.setAsDeviceOwner(
@@ -877,8 +935,8 @@ public class RemoteDpcTest {
             RemoteDpc.setAsDeviceOwner(
                     testApps(sDeviceState).query().whereTargetSdkVersion().isEqualTo(28));
 
-            assertThat(TestApis.devicePolicy().getDeviceOwner()
-                    .pkg().targetSdkVersion()).isEqualTo(28);
+            assertThat(TestApis.devicePolicy().getDeviceOwner().pkg().targetSdkVersion())
+                    .isEqualTo(28);
         } finally {
             DeviceOwner deviceOwner = TestApis.devicePolicy().getDeviceOwner();
             if (deviceOwner != null) {
@@ -886,5 +944,4 @@ public class RemoteDpcTest {
             }
         }
     }
-
 }

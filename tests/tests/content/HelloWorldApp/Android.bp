@@ -716,3 +716,23 @@ android_test {
         baseline_filename: "lint-baseline-HelloWorldPcc.xml",
     },
 }
+
+java_genrule {
+    name: "HelloWorldLarge5GB",
+    srcs: [":HelloWorld5"],
+    tools: [
+        "soong_zip",
+        "apksigner",
+    ],
+    tool_files: [
+        ":cts_testkey1_files",
+    ],
+    out: ["HelloWorldLarge5GB.apk"],
+    cmd: "in_files=($(in)) && " +
+        "mkdir -p $(genDir)/unzip/assets && " +
+        "unzip -q $${in_files[0]} -d $(genDir)/unzip && " +
+        "truncate -s 5000M $(genDir)/unzip/assets/large_dummy_file.dat && " +
+        "$(location soong_zip) -L 0 -d -C $(genDir)/unzip -D $(genDir)/unzip -o $(genDir)/unaligned.apk && " +
+        "inputs=($(locations :cts_testkey1_files)) && " +
+        "$(location apksigner) sign --key $${inputs[0]} --cert $${inputs[1]} --out $(out) $(genDir)/unaligned.apk",
+}

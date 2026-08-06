@@ -14,6 +14,7 @@
 
 """Utility for rendering a clean terminal live dashboard alongside logging output."""
 
+import shutil
 import sys
 import threading
 import time
@@ -54,9 +55,10 @@ class LiveDashboard:
     self._lock = threading.Lock()
 
   def _clear_lines(self, line_count: int) -> None:
-    """Clears line_count lines above the cursor in terminal if stream is a TTY."""
+    """Clears line_count lines upwards in terminal if stream is a TTY."""
     if self.is_tty and line_count > 0:
-      self.stream.write(f"\033[{line_count}A\033[J")
+      clear_seq = "\r\033[K" + ("\033[A\r\033[K" * (line_count - 1))
+      self.stream.write(clear_seq)
       self.stream.flush()
 
   def __enter__(self):
@@ -65,21 +67,58 @@ class LiveDashboard:
         self.buffered_stream_handler.start_buffering()
     return self
 
+  def _truncate_lines_to_height(
+      self,
+      header: Sequence[str],
+      body: Sequence[str],
+      footer: Sequence[str],
+      max_allowed: int | None = None,
+      min_height: int = 3,
+  ) -> list[str]:
+    """Truncates body content (or total lines) to fit within terminal or max_allowed height."""
+    header = list(header)
+    body = list(body)
+    footer = list(footer)
+
+    if not self.is_tty:
+      return header + body + footer
+
+    if max_allowed is None:
+      max_allowed = max(min_height, shutil.get_terminal_size().lines)
+
+    total_lines = len(header) + len(body) + len(footer)
+    if total_lines <= max_allowed:
+      return header + body + footer
+
+    # Truncate body and add summary for body truncation.
+    summary_count = 1
+    avail_body = max_allowed - len(header) - len(footer) - summary_count
+    if avail_body >= 0:
+      truncated_count = len(body) - avail_body
+      summary = (
+          f"  ... ({truncated_count} more lines truncated for terminal height)"
+      )
+      return header + body[:avail_body] + [summary] + footer
+
+    # Truncate total lines and add summary for total truncation.
+    all_lines = header + body + footer
+    truncated_count = len(all_lines) - max_allowed + summary_count
+    summary = f"  ... ({truncated_count} lines truncated)"
+    return all_lines[: max_allowed - summary_count] + [summary]
+
   def update(
       self,
       new_lines: Sequence[str],
   ) -> None:
     """Updates and redraws the status dashboard."""
-    new_lines = list(new_lines)
     elapsed = int(time.time() - self.start_time)
-    lines = (
+    header = (
         self.header_lines
         + ([f"[Elapsed Time: {elapsed}s]"] if self.include_elapsed_time else [])
-        + new_lines
-        + self.footer_lines
     )
+    lines = self._truncate_lines_to_height(header, new_lines, self.footer_lines)
 
-    output = "\n".join(lines) + "\n"
+    output = "\n".join(lines) + ("" if self.is_tty else "\n")
     with self._lock:
       # 1. Clear previous dashboard status lines
       self._clear_lines(self.previous_lines_count)

@@ -26,6 +26,7 @@ import com.android.bedstead.accounts.annotations.EnsureHasNoAccounts
 import com.android.bedstead.enterprise.annotations.EnsureHasDeviceOwner
 import com.android.bedstead.enterprise.annotations.EnsureHasDevicePolicyManagerRoleHolder
 import com.android.bedstead.enterprise.annotations.EnsureHasNoDpc
+import com.android.bedstead.enterprise.annotations.RequireSingleUserManagementModesEnabled
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
@@ -67,6 +68,7 @@ import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
 @RequireFeature(FEATURE_DEVICE_ADMIN)
+@RequireSingleUserManagementModesEnabled
 class DeviceOwnerTest {
 
     @Rule @JvmField val mCheckFlagsRule: TestRule = DeviceFlagsValueProvider.createCheckFlagsRule()
@@ -130,7 +132,6 @@ class DeviceOwnerTest {
     @EnsureHasAdditionalUser
     @EnsureHasNoDpc
     @EnsureHasNoAccounts(onUser = UserType.ANY)
-    @RequireFeature(PackageManager.FEATURE_DEVICE_ADMIN)
     @Test
     fun setDeviceOwnerViaAdb_noAccounts_testOnly_sets() {
         TEST_ONLY_DPC.install(TestApis.users().system()).use {

@@ -18,7 +18,8 @@ package android.devicepolicy.cts;
 
 import static android.Manifest.permission.CAMERA;
 import static android.Manifest.permission.CAMERA_HEADLESS_SYSTEM_USER;
-import static android.content.pm.PackageManager.FEATURE_CAMERA;
+import static android.content.pm.PackageManager.FEATURE_CAMERA_ANY;
+import static android.content.pm.PackageManager.FEATURE_DEVICE_ADMIN;
 
 import static com.android.bedstead.enterprise.EnterpriseDeviceStateExtensionsKt.dpc;
 import static com.android.bedstead.nene.userrestrictions.CommonUserRestrictions.DISALLOW_CAMERA;
@@ -65,7 +66,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-@RequireFeature(FEATURE_CAMERA)
+@RequireFeature(FEATURE_CAMERA_ANY)
+@RequireFeature(FEATURE_DEVICE_ADMIN)
 @RunWith(BedsteadJUnit4.class)
 public final class CameraTest {
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
@@ -350,7 +352,7 @@ public final class CameraTest {
 
         String[] cameraIdList = sCameraManager.getCameraIdList();
         Assume.assumeTrue(
-                "CameraManager returns 0 camera despite device has FEATURE_CAMERA",
+                "CameraManager returns 0 camera despite device has FEATURE_CAMERA_ANY",
                 cameraIdList != null && cameraIdList.length > 0);
         String cameraId = cameraIdList[0];
         // TODO(b/202012931): Use a BlockingCallback once it is possible to use it in
@@ -368,7 +370,7 @@ public final class CameraTest {
         try {
             String[] cameraIdList = sCameraManager.getCameraIdList();
             Assume.assumeTrue(
-                    "CameraManager returns 0 camera despite device has FEATURE_CAMERA",
+                    "CameraManager returns 0 camera despite device has FEATURE_CAMERA_ANY",
                     cameraIdList != null && cameraIdList.length > 0);
             String cameraId = cameraIdList[0];
             CameraTest.CameraCallback callback = new CameraTest.CameraCallback();

@@ -2268,6 +2268,7 @@ public class WindowManagerState {
         private List<InsetsSource> mMergedLocalInsetsSources;
         private int mFlags;
         private int mForciblyShownTypes;
+        private int mGravity;
         private Rect mDimBounds;
 
         WindowState(WindowStateProto proto) {
@@ -2278,6 +2279,7 @@ public class WindowManagerState {
                 mType = proto.getAttributes().getType();
                 mFlags = proto.getAttributes().getFlags();
                 mForciblyShownTypes = proto.getAttributes().getForciblyShownTypes();
+                mGravity = proto.getAttributes().getGravity();
             }
             if (proto.hasAnimator()) {
                 WindowStateAnimatorProto animatorProto = proto.getAnimator();
@@ -2419,6 +2421,10 @@ public class WindowManagerState {
 
         public int getForciblyShownTypes() {
             return mForciblyShownTypes;
+        }
+
+        public int getGravity() {
+            return mGravity;
         }
 
         @Nullable

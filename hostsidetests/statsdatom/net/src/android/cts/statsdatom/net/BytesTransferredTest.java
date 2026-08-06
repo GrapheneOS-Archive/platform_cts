@@ -15,7 +15,6 @@
  */
 package android.cts.statsdatom.net;
 
-import com.android.tradefed.util.RunUtil;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
@@ -23,15 +22,17 @@ import android.cts.statsdatom.lib.AtomTestUtils;
 import android.cts.statsdatom.lib.ConfigUtils;
 import android.cts.statsdatom.lib.DeviceUtils;
 import android.cts.statsdatom.lib.ReportUtils;
-
 import android.telephony.NetworkTypeEnum;
 
 import com.android.internal.os.StatsdConfigProto.StatsdConfig;
 import com.android.os.AtomsProto;
 import com.android.os.AtomsProto.Atom;
 import com.android.tradefed.build.IBuildInfo;
+import com.android.tradefed.result.TestRunResult;
+import com.android.tradefed.result.TestStatus;
 import com.android.tradefed.testtype.DeviceTestCase;
 import com.android.tradefed.testtype.IBuildReceiver;
+import com.android.tradefed.util.RunUtil;
 
 import java.util.List;
 
@@ -171,8 +172,15 @@ public class BytesTransferredTest extends DeviceTestCase implements IBuildReceiv
         }
         ConfigUtils.uploadConfig(getDevice(), config);
         // Generate some mobile traffic.
-        DeviceUtils.runDeviceTests(getDevice(), DeviceUtils.STATSD_ATOM_TEST_PKG, ".AtomTests",
-                "testGenerateMobileTraffic");
+        final TestRunResult runResult =
+                DeviceUtils.runDeviceTests(
+                        getDevice(),
+                        DeviceUtils.STATSD_ATOM_TEST_PKG,
+                        ".AtomTests",
+                        "testGenerateMobileTraffic");
+        if (runResult.getNumTestsInState(TestStatus.ASSUMPTION_FAILURE) > 0) {
+            return;
+        }
         RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_SHORT);
         // Force poll NetworkStatsService to get most updated network stats from lower layer.
         DeviceUtils.runDeviceTests(getDevice(), DeviceUtils.STATSD_ATOM_TEST_PKG, ".AtomTests",
