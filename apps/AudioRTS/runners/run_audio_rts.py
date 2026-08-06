@@ -834,6 +834,29 @@ def resolve_tests_for_testbeds(
   return resolved_mapping
 
 
+def _get_test_rolling_window(
+    test_statuses: dict[str, tuple[RtsTestStatus | str, str]],
+    num_recent_completed: int = 5,
+    num_upcoming_pending: int = 3,
+) -> tuple[list[tuple[str, RtsTestStatus | str]], int]:
+  """Filters test statuses into a rolling window of recent completed, running, and upcoming pending tests."""
+  completed, running, pending = [], [], []
+  num_recent_completed = max(0, num_recent_completed)
+  num_upcoming_pending = max(0, num_upcoming_pending)
+
+  for t, (s, _) in test_statuses.items():
+    if s == RtsTestStatus.PENDING:
+      pending.append((t, s))
+    elif s == RtsTestStatus.IN_PROGRESS:
+      running.append((t, s))
+    else:
+      completed.append((t, s))
+
+  recent = completed[-num_recent_completed:] if num_recent_completed > 0 else []
+  visible = recent + running + pending[:num_upcoming_pending]
+  return visible, len(test_statuses) - len(visible)
+
+
 def format_testbed_progress_lite(
     tb_name: str, tb_state: TestbedProgressState, is_tty: bool
 ) -> list[str]:
@@ -857,8 +880,11 @@ def format_testbed_progress_lite(
   elif not tb_state.has_resolved_targets:
     lines.append(" - Initializing...")
   elif is_tty:
-    for tname, (tstatus, _) in test_statuses.items():
+    visible_tests, hidden_count = _get_test_rolling_window(test_statuses)
+    for tname, tstatus in visible_tests:
       lines.append(f" - {tname}: {tstatus}")
+    if hidden_count > 0:
+      lines.append(f" - ... (+{hidden_count} tests hidden)")
   else:
     if tb_state.is_completed:
       lines.append(" - Status: Completed")
