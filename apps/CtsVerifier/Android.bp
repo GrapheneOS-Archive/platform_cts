@@ -342,11 +342,13 @@ genrule {
         ":android-cts-verifier",
         ":cts-v-host",
     ],
-    tools: ["soong_zip"],
+    tools: [
+        "soong_zip",
+        "zipsync",
+    ],
     out: ["android-cts-verifier.zip"],
-    cmd: "mkdir $(genDir)/cts-verifier &&" +
-        " unzip -q -d $(genDir)/cts-verifier $(location :android-cts-verifier) &&" +
-        " unzip -q -d $(genDir)/cts-verifier/android-cts-verifier $(location :cts-v-host) &&" +
+    cmd: "$(location zipsync) -d $(genDir)/cts-verifier $(location :android-cts-verifier) &&" +
+        " $(location zipsync) -d $(genDir)/cts-verifier/android-cts-verifier $(location :cts-v-host) &&" +
         " $(location soong_zip) -d -o $(out) -C $(genDir)/cts-verifier -D $(genDir)/cts-verifier/android-cts-verifier",
     dist: {
         targets: ["cts"],
