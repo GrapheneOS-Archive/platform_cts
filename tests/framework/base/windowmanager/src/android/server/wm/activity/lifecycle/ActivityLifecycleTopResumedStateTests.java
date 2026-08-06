@@ -111,6 +111,7 @@ public class ActivityLifecycleTopResumedStateTests extends ActivityLifecycleClie
         getTransitionLog().clear();
         activity.finish();
         mWmState.waitForActivityRemoved(getComponentName(CallbackTrackingActivity.class));
+        waitAndAssertActivityStates(state(activity, ON_DESTROY));
 
         assertResumeToDestroySequence(CallbackTrackingActivity.class, getTransitionLog());
     }
