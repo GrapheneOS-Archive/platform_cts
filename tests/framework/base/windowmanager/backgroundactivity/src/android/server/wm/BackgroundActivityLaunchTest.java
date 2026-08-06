@@ -205,15 +205,16 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
     @Test
     public void testBackgroundActivityBlockedInStartNextMatchingActivity() throws Exception {
-        EventReceiver receiver =
-                new EventReceiver(Event.APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY);
+        EventReceiver receiver = new EventReceiver(Event.APP_A_TOP_RESUMED_ACTIVITY);
         Intent intent = new Intent("StartNextMatchingActivityAction");
         intent.setPackage(APP_A_PACKAGE_NAME);
         intent.setComponent(APP_A_START_NEXT_MATCHING_ACTIVITY);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(EVENT_NOTIFIER_EXTRA, receiver.getNotifier());
         mContext.startActivity(intent);
-        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT); // activity started & moved to back
+        // Wait for StartNextMatchingActivity to achieve top-resumed focus in the foreground
+        // before pressHomeAndResumeAppSwitch() strips App A of its BAL grace period.
+        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
 
         // 1. Pressing Home updates mLastStopAppSwitchesTime in ATMS, invalidating App A's grace
         // period.
@@ -230,14 +231,15 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
     @Test
     public void testStartNextMatchingActivity_whenForeground_allowed() throws Exception {
-        EventReceiver receiver =
-                new EventReceiver(Event.APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY);
+        EventReceiver receiver = new EventReceiver(Event.APP_A_TOP_RESUMED_ACTIVITY);
         Intent intent = new Intent("StartNextMatchingActivityAction");
         intent.setPackage(APP_A_PACKAGE_NAME);
         intent.setComponent(APP_A_START_NEXT_MATCHING_ACTIVITY);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(EVENT_NOTIFIER_EXTRA, receiver.getNotifier());
         mContext.startActivity(intent);
+        // Wait for StartNextMatchingActivity to achieve top-resumed focus in foreground before
+        // launching.
         receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
 
         // Trigger startNextMatchingActivity while App A is in foreground (has BAL privilege)
