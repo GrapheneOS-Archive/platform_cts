@@ -57,6 +57,7 @@ android_test {
         "bedstead-enterprise",
         "TestParameterInjector",
         "libprotobuf-java-lite",
+        "CtsMockInputMethodLib",
     ],
     libs: [
         "android.test.runner.stubs.system",
@@ -115,6 +116,7 @@ android_test {
     per_testcase_directory: true,
     enable_static_aconfig_pb: true,
     data: [
+        ":CtsMockInputMethod",
         ":CtsDeviceInfo",
         ":CtsPermissionBackupAppCert1",
         ":CtsPermissionBackupAppCert1Dup",

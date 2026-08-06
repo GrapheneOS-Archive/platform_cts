@@ -404,6 +404,12 @@
         <activity android:name="android.security.cts.BUG_406243581.EmptyActivity"
              android:exported="true" />
 
+        <activity android:name="android.security.cts.BUG_493560718$TestActivity"
+             android:exported="true"
+             android:windowSoftInputMode="stateVisible"
+             android:screenOrientation="locked"
+             android:configChanges="allKnown"/>
+
         <!-- For AuthenticationPolicyManagerCrossDeviceTest CTS test -->
         <property
             android:name="android.security.authenticationpolicy.CROSS_DEVICE_TRUSTED_CERTIFICATES"
