@@ -31,6 +31,7 @@ import android.media.AudioManager;
 import android.media.MediaSession2;
 import android.media.Session2CommandGroup;
 import android.media.Session2Token;
+import android.media.VolumeProvider;
 import android.media.cts.ResourceReleaser;
 import android.media.cts.Utils;
 import android.media.session.MediaController;
@@ -52,6 +53,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -80,6 +82,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 @AppModeFull(reason = "TODO: evaluate and port to instant")
@@ -349,6 +352,121 @@ public class MediaSessionManagerTest {
         // This shouldn't be called because the callback is removed
         assertThat(keyEventDispatchedListener.mCountDownLatch
                 .await(WAIT_MS, TimeUnit.MILLISECONDS)).isFalse();
+    }
+
+    @Test
+    @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER})
+    @EnsureHasPermission({
+        Manifest.permission.STATUS_BAR_SERVICE,
+        Manifest.permission.MEDIA_CONTENT_CONTROL
+    })
+    public void testRegisterAndUnregisterRemoteSessionCallback() throws Exception {
+        LinkedBlockingQueue<MediaSession.Token> volumeEvents = new LinkedBlockingQueue<>();
+        MediaSessionManager.RemoteSessionCallback callback =
+                new MediaSessionManager.RemoteSessionCallback() {
+                    @Override
+                    public void onVolumeChanged(@NonNull MediaSession.Token token, int flags) {
+                        volumeEvents.offer(token);
+                    }
+
+                    @Override
+                    public void onDefaultRemoteSessionChanged(@Nullable MediaSession.Token token) {}
+                };
+        mSessionManager.registerRemoteSessionCallback(
+                createExecutorWithScheduledShutdown(), callback);
+        mResourceReleaser.add(() -> mSessionManager.unregisterRemoteSessionCallback(callback));
+        MediaSession session = new MediaSession(getInstrumentation().getTargetContext(), TAG);
+        mResourceReleaser.add(session::release);
+        VolumeProvider volumeProvider =
+                new VolumeProvider(
+                        VolumeProvider.VOLUME_CONTROL_ABSOLUTE,
+                        /* maxVolume= */ 100,
+                        /* minVolume= */ 50) {
+                    @Override
+                    public void onSetVolumeTo(int volume) {
+                        setCurrentVolume(volume);
+                    }
+
+                    @Override
+                    public void onAdjustVolume(int direction) {
+                        setCurrentVolume(getCurrentVolume() + direction);
+                    }
+                };
+        session.setPlaybackToRemote(volumeProvider);
+        PlaybackState state =
+                new PlaybackState.Builder()
+                        .setState(
+                                PlaybackState.STATE_PLAYING,
+                                /* position= */ 0,
+                                /* playbackSpeed= */ 1.0f)
+                        .build();
+        session.setPlaybackState(state);
+        session.setCallback(new MediaSession.Callback() {}, new Handler(Looper.getMainLooper()));
+        session.setActive(true);
+
+        // Verify callback receives event while registered
+        session.getController().setVolumeTo(60, /* flags= */ 0);
+        MediaSession.Token receivedToken = volumeEvents.poll(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        assertThat(receivedToken).isEqualTo(session.getSessionToken());
+
+        // Unregister callback
+        mSessionManager.unregisterRemoteSessionCallback(callback);
+
+        // Verify no further events arrive after unregistering
+        session.getController().setVolumeTo(70, /* flags= */ 0);
+        assertThat(volumeEvents.poll(WAIT_MS, TimeUnit.MILLISECONDS)).isNull();
+    }
+
+    @Test
+    @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER})
+    public void testRegisterRemoteSessionCallback_nullArguments_throwsNpe() {
+        MediaSessionManager.RemoteSessionCallback callback =
+                new MediaSessionManager.RemoteSessionCallback() {
+                    @Override
+                    public void onVolumeChanged(@NonNull MediaSession.Token token, int flags) {}
+
+                    @Override
+                    public void onDefaultRemoteSessionChanged(@Nullable MediaSession.Token token) {}
+                };
+        assertThrows(
+                "Expected NullPointerException for null executor",
+                NullPointerException.class,
+                () -> mSessionManager.registerRemoteSessionCallback(null, callback));
+        assertThrows(
+                "Expected NullPointerException for null callback",
+                NullPointerException.class,
+                () ->
+                        mSessionManager.registerRemoteSessionCallback(
+                                createExecutorWithScheduledShutdown(), null));
+        assertThrows(
+                "Expected NullPointerException for null callback on unregister",
+                NullPointerException.class,
+                () -> mSessionManager.unregisterRemoteSessionCallback(null));
+    }
+
+    @Test
+    @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    @EnsureDoesNotHavePermission(Manifest.permission.STATUS_BAR_SERVICE)
+    @EnsureHasPermission(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
+    @Ignore("b/542398156")
+    public void testRegisterRemoteSessionCallback_noPermission_throwsSecurityException() {
+        MediaSessionManager.RemoteSessionCallback callback =
+                new MediaSessionManager.RemoteSessionCallback() {
+                    @Override
+                    public void onVolumeChanged(@NonNull MediaSession.Token token, int flags) {}
+
+                    @Override
+                    public void onDefaultRemoteSessionChanged(@Nullable MediaSession.Token token) {}
+                };
+        assertThrows(
+                "Expected security exception for call to registerRemoteSessionCallback",
+                SecurityException.class,
+                () ->
+                        mSessionManager.registerRemoteSessionCallback(
+                                createExecutorWithScheduledShutdown(), callback));
     }
 
     private void assertKeyEventEquals(KeyEvent lhs, int keyCode, int action, int repeatCount) {
