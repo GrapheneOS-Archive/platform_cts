@@ -271,20 +271,6 @@ public final class EncryptionAppTest extends InstrumentationTestCase {
         mDevice.waitForIdle();
     }
 
-    private void waitFor(String msg, BooleanSupplier waitFor) {
-        int retry = 1;
-        do {
-            if (waitFor.getAsBoolean()) {
-                return;
-            }
-            Log.d(TAG, msg + " retry=" + retry);
-            SystemClock.sleep(200);
-        } while (retry++ < 5);
-        if (!waitFor.getAsBoolean()) {
-            fail(msg + " FAILED");
-        }
-    }
-
     private void summonKeyguard() throws Exception {
         Log.d(TAG, "summonKeyguard()");
 
@@ -293,8 +279,7 @@ public final class EncryptionAppTest extends InstrumentationTestCase {
         mDevice.pressKeyCode(KeyEvent.KEYCODE_SLEEP);
         getInstrumentation().getUiAutomation().performGlobalAction(
                 AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN);
-        waitFor(
-            "display to turn off",
+        TestUtils.waitUntil("keyguard to lock", 20,
             () -> keyguardManager != null && keyguardManager.isKeyguardLocked());
     }
 
