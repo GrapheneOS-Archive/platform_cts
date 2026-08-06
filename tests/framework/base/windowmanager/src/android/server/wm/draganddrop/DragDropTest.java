@@ -39,10 +39,10 @@ import android.os.Bundle;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.os.SystemClock;
-import android.util.Log;
 import android.platform.test.annotations.Presubmit;
 import android.server.wm.WindowManagerTestBase;
 import android.server.wm.cts.R;
+import android.util.Log;
 import android.util.Size;
 import android.view.Display;
 import android.view.DragEvent;
@@ -439,6 +439,9 @@ public class DragDropTest extends WindowManagerTestBase {
         }
         if (logicalHeight != physicalHeight) {
             maxScaleError = Math.max(maxScaleError, logicalHeight / physicalHeight);
+        }
+        if (mInvCompatScale > 1.0f) {
+            maxScaleError = Math.max(maxScaleError, mInvCompatScale);
         }
         // We add a small epsilon to account for float comparison rounding.
         mAllowedMargin = maxScaleError > 0 ? maxScaleError + EPSILON : 0;
