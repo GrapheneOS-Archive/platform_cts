@@ -51,11 +51,12 @@ private fun createKeyboardRegisterCommand(
  * **Note:** Direct instantiation is discouraged. Use [UinputDeviceRule.createKeyboard]
  * to guarantee safe lifecycle teardown (b/532885513).
  */
-class UinputKeyboard(
+class UinputKeyboard @JvmOverloads constructor(
     instrumentation: Instrumentation,
     keys: List<String> = listOf(
-        "KEY_Q", "KEY_W", "KEY_E", "KEY_A", "KEY_B", "KEY_C", "KEY_BACKSPACE", "KEY_ESC",
-        "KEY_LEFTALT", "KEY_LEFTMETA", "KEY_LEFT", "KEY_LEFTSHIFT", "KEY_CAPSLOCK",
+        "KEY_Q", "KEY_W", "KEY_E", "KEY_A", "KEY_B", "KEY_C", "KEY_BACK", "KEY_BACKSPACE",
+        "KEY_ESC", "KEY_LEFTALT", "KEY_LEFTMETA", "KEY_LEFT", "KEY_LEFTSHIFT", "KEY_CAPSLOCK",
+        "KEY_HOMEPAGE",
     ),
     productId: Int = VirtualInputDevicePids.KEYBOARD,
 ) : UinputDevice(
