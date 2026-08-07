@@ -516,7 +516,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASON_STATS_API)
     public void testPendingJobReasonStats_noJob() {
         assertThrows(
                 "Expected IllegalArgumentException for an invalid job id",
@@ -1065,7 +1064,6 @@ public final class JobSchedulingTest extends BaseJobSchedulerTest {
         assertThat(newReasons).hasSize(10);
     }
 
-    @RequiresFlagsEnabled(android.app.job.Flags.FLAG_GET_PENDING_JOB_REASON_STATS_API)
     @Test
     public void testPendingJobReasonStats() throws Exception {
         if (!BatteryUtils.hasBattery()) {
