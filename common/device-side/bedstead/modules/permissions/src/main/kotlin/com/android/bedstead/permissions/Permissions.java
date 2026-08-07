@@ -698,20 +698,23 @@ public final class Permissions {
             return;
         }
 
+        dropShellPermissionIdentity();
+        // We first try to use shell permissions, because they can be revoked/etc. much more easily
+
         Set<String> adoptedShellPermissions = new HashSet<>();
         Set<String> grantedPermissions = new HashSet<>();
         Set<String> deniedPermissions = new HashSet<>();
         for (String permission : permissionsToGrant) {
             Log.d(LOG_TAG, "Trying to grant " + permission);
-            if (mShellPermissions.contains(permission)) {
-                adoptedShellPermissions.add(permission);
-            } else if (sInstrumentedPackage.hasPermission(user, permission)) {
+            if (sInstrumentedPackage.hasPermission(user, permission)) {
                 // Already granted, can skip
                 Log.d(LOG_TAG, permission + " already granted at runtime");
             } else if (mInstrumentedRequestedPermissions.contains(permission)
                     && sContext.checkSelfPermission(permission) == PERMISSION_GRANTED) {
                 // Already granted, can skip
                 Log.d(LOG_TAG, permission + " already granted from manifest");
+            } else if (mShellPermissions.contains(permission)) {
+                adoptedShellPermissions.add(permission);
             } else {
                 grantedPermissions.add(permission);
             }
@@ -727,9 +730,7 @@ public final class Permissions {
             }
         }
 
-        if (adoptedShellPermissions.isEmpty()) {
-            dropShellPermissionIdentity();
-        } else {
+        if (!adoptedShellPermissions.isEmpty()) {
             adoptShellPermissionIdentity(adoptedShellPermissions);
         }
         if (!grantedPermissions.isEmpty() || !deniedPermissions.isEmpty()) {
