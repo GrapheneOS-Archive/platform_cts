@@ -819,11 +819,7 @@ public class SignatureTest {
             }
             try {
                 KeyPair keyPair = importDefaultKatKeyPair(algorithm).getKeystoreBackedKeyPair();
-                String digest = TestUtils.getSignatureAlgorithmDigest(algorithm);
-                String keyAlgorithm = TestUtils.getSignatureAlgorithmKeyAlgorithm(algorithm);
-                if ((KeyProperties.DIGEST_NONE.equalsIgnoreCase(digest))
-                        && (!KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm))) {
-                    // This algorithm does not accept large messages
+                if (!TestUtils.supportsSigningLargeMessages(algorithm)) {
                     Signature signature = Signature.getInstance(algorithm, provider);
                     signature.initSign(keyPair.getPrivate());
                     try {

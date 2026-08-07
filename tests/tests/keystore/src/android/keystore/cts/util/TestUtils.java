@@ -946,6 +946,24 @@ public class TestUtils {
         return result;
     }
 
+    /**
+     * Returns whether the given algorithm supports signing large messages.
+     */
+    public static boolean supportsSigningLargeMessages(String algorithm) {
+        String keyAlgorithm = getSignatureAlgorithmKeyAlgorithm(algorithm);
+        String digest = getSignatureAlgorithmDigest(algorithm);
+        boolean isEd25519 = algorithm.equalsIgnoreCase("Ed25519");
+        boolean isRsa = KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm);
+        boolean isDigestNone = KeyProperties.DIGEST_NONE.equalsIgnoreCase(digest);
+
+        // KeyMint rejects large messages for:
+        // - Ed25519: messages larger than 16 KiB
+        // - RSA (when digest is NONE): messages longer than the key size
+        // Note that KeyMint allows too-large messages for ECDSA when the digest is NONE for
+        // backward compatibility reasons. In those cases, it truncates the message before signing.
+        return !isEd25519 && !(isRsa && isDigestNone);
+    }
+
     public static byte[] leftPadWithZeroBytes(byte[] array, int length) {
         if (array.length >= length) {
             return array;
