@@ -2,10 +2,16 @@ package android.companion.cts.core
 
 import android.Manifest
 import android.annotation.CallSuper
+import android.annotation.UserIdInt
+import android.companion.AssociationInfo
 import android.companion.CompanionDeviceManager
 import android.companion.cts.common.AppHelper
 import android.companion.cts.common.TestBase
+import android.companion.cts.common.waitFor
+import android.net.MacAddress
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 open class CoreTestBase : TestBase() {
     var nearbyPerms = arrayOf(
@@ -40,4 +46,51 @@ open class CoreTestBase : TestBase() {
         object : CompanionDeviceManager.Callback() {
             override fun onFailure(error: CharSequence?) = Unit
         }
+
+    protected fun CompanionDeviceManager.getAssociationForPackage(
+            @UserIdInt userId: Int,
+            packageName: String
+    ): List<AssociationInfo> = getAllAssociations(userId).filter {
+        it.belongsToPackage(userId, packageName)
+    }
+
+    protected fun assertAssociationsAddedFor(app: AppHelper, macAddress: MacAddress) = waitFor {
+        withShellPermissionIdentity {
+            cdm.getAssociationForPackage(app.userId, app.packageName).stream().anyMatch {
+                it.deviceMacAddress == macAddress
+            }
+        }
+    }.let { matched ->
+        if (!matched) {
+            throw AssertionError("Device $macAddress was not associated with ${app.packageName}.")
+        }
+    }
+
+    protected fun assertAssociationsRemovedFor(app: AppHelper) = waitFor {
+        withShellPermissionIdentity {
+            cdm.getAssociationForPackage(app.userId, app.packageName).isEmpty()
+        }
+    }.let { removed ->
+        if (!removed) {
+            throw AssertionError("Associations for ${app.packageName} were not removed.")
+        }
+    }
+
+    protected fun assertRoleGrantedToApp(app: AppHelper, role: String) =
+            assertTrue(
+                "Role $role should be granted to package ${app.userId}\\${app.packageName}"
+            ) {
+                waitFor(timeout = 1.seconds, interval = 100.milliseconds) {
+                    app.isRoleHolder(role)
+                }
+            }
+
+    protected fun assertRoleRevokedFromApp(app: AppHelper, role: String) =
+            assertTrue(
+                "Role $role should be revoked from package ${app.userId}\\${app.packageName}"
+            ) {
+                waitFor(timeout = 1.seconds, interval = 100.milliseconds) {
+                    !app.isRoleHolder(role)
+                }
+            }
 }

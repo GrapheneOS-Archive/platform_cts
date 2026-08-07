@@ -19,6 +19,7 @@ package android.companion.cts.core
 import android.platform.test.annotations.AsbSecurityTest
 import android.Manifest.permission.REQUEST_COMPANION_SELF_MANAGED
 import android.companion.AssociationRequest
+import android.companion.AssociationRequest.DEVICE_PROFILE_AUTOMOTIVE_PROJECTION
 import android.companion.AssociationRequest.DEVICE_PROFILE_COMPUTER
 import android.companion.AssociationRequest.PERMISSION_GROUP_NEARBY
 import android.companion.CompanionDeviceManager.FLAG_CALL_METADATA
@@ -402,6 +403,20 @@ class AssociateTest : CoreTestBase() {
         associate(MAC_ADDRESS_A, isRemoteAiAgentSupported = true)
         associations = cdm.myAssociations
         assertTrue(associations[0].isRemoteAiAgentSupported)
+    }
+
+    @Test
+    fun test_associate_automotiveProjection_doesNotGrantRole() {
+        // Associate with automotive projection profile (which is roleless)
+        targetApp.associate(MAC_ADDRESS_A, DEVICE_PROFILE_AUTOMOTIVE_PROJECTION)
+
+        // Verify association is created, but the role is NOT granted
+        assertAssociationsAddedFor(targetApp, MAC_ADDRESS_A)
+        assertRoleRevokedFromApp(targetApp, DEVICE_PROFILE_AUTOMOTIVE_PROJECTION)
+
+        // Clean up
+        targetApp.disassociateAll()
+        assertAssociationsRemovedFor(targetApp)
     }
 
     private fun createDeviceId(id: String?, macAddress: MacAddress?): DeviceId {
