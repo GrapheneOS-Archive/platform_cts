@@ -78,6 +78,7 @@
                   android:exported="true"/>
         <activity
             android:name=".StartNextMatchingActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

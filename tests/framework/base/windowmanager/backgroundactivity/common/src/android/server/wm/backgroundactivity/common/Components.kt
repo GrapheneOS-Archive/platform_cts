@@ -37,7 +37,7 @@ object Components : ComponentsProvider() {
         Event.BROADCAST_RECEIVED,
         Event.APP_A_START_BACKGROUND_ACTIVITY_BROADCAST_RECEIVED,
         Event.APP_A_START_WIDGET_CONFIG_ACTIVITY,
-        Event.APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY,
+        Event.APP_A_TOP_RESUMED_ACTIVITY,
     )
     @Retention(AnnotationRetention.SOURCE)
     annotation class Event {
@@ -45,7 +45,7 @@ object Components : ComponentsProvider() {
             const val BROADCAST_RECEIVED: Int = 0
             const val APP_A_START_BACKGROUND_ACTIVITY_BROADCAST_RECEIVED: Int = 2
             const val APP_A_START_WIDGET_CONFIG_ACTIVITY: Int = 3
-            const val APP_A_LAUNCHER_MOVING_TO_BACKGROUND_ACTIVITY: Int = 4
+            const val APP_A_TOP_RESUMED_ACTIVITY: Int = 4
         }
     }
 }
