@@ -41,7 +41,6 @@ import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.platform.test.annotations.AsbSecurityTest;
 import android.platform.test.annotations.Presubmit;
 import android.server.wm.MultiDisplayTestBase;
 import android.server.wm.WindowManagerState;
@@ -215,7 +214,6 @@ public class PresentationTest extends MultiDisplayTestBase {
     }
 
     @ApiTest(apis = {"android.app.Presentation#show"})
-    @AsbSecurityTest(cveBugId = 527038421)
     @Test
     public void testPresentationDisallowedWithoutGlobalFocus_noActivity() throws Exception {
         final WindowManagerState.DisplayContent presentationDisplayContent =
@@ -256,7 +254,6 @@ public class PresentationTest extends MultiDisplayTestBase {
     }
 
     @ApiTest(apis = {"android.app.Presentation#show"})
-    @AsbSecurityTest(cveBugId = 527038421)
     @Test
     public void testPresentationDisallowedWithoutGlobalFocus_unfocusedActivity() throws Exception {
         final WindowManagerState.DisplayContent displayForActivity = createDisplayForActivity();
@@ -279,7 +276,6 @@ public class PresentationTest extends MultiDisplayTestBase {
     }
 
     @ApiTest(apis = {"android.app.Presentation#show"})
-    @AsbSecurityTest(cveBugId = 527038421)
     @Test
     public void testPresentationDisallowedWithoutGlobalFocus_unfocusedActivityOnSameDisplay()
             throws Exception {
