@@ -15,6 +15,9 @@
  */
 package android.telephony.cts;
 
+import static android.Manifest.permission.MODIFY_PHONE_STATE;
+import static android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE;
+
 import static androidx.test.InstrumentationRegistry.getContext;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -32,6 +35,7 @@ import static org.junit.Assume.assumeTrue;
 import android.annotation.NonNull;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
+import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -84,7 +88,9 @@ import org.junit.Test;
 
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
@@ -139,8 +145,6 @@ public class TelephonyCallbackTest {
     private int mVoiceActivationState;
     private ServiceState mServiceState;
     private boolean mOnAllowedNetworkTypesChangedCalled;
-    private int mAllowedNetworkTypeReason = -1;
-    private long mAllowedNetworkTypeValue = -1;
     private BarringInfo mBarringInfo;
     private PreciseDataConnectionState mPreciseDataConnectionState;
     private PreciseCallState mPreciseCallState;
@@ -1608,15 +1612,43 @@ public class TelephonyCallbackTest {
 
     private class AllowedNetworkTypesListener extends TelephonyCallback
             implements TelephonyCallback.AllowedNetworkTypesListener {
+        private final Map<Integer, Long> mAllowedNetworkTypesMap = new HashMap<>();
+
         @Override
         public void onAllowedNetworkTypesChanged(int reason, long allowedNetworkType) {
             synchronized (mLock) {
-                Log.d(TAG, "onAllowedNetworkTypesChanged");
-                mAllowedNetworkTypeReason = reason;
-                mAllowedNetworkTypeValue = allowedNetworkType;
+                Log.d(
+                        TAG,
+                        "onAllowedNetworkTypesChanged: reason="
+                                + reason
+                                + ", value="
+                                + allowedNetworkType);
+                mAllowedNetworkTypesMap.put(reason, allowedNetworkType);
                 mOnAllowedNetworkTypesChangedCalled = true;
 
-                mLock.notify();
+                mLock.notifyAll();
+            }
+        }
+
+        public boolean waitForReasonAndValue(int reason, long expectedValue, long timeoutMs)
+                throws InterruptedException {
+            synchronized (mLock) {
+                long deadline = SystemClock.elapsedRealtime() + timeoutMs;
+                while (!mAllowedNetworkTypesMap.containsKey(reason)
+                        || mAllowedNetworkTypesMap.get(reason) != expectedValue) {
+                    long waitTime = deadline - SystemClock.elapsedRealtime();
+                    if (waitTime <= 0) {
+                        return false;
+                    }
+                    mLock.wait(waitTime);
+                }
+                return true;
+            }
+        }
+
+        public long getValueForReason(int reason) {
+            synchronized (mLock) {
+                return mAllowedNetworkTypesMap.getOrDefault(reason, -1L);
             }
         }
     }
@@ -1627,11 +1659,14 @@ public class TelephonyCallbackTest {
                 "Device does not have FEATURE_TELEPHONY_RADIO_ACCESS",
                 mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS));
 
-        long originalAllowedNetworkTypeUser = ShellIdentityUtils.invokeMethodWithShellPermissions(
-                mTelephonyManager, (tm) -> {
-                    return tm.getAllowedNetworkTypesForReason(
-                            TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER);
-                });
+        long originalAllowedNetworkTypeUser =
+                ShellIdentityUtils.invokeMethodWithShellPermissions(
+                        mTelephonyManager,
+                        (tm) -> {
+                            return tm.getAllowedNetworkTypesForReason(
+                                    TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER);
+                        },
+                        READ_PRIVILEGED_PHONE_STATE);
         assertFalse(mOnAllowedNetworkTypesChangedCalled);
 
         long supportedNetworkTypes =
@@ -1639,44 +1674,65 @@ public class TelephonyCallbackTest {
                         mTelephonyManager,
                         (tm) -> {
                             return tm.getSupportedRadioAccessFamily();
-                        });
+                        },
+                        READ_PRIVILEGED_PHONE_STATE);
 
         mAllowedNetworkTypesCallback = new AllowedNetworkTypesListener();
         registerTelephonyCallbackWithPermission(mAllowedNetworkTypesCallback);
-        long networkTypesToBeTested =
-                (supportedNetworkTypes & TelephonyManager.NETWORK_TYPE_BITMASK_NR) == 0
-                        ? TelephonyManager.NETWORK_TYPE_BITMASK_LTE
-                        : TelephonyManager.NETWORK_TYPE_BITMASK_NR;
-        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                mTelephonyManager,
-                (tm) -> tm.setAllowedNetworkTypesForReason(
-                        TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER,
-                        networkTypesToBeTested));
 
-        synchronized (mLock) {
-            if (!mOnAllowedNetworkTypesChangedCalled) {
-                mLock.wait(WAIT_TIME);
-            }
-        }
+        try {
+            long targetBit =
+                    (supportedNetworkTypes & TelephonyManager.NETWORK_TYPE_BITMASK_NR) != 0
+                            ? TelephonyManager.NETWORK_TYPE_BITMASK_NR
+                            : TelephonyManager.NETWORK_TYPE_BITMASK_LTE;
+            long calculatedNetworkTypes = originalAllowedNetworkTypeUser ^ targetBit;
+            final long networkTypesToBeTested =
+                    calculatedNetworkTypes != 0 ? calculatedNetworkTypes : targetBit;
 
-        long allowedNetworkTypeUser = ShellIdentityUtils.invokeMethodWithShellPermissions(
-                mTelephonyManager, (tm) -> {
-                    return tm.getAllowedNetworkTypesForReason(
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    (tm) ->
+                            tm.setAllowedNetworkTypesForReason(
+                                    TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER,
+                                    networkTypesToBeTested),
+                    MODIFY_PHONE_STATE);
+
+            assertTrue(
+                    "Callback for REASON_USER with expected value was not received",
+                    mAllowedNetworkTypesCallback.waitForReasonAndValue(
+                            TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER,
+                            networkTypesToBeTested,
+                            WAIT_TIME));
+
+            long callbackAllowedNetworkTypesUser =
+                    mAllowedNetworkTypesCallback.getValueForReason(
                             TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER);
-                });
 
-        assertEquals(TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER, mAllowedNetworkTypeReason);
-        assertEquals(allowedNetworkTypeUser, mAllowedNetworkTypeValue);
-        // Test unregister
-        unRegisterTelephonyCallback(mOnAllowedNetworkTypesChangedCalled,
-                mAllowedNetworkTypesCallback);
+            long polledAllowedNetworkTypesUser =
+                    ShellIdentityUtils.invokeMethodWithShellPermissions(
+                            mTelephonyManager,
+                            (tm) -> {
+                                return tm.getAllowedNetworkTypesForReason(
+                                        TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER);
+                            },
+                            READ_PRIVILEGED_PHONE_STATE);
 
-        // Recover the allowed network type user settings.
-        ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
-                mTelephonyManager,
-                (tm) -> tm.setAllowedNetworkTypesForReason(
-                        TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER,
-                        originalAllowedNetworkTypeUser));
+            assertEquals(networkTypesToBeTested, callbackAllowedNetworkTypesUser);
+            assertEquals(polledAllowedNetworkTypesUser, callbackAllowedNetworkTypesUser);
+        } finally {
+            // Test unregister
+            unRegisterTelephonyCallback(
+                    mOnAllowedNetworkTypesChangedCalled, mAllowedNetworkTypesCallback);
+
+            // Recover the allowed network type user settings.
+            ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
+                    mTelephonyManager,
+                    (tm) ->
+                            tm.setAllowedNetworkTypesForReason(
+                                    TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER,
+                                    originalAllowedNetworkTypeUser),
+                    MODIFY_PHONE_STATE);
+        }
     }
 
     private LinkCapacityEstimateChangedListener mLinkCapacityEstimateChangedListener;
