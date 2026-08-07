@@ -186,6 +186,26 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
         return 1;
     }
 
+    protected abstract class AsyncTestCase extends InteractiveTestCase {
+        protected void runAsync(Runnable testLogic) {
+            status = WAIT_FOR_ASYNC;
+            new Thread(
+                            () -> {
+                                try {
+                                    testLogic.run();
+                                    if (status != FAIL) {
+                                        status = PASS;
+                                    }
+                                } catch (Throwable t) {
+                                    status = FAIL;
+                                    Log.e(TAG, "FAIL: " + getClass().getSimpleName(), t);
+                                }
+                                runOnUiThread(RingerModeActivity.this::next);
+                            })
+                    .start();
+        }
+    }
+
     private boolean hasAudioOutput() {
         return mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUDIO_OUTPUT);
     }
@@ -894,7 +914,7 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
         }
     }
 
-    protected class TestVolumeDownUp extends InteractiveTestCase {
+    protected class TestVolumeDownUp extends AsyncTestCase {
 
         @Override
         protected View inflate(ViewGroup parent) {
@@ -907,7 +927,10 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
                 status = PASS;
                 return;
             }
+            runAsync(this::runVolumeDownUpTest);
+        }
 
+        private void runVolumeDownUpTest() {
             int volume, volumeDelta;
             int[] streams = {STREAM_MUSIC,
                     AudioManager.STREAM_VOICE_CALL,
@@ -1036,13 +1059,12 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
-            status = PASS;
         }
     }
 
     // This test is broken into three parts because it was running
     // too long in the UI thread and causing ANRs.
-    protected class TestVolumeUpDown extends InteractiveTestCase {
+    protected class TestVolumeUpDown extends AsyncTestCase {
         @Override
         protected View inflate(ViewGroup parent) {
             return createAutoItem(parent, R.string.test_volume_stream_2);
@@ -1050,14 +1072,14 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
 
         @Override
         protected void test() {
-            if (mSkipRingerTests) {
+            if (mSkipRingerTests || mUseFixedVolume) {
                 status = PASS;
                 return;
             }
-            if (mUseFixedVolume) {
-                status = PASS;
-                return;
-            }
+            runAsync(this::runVolumeUpDownTest);
+        }
+
+        private void runVolumeUpDownTest() {
 
             mIsMusicPlayingBeforeTest = mAudioManager.isMusicActive();
 
@@ -1115,11 +1137,10 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
 
             mp.stop();
             mp.release();
-            status = PASS;
         }
     }
 
-    protected class TestVolumeMusicStopped extends InteractiveTestCase {
+    protected class TestVolumeMusicStopped extends AsyncTestCase {
         @Override
         protected View inflate(ViewGroup parent) {
             return createAutoItem(parent, R.string.test_volume_stream_3);
@@ -1127,14 +1148,14 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
 
         @Override
         protected void test() {
-            if (mSkipRingerTests) {
+            if (mSkipRingerTests || mUseFixedVolume) {
                 status = PASS;
                 return;
             }
-            if (mUseFixedVolume) {
-                status = PASS;
-                return;
-            }
+            runAsync(this::runVolumeMusicStoppedTest);
+        }
+
+        private void runVolumeMusicStoppedTest() {
 
             try {
                 Thread.sleep(TIME_TO_PLAY);
@@ -1144,7 +1165,6 @@ public class RingerModeActivity extends InteractiveVerifierActivity {
             if (!mIsMusicPlayingBeforeTest) {
                 assertFalse(mAudioManager.isMusicActive());
             }
-            status = PASS;
         }
     }
 
