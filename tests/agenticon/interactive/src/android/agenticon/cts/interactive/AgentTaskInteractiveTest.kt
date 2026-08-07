@@ -48,6 +48,7 @@ import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.ApiTest
 import com.android.interactive.Step
 import com.android.interactive.annotations.Interactive
+import com.android.interactive.steps.agenticon.ConfirmReadyToObserveStateStep
 import com.android.interactive.steps.agenticon.EnableSettingStep
 import com.android.interactive.steps.agenticon.GetCanSetTaskAgentStep
 import com.android.interactive.steps.agenticon.GetSettingValueStep
@@ -55,6 +56,8 @@ import com.android.interactive.steps.agenticon.GoToSettingsAndToggleOffStep
 import com.android.interactive.steps.agenticon.GoToSettingsAndToggleOnStep
 import com.android.interactive.steps.agenticon.VerifyAnimatedIconLoopsStep
 import com.android.interactive.steps.agenticon.VerifyAnimatedIconStep
+import com.android.interactive.steps.agenticon.VerifyAnimationCompletesBeforeNextStep
+import com.android.interactive.steps.agenticon.VerifyAnimationInterruptedStep
 import com.android.interactive.steps.agenticon.VerifyBoxSurroundsIconStep
 import com.android.interactive.steps.agenticon.VerifyIconAndTextVisibleStep
 import com.android.interactive.steps.agenticon.VerifyIconVisibleAfterWaitStep
@@ -252,6 +255,110 @@ class AgentTaskInteractiveTest {
         assertThat(receiver.result!!.isStateChanged).isTrue()
         assertThat(receiver.result!!.isEventShown).isFalse()
         assertThat(receiver.error).isNull()
+    }
+
+    @Test
+    @Interactive
+    @ApiTest(
+        apis = [
+            "android.app.StatusBarManager#setAgentTask",
+            "android.agenticon.AgentTaskState.Builder#setShouldInterruptPreviousAnimation",
+            "android.agenticon.AgentTaskState#shouldInterruptPreviousAnimation",
+            "android.agenticon.AgentTaskOutcome#isStateChanged",
+        ]
+    )
+    fun testSetAgentTaskState_playsAnimationToCompletionBeforeNextState() {
+        Step.execute(EnableSettingStep::class.java)
+        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
+
+        val animatedIcon = Icon.createWithResource(context, R.drawable.ic_test_spinning)
+        val state1 = AgentTaskState.Builder(animatedIcon, "Animated Icon State 1").build()
+        val update1 = AgentTaskUpdate.Builder().setAgentTaskState(state1).build()
+
+        val staticIcon = Icon.createWithResource(context, R.drawable.ic_agent_task_play_white)
+        val state2 = AgentTaskState.Builder(staticIcon, "Static Icon State 2")
+            .setShouldInterruptPreviousAnimation(false)
+            .build()
+        assertFalse(state2.shouldInterruptPreviousAnimation())
+        val update2 = AgentTaskUpdate.Builder().setAgentTaskState(state2).build()
+
+        val (latch1, receiver1) = createLatchAndReceiver()
+        val (latch2, receiver2) = createLatchAndReceiver()
+
+        Step.execute(ConfirmReadyToObserveStateStep::class.java)
+
+        statusBarManager.setAgentTask(update1, executor, receiver1)
+
+        val timeBetweenIconUpdatesLatch = CountDownLatch(1)
+        timeBetweenIconUpdatesLatch.await(1000, TimeUnit.MILLISECONDS)
+
+        statusBarManager.setAgentTask(update2, executor, receiver2)
+
+        val passed = Step.execute(VerifyAnimationCompletesBeforeNextStep::class.java)
+        assertTrue(
+            "Tester verified that the first animation played to completion " +
+                    "before switching to the second icon",
+            passed
+        )
+
+        latch1.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+        latch2.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+        assertThat(receiver1.result!!.isStateChanged).isTrue()
+        assertThat(receiver2.result!!.isStateChanged).isTrue()
+        assertThat(receiver1.error).isNull()
+        assertThat(receiver2.error).isNull()
+    }
+
+    @Test
+    @Interactive
+    @ApiTest(
+        apis = [
+            "android.app.StatusBarManager#setAgentTask",
+            "android.agenticon.AgentTaskState.Builder#setShouldInterruptPreviousAnimation",
+            "android.agenticon.AgentTaskState#shouldInterruptPreviousAnimation",
+            "android.agenticon.AgentTaskOutcome#isStateChanged",
+        ]
+    )
+    fun testSetAgentTaskState_shouldInterruptPreviousAnimation_interruptsAnimation() {
+        Step.execute(EnableSettingStep::class.java)
+        assertThat(Step.execute(GetSettingValueStep::class.java)).isTrue()
+
+        val animatedIcon = Icon.createWithResource(context, R.drawable.ic_test_spinning)
+        val state1 = AgentTaskState.Builder(animatedIcon, "Animated Icon State 1").build()
+        val update1 = AgentTaskUpdate.Builder().setAgentTaskState(state1).build()
+
+        val staticIcon = Icon.createWithResource(context, R.drawable.ic_agent_task_play_white)
+        val state2 = AgentTaskState.Builder(staticIcon, "Static Icon State 2")
+            .setShouldInterruptPreviousAnimation(true)
+            .build()
+        assertTrue(state2.shouldInterruptPreviousAnimation())
+        val update2 = AgentTaskUpdate.Builder().setAgentTaskState(state2).build()
+
+        val (latch1, receiver1) = createLatchAndReceiver()
+        val (latch2, receiver2) = createLatchAndReceiver()
+
+        Step.execute(ConfirmReadyToObserveStateStep::class.java)
+
+        statusBarManager.setAgentTask(update1, executor, receiver1)
+
+        val timeBetweenIconUpdatesLatch = CountDownLatch(1)
+        timeBetweenIconUpdatesLatch.await(1000, TimeUnit.MILLISECONDS)
+
+        statusBarManager.setAgentTask(update2, executor, receiver2)
+
+        val passed = Step.execute(VerifyAnimationInterruptedStep::class.java)
+        assertTrue(
+            "Tester verified that the first animation was interrupted " +
+                    "when the second icon appeared",
+            passed
+        )
+
+        latch1.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+        latch2.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+        assertThat(receiver1.result!!.isStateChanged).isTrue()
+        assertThat(receiver2.result!!.isStateChanged).isTrue()
+        assertThat(receiver1.error).isNull()
+        assertThat(receiver2.error).isNull()
     }
 
     @Test
