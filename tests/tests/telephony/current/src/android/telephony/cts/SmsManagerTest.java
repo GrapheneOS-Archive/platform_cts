@@ -688,6 +688,7 @@ public class SmsManagerTest {
     @Test
     @RequiresFlagsEnabled(FLAG_MESSAGE_PROMOTION)
     public void testSendStoredTextMessage() throws Exception {
+        assumeCarrierSupportsLoopback();
         SmsManager smsManager = mContext.getSystemService(SmsManager.class);
         assertNotNull("smsManager cannot be null", smsManager);
 
@@ -747,6 +748,7 @@ public class SmsManagerTest {
     @Test
     @RequiresFlagsEnabled(FLAG_MESSAGE_PROMOTION)
     public void testSendStoredMultipartTextMessage() throws Exception {
+        assumeCarrierSupportsLoopback();
         SmsManager smsManager = mContext.getSystemService(SmsManager.class);
         assertNotNull("smsManager cannot be null", smsManager);
 
