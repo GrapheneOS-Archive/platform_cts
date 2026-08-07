@@ -393,6 +393,11 @@ public class TestUtils {
     public static int getKeySizeBits(Key key) {
         if (key instanceof ECKey) {
             return ((ECKey) key).getParams().getCurve().getField().getFieldSize();
+        } else if (key.getAlgorithm().equals("1.3.101.112")) {
+            // This is the OID for Ed25519. The "AndroidKeyStore" provider supported generation
+            // of Ed25519 keys before Conscrypt did, so both Android Keystore and Conscrypt Ed25519
+            // keys return the OID from their `getAlgorithm()` method for backwards compatibility.
+            return -1;
         } else if (key instanceof RSAKey) {
             return ((RSAKey) key).getModulus().bitLength();
         } else if (key.getAlgorithm().startsWith("ML-DSA")) {
