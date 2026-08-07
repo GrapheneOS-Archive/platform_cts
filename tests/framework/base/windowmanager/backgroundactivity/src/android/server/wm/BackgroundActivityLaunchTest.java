@@ -916,7 +916,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @SuppressWarnings("MissingFail") // TODO(b/320664730) expect Exception after V release
     public void testPI_appAIsFgDenyCreatorPrivilege_appBTryOverrideCreatorPrivilege_isBlocked()
             throws Exception {
         // Start AppA foreground activity
@@ -933,15 +932,16 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         PendingIntent pi =
                 serviceA.generatePendingIntent(APP_B_BACKGROUND_ACTIVITY, CREATE_OPTIONS_DENY_BAL);
         TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
-        try {
-            serviceB.sendPendingIntent(pi, CREATE_OPTIONS_ALLOW_BAL);
-        } catch (IllegalArgumentException e) {
-            assertThat(e)
-                    .hasMessageThat()
-                    .contains("pendingIntentCreatorBackgroundActivityStartMode");
-            // If sending the PendingIntent failed because we detected a mismatch in the bundle,
-            // the result should be the same as suppressing the start (just earlier).
-        }
+        // Enforce ActivityOptions security contract: attempting to override PendingIntent creator
+        // privileges without explicit creator authorization throws an IllegalArgumentException at the
+        // ATMS server-side validation boundary, preventing unauthorized BAL escalation.
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> serviceB.sendPendingIntent(pi, CREATE_OPTIONS_ALLOW_BAL));
+        assertThat(e)
+                .hasMessageThat()
+                .contains("pendingIntentCreatorBackgroundActivityStartMode");
         assertPackageNotFocused(APP_B_PACKAGE_NAME);
     }
 
