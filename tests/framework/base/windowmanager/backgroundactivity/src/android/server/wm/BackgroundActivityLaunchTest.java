@@ -307,34 +307,53 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_GRACE_PERIOD");
     }
 
+    /**
+     * Activity Security Model (ASM) exemption grace period window (5.0s).
+     * Enforced by ActivityTaskManagerService (ATMS) upon activity stop.
+     */
+    private static final Duration ASM_GRACE_PERIOD = Duration.ofSeconds(5);
+
+    /**
+     * Target evaluation duration (6.0s), calculated as {@link #ASM_GRACE_PERIOD} + 1.0s.
+     * Guarantees expiration of the 5.0s ASM grace period while preserving 4.0s of headroom
+     * before {@link #ACTIVITY_BG_START_GRACE_PERIOD} (10.0s) expires. Real-time duration is
+     * unscaled because ATMS framework grace period checks are unscaled.
+     */
+    private static final Duration ASM_TO_BAL_WAIT_DURATION =
+            ASM_GRACE_PERIOD.plus(Duration.ofSeconds(1));
+
     @Test
-    @FlakyTest(bugId = 297339382)
     @RequiresFlagsEnabled(android.security.Flags.FLAG_ASM_IGNORE_GRACE_PERIOD_EXEMPTION)
     public void testBackgroundActivity_withinBalAfterAsmGracePeriod_isBlocked() throws Exception {
         assumeSdkNewerThanUpsideDownCake();
+
         // Start AppA foreground activity
         startActivity(APP_A_FOREGROUND_ACTIVITY);
         // Don't press home button to avoid stop app switches
         getTestService(APP_A_TEST_SERVICE).finishActivity();
         waitAndAssertActivityRemoved(APP_A_FOREGROUND_ACTIVITY);
-        Thread.sleep(1000 * 5);
+        // Sleep for 6 seconds using SystemClock to guarantee 5-second ASM grace period expiration
+        // under cloud CI load while remaining within the 10-second BAL grace period.
+        SystemClock.sleep(ASM_TO_BAL_WAIT_DURATION.toMillis());
         startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
         assertPackageNotFocused(APP_A_PACKAGE_NAME);
         assertActivityStartBlockedByBal(APP_A_BACKGROUND_ACTIVITY);
     }
 
     @Test
-    @FlakyTest(bugId = 297339382)
     @RequiresFlagsDisabled(android.security.Flags.FLAG_ASM_IGNORE_GRACE_PERIOD_EXEMPTION)
     public void testBackgroundActivity_withinBalAfterAsmGracePeriod_isNotBlocked()
             throws Exception {
         assumeSdkNewerThanUpsideDownCake();
+
         // Start AppA foreground activity
         startActivity(APP_A_FOREGROUND_ACTIVITY);
         // Don't press home button to avoid stop app switches
         getTestService(APP_A_TEST_SERVICE).finishActivity();
         waitAndAssertActivityRemoved(APP_A_FOREGROUND_ACTIVITY);
-        Thread.sleep(1000 * 5);
+        // Sleep for 6 seconds using SystemClock to guarantee 5-second ASM grace period expiration
+        // under cloud CI load while remaining within the 10-second BAL grace period.
+        SystemClock.sleep(ASM_TO_BAL_WAIT_DURATION.toMillis());
         startBackgroundActivity(APP_A_TEST_SERVICE, APP_A_BACKGROUND_ACTIVITY);
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
         assertActivityStartAllowedByBal(APP_A_BACKGROUND_ACTIVITY, "BAL_ALLOW_GRACE_PERIOD");
