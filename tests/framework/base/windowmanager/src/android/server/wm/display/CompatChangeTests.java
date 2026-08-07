@@ -119,7 +119,6 @@ import android.util.Size;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.test.filters.FlakyTest;
 
 import com.android.compatibility.common.util.ApiTest;
 import com.android.window.flags.Flags;
@@ -129,7 +128,6 @@ import libcore.junit.util.compat.CoreCompatChangeRule.EnableCompatChanges;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TestRule;
@@ -430,18 +428,34 @@ public final class CompatChangeTests extends MultiDisplayTestBase {
     }
 
     @Test
-    @DisableCompatChanges({ActivityInfo.UNIVERSAL_RESIZABLE_BY_DEFAULT})
     public void testOverrideIgnoreRequestedOrientation_propertyIsFalse_overrideNotApplied() {
-        assumeTrue("Skipping test: "
-                    + "config_letterboxIsPolicyForIgnoringRequestedOrientationEnabled not enabled",
+        assumeTrue(
+                "Skipping test: "
+                        + "config_letterboxIsPolicyForIgnoringRequestedOrientationEnabled not"
+                        + " enabled",
                 isPolicyForIgnoringRequestedOrientationEnabled());
 
-        try (var compatChange = new CompatChangeCloseable(
-                    ActivityInfo.OVERRIDE_ENABLE_COMPAT_IGNORE_REQUESTED_ORIENTATION,
-                    OPT_OUT_CHANGE_ORIENTATION_WHILE_RELAUNCHING_ACTIVITY.getPackageName());
-             var session = new ActivitySessionCloseable(
-                     OPT_OUT_CHANGE_ORIENTATION_WHILE_RELAUNCHING_ACTIVITY)) {
-            waitAssertEquals("expected landscape orientation",
+        // PlatformCompatChangeRule only overrides compat changes for the test package
+        // (android.server.wm.cts) in system_server. CompatChangeCloseable is required to
+        // explicitly override UNIVERSAL_RESIZABLE_BY_DEFAULT for the test activity's package
+        // in system_server so that large-screen resizability doesn't force restricted orientation
+        // handling.
+        try (var universalResizable =
+                        new CompatChangeCloseable(
+                                ActivityInfo.UNIVERSAL_RESIZABLE_BY_DEFAULT,
+                                OPT_OUT_CHANGE_ORIENTATION_WHILE_RELAUNCHING_ACTIVITY
+                                        .getPackageName(),
+                                /* enable= */ false);
+                var compatChange =
+                        new CompatChangeCloseable(
+                                ActivityInfo.OVERRIDE_ENABLE_COMPAT_IGNORE_REQUESTED_ORIENTATION,
+                                OPT_OUT_CHANGE_ORIENTATION_WHILE_RELAUNCHING_ACTIVITY
+                                        .getPackageName());
+                var session =
+                        new ActivitySessionCloseable(
+                                OPT_OUT_CHANGE_ORIENTATION_WHILE_RELAUNCHING_ACTIVITY)) {
+            waitAssertEquals(
+                    "expected landscape orientation",
                     SCREEN_ORIENTATION_LANDSCAPE,
                     () -> session.getActivityState().getOverrideOrientation());
         }
