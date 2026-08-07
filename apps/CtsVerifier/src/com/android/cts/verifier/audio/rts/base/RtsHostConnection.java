@@ -20,6 +20,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
 
@@ -33,6 +34,7 @@ import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.audiorts.proto.StartTestRequest;
 import com.android.cts.audiorts.proto.TestSyncServiceGrpc;
 import com.android.cts.verifier.audio.rts.services.RtsHostBridgeService;
+import com.android.cts.verifier.audio.rts.utils.RtsTestUtils;
 
 import java.util.List;
 import java.util.Objects;
@@ -121,6 +123,8 @@ public class RtsHostConnection implements HostConnectionBridge {
                     RegisterRtsTestsRequest.newBuilder()
                             .addAllRtsTestEntries(entries)
                             .setDisplayMode(displayMode)
+                            .setBuildFingerprint(Build.FINGERPRINT)
+                            .setCtsvMetadata(RtsTestUtils.getCtsvMetadata(mContext))
                             .build();
             RegisterRtsTestsResponse response = stub.registerRtsTests(request);
             return response != null && response.getAcknowledged();

@@ -17,14 +17,22 @@
 package com.android.cts.verifier.audio.rts.utils;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.util.Log;
 
+import androidx.annotation.NonNull;
+
+import com.android.cts.audiorts.proto.CtsvMetadata;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
 
 import java.util.Locale;
+import java.util.Objects;
 
 /** Utility class containing shared helper methods for the RTS test framework. */
 public final class RtsTestUtils {
+    private static final String TAG = RtsTestUtils.class.getSimpleName();
+
     private RtsTestUtils() {}
 
     /**
@@ -71,5 +79,33 @@ public final class RtsTestUtils {
         }
 
         return true;
+    }
+
+    /**
+     * Collects and builds the {@link CtsvMetadata} proto containing CTS-V package version.
+     *
+     * @param context The context of the calling component.
+     * @return The populated {@link CtsvMetadata} message.
+     */
+    public static CtsvMetadata getCtsvMetadata(@NonNull Context context) {
+        Objects.requireNonNull(context, "context must not be null");
+        String versionName = "unknown";
+        long versionCode = 0;
+        String packageName = context.getPackageName();
+        try {
+            PackageManager pm = context.getPackageManager();
+            PackageInfo packageInfo = pm.getPackageInfo(packageName, 0);
+            if (packageInfo.versionName != null) {
+                versionName = packageInfo.versionName;
+            }
+            versionCode = packageInfo.getLongVersionCode();
+        } catch (PackageManager.NameNotFoundException e) {
+            Log.e(TAG, "Could not get package info for " + packageName, e);
+        }
+
+        return CtsvMetadata.newBuilder()
+                .setVersionName(versionName)
+                .setVersionCode(versionCode)
+                .build();
     }
 }
