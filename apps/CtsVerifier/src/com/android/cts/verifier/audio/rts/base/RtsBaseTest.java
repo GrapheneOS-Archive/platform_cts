@@ -47,6 +47,7 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
     protected Bundle mConfig;
     protected CtsVerifierReportLog mReportLog;
     private AudioTestInfoManager mTestInfoManager;
+    private RtsRigControllerBridge mRigController;
 
     public RtsBaseTest(Context context) {
         Objects.requireNonNull(context, "context must not be null");
@@ -126,6 +127,14 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
 
     public void setReportLog(CtsVerifierReportLog reportLog) {
         mReportLog = reportLog;
+    }
+
+    public void setRigController(RtsRigControllerBridge rigController) {
+        mRigController = rigController;
+    }
+
+    protected RtsRigControllerBridge getRigController() {
+        return mRigController;
     }
 
     static AudioTestHarness mapRigNameToHarness(String rigName) {

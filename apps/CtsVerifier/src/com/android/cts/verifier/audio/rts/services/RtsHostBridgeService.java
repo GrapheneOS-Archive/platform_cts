@@ -22,6 +22,7 @@ import android.os.Binder;
 import android.os.IBinder;
 import android.util.Log;
 
+import com.android.cts.audiorts.proto.RigControlServiceGrpc;
 import com.android.cts.audiorts.proto.TestSyncServiceGrpc;
 
 import io.grpc.ManagedChannel;
@@ -30,7 +31,7 @@ import io.grpc.ManagedChannelBuilder;
 /**
  * Bound Service that establishes the network channel transport bridge connecting the Android DUT to
  * the host workstation gRPC server environment. Optimized to support safe mid-run dynamic port
- * hot-swaps.
+ * hot-swaps and exposes raw stubs for TestSyncService and RigControlService.
  */
 public class RtsHostBridgeService extends Service {
     private static final String TAG = "RtsHostBridgeService";
@@ -38,6 +39,7 @@ public class RtsHostBridgeService extends Service {
     private final IBinder mBinder = new LocalBinder();
     private ManagedChannel mChannel;
     private TestSyncServiceGrpc.TestSyncServiceBlockingStub mTestSyncStub;
+    private RigControlServiceGrpc.RigControlServiceBlockingStub mRigControlStub;
 
     private String mActiveHost;
     private int mActivePort = -1;
@@ -101,13 +103,14 @@ public class RtsHostBridgeService extends Service {
         try {
             mChannel = ManagedChannelBuilder.forAddress(host, port).usePlaintext().build();
             mTestSyncStub = TestSyncServiceGrpc.newBlockingStub(mChannel);
+            mRigControlStub = RigControlServiceGrpc.newBlockingStub(mChannel);
         } catch (Exception e) {
             Log.e(TAG, "Failed to construct new gRPC ManagedChannel client stubs: ", e);
             shutdownActiveChannel();
         }
     }
 
-    private void shutdownActiveChannel() {
+    private synchronized void shutdownActiveChannel() {
         if (mChannel != null) {
             Log.d(TAG, "Shutting down active connection sockets channel...");
             try {
@@ -118,11 +121,16 @@ public class RtsHostBridgeService extends Service {
             mChannel = null;
         }
         mTestSyncStub = null;
+        mRigControlStub = null;
         mActiveHost = null;
         mActivePort = -1;
     }
 
-    public TestSyncServiceGrpc.TestSyncServiceBlockingStub getTestSyncStub() {
+    public synchronized TestSyncServiceGrpc.TestSyncServiceBlockingStub getTestSyncStub() {
         return mTestSyncStub;
+    }
+
+    public synchronized RigControlServiceGrpc.RigControlServiceBlockingStub getRigControlStub() {
+        return mRigControlStub;
     }
 }

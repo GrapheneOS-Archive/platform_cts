@@ -28,6 +28,7 @@ import androidx.annotation.NonNull;
 import com.android.cts.audiorts.proto.EndTestRequest;
 import com.android.cts.audiorts.proto.RegisterRtsTestsRequest;
 import com.android.cts.audiorts.proto.RegisterRtsTestsResponse;
+import com.android.cts.audiorts.proto.RigControlServiceGrpc;
 import com.android.cts.audiorts.proto.RtsTestEntry;
 import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.audiorts.proto.StartTestRequest;
@@ -110,6 +111,10 @@ public class RtsHostConnection implements HostConnectionBridge {
 
     public synchronized TestSyncServiceGrpc.TestSyncServiceBlockingStub getTestSyncStub() {
         return (mHostBridgeService != null) ? mHostBridgeService.getTestSyncStub() : null;
+    }
+
+    public synchronized RigControlServiceGrpc.RigControlServiceBlockingStub getRigControlStub() {
+        return (mHostBridgeService != null) ? mHostBridgeService.getRigControlStub() : null;
     }
 
     @Override

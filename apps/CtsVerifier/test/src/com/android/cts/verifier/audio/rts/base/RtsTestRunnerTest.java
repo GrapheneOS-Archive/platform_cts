@@ -48,6 +48,7 @@ public class RtsTestRunnerTest {
 
     private Context mContext;
     private FakeHostConnectionBridge mFakeHostConnection;
+    private FakeRtsRigControllerBridge mFakeRigController;
     private RtsTestRunner mRunner;
     private CtsVerifierReportLog mMockReportLog;
 
@@ -55,9 +56,10 @@ public class RtsTestRunnerTest {
     public void setUp() throws Exception {
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         mFakeHostConnection = new FakeHostConnectionBridge();
+        mFakeRigController = new FakeRtsRigControllerBridge();
         mMockReportLog = mock(CtsVerifierReportLog.class);
 
-        mRunner = new RtsTestRunner(mFakeHostConnection, mMockReportLog);
+        mRunner = new RtsTestRunner(mFakeHostConnection, () -> mFakeRigController, mMockReportLog);
     }
 
     private static class TestBaseDummy extends RtsBaseTest {
@@ -492,5 +494,31 @@ public class RtsTestRunnerTest {
         assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
         assertEquals("Setup failed due to missing device", result.getMessage());
         assertTrue(mFakeHostConnection.wasUnbound());
+    }
+
+    @Test
+    public void testRunTestBlocking_injectsRigControllerBeforeOnTestSetup() throws Exception {
+        TestBaseDummy dummyTest =
+                new TestBaseDummy(
+                        mContext, AudioMetricsRecord.MetricsRecordCase.AUDIO_WORKLOAD_TEST) {
+                    @Override
+                    public void onTestSetup() {
+                        super.onTestSetup();
+                        RtsRigControllerBridge rig = getRigController();
+                        if (rig != null) {
+                            rig.setPeripheralConnection(
+                                    com.android.cts.audiorts.proto.RigCapability
+                                            .RIG_CAPABILITY_USB_HEADSET,
+                                    true);
+                        }
+                    }
+                };
+
+        mRunner.runTestBlocking(dummyTest);
+
+        assertTrue(
+                mFakeRigController.isConnected(
+                        com.android.cts.audiorts.proto.RigCapability.RIG_CAPABILITY_USB_HEADSET));
+        assertEquals(1, mFakeRigController.getSetPeripheralCallCount());
     }
 }
