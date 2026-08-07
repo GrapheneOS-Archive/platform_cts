@@ -17,6 +17,9 @@
     package="android.app.appinteraction.cts"
     android:targetSandboxVersion="2">
 
+    <!-- TODO(b/526928328): Remove this request once policy access starting to check the valid agent correctly. -->
+    <uses-permission android:name="android.permission.EXECUTE_APP_FUNCTIONS" />
+
     <application>
         <uses-library android:name="android.test.runner"/>
     </application>

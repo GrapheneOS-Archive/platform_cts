@@ -23,11 +23,8 @@ import android.app.AppInteractionManager.ACCESS_FLAG_MASK_ALL
 import android.app.AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE
 import android.app.AppInteractionManager.ACCESS_FLAG_USER_GRANTED
 import android.app.AppInteractionSession
-import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper
-import android.app.appfunctions.testutils.AppFunctionUtils
 import android.content.Context
 import android.content.IntentSender
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.OutcomeReceiver
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
@@ -41,18 +38,16 @@ import com.android.compatibility.common.util.SystemUtil
 import com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity
 import com.android.compatibility.common.util.UiAutomatorUtils2
 import com.google.common.truth.Truth.assertThat
-import java.security.MessageDigest
-import java.util.HexFormat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.test.assertFailsWith
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.fail
 import org.junit.Before
@@ -69,19 +64,6 @@ class AppInteractionSessionTest {
     fun setUp() {
         context = InstrumentationRegistry.getInstrumentation().context
         manager = context.getSystemService(AppInteractionManager::class.java)!!
-
-        AppFunctionUtils.setInteractionAllowlist(
-            AppFunctionUtils.TestAllowlistPackage(
-                context.packageName,
-                getCertificateDigest(context, context.packageName)
-            ),
-            listOf(
-                AppFunctionMetadataTestHelper.HelperApp.TEST_ALLOWLIST_PACKAGE,
-                AppFunctionMetadataTestHelper.DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE,
-            )
-        )
-        AppFunctionUtils.setTemporaryCaller(context.packageName)
-
         manager.setAppInteractionFlags(
             ACCESS_FLAG_USER_GRANTED,
             context.packageName,
@@ -93,8 +75,6 @@ class AppInteractionSessionTest {
     fun tearDown() {
         manager.setAppInteractionFlags(0, context.packageName, TARGET_PKG_NAME)
         manager.setAppInteractionFlags(0, context.packageName, ADDITIONAL_TARGET_PKG_NAME)
-        AppFunctionUtils.clearInteractionAllowlist()
-        AppFunctionUtils.clearTemporaryCaller()
     }
 
     @Test
@@ -594,19 +574,6 @@ class AppInteractionSessionTest {
     }
 
     private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
-
-    private fun getCertificateDigest(context: Context, packageName: String): String {
-        val packageInfo =
-            context.packageManager.getPackageInfo(
-                packageName,
-                PackageManager.GET_SIGNING_CERTIFICATES,
-            )
-        val certificates =
-            packageInfo.signingInfo?.signingCertificateHistory
-                ?: throw IllegalStateException("Failed to get signing certificate history")
-        val digest = MessageDigest.getInstance("SHA-256").digest(certificates.first().toByteArray())
-        return HexFormat.of().withUpperCase().formatHex(digest)
-    }
 
     private companion object {
         const val TARGET_PKG_NAME = "android.app.appfunctions.cts.helper"
