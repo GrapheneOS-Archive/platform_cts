@@ -73,6 +73,7 @@ android_test_helper_app {
     name: "CtsInstallerCujTestRegisteredAppStoreApp",
     defaults: ["cts_defaults"],
     manifest: "AndroidManifestRegisteredAppStore.xml",
+    srcs: ["src/**/*.java"],
     sdk_version: "current",
     target_sdk_version: "current",
     min_sdk_version: "36",
