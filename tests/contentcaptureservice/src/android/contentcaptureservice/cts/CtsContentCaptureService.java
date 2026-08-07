@@ -116,6 +116,12 @@ public class CtsContentCaptureService extends ContentCaptureService {
     private final ArrayMap<ContentCaptureSessionId, CountDownLatch> mUnfinishedSessionLatches =
             new ArrayMap<>();
 
+    /**
+     * Map of latches for waiting until a session is created over Binder IPC.
+     */
+    private final Map<ContentCaptureSessionId, CountDownLatch> mSessionCreationLatches =
+            new ArrayMap<>();
+
     @GuardedBy("mFrameLatches")
     private final Map<ContentCaptureSessionId, List<FrameLatch>> mFrameLatches = new ArrayMap<>();
 
@@ -351,6 +357,12 @@ public class CtsContentCaptureService extends ContentCaptureService {
             }
             mUnfinishedSessionLatches.put(sessionId, new CountDownLatch(1));
             mOpenSessions.put(sessionId, new Session(sessionId, context));
+            synchronized (mSessionCreationLatches) {
+                final CountDownLatch creationLatch = mSessionCreationLatches.get(sessionId);
+                if (creationLatch != null) {
+                    creationLatch.countDown();
+                }
+            }
         });
     }
 
@@ -548,10 +560,21 @@ public class CtsContentCaptureService extends ContentCaptureService {
      */
     public void awaitFrames(@NonNull ContentCaptureSessionId sessionId, int expectedFrameCount)
             throws InterruptedException {
-        final Session session;
+        Session session = getSession(sessionId);
+        if (session == null) {
+            final CountDownLatch creationLatch;
+            synchronized (mSessionCreationLatches) {
+                creationLatch = mSessionCreationLatches.computeIfAbsent(
+                        sessionId, k -> new CountDownLatch(1));
+            }
+            session = getSession(sessionId);
+            if (session == null) {
+                await(creationLatch, "session %s creation not received", sessionId);
+                session = getSession(sessionId);
+            }
+        }
         final FrameLatch fl;
         synchronized (mFrameLatches) {
-            session = getSession(sessionId);
             if (session == null) {
                 throwIllegalSessionStateException("No session with id %s", sessionId);
             }
