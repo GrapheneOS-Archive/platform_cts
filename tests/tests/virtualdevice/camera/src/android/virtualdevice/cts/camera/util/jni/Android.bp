@@ -22,7 +22,6 @@ cc_library {
         "onload.cc",
         "android_virtualdevice_cts_camera_util_NativeCameraManager.cc",
     ],
-    include_dirs: [""],
     shared_libs: [
         "libandroid",
         "liblog",
