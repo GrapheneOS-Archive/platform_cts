@@ -17,17 +17,32 @@
 package android.telecom.cts;
 
 import static android.telecom.Call.Details.*;
+import static android.telecom.cts.TestUtils.TAG;
+import static android.telecom.cts.TestUtils.WAIT_FOR_STATE_CHANGE_TIMEOUT_MS;
 
+import android.os.OutcomeReceiver;
 import android.os.ParcelUuid;
 import android.telecom.Call;
 import android.telecom.CallAudioState;
 import android.telecom.CallEndpoint;
-import android.test.AndroidTestCase;
+import android.telecom.CallEndpointException;
+import android.util.Log;
 
-import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 
-public class CallTest extends AndroidTestCase {
+public class CallTest extends BaseTelecomTestWithMockServices {
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        if (mShouldTestTelecom) {
+            setupConnectionService(null, FLAG_REGISTER | FLAG_ENABLE);
+        }
+    }
 
     public void testCapabilitiesCan() {
         assertTrue(Call.Details.can(CAPABILITY_HOLD, CAPABILITY_HOLD));
@@ -140,5 +155,95 @@ public class CallTest extends AndroidTestCase {
                 CallAudioState.ROUTE_BLUETOOTH + CallAudioState.ROUTE_SPEAKER
                         + CallAudioState.ROUTE_EARPIECE);
         assertEquals(CallAudioState.ROUTE_STREAMING, cas.getSupportedRouteMask());
+    }
+
+    public void testRequestEndpoint() throws Exception {
+        if (!mShouldTestTelecom || !android.telecom.flags.Flags.resetCallEndpoint()) {
+            return;
+        }
+
+        placeAndVerifyCall();
+        final MockConnection connection = verifyConnectionForOutgoingCall();
+
+        final MockInCallService inCallService = mInCallCallbacks.getService();
+
+        final Call call = inCallService.getLastCall();
+        assertCallState(call, Call.STATE_DIALING);
+
+        mOnCallEndpointChangedCounter.waitForCount(1);
+        CallEndpoint defaultEndpoint = (CallEndpoint) mOnCallEndpointChangedCounter.getArgs(0)[0];
+        int defaultEndpointType = defaultEndpoint.getEndpointType();
+
+        mOnAvailableEndpointsChangedCounter.waitForCount(1);
+        @SuppressWarnings("unchecked")
+        List<CallEndpoint> availableEndpoints =
+                (List<CallEndpoint>) mOnAvailableEndpointsChangedCounter.getArgs(0)[0];
+
+        CallEndpoint anotherEndpoint = null;
+        for (CallEndpoint endpoint : availableEndpoints) {
+            if (endpoint.getEndpointType() != defaultEndpointType) {
+                anotherEndpoint = endpoint;
+                break;
+            }
+        }
+
+        // Skip if the device does not have another endpoint
+        if (anotherEndpoint == null) {
+            return;
+        }
+
+        int anotherEndpointType = anotherEndpoint.getEndpointType();
+
+        Executor executor = mContext.getMainExecutor();
+
+        inCallService.requestCallEndpointChange(
+                anotherEndpoint,
+                executor,
+                new OutcomeReceiver<Void, CallEndpointException>() {
+                    @Override
+                    public void onResult(Void result) {}
+
+                    @Override
+                    public void onError(CallEndpointException exception) {
+                        fail("Failed to switch to another endpoint: " + exception);
+                    }
+                });
+
+        assertEndpointType(connection, anotherEndpointType);
+        assertEndpointType(inCallService, anotherEndpointType);
+
+        final CompletableFuture<Boolean> baselineResult = new CompletableFuture<>();
+        inCallService.requestCallEndpointChange(
+                CallEndpoint.BASELINE_ENDPOINT,
+                executor,
+                new OutcomeReceiver<Void, CallEndpointException>() {
+                    @Override
+                    public void onResult(Void result) {
+                        baselineResult.complete(true);
+                    }
+
+                    @Override
+                    public void onError(CallEndpointException exception) {
+                        if (exception.getCode()
+                                == CallEndpointException.ERROR_ENDPOINT_DOES_NOT_EXIST) {
+                            Log.w(
+                                    TAG,
+                                    "BASELINE_ENDPOINT not supported by framework on device: "
+                                            + exception);
+                            baselineResult.complete(false);
+                        } else {
+                            baselineResult.completeExceptionally(
+                                    new RuntimeException(
+                                            "Failed to switch to BASELINE_ENDPOINT: " + exception));
+                        }
+                    }
+                });
+
+        boolean success =
+                baselineResult.get(WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        if (success) {
+            assertEndpointType(connection, defaultEndpointType);
+            assertEndpointType(inCallService, defaultEndpointType);
+        }
     }
 }

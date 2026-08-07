@@ -32,6 +32,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.sts.common.util.StsExtraBusinessLogicTestCase;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -107,6 +108,20 @@ public class AccessibilityDragAndDropSecurityTest extends StsExtraBusinessLogicT
         boolean dragStarted =
                 sourceNode.performAction(AccessibilityAction.ACTION_DRAG_START.getId());
         assertThat(dragStarted).isTrue();
+        mInstrumentation.waitForIdleSync();
+    }
+
+    @After
+    public void tearDown() {
+        mActivityRule
+                .getScenario()
+                .onActivity(
+                        activity -> {
+                            View view = activity.findViewById(android.R.id.text1);
+                            if (view != null) {
+                                view.cancelDragAndDrop();
+                            }
+                        });
         mInstrumentation.waitForIdleSync();
     }
 

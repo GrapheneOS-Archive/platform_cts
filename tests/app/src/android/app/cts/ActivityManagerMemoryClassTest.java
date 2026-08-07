@@ -94,6 +94,7 @@ public final class ActivityManagerMemoryClassTest {
             sExpectedMemorySizeForWatch.put(520, 112);
             // Backport of DENSITY_390 to android14-tests-dev
             sExpectedMemorySizeForWatch.put(390, 48);
+            sExpectedMemorySizeForWatch.put(371, 48);
         }
 
         static {
@@ -125,6 +126,7 @@ public final class ActivityManagerMemoryClassTest {
             sExpectedMemorySizeForSmallNormalScreen.put(520, 192);
             // Backport of DENSITY_390 to android14-tests-dev
             sExpectedMemorySizeForSmallNormalScreen.put(390, 80);
+            sExpectedMemorySizeForSmallNormalScreen.put(371, 80);
         }
 
         static {
@@ -156,6 +158,7 @@ public final class ActivityManagerMemoryClassTest {
             sExpectedMemorySizeForLargeScreen.put(520, 192);
             // Backport of DENSITY_390 to android14-tests-dev
             sExpectedMemorySizeForLargeScreen.put(390, 160);
+            sExpectedMemorySizeForLargeScreen.put(371, 160);
         }
 
         static {
@@ -189,6 +192,7 @@ public final class ActivityManagerMemoryClassTest {
             sExpectedMemorySizeForXLargeScreen.put(390, 240);
             // Backport of DENSITY_250 to android14-tests-dev
             sExpectedMemorySizeForXLargeScreen.put(250, 144);
+            sExpectedMemorySizeForXLargeScreen.put(371, 240);
         }
 
         public static Integer getExpectedMemorySize(

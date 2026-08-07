@@ -111,6 +111,7 @@ class TrustResumptionTest : CoreTestBase() {
 
         assertTrue(waitFor { callback.pendingIntentSender != null })
         context.startIntentSender(callback.pendingIntentSender!!, null, 0, 0, 0)
+        confirmationUi.scrollToBottom()
         confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
 
         val ackMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
@@ -162,6 +163,7 @@ class TrustResumptionTest : CoreTestBase() {
 
         assertTrue(waitFor { callback.pendingIntentSender != null })
         context.startIntentSender(callback.pendingIntentSender!!, null, 0, 0, 0)
+        confirmationUi.scrollToBottom()
         confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
 
         val ackMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)

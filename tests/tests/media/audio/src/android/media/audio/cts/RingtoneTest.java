@@ -49,9 +49,6 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.Settings;
 import android.util.Log;
 
@@ -64,7 +61,6 @@ import com.android.compatibility.common.util.SystemUtil;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -74,8 +70,6 @@ import java.util.Objects;
 @AppModeFull(reason = "TODO: evaluate and port to instant")
 @RunWith(AndroidJUnit4.class)
 public class RingtoneTest {
-    @Rule
-    public final CheckFlagsRule checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final String TAG = "RingtoneTest";
     private static final String PKG = "android.media.audio.cts";
@@ -372,7 +366,6 @@ public class RingtoneTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(com.android.media.flags.Flags.FLAG_RELEASE_RINGTONE_AS_API)
     @ApiTest(apis = {"android.media.Ringtone#hasHapticChannels"})
     public void testHasHapticChannels() {
         final String uriPrefix =

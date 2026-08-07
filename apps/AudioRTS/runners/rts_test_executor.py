@@ -95,7 +95,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
 
   @property
   def tb_name(self) -> str:
-    return self.user_params.get("tb_name", "")
+    return self.user_params.get("tb_name", "unknown_testbed")
 
   def __init__(self, configs):
     super().__init__(configs)
@@ -166,6 +166,12 @@ class RtsTestExecutor(base_test.BaseTestClass):
       return
     self._pre_run_executed = True
 
+    if self.ipc_client is None:
+      asserts.fail(
+          "No IPC client is configured. Messages and events will not be"
+          " transmitted to the orchestrator."
+      )
+
     logging.debug("Start RtsTestExecutor.pre_run")
     self.dut = self.register_controller(android_device)[0]
     self._unlock_and_wake_device()
@@ -213,23 +219,17 @@ class RtsTestExecutor(base_test.BaseTestClass):
           registered_entries
       )
 
-    discovery_output_path = self.user_params.get("discovery_output_path")
-    if discovery_output_path:
+    if self.user_params.get("discovery_mode", False):
       logging.info(
-          "Discovery mode active. Exporting targets to %s",
-          discovery_output_path,
+          "Discovery mode active: Emitting %d targets and exiting.",
+          len(self._executable_targets),
       )
-      try:
-        with open(discovery_output_path, "w") as f:
-          json.dump(self._executable_targets, f)
-      except Exception as e:
-        logging.error(
-            "Failed to write discovery targets to %s: %s",
-            discovery_output_path,
-            e,
-        )
+      self.ipc_client.emit(
+          ResolvedTargetsEvent(
+              targets=self._executable_targets, tb_name=self.tb_name
+          )
+      )
       self.teardown_class()
-
       sys.exit(0)
 
     if not self._executable_targets:
@@ -516,14 +516,13 @@ class RtsTestExecutor(base_test.BaseTestClass):
             list(missing),
         )
         if req_set and test_shortname in req_set:
-          if self.ipc_client:
-            self.ipc_client.emit(
-                TestStatusChangeEvent(
-                    test=entry.test_fqcn,
-                    status=RtsTestStatus.SKIP,
-                    tb_name=self.tb_name,
-                )
-            )
+          self.ipc_client.emit(
+              TestStatusChangeEvent(
+                  test=entry.test_fqcn,
+                  status=RtsTestStatus.SKIP,
+                  tb_name=self.tb_name,
+              )
+          )
         continue
 
       target_list.append(entry.test_fqcn)
@@ -539,10 +538,6 @@ class RtsTestExecutor(base_test.BaseTestClass):
           len(target_list),
           display_targets,
       )
-      if self.ipc_client:
-        self.ipc_client.emit(
-            ResolvedTargetsEvent(targets=target_list, tb_name=self.tb_name)
-        )
 
     return target_list
 
@@ -593,14 +588,13 @@ class RtsTestExecutor(base_test.BaseTestClass):
     for key, val in extras.items():
       cmd.extend(["--es" if isinstance(val, str) else "--ei", key, str(val)])
 
-    if self.ipc_client:
-      self.ipc_client.emit(
-          TestStatusChangeEvent(
-              test=test_fqcn,
-              status=RtsTestStatus.IN_PROGRESS,
-              tb_name=self.tb_name,
-          )
-      )
+    self.ipc_client.emit(
+        TestStatusChangeEvent(
+            test=test_fqcn,
+            status=RtsTestStatus.IN_PROGRESS,
+            tb_name=self.tb_name,
+        )
+    )
     self.dut.adb.shell(cmd)
 
     try:
@@ -617,15 +611,14 @@ class RtsTestExecutor(base_test.BaseTestClass):
       )
       self.dut.adb.shell(["am", "force-stop", self._PACKAGE])
       detail_str = getattr(e, "details", str(e))
-      if self.ipc_client:
-        self.ipc_client.emit(
-            TestStatusChangeEvent(
-                test=test_fqcn,
-                status=RtsTestStatus.FAIL,
-                detail=detail_str,
-                tb_name=self.tb_name,
-            )
-        )
+      self.ipc_client.emit(
+          TestStatusChangeEvent(
+              test=test_fqcn,
+              status=RtsTestStatus.FAIL,
+              detail=detail_str,
+              tb_name=self.tb_name,
+          )
+      )
       raise
 
   def _save_rts_test_result(
@@ -746,15 +739,14 @@ class RtsTestExecutor(base_test.BaseTestClass):
     if test_detail:
       detail_parts.append(test_detail)
     detail_str = " ".join(detail_parts)
-    if self.ipc_client:
-      self.ipc_client.emit(
-          TestStatusChangeEvent(
-              test=test_fqcn,
-              status=shortened_status,
-              detail=detail_str,
-              tb_name=self.tb_name,
-          )
-      )
+    self.ipc_client.emit(
+        TestStatusChangeEvent(
+            test=test_fqcn,
+            status=shortened_status,
+            detail=detail_str,
+            tb_name=self.tb_name,
+        )
+    )
 
     self._save_rts_test_result(result, self.current_test_info.output_path)
     self._pull_test_artifacts(result, self.current_test_info.output_path)

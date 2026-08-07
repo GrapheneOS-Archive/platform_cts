@@ -24,7 +24,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
-import android.os.Process;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.SubscriptionManager;
@@ -98,10 +97,6 @@ public class SatelliteManagerOnMockServiceTestBase extends CarrierRoamingSatelli
         logd("beforeAllTests");
         sInitError = null;
         sSupportedRadioTechnologies = mSupportedRadioTechnologies;
-
-        assumeTrue(
-                "Skipping test because runner is not User 0 (System User)",
-                Process.myUserHandle().getIdentifier() == 0);
 
         sActiveSubscriptionRequired = false;
         if (!shouldTestSatelliteWithMockService()) return;

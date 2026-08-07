@@ -178,8 +178,9 @@ public class CameraBokehActivity extends PassFailButtons.Activity
 
         @Override
         public String toString() {
-            return String.format("Camera %s, mode %s, intent %s",
-                    mCameraId, mModeName, mIsStillCapture ? "PREVIEW" : "STILL_CAPTURE");
+            return String.format(
+                    "Camera %s, mode %s, intent %s",
+                    mCameraId, mModeName, mIsStillCapture ? "STILL_CAPTURE" : "PREVIEW");
         }
     }
 

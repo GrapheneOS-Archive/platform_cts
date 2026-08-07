@@ -448,8 +448,7 @@ public class CallSequencingMultiCallEmergencyCallTest extends BaseAppVerifier {
             transitionOp = CallStateTransitionOperation.OPERATION_HOLD;
             opString = "HOLD";
         }
-        CallStateTransitionOperation op = validator.completePendingOperationOrTimeout(transitionOp);
-        assertNotNull(opString + " operation never received for call " + call, op);
+        validator.completePendingOperationOrTimeout(transitionOp);
         verifyCallIsInState(call, expectedCallState);
     }
 

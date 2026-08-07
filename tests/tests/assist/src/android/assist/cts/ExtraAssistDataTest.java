@@ -32,6 +32,7 @@ import android.app.appfunctions.AppFunctionState;
 import android.assist.common.AutoResetLatch;
 import android.assist.common.Utils;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.OutcomeReceiver;
@@ -46,11 +47,19 @@ import android.permission.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.BeforeClass;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import android.app.appsearch.AppSearchManager;
+import android.app.appsearch.AppSearchSession;
+import android.app.appsearch.AppSearchResult;
+import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ExtraAssistDataTest extends AssistTestBase {
     @Rule
@@ -58,6 +67,12 @@ public class ExtraAssistDataTest extends AssistTestBase {
 
     private static final String TAG = "ExtraAssistDataTest";
     private static final String TEST_CASE_TYPE = Utils.EXTRA_ASSIST;
+
+
+    @BeforeClass
+    public static void setUpClass() throws Exception {
+        waitForAppSearchToBeReady();
+    }
 
     @Override
     protected void customSetup() throws Exception {
@@ -167,7 +182,13 @@ public class ExtraAssistDataTest extends AssistTestBase {
         final AutoResetLatch latch1 = startSession();
         waitForContext(latch1);
         AppFunctionActivityId activityId1 = mAppFunctionActivityId;
-        // Second activity
+        // Second activity: cleanly finish the first activity and clear its callback so that
+        // only one activity is visible at a time.
+        if (m3pActivityCallback != null) {
+            m3pActivityCallback.sendResult(
+                    Utils.bundleOfRemoteAction(Utils.ACTION_END_OF_TEST));
+            m3pActivityCallback = null;
+        }
         start3pApp(TEST_CASE_TYPE);
         final AutoResetLatch latch2 = startSession();
         waitForContext(latch2);
@@ -288,5 +309,43 @@ public class ExtraAssistDataTest extends AssistTestBase {
 
     private void assumeIsNotLowRamDevice() {
         assumeFalse("Test not supported for low-RAM devices", mActivityManager.isLowRamDevice());
+    }
+
+    private static void waitForAppSearchToBeReady() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        AppSearchManager appSearchManager =
+                context.getSystemService(AppSearchManager.class);
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicBoolean ready = new AtomicBoolean(false);
+
+        AtomicReference<String> error = new AtomicReference<>();
+        try {
+            appSearchManager.createSearchSession(
+                    new AppSearchManager.SearchContext.Builder("test").build(),
+                    Runnable::run,
+                    result -> {
+                        if (result.isSuccess()) {
+                            ready.set(true);
+                            result.getResultValue().close();
+                        } else {
+                            error.set(result.getErrorMessage());
+                            Log.w(
+                                    TAG,
+                                    "AppSearch session creation failed: "
+                                            + result.getErrorMessage());
+                        }
+                        latch.countDown();
+                    });
+        } catch (Exception e) {
+            error.set(e.getMessage());
+            Log.w(TAG, "Failed to call createSearchSession: " + e.getMessage());
+            latch.countDown();
+        }
+
+        latch.await();
+        if (ready.get()) {
+            return;
+        }
+        throw new AssertionError("AppSearch did not become ready: " + error.get());
     }
 }

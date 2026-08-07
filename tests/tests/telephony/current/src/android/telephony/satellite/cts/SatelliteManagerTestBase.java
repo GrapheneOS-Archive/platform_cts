@@ -54,11 +54,9 @@ import android.database.ContentObserver;
 import android.hardware.radio.network.NetworkInfo;
 import android.location.Location;
 import android.location.LocationManager;
-import android.location.LocationRequest;
 import android.location.provider.ProviderProperties;
 import android.net.wifi.WifiManager;
 import android.nfc.NfcAdapter;
-import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.OutcomeReceiver;
@@ -103,7 +101,6 @@ import android.uwb.UwbManager;
 import androidx.test.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.LocationUtils;
-import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.telephony.SmsApplication;
@@ -234,7 +231,18 @@ public class SatelliteManagerTestBase {
         return true;
     }
 
+    protected static boolean isSystemUser() {
+        if (Process.myUserHandle().getIdentifier() != 0) {
+            logd("Skipping tests because runner is not User 0 (System User)");
+            return false;
+        }
+        return true;
+    }
+
     protected static boolean shouldTestSatelliteWithMockService() {
+        if (!isSystemUser()) {
+            return false;
+        }
         UserManager userManager = getContext().getSystemService(UserManager.class);
         if (userManager.isHeadlessSystemUserMode()) {
             logd("Skipping tests because HSUM device is not available");

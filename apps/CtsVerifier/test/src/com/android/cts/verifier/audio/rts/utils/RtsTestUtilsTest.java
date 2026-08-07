@@ -16,17 +16,23 @@
 
 package com.android.cts.verifier.audio.rts.utils;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.cts.audiorts.proto.CtsvMetadata;
 import com.android.cts.audiorts.proto.RigCapability;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
 
@@ -237,5 +243,43 @@ public class RtsTestUtilsTest {
         assertFalse(RtsTestUtils.isTestSupported(mContext, annotationSingle, "unknown"));
         assertFalse(RtsTestUtils.isTestSupported(mContext, annotationFolded, "unknown"));
         assertTrue(RtsTestUtils.isTestSupported(mContext, annotationMultiple, "unknown"));
+    }
+
+    @Test
+    public void testGetCtsvMetadata_success() throws Exception {
+        Context mockContext = mock(Context.class);
+        PackageManager pm = mock(PackageManager.class);
+        PackageInfo pi = new PackageInfo();
+        pi.versionName = "14.0_r1";
+        pi.versionCode = 12345;
+
+        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+        when(mockContext.getPackageManager()).thenReturn(pm);
+        when(pm.getPackageInfo(eq("com.android.cts.verifier"), anyInt())).thenReturn(pi);
+
+        CtsvMetadata metadata = RtsTestUtils.getCtsvMetadata(mockContext);
+        assertNotNull(metadata);
+        assertEquals("14.0_r1", metadata.getVersionName());
+        assertEquals(12345L, metadata.getVersionCode());
+    }
+
+    @Test
+    public void testGetCtsvMetadata_nameNotFound_returnsUnknownDefaults() throws Exception {
+        Context mockContext = mock(Context.class);
+        PackageManager pm = mock(PackageManager.class);
+        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+        when(mockContext.getPackageManager()).thenReturn(pm);
+        when(pm.getPackageInfo(eq("com.android.cts.verifier"), anyInt()))
+                .thenThrow(new PackageManager.NameNotFoundException());
+
+        CtsvMetadata metadata = RtsTestUtils.getCtsvMetadata(mockContext);
+        assertNotNull(metadata);
+        assertEquals("unknown", metadata.getVersionName());
+        assertEquals(0L, metadata.getVersionCode());
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void testGetCtsvMetadata_nullContext_throwsNullPointerException() {
+        RtsTestUtils.getCtsvMetadata(null);
     }
 }

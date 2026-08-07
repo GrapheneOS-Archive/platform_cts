@@ -18,6 +18,7 @@ package android.companion.cts.core
 
 import android.annotation.UserIdInt
 import android.companion.AssociationInfo
+import android.companion.AssociationRequest.DEVICE_PROFILE_AUTOMOTIVE_PROJECTION
 import android.companion.AssociationRequest.DEVICE_PROFILE_WATCH
 import android.companion.AssociationRequest.PERMISSION_GROUP_NEARBY
 import android.companion.CompanionDeviceManager
@@ -240,51 +241,32 @@ class BackupAndRestoreTest : CoreTestBase() {
             }
         }
 
+    @Test
+    fun test_applyRestoredPayload_automotiveProjection_doesNotGrantRole() {
+        // Associate with automotive projection profile (which is roleless)
+        targetApp.associate(MAC_ADDRESS_A, DEVICE_PROFILE_AUTOMOTIVE_PROJECTION)
+        assertAssociationsAddedFor(targetApp, MAC_ADDRESS_A)
+        assertRoleRevokedFromApp(targetApp, DEVICE_PROFILE_AUTOMOTIVE_PROJECTION)
+
+        val payload = getBackupPayload(userId)
+
+        // Clean up association
+        targetApp.disassociateAll()
+        assertAssociationsRemovedFor(targetApp)
+
+        // Restore and verify association is restored but role is still not granted
+        applyRestoredPayload(payload, userId)
+        assertAssociationsAddedFor(targetApp, MAC_ADDRESS_A)
+        assertRoleRevokedFromApp(targetApp, DEVICE_PROFILE_AUTOMOTIVE_PROJECTION)
+    }
+
     private fun getBackupPayload(userId: Int) =
             runShellCommand("cmd companiondevice get-backup-payload $userId")
 
     private fun applyRestoredPayload(payload: String, userId: Int) =
             runShellCommand("cmd companiondevice apply-restored-payload $userId $payload")
 
-    private fun assertAssociationsAddedFor(app: AppHelper, macAddress: MacAddress) = waitFor {
-        withShellPermissionIdentity {
-            cdm.getAssociationForPackage(app.userId, app.packageName).stream().anyMatch {
-                it.deviceMacAddress == macAddress
-            }
-        }
-    }.let { matched ->
-        if (!matched) {
-            throw AssertionError("Device $macAddress was not associated with ${app.packageName}.")
-        }
-    }
 
-    private fun assertAssociationsRemovedFor(app: AppHelper) = waitFor {
-        withShellPermissionIdentity {
-            cdm.getAssociationForPackage(app.userId, app.packageName).isEmpty()
-        }
-    }.let { removed ->
-        if (!removed) {
-            throw AssertionError("Associations for ${app.packageName} were not removed.")
-        }
-    }
-
-    fun assertRoleGrantedToApp(app: AppHelper, role: String) =
-            assertTrue(
-                "Role $String should be granted to package ${app.userId}\\${app.packageName}"
-            ) {
-                waitFor(timeout = 1.seconds, interval = 100.milliseconds) {
-                    app.isRoleHolder(role)
-                }
-            }
-
-    fun assertRoleRevokedFromApp(app: AppHelper, role: String) =
-            assertTrue(
-                "$String should be revoked from package ${app.userId}\\${app.packageName}"
-            ) {
-                waitFor(timeout = 1.seconds, interval = 100.milliseconds) {
-                    !app.isRoleHolder(role)
-                }
-            }
 
     private fun <T> asSecondaryProfile(name: String = "CDM-tester", action: (Int) -> T): T {
         // "Success: created user id XX" where XX is the new user ID
@@ -301,9 +283,4 @@ class BackupAndRestoreTest : CoreTestBase() {
     }
 }
 
-private fun CompanionDeviceManager.getAssociationForPackage(
-        @UserIdInt userId: Int,
-        packageName: String
-): List<AssociationInfo> = getAllAssociations(userId).filter {
-    it.belongsToPackage(userId, packageName)
-}
+
