@@ -538,7 +538,23 @@ public class MediaSessionManagerTest {
     @FrameworkSpecificTest
     @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
     @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MEDIA_KEY_LISTENER_FIFO_QUEUE)
     public void testSetOnMediaKeyListener() throws Exception {
+        testSetOnMediaKeyListener(/* delayBetweenKeyDownUpMs= */ 0);
+    }
+
+    // TODO(b/535927965): Remove testSetOnMediaKeyListener_flagDisabled when
+    // com.android.media.mediasession.flags.enable_media_key_listener_fifo_queue flag is cleaned up.
+    @Test
+    @FrameworkSpecificTest
+    @UserTest({UserType.INITIAL_USER, UserType.SECONDARY_USER}) // Requires a full user.
+    @EnsureHasPermission(Manifest.permission.MEDIA_CONTENT_CONTROL)
+    @RequiresFlagsDisabled(Flags.FLAG_ENABLE_MEDIA_KEY_LISTENER_FIFO_QUEUE)
+    public void testSetOnMediaKeyListener_flagDisabled() throws Exception {
+        testSetOnMediaKeyListener(/* delayBetweenKeyDownUpMs= */ 100);
+    }
+
+    private void testSetOnMediaKeyListener(long delayBetweenKeyDownUpMs) throws Exception {
         Handler handler = createHandlerWithScheduledLooperQuit();
         MediaSession session = new MediaSession(getInstrumentation().getTargetContext(), TAG);
         mResourceReleaser.add(session::release);
@@ -561,7 +577,7 @@ public class MediaSessionManagerTest {
         // and any other media sessions don't get the key.
         MediaKeyListener listener = new MediaKeyListener(2, true, handler);
         mSessionManager.setOnMediaKeyListener(listener, handler);
-        simulateMediaKeyInput(KeyEvent.KEYCODE_HEADSETHOOK);
+        simulateMediaKeyInput(KeyEvent.KEYCODE_HEADSETHOOK, delayBetweenKeyDownUpMs);
         assertThat(listener.mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
         assertThat(listener.mKeyEvents).hasSize(2);
         assertKeyEventEquals(
@@ -575,7 +591,7 @@ public class MediaSessionManagerTest {
         // and another media session gets the key.
         listener = new MediaKeyListener(2, false, handler);
         mSessionManager.setOnMediaKeyListener(listener, handler);
-        simulateMediaKeyInput(KeyEvent.KEYCODE_HEADSETHOOK);
+        simulateMediaKeyInput(KeyEvent.KEYCODE_HEADSETHOOK, delayBetweenKeyDownUpMs);
         assertThat(listener.mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
         assertThat(listener.mKeyEvents).hasSize(2);
         assertKeyEventEquals(
@@ -593,7 +609,7 @@ public class MediaSessionManagerTest {
         listener = new MediaKeyListener(1, true, handler);
         mSessionManager.setOnMediaKeyListener(listener, handler);
         mSessionManager.setOnMediaKeyListener(null, handler);
-        simulateMediaKeyInput(KeyEvent.KEYCODE_HEADSETHOOK);
+        simulateMediaKeyInput(KeyEvent.KEYCODE_HEADSETHOOK, delayBetweenKeyDownUpMs);
         assertThat(listener.mCountDownLatch.await(WAIT_MS, TimeUnit.MILLISECONDS)).isFalse();
         assertThat(listener.mKeyEvents).isEmpty();
     }
@@ -998,13 +1014,19 @@ public class MediaSessionManagerTest {
         return new Handler(looper);
     }
 
-    // This uses public APIs to dispatch key events, so sessions would consider this as
-    // 'media key event from this application'.
     private void simulateMediaKeyInput(int keyCode) {
+        simulateMediaKeyInput(keyCode, /* delayBetweenKeyDownUpMs= */ 0);
+    }
+
+    // TODO(b/535927965): Remove delayBetweenKeyDownUpMs parameter when
+    // com.android.media.mediasession.flags.enable_media_key_listener_fifo_queue flag is cleaned up.
+    private void simulateMediaKeyInput(int keyCode, long delayBetweenKeyDownUpMs) {
         long downTime = SystemClock.uptimeMillis();
         mAudioManager.dispatchMediaKeyEvent(
                 new KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode, /* repeat= */ 0));
-        SystemClock.sleep(100);
+        if (delayBetweenKeyDownUpMs > 0) {
+            SystemClock.sleep(delayBetweenKeyDownUpMs);
+        }
         mAudioManager.dispatchMediaKeyEvent(
                 new KeyEvent(
                         downTime,
