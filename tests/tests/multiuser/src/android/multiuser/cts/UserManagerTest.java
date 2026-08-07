@@ -1330,7 +1330,10 @@ public final class UserManagerTest {
     @EnsureDoesNotHavePermission({QUERY_USERS})
     @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL})
     public void testSetUserAdmin_sendsBroadcast_requiresQueryUsersPermission() throws Exception {
-        assumeTrue(mUserManager.supportsMultipleUsers());
+        assumeTrue("Device does not support multiple users", mUserManager.supportsMultipleUsers());
+        assumeFalse(
+                "Device has DISALLOW_GRANT_ADMIN restriction active",
+                mUserManager.hasUserRestriction(UserManager.DISALLOW_GRANT_ADMIN));
 
         UserInfo user =
                 mUserManager.createUser("TestUser", UserManager.USER_TYPE_FULL_SECONDARY, 0);
@@ -1363,7 +1366,10 @@ public final class UserManagerTest {
     @EnsureDoesNotHavePermission({QUERY_USERS})
     @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL})
     public void testRevokeUserAdmin_sendsBroadcast_requiresQueryUsersPermission() throws Exception {
-        assumeTrue(mUserManager.supportsMultipleUsers());
+        assumeTrue("Device does not support multiple users", mUserManager.supportsMultipleUsers());
+        assumeFalse(
+                "Device has DISALLOW_GRANT_ADMIN restriction active",
+                mUserManager.hasUserRestriction(UserManager.DISALLOW_GRANT_ADMIN));
 
         UserInfo user =
                 mUserManager.createUser(
@@ -1397,7 +1403,10 @@ public final class UserManagerTest {
     @ApiTest(apis = {"android.os.UserManager#ACTION_USER_ADMIN_STATUS_CHANGED"})
     @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL, QUERY_USERS})
     public void testSetUserAdmin_sendsBroadcast() throws Exception {
-        assumeTrue(mUserManager.supportsMultipleUsers());
+        assumeTrue("Device does not support multiple users", mUserManager.supportsMultipleUsers());
+        assumeFalse(
+                "Device has DISALLOW_GRANT_ADMIN restriction active",
+                mUserManager.hasUserRestriction(UserManager.DISALLOW_GRANT_ADMIN));
 
         UserInfo user =
                 mUserManager.createUser("TestUser", UserManager.USER_TYPE_FULL_SECONDARY, 0);
@@ -1426,7 +1435,10 @@ public final class UserManagerTest {
     @ApiTest(apis = {"android.os.UserManager#ACTION_USER_ADMIN_STATUS_CHANGED"})
     @EnsureHasPermission({MANAGE_USERS, CREATE_USERS, INTERACT_ACROSS_USERS_FULL, QUERY_USERS})
     public void testRevokeUserAdmin_sendsBroadcast() throws Exception {
-        assumeTrue(mUserManager.supportsMultipleUsers());
+        assumeTrue("Device does not support multiple users", mUserManager.supportsMultipleUsers());
+        assumeFalse(
+                "Device has DISALLOW_GRANT_ADMIN restriction active",
+                mUserManager.hasUserRestriction(UserManager.DISALLOW_GRANT_ADMIN));
 
         UserInfo user =
                 mUserManager.createUser(
