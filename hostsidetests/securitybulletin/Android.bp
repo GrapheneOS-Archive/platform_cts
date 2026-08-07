@@ -39,6 +39,7 @@ java_test_host {
         ":hotspot",
         ":Bug-465446148-helperApp",
         ":Bug-465446148-testApp",
+        ":BUG-523171206",
     ],
     per_testcase_directory: true,
 }
