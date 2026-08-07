@@ -38,7 +38,7 @@
         <android.view.cts.MockView
             android:id="@+id/scroll_view"
             android:layout_width="100px"
-            android:layout_height="20px"
+            android:layout_height="2px"
             android:scrollbars="horizontal|vertical"
             android:fadingEdge="horizontal|vertical"
             android:scrollIndicators="top|bottom"
@@ -51,7 +51,7 @@
         <android.view.cts.MockView
             android:id="@+id/scroll_view_2"
             android:layout_width="100px"
-            android:layout_height="20px"
+            android:layout_height="2px"
             android:scrollbars="horizontal|vertical"
             android:requiresFadingEdge="horizontal|vertical"
             android:fadingEdgeLength="20px"
@@ -63,7 +63,7 @@
         <android.view.cts.MockView
             android:id="@+id/scroll_view_3"
             android:layout_width="100px"
-            android:layout_height="20px"
+            android:layout_height="2px"
             android:scrollbars="horizontal|vertical"
             android:scrollbarThumbVertical="@drawable/scrollbar_no_size"
             android:scrollbarTrackVertical="@null"
@@ -73,7 +73,7 @@
         <android.view.cts.MockView
             android:id="@+id/scroll_view_4"
             android:layout_width="100px"
-            android:layout_height="20px"
+            android:layout_height="2px"
             android:scrollbars="horizontal|vertical"
             android:scrollbarThumbVertical="@drawable/scrollbar_thumb"
             android:scrollbarTrackVertical="@null"
@@ -83,7 +83,7 @@
         <android.view.cts.MockView
             android:id="@+id/scroll_view_5"
             android:layout_width="100px"
-            android:layout_height="20px"
+            android:layout_height="2px"
             android:scrollbars="horizontal|vertical"
             android:scrollbarThumbVertical="@drawable/scrollbar_thumb"
             android:scrollbarTrackVertical="@drawable/scrollbar_track"
@@ -93,7 +93,7 @@
         <android.view.cts.MockView
             android:id="@+id/scroll_view_6"
             android:layout_width="100px"
-            android:layout_height="20px"
+            android:layout_height="2px"
             android:scrollbars="horizontal|vertical"
             android:scrollbarThumbVertical="@drawable/scrollbar_thumb"
             android:scrollbarTrackVertical="@drawable/scrollbar_no_size"
@@ -105,6 +105,8 @@
             android:fitsSystemWindows="true"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"/>
+
+
 
         <android.view.cts.MockView
                 android:id="@+id/mock_view_padding_full"
