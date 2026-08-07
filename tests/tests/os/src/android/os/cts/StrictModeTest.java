@@ -61,6 +61,7 @@ import android.os.strictmode.InstanceCountViolation;
 import android.os.strictmode.LeakedClosableViolation;
 import android.os.strictmode.NetworkViolation;
 import android.os.strictmode.NonSdkApiUsedViolation;
+import android.os.strictmode.TaskTrampolineViolation;
 import android.os.strictmode.UnbufferedIoViolation;
 import android.os.strictmode.UnsafeIntentLaunchViolation;
 import android.os.strictmode.UntaggedSocketViolation;
@@ -68,6 +69,7 @@ import android.os.strictmode.Violation;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.AppModeInstant;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.system.Os;
 import android.system.OsConstants;
 import android.util.Log;
@@ -1515,4 +1517,38 @@ public class StrictModeTest extends StrictModeTestBase {
         }
     }
 
+    @Test
+    @ApiTest(
+            apis = {
+                "android.os.StrictMode.VmPolicy.Builder#detectTaskTrampoline",
+                "android.os.strictmode.TaskTrampolineViolation#TaskTrampolineViolation",
+            })
+    @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_STRICT_MODE_TASK_TRAMPOLINE)
+    public void testTaskTrampoline_policySet_detectsViolation() throws Exception {
+        final LinkedBlockingQueue<Violation> violations = new LinkedBlockingQueue<>();
+        StrictMode.setVmPolicy(
+                new StrictMode.VmPolicy.Builder()
+                        .detectTaskTrampoline()
+                        .penaltyListener(
+                                Executors.newSingleThreadExecutor(),
+                                violation -> violations.add(violation))
+                        .build());
+
+        assertTrue(StrictMode.vmTaskTrampolineEnabled());
+
+        StrictMode.onTaskTrampolineDetected("Task Trampoline Test Violation");
+        Violation violation = violations.poll(5, TimeUnit.SECONDS);
+        assertThat(violation).isInstanceOf(TaskTrampolineViolation.class);
+        assertThat(violation.getMessage()).contains("Task Trampoline Test Violation");
+    }
+
+    @Test
+    @ApiTest(apis = {"android.os.StrictMode.VmPolicy.Builder#permitTaskTrampoline"})
+    @RequiresFlagsEnabled(com.android.window.flags.Flags.FLAG_STRICT_MODE_TASK_TRAMPOLINE)
+    public void testTaskTrampoline_policyPermitted_noViolation() throws Exception {
+        StrictMode.setVmPolicy(
+                new StrictMode.VmPolicy.Builder().permitTaskTrampoline().penaltyLog().build());
+
+        assertThat(StrictMode.vmTaskTrampolineEnabled()).isFalse();
+    }
 }
