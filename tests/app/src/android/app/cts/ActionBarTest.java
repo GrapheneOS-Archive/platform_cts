@@ -26,6 +26,8 @@ import android.view.KeyEvent;
 import android.view.ViewConfiguration;
 import android.view.Window;
 
+import com.android.compatibility.common.util.PollingCheck;
+
 import java.util.concurrent.TimeUnit;
 
 public class ActionBarTest extends ActivityInstrumentationTestCase2<ActionBarActivity> {
@@ -97,13 +99,14 @@ public class ActionBarTest extends ActivityInstrumentationTestCase2<ActionBarAct
                 isVisible -> menuIsVisible[0] = isVisible);
         // Wait here for test activity to gain focus before sending keyevent.
         // Visibility listener needs the action bar to be visible.
+        assertTrue(mActivity.windowFocusSignal.await(5000, TimeUnit.MILLISECONDS));
         getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MENU);
 
+        PollingCheck.waitFor(5000, () -> menuIsVisible[0]);
         assertTrue(menuIsVisible[0]);
-        assertTrue(mActivity.windowFocusSignal.await(1000, TimeUnit.MILLISECONDS));
-        getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MENU);
 
-        assertTrue(mActivity.windowFocusSignal.await(1000, TimeUnit.MILLISECONDS));
+        getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MENU);
+        PollingCheck.waitFor(5000, () -> !menuIsVisible[0]);
         assertFalse(menuIsVisible[0]);
     }
 
