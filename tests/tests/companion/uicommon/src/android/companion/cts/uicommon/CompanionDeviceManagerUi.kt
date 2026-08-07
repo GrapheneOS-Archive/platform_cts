@@ -170,8 +170,7 @@ open class CompanionDeviceManagerUi(private val ui: UiDevice) {
 
         private val TIMEOUT_MESSAGE = By.res(PACKAGE_NAME, "timeout_message")
 
-        private val CLICKABLE_BUTTON =
-                By.pkg(PACKAGE_NAME).clazz(".Button").clickable(true)
+        private val CLICKABLE_BUTTON = By.pkg(PACKAGE_NAME).clickable(true)
         private val POSITIVE_BUTTON = By.copy(CLICKABLE_BUTTON).res(PACKAGE_NAME, "btn_positive")
         private val NEGATIVE_BUTTON = By.copy(CLICKABLE_BUTTON).res(PACKAGE_NAME, "btn_negative")
         private val NEGATIVE_BUTTON_MULTIPLE_DEVICES = By.pkg(PACKAGE_NAME)

@@ -18,7 +18,6 @@ package android.companion.cts.core
 
 import android.Manifest.permission.MANAGE_COMPANION_DEVICES
 import android.Manifest.permission.USE_COMPANION_TRANSPORTS
-import android.companion.CompanionDeviceManager
 import android.companion.CompanionDeviceManager.ERROR_TRUST_RESUMPTION_FAILED
 import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_TRUST_PAIRING
 import android.companion.CompanionDeviceManager.MESSAGE_REQUEST_TRUST_RESUMPTION
@@ -37,10 +36,12 @@ import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.UiDevice
+import com.android.compatibility.common.util.FeatureUtil
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,6 +87,11 @@ class TrustResumptionTest : CoreTestBase() {
 
     @Test
     fun test_trustResumption_trustedAssociation_initiatesResumption() {
+        assumeFalse(
+            "Skipping initiator-dependent trust resumption test for wear devices",
+            FeatureUtil.isWatch()
+        )
+
         targetApp.associate(MAC_ADDRESS_A)
         val associationId = cdm.myAssociations[0].id
         val input = MessageFeeder()
@@ -138,6 +144,11 @@ class TrustResumptionTest : CoreTestBase() {
 
     @Test
     fun test_trustResumption_macMismatch_invokesFailureCallback() {
+        assumeFalse(
+            "Skipping initiator-dependent trust resumption test for wear devices",
+            FeatureUtil.isWatch()
+        )
+
         targetApp.associate(MAC_ADDRESS_A)
         val associationId = cdm.myAssociations[0].id
         val input = MessageFeeder()
@@ -186,7 +197,8 @@ class TrustResumptionTest : CoreTestBase() {
         val resumeMessage = outputResume.getNextMessage(MESSAGE_REQUEST_TRUST_RESUMPTION)
         assertNotNull(resumeMessage)
 
-        // Feed back an invalid resumption response (e.g. 32 zeros) to force MAC verification mismatch
+        // Feed back an invalid resumption response (e.g. 32 zeros) to force MAC verification
+        // mismatch
         val invalidToken = CdmMessage(MESSAGE_REQUEST_TRUST_RESUMPTION, 1, ByteArray(32) { 0 })
         inputResume.feedMessage(invalidToken)
 

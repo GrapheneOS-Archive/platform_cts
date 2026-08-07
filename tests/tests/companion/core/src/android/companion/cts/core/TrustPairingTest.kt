@@ -40,9 +40,11 @@ import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.UiDevice
+import com.android.compatibility.common.util.FeatureUtil
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,22 +82,34 @@ class TrustPairingTest : CoreTestBase() {
 
     @Test
     fun test_requestDeviceTrustPairing_missingTransport_failsImmediately() {
+        assumeFalse("Skipping initiator test for wear devices", FeatureUtil.isWatch())
+
         targetApp.associate(MAC_ADDRESS_A)
         val associationId = cdm.myAssociations[0].id
         val callback = RecordingTrustPairingCallback()
 
         withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
-            cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(), context.mainExecutor, callback)
+            cdm.requestDeviceTrustPairing(
+                associationId,
+                null,
+                intArrayOf(),
+                context.mainExecutor,
+                callback
+            )
         }
 
         assertTrue(
             waitFor { callback.errorCode == ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED },
-            "Expected callback.errorCode to be ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED ($ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED), but was ${callback.errorCode}"
+            "Expected callback.errorCode to be " +
+                "ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED " +
+                "($ERROR_TRUST_PAIRING_TRANSPORT_NOT_ATTACHED), but was ${callback.errorCode}"
         )
     }
 
     @Test
     fun test_requestDeviceTrustPairing_initiatorFlow() {
+        assumeFalse("Skipping initiator test for wear devices", FeatureUtil.isWatch())
+
         targetApp.associate(MAC_ADDRESS_A)
         val associationId = cdm.myAssociations[0].id
         val input = MessageFeeder()
@@ -105,7 +119,13 @@ class TrustPairingTest : CoreTestBase() {
         val callback = RecordingTrustPairingCallback()
 
         withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
-            cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION), context.mainExecutor, callback)
+            cdm.requestDeviceTrustPairing(
+                associationId,
+                null,
+                intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION),
+                context.mainExecutor,
+                callback
+            )
         }
 
         // 1. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
@@ -140,7 +160,11 @@ class TrustPairingTest : CoreTestBase() {
         assertTrue(waitFor { callback.trustedAssociation != null })
         assertNotNull(cdm.myAssociations[0].trustTypes)
         assertEquals(2, cdm.myAssociations[0].trustTypes!!.size)
-        assertTrue(cdm.myAssociations[0].trustTypes!!.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
+        assertTrue(
+            cdm.myAssociations[0].trustTypes!!.contentEquals(
+                intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)
+            )
+        )
     }
 
     @Test
@@ -151,12 +175,22 @@ class TrustPairingTest : CoreTestBase() {
         val output = MessageDemuxer {}
         cdm.attachSystemDataTransport(associationId, input, output)
 
-        // 1. Simulate remote initiator sending MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01) and both trust types (0, 2)
-        val remoteInit = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2))
+        // 1. Simulate remote initiator sending MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
+        // and both trust types (0, 2)
+        val remoteInit =
+            CdmMessage(
+                MESSAGE_REQUEST_TRUST_PAIRING,
+                1,
+                byteArrayOf(
+                    0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2
+                )
+            )
         input.feedMessage(remoteInit)
 
         // 2. Verify responder companion app receives onTrustPairingResponsePending
-        PrimaryCompanionService.waitToTrustPairingResponsePending(expectedAssociationId = associationId)
+        PrimaryCompanionService.waitToTrustPairingResponsePending(
+            expectedAssociationId = associationId
+        )
 
         // 3. Simulate User Clicking "Allow" on the Responder confirmation dialog
         confirmationUi.scrollToBottom()
@@ -177,11 +211,17 @@ class TrustPairingTest : CoreTestBase() {
         PrimaryCompanionService.waitToDeviceTrusted(expectedAssociationId = associationId)
         assertNotNull(cdm.myAssociations[0].trustTypes)
         assertEquals(2, cdm.myAssociations[0].trustTypes!!.size)
-        assertTrue(cdm.myAssociations[0].trustTypes!!.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
+        assertTrue(
+            cdm.myAssociations[0].trustTypes!!.contentEquals(
+                intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)
+            )
+        )
     }
 
     @Test
     fun test_requestDeviceTrustPairing_initiatorFlow_withOob() {
+        assumeFalse("Skipping initiator test for wear devices", FeatureUtil.isWatch())
+
         targetApp.associate(MAC_ADDRESS_A)
         val associationId = cdm.myAssociations[0].id
         val input = MessageFeeder()
@@ -194,7 +234,13 @@ class TrustPairingTest : CoreTestBase() {
             .build()
 
         withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
-            cdm.requestDeviceTrustPairing(associationId, oobRequest, intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION), context.mainExecutor, callback)
+            cdm.requestDeviceTrustPairing(
+                associationId,
+                oobRequest,
+                intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION),
+                context.mainExecutor,
+                callback
+            )
         }
 
         // 1. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
@@ -229,7 +275,11 @@ class TrustPairingTest : CoreTestBase() {
         assertTrue(waitFor { callback.trustedAssociation != null })
         assertNotNull(cdm.myAssociations[0].trustTypes)
         assertEquals(2, cdm.myAssociations[0].trustTypes!!.size)
-        assertTrue(cdm.myAssociations[0].trustTypes!!.contentEquals(intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)))
+        assertTrue(
+            cdm.myAssociations[0].trustTypes!!.contentEquals(
+                intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION, TRUST_TYPE_CROSS_DEVICE_AUTHENTICATION)
+            )
+        )
 
         // 7. Check if BT is ON first; if not ON, assert ERROR_TRUST_OUT_OF_BAND_PAIRING_FAILED
         val btAdapter = context.getSystemService(BluetoothManager::class.java)?.adapter
@@ -238,7 +288,8 @@ class TrustPairingTest : CoreTestBase() {
             return
         }
 
-        // 8. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with OOB_REQ flag (0x04) after trust is established
+        // 8. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with OOB_REQ flag (0x04)
+        // after trust is established
         val oobReqMessage = output.getNextMessage(MESSAGE_REQUEST_TRUST_PAIRING)
         assertNotNull(oobReqMessage)
         assertEquals(0x04.toByte(), oobReqMessage!!.payload[0])
@@ -246,6 +297,8 @@ class TrustPairingTest : CoreTestBase() {
 
     @Test
     fun test_requestDeviceTrustPairing_remoteCancel_triggersOnTrustPairingCanceledFromRemote() {
+        assumeFalse("Skipping initiator test for wear devices", FeatureUtil.isWatch())
+
         targetApp.associate(MAC_ADDRESS_A)
         val associationId = cdm.myAssociations[0].id
         val input = MessageFeeder()
@@ -255,7 +308,13 @@ class TrustPairingTest : CoreTestBase() {
         val callback = RecordingTrustPairingCallback()
 
         withShellPermissionIdentity(USE_COMPANION_TRANSPORTS, MANAGE_COMPANION_DEVICES) {
-            cdm.requestDeviceTrustPairing(associationId, null, intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION), context.mainExecutor, callback)
+            cdm.requestDeviceTrustPairing(
+                associationId,
+                null,
+                intArrayOf(TRUST_TYPE_SCREEN_AUTOMATION),
+                context.mainExecutor,
+                callback
+            )
         }
 
         // 1. Verify initiator sends out MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
@@ -279,7 +338,7 @@ class TrustPairingTest : CoreTestBase() {
     }
 
     @Test
-    fun test_requestDeviceTrustPairing_responderFlow_remoteCancel_triggersCompanionServiceOnTrustPairingCanceledFromRemote() {
+    fun test_requestDeviceTrustPairing_responderFlow_remoteCancel_triggersCompanionService() {
         targetApp.associate(MAC_ADDRESS_A)
         val associationId = cdm.myAssociations[0].id
         val input = MessageFeeder()
@@ -287,18 +346,30 @@ class TrustPairingTest : CoreTestBase() {
         cdm.attachSystemDataTransport(associationId, input, output)
 
         // 1. Simulate remote initiator sending MESSAGE_REQUEST_TRUST_PAIRING with INIT flag (0x01)
-        val remoteInit = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 1, byteArrayOf(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2))
+        val remoteInit =
+            CdmMessage(
+                MESSAGE_REQUEST_TRUST_PAIRING,
+                1,
+                byteArrayOf(
+                    0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2
+                )
+            )
         input.feedMessage(remoteInit)
 
         // 2. Verify responder companion app service receives onTrustPairingResponsePending
-        PrimaryCompanionService.waitToTrustPairingResponsePending(expectedAssociationId = associationId)
+        PrimaryCompanionService.waitToTrustPairingResponsePending(
+            expectedAssociationId = associationId
+        )
 
         // 3. Simulate remote initiator sending TRUST_PAIRING_MSG_CANCEL (0x03)
         val remoteCancel = CdmMessage(MESSAGE_REQUEST_TRUST_PAIRING, 2, byteArrayOf(0x03))
         input.feedMessage(remoteCancel)
 
-        // 4. Verify responder companion app service receives CompanionDeviceService.onTrustPairingCanceledFromRemote
-        PrimaryCompanionService.waitToTrustPairingCanceledFromRemote(expectedAssociationId = associationId)
+        // 4. Verify responder companion app service receives
+        // CompanionDeviceService.onTrustPairingCanceledFromRemote
+        PrimaryCompanionService.waitToTrustPairingCanceledFromRemote(
+            expectedAssociationId = associationId
+        )
     }
 }
 
@@ -312,7 +383,10 @@ class RecordingTrustPairingCallback : CompanionDeviceManager.TrustPairingCallbac
         pendingIntentSender = intentSender
     }
 
-    override fun onTrustPairingCanceledFromRemote(association: android.companion.AssociationInfo, cancelIntentSender: android.content.IntentSender) {
+    override fun onTrustPairingCanceledFromRemote(
+        association: android.companion.AssociationInfo,
+        cancelIntentSender: android.content.IntentSender
+    ) {
         this.cancelIntentSender = cancelIntentSender
     }
 
