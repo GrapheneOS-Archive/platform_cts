@@ -67,6 +67,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.RemoteException;
 import android.os.SystemClock;
+import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.permission.PermissionManager;
 import android.permission.cts.PermissionUtils;
@@ -81,6 +82,7 @@ import android.util.SparseArray;
 import androidx.annotation.NonNull;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.FlakyTest;
+import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -130,6 +132,11 @@ public final class ServiceTest {
     private static final int STATE_STOP_SELF_SUCCESS_UNBIND = 6;
     private static final int DELAY = 5000;
     private static final int BIND_ISOLATED_SERVICE_TIMEOUT_MINUTES = 1;
+    private static final int HW_TIMEOUT_MULTIPLIER =
+            SystemProperties.getInt("ro.hw_timeout_multiplier", 1);
+    private static final long BIND_DELAY_MS = 3000L;
+    // Longer than ActivityManagerConstants#SERVICE_TIMEOUT (default 20s) to allow ANR to trigger.
+    private static final long WAIT_TIME_FOR_ANR = 30000L * HW_TIMEOUT_MULTIPLIER;
     private static final String EXIST_CONN_TO_RECEIVE_SERVICE =
             "existing connection to receive service";
     private static final String EXIST_CONN_TO_LOSE_SERVICE = "existing connection to lose service";
@@ -2944,5 +2951,70 @@ public final class ServiceTest {
             new LruOrderItem(connections[0], 0),
         });
         doUnbind(mContext, connections, 0, BINDING_ANY);
+    }
+
+    @LargeTest
+    @Test
+    public void testEarlyUnbindDoesNotKillService() throws Exception {
+        final ActivityManager am = mContext.getSystemService(ActivityManager.class);
+        final ComponentName serviceComponent =
+                ComponentName.unflattenFromString(EXTERNAL_SERVICE_COMPONENT);
+        final Bundle bundle = new Bundle();
+        final IBinderParcelable parcelable = new IBinderParcelable(mStateReceiver);
+        bundle.putParcelable(LocalService.REPORT_OBJ_NAME, parcelable);
+
+        SystemUtil.runShellCommand(
+                InstrumentationRegistry.getInstrumentation(),
+                "cmd deviceidle whitelist +" + EXTERNAL_SERVICE_PACKAGE);
+
+        final EmptyConnection conn = new EmptyConnection();
+        try {
+            // 1. Start the service in an external UID so it stays alive independently of bindings
+            mExpectedServiceState = STATE_START_1;
+            mContext.startService(new Intent(mExternalService).putExtras(bundle));
+            mLaunchpadHelper.waitForResultOrThrow(DELAY, "external service to start first time");
+
+            final int initialPid =
+                    SystemUtil.callWithShellPermissionIdentity(
+                                    () -> am.getRunningServices(Integer.MAX_VALUE))
+                            .stream()
+                            .filter(info -> serviceComponent.equals(info.service))
+                            .mapToInt(info -> info.pid)
+                            .findFirst()
+                            .orElse(-1);
+            assertThat(initialPid).isGreaterThan(0);
+
+            // 2. Bind to the external service with the action to delay returning from onBind
+            final Intent bindIntent = new Intent(mExternalService);
+            bindIntent.setAction(LocalService.ACTION_DELAY_BIND);
+            bindIntent.putExtra(LocalService.EXTRA_DELAY_MS, BIND_DELAY_MS);
+
+            assertThat(mContext.bindService(bindIntent, conn, Context.BIND_AUTO_CREATE)).isTrue();
+
+            // 3. Immediately unbind before onBind returns and before publishService is called
+            mContext.unbindService(conn);
+
+            // 4. Wait for onBind to finish sleeping, publishService to complete, and verify
+            // no ANR occurs
+            SystemClock.sleep(WAIT_TIME_FOR_ANR);
+
+            // 5. Confirm with ShellPermissionIdentity that the running service in the external
+            // UID has not been killed
+            final List<ActivityManager.RunningServiceInfo> runningServices =
+                    SystemUtil.callWithShellPermissionIdentity(
+                            () -> am.getRunningServices(Integer.MAX_VALUE));
+            final boolean isRunning =
+                    runningServices.stream()
+                            .anyMatch(
+                                    info ->
+                                            serviceComponent.equals(info.service)
+                                                    && info.pid == initialPid
+                                                    && info.crashCount == 0);
+            assertThat(isRunning).isTrue();
+        } finally {
+            SystemUtil.runShellCommand(
+                    InstrumentationRegistry.getInstrumentation(),
+                    "cmd deviceidle whitelist -" + EXTERNAL_SERVICE_PACKAGE);
+        }
     }
 }
