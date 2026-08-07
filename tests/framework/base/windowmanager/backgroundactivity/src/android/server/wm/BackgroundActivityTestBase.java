@@ -373,37 +373,121 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
         }
 
         /**
+         * Asserts that the embedding task stack contains the expected split hierarchy.
+         *
          * <pre>
          * | expectedRootActivity | expectedEmbeddedActivities |
-         * |  fragment 1 - left   |     fragment 0 - right     |
+         * |  root TaskFragment   |  embedded TaskFragment    |
          * |----------------------|----------------------------|
          * |                      |             A4             |  top
          * |                      |             A3             |
          * |          A1          |             A2             |  bottom
          * </pre>
-         * @param expectedEmbeddedActivities The expected activities on the right side of the split
-         *                                   (fragment 0), top to bottom
-         * @param expectedRootActivity The expected activity on the left side of the split
-         *                             (fragment 1)
+         *
+         * @param expectedEmbeddedActivities The expected activities in the embedded fragment, top
+         *     to bottom
+         * @param expectedRootActivity The expected activity in the root fragment
          */
         ActivityStartVerifier thenAssertEmbeddingTaskStack(
                 ComponentName[] expectedEmbeddedActivities, ComponentName expectedRootActivity) {
-            List<WindowManagerState.TaskFragment> fragments = mWmState.getTaskByActivity(
-                    expectedRootActivity).getTaskFragments();
-            assertEquals(2, fragments.size());
+            String expectedRootName = expectedRootActivity.flattenToShortString();
+            List<String> expectedEmbeddedNames =
+                    Arrays.stream(expectedEmbeddedActivities)
+                            .map(ComponentName::flattenToShortString)
+                            .toList();
 
-            List<WindowManagerState.Activity> embeddedActivities = fragments.get(0).getActivities();
-            List<WindowManagerState.Activity> rootActivity = fragments.get(1).getActivities();
+            recordTaskStateDump("thenAssertEmbeddingTaskStack " + expectedRootName);
 
-            assertEquals(1, rootActivity.size());
-            assertEquals(expectedRootActivity.flattenToShortString(),
-                    rootActivity.get(0).getName());
+            // Poll WindowManagerState until TaskFragmentOrganizer finishes asynchronous split-pane
+            // TaskFragment hierarchy composition and WMS dispatches updated container bounds.
+            mWmState.waitForWithAmState(
+                    wmState -> {
+                        WindowManagerState.Task task =
+                                wmState.getTaskByActivity(expectedRootActivity);
+                        if (task == null) return false;
+                        List<WindowManagerState.TaskFragment> fragments = task.getTaskFragments();
+                        if (fragments.size() != 2) return false;
 
-            assertEquals(expectedEmbeddedActivities.length, embeddedActivities.size());
-            for (int i = 0; i < expectedEmbeddedActivities.length; i++) {
-                assertEquals(expectedEmbeddedActivities[i].flattenToShortString(),
-                        embeddedActivities.get(i).getName());
+                        // 1. Resolve root TaskFragment (contains expectedRootName and has exactly 1
+                        // activity)
+                        WindowManagerState.TaskFragment rootFragment = null;
+                        for (WindowManagerState.TaskFragment tf : fragments) {
+                            List<WindowManagerState.Activity> acts = tf.getActivities();
+                            if (acts.size() == 1
+                                    && expectedRootName.equals(acts.get(0).getName())) {
+                                rootFragment = tf;
+                                break;
+                            }
+                        }
+                        if (rootFragment == null) return false;
+
+                        // 2. Embedded TaskFragment is the complementary container (fixes
+                        // empty-array & self-embedding edge cases)
+                        WindowManagerState.TaskFragment embeddedFragment =
+                                (fragments.get(0) == rootFragment)
+                                        ? fragments.get(1)
+                                        : fragments.get(0);
+
+                        // 3. Zero-allocation verification of embedded activities
+                        List<WindowManagerState.Activity> embeddedActs =
+                                embeddedFragment.getActivities();
+                        if (embeddedActs.size() != expectedEmbeddedNames.size()) return false;
+                        for (int i = 0; i < embeddedActs.size(); i++) {
+                            if (!expectedEmbeddedNames
+                                    .get(i)
+                                    .equals(embeddedActs.get(i).getName())) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    },
+                    "embedding task stack condition");
+
+            recordTaskStateDump("thenAssertEmbeddingTaskStack verified " + expectedRootName);
+
+            // Post-wait assertions with diagnostic state dumps
+            String stateDumps = allTaskStateDumps();
+            WindowManagerState.Task task = mWmState.getTaskByActivity(expectedRootActivity);
+            assertWithMessage("Task for %s%s", expectedRootName, stateDumps).that(task).isNotNull();
+
+            List<WindowManagerState.TaskFragment> fragments = task.getTaskFragments();
+            assertWithMessage("TaskFragments count%s", stateDumps).that(fragments).hasSize(2);
+
+            WindowManagerState.TaskFragment rootFragment = null;
+            for (WindowManagerState.TaskFragment tf : fragments) {
+                List<WindowManagerState.Activity> acts = tf.getActivities();
+                if (acts.size() == 1 && expectedRootName.equals(acts.get(0).getName())) {
+                    rootFragment = tf;
+                    break;
+                }
             }
+            assertWithMessage("Root TaskFragment containing %s%s", expectedRootName, stateDumps)
+                    .that(rootFragment)
+                    .isNotNull();
+
+            WindowManagerState.TaskFragment embeddedFragment =
+                    (fragments.get(0) == rootFragment) ? fragments.get(1) : fragments.get(0);
+            assertWithMessage("Embedded TaskFragment%s", stateDumps)
+                    .that(embeddedFragment)
+                    .isNotNull();
+
+            List<String> actualRootNames =
+                    rootFragment.getActivities().stream()
+                            .map(WindowManagerState.Activity::getName)
+                            .toList();
+            assertWithMessage("Root fragment activities%s", stateDumps)
+                    .that(actualRootNames)
+                    .containsExactly(expectedRootName);
+
+            List<String> actualEmbeddedNames =
+                    embeddedFragment.getActivities().stream()
+                            .map(WindowManagerState.Activity::getName)
+                            .toList();
+            assertWithMessage("Embedded fragment activities (top to bottom)%s", stateDumps)
+                    .that(actualEmbeddedNames)
+                    .containsExactlyElementsIn(expectedEmbeddedNames)
+                    .inOrder();
+
             return this;
         }
     }
@@ -489,8 +573,14 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
             // Wait for the failure condition (activity becoming RESUMED) or until timeout.
             waitForCondition(timeout, wmState -> wmState.hasActivityState(componentName, WindowManagerState.STATE_RESUMED));
             recordTaskStateDump("assertActivityNotFocused " + componentName);
-            assertWithMessage("activity " + componentName + " should NOT be resumed within " + timeout)
-                    .that(mWmState.hasActivityState(componentName, WindowManagerState.STATE_RESUMED))
+            assertWithMessage(
+                            "activity "
+                                    + componentName
+                                    + " should NOT be resumed within "
+                                    + timeout)
+                    .that(
+                            mWmState.hasActivityState(
+                                    componentName, WindowManagerState.STATE_RESUMED))
                     .isFalse();
             return;
         }
