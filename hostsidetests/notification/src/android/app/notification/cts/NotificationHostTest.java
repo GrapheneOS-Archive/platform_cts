@@ -21,6 +21,7 @@ import static com.google.common.truth.Truth.assertThat;
 import android.content.ComponentNameProto;
 import android.host.multiuser.BaseMultiUserTest;
 import android.platform.test.annotations.DesktopTest;
+import android.platform.test.annotations.RequiresDevice;
 import android.service.notification.ManagedServiceInfoProto;
 import android.service.notification.ManagedServicesProto;
 import android.service.notification.NotificationServiceDumpProto;
@@ -35,6 +36,7 @@ import org.junit.runner.RunWith;
 
 @RunWith(DeviceJUnit4ClassRunner.class)
 @DesktopTest(cujs = {"b/416196055"})
+@RequiresDevice
 public class NotificationHostTest extends BaseMultiUserTest {
 
     private static final String APP_APK = "CtsNotificationListenerApp.apk";
