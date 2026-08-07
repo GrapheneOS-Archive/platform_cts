@@ -1917,7 +1917,16 @@ public class WebViewTest extends SharedWebViewTest {
         int origY = mOnUiThread.getScrollY();
         int half = dimension / 2;
         Rect rect = new Rect(half, half, half + 1, half + 1);
+
+        // Note: this next line of code violates the API contract for
+        // requestChildRectangleOnScreen(). The API clearly states that `child` must be a direct
+        // child of the viewgroup. In this case, the view group and the child are the same: these
+        // both resolve to `mWebView`. We want to keep this even though it's a misuse because we
+        // know there are real apps which rely on calling the API this way in WebView. See
+        // internal bug http://b/523153630 for the detailed info. We may consider changing this in
+        // the future with a careful appcompat rollout.
         assertTrue(mOnUiThread.requestChildRectangleOnScreen(mWebView, rect, true));
+
         // In a few cases the values returned by getScrollX/getScrollY don't update immediately
         // even though the scroll was in fact issued, so we poll for it.
         new PollingCheck(WebkitUtils.TEST_TIMEOUT_MS) {
