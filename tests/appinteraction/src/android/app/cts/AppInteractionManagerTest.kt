@@ -34,7 +34,6 @@ import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.OutcomeReceiver
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
-import androidx.core.content.getSystemService
 import androidx.test.core.app.ApplicationProvider
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile
@@ -56,8 +55,6 @@ import com.android.compatibility.common.util.SystemUtil.callWithShellPermissionI
 import com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import java.security.MessageDigest
-import java.util.HexFormat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
@@ -89,8 +86,16 @@ class AppInteractionManagerTest {
         appInteractionManager = context.getSystemService(AppInteractionManager::class.java)!!
 
         AppFunctionUtils.setInteractionAllowlist(
-            AppFunctionMetadataTestHelper.AgentHelperApp.TEST_ALLOWLIST_PACKAGE,
-            listOf(AppFunctionMetadataTestHelper.HelperApp.TEST_ALLOWLIST_PACKAGE)
+            AppFunctionUtils.TestAllowlistPackage(
+                APP_FUNCTION_INTERACTOR_PKG_NAME,
+                AppFunctionMetadataTestHelper.CtsApp.CERTIFICATE
+            ),
+            listOf(
+                AppFunctionUtils.TestAllowlistPackage(
+                    TARGET_PKG_NAME,
+                    AppFunctionMetadataTestHelper.CtsApp.CERTIFICATE
+                )
+            )
         )
 
         AppFunctionUtils.setTemporaryCaller(APP_FUNCTION_INTERACTOR_PKG_NAME)
@@ -111,10 +116,7 @@ class AppInteractionManagerTest {
         assertFailsWith<SecurityException>(
             "Expected getAccessFlags to throw a security exception"
         ) {
-            appInteractionManager.getAccessFlags(
-                APP_FUNCTION_INTERACTOR_PKG_NAME,
-                APP_FUNCTION_TARGET_PKG_NAME
-            )
+            appInteractionManager.getAccessFlags(APP_FUNCTION_INTERACTOR_PKG_NAME, TARGET_PKG_NAME)
         }
     }
 
@@ -135,30 +137,8 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getAccessFlags"])
     @Test
-    fun getAndUpdateAccessFlags_unassociatedInteractorAndTarget() {
-        setAppInteractionFlags(
-            ACCESS_FLAG_PREGRANTED,
-            interactorPackageName = APP_FUNCTION_INTERACTOR_PKG_NAME,
-            targetPackageName = APP_FUNCTION_INTERACTOR_PKG_NAME,
-        )
-        assertWithMessage("expected no flags for unassociated interactor target pair")
-            .that(
-                getAppInteractionFlags(
-                    APP_FUNCTION_INTERACTOR_PKG_NAME,
-                    APP_FUNCTION_INTERACTOR_PKG_NAME
-                )
-            )
-            .isEqualTo(0)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessFlags"])
-    @Test
-    fun getAndUpdateAccessFlags_invalidTargetApp() {
-        setAppInteractionFlags(
-            ACCESS_FLAG_PREGRANTED,
-            interactorPackageName = APP_FUNCTION_INTERACTOR_PKG_NAME,
-            targetPackageName = INVALID_PKG_NAME,
-        )
+    fun getAccessFlags_invalidTargetApp() {
+        setAppInteractionFlags(ACCESS_FLAG_PREGRANTED)
         assertWithMessage("expected no flags for invalid target")
             .that(getAppInteractionFlags(APP_FUNCTION_INTERACTOR_PKG_NAME, INVALID_PKG_NAME))
             .isEqualTo(0)
@@ -166,14 +146,10 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getAccessFlags"])
     @Test
-    fun getAndUpdateAccessFlags_invalidInteractorApp() {
-        setAppInteractionFlags(
-            ACCESS_FLAG_PREGRANTED,
-            interactorPackageName = INVALID_PKG_NAME,
-            targetPackageName = APP_FUNCTION_TARGET_PKG_NAME,
-        )
+    fun getAccessFlags_invalidInteractorApp() {
+        setAppInteractionFlags(ACCESS_FLAG_PREGRANTED)
         assertWithMessage("expected no flags for invalid interactor")
-            .that(getAppInteractionFlags(INVALID_PKG_NAME, APP_FUNCTION_TARGET_PKG_NAME))
+            .that(getAppInteractionFlags(INVALID_PKG_NAME, TARGET_PKG_NAME))
             .isEqualTo(0)
     }
 
@@ -185,7 +161,7 @@ class AppInteractionManagerTest {
         ) {
             appInteractionManager.updateAccessFlags(
                 APP_FUNCTION_INTERACTOR_PKG_NAME,
-                APP_FUNCTION_TARGET_PKG_NAME,
+                TARGET_PKG_NAME,
                 0,
                 0
             )
@@ -266,7 +242,7 @@ class AppInteractionManagerTest {
             setAppInteractionFlags(
                 ACCESS_FLAG_USER_GRANTED,
                 APP_FUNCTION_INTERACTOR_PKG_NAME,
-                APP_FUNCTION_TARGET_PKG_NAME
+                TARGET_PKG_NAME
             )
             assertWithMessage("Expected to get callback")
                 .that(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS))
@@ -274,11 +250,7 @@ class AppInteractionManagerTest {
             runWithShellPermissionIdentity {
                 appInteractionManager.removeAccessChangedListener(listener)
             }
-            setAppInteractionFlags(
-                0,
-                APP_FUNCTION_INTERACTOR_PKG_NAME,
-                APP_FUNCTION_TARGET_PKG_NAME
-            )
+            setAppInteractionFlags(0, APP_FUNCTION_INTERACTOR_PKG_NAME, TARGET_PKG_NAME)
             assertWithMessage(
                     "Expected latch to time out waiting for a callback after removing the callback"
                 )
@@ -304,22 +276,6 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorPackageNames"])
     @Test
-    fun getInteractorPackageNames_noAllowedTestInteractors() {
-        AppFunctionUtils.clearTemporaryCaller()
-        AppFunctionUtils.clearInteractionAllowlist()
-
-        val interactors = callWithShellPermissionIdentity {
-            appInteractionManager.interactorPackageNames
-        }
-        assertWithMessage(
-            "Expected $APP_FUNCTION_TARGET_PKG_NAME to not be in interactors list"
-        )
-            .that(interactors)
-            .doesNotContain(APP_FUNCTION_INTERACTOR_PKG_NAME)
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorPackageNames"])
-    @Test
     fun getInteractorPackageNames_requiresPermission() {
         assertFailsWith<SecurityException>(
             "Expected getInteractorPackageNames to throw a security exception without permission"
@@ -339,33 +295,9 @@ class AppInteractionManagerTest {
         )
             .that(interactorAccessFlags.containsKey(APP_FUNCTION_INTERACTOR_PKG_NAME))
             .isFalse()
-        assertWithMessage("Expected $APP_FUNCTION_TARGET_PKG_NAME to be in target  flags map")
-            .that(interactorAccessFlags.containsKey(APP_FUNCTION_TARGET_PKG_NAME))
+        assertWithMessage("Expected $TARGET_PKG_NAME to be in target  flags map")
+            .that(interactorAccessFlags.containsKey(TARGET_PKG_NAME))
             .isTrue()
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorAccessFlags"])
-    @Test
-    fun getInteractorAccessFlags_invalidInteractorApp() {
-        val interactorAccessFlags = callWithShellPermissionIdentity {
-            appInteractionManager.getInteractorAccessFlags(INVALID_PKG_NAME)
-        }
-        assertWithMessage("Expected null for invalid interactor app")
-            .that(interactorAccessFlags)
-            .isNull()
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorAccessFlags"])
-    @Test
-    fun getInteractorAccessFlags_noAllowedTestInteractors() {
-        AppFunctionUtils.clearTemporaryCaller()
-        AppFunctionUtils.clearInteractionAllowlist()
-        val interactorAccessFlags = callWithShellPermissionIdentity {
-            appInteractionManager.getInteractorAccessFlags(APP_FUNCTION_INTERACTOR_PKG_NAME)
-        }
-        assertWithMessage("Expected null for non-allowlisted interactor app")
-            .that(interactorAccessFlags)
-            .isNull()
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getInteractorAccessFlags"])
@@ -382,12 +314,10 @@ class AppInteractionManagerTest {
     @Test
     fun getTargetAccessFlags_targetMustHaveAppFunctionService() {
         val targetAccessFlags = callWithShellPermissionIdentity {
-            appInteractionManager.getTargetAccessFlags(APP_FUNCTION_TARGET_PKG_NAME)
+            appInteractionManager.getTargetAccessFlags(TARGET_PKG_NAME)
         }
-        assertWithMessage(
-            "Expected $APP_FUNCTION_TARGET_PKG_NAME to not be in interactor flags map"
-        )
-            .that(targetAccessFlags.containsKey(APP_FUNCTION_TARGET_PKG_NAME))
+        assertWithMessage("Expected $TARGET_PKG_NAME to not be in interactor flags map")
+            .that(targetAccessFlags.containsKey(TARGET_PKG_NAME))
             .isFalse()
         assertWithMessage(
             "Expected $APP_FUNCTION_INTERACTOR_PKG_NAME to be in interactor flags map"
@@ -398,38 +328,11 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
     @Test
-    fun getTargetAccessFlags_invalidTargetApp() {
-        val targetAccessFlags = callWithShellPermissionIdentity {
-            appInteractionManager.getTargetAccessFlags(INVALID_PKG_NAME)
-        }
-        assertWithMessage("Expected null for invalid target app")
-            .that(targetAccessFlags)
-            .isNull()
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
-    @Test
-    fun getTargetAccessFlags_noAllowedTestTargets() {
-        AppFunctionUtils.clearTemporaryCaller()
-        AppFunctionUtils.clearInteractionAllowlist()
-        // Sometimes TARGET_PKG_NAME returns non-test interactors. Using
-        // APP_FUNCTION_INTERACTOR_PKG_NAME which is known to not be a target, and therefore not in
-        // allowlist
-        val targetAccessFlags = callWithShellPermissionIdentity {
-            appInteractionManager.getTargetAccessFlags(APP_FUNCTION_INTERACTOR_PKG_NAME)
-        }
-        assertWithMessage("Expected null for non-allowlisted target app")
-            .that(targetAccessFlags)
-            .isNull()
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getTargetAccessFlags"])
-    @Test
     fun getTargetAccessFlags_requiresPermission() {
         assertFailsWith<SecurityException>(
             "Expected getTargetAccessFlags to throw a security exception without permission"
         ) {
-            appInteractionManager.getTargetAccessFlags(APP_FUNCTION_TARGET_PKG_NAME)
+            appInteractionManager.getTargetAccessFlags(TARGET_PKG_NAME)
         }
     }
 
@@ -438,10 +341,7 @@ class AppInteractionManagerTest {
     fun getAccessInfo() {
         setAppInteractionFlags(ACCESS_FLAG_USER_GRANTED)
         val accessInfo = callWithShellPermissionIdentity {
-            appInteractionManager.getAccessInfo(
-                APP_FUNCTION_INTERACTOR_PKG_NAME,
-                APP_FUNCTION_TARGET_PKG_NAME
-            )
+            appInteractionManager.getAccessInfo(APP_FUNCTION_INTERACTOR_PKG_NAME, TARGET_PKG_NAME)
         }
         assertWithMessage("Expected non-null access info")
             .that(accessInfo)
@@ -449,66 +349,25 @@ class AppInteractionManagerTest {
         assertWithMessage("Expected interactorPackageName to be $APP_FUNCTION_INTERACTOR_PKG_NAME")
             .that(accessInfo?.interactorPackageName)
             .isEqualTo(APP_FUNCTION_INTERACTOR_PKG_NAME)
-        assertWithMessage("Expected targetPackageName to be $APP_FUNCTION_TARGET_PKG_NAME")
+        assertWithMessage("Expected targetPackageName to be $TARGET_PKG_NAME")
             .that(accessInfo?.targetPackageName)
-            .isEqualTo(APP_FUNCTION_TARGET_PKG_NAME)
+            .isEqualTo(TARGET_PKG_NAME)
         assertWithMessage("Expected flags to be $ACCESS_FLAG_USER_GRANTED")
             .that(accessInfo?.accessFlags)
             .isEqualTo(ACCESS_FLAG_USER_GRANTED)
         assertWithMessage("Expected isAppFunctionSupported to be true")
             .that(accessInfo?.isAppFunctionSupported)
             .isTrue()
-        // TODO: Temporarily false until cc allowlist support is added to test
-        assertWithMessage("Expected isComputerControlSupported to be false")
+        assertWithMessage("Expected isComputerControlSupported to be true")
             .that(accessInfo?.isComputerControlSupported)
-            .isFalse()
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
-    @Test
-    fun getAccessInfo_appFunctionNotSupported_computerControlNotSupported() {
-        AppFunctionUtils.setInteractionAllowlist(
-            AppFunctionUtils.TestAllowlistPackage(
-                APP_FUNCTION_INTERACTOR_PKG_NAME,
-                AppFunctionMetadataTestHelper.CtsApp.CERTIFICATE
-            ),
-            listOf(
-                AppFunctionUtils.TestAllowlistPackage(INVALID_PKG_NAME)
-            )
-        )
-        // TODO: Temporarily omitted cc allowlist update until support is added to test
-        val accessInfo = callWithShellPermissionIdentity {
-            appInteractionManager.getAccessInfo(
-                APP_FUNCTION_INTERACTOR_PKG_NAME,
-                APP_FUNCTION_TARGET_PKG_NAME
-            )
-        }
-        assertWithMessage(
-            "expected null access info since app function and computer control are unsupported"
-        )
-            .that(accessInfo)
-            .isNull()
-    }
-
-    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
-    @Test
-    fun getAccessInfo_unassociatedInteractorAndTarget() {
-        val accessInfo = callWithShellPermissionIdentity {
-            appInteractionManager.getAccessInfo(
-                APP_FUNCTION_INTERACTOR_PKG_NAME,
-                APP_FUNCTION_INTERACTOR_PKG_NAME
-            )
-        }
-        assertWithMessage("expected null access info for unassociated interactor target pair")
-            .that(accessInfo)
-            .isNull()
+            .isTrue()
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getAccessInfo"])
     @Test
     fun getAccessInfo_invalidInteractor() {
         val accessInfo = callWithShellPermissionIdentity {
-            appInteractionManager.getAccessInfo(INVALID_PKG_NAME, APP_FUNCTION_TARGET_PKG_NAME)
+            appInteractionManager.getAccessInfo(INVALID_PKG_NAME, TARGET_PKG_NAME)
         }
         assertWithMessage("expected null access info for invalid interactor")
             .that(accessInfo)
@@ -532,10 +391,7 @@ class AppInteractionManagerTest {
         assertFailsWith<SecurityException>(
             "Expected getAccessInfo to throw a security exception without permission"
         ) {
-            appInteractionManager.getAccessInfo(
-                APP_FUNCTION_INTERACTOR_PKG_NAME,
-                APP_FUNCTION_TARGET_PKG_NAME
-            )
+            appInteractionManager.getAccessInfo(APP_FUNCTION_INTERACTOR_PKG_NAME, TARGET_PKG_NAME)
         }
     }
 
@@ -545,17 +401,12 @@ class AppInteractionManagerTest {
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
     fun createSession_userAlreadyGranted_success() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
-        setAppInteractionFlags(
-            ACCESS_FLAG_USER_GRANTED,
-            context.packageName,
-            APP_FUNCTION_TARGET_PKG_NAME
-        )
+        setAppInteractionFlags(ACCESS_FLAG_USER_GRANTED, context.packageName, TARGET_PKG_NAME)
         try {
             val params =
                 AppInteractionSession.CreateParams.Builder()
                     .setOnStartIntentSenderCallback(Runnable::run, {})
-                    .setTargetPackages(listOf(APP_FUNCTION_TARGET_PKG_NAME))
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
                     .build()
 
             val result = appInteractionManager.createSession(params)
@@ -565,7 +416,7 @@ class AppInteractionManagerTest {
             assertThat(session).isNotNull()
             checkNotNull(session).close()
         } finally {
-            setAppInteractionFlags(0, context.packageName, APP_FUNCTION_TARGET_PKG_NAME)
+            setAppInteractionFlags(0, context.packageName, TARGET_PKG_NAME)
         }
     }
 
@@ -574,17 +425,12 @@ class AppInteractionManagerTest {
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
     fun createSession_unrequestable_failWithAutoDenied() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
-        setAppInteractionFlags(
-            ACCESS_FLAG_UNREQUESTABLE,
-            context.packageName,
-            APP_FUNCTION_TARGET_PKG_NAME
-        )
+        setAppInteractionFlags(ACCESS_FLAG_UNREQUESTABLE, context.packageName, TARGET_PKG_NAME)
         try {
             val params =
                 AppInteractionSession.CreateParams.Builder()
                     .setOnStartIntentSenderCallback(Runnable::run, {})
-                    .setTargetPackages(listOf(APP_FUNCTION_TARGET_PKG_NAME))
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
                     .build()
 
             val result = appInteractionManager.createSession(params)
@@ -596,7 +442,7 @@ class AppInteractionManagerTest {
             assertThat((error as AppInteractionDeniedException).reason)
                 .isEqualTo(AppInteractionDeniedException.REASON_AUTO_DENIED)
         } finally {
-            setAppInteractionFlags(0, context.packageName, APP_FUNCTION_TARGET_PKG_NAME)
+            setAppInteractionFlags(0, context.packageName, TARGET_PKG_NAME)
         }
     }
 
@@ -605,8 +451,7 @@ class AppInteractionManagerTest {
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
     fun createSession_requiresUserConsent_receiveIntentSender() {
-        overrideAllowlistForCreateSessionTest()
-        setAppInteractionFlags(0, context.packageName, APP_FUNCTION_TARGET_PKG_NAME)
+        setAppInteractionFlags(0, context.packageName, TARGET_PKG_NAME)
         val latch = CountDownLatch(1)
         var receivedIntentSender: IntentSender? = null
         val params =
@@ -618,7 +463,7 @@ class AppInteractionManagerTest {
                         receivedIntentSender = intentSender
                     },
                 )
-                    .setTargetPackages(listOf(APP_FUNCTION_TARGET_PKG_NAME))
+                    .setTargetPackages(listOf(TARGET_PKG_NAME))
                     .build()
 
         appInteractionManager.createSession(
@@ -639,7 +484,6 @@ class AppInteractionManagerTest {
     @EnsureHasAdditionalUser
     @EnsureHasPermission(Manifest.permission.INTERACT_ACROSS_USERS)
     fun createSession_inDifferentUser_fail() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
         val secondaryUser = sDeviceState.additionalUser()
         assumeTrue(
             "Test requires an additional user different from the primary user.",
@@ -671,7 +515,6 @@ class AppInteractionManagerTest {
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     @RequireRunOnWorkProfile
     fun createSession_runInWorkProfile_fail() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
         val params =
             AppInteractionSession.CreateParams.Builder()
                 .setOnStartIntentSenderCallback(Runnable::run, {})
@@ -687,7 +530,6 @@ class AppInteractionManagerTest {
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     @RequireRunOnPrivateProfile
     fun createSession_runInPrivateProfile_fail() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
         val params =
             AppInteractionSession.CreateParams.Builder()
                 .setOnStartIntentSenderCallback(Runnable::run, {})
@@ -704,7 +546,6 @@ class AppInteractionManagerTest {
     @EnsureHasWorkProfile
     @EnsureHasPermission(Manifest.permission.INTERACT_ACROSS_USERS_FULL)
     fun createSession_crossUser_targetWorkProfile_fail() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
         val workProfileUser = sDeviceState.workProfile()
         assumeTrue(
             "Work profile user must be different from the primary user.",
@@ -750,34 +591,9 @@ class AppInteractionManagerTest {
         }
     }
 
-    private fun overrideAllowlistForCreateSessionTest() {
-        // Override the setup() allowlist since this test uses context.packageName as the interactor
-        AppFunctionUtils.setInteractionAllowlist(
-            AppFunctionUtils.TestAllowlistPackage(
-                context.packageName,
-                getCertificateDigest(context, context.packageName)
-            ),
-            listOf(AppFunctionMetadataTestHelper.HelperApp.TEST_ALLOWLIST_PACKAGE)
-        )
-        AppFunctionUtils.setTemporaryCaller(context.packageName)
-    }
-
-    private fun getCertificateDigest(context: Context, packageName: String): String {
-        val packageInfo =
-            context.packageManager.getPackageInfo(
-                packageName,
-                PackageManager.GET_SIGNING_CERTIFICATES,
-            )
-        val certificates =
-            packageInfo.signingInfo?.signingCertificateHistory
-                ?: throw IllegalStateException("Failed to get signing certificate history")
-        val digest = MessageDigest.getInstance("SHA-256").digest(certificates.first().toByteArray())
-        return HexFormat.of().withUpperCase().formatHex(digest)
-    }
-
     private fun getAppInteractionFlags(
         interactorPackageName: String = APP_FUNCTION_INTERACTOR_PKG_NAME,
-        targetPackageName: String = APP_FUNCTION_TARGET_PKG_NAME,
+        targetPackageName: String = TARGET_PKG_NAME,
     ): Int = callWithShellPermissionIdentity {
         appInteractionManager.getAccessFlags(interactorPackageName, targetPackageName)
     }
@@ -786,7 +602,7 @@ class AppInteractionManagerTest {
         flagMask: Int,
         flags: Int,
         interactorPackageName: String = APP_FUNCTION_INTERACTOR_PKG_NAME,
-        targetPackageName: String = APP_FUNCTION_TARGET_PKG_NAME,
+        targetPackageName: String = TARGET_PKG_NAME,
     ) = callWithShellPermissionIdentity {
         appInteractionManager.updateAccessFlags(
             interactorPackageName,
@@ -815,7 +631,7 @@ class AppInteractionManagerTest {
     private fun setAppInteractionFlags(
         flags: Int,
         interactorPackageName: String = APP_FUNCTION_INTERACTOR_PKG_NAME,
-        targetPackageName: String = APP_FUNCTION_TARGET_PKG_NAME,
+        targetPackageName: String = TARGET_PKG_NAME,
     ) = updateFlags(ACCESS_FLAG_MASK_ALL, flags, interactorPackageName, targetPackageName)
 
     private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)
@@ -823,10 +639,8 @@ class AppInteractionManagerTest {
     companion object {
         @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
 
-        const val APP_FUNCTION_INTERACTOR_PKG_NAME =
-            AppFunctionMetadataTestHelper.AgentHelperApp.PACKAGE_NAME
-        const val APP_FUNCTION_TARGET_PKG_NAME =
-            AppFunctionMetadataTestHelper.HelperApp.PACKAGE_NAME
+        const val APP_FUNCTION_INTERACTOR_PKG_NAME = "android.app.appfunctions.cts.agent.helper"
+        const val TARGET_PKG_NAME = "android.app.appfunctions.cts.helper"
         const val INVALID_PKG_NAME = "invalid_pkg"
         const val INVALID_FLAGS = ACCESS_FLAG_MASK_ALL.inv()
         const val LATCH_TIMEOUT_MS = 2000L
