@@ -431,7 +431,6 @@ public class RingtoneManagerTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(com.android.media.flags.Flags.FLAG_RELEASE_RINGTONE_AS_API)
     @ApiTest(apis = {"android.media.RingtoneManager#getRingtone"})
     public void testGetRingtone() {
         AudioAttributes audioAttributes =
