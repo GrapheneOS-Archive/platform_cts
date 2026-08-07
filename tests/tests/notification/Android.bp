@@ -62,9 +62,15 @@ android_test {
     srcs: [
         "src/**/*.java",
         "src/**/*.kt",
+        ":FreezableNotificationListenerConstants",
         "NotificationListener/src/com/android/test/notificationlistener/INotificationUriAccessService.aidl",
         "NotificationListener/src/com/android/test/notificationlistener/INLSControlService.aidl",
+        "NotificationListener/src/com/android/test/notificationlistener/IFreezableNotificationListenerCallback.aidl",
+        "NotificationListener/src/com/android/test/notificationlistener/IFreezableNotificationListenerControl.aidl",
     ],
+    aidl: {
+        local_include_dirs: ["NotificationListener/src"],
+    },
     // Tag this module as a cts test artifact
     test_suites: [
         "cts",

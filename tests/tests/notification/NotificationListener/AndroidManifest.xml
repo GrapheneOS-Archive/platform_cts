@@ -50,5 +50,19 @@
                 android:value="false" />
         </service>
 
+        <service android:name=".FreezableNotificationListener"
+                 android:exported="true"
+                 android:label="FreezableNotificationListener"
+                 android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+                 android:process=":freezable_nls">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+        </service>
+
+        <service android:name=".FreezableNotificationListenerControlService"
+                 android:exported="true"
+                 android:process=":freezable_nls"/>
+
     </application>
 </manifest>
