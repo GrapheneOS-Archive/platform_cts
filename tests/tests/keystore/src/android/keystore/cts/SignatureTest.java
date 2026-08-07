@@ -709,7 +709,7 @@ public class SignatureTest {
         Provider provider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(provider);
         for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
-            // TODO (b/450403620): Remove once KAT signatures are generated for ML-DSA.
+            // TODO (b/543267812): Remove once KAT signatures are generated for ML-DSA.
             if (algorithm.startsWith("ML-DSA")) {
                 continue;
             }
@@ -813,7 +813,7 @@ public class SignatureTest {
         Provider provider = Security.getProvider(EXPECTED_PROVIDER_NAME);
         assertNotNull(provider);
         for (String algorithm : getExpectedSignatureAlgorithmsForTee()) {
-            // TODO (b/450403620): Remove once KAT signatures are generated for ML-DSA.
+            // TODO (b/543267812): Remove once KAT signatures are generated for ML-DSA.
             if (algorithm.startsWith("ML-DSA")) {
                 continue;
             }
