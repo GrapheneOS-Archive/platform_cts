@@ -2838,7 +2838,7 @@ public abstract class ActivityManagerTestBase {
     }
 
     /**
-     * AutoClosable class used for try-with-resources compat change tests, which require a separate
+     * AutoCloseable class used for try-with-resources compat change tests, which require a separate
      * application task to be started.
      */
     public static class CompatChangeCloseable implements AutoCloseable {
@@ -2846,20 +2846,29 @@ public abstract class ActivityManagerTestBase {
         private final String mPackageName;
 
         public CompatChangeCloseable(final Long changeId, String packageName) {
-            this(changeId.toString(), packageName);
+            this(changeId.toString(), packageName, true);
         }
 
         public CompatChangeCloseable(final String changeName, String packageName) {
+            this(changeName, packageName, true);
+        }
+
+        public CompatChangeCloseable(final Long changeId, String packageName, boolean enable) {
+            this(changeId.toString(), packageName, enable);
+        }
+
+        public CompatChangeCloseable(final String changeName, String packageName, boolean enable) {
             this.mChangeName = changeName;
             this.mPackageName = packageName;
 
-            // Enable change
-            executeShellCommand("am compat enable " + changeName + " " + packageName);
+            // Enable or disable change
+            final String command = enable ? "enable" : "disable";
+            executeShellCommand("am compat " + command + " " + changeName + " " + packageName);
         }
 
         @Override
         public void close() {
-            executeShellCommand("am compat disable " + mChangeName + " " + mPackageName);
+            executeShellCommand("am compat reset " + mChangeName + " " + mPackageName);
         }
     }
 
