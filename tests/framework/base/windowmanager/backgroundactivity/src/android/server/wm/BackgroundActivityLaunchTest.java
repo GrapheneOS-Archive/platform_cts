@@ -36,7 +36,6 @@ import static android.server.wm.backgroundactivity.appa.Components.APP_A_RELAUNC
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_SECOND_BACKGROUND_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_SIMPLE_ADMIN_RECEIVER;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_SIMPLE_BROADCAST_RECEIVER;
-import static android.server.wm.backgroundactivity.appa.Components.APP_A_START_NEXT_MATCHING_ACTIVITY;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_TEST_SERVICE;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_TEST_WALLPAPER_SERVICE;
 import static android.server.wm.backgroundactivity.appa.Components.APP_A_VIRTUAL_DISPLAY_ACTIVITY;
@@ -207,8 +206,9 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     public void testBackgroundActivityBlockedInStartNextMatchingActivity() throws Exception {
         EventReceiver receiver = new EventReceiver(Event.APP_A_TOP_RESUMED_ACTIVITY);
         Intent intent = new Intent("StartNextMatchingActivityAction");
+        // Restrict package scope to APP_A to prevent matching activities across other packages
+        // installed on the device.
         intent.setPackage(APP_A_PACKAGE_NAME);
-        intent.setComponent(APP_A_START_NEXT_MATCHING_ACTIVITY);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(EVENT_NOTIFIER_EXTRA, receiver.getNotifier());
         mContext.startActivity(intent);
@@ -233,8 +233,9 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     public void testStartNextMatchingActivity_whenForeground_allowed() throws Exception {
         EventReceiver receiver = new EventReceiver(Event.APP_A_TOP_RESUMED_ACTIVITY);
         Intent intent = new Intent("StartNextMatchingActivityAction");
+        // Restrict package scope to APP_A to prevent matching activities across other packages
+        // installed on the device.
         intent.setPackage(APP_A_PACKAGE_NAME);
-        intent.setComponent(APP_A_START_NEXT_MATCHING_ACTIVITY);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(EVENT_NOTIFIER_EXTRA, receiver.getNotifier());
         mContext.startActivity(intent);
