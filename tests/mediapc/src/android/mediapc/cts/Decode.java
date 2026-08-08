@@ -30,7 +30,6 @@ import org.junit.After;
 import java.util.ArrayList;
 import java.util.concurrent.Callable;
 
-
 /**
  * Wrapper class for trying and testing mediacodec decoder components.
  */
@@ -193,11 +192,12 @@ public class Decode extends CodecDecoderPerformanceClassTestBase implements Call
         mCodec.release();
         mExtractor.release();
         tearDownDecode();
-        double fps = (mOutputCount - mInitialFramesToIgnoreCount) /
-                ((mEndTimeMillis - mStartTimeMillis) / 1000.0);
+        double elapsedDurationSec = (mEndTimeMillis - mStartTimeMillis) / 1000.0;
+        double fps = (mOutputCount - mInitialFramesToIgnoreCount) / elapsedDurationSec;
+        double frameDropsPerSec = mFrameDrops / elapsedDurationSec;
         Log.d(LOG_TAG, "Decode MediaType: " + mMediaType + " Decoder: " + mCodecName
                 + " Achieved fps: " + fps);
-        return getMetrics(fps, mFrameDrops / 30);
+        return getMetrics(fps, frameDropsPerSec);
     }
 
     @Override

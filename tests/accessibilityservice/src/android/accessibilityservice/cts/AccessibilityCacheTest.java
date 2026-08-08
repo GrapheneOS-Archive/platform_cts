@@ -160,7 +160,7 @@ public class AccessibilityCacheTest {
 
         List<AccessibilityNodeInfo> allNodes = new ArrayList<>();
         allNodes.add(root);
-        getNodes(allNodes, root);
+        getNodesNoPrefetch(allNodes, root);
 
         assertTrue(mService.clearCache());
 
@@ -280,7 +280,7 @@ public class AccessibilityCacheTest {
 
         List<AccessibilityNodeInfo> allNodes = new ArrayList<>();
         allNodes.add(windowRoot); // root should not be in the cache after clearing
-        getNodes(allNodes, windowRoot);
+        getNodesNoPrefetch(allNodes, windowRoot);
 
         // Clear cache.
         assertTrue(mService.clearCachedSubtree(windowRoot));
@@ -296,7 +296,7 @@ public class AccessibilityCacheTest {
         AccessibilityNodeInfo windowRoot = mService.getRootInActiveWindow();
 
         List<AccessibilityNodeInfo> allNodesExceptRoot = new ArrayList<>();
-        getNodes(allNodesExceptRoot, windowRoot);
+        getNodesNoPrefetch(allNodesExceptRoot, windowRoot);
 
         // Clear cache.
         assertTrue(mService.clearCachedSubtree(windowRoot));
@@ -317,7 +317,7 @@ public class AccessibilityCacheTest {
         AccessibilityNodeInfo root = sUiAutomation.getRootInActiveWindow();
         List<AccessibilityNodeInfo> allNodes = new ArrayList<>();
         allNodes.add(root);
-        getNodes(allNodes, root);
+        getNodesNoPrefetch(allNodes, root);
 
         assertTrue(sUiAutomation.clearCache());
 
@@ -327,13 +327,15 @@ public class AccessibilityCacheTest {
         }
     }
 
-    private void getNodes(List<AccessibilityNodeInfo> nodesList, AccessibilityNodeInfo node) {
+    private void getNodesNoPrefetch(List<AccessibilityNodeInfo> nodesList,
+            AccessibilityNodeInfo root) {
         // Explicitly not prefetching to avoid a race condition where the cache may be populated
         // after calling clearCachedSubtree
         final int noPrefetchingStrategy = 0;
-        for (int i = 0; i < node.getChildCount(); i++) {
-            nodesList.add(node.getChild(i, noPrefetchingStrategy));
-            getNodes(nodesList, node.getChild(i));
+        for (int i = 0; i < root.getChildCount(); i++) {
+            AccessibilityNodeInfo child = root.getChild(i, noPrefetchingStrategy);
+            nodesList.add(child);
+            getNodesNoPrefetch(nodesList, child);
         }
     }
 }

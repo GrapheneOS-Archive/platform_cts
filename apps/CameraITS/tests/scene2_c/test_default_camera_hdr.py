@@ -94,6 +94,9 @@ class DefaultCameraHdrTest(its_base_test.ItsBaseTest):
         logging.debug('Device only has one primary camera')
         flip_camera = False
 
+      # Close camera so that default camera app can open it without contention
+      cam.close_camera()
+
       ui_interaction_utils.default_camera_app_dut_setup(device_id, pkg_name)
 
       ui_interaction_utils.force_stop_app(

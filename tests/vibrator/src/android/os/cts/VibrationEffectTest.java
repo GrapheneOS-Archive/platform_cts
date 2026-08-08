@@ -598,6 +598,69 @@ public class VibrationEffectTest {
 
     @Test
     @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Builder#addEvents",
+            "android.os.VibrationEffect.Builder#build"})
+    public void testBuilderAddEvents_withPause() throws Exception {
+        VibrationEffect effectWithPause = VibrationEffect.startComposition()
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 1f, 50)
+                .compose();
+        List<VibrationEffect.Event> events = effectWithPause.getEvents();
+
+        VibrationEffect effect = new VibrationEffect.Builder()
+                .addEvents(100, events)
+                .build();
+
+        assertThat(effect).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) effect;
+        assertThat(composed.getSegments()).hasSize(2);
+        // First primitive starts at 100ms
+        assertThat(composed.getSegments().get(0).getStartTimeMillis()).isEqualTo(100);
+        // Second primitive starts at 162ms = 100ms (initial offset) + 12ms + 50ms (pause delay).
+        // The 12ms is the estimated duration of PRIMITIVE_CLICK defined in
+        // VibrationEffect.getEstimatedPrimitiveDuration(PRIMITIVE_CLICK).
+        assertThat(composed.getSegments().get(1).getStartTimeMillis()).isEqualTo(162);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect.Builder#addEvents",
+            "android.os.VibrationEffect.Builder#build"})
+    public void testBuilderAddEvents_withRelativeDelay() throws Exception {
+        VibrationEffect effectWithRelativeDelay = VibrationEffect.startComposition()
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 1f, 150,
+                        VibrationEffect.Composition.DELAY_TYPE_RELATIVE_START_OFFSET)
+                .compose();
+        List<VibrationEffect.Event> events = effectWithRelativeDelay.getEvents();
+
+        VibrationEffect effect = new VibrationEffect.Builder()
+                .addEvents(100, events)
+                .build();
+
+        assertThat(effect).isInstanceOf(VibrationEffect.Composed.class);
+        VibrationEffect.Composed composed = (VibrationEffect.Composed) effect;
+        assertThat(composed.getSegments()).hasSize(2);
+        assertThat(composed.getSegments().get(0).getStartTimeMillis()).isEqualTo(100);
+        assertThat(composed.getSegments().get(1).getStartTimeMillis()).isEqualTo(250);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
+    @ApiTest(apis = {"android.os.VibrationEffect#getEvents"})
+    public void testBuilderGetEvents_isImmutable() throws Exception {
+        VibrationEffect effect = new VibrationEffect.Builder()
+                .addPreset(100, VibrationEffect.Preset.create(VibrationEffect.Preset.PRESET_CLICK))
+                .build();
+        List<VibrationEffect.Event> events = effect.getEvents();
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> events.add(events.get(0)));
+        assertThrows(UnsupportedOperationException.class, events::clear);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_COMPOSITION_API)
     @ApiTest(apis = {"android.os.VibrationEffect.Builder#build"})
     public void testBuilderWithEffectConstructor() throws Exception {
         VibrationEffect baseEffect = VibrationEffect.createOneShot(100, 100);
