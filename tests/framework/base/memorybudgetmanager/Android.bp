@@ -27,6 +27,7 @@ android_test {
         "nativetesthelper",
         "flag-junit",
         "android.app.flags-aconfig-java",
+        "truth",
     ],
     jni_libs: [
         "libcts_memorybudgetmanager_jni",

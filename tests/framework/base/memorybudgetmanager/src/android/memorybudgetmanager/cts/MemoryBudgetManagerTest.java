@@ -25,6 +25,7 @@ import android.app.ActivityManager;
 import android.app.Flags;
 import android.app.MemoryBudgetManager;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -49,8 +50,11 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
@@ -494,5 +498,103 @@ public class MemoryBudgetManagerTest {
         ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
         activityManager.getMemoryInfo(memoryInfo);
         return memoryInfo.totalMem + 1024 * 1024 * 1024L; // totalMem + 1GB
+    }
+
+    @Test
+    public void testWatcherCallbackDebouncingProcess() throws Exception {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        int targetId = Process.myPid();
+        String flag = "-p ";
+
+        long usage = manager.getProcessCurrentUsageBytes();
+        long limitBytes = usage + 10 * MB;
+
+        List<Long> timestamps = new CopyOnWriteArrayList<>();
+        final CountDownLatch latch = new CountDownLatch(2);
+        final CompletableFuture<Void> allocatorFuture = new CompletableFuture<>();
+
+        class TestListener implements MemoryBudgetManager.OnOverBudgetListener {
+            @Override
+            public void onOverBudget(long budget) {
+                long now = SystemClock.elapsedRealtime();
+                timestamps.add(now);
+                latch.countDown();
+            }
+        }
+        TestListener watcher = new TestListener();
+
+        class Allocator implements Runnable {
+            volatile boolean running = true;
+            final long limitBytes;
+
+            Allocator(long limitBytes) {
+                this.limitBytes = limitBytes;
+            }
+
+            @Override
+            public void run() {
+                while (running) {
+                    try {
+                        // Inline allocateBitmap logic. ARGB_8888 uses 4 bytes per pixel.
+                        long bytes = limitBytes + 10 * MB;
+                        int pixels = (int) (bytes / 4);
+                        int width = (int) Math.sqrt(pixels);
+                        int height = pixels / width;
+                        Bitmap bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                        bmp.recycle();
+                    } catch (Exception e) {
+                        allocatorFuture.completeExceptionally(e);
+                        latch.countDown();
+                        break;
+                    }
+                    Thread.yield();
+                }
+                if (!allocatorFuture.isCompletedExceptionally()) {
+                    allocatorFuture.complete(null);
+                }
+            }
+        }
+
+        try {
+            // Set budget ceiling
+            runShellCommand("am memory-limiter manual " + flag + targetId + " " + limitBytes);
+            waitUntilProcessBudgetReached(manager, limitBytes);
+
+            // Register watcher
+            manager.registerProcessOverBudgetListener(null, watcher);
+
+            // Start allocator
+            Allocator allocator = new Allocator(limitBytes);
+            Thread allocatorThread = new Thread(allocator);
+            allocatorThread.start();
+
+            // Wait for 2 callbacks. If debouncing works, this should take >= 1000ms.
+            // If debouncing is broken, it will take much less time.
+            // Increased timeout to 15s to avoid flakes on slow emulators.
+            assertTrue("Timed out waiting for 2 callbacks", latch.await(15, TimeUnit.SECONDS));
+
+            // Stop allocator immediately
+            allocator.running = false;
+            allocatorThread.join(10_000);
+
+            // Propagate allocator exception if any
+            try {
+                allocatorFuture.getNow(null);
+            } catch (Exception e) {
+                throw new AssertionError("Error in allocator thread", e);
+            }
+
+            assertTrue("Expected at least 2 callbacks, got " + timestamps.size(), timestamps.size() >= 2);
+            long diff = timestamps.get(1) - timestamps.get(0);
+            assertTrue("Callbacks too close: " + diff + "ms", diff >= 1000);
+
+        } finally {
+            try {
+                manager.unregisterProcessOverBudgetListener(watcher);
+            } catch (Exception ignored) {}
+            runShellCommand("am memory-limiter manual " + flag + targetId + " none");
+        }
     }
 }
