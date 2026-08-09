@@ -696,19 +696,32 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
         final Class clazz = Activities.ActivityOne.class;
         launchSubActivity(clazz);
         pressButton.run();
-        Thread.sleep(1000);
-        final long endTime = System.currentTimeMillis();
-        UsageEvents events = mUsageStatsManager.queryEvents(startTime, endTime);
 
-        ArrayList<UsageEvents.Event> eventList = new ArrayList<>();
-        while (events.hasNextEvent()) {
-            UsageEvents.Event event = new UsageEvents.Event();
-            assertTrue(events.getNextEvent(event));
-            if (mTargetPackage.equals(event.getPackageName())
-                && clazz.getName().equals(event.getClassName())) {
-                eventList.add(event);
+        // Wait for the activity to disappear from the foreground.
+        final boolean gone = mUiDevice.wait(Until.gone(By.clazz(clazz)), TIMEOUT);
+        assertTrue("Activity " + clazz.getSimpleName() + " failed to disappear", gone);
+
+        // Wait for all 3 events to be logged in UsageStatsService.
+        final ArrayList<UsageEvents.Event> eventList = new ArrayList<>();
+        final long timeoutTime = SystemClock.uptimeMillis() + TIMEOUT;
+        do {
+            eventList.clear();
+            final long endTime = System.currentTimeMillis();
+            final UsageEvents events = mUsageStatsManager.queryEvents(startTime, endTime);
+            while (events.hasNextEvent()) {
+                UsageEvents.Event event = new UsageEvents.Event();
+                assertTrue(events.getNextEvent(event));
+                if (mTargetPackage.equals(event.getPackageName())
+                        && clazz.getName().equals(event.getClassName())) {
+                    eventList.add(event);
+                }
             }
-        }
+            if (eventList.size() == 3) {
+                break;
+            }
+            SystemClock.sleep(100);
+        } while (SystemClock.uptimeMillis() < timeoutTime);
+
         assertEquals(3, eventList.size());
         assertEquals(Event.ACTIVITY_RESUMED, eventList.get(0).getEventType());
         assertEquals(Event.ACTIVITY_PAUSED, eventList.get(1).getEventType());
