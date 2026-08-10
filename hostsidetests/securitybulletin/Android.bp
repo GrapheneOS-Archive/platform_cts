@@ -40,6 +40,8 @@ java_test_host {
         ":Bug-465446148-helperApp",
         ":Bug-465446148-testApp",
         ":BUG-523171206",
+        ":Bug_459460815_Helper",
+        ":Bug_459460815_Test",
     ],
     per_testcase_directory: true,
 }
