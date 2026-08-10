@@ -16,8 +16,6 @@
 
 package android.media.session.cts;
 
-import static com.android.compatibility.common.util.ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn;
-
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
@@ -54,7 +52,6 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -96,7 +93,6 @@ public class MediaActivityTest {
 
     private HdmiControlManager mHdmiControlManager;
     private int mHdmiEnableStatus;
-    private int mOriginalRingerMode;
 
     @Before
     public void setUp() throws Exception {
@@ -119,10 +115,7 @@ public class MediaActivityTest {
         // STREAM_MUSIC is the new default stream for changing volume, so it doesn't precisely test
         // whether the session is prioritized for volume control or not.
         mSession.setPlaybackToLocal(new AudioAttributes.Builder()
-                .setLegacyStreamType(AudioManager.STREAM_RING).build());
-
-        mOriginalRingerMode = mAudioManager.getRingerMode();
-        changeRingerMode(AudioManager.RINGER_MODE_NORMAL);
+                .setLegacyStreamType(AudioManager.STREAM_ALARM).build());
 
         Intent intent = new Intent(mContext, MediaSessionTestActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -186,7 +179,6 @@ public class MediaActivityTest {
                         + volume + ", currentVolume=" + mAudioManager.getStreamVolume(stream));
             }
         }
-        changeRingerMode(mOriginalRingerMode);
     }
 
     /** Tests whether volume key changes volume with the session's stream. */
@@ -311,13 +303,6 @@ public class MediaActivityTest {
                 "MediaSessionTestActivity isn't in the foreground."
                         + " Ensure no screen lock before running CTS test"
                         + ", and do not touch screen while the test is running.");
-        }
-    }
-
-    private void changeRingerMode(int ringerMode) throws IOException {
-        if (mAudioManager != null && mAudioManager.getRingerMode() != ringerMode) {
-            invokeMethodWithShellPermissionsNoReturn(
-                    mAudioManager, am -> am.setRingerMode(ringerMode));
         }
     }
 
