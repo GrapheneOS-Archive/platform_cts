@@ -393,6 +393,11 @@ public class TestUtils {
     public static int getKeySizeBits(Key key) {
         if (key instanceof ECKey) {
             return ((ECKey) key).getParams().getCurve().getField().getFieldSize();
+        } else if (key.getAlgorithm().equals("1.3.101.112")) {
+            // This is the OID for Ed25519. The "AndroidKeyStore" provider supported generation
+            // of Ed25519 keys before Conscrypt did, so both Android Keystore and Conscrypt Ed25519
+            // keys return the OID from their `getAlgorithm()` method for backwards compatibility.
+            return -1;
         } else if (key instanceof RSAKey) {
             return ((RSAKey) key).getModulus().bitLength();
         } else if (key.getAlgorithm().startsWith("ML-DSA")) {
@@ -944,6 +949,24 @@ public class TestUtils {
             resultRemaining -= chunkSize;
         }
         return result;
+    }
+
+    /**
+     * Returns whether the given algorithm supports signing large messages.
+     */
+    public static boolean supportsSigningLargeMessages(String algorithm) {
+        String keyAlgorithm = getSignatureAlgorithmKeyAlgorithm(algorithm);
+        String digest = getSignatureAlgorithmDigest(algorithm);
+        boolean isEd25519 = algorithm.equalsIgnoreCase("Ed25519");
+        boolean isRsa = KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm);
+        boolean isDigestNone = KeyProperties.DIGEST_NONE.equalsIgnoreCase(digest);
+
+        // KeyMint rejects large messages for:
+        // - Ed25519: messages larger than 16 KiB
+        // - RSA (when digest is NONE): messages longer than the key size
+        // Note that KeyMint allows too-large messages for ECDSA when the digest is NONE for
+        // backward compatibility reasons. In those cases, it truncates the message before signing.
+        return !isEd25519 && !(isRsa && isDigestNone);
     }
 
     public static byte[] leftPadWithZeroBytes(byte[] array, int length) {

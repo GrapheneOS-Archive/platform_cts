@@ -20,6 +20,7 @@ import android.content.Context;
 import android.os.Bundle;
 import android.util.Log;
 
+import com.android.cts.audiorts.proto.RigControlServiceGrpc;
 import com.android.cts.audiorts.proto.RtsTestResult;
 import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.PassFailButtons;
@@ -36,6 +37,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /**
  * Orchestrates the execution lifecycle of RtsBaseTest instances. Handles service binding,
@@ -46,6 +48,7 @@ public class RtsTestRunner {
     private static final String TAG = "RtsTestRunner";
 
     private final HostConnectionBridge mHostConnection;
+    private final Supplier<RtsRigControllerBridge> mRigControllerSupplier;
     private final CtsVerifierReportLog mReportLog;
 
     private volatile CountDownLatch mConnectionLatch;
@@ -104,9 +107,13 @@ public class RtsTestRunner {
                 }
             };
 
-    /** Protected constructor for injecting mocks during testing. */
-    protected RtsTestRunner(HostConnectionBridge hostConnection, CtsVerifierReportLog reportLog) {
+    /** Primary constructor supporting dependency injection for production and testing. */
+    public RtsTestRunner(
+            HostConnectionBridge hostConnection,
+            Supplier<RtsRigControllerBridge> rigControllerSupplier,
+            CtsVerifierReportLog reportLog) {
         mHostConnection = hostConnection;
+        mRigControllerSupplier = rigControllerSupplier;
         mReportLog = reportLog;
         if (mHostConnection != null) {
             mHostConnection.setListener(mConnectionListener);
@@ -115,8 +122,17 @@ public class RtsTestRunner {
 
     /** Production constructor using default implementations. */
     public RtsTestRunner(Context context) {
+        this(new RtsHostConnection(context));
+    }
+
+    private RtsTestRunner(RtsHostConnection hostConnection) {
         this(
-                new RtsHostConnection(context),
+                hostConnection,
+                () -> {
+                    RigControlServiceGrpc.RigControlServiceBlockingStub stub =
+                            hostConnection.getRigControlStub();
+                    return (stub != null) ? new RtsRigController(stub) : null;
+                },
                 new CtsVerifierReportLog(
                         PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME,
                         AudioMetricsRepository.ROOT_METRICS_FIELD_NAME));
@@ -237,6 +253,9 @@ public class RtsTestRunner {
 
             // 3. Run test setup and test logic
             test.clearArtifacts(test.getTestInfo());
+            if (mRigControllerSupplier != null) {
+                test.setRigController(mRigControllerSupplier.get());
+            }
             test.onTestSetup();
             if (test.getTestInfo().getTestStatus() != TestStatus.TEST_STATUS_FAILED) {
                 test.runTestLogic();

@@ -174,6 +174,7 @@ android_library {
     static_libs: [
         "CtsVerifierLibT",
         "audio_rts_api_proto_java",
+        "grpc-java-core-inprocess",
     ],
     plugins: ["audio_rts_test_processor"],
 }
@@ -404,6 +405,7 @@ android_ravenwood_test {
         "androidx.test.ext.junit",
         "mockito-target-minus-junit4",
         "audio_rts_api_proto_java",
+        "grpc-java-core-inprocess",
         "schema_test_metrics_all_test_metrics_java_proto",
         "CtsVerifierLibT",
     ],

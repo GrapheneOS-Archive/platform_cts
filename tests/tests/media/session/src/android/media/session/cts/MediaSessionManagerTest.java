@@ -93,7 +93,8 @@ public class MediaSessionManagerTest {
     private static final int WAIT_MS = 500;
     private static final String ENABLED_NOTIFICATION_LISTENERS = "enabled_notification_listeners";
 
-    @Rule public final ResourceReleaser mResourceReleaser = new ResourceReleaser();
+    @Rule
+    public final ResourceReleaser mResourceReleaser = new ResourceReleaser(/* useStack= */ true);
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -189,6 +190,10 @@ public class MediaSessionManagerTest {
                 new MediaKeyEventSessionListener(/* expectedCallCount= */ 2);
         mSessionManager.addOnMediaKeyEventSessionChangedListener(
                 createExecutorWithScheduledShutdown(), keyEventSessionListener);
+        mResourceReleaser.add(
+                () ->
+                        mSessionManager.removeOnMediaKeyEventSessionChangedListener(
+                                keyEventSessionListener));
 
         MediaSession session = createMediaKeySession();
         mResourceReleaser.add(session::release);
@@ -250,6 +255,10 @@ public class MediaSessionManagerTest {
                 new MediaKeyEventSessionListener(/* expectedCallCount= */ 2);
         mSessionManager.addOnMediaKeyEventSessionChangedListener(
                 createExecutorWithScheduledShutdown(), keyEventSessionListener);
+        mResourceReleaser.add(
+                () ->
+                        mSessionManager.removeOnMediaKeyEventSessionChangedListener(
+                                keyEventSessionListener));
 
         MediaSession session = createMediaKeySession();
         assertThat(keyEventSessionListener.mCountDownLatch
@@ -275,7 +284,6 @@ public class MediaSessionManagerTest {
 
         assertThat(mSessionManager.getMediaKeyEventSession()).isNull();
         assertThat(mSessionManager.getMediaKeyEventSessionPackageName()).isEqualTo("");
-        mSessionManager.removeOnMediaKeyEventSessionChangedListener(keyEventSessionListener);
     }
 
     private MediaSession createMediaKeySession() {
@@ -322,6 +330,10 @@ public class MediaSessionManagerTest {
                 new MediaKeyEventDispatchedListener();
         mSessionManager.addOnMediaKeyEventDispatchedListener(
                 createExecutorWithScheduledShutdown(), keyEventDispatchedListener);
+        mResourceReleaser.add(
+                () ->
+                        mSessionManager.removeOnMediaKeyEventDispatchedListener(
+                                keyEventDispatchedListener));
 
         MediaSession session = new MediaSession(getInstrumentation().getTargetContext(), TAG);
         mResourceReleaser.add(session::release);
@@ -510,6 +522,7 @@ public class MediaSessionManagerTest {
         // Ensure that the listener is called for long-press.
         VolumeKeyLongPressListener listener = new VolumeKeyLongPressListener(3, handler);
         mSessionManager.setOnVolumeKeyLongPressListener(listener, handler);
+        mResourceReleaser.add(() -> mSessionManager.setOnVolumeKeyLongPressListener(null, handler));
         injectLongPressKey(KeyEvent.KEYCODE_VOLUME_DOWN);
         assertThat(listener.mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
         assertThat(listener.mKeyEvents).hasSize(3);
@@ -577,6 +590,7 @@ public class MediaSessionManagerTest {
         // and any other media sessions don't get the key.
         MediaKeyListener listener = new MediaKeyListener(2, true, handler);
         mSessionManager.setOnMediaKeyListener(listener, handler);
+        mResourceReleaser.add(() -> mSessionManager.setOnMediaKeyListener(null, handler));
         simulateMediaKeyInput(KeyEvent.KEYCODE_HEADSETHOOK, delayBetweenKeyDownUpMs);
         assertThat(listener.mCountDownLatch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue();
         assertThat(listener.mKeyEvents).hasSize(2);
@@ -675,6 +689,8 @@ public class MediaSessionManagerTest {
 
         Session2TokenListener listener = new Session2TokenListener();
         mSessionManager.addOnSession2TokensChangedListener(listener, handler);
+        mResourceReleaser.add(
+                () -> mSessionManager.removeOnSession2TokensChangedListener(listener));
 
         Session2Callback sessionCallback = new Session2Callback();
         try (MediaSession2 session = new MediaSession2.Builder(context)
@@ -702,6 +718,8 @@ public class MediaSessionManagerTest {
 
         Session2TokenListener listener = new Session2TokenListener();
         mSessionManager.addOnSession2TokensChangedListener(listener, handler);
+        mResourceReleaser.add(
+                () -> mSessionManager.removeOnSession2TokensChangedListener(listener));
 
         try (MediaSession2 session1 = new MediaSession2.Builder(context)
                 .setSessionCallback(handlerExecutor, new Session2Callback())
@@ -754,6 +772,8 @@ public class MediaSessionManagerTest {
 
         Session2TokenListener listener1 = new Session2TokenListener();
         mSessionManager.addOnSession2TokensChangedListener(listener1, handler);
+        mResourceReleaser.add(
+                () -> mSessionManager.removeOnSession2TokensChangedListener(listener1));
 
         Session2Callback sessionCallback = new Session2Callback();
         try (MediaSession2 session = new MediaSession2.Builder(context)
@@ -767,6 +787,8 @@ public class MediaSessionManagerTest {
             listener1.resetCountDownLatch();
             Session2TokenListener listener2 = new Session2TokenListener();
             mSessionManager.addOnSession2TokensChangedListener(listener2, handler);
+            mResourceReleaser.add(
+                    () -> mSessionManager.removeOnSession2TokensChangedListener(listener2));
             mSessionManager.removeOnSession2TokensChangedListener(listener1);
 
             session.close();
@@ -786,6 +808,8 @@ public class MediaSessionManagerTest {
         Session2TokenListener listener = new Session2TokenListener();
         List<Session2Token> initialSession2Tokens = mSessionManager.getSession2Tokens();
         mSessionManager.addOnSession2TokensChangedListener(listener, handler);
+        mResourceReleaser.add(
+                () -> mSessionManager.removeOnSession2TokensChangedListener(listener));
         MediaSession session = new MediaSession(context, TAG);
         mResourceReleaser.add(session::release);
         session.setActive(true);
@@ -939,6 +963,8 @@ public class MediaSessionManagerTest {
                         /* count= */ 1, /* expectedControllerCountFromListener= */ -1);
         mSessionManager.addOnActiveSessionsForPackageChangedListener(
                 getPackageName(), createExecutorWithScheduledShutdown(), listener);
+        mResourceReleaser.add(
+                () -> mSessionManager.removeOnActiveSessionsForPackageChangedListener(listener));
 
         // Remove the listener
         mSessionManager.removeOnActiveSessionsForPackageChangedListener(listener);

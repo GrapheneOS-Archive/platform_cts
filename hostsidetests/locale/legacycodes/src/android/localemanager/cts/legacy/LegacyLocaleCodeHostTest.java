@@ -114,10 +114,11 @@ public class LegacyLocaleCodeHostTest extends BaseHostJUnit4Test {
     }
 
     private void setAppLocales(String packageName, String languageTags) throws Exception {
+        int currentUser = getDevice().getCurrentUser();
         getDevice()
                 .executeShellCommand(
                         String.format(
-                                "cmd locale set-app-locales %s --user 0 --locales %s",
-                                packageName, languageTags));
+                                "cmd locale set-app-locales %s --user %d --locales %s",
+                                packageName, currentUser, languageTags));
     }
 }

@@ -22,6 +22,8 @@ import audio_rts_api_pb2
 import audio_rts_api_pb2_grpc
 import grpc
 
+from utils.ipc import DeviceMetadata
+
 # Message type aliases
 StartTestResponse = audio_rts_api_pb2.StartTestResponse
 EndTestResponse = audio_rts_api_pb2.EndTestResponse
@@ -39,6 +41,7 @@ class TestSyncServicer(audio_rts_api_pb2_grpc.TestSyncServiceServicer):
     self._test_result: audio_rts_api_pb2.RtsTestResult | None = None
     self._registered_test_entries: list[audio_rts_api_pb2.RtsTestEntry] = []
     self._display_mode = ""
+    self._device_metadata = DeviceMetadata()
     logging.info("TestSyncServicer initialized.")
 
   def StartTest(
@@ -70,15 +73,24 @@ class TestSyncServicer(audio_rts_api_pb2_grpc.TestSyncServiceServicer):
       request: audio_rts_api_pb2.RegisterRtsTestsRequest,
       context: grpc.ServicerContext,
   ) -> RegisterRtsTestsResponse:
+    ctsv_meta = (
+        request.ctsv_metadata if request.HasField("ctsv_metadata") else None
+    )
+    device_meta = DeviceMetadata(
+        build_fingerprint=request.build_fingerprint,
+        ctsv_metadata=ctsv_meta,
+    )
     logging.info(
-        "gRPC RegisterRtsTests received %d verification targets with display"
-        " mode: %s.",
+        "gRPC RegisterRtsTests received %d verification targets (display"
+        " mode: %s, metadata: %s).",
         len(request.rts_test_entries),
         request.display_mode,
+        device_meta,
     )
     with self._lock:
       self._registered_test_entries = list(request.rts_test_entries)
       self._display_mode = request.display_mode
+      self._device_metadata = device_meta
     self._registration_event.set()
     return RegisterRtsTestsResponse(acknowledged=True)
 
@@ -92,6 +104,14 @@ class TestSyncServicer(audio_rts_api_pb2_grpc.TestSyncServiceServicer):
     """Returns the last test result received from the DUT."""
     with self._lock:
       return self._test_result
+
+  def get_display_mode(self) -> str:
+    with self._lock:
+      return self._display_mode
+
+  def get_device_metadata(self) -> DeviceMetadata:
+    with self._lock:
+      return self._device_metadata
 
   def wait_for_test_completion(self, timeout: float) -> bool:
     """Waits for the test completion event from the DUT."""

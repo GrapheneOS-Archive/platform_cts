@@ -293,7 +293,7 @@ class SecurityLoggingTest {
     @RequireFlagsEnabled(
         android.app.admin.flags.Flags.FLAG_USER_LOGIN_ATTEMPT_SECURITY_LOGGING_ENABLED
     )
-    @EnsureHasPermission(CommonPermissions.BIND_DEVICE_ADMIN)
+    @EnsureHasPermission(CommonPermissions.MANAGE_DEVICE_ADMINS)
     fun reportUserLoginAttempt_logsSecurityEvents() {
         ensureNoAdditionalFullUsers()
 

@@ -15,6 +15,7 @@
 import argparse
 import concurrent.futures
 import copy
+import dataclasses
 import datetime
 import functools
 import logging
@@ -27,6 +28,8 @@ import time
 from typing import Any, Callable, NamedTuple
 import uuid
 
+from utils import rts_constants
+from utils.ipc import DeviceMetadata
 from utils.ipc import IpcClient
 from utils.ipc import IpcConnectionInfo
 from utils.ipc import IpcMessage
@@ -38,7 +41,6 @@ from utils.ipc import TestStatusChangeEvent
 from utils.live_dashboard import LiveDashboard
 import utils.logger as logger
 import yaml
-
 
 sys.dont_write_bytecode = True
 
@@ -55,6 +57,15 @@ class TestbedSequenceResult(NamedTuple):
   duration_seconds: float
 
 
+@dataclasses.dataclass(frozen=True)
+class EquivalenceGroup:
+  """Equivalence group categorizing testbeds sharing the same fingerprint & CTS-V version."""
+
+  group_id: str
+  device_metadata: DeviceMetadata
+  testbeds: list[str] = dataclasses.field(default_factory=list)
+
+
 class TestbedProgressState(NamedTuple):
   """In-memory execution progress state for a testbed sequence."""
 
@@ -63,10 +74,20 @@ class TestbedProgressState(NamedTuple):
   test_statuses: dict[str, tuple[RtsTestStatus | str, str]]
   is_completed: bool
   exit_code: int | None
+  display_mode: str
+  device_metadata: DeviceMetadata
 
   @classmethod
   def create_empty(cls) -> "TestbedProgressState":
-    return cls([], [], {}, False, None)
+    return cls(
+        discovered_tests=[],
+        assigned_tests=[],
+        test_statuses={},
+        is_completed=False,
+        exit_code=None,
+        display_mode=rts_constants.DISPLAY_MODE_UNFOLDED,
+        device_metadata=DeviceMetadata(),
+    )
 
 
 console_handler: logger.RtsConsoleHandler = logger.add_console_handler(
@@ -834,7 +855,8 @@ def _get_requested_tests_mapping(
 ) -> dict[str, list[str]]:
   """Extracts explicitly requested tests from CLI arguments or testbed YAML configs.
 
-  CLI `--tests` overrides YAML settings and applies the test list to all testbeds.
+  CLI `--tests` overrides YAML settings and applies the test list to all
+  testbeds.
   """
   if args.tests:
     explicit_tests = [t.strip() for t in args.tests.split(",") if t.strip()]
@@ -862,38 +884,218 @@ def _get_requested_tests_mapping(
   return requested_mapping
 
 
-def _filter_tests_to_run(
-    requested_mapping: dict[str, list[str]],
-    discovered_mapping: dict[str, list[str]],
+def build_equivalence_groups(
+    tb_states: dict[str, TestbedProgressState],
     temp_configs: list[tuple[str, str]],
-) -> dict[str, list[str]]:
-  """Filters discovered FQCN targets against user-requested test shortnames/FQCNs.
+) -> list[EquivalenceGroup]:
+  """Groups testbeds into EquivalenceGroup instances based on device_metadata.
 
-  Includes discovered tests matching requested entries. Returns all discovered
-  tests if no explicit targets were requested. Logs a warning if requested tests
-  are not found in the discovered set.
+  Testbeds with missing or unknown metadata are logged with a warning and placed
+  into their own isolated equivalence groups.
   """
-  resolved: dict[str, list[str]] = {}
+  groups_dict: dict[str, EquivalenceGroup] = {}
   for tb_name, _ in temp_configs:
-    discovered = discovered_mapping.get(tb_name, [])
-    requested = requested_mapping.get(tb_name, [])
-    if requested:
-      req_set = {t.strip() for t in requested}
-      matches = [
-          t
-          for t in discovered
-          if t in req_set or _get_test_shortname(t) in req_set
-      ]
-      if not matches:
-        logging.warning(
-            "Testbed %s: Requested tests %s were not discovered on device.",
-            tb_name,
-            requested,
-        )
-      resolved[tb_name] = matches
+    meta = tb_states.get(
+        tb_name, TestbedProgressState.create_empty()
+    ).device_metadata
+    ctsv_meta = meta.ctsv_metadata
+    vname = ctsv_meta.version_name if ctsv_meta else "unknown"
+    vcode = ctsv_meta.version_code if ctsv_meta else 0
+    is_unknown = not meta.build_fingerprint or vname == "unknown"
+    if is_unknown:
+      logging.warning(
+          "Testbed [%s] has incomplete or unknown device metadata "
+          "(fingerprint='%s', version_name='%s', version_code=%d). "
+          "Assigning to its own isolated equivalence group.",
+          tb_name,
+          meta.build_fingerprint or "unknown",
+          vname,
+          vcode,
+      )
+      key = f"unknown_group_{tb_name}"
     else:
-      resolved[tb_name] = discovered
-  return resolved
+      key = f"{meta.build_fingerprint}_{vname}_{vcode}"
+
+    if key not in groups_dict:
+      groups_dict[key] = EquivalenceGroup(group_id=key, device_metadata=meta)
+    groups_dict[key].testbeds.append(tb_name)
+
+  return list(groups_dict.values())
+
+
+def _assign_tests_to_testbed(
+    tb_states: dict[str, TestbedProgressState],
+    tb_name: str,
+    assigned_tests: list[str],
+) -> None:
+  """Updates TestbedProgressState with assigned tests and initial PENDING statuses."""
+  init_statuses = {
+      _get_test_shortname(t): (RtsTestStatus.PENDING, "")
+      for t in assigned_tests
+  }
+  old_state = tb_states.get(tb_name, TestbedProgressState.create_empty())
+  tb_states[tb_name] = old_state._replace(
+      assigned_tests=assigned_tests,
+      test_statuses=init_statuses,
+  )
+
+
+def _distribute_targets_evenly(
+    tb_states: dict[str, TestbedProgressState],
+    testbeds: list[str],
+    targets: list[str],
+) -> None:
+  """Distributes targets evenly across candidate testbeds based on capability.
+
+  For each target test, only testbeds that actually discovered the test are
+  considered eligible candidates. The test is assigned to the capable candidate
+  testbed with the fewest assigned tests so far to maintain a balanced workload.
+  If a test was not discovered by any candidate testbed, a warning is logged
+  and the test is skipped to prevent execution on incapable devices.
+
+  Args:
+      tb_states: Mapping of testbed names to their current progress states.
+      testbeds: Candidate testbed names for dispatch.
+      targets: List of target test FQCNs or short names to distribute.
+  """
+  if not testbeds:
+    return
+
+  assigned_per_tb: dict[str, list[str]] = {tb: [] for tb in testbeds}
+
+  for t in targets:
+    # Find testbeds that actually discovered test 't'
+    capable_tbs = [
+        tb
+        for tb in testbeds
+        if t
+        in tb_states.get(
+            tb, TestbedProgressState.create_empty()
+        ).discovered_tests
+    ]
+    if not capable_tbs:
+      logging.warning(
+          "Skipping test [%s]: not discovered by any candidate testbed [%s].",
+          t,
+          testbeds,
+      )
+      continue
+
+    # Assign to capable testbed with fewest assigned tests so far
+    chosen_tb = min(capable_tbs, key=lambda tb: len(assigned_per_tb[tb]))
+    assigned_per_tb[chosen_tb].append(t)
+
+  for tb_name, assigned in assigned_per_tb.items():
+    _assign_tests_to_testbed(tb_states, tb_name, assigned)
+
+
+def _dispatch_group_workload(
+    group: EquivalenceGroup,
+    requested_mapping: dict[str, list[str]],
+    has_cli_tests: bool,
+    tb_states: dict[str, TestbedProgressState],
+) -> None:
+  """Dispatches targets for an Equivalence Group grouped by display_mode capability.
+
+  Test Dispatch Decision Table:
+  +---------------+------------------+-----------------------------------------+
+  | CLI Override  | Config Specified | Dispatch Strategy                       |
+  +---------------+------------------+-----------------------------------------+
+  | Yes (--tests) | Any              | Distribute CLI target pool evenly       |
+  |               |                  | across all subgroup testbeds            |
+  | No            | No               | Distribute all discovered tests         |
+  |               |                  | evenly across subgroup testbeds         |
+  | No            | Yes              | Assign explicit config tests to         |
+  |               |                  | specified testbeds; distribute remaining|
+  |               |                  | tests evenly among unassigned testbeds  |
+  +---------------+------------------+-----------------------------------------+
+  """
+  # Group member testbeds by display_mode capability
+  mode_subgroups: dict[str, list[str]] = {}
+  for tb_name in group.testbeds:
+    mode = (
+        tb_states.get(tb_name, TestbedProgressState.create_empty()).display_mode
+        or rts_constants.DISPLAY_MODE_UNFOLDED
+    )
+    if mode not in mode_subgroups:
+      mode_subgroups[mode] = []
+    mode_subgroups[mode].append(tb_name)
+
+  # Dispatch targets within each display_mode subgroup
+  for mode, mode_testbeds in mode_subgroups.items():
+    mode_discovered_set: set[str] = set()
+    for tb_name in mode_testbeds:
+      mode_discovered_set.update(
+          tb_states.get(
+              tb_name, TestbedProgressState.create_empty()
+          ).discovered_tests
+      )
+    discovered_list = sorted(mode_discovered_set)
+
+    # Case 1: CLI override (--tests) -> split CLI targets equally across subgroup
+    if has_cli_tests:
+      cli_req = set(requested_mapping.get(mode_testbeds[0], []))
+      discovered_names = set(discovered_list) | {
+          _get_test_shortname(t) for t in discovered_list
+      }
+      matched = [
+          t
+          for t in discovered_list
+          if t in cli_req or _get_test_shortname(t) in cli_req
+      ]
+      unmatched_req = cli_req - discovered_names
+      for unreq in sorted(unmatched_req):
+        logging.warning(
+            "Requested test [%s] not discovered in [%s] subgroup. Skipping.",
+            unreq,
+            mode,
+        )
+      _distribute_targets_evenly(tb_states, mode_testbeds, matched)
+      continue
+
+    # Case 2: No config tests specified -> split discovered pool equally across subgroup
+    mode_has_config = any(
+        bool(requested_mapping.get(tb)) for tb in mode_testbeds
+    )
+    if not mode_has_config:
+      _distribute_targets_evenly(tb_states, mode_testbeds, discovered_list)
+      continue
+
+    # Case 3: Explicit config tests -> assign config tests to specified testbeds;
+    # split remaining tests equally across unassigned testbeds in subgroup
+    assigned_in_config: set[str] = set()
+    unassigned_testbeds: list[str] = []
+
+    for tb_name in mode_testbeds:
+      tb_req = set(requested_mapping.get(tb_name, []))
+      if tb_req:
+        tb_discovered = tb_states.get(
+            tb_name, TestbedProgressState.create_empty()
+        ).discovered_tests
+        tb_discovered_names = set(tb_discovered) | {
+            _get_test_shortname(t) for t in tb_discovered
+        }
+        tb_assigned = [
+            t
+            for t in tb_discovered
+            if t in tb_req or _get_test_shortname(t) in tb_req
+        ]
+        unmatched_tb_req = tb_req - tb_discovered_names
+        for unreq in sorted(unmatched_tb_req):
+          logging.warning(
+              "[%s] Config requested test [%s] not discovered. Skipping.",
+              tb_name,
+              unreq,
+          )
+        assigned_in_config.update(tb_assigned)
+        _assign_tests_to_testbed(tb_states, tb_name, tb_assigned)
+      else:
+        unassigned_testbeds.append(tb_name)
+
+    remaining_tests = [
+        t for t in discovered_list if t not in assigned_in_config
+    ]
+    _distribute_targets_evenly(tb_states, unassigned_testbeds, remaining_tests)
 
 
 def _dispatch_workload_phase(
@@ -904,48 +1106,22 @@ def _dispatch_workload_phase(
     tb_states: dict[str, TestbedProgressState],
     dashboard: LiveDashboard,
 ) -> None:
-  """Phase 1.5: Workload dispatching and target assignment."""
+  """Phase 1.5: Workload dispatching and target assignment across Equivalence Groups."""
   logging.info("Initiating Workload Dispatching & Target Assignment...")
+
+  groups = build_equivalence_groups(tb_states, temp_configs)
+  logging.info("Formed %d Equivalence Group(s) across testbeds.", len(groups))
 
   has_cli_tests = bool(args.tests)
   requested_mapping = _get_requested_tests_mapping(temp_configs, args)
-  has_config_tests = not has_cli_tests and any(
-      bool(tests) for tests in requested_mapping.values()
-  )
 
-  if has_cli_tests:
+  for group in groups:
     logging.info(
-        "Workload Dispatching: CLI --tests flag provided; overriding assigned"
-        " tests in YAML for testbeds."
+        "Dispatching tests for Equivalence Group [%s] with testbeds: %s",
+        group.group_id,
+        group.testbeds,
     )
-  elif has_config_tests:
-    logging.info(
-        "Workload Dispatching: Respecting assigned tests in YAML for testbeds."
-    )
-  else:
-    logging.info(
-        "Workload Dispatching: Assigning full discovered test suite to"
-        " testbeds."
-    )
-
-  discovered_mapping = {
-      tb_name: state.discovered_tests for tb_name, state in tb_states.items()
-  }
-  assigned_mapping = _filter_tests_to_run(
-      requested_mapping, discovered_mapping, temp_configs
-  )
-
-  for tb_name, _ in temp_configs:
-    assigned_tests = assigned_mapping.get(tb_name, [])
-    init_statuses = {
-        _get_test_shortname(t): (RtsTestStatus.PENDING, "")
-        for t in assigned_tests
-    }
-    old_state = tb_states[tb_name]
-    tb_states[tb_name] = old_state._replace(
-        assigned_tests=assigned_tests,
-        test_statuses=init_statuses,
-    )
+    _dispatch_group_workload(group, requested_mapping, has_cli_tests, tb_states)
 
   logging.info("Target Testbeds and Assigned Tests:")
   for tb_name, _ in temp_configs:
@@ -1058,7 +1234,9 @@ def _process_testbed_execution_events(
     tb_name = ev.tb_name or "unknown_testbed"
     old = tb_states.get(tb_name, TestbedProgressState.create_empty())
     tb_states[tb_name] = old._replace(
-        discovered_tests=ev.targets,
+        discovered_tests=list(ev.targets),
+        display_mode=ev.display_mode,
+        device_metadata=ev.device_metadata,
     )
   elif isinstance(ev, TestStatusChangeEvent):
     tb_name = ev.tb_name or "unknown_testbed"

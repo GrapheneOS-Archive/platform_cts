@@ -20,12 +20,15 @@
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SensorSupportTest#testSupportsPressure"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SensorTest#testSensorOperations_accelerometer"/>
+    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SingleSensorTests#testAccelerometer_1hz"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SingleSensorTests#testHeading_automotive"/>
     <!-- CtsSensorRatePermissionSdk30TestCases[instant] -->
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_50hz_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_batching"/>
+    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases[instant] android.hardware.cts.SingleSensorTests#testAccelerometer_1hz"/>
     <!-- CtsSensorRatePermissionSdk31TestCases -->
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_batching"/>
+    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SingleSensorTests#testAccelerometer_1hz"/>
     <!-- CtsSensorTestCases -->
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorAdditionalInfoTest#testSensorAdditionalInfo"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingFifoTest#testAccelerometerFifoLength"/>
@@ -36,30 +39,25 @@
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testGyroscope_fastest_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testGyroscope_fastest_flush"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testMagneticFieldUncalibrated_50hz_batching"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testMagneticField_50hz_batching"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testMagneticField_50hz_flush"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_batching"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_flush"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testOrientation_50hz_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorBatchingTests#testRotationVector_fastest_flush"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorHeadTrackerTest#testDisconnectionReconnection"/>
+    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorHeadTrackerTest#testArrayOfSixFloats"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorHeadTrackerTest#testSensorManagerFlush"/>
+    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorIntegrationTests#testSensorsWithSeveralClients"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorParameterRangeTest#testAccelerometerFifoLength"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorParameterRangeTest#testMagnetometerRange"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorSupportTest#testSupportsAccelerometer"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorTest#testBatchAndFlush"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorTest#testBatchAndFlushUidIdle"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SensorTest#testBatchAndFlushUseDefaultHandler"/>
+    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testAccelerometer_1hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testGravity_200hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testGravity_50hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testGravity_fastest"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testGyroscopeUncalibrated_1hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testGyroscopeUncalibrated_5hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testGyroscopeUncalibrated_fastest"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testGyroscope_1hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testGyroscope_5hz"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testMagneticFieldUncalibrated_15hz"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testMagneticFieldUncalibrated_1hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testMagneticField_10hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases android.hardware.cts.SingleSensorTests#testMagneticField_15hz"/>
     <!-- CtsSensorTestCases[instant] -->
@@ -71,11 +69,10 @@
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_50hz_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorBatchingTests#testMagneticField_fastest_flush"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorSupportTest#testSupportsStepCounter"/>
+    <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorSupportTest#testSupportsGameRotationVector"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorTest#testBatchAndFlush"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorTest#testBatchAndFlushUidIdle"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorTest#testBatchAndFlushWithHandler"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SingleSensorTests#testAccelerometer_1hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SingleSensorTests#testGravity_200hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SingleSensorTests#testGyroscopeUncalibrated_5hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SingleSensorTests#testHeading_1hz"/>
