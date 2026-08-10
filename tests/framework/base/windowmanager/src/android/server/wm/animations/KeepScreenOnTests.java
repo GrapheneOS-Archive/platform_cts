@@ -86,7 +86,11 @@ public class KeepScreenOnTests extends MultiDisplayTestBase {
 
     @After
     public void tearDown() {
-        setScreenOffTimeoutMs(mInitialDisplayTimeout);
+        if (mInitialDisplayTimeout != null) {
+            setScreenOffTimeoutMs(mInitialDisplayTimeout);
+        } else {
+            Settings.System.putString(mContentResolver, SCREEN_OFF_TIMEOUT, null);
+        }
         if (Boolean.TRUE.equals(mDefaultScreensaverEnabled)) {
             SystemUtil.runWithShellPermissionIdentity(() -> {
                 mDreamManager.setScreensaverEnabled(true);
