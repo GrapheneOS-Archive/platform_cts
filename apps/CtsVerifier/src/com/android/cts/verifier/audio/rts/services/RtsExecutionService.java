@@ -34,7 +34,6 @@ import com.android.cts.verifier.audio.rts.RtsTestRegistry;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
 import com.android.cts.verifier.audio.rts.base.HostConnectionBridge;
 import com.android.cts.verifier.audio.rts.base.RtsBaseTest;
-
 import com.android.cts.verifier.audio.rts.base.RtsConstants;
 import com.android.cts.verifier.audio.rts.base.RtsHostConnection;
 import com.android.cts.verifier.audio.rts.base.RtsTestRunner;
