@@ -18,7 +18,7 @@ package {
 
 android_library {
     name: "cts-devicepolicy-suspensionchecker",
-    min_sdk_version: "23",
+    min_sdk_version: "24",
     srcs: ["src/**/*.java"],
     manifest: "AndroidManifest.xml",
     static_libs: [

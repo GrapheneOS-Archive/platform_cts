@@ -56,7 +56,7 @@ android_test_helper_app {
     ],
     sdk_version: "test_current",
     // TODO: should it be "24":
-    min_sdk_version: "23",
+    min_sdk_version: "24",
     // tag this module as a cts test artifact
     test_suites: [
         "arcts",

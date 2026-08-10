@@ -18,7 +18,7 @@
      package="com.android.cts.launchertests.support">
 
     <!-- Target 25.  Don't change to >= 26 since that'll break background services. -->
-    <uses-sdk android:minSdkVersion="21"
+    <uses-sdk android:minSdkVersion="24"
          android:targetSdkVersion="25"/>
 
     <application>
