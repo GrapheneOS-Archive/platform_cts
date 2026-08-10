@@ -244,33 +244,18 @@ public class KeyAgreementTest {
 
     @Test
     @ApiTest(apis = "javax.crypto.KeyAgreement#doPhase")
-    public void testDoPhase_withDifferentCurveKey_fails_withX25519AndSecp224() throws Exception {
-        // Due to key factory for x25519 not available we could not use
-        // generateEphemeralAndroidKeyPair().
-        KeyPairGenerator kpg =
-                KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
-        KeyGenParameterSpec.Builder specBuilder = new KeyGenParameterSpec.Builder(PRIVATE_KEY_ALIAS,
-                KeyProperties.PURPOSE_AGREE_KEY)
-                .setAlgorithmParameterSpec(new ECGenParameterSpec("x25519"));
-        kpg.initialize(specBuilder.build());
-
-        KeyPair kp = kpg.generateKeyPair();
+    public void testDoPhase_withDifferentCurveKey_fails_withSecp224AndX25519() throws Exception {
         KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
-        /* TODO This case is temporary commented, because OpenSSL implementation does not implement
-         * OpenSSLX25519PublicKey from XECKey interface (b/214203951). This case has to execute
-         * once conscrypt implements OpenSSLX25519PublicKey from XECKey interface.
-         * ka.init(kp.getPrivate());
-         * assertThrows("Calling KeyAgreement.doPhase with XEC private key and EC public key should"
-         *       + " throw an InvalidKeyException.", InvalidKeyException.class, () -> {
-         *       ka.doPhase(generateEphemeralAndroidKeyPair(
-         *               new ECGenParameterSpec("secp224r1")).getPublic(), true);
-         *   });*/
-        ka.init(generateEphemeralAndroidKeyPair(
-                new ECGenParameterSpec("secp224r1")).getPrivate());
-        assertThrows("Calling KeyAgreement.doPhase with EC private key and XEC public key should"
-                + " throw an InvalidKeyException.", InvalidKeyException.class, () -> {
-                ka.doPhase(kp.getPublic(), true);
-            });
+        ka.init(generateEphemeralAndroidKeyPair(new ECGenParameterSpec("secp224r1")).getPrivate());
+        assertThrows(
+                "KeyAgreement.doPhase with EC private key and X25519 public key should fail",
+                InvalidKeyException.class,
+                () -> {
+                    ka.doPhase(
+                            generateEphemeralAndroidKeyPair(new ECGenParameterSpec("x25519"))
+                                    .getPublic(),
+                            true);
+                });
     }
 
     @Test
