@@ -620,6 +620,7 @@ abstract class BiometricTestBase implements TestSessionList.Idler {
         prompt.authenticate(new CancellationSignal(), executor, callback);
 
         waitForState(STATE_AUTH_STARTED_UI_SHOWING);
+        mDevice.waitForIdle();
     }
 
     /**
