@@ -52,6 +52,7 @@ import android.annotation.RawRes;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.AssetFileDescriptor;
+import android.content.res.Resources;
 import android.media.AudioAttributes;
 import android.media.AudioAttributes.CapturePolicy;
 import android.media.AudioFormat;
@@ -639,8 +640,8 @@ public class AudioPlaybackConfigurationTest {
     @ApiTest(apis = {"android.media.AudioAttributes#FLAG_BYPASS_MUTE"})
     @Test
     public void testAudioTrackBypassMute() throws Exception {
-        if (isAutomotive()) {
-            Log.w(TAG, "Skip testAudioTrackBypassMute for Auto");
+        if (isAutomotive() || isSingleVolume() || isTelevision()) {
+            Log.w(TAG, "Skip testAudioTrackBypassMute for Auto, TV, or single volume platform");
             return;
         }
         if (!isValidPlatform("testAudioTrackBypassMute")) return;
@@ -1490,6 +1491,18 @@ public class AudioPlaybackConfigurationTest {
 
     private boolean isAutomotive() {
         return mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
+    }
+
+    private boolean isSingleVolume() {
+        int resId = Resources.getSystem().getIdentifier("config_single_volume", "bool", "android");
+        return resId != 0 && mContext.getResources().getBoolean(resId);
+    }
+
+    private boolean isTelevision() {
+        PackageManager pm = mContext.getPackageManager();
+        return pm != null
+                && (pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                        || pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION));
     }
 
     private void adoptShellPermissionIdentity(String permission) {
