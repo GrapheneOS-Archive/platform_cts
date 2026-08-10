@@ -24,8 +24,10 @@ import android.app.supervision.SupervisionManager
 import android.content.Context
 import android.os.SystemProperties
 import android.os.UserHandle
+import android.os.UserManager
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
@@ -77,10 +79,24 @@ private class RoleHolderSession(
     private val context = InstrumentationRegistry.getInstrumentation().getTargetContext()
     private val roleManager = context.getSystemService(RoleManager::class.java)
     private val supervisionManager = context.getSystemService(SupervisionManager::class.java)
+    private val userManager = context.getSystemService(UserManager::class.java)
 
     fun enter(): RoleHolderSession {
         supervisionManager.setShouldAllowBypassingSupervisionRoleQualification(true)
-        assertThat(supervisionManager.shouldAllowBypassingSupervisionRoleQualification()).isTrue()
+
+        val bypassAllowed = supervisionManager.shouldAllowBypassingSupervisionRoleQualification()
+        if (!bypassAllowed) {
+            val users =
+                userManager?.users?.joinToString { "User{id=${it.id}}" } ?: "unknown"
+
+            assertWithMessage(
+                    "Failed to bypass role qualification. This is usually caused by test pollution " +
+                        "(e.g., leaked users or restrictions). Current users on device: $users"
+                )
+                .that(bypassAllowed)
+                .isTrue()
+        }
+
         roleManager.setBypassingRoleQualification(true)
         packages.forEach { roleManager.addRoleHolderForUser(context, roleName, it, user) }
         return this
