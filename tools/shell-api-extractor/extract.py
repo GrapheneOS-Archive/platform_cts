@@ -53,16 +53,78 @@ SERVICE_NAME_OVERRIDES = {
     "DevicePolicyManager": "dpm",
     "IDevicePolicyManager": "dpm",
     "SettingsService": "settings",
-    "DeviceConfigService": "device_config"
+    "DeviceConfigService": "device_config",
+    "InputMethodManagerService": "ime",
+    "ImeShellCommandController": "ime",
+    "IInputMethodManager": "ime",
+    "ImeShellCommand": "ime",
+    "InputManagerService": "input",
+    "InputShellCommand": "input",
+    "IInputManager": "input",
+    "InputManager": "input",
+    "Input": "input",
+    "Ime": "ime",
+    "input_method": "ime"
 }
 
+_CLASS_FILE_CACHE = {}
+_CLASS_INDEX = None
+_CLASS_DETAILS_CACHE = {}
+
+COMMON_SOURCE_ROOTS = [
+    "frameworks/base/core/java",
+    "frameworks/base/services/core/java",
+    "frameworks/base/services/devicepolicy/java",
+    "frameworks/base/services/usage/java",
+    "frameworks/base/services/companion/java",
+    "frameworks/base/services/accessibility/java",
+    "frameworks/base/packages/SettingsProvider/src",
+    "packages/modules/ConfigInfrastructure/framework/java",
+    "packages/modules/Wifi/service/java",
+    "packages/modules/Permission/service/java",
+    "packages/modules/Bluetooth/service/src",
+]
+
+def build_class_index(root_dir):
+    global _CLASS_INDEX
+    root_dir = os.path.abspath(root_dir)
+    if _CLASS_INDEX is not None and _CLASS_INDEX.get("__root__") == root_dir:
+        return _CLASS_INDEX
+    _CLASS_INDEX = {"__root__": root_dir}
+    found_any = False
+    for r in COMMON_SOURCE_ROOTS:
+        base = os.path.join(root_dir, r)
+        if os.path.exists(base):
+            found_any = True
+            for root, dirs, files in os.walk(base):
+                for f in files:
+                    if f.endswith(".java") or f.endswith(".aidl"):
+                        cname = f.rsplit(".", 1)[0]
+                        _CLASS_INDEX.setdefault(cname, []).append(os.path.join(root, f))
+    if not found_any:
+        exclude_dirs = {"out", "prebuilts", "development", "cts", "sdk", "tools", "test", "tests", ".git", "test-apps"}
+        for root, dirs, files in os.walk(root_dir):
+            dirs[:] = [d for d in dirs if d not in exclude_dirs and not d.endswith("test") and not d.endswith("tests")]
+            for f in files:
+                if f.endswith(".java") or f.endswith(".aidl"):
+                    cname = f.rsplit(".", 1)[0]
+                    _CLASS_INDEX.setdefault(cname, []).append(os.path.join(root, f))
+    return _CLASS_INDEX
+
 def find_class_file(root_dir, current_file_path, class_name):
+    root_dir = os.path.abspath(root_dir)
+    cache_key = (root_dir, current_file_path, class_name)
+    if cache_key in _CLASS_FILE_CACHE:
+        return _CLASS_FILE_CACHE[cache_key]
+
     # 1. Same directory
     if current_file_path:
         current_dir = os.path.dirname(current_file_path)
-        path = os.path.join(current_dir, class_name + ".java")
-        if os.path.exists(path):
-            return path
+        for ext in [".java", ".aidl"]:
+            path = os.path.join(current_dir, class_name + ext)
+            if os.path.exists(path):
+                _CLASS_FILE_CACHE[cache_key] = path
+                return path
 
     fqn = None
     # 2. Parse imports in current file to find fully qualified name
@@ -70,50 +132,33 @@ def find_class_file(root_dir, current_file_path, class_name):
         with open(current_file_path, 'r', errors='ignore') as f:
             content = f.read()
 
-        # Look for explicit import: import a.b.ClassName;
-        import_match = re.search(r'import\s+(?:static\s+)?([\w.]+)\.' + class_name + r'\s*;', content)
+        import_match = re.search(r'import\s+(?:static\s+)?([\w.]+)\.' + re.escape(class_name) + r'\s*;', content)
         if import_match:
             fqn = import_match.group(1) + "." + class_name
-            common_roots = [
-                "frameworks/base/core/java",
-                "frameworks/base/services/core/java",
-                "frameworks/base/services/devicepolicy/java",
-                "frameworks/base/services/usage/java",
-            ]
-            for root in common_roots:
-                for ext in [".java", ".aidl"]:
-                    full_path = os.path.join(root_dir, root, fqn.replace(".", "/") + ext)
-                    if os.path.exists(full_path):
-                        return full_path
 
-    # 3. Walk parent directories (fallback heuristic)
-    if current_file_path:
-        parent_dir = os.path.dirname(os.path.dirname(current_file_path))
-        if os.path.exists(parent_dir):
-            for root, dirs, files in os.walk(parent_dir):
-                if class_name + ".java" in files:
-                    return os.path.join(root, class_name + ".java")
-                if class_name + ".aidl" in files:
-                     return os.path.join(root, class_name + ".aidl")
+    # 3. Look up in indexed class map
+    index = build_class_index(root_dir)
+    candidates = index.get(class_name, [])
+    if candidates:
+        if fqn:
+            rel_expected = fqn.replace(".", "/")
+            for cand in candidates:
+                if cand.endswith(rel_expected + ".java") or cand.endswith(rel_expected + ".aidl"):
+                    _CLASS_FILE_CACHE[cache_key] = cand
+                    return cand
+        _CLASS_FILE_CACHE[cache_key] = candidates[0]
+        return candidates[0]
 
-    # 4. Search globally in frameworks/base and packages/modules as fallback
-    expected_rel_path = fqn.replace(".", "/") + ".java" if fqn else (class_name + ".java")
-    expected_rel_aidl = fqn.replace(".", "/") + ".aidl" if fqn else (class_name + ".aidl")
-    for search_base in ["frameworks/base", "packages/modules"]:
-        base_path = os.path.join(root_dir, search_base)
-        if os.path.exists(base_path):
-             for root, dirs, files in os.walk(base_path):
-                 full_path = os.path.join(root, class_name + ".java")
-                 if os.path.exists(full_path) and full_path.endswith(expected_rel_path):
-                     return full_path
-                 full_path_aidl = os.path.join(root, class_name + ".aidl")
-                 if os.path.exists(full_path_aidl) and full_path_aidl.endswith(expected_rel_aidl):
-                     return full_path_aidl
-                 if not fqn and (class_name + ".java" in files or class_name + ".aidl" in files):
-                     if class_name + ".java" in files:
-                         return os.path.join(root, class_name + ".java")
-                     return os.path.join(root, class_name + ".aidl")
+    _CLASS_FILE_CACHE[cache_key] = None
     return None
+
+def strip_comments(text):
+    return re.sub(
+        r'(//.*?$)|(/\*.*?\*/)|("(?:\\.|[^\\"])*")',
+        lambda m: m.group(3) if m.group(3) else "",
+        text,
+        flags=re.MULTILINE | re.DOTALL,
+    )
 
 def resolve_type(type_str, package, imports, root_dir):
     type_str = re.sub(r'@\w+(?:\([^)]*\))?\s+', '', type_str).strip()
@@ -198,6 +243,13 @@ def parse_parameters(params_str, package, imports, file_path, root_dir):
     return resolved_params
 
 def parse_class_details(file_path, target_method, root_dir):
+    cache_key = (file_path, target_method)
+    if cache_key in _CLASS_DETAILS_CACHE:
+        return _CLASS_DETAILS_CACHE[cache_key]
+
+    if not os.path.exists(file_path):
+        return "", []
+
     with open(file_path, 'r', errors='ignore') as f:
         content = f.read()
 
@@ -209,12 +261,15 @@ def parse_class_details(file_path, target_method, root_dir):
     for imp in import_matches:
         imports.append(imp)
 
-    def_regex = r'(?:public|protected|private|static|final|native|synchronized|\s)+[\w<>\[\]_.]+\s+' + target_method + r'\s*\(([^)]*)\)\s*(?:throws\s+[\w.,\s]+)?\s*[\{;]'
-    def_match = re.search(def_regex, content)
-    if def_match:
-        params_str = def_match.group(1)
+    # Search for method signature
+    method_pattern = re.compile(r'\b(?:public|protected|private|static|final|synchronized|abstract|default|native)\s+[^;={}]*\b' + re.escape(target_method) + r'\s*\(([^)]*)\)\s*(?:throws\s+[\w.,\s]+)?\s*[{;]')
+    m = method_pattern.search(content)
+    if m:
+        params_str = m.group(1)
         resolved_params = parse_parameters(params_str, package, imports, file_path, root_dir)
-        return package, resolved_params
+        res = (package, resolved_params)
+        _CLASS_DETAILS_CACHE[cache_key] = res
+        return res
 
     idx = 0
     while True:
@@ -233,10 +288,14 @@ def parse_class_details(file_path, target_method, root_dir):
 
             if not is_call and (after_params.startswith("{") or after_params.startswith("throws") or after_params.startswith(";")):
                  resolved_params = parse_parameters(params_str, package, imports, file_path, root_dir)
-                 return package, resolved_params
+                 res = (package, resolved_params)
+                 _CLASS_DETAILS_CACHE[cache_key] = res
+                 return res
         idx = match_idx + 1
 
-    return package, []
+    res = (package, [])
+    _CLASS_DETAILS_CACHE[cache_key] = res
+    return res
 
 def parse_commands_from_body(body, cmd_var_name, constants):
     detected_commands = []
@@ -249,25 +308,25 @@ def parse_commands_from_body(body, cmd_var_name, constants):
             detected_commands.append((constants[const_name], handler))
         else:
              detected_commands.append((const_name, handler))
-    if_equals = re.findall(r'if\s*\(\s*' + cmd_var_name + r'\.equals\(\s*(\w+|"[^"]+")\s*\)\s*\)\s*\{\s*return\s+(\w+)\s*\(', body)
+    if_equals = re.findall(r'if\s*\(\s*' + re.escape(cmd_var_name) + r'\.equals\(\s*(\w+|"[^"]+")\s*\)\s*\)\s*\{\s*return\s+(\w+)\s*\(', body)
     for cmd_arg, handler in if_equals:
         cmd_str = cmd_arg.strip('"')
         if cmd_str in constants:
             cmd_str = constants[cmd_str]
         detected_commands.append((cmd_str, handler))
-    if_equals_rev = re.findall(r'if\s*\(\s*(\w+|"[^"]+")\.equals\(\s*' + cmd_var_name + r'\s*\)\s*\)\s*\{\s*return\s+(\w+)\s*\(', body)
+    if_equals_rev = re.findall(r'if\s*\(\s*(\w+|"[^"]+")\.equals\(\s*' + re.escape(cmd_var_name) + r'\s*\)\s*\)\s*\{\s*return\s+(\w+)\s*\(', body)
     for cmd_arg, handler in if_equals_rev:
         cmd_str = cmd_arg.strip('"')
         if cmd_str in constants:
             cmd_str = constants[cmd_str]
         detected_commands.append((cmd_str, handler))
-    if_equals_nobrace = re.findall(r'if\s*\(\s*' + cmd_var_name + r'\.equals\(\s*(\w+|"[^"]+")\s*\)\s*\)\s*return\s+(\w+)\s*\(', body)
+    if_equals_nobrace = re.findall(r'if\s*\(\s*' + re.escape(cmd_var_name) + r'\.equals\(\s*(\w+|"[^"]+")\s*\)\s*\)\s*return\s+(\w+)\s*\(', body)
     for cmd_arg, handler in if_equals_nobrace:
         cmd_str = cmd_arg.strip('"')
         if cmd_str in constants:
             cmd_str = constants[cmd_str]
         detected_commands.append((cmd_str, handler))
-    if_equals_rev_nobrace = re.findall(r'if\s*\(\s*(\w+|"[^"]+")\.equals\(\s*' + cmd_var_name + r'\s*\)\s*\)\s*return\s+(\w+)\s*\(', body)
+    if_equals_rev_nobrace = re.findall(r'if\s*\(\s*(\w+|"[^"]+")\.equals\(\s*' + re.escape(cmd_var_name) + r'\s*\)\s*\)\s*return\s+(\w+)\s*\(', body)
     for cmd_arg, handler in if_equals_rev_nobrace:
         cmd_str = cmd_arg.strip('"')
         if cmd_str in constants:
@@ -276,36 +335,35 @@ def parse_commands_from_body(body, cmd_var_name, constants):
     return detected_commands
 
 def get_method_body_and_cmd_var(content, method_name):
-    pattern = r'(?:private|protected|public|final|synchronized|static|\s)+\s+[\w<>]+\s+' + method_name + r'\s*\(([^)]*)\)'
-    for match in re.finditer(pattern, content):
+    pattern = re.compile(r'\b(?:public|protected|private|static|final|synchronized|abstract|default)\s+[^;={}]*\b' + re.escape(method_name) + r'\s*\(([^)]*)\)\s*(?:throws\s+[\w.,\s]+)?\s*\{')
+    match = pattern.search(content)
+    if not match:
+        pattern2 = re.compile(r'\b' + re.escape(method_name) + r'\s*\(([^)]*)\)\s*(?:throws\s+[\w.,\s]+)?\s*\{')
+        match = pattern2.search(content)
+    if match:
         params_list = match.group(1)
         cmd_var_name = None
         params = params_list.split(",")
         for param in params:
             param = param.strip()
-            param_match = re.match(r'(?:@\w+\s+)?(?:final\s+)?String\s+(\w+)', param)
+            param_match = re.search(r'(?:final\s+)?String\s+(\w+)', param)
             if param_match:
                 cmd_var_name = param_match.group(1)
                 break
-        if cmd_var_name:
-            start_idx = match.end()
-            while start_idx < len(content) and content[start_idx] != '{':
-                start_idx += 1
-            if start_idx >= len(content):
-                continue
-            body_chars = []
-            brace_count = 1
-            idx = start_idx + 1
-            while idx < len(content) and brace_count > 0:
-                char = content[idx]
-                if char == '{':
-                    brace_count += 1
-                elif char == '}':
-                    brace_count -= 1
-                if brace_count > 0:
-                    body_chars.append(char)
-                idx += 1
-            return "".join(body_chars), cmd_var_name
+        body_start = match.end() - 1
+        brace_count = 1
+        idx = body_start + 1
+        body_chars = []
+        while idx < len(content) and brace_count > 0:
+            char = content[idx]
+            if char == '{':
+                brace_count += 1
+            elif char == '}':
+                brace_count -= 1
+            if brace_count > 0:
+                body_chars.append(char)
+            idx += 1
+        return "".join(body_chars), cmd_var_name
     return None, None
 
 def extract_mappings(file_path, root_dir):
@@ -356,7 +414,7 @@ def extract_mappings(file_path, root_dir):
              candidate_fields[f_name] = f_type
     if not candidate_fields:
         class_name = os.path.basename(file_path).replace(".java", "")
-        cons_match = re.search(r'public\s+' + class_name + r'\s*\((.*?)\)', content)
+        cons_match = re.search(r'public\s+' + re.escape(class_name) + r'\s*\((.*?)\)', content)
         if cons_match:
             args = cons_match.group(1).split(",")
             for arg in args:
@@ -369,7 +427,7 @@ def extract_mappings(file_path, root_dir):
                     else:
                         continue
                     if arg_type not in exclude_types:
-                        assign_match = re.search(r'(\w+)\s*=\s*' + arg_name, content)
+                        assign_match = re.search(r'(\w+)\s*=\s*' + re.escape(arg_name), content)
                         if assign_match:
                             candidate_fields[assign_match.group(1)] = arg_type
 
@@ -377,7 +435,7 @@ def extract_mappings(file_path, root_dir):
     # Pass 0: Filename heuristic
     class_name_from_file = os.path.basename(file_path).replace(".java", "")
     service_name_candidate = class_name_from_file
-    suffixes = ["ShellCommand", "ShellCommandHandler", "CommandHandler", "Shell", "ShellCommandFacade"]
+    suffixes = ["ShellCommandController", "ShellCommand", "ShellCommandHandler", "CommandHandler", "Shell", "ShellCommandFacade"]
     for suffix in suffixes:
         if service_name_candidate.endswith(suffix):
             service_name_candidate = service_name_candidate[:-len(suffix)]
@@ -385,16 +443,9 @@ def extract_mappings(file_path, root_dir):
     if not (service_name_candidate.endswith("Service") or
             service_name_candidate.endswith("Controller") or
             service_name_candidate.endswith("Manager")):
-        # Try appending Service
-        parent_dir = os.path.dirname(file_path)
-        if os.path.exists(os.path.join(parent_dir, service_name_candidate + "Service.java")):
+        service_target = find_class_file(root_dir, file_path, service_name_candidate + "Service")
+        if service_target:
             service_name_candidate = service_name_candidate + "Service"
-        else:
-            # Search for it in parent dirs
-            for root, dirs, files in os.walk(os.path.dirname(parent_dir)):
-                if service_name_candidate + "Service.java" in files:
-                    service_name_candidate = service_name_candidate + "Service"
-                    break
 
     if (service_name_candidate.endswith("Service") or
         service_name_candidate.endswith("Controller") or
@@ -402,6 +453,8 @@ def extract_mappings(file_path, root_dir):
         "I" + service_name_candidate in SERVICE_NAME_OVERRIDES or
         service_name_candidate in SERVICE_NAME_OVERRIDES):
         service_class_resolved = service_name_candidate
+    elif class_name_from_file in SERVICE_NAME_OVERRIDES:
+        service_class_resolved = class_name_from_file
 
     if not service_class_resolved and candidate_fields:
         # Pass 1: ServiceImpl
@@ -431,20 +484,20 @@ def extract_mappings(file_path, root_dir):
                     service_class_resolved = class_name
                     break
 
-    def resolve_service_call(method_name, visited=None):
-        if visited is None:
-            visited = set()
-        if method_name in visited:
-            return None, None
-        visited.add(method_name)
+    _FILE_METHOD_CACHE = {}
 
-        def_pattern = r'\b' + method_name + r'\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\s*\{'
-        def_match = re.search(def_pattern, content)
+    def get_method_body_from_content(m_name):
+        if m_name in _FILE_METHOD_CACHE:
+            return _FILE_METHOD_CACHE[m_name]
+        pattern = re.compile(r'\b(?:public|protected|private|static|final|synchronized|abstract|default)\s+[^;={}]*\b' + re.escape(m_name) + r'\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\s*\{')
+        def_match = pattern.search(content)
         if not def_match:
-            return None, None
-
+            pattern2 = re.compile(r'\b' + re.escape(m_name) + r'\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\s*\{')
+            def_match = pattern2.search(content)
+        if not def_match:
+            _FILE_METHOD_CACHE[m_name] = None
+            return None
         h_start_idx = def_match.end() - 1
-
         h_body_chars = []
         h_brace_count = 0
         h_idx = h_start_idx
@@ -458,17 +511,41 @@ def extract_mappings(file_path, root_dir):
             if h_brace_count == 0:
                 break
             h_idx += 1
-        handler_body = "".join(h_body_chars)
+        res = "".join(h_body_chars)
+        _FILE_METHOD_CACHE[m_name] = res
+        return res
+
+    _RESOLVE_SERVICE_CACHE = {}
+
+    def resolve_service_call(method_name, visited=None):
+        if visited is None:
+            visited = set()
+        if method_name in visited:
+            return None, None
+        visited.add(method_name)
+
+        if method_name in _RESOLVE_SERVICE_CACHE:
+            return _RESOLVE_SERVICE_CACHE[method_name]
+
+        handler_body = get_method_body_from_content(method_name)
+        if not handler_body:
+            _RESOLVE_SERVICE_CACHE[method_name] = (None, None)
+            return None, None
 
         for var_name, class_name in candidate_fields.items():
-            service_call_match = re.search(r'\b' + var_name + r'\.(\w+)\s*\(', handler_body)
+            service_call_match = re.search(r'\b' + re.escape(var_name) + r'\.(\w+)\s*\(', handler_body)
             if service_call_match:
-                return class_name, service_call_match.group(1)
+                res = (class_name, service_call_match.group(1))
+                _RESOLVE_SERVICE_CACHE[method_name] = res
+                return res
 
+        _RESOLVE_SERVICE_CACHE[method_name] = (None, None)
         return None, None
 
     # 3. Extract onCommand method body
-    on_command_match = re.search(r'public\s+(?:final\s+)?int\s+onCommand\s*\(\s*(?:@\w+\s+)?(?:final\s+)?String\s+(\w+)\s*\)', content)
+    on_command_match = re.search(r'\b(?:public|protected|private|final|synchronized|static|\s)+int\s+onCommand\s*\(\s*(?:@\w+\s+)?(?:final\s+)?String\s+(\w+)\s*\)', content)
+    if not on_command_match:
+        on_command_match = re.search(r'\bint\s+onCommand\s*\(\s*(?:@\w+\s+)?(?:final\s+)?String\s+(\w+)\s*\)', content)
     if not on_command_match:
         raise ValueError("Could not find onCommand method in " + file_path)
 
@@ -497,46 +574,30 @@ def extract_mappings(file_path, root_dir):
     on_command_body = "".join(body_chars)
 
     verb_to_cmd = {}
-    matches_v1 = re.findall(r'"([^"]+)"\s*\.(?:equalsIgnoreCase|equals)\s*\([^)]+\)[^;]*?=\s*(?:[\w.]+\.)?([A-Z][A-Z0-9_]+)\b', content, re.DOTALL)
+    matches_v1 = re.findall(r'"([^"]+)"\s*\.(?:equalsIgnoreCase|equals)\s*\([^)]+\)[^;]{0,500}?=\s*(?:[\w.]+\.)?([A-Z][A-Z0-9_]+)\b', content)
     for cmd_str, verb_name in matches_v1:
         verb_to_cmd[verb_name] = cmd_str
-    matches_v2 = re.findall(r'\b\w+\s*\.(?:equalsIgnoreCase|equals)\s*\(\s*"([^"]+)"\s*\)[^;]*?=\s*(?:[\w.]+\.)?([A-Z][A-Z0-9_]+)\b', content, re.DOTALL)
+    matches_v2 = re.findall(r'\b\w+\s*\.(?:equalsIgnoreCase|equals)\s*\(\s*"([^"]+)"\s*\)[^;]{0,500}?=\s*(?:[\w.]+\.)?([A-Z][A-Z0-9_]+)\b', content)
     for cmd_str, verb_name in matches_v2:
         verb_to_cmd[verb_name] = cmd_str
 
     exclude_static_classes = [
-        "String", "Integer", "Long", "Boolean", "Math", "System", "Log", "Slog", "Objects", "Arrays",
-        "Collections", "UserHandle", "ActivityManager", "Binder", "Process", "Flags", "Build",
-        "FastPrintWriter", "Bundle", "AttributionSource", "UserManager", "PrintWriter", "FileDescriptor"
+        "String", "Integer", "Long", "Boolean", "Float", "Double", "Byte", "Short", "Character",
+        "Math", "System", "SystemClock", "Log", "Slog", "Objects", "Arrays", "Collections", "UserHandle",
+        "ActivityManager", "Binder", "Process", "Flags", "Build", "FastPrintWriter",
+        "Bundle", "AttributionSource", "UserManager", "PrintWriter", "FileDescriptor",
+        "TextUtils", "ViewConfiguration", "KeyEvent", "KeyCharacterMap", "InputDevice",
+        "MotionEvent", "Pair", "List", "Map", "Set", "Optional", "Stream", "Iterables"
     ]
-
-    def get_method_body_from_content(m_name):
-        def_pattern = r'\b' + m_name + r'\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\s*\{'
-        def_match = re.search(def_pattern, content)
-        if not def_match:
-            return None
-        h_start_idx = def_match.end() - 1
-        h_body_chars = []
-        h_brace_count = 0
-        h_idx = h_start_idx
-        while h_idx < len(content):
-            h_char = content[h_idx]
-            if h_char == '{':
-                h_brace_count += 1
-            elif h_char == '}':
-                h_brace_count -= 1
-            h_body_chars.append(h_char)
-            if h_brace_count == 0:
-                break
-            h_idx += 1
-        return "".join(h_body_chars)
 
     def resolve_mappings_for_body(cmd_str, case_body):
         local_maps = []
         resolved = False
+        clean_body = strip_comments(case_body)
+
         # 1. Instance variable calls: var_name.method(...)
         for var_name, class_name in candidate_fields.items():
-            for service_call_match in re.finditer(r'\b' + var_name + r'\.(\w+)\s*\(', case_body):
+            for service_call_match in re.finditer(r'\b' + re.escape(var_name) + r'\.(\w+)\s*\(', clean_body):
                 method_name = service_call_match.group(1)
                 pkg = ""
                 params = []
@@ -554,7 +615,7 @@ def extract_mappings(file_path, root_dir):
                     resolved = True
 
         # 2. Static class calls in case_body: ClassName.method(...)
-        for static_match in re.finditer(r'\b([A-Z]\w+)\.(\w+)\s*\(', case_body):
+        for static_match in re.finditer(r'\b([A-Z]\w+)\.(\w+)\s*\(', clean_body):
             c_name, m_name = static_match.group(1), static_match.group(2)
             if c_name not in exclude_static_classes:
                 target_c = class_name_default if c_name in [class_name_default, "MyShellCommand"] else c_name
@@ -579,43 +640,46 @@ def extract_mappings(file_path, root_dir):
                     resolved = True
 
         # 3. Direct function calls: method(...)
-        calls = re.findall(r'\b(\w+)\s*\(', case_body)
+        calls = re.findall(r'\b(\w+)\s*\(', clean_body)
         for call in calls:
-            if call not in ["if", "while", "switch", "catch", "for", "super", "this", "synchronized", "parseInt", "equalsIgnoreCase", "equals", "println", "print", "checkRootPermission", "getNextArgRequired", "getNextOption", "getOutPrintWriter", "getErrPrintWriter", "enforceCallingOrSelfPermission", "getContext", "peekNextArg", "getNextArg", "log"]:
-                def_pattern = r'\b' + call + r'\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\s*\{'
-                if re.search(def_pattern, content):
-                     # Check if internal helper method's body calls a static framework method (e.g. DeviceConfig.getSyncDisabledMode())
-                     m_body = get_method_body_from_content(call)
-                     static_in_m = None
-                     if m_body:
-                         for sm in re.finditer(r'\b([A-Z]\w+)\.(\w+)\s*\(', m_body):
-                             if sm.group(1) not in exclude_static_classes and sm.group(1) not in [class_name_default, "MyShellCommand"]:
-                                 static_in_m = (sm.group(1), sm.group(2))
-                                 break
-                     if static_in_m:
-                         target_class, target_method = static_in_m[0], static_in_m[1]
-                     else:
-                         resolved_class, resolved_method = resolve_service_call(call)
-                         target_class = resolved_class or class_name_default
-                         target_method = resolved_method or call
-                     pkg = ""
-                     params = []
-                     target_class_file = find_class_file(root_dir, file_path, target_class)
-                     if target_class_file:
-                         pkg, params = parse_class_details(target_class_file, target_method, root_dir)
-                     else:
-                         if target_class == class_name_default:
-                             pkg_match = re.search(r'package\s+([\w.]+)\s*;', content)
-                             pkg = pkg_match.group(1) if pkg_match else ""
-                     mapping = {
-                          "package": pkg,
-                          "class": target_class,
-                          "method": target_method,
-                          "parameters": params
-                     }
-                     if mapping not in local_maps:
-                         local_maps.append(mapping)
-                         resolved = True
+            if call not in ["if", "while", "switch", "catch", "for", "super", "this", "synchronized", "parseInt", "parseLong", "parseFloat", "equalsIgnoreCase", "equals", "println", "print", "checkRootPermission", "getNextArgRequired", "getNextOption", "getOutPrintWriter", "getErrPrintWriter", "enforceCallingOrSelfPermission", "getContext", "peekNextArg", "getNextArg", "log"]:
+                resolved_class, resolved_method = resolve_service_call(call)
+                if resolved_class and resolved_method:
+                    target_class = resolved_class
+                    target_method = resolved_method
+                else:
+                    m_body = get_method_body_from_content(call)
+                    static_in_m = None
+                    if m_body:
+                        clean_m_body = strip_comments(m_body)
+                        for sm in re.finditer(r'\b([A-Z]\w+)\.(\w+)\s*\(', clean_m_body):
+                            if sm.group(1) not in exclude_static_classes and sm.group(1) not in [class_name_default, "MyShellCommand"]:
+                                static_in_m = (sm.group(1), sm.group(2))
+                                break
+                    if static_in_m:
+                        target_class, target_method = static_in_m[0], static_in_m[1]
+                    else:
+                        target_class = class_name_default
+                        target_method = call
+
+                pkg = ""
+                params = []
+                target_class_file = find_class_file(root_dir, file_path, target_class)
+                if target_class_file:
+                    pkg, params = parse_class_details(target_class_file, target_method, root_dir)
+                else:
+                    if target_class == class_name_default:
+                        pkg_match = re.search(r'package\s+([\w.]+)\s*;', content)
+                        pkg = pkg_match.group(1) if pkg_match else ""
+                mapping = {
+                    "package": pkg,
+                    "class": target_class,
+                    "method": target_method,
+                    "parameters": params
+                }
+                if mapping not in local_maps:
+                    local_maps.append(mapping)
+                    resolved = True
 
         if not resolved:
              pkg_match = re.search(r'package\s+([\w.]+)\s*;', content)
@@ -630,7 +694,8 @@ def extract_mappings(file_path, root_dir):
 
     def parse_switch_body(body, cmd_var_name):
         local_mappings = {}
-        matches = list(re.finditer(r'\bcase\s+("[^"]+"|[a-zA-Z_]\w*)\s*:', body))
+        clean_body = strip_comments(body)
+        matches = list(re.finditer(r'\bcase\s+("[^"]*"|[a-zA-Z_]\w*)\s*:', clean_body))
         if not matches:
             return local_mappings
         class DummyMatch:
@@ -639,7 +704,7 @@ def extract_mappings(file_path, root_dir):
             def start(self): return self._pos
             def end(self): return self._pos
             def group(self, i): return "end"
-        matches.append(DummyMatch(len(body)))
+        matches.append(DummyMatch(len(clean_body)))
         matches.sort(key=lambda x: x.start())
         for i in range(len(matches) - 1):
             match = matches[i]
@@ -648,26 +713,35 @@ def extract_mappings(file_path, root_dir):
                 continue
             cmd_arg = match.group(1)
             cmd_str = cmd_arg.strip('"')
+            if not cmd_str or cmd_str.startswith("-"):
+                continue
             if cmd_str in constants:
                 cmd_str = constants[cmd_str]
             if cmd_str in verb_to_cmd:
                 cmd_str = verb_to_cmd[cmd_str]
             elif cmd_str.isupper():
                 cmd_str = cmd_str.lower()
-            case_body = body[match.end() : next_match.start()]
+            case_body = clean_body[match.end() : next_match.start()]
+            if cmd_str == "ime" and "getNextArg" in case_body:
+                continue
             local_mappings[cmd_str] = resolve_mappings_for_body(cmd_str, case_body)
         return local_mappings
 
     def parse_ifelse_body(body, var_name):
         local_mappings = {}
-        pattern1 = r'if\s*\(\s*"([^"]+)"\.equals\(\s*' + var_name + r'\s*\)\s*\)'
-        pattern2 = r'if\s*\(\s*' + var_name + r'\.equals\(\s*"([^"]+)"\s*\)\s*\)'
+        clean_body = strip_comments(body)
+        patterns = [
+            r'(?:if|else\s+if)\s*\(\s*"([^"]+)"\.(?:equals|equalsIgnoreCase)\s*\(\s*(\w+)\s*\)\s*\)',
+            r'(?:if|else\s+if)\s*\(\s*(\w+)\.(?:equals|equalsIgnoreCase)\s*\(\s*"([^"]+)"\s*\)\s*\)',
+            r'(?:if|else\s+if)\s*\(\s*(?:Objects|TextUtils)\.equals\s*\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)\s*\)',
+            r'(?:if|else\s+if)\s*\(\s*(?:Objects|TextUtils)\.equals\s*\(\s*(\w+)\s*,\s*"([^"]+)"\s*\)\s*\)',
+        ]
 
         matches = []
-        for m in re.finditer(pattern1, body):
-            matches.append((m.group(1), m.end(), m.start()))
-        for m in re.finditer(pattern2, body):
-            matches.append((m.group(1), m.end(), m.start()))
+        for p in patterns:
+            for m in re.finditer(p, clean_body):
+                cmd = m.group(1) if '"' in m.group(0).split('.')[0] or ('"' in m.group(0).split(',')[0] and ',' in m.group(0)) else m.group(2)
+                matches.append((cmd, m.end(), m.start()))
 
         matches.sort(key=lambda x: x[2])
 
@@ -676,48 +750,52 @@ def extract_mappings(file_path, root_dir):
 
         for i in range(len(matches)):
             cmd_str, end_pos, start_pos = matches[i]
+            if not cmd_str or cmd_str.startswith("-"):
+                continue
             if cmd_str in verb_to_cmd:
                 cmd_str = verb_to_cmd[cmd_str]
             elif cmd_str.isupper():
                 cmd_str = cmd_str.lower()
-            next_start = matches[i+1][2] if i+1 < len(matches) else len(body)
+            next_start = matches[i+1][2] if i+1 < len(matches) else len(clean_body)
 
             idx = end_pos
-            while idx < next_start and body[idx] != '{' and body[idx] != ';':
+            while idx < next_start and clean_body[idx] != '{' and clean_body[idx] != ';':
                 idx += 1
             if idx >= next_start:
                 continue
 
-            if body[idx] == ';':
-                case_body = body[end_pos:idx]
+            if clean_body[idx] == ';':
+                case_body = clean_body[end_pos:idx]
             else:
                 brace_count = 1
                 block_start = idx + 1
                 idx = block_start
-                while idx < len(body) and brace_count > 0:
-                    char = body[idx]
+                while idx < len(clean_body) and brace_count > 0:
+                    char = clean_body[idx]
                     if char == '{':
                         brace_count += 1
                     elif char == '}':
                         brace_count -= 1
                     idx += 1
-                case_body = body[block_start : idx - 1]
+                case_body = clean_body[block_start : idx - 1]
+
+            if cmd_str.startswith("-") and ("getNextArg" in case_body or "getNextOption" in case_body):
+                continue
 
             local_mappings[cmd_str] = resolve_mappings_for_body(cmd_str, case_body)
         return local_mappings
 
     def get_mappings(body, var_name):
-        switch_match = re.search(r'\bswitch\s*\(\s*(\w+)\s*\)', body)
+        switch_match = re.search(r'\bswitch\s*\(([^)]+)\)', body)
         if switch_match:
-            switch_var = switch_match.group(1)
-            res = parse_switch_body(body, switch_var)
+            res = parse_switch_body(body, var_name)
             if res:
                 return res
         return parse_ifelse_body(body, var_name)
 
     mappings = get_mappings(on_command_body, cmd_var_name)
     if not mappings:
-        delegation_matches = re.findall(r'\b(\w+)\s*\([^)]*\b' + cmd_var_name + r'\b[^)]*\)', on_command_body)
+        delegation_matches = re.findall(r'\b(\w+)\s*\([^)]*\b' + re.escape(cmd_var_name) + r'\b[^)]*\)', on_command_body)
         for delegated_method_name in delegation_matches:
             if delegated_method_name not in ["if", "while", "switch", "for", "synchronized", "catch", "equals", "println", "print", "checkRootPermission"]:
                 try:
@@ -727,12 +805,12 @@ def extract_mappings(file_path, root_dir):
                           if mappings:
                               break
                 except Exception as e:
-                     print(f"Warning: Failed to parse delegated method {delegated_method_name} in {file_path}: {e}", file=sys.stderr)
+                     pass
 
     if not mappings:
         detected_commands = parse_commands_from_body(on_command_body, cmd_var_name, constants)
         if not detected_commands:
-             delegation_matches = re.findall(r'\b(\w+)\s*\([^)]*\b' + cmd_var_name + r'\b[^)]*\)', on_command_body)
+             delegation_matches = re.findall(r'\b(\w+)\s*\([^)]*\b' + re.escape(cmd_var_name) + r'\b[^)]*\)', on_command_body)
              for delegated_method_name in delegation_matches:
                  if delegated_method_name not in ["if", "while", "switch", "for", "synchronized", "catch", "equals", "println", "print", "checkRootPermission"]:
                      try:
@@ -801,25 +879,31 @@ def parse_context_constants(root_dir):
 
 def find_handler_files(root_dir):
     handler_files = []
-    exclude_dirs = ["out", "prebuilts", "development", "cts", "sdk", "tools", "test", "tests", ".git"]
-    for root, dirs, files in os.walk(root_dir):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs and not d.endswith("test") and not d.endswith("tests")]
-        for file in files:
-            if file.endswith(".java") and (("Shell" in file) or file.endswith("Service.java") or file.endswith("Controller.java") or file.endswith("Manager.java")):
-                full_path = os.path.join(root, file)
-                try:
-                    with open(full_path, 'r', errors='ignore') as f:
-                        content = f.read()
-                        if re.search(r'\bextends\s+ShellCommand\b', content) or re.search(r'\bextends\s+BasicShellCommandHandler\b', content):
-                            class_name = file.replace(".java", "")
-                            if not re.search(r'\babstract\s+(?:public\s+)?class\s+' + class_name + r'\b', content) and not re.search(r'\binterface\s+' + class_name + r'\b', content):
-                                handler_files.append(full_path)
-                except Exception as e:
-                    pass
+    exclude_dirs = {"out", "prebuilts", "development", "cts", "sdk", "tools", "test", "tests", ".git", "test-apps"}
+    search_dirs = ["frameworks", "packages", "system"]
+    target_roots = [os.path.join(root_dir, d) for d in search_dirs if os.path.exists(os.path.join(root_dir, d))]
+    if not target_roots:
+        target_roots = [root_dir]
+
+    for base in target_roots:
+        for root, dirs, files in os.walk(base):
+            dirs[:] = [d for d in dirs if d not in exclude_dirs and not d.endswith("test") and not d.endswith("tests")]
+            for file in files:
+                if file.endswith(".java") and (("Shell" in file) or file.endswith("Service.java") or file.endswith("Controller.java") or file.endswith("Manager.java")):
+                    full_path = os.path.join(root, file)
+                    try:
+                        with open(full_path, 'r', errors='ignore') as f:
+                            content = f.read()
+                            if re.search(r'\bextends\s+ShellCommand\b', content) or re.search(r'\bextends\s+BasicShellCommandHandler\b', content):
+                                class_name = file.replace(".java", "")
+                                if not re.search(r'\babstract\s+(?:public\s+)?class\s+' + re.escape(class_name) + r'\b', content) and not re.search(r'\binterface\s+' + re.escape(class_name) + r'\b', content):
+                                    handler_files.append(full_path)
+                    except Exception as e:
+                        pass
     return handler_files
 
 def get_service_name_heuristic(class_name):
-    suffixes = ["ShellCommand", "ShellCommandHandler", "CommandHandler", "Shell", "ShellCommandFacade"]
+    suffixes = ["ShellCommandController", "ShellCommand", "ShellCommandHandler", "CommandHandler", "Shell", "ShellCommandFacade"]
     name = class_name
     for suffix in suffixes:
         if name.endswith(suffix):
@@ -828,26 +912,25 @@ def get_service_name_heuristic(class_name):
     s1 = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', name)
     return re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1).lower()
 
-def resolve_service_name(handler_file_path, service_class, context_map):
+def resolve_service_name(handler_file_path, service_class, context_map, root_dir=None):
     if service_class in SERVICE_NAME_OVERRIDES:
         return SERVICE_NAME_OVERRIDES[service_class]
 
+    class_name = os.path.basename(handler_file_path).replace(".java", "")
+    if class_name in SERVICE_NAME_OVERRIDES:
+        return SERVICE_NAME_OVERRIDES[class_name]
+
     if not service_class:
-        return get_service_name_heuristic(os.path.basename(handler_file_path).replace(".java", ""))
+        return get_service_name_heuristic(class_name)
 
     handler_dir = os.path.dirname(handler_file_path)
     service_file_path = os.path.join(handler_dir, service_class + ".java")
 
     if not os.path.exists(service_file_path):
-        parent_dir = os.path.dirname(handler_dir)
-        found = False
-        for root, dirs, files in os.walk(parent_dir):
-             if service_class + ".java" in files:
-                 service_file_path = os.path.join(root, service_class + ".java")
-                 found = True
-                 break
-        if not found:
-             return get_service_name_heuristic(service_class)
+        target_root = root_dir or os.environ.get("ANDROID_BUILD_TOP") or os.getcwd()
+        service_file_path = find_class_file(target_root, handler_file_path, service_class)
+        if not service_file_path:
+            return get_service_name_heuristic(service_class)
 
     with open(service_file_path, 'r', errors='ignore') as f:
         service_content = f.read()
@@ -948,7 +1031,7 @@ def main():
             try:
                 mappings, service_class = extract_mappings(file_path, root_dir)
                 if mappings:
-                    service_name = resolve_service_name(file_path, service_class, context_map)
+                    service_name = resolve_service_name(file_path, service_class, context_map, root_dir)
 
                     # Handle potential duplicate service names (e.g. if two handlers map to same service name)
                     # We merge them
@@ -988,6 +1071,24 @@ def main():
                     dc_map, _ = extract_mappings(dc_file, root_dir)
                     if dc_map:
                         consolidated_output["device_config"] = dc_map
+            except Exception as e:
+                pass
+        if "ime" not in consolidated_output:
+            try:
+                ime_file = find_class_file(root_dir, "", "ImeShellCommandController")
+                if ime_file:
+                    ime_map, _ = extract_mappings(ime_file, root_dir)
+                    if ime_map:
+                        consolidated_output["ime"] = ime_map
+            except Exception as e:
+                pass
+        if "input" not in consolidated_output:
+            try:
+                input_file = find_class_file(root_dir, "", "InputShellCommand")
+                if input_file:
+                    input_map, _ = extract_mappings(input_file, root_dir)
+                    if input_map:
+                        consolidated_output["input"] = input_map
             except Exception as e:
                 pass
 
