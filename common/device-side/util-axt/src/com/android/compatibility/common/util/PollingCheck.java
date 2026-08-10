@@ -16,6 +16,8 @@
 
 package com.android.compatibility.common.util;
 
+import android.os.SystemProperties;
+
 import junit.framework.Assert;
 
 import java.util.concurrent.Callable;
@@ -25,7 +27,9 @@ import java.util.function.Supplier;
 
 public abstract class PollingCheck {
     private static final long TIME_SLICE = 50;
-    private static final long DEFAULT_TIMEOUT = 3_000;
+    private static final int HW_TIMEOUT_MULTIPLIER =
+            SystemProperties.getInt("ro.hw_timeout_multiplier", 1);
+    private static final long DEFAULT_TIMEOUT = 3_000L * HW_TIMEOUT_MULTIPLIER;
     private static final String DEFAULT_ERROR_MESSAGE = "unexpected timeout";
 
     private final long mTimeout;
