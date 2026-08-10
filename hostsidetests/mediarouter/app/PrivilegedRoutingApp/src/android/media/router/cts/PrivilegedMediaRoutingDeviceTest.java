@@ -23,16 +23,17 @@ import static android.media.MediaRoute2Info.ROUTING_TYPE_DISPLAY_MIRRORING;
 import static android.media.MediaRoute2Info.ROUTING_TYPE_DISPLAY_MIRRORING_AND_AUDIO_PROJECTION;
 import static android.media.router.cts.PrivilegedMediaRoutingTestsUtils.ROUTE_NAME_APP_PROJECTION;
 import static android.media.router.cts.PrivilegedMediaRoutingTestsUtils.ROUTE_NAME_AUDIO_PROJECTION;
+import static android.media.router.cts.PrivilegedMediaRoutingTestsUtils.ROUTE_NAME_AUDIO_PROJECTION_2;
 import static android.media.router.cts.PrivilegedMediaRoutingTestsUtils.ROUTE_NAME_DISPLAY_EXTENSION;
 import static android.media.router.cts.PrivilegedMediaRoutingTestsUtils.ROUTE_NAME_DISPLAY_MIRRORING;
 import static android.media.router.cts.PrivilegedMediaRoutingTestsUtils.ROUTE_NAME_DISPLAY_MIRRORING_AND_AUDIO_PROJECTION;
 import static android.media.router.cts.PrivilegedMediaRoutingTestsUtils.performActionAndWaitForSystemControllerCondition;
 import static android.media.router.cts.PrivilegedRouteProviderService.APP_PROJECTION_ROUTE;
 import static android.media.router.cts.PrivilegedRouteProviderService.AUDIO_PROJECTION_ROUTE;
+import static android.media.router.cts.PrivilegedRouteProviderService.AUDIO_PROJECTION_ROUTE_2;
 import static android.media.router.cts.PrivilegedRouteProviderService.DISPLAY_EXTENSION_ROUTE;
 import static android.media.router.cts.PrivilegedRouteProviderService.DISPLAY_MIRRORING_AND_AUDIO_PROJECTION_ROUTE;
 import static android.media.router.cts.PrivilegedRouteProviderService.DISPLAY_MIRRORING_ROUTE;
-import static android.media.router.cts.PrivilegedRouteProviderService.MULTI_TYPE_ROUTE;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -183,7 +184,7 @@ public class PrivilegedMediaRoutingDeviceTest {
     }
 
     @Test
-    public void requestScan_routeWithRoutingTypesOverlap_showsUp() {
+    public void requestScan_twoRoutesWithMatchingType_routesShowUp() {
         mAppProxyScanState =
                 PrivilegedMediaRoutingTestsUtils.requestScanAndWaitForService(
                         mContext,
@@ -191,18 +192,15 @@ public class PrivilegedMediaRoutingDeviceTest {
                         /* registerDiscoveryPreference= */ false,
                         Set.of(ROUTING_TYPE_AUDIO_PROJECTION));
 
-        mAppProxyScanState.service.notifyRoutes(List.of(MULTI_TYPE_ROUTE));
+        mAppProxyScanState.service.notifyRoutes(
+                List.of(AUDIO_PROJECTION_ROUTE, AUDIO_PROJECTION_ROUTE_2));
 
         var discoveredRoutes =
                 PrivilegedMediaRoutingTestsUtils.waitForRoutesWithNames(
                         mAppProxyRouter,
-                        Set.of(MULTI_TYPE_ROUTE.getName().toString()),
+                        Set.of(ROUTE_NAME_AUDIO_PROJECTION, ROUTE_NAME_AUDIO_PROJECTION_2),
                         /* throwIfNotFound= */ true);
-        assertThat(discoveredRoutes).hasSize(1);
-        var discoveredRoute = discoveredRoutes.stream().findFirst();
-        assertThat(discoveredRoute.get().getName()).isEqualTo(MULTI_TYPE_ROUTE.getName());
-        assertThat(discoveredRoute.get().getSupportedRoutingTypes())
-                .containsExactly(ROUTING_TYPE_AUDIO_PROJECTION);
+        assertThat(discoveredRoutes).hasSize(2);
     }
 
     @Test
@@ -643,8 +641,6 @@ public class PrivilegedMediaRoutingDeviceTest {
     }
 
     private boolean isPrivilegedRoute(MediaRoute2Info route) {
-        var supportedRoutingTypes = route.getSupportedRoutingTypes();
-        return !supportedRoutingTypes.contains(MediaRoute2Info.ROUTING_TYPE_REMOTE)
-                || supportedRoutingTypes.size() > 1;
+        return route.getRoutingType() != MediaRoute2Info.ROUTING_TYPE_REMOTE;
     }
 }

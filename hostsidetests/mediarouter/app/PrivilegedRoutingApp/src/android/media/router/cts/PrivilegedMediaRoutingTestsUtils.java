@@ -42,6 +42,8 @@ public class PrivilegedMediaRoutingTestsUtils {
 
     public static final String ROUTE_ID_AUDIO_PROJECTION = "audio_projection_route";
     public static final String ROUTE_NAME_AUDIO_PROJECTION = "Audio Projection Route";
+    public static final String ROUTE_ID_AUDIO_PROJECTION_2 = "audio_projection_route_2";
+    public static final String ROUTE_NAME_AUDIO_PROJECTION_2 = "Audio Projection Route 2";
     public static final String ROUTE_ID_DISPLAY_MIRRORING = "display_mirroring_route";
     public static final String ROUTE_NAME_DISPLAY_MIRRORING = "Display Mirroring Route";
     public static final String ROUTE_ID_DISPLAY_MIRRORING_AND_AUDIO_PROJECTION =

@@ -45,7 +45,6 @@ import androidx.annotation.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 
 import javax.annotation.concurrent.GuardedBy;
 
@@ -54,7 +53,7 @@ public class PrivilegedRouteProviderService extends MediaRoute2ProviderService {
     private static final Object sLock = new Object();
     private static PrivilegedRouteProviderService sInstance;
 
-    public record SessionRecord(@NonNull RoutingSessionInfo sessionInfo, int routingType) {}
+    public record SessionRecord(@NonNull RoutingSessionInfo sessionInfo) {}
 
     @GuardedBy("sLock")
     private final Map<String, SessionRecord> mSessions = new HashMap<>();
@@ -64,14 +63,23 @@ public class PrivilegedRouteProviderService extends MediaRoute2ProviderService {
     public static final MediaRoute2Info AUDIO_PROJECTION_ROUTE =
             new MediaRoute2Info.Builder(ROUTE_ID_AUDIO_PROJECTION, ROUTE_NAME_AUDIO_PROJECTION)
                     .addFeature(FEATURE_SAMPLE)
-                    .setSupportedRoutingTypes(Set.of(ROUTING_TYPE_AUDIO_PROJECTION))
+                    .setRoutingType(ROUTING_TYPE_AUDIO_PROJECTION)
+                    .setSystemRoute(true)
+                    .build();
+
+    public static final MediaRoute2Info AUDIO_PROJECTION_ROUTE_2 =
+            new MediaRoute2Info.Builder(
+                            PrivilegedMediaRoutingTestsUtils.ROUTE_ID_AUDIO_PROJECTION_2,
+                            PrivilegedMediaRoutingTestsUtils.ROUTE_NAME_AUDIO_PROJECTION_2)
+                    .addFeature(FEATURE_SAMPLE)
+                    .setRoutingType(ROUTING_TYPE_AUDIO_PROJECTION)
                     .setSystemRoute(true)
                     .build();
 
     public static final MediaRoute2Info DISPLAY_MIRRORING_ROUTE =
             new MediaRoute2Info.Builder(ROUTE_ID_DISPLAY_MIRRORING, ROUTE_NAME_DISPLAY_MIRRORING)
                     .addFeature(FEATURE_SAMPLE)
-                    .setSupportedRoutingTypes(Set.of(ROUTING_TYPE_DISPLAY_MIRRORING))
+                    .setRoutingType(ROUTING_TYPE_DISPLAY_MIRRORING)
                     .setSystemRoute(true)
                     .build();
 
@@ -80,30 +88,21 @@ public class PrivilegedRouteProviderService extends MediaRoute2ProviderService {
                             ROUTE_ID_DISPLAY_MIRRORING_AND_AUDIO_PROJECTION,
                             ROUTE_NAME_DISPLAY_MIRRORING_AND_AUDIO_PROJECTION)
                     .addFeature(FEATURE_SAMPLE)
-                    .setSupportedRoutingTypes(
-                            Set.of(ROUTING_TYPE_DISPLAY_MIRRORING_AND_AUDIO_PROJECTION))
+                    .setRoutingType(ROUTING_TYPE_DISPLAY_MIRRORING_AND_AUDIO_PROJECTION)
                     .setSystemRoute(true)
                     .build();
 
     public static final MediaRoute2Info DISPLAY_EXTENSION_ROUTE =
             new MediaRoute2Info.Builder(ROUTE_ID_DISPLAY_EXTENSION, ROUTE_NAME_DISPLAY_EXTENSION)
                     .addFeature(FEATURE_SAMPLE)
-                    .setSupportedRoutingTypes(Set.of(ROUTING_TYPE_DISPLAY_EXTENSION))
+                    .setRoutingType(ROUTING_TYPE_DISPLAY_EXTENSION)
                     .setSystemRoute(true)
                     .build();
 
     public static final MediaRoute2Info APP_PROJECTION_ROUTE =
             new MediaRoute2Info.Builder(ROUTE_ID_APP_PROJECTION, ROUTE_NAME_APP_PROJECTION)
                     .addFeature(FEATURE_SAMPLE)
-                    .setSupportedRoutingTypes(Set.of(ROUTING_TYPE_APP_PROJECTION))
-                    .setSystemRoute(true)
-                    .build();
-
-    public static final MediaRoute2Info MULTI_TYPE_ROUTE =
-            new MediaRoute2Info.Builder("custom_multi_type_route", "Custom Multi Type Route")
-                    .addFeature(FEATURE_SAMPLE)
-                    .setSupportedRoutingTypes(
-                            Set.of(ROUTING_TYPE_AUDIO_PROJECTION, ROUTING_TYPE_DISPLAY_MIRRORING))
+                    .setRoutingType(ROUTING_TYPE_APP_PROJECTION)
                     .setSystemRoute(true)
                     .build();
 
@@ -158,8 +157,6 @@ public class PrivilegedRouteProviderService extends MediaRoute2ProviderService {
         String packageName = sessionCreationParams.getTargetPackageName();
         long requestId = sessionCreationParams.getRequestId();
         Bundle sessionHints = sessionCreationParams.getSessionHints();
-        int routingType = sessionCreationParams.getRoutingType();
-
         String sessionId = "session_for_" + routeId;
         RoutingSessionInfo sessionInfo =
                 new RoutingSessionInfo.Builder(sessionId, packageName)
@@ -167,7 +164,7 @@ public class PrivilegedRouteProviderService extends MediaRoute2ProviderService {
                         .setControlHints(sessionHints)
                         .build();
         synchronized (sLock) {
-            mSessions.put(sessionId, new SessionRecord(sessionInfo, routingType));
+            mSessions.put(sessionId, new SessionRecord(sessionInfo));
         }
         notifySessionCreated(requestId, sessionInfo);
     }
@@ -192,8 +189,7 @@ public class PrivilegedRouteProviderService extends MediaRoute2ProviderService {
                         new RoutingSessionInfo.Builder(record.sessionInfo())
                                 .addSelectedRoute(routeId)
                                 .build();
-                SessionRecord updatedRecord =
-                        new SessionRecord(updatedSessionInfo, record.routingType());
+                SessionRecord updatedRecord = new SessionRecord(updatedSessionInfo);
                 mSessions.put(sessionId, updatedRecord);
                 notifySessionUpdated(updatedSessionInfo);
             }
@@ -210,8 +206,7 @@ public class PrivilegedRouteProviderService extends MediaRoute2ProviderService {
                         new RoutingSessionInfo.Builder(record.sessionInfo())
                                 .removeSelectedRoute(routeId)
                                 .build();
-                SessionRecord updatedRecord =
-                        new SessionRecord(updatedSessionInfo, record.routingType());
+                SessionRecord updatedRecord = new SessionRecord(updatedSessionInfo);
                 mSessions.put(sessionId, updatedRecord);
                 notifySessionUpdated(updatedSessionInfo);
             }
@@ -229,8 +224,7 @@ public class PrivilegedRouteProviderService extends MediaRoute2ProviderService {
                                 .clearSelectedRoutes()
                                 .addSelectedRoute(routeId)
                                 .build();
-                SessionRecord updatedRecord =
-                        new SessionRecord(updatedSessionInfo, record.routingType());
+                SessionRecord updatedRecord = new SessionRecord(updatedSessionInfo);
                 mSessions.put(sessionId, updatedRecord);
                 notifySessionUpdated(updatedSessionInfo);
             }
