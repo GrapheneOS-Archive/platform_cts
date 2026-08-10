@@ -64,6 +64,7 @@ import java.security.SignatureException;
 import java.security.cert.Certificate;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Locale;
@@ -105,7 +106,8 @@ public class SignatureTest {
         "SHA224withECDSA",
         "SHA256withECDSA",
         "SHA384withECDSA",
-        "SHA512withECDSA"
+        "SHA512withECDSA",
+        "Ed25519"
     };
 
     // ML-DSA is supported for TEE KeyMint v5+ and is not supported for any StrongBox KeyMint
@@ -268,6 +270,11 @@ public class SignatureTest {
                 + "0425ee1854c5c3d7de976b28de0ee9b1048ed99b2a957edc97466cc4c87e36224fd323605228f61a"
                 + "1aad30253b0698f9a358491138027d325d46bdfdf72171c57a2dab0a9cddaad8e170b8275c172e42"
                 + "33b29ed81c0f4de9fe9f0670106aad"));
+
+        // From Python cryptography package.
+        SHORT_MSG_KAT_SIGNATURES.put("Ed25519", HexEncoding.decode(
+                "215a3cda4aa04122d2844b210a65ea7a1ae6ea24eafa6e6e4c821eb4cec22994df80921bb421e1005"
+                + "1637c3274983664df8db2fbeb4cb409f2c98c265381810a"));
     }
 
     private static final Map<String, byte[]> LONG_MSG_KAT_SIGNATURES =
@@ -411,10 +418,6 @@ public class SignatureTest {
         expectedSigAlgsLowerCase.add("ml-dsa-65");
         expectedSigAlgsLowerCase.add("ml-dsa-87");
 
-        // TODO(b/485888511): Move this value to the getExpectedSignatureAlgorithmsForTee() array,
-        // once we have confirmed key import is working for Ed25519 and have a key to import.
-        expectedSigAlgsLowerCase.add("ed25519");
-
         for (Service service : services) {
             if ("Signature".equalsIgnoreCase(service.getType())) {
                 String algLowerCase = service.getAlgorithm().toLowerCase(Locale.US);
@@ -514,8 +517,16 @@ public class SignatureTest {
                 }
                 try {
                     KeyPair keyPair = key.getKeystoreBackedKeyPair();
-                    KeyFactory keyFactory = KeyFactory.getInstance(
-                            keyPair.getPrivate().getAlgorithm(), "AndroidKeyStore");
+
+                    // AndroidKeyStore registers "Ed25519" for KeyFactory but Ed25519 keys return
+                    // the OID as their algorithm name (for backwards compatibility reasons), so
+                    // explicitly use "Ed25519" for the KeyFactory algorithm.
+                    String keyFactoryAlgorithm =
+                            sigAlgorithm.equalsIgnoreCase("Ed25519")
+                                    ? "Ed25519"
+                                    : keyPair.getPrivate().getAlgorithm();
+                    KeyFactory keyFactory =
+                            KeyFactory.getInstance(keyFactoryAlgorithm, "AndroidKeyStore");
                     KeyInfo info = keyFactory.getKeySpec(keyPair.getPrivate(), KeyInfo.class);
                     assertEquals(maxUsageCount, info.getRemainingUsageCount());
 
@@ -741,7 +752,8 @@ public class SignatureTest {
                 signature.update(message);
                 byte[] generatedSigBytes = signature.sign();
                 boolean deterministicSignatureScheme =
-                        algorithm.toLowerCase().endsWith("withrsa");
+                        algorithm.toLowerCase().endsWith("withrsa")
+                                || "Ed25519".equalsIgnoreCase(algorithm);
                 if (deterministicSignatureScheme) {
                     assertArrayEquals(goodSigBytes, generatedSigBytes);
                 } else {
@@ -819,13 +831,11 @@ public class SignatureTest {
             }
             try {
                 KeyPair keyPair = importDefaultKatKeyPair(algorithm).getKeystoreBackedKeyPair();
-                String digest = TestUtils.getSignatureAlgorithmDigest(algorithm);
-                String keyAlgorithm = TestUtils.getSignatureAlgorithmKeyAlgorithm(algorithm);
-                if ((KeyProperties.DIGEST_NONE.equalsIgnoreCase(digest))
-                        && (!KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm))) {
-                    // This algorithm does not accept large messages
+                if (!TestUtils.supportsSigningLargeMessages(algorithm)) {
                     Signature signature = Signature.getInstance(algorithm, provider);
                     signature.initSign(keyPair.getPrivate());
+
+                    // Check that signing a large message fails.
                     try {
                         signature.update(message);
                         byte[] sigBytes = signature.sign();
@@ -833,18 +843,15 @@ public class SignatureTest {
                                 + HexEncoding.encode(sigBytes));
                     } catch (SignatureException expected) {}
 
-                    // Bogus signature generated using SHA-256 digest -- shouldn't because the
-                    // message is too long (and should not be digested/hashed) and because the
-                    // signature uses the wrong digest/hash.
-                    byte[] sigBytes = SHORT_MSG_KAT_SIGNATURES.get(
-                            "SHA256" + algorithm.substring("NONE".length()));
+                    // Check that verifying a signature for a different (short) message fails.
+                    byte[] sigBytes = SHORT_MSG_KAT_SIGNATURES.get(algorithm);
                     assertNotNull(sigBytes);
                     signature = Signature.getInstance(algorithm, provider);
                     signature.initVerify(keyPair.getPublic());
                     try {
                         signature.update(message);
                         if (signature.verify(sigBytes)) {
-                            fail();
+                            fail("Unexpectedly verified signature");
                         }
                     } catch (SignatureException expected) {}
                     continue;
@@ -868,7 +875,8 @@ public class SignatureTest {
                 strict.check("signature with " + algorithm);
                 String paddingScheme = TestUtils.getSignatureAlgorithmPadding(algorithm);
                 boolean deterministicSignatureScheme =
-                        KeyProperties.SIGNATURE_PADDING_RSA_PKCS1.equalsIgnoreCase(paddingScheme);
+                        KeyProperties.SIGNATURE_PADDING_RSA_PKCS1.equalsIgnoreCase(paddingScheme)
+                                || "Ed25519".equalsIgnoreCase(algorithm);
                 if (deterministicSignatureScheme) {
                     assertArrayEquals(goodSigBytes, generatedSigBytes);
                 } else {
@@ -1376,7 +1384,12 @@ public class SignatureTest {
 
     static int[] getDefaultKeyAndCertResIds(String signatureAlgorithm) {
         String keyAlgorithm = TestUtils.getSignatureAlgorithmKeyAlgorithm(signatureAlgorithm);
-        if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
+
+        // Compare the signature algorithm (not the key algorithm) with "Ed25519" because the key
+        // algorithm for Ed25519 is simply "EC".
+        if ("Ed25519".equalsIgnoreCase(signatureAlgorithm)) {
+            return new int[] {R.raw.ed25519_pkcs8, R.raw.ed25519_cert};
+        } else if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
             return new int[] {R.raw.ec_key1_pkcs8, R.raw.ec_key1_cert};
         } else if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
             return new int[] {R.raw.rsa_key1_pkcs8, R.raw.rsa_key1_cert};
@@ -1401,7 +1414,13 @@ public class SignatureTest {
         String keyAlgorithm = TestUtils.getSignatureAlgorithmKeyAlgorithm(signatureAlgorithm);
         KeyProtection params =
                 TestUtils.getMinimalWorkingImportParametersForSigningWith(signatureAlgorithm);
-        if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
+
+        // Compare the signature algorithm (not the key algorithm) with "Ed25519" because the key
+        // algorithm for Ed25519 is simply "EC".
+        if ("Ed25519".equalsIgnoreCase(signatureAlgorithm)) {
+            return TestUtils.importIntoAndroidKeyStore(
+                    "testEd25519", getContext(), R.raw.ed25519_pkcs8, R.raw.ed25519_cert, params);
+        } else if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
             return TestUtils.importIntoAndroidKeyStore(
                     "testEc",
                     getContext(),
@@ -1551,7 +1570,14 @@ public class SignatureTest {
         String keyAlgorithm = TestUtils.getSignatureAlgorithmKeyAlgorithm(signatureAlgorithm);
         KeyProtection params =
                 TestUtils.getMinimalWorkingImportParametersForSigningWith(signatureAlgorithm);
-        if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
+
+        // Compare the signature algorithm (not the key algorithm) with "Ed25519" because the key
+        // algorithm for Ed25519 is simply "EC".
+        if ("Ed25519".equalsIgnoreCase(signatureAlgorithm)) {
+            return Collections.singletonList(
+                    TestUtils.importIntoAndroidKeyStore("testEd25519", context,
+                            R.raw.ed25519_pkcs8, R.raw.ed25519_cert, params));
+        } else if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
             return ECDSASignatureTest.importKatKeyPairs(context, params);
         } else if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
             return RSASignatureTest.importKatKeyPairs(context, params);
@@ -1568,7 +1594,18 @@ public class SignatureTest {
         KeyProtection params =
                 TestUtils.getMinimalWorkingImportParametersWithLimitedUsageForSigningWith(
                         signatureAlgorithm, maxUsageCount);
-        if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
+
+        // Compare the signature algorithm (not the key algorithm) with "Ed25519" because the key
+        // algorithm for Ed25519 is simply "EC".
+        if ("Ed25519".equalsIgnoreCase(signatureAlgorithm)) {
+            return Collections.singletonList(
+                    TestUtils.importIntoAndroidKeyStore(
+                            "testEd25519",
+                            context,
+                            R.raw.ed25519_pkcs8,
+                            R.raw.ed25519_cert,
+                            params));
+        } else if (KeyProperties.KEY_ALGORITHM_EC.equalsIgnoreCase(keyAlgorithm)) {
             return ECDSASignatureTest.importKatKeyPairs(context, params);
         } else if (KeyProperties.KEY_ALGORITHM_RSA.equalsIgnoreCase(keyAlgorithm)) {
             return RSASignatureTest.importKatKeyPairs(context, params);
