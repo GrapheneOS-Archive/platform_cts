@@ -244,6 +244,7 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+        overrideCarrierConfig(null);
 
         if (sMockModemManager != null) {
             sMockModemManager.clearAllCalls(sTestSlot, android.telephony.DisconnectCause.LOCAL);
@@ -410,6 +411,8 @@ public class ImsCallingTest extends ImsCallingBase {
         PersistableBundle bundle = new PersistableBundle();
         // Enable multi party anchor conference calling support:
         bundle.putBoolean(CarrierConfigManager.KEY_SUPPORT_MULTI_PARTY_ANCHOR_CONFERENCE_BOOL, true);
+        bundle.putBoolean(CarrierConfigManager.KEY_SUPPORT_CONFERENCE_CALL_BOOL, true);
+        bundle.putBoolean(CarrierConfigManager.KEY_SUPPORT_IMS_CONFERENCE_CALL_BOOL, true);
         overrideCarrierConfig(bundle);
 
         // Create the initial locally hosted conference:
@@ -446,7 +449,6 @@ public class ImsCallingTest extends ImsCallingBase {
                 "Call removed latch countdown failed",
                 callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE));
         waitForUnboundService();
-        overrideCarrierConfig(null);
     }
 
     @Test
@@ -454,6 +456,8 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+
+        setConferenceCallSupportOverride(true);
 
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
@@ -1345,6 +1349,7 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+        setConferenceCallSupportOverride(true);
         Log.i(LOG_TAG, "testConference ");
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
@@ -1369,6 +1374,7 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+        setConferenceCallSupportOverride(true);
         Log.i(LOG_TAG, "testConferenceCallFailure ");
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
@@ -1412,6 +1418,7 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+        setConferenceCallSupportOverride(true);
 
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
@@ -1452,6 +1459,7 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+        setConferenceCallSupportOverride(true);
 
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
@@ -1491,6 +1499,7 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+        setConferenceCallSupportOverride(true);
 
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
@@ -1551,6 +1560,7 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+        setConferenceCallSupportOverride(true);
 
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
@@ -1611,6 +1621,7 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+        setConferenceCallSupportOverride(true);
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
         InCallServiceStateValidator.setCallbacks(mServiceCallBack);
@@ -1630,6 +1641,7 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+        setConferenceCallSupportOverride(true);
 
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
@@ -2958,6 +2970,7 @@ public class ImsCallingTest extends ImsCallingBase {
             return;
         }
 
+
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
         InCallServiceStateValidator.setCallbacks(mServiceCallBack);
@@ -3055,6 +3068,8 @@ public class ImsCallingTest extends ImsCallingBase {
                 CarrierConfigManager.KEY_DEFAULT_SIM_CALL_MANAGER_STRING,
                 "test_sim_call_manager"
         );
+        bundle.putBoolean(CarrierConfigManager.KEY_SUPPORT_CONFERENCE_CALL_BOOL, true);
+        bundle.putBoolean(CarrierConfigManager.KEY_SUPPORT_IMS_CONFERENCE_CALL_BOOL, true);
         overrideCarrierConfig(bundle);
     }
 
@@ -3225,6 +3240,13 @@ public class ImsCallingTest extends ImsCallingBase {
             }
             return true;
         }
+    }
+
+    private void setConferenceCallSupportOverride(boolean isSupported) throws Exception {
+        PersistableBundle bundle = new PersistableBundle();
+        bundle.putBoolean(CarrierConfigManager.KEY_SUPPORT_CONFERENCE_CALL_BOOL, isSupported);
+        bundle.putBoolean(CarrierConfigManager.KEY_SUPPORT_IMS_CONFERENCE_CALL_BOOL, isSupported);
+        overrideCarrierConfig(bundle);
     }
 
     void addConferenceCall(Call call1, Call call2) {
@@ -3647,6 +3669,7 @@ public class ImsCallingTest extends ImsCallingBase {
         }
     }
 
+
     private void verifyAutoUnholdFeature(boolean enableAutoUnhold) throws Exception {
         bindImsService();
         PersistableBundle bundle = new PersistableBundle();
@@ -3692,6 +3715,7 @@ public class ImsCallingTest extends ImsCallingBase {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
         }
+        setConferenceCallSupportOverride(true);
 
         bindImsService();
         mServiceCallBack = new ServiceCallBack();
