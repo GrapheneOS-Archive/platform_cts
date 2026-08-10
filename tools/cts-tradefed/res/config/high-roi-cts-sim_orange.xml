@@ -16,5 +16,6 @@
 <configuration description="Run high ROI CTS sim_orange tests.">
     <include name="cts-automated"/>
     <!-- signed-CtsOmapiTestCases -->
+    <option name="compatibility:include-filter" value="signed-CtsOmapiTestCases android.omapi.cts.OmapiTest#testOpenBasicChannelNullAid"/>
     <option name="compatibility:include-filter" value="signed-CtsOmapiTestCases android.omapi.cts.OmapiTest#testSelectNext"/>
 </configuration>
