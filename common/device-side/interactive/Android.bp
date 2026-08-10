@@ -46,4 +46,7 @@ android_library {
         "bedstead-adb",
     ],
     resource_dirs: ["src/main/res"],
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }
