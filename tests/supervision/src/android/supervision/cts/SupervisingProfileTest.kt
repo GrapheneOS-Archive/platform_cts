@@ -19,11 +19,11 @@ package android.supervision.cts
 import android.Manifest.permission.CREATE_USERS
 import android.Manifest.permission.MANAGE_USERS
 import android.Manifest.permission.QUERY_USERS
-import android.os.UserHandle
 import android.os.UserManager
 import android.os.UserManager.USER_TYPE_FULL_SECONDARY
 import android.util.Log
 import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.xts.root.annotations.RequireRootInstrumentation
 import com.google.common.truth.Truth.assertThat
@@ -42,38 +42,44 @@ class SupervisingProfileTest : BaseSupervisionTest() {
 
     private fun withMaxSwitchableUsers(action: () -> Unit) {
         val users = userManager.createMaxSwitchableUsers()
+
+        val userCleanup = AutoCloseable {
+            var closeException: Throwable? = null
+            for (user in users) {
+                try {
+                    user.close()
+                } catch (e: Throwable) {
+                    if (closeException == null) {
+                        closeException = e
+                    } else {
+                        closeException.addSuppressed(e)
+                    }
+                }
+            }
+            if (closeException != null) throw closeException
+        }
+
         try {
-            action()
+            userCleanup.use { action() }
         } finally {
-            userManager.removeUsers(users)
+            assertThat(userManager.users.map { it.userHandle })
+                .containsNoneIn(users.map { it.userHandle() })
         }
     }
 
-    private fun UserManager.createMaxSwitchableUsers(): List<UserHandle> {
-        val testUsers = mutableListOf<UserHandle>()
+    private fun UserManager.createMaxSwitchableUsers(): List<UserReference> {
+        val testUsers = mutableListOf<UserReference>()
         var maxUsersReached = false
         while (!maxUsersReached) {
-            val user = createUser("TestUser-${testUsers.size}", USER_TYPE_FULL_SECONDARY, 0)
+            val user = createUserForTesting("TestUser-${testUsers.size}", USER_TYPE_FULL_SECONDARY)
             if (user != null) {
-                Log.d(TAG, "Created test user ${user.id}")
-                testUsers.add(user.userHandle)
+                Log.d(TAG, "Created test user ${user.id()}")
+                testUsers.add(user)
             } else {
                 maxUsersReached = true
             }
         }
         return testUsers
-    }
-
-    private fun UserManager.removeUsers(usersToRemove: List<UserHandle>) {
-        for (userHandle in usersToRemove) {
-            if (removeUser(userHandle)) {
-                Log.d(TAG, "Removed test user ${userHandle.identifier}")
-            } else {
-                // Will fail the check below
-                Log.w(TAG, "Failed to remove test user ${userHandle.identifier}")
-            }
-        }
-        assertThat(users.map { it.userHandle }).containsNoneIn(usersToRemove)
     }
 
     companion object {
