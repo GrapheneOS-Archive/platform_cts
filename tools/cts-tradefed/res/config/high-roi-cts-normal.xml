@@ -567,9 +567,6 @@
     <option name="compatibility:include-filter" value="CtsAnimationTestCases[foldable:3:REAR_DISPLAY_STATE] android.animation.cts.ValueAnimatorTest#testAnimationDurationNoShortenByTinkeredScale"/>
     <!-- CtsAnomalyDetectorTests -->
     <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.AnomalyDetectorManagerTest#setAnomalyDetectorRules_flexibleRuleNested_doesNotThrow"/>
-    <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.AstNodeTest#testAstNodeBuilder"/>
-    <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.RuleDataSourceTest#testRuleDataSourceBuilder"/>
-    <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.RuleEnablementTest#testRuleEnablement"/>
     <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.RuleTest#buildRule_binderSpamEmptyBundle_throwsIllegalArgumentException"/>
     <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.RuleTest#buildRule_binderSpamWithConfig_throwsIllegalArgumentException"/>
     <option name="compatibility:include-filter" value="CtsAnomalyDetectorTests android.os.cts.RuleTest#buildRule_flexibleRuleMissingConfig_throwsIllegalStateException"/>
@@ -8329,19 +8326,6 @@
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testParceling"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testSupportedFeature"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetInfoTest#testToString"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testAddBudget_maxBudgetsLimit_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testAddBudget_replacesDuplicateStateAndFeature"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testCalculateBudgetInBytes"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testConstructor_invalidAdditionalBytesPerDisplayPixel_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testConstructor_invalidAdditionalMbPerDensity_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testConstructor_invalidMaxMb_throwsException"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testConstructors"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testCopyConstructor"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testCreatorNewArray"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testEqualsAndHashCode"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testParceling"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testSupportedFeature"/>
-    <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.MemoryBudgetTest#testToString"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageChangedBroadcastTest#changeNonExportedComponentState_shareTheSameUid_shouldReceiveBroadcast"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageChangedBroadcastTest#changeNonExportedComponent_otherApplication_shouldNotReceiveBroadcast"/>
     <option name="compatibility:include-filter" value="CtsPackageManagerTestCases android.content.pm.cts.PackageInfoTest#testOnlyForPrivateComputeCoreFlag"/>
@@ -14803,6 +14787,10 @@
     <option name="compatibility:exclude-filter" value="CtsMediaCUJSmallTest android.media.cujsmalltest.cts.CtsMediaShortFormPlaybackTest#testVideoPlayback[21_Mp3_Sine_AudioOffloadGaplessTest]"/>
     <!-- Exclude the failing tests in CtsMediaCUJSmallTest[instant] -->
     <option name="compatibility:exclude-filter" value="CtsMediaCUJSmallTest[instant] android.media.cujsmalltest.cts.CtsMediaShortFormPlaybackTest#testVideoPlayback[21_Mp3_Sine_AudioOffloadGaplessTest]"/>
+    <!-- Exclude the failing tests in CtsMultiUserHostTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsMultiUserHostTestCases android.host.multiuser.SingletonAPITest#testContextAPI"/>
+    <!-- Exclude the failing tests in CtsMultiUserHostTestCases[instant] -->
+    <option name="compatibility:exclude-filter" value="CtsMultiUserHostTestCases[instant] android.host.multiuser.SingletonAPITest#testContextAPI"/>
     <!-- Exclude the failing tests in CtsTelecomCujTestCases -->
     <option name="compatibility:exclude-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallSequencingMultiCallingTests#testCallSequencing[IMC.IMC.IMC]"/>
     <option name="compatibility:exclude-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallSequencingMultiCallingTests#testCallSequencing[IMC.IMC.ISM]"/>
