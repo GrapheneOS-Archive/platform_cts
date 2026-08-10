@@ -9684,37 +9684,46 @@ public class TextViewTest {
 
     @Test
     @RequiresFlagsEnabled("android.view.accessibility.a11y_text_change_types_api")
-    @UiThreadTest
     public void testSetComposingText_sendsAccessibilityTextChangeType() throws Throwable {
         final TextView textView = findTextView(R.id.textview_text);
-        textView.setText("", BufferType.EDITABLE);
-        textView.setKeyListener(TextKeyListener.getInstance());
+        mInstrumentation.runOnMainSync(
+                () -> {
+                    textView.setText("", BufferType.EDITABLE);
+                    textView.setKeyListener(TextKeyListener.getInstance());
+                });
 
         final UiAutomation uiAutomation = mInstrumentation.getUiAutomation();
         for (Boolean isSuggestionSelected : new Boolean[] {true, false, null}) {
             final Runnable action =
                     () -> {
-                        final EditorInfo editorInfo = new EditorInfo();
-                        final InputConnection ic = textView.onCreateInputConnection(editorInfo);
-                        assertNotNull(
-                                "InputConnection should not be null for an editable TextView", ic);
+                        textView.post(
+                                () -> {
+                                    final EditorInfo editorInfo = new EditorInfo();
+                                    final InputConnection ic =
+                                            textView.onCreateInputConnection(editorInfo);
+                                    assertNotNull(
+                                            "InputConnection should not be null for an editable"
+                                                    + " TextView",
+                                            ic);
 
-                        final CharSequence composingText = "test";
-                        final TextAttribute textAttribute;
-                        if (isSuggestionSelected == null) {
-                            textAttribute = null;
-                        } else {
-                            textAttribute =
-                                    new TextAttribute.Builder()
-                                            .setTextSuggestionSelected(isSuggestionSelected)
-                                            .build();
-                        }
+                                    final CharSequence composingText = "test";
+                                    final TextAttribute textAttribute;
+                                    if (isSuggestionSelected == null) {
+                                        textAttribute = null;
+                                    } else {
+                                        textAttribute =
+                                                new TextAttribute.Builder()
+                                                        .setTextSuggestionSelected(
+                                                                isSuggestionSelected)
+                                                        .build();
+                                    }
 
-                        if (textAttribute == null) {
-                            ic.setComposingText(composingText, 1);
-                        } else {
-                            ic.setComposingText(composingText, 1, textAttribute);
-                        }
+                                    if (textAttribute == null) {
+                                        ic.setComposingText(composingText, 1);
+                                    } else {
+                                        ic.setComposingText(composingText, 1, textAttribute);
+                                    }
+                                });
                     };
 
             final AccessibilityEvent event =
@@ -9740,38 +9749,47 @@ public class TextViewTest {
 
     @Test
     @RequiresFlagsEnabled("android.view.accessibility.a11y_text_change_types_api")
-    @UiThreadTest
     public void testCommitText_sendsAccessibilityTextChangeType() throws Throwable {
         final TextView textView = findTextView(R.id.textview_text);
-        textView.setText("", BufferType.EDITABLE);
-        textView.setKeyListener(TextKeyListener.getInstance());
+        mInstrumentation.runOnMainSync(
+                () -> {
+                    textView.setText("", BufferType.EDITABLE);
+                    textView.setKeyListener(TextKeyListener.getInstance());
+                });
 
         final UiAutomation uiAutomation = mInstrumentation.getUiAutomation();
 
         for (Boolean isSuggestionSelected : new Boolean[] {true, false, null}) {
             final Runnable action =
                     () -> {
-                        final EditorInfo editorInfo = new EditorInfo();
-                        final InputConnection ic = textView.onCreateInputConnection(editorInfo);
-                        assertNotNull(
-                                "InputConnection should not be null for an editable TextView", ic);
+                        textView.post(
+                                () -> {
+                                    final EditorInfo editorInfo = new EditorInfo();
+                                    final InputConnection ic =
+                                            textView.onCreateInputConnection(editorInfo);
+                                    assertNotNull(
+                                            "InputConnection should not be null for an editable"
+                                                    + " TextView",
+                                            ic);
 
-                        final CharSequence text = "test";
-                        final TextAttribute textAttribute;
-                        if (isSuggestionSelected == null) {
-                            textAttribute = null;
-                        } else {
-                            textAttribute =
-                                    new TextAttribute.Builder()
-                                            .setTextSuggestionSelected(isSuggestionSelected)
-                                            .build();
-                        }
+                                    final CharSequence text = "test";
+                                    final TextAttribute textAttribute;
+                                    if (isSuggestionSelected == null) {
+                                        textAttribute = null;
+                                    } else {
+                                        textAttribute =
+                                                new TextAttribute.Builder()
+                                                        .setTextSuggestionSelected(
+                                                                isSuggestionSelected)
+                                                        .build();
+                                    }
 
-                        if (textAttribute == null) {
-                            ic.commitText(text, 1);
-                        } else {
-                            ic.commitText(text, 1, textAttribute);
-                        }
+                                    if (textAttribute == null) {
+                                        ic.commitText(text, 1);
+                                    } else {
+                                        ic.commitText(text, 1, textAttribute);
+                                    }
+                                });
                     };
 
             final AccessibilityEvent event =
