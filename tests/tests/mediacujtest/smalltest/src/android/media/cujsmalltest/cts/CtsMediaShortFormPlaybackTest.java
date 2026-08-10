@@ -243,7 +243,7 @@ public class CtsMediaShortFormPlaybackTest extends CujTestBase {
             OPUS_AUDIO_OFFLOAD_SPEED_CHANGE_TEST},
         {CujTestParam.builder().setMediaUrls(prepareMp3SineWave_70secAudioPlaylist())
             .setDuration(Duration.ofMillis(100000) /* clip Duration */)
-            .setOverhead(TEST_AUDIO_OVERHEAD)
+            .setOverhead(TEST_AUDIO_OVERHEAD.plus(SEEK_OVERHEAD_PER_CLIP))
             .setPlayerListener(
                 new AudioOffloadTestPlayerListener(TestType.AUDIO_OFFLOAD_SEEK_TEST,
                       SEEK_POSITION_FOR_SEEK_TEST /* SeekPosition */,
