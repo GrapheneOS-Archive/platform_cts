@@ -28,7 +28,6 @@ import static org.junit.Assert.assertThrows;
 
 import android.app.compat.CompatChanges;
 import android.app.job.JobInfo;
-import android.app.job.JobScheduler;
 import android.content.ClipData;
 import android.content.Intent;
 import android.net.NetworkCapabilities;
@@ -1091,7 +1090,6 @@ public class JobInfoTest extends BaseJobSchedulerTest {
                         .setCategory(JobInfo.CATEGORY_APP_UPDATES)
                         .build();
         assertThat(ji.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
-        assertThat(mJobScheduler.schedule(ji)).isEqualTo(JobScheduler.RESULT_SUCCESS);
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
@@ -1104,7 +1102,6 @@ public class JobInfoTest extends BaseJobSchedulerTest {
                         .setCategory(JobInfo.CATEGORY_NONE)
                         .build();
         assertThat(ji1.getCategory()).isEqualTo(JobInfo.CATEGORY_NONE);
-        assertThat(mJobScheduler.schedule(ji1)).isEqualTo(JobScheduler.RESULT_SUCCESS);
 
         // Verify setting NONE then APP_UPDATES
         final JobInfo ji2 =
@@ -1113,7 +1110,19 @@ public class JobInfoTest extends BaseJobSchedulerTest {
                         .setCategory(JobInfo.CATEGORY_APP_UPDATES)
                         .build();
         assertThat(ji2.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
-        assertThat(mJobScheduler.schedule(ji2)).isEqualTo(JobScheduler.RESULT_SUCCESS);
+    }
+
+    @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
+    @Test
+    public void testCategory_schedule_withoutPermission_throwsSecurityException() {
+        final JobInfo ji =
+                new JobInfo.Builder(JOB_ID, kJobServiceComponent)
+                        .setCategory(JobInfo.CATEGORY_APP_UPDATES)
+                        .build();
+        assertThrows(
+                "Successfully scheduled a CATEGORY_APP_UPDATES job without permission",
+                SecurityException.class,
+                () -> mJobScheduler.schedule(ji));
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
@@ -1180,13 +1189,12 @@ public class JobInfoTest extends BaseJobSchedulerTest {
         assertThat(ji.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
         assertThat(ji.getTriggerContentUris()).hasLength(1);
         assertThat(ji.getTriggerContentUris()[0]).isEqualTo(tcu);
-        assertThat(mJobScheduler.schedule(ji)).isEqualTo(JobScheduler.RESULT_SUCCESS);
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
     @Test
     public void testCategory_periodic() {
-        // Verify periodic app update job can be built and scheduled.
+        // Verify periodic app update job can be built.
         final JobInfo ji =
                 new JobInfo.Builder(JOB_ID, kJobServiceComponent)
                         .setCategory(JobInfo.CATEGORY_APP_UPDATES)
@@ -1194,13 +1202,12 @@ public class JobInfoTest extends BaseJobSchedulerTest {
                         .build();
         assertThat(ji.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
         assertThat(ji.isPeriodic()).isTrue();
-        assertThat(mJobScheduler.schedule(ji)).isEqualTo(JobScheduler.RESULT_SUCCESS);
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
     @Test
     public void testCategory_expedited() {
-        // Verify expedited app update job can be built and scheduled.
+        // Verify expedited app update job can be built.
         final JobInfo ji =
                 new JobInfo.Builder(JOB_ID, kJobServiceComponent)
                         .setCategory(JobInfo.CATEGORY_APP_UPDATES)
@@ -1208,7 +1215,6 @@ public class JobInfoTest extends BaseJobSchedulerTest {
                         .build();
         assertThat(ji.getCategory()).isEqualTo(JobInfo.CATEGORY_APP_UPDATES);
         assertThat(ji.isExpedited()).isTrue();
-        assertThat(mJobScheduler.schedule(ji)).isEqualTo(JobScheduler.RESULT_SUCCESS);
     }
 
     @RequiresFlagsEnabled(Flags.FLAG_REGISTERED_APP_STORE)
