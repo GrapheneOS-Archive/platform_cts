@@ -46,7 +46,7 @@ import java.util.List;
 public class PiaStagesLatencyTrackerStatsTest extends BaseHostJUnit4Test {
 
     private static final String DEVICE_TEST_PKG = "android.packageinstaller.install.cts";
-    private static final String DEVICE_TEST_CLASS = ".PiaStagesLatencyTrackerTest";
+    private static final String DEVICE_TEST_CLASS = ".PiaTelemetryTrackerTest";
 
     @Before
     public void setUp() throws Exception {
