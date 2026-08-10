@@ -27,6 +27,8 @@ import time
 from typing import Any, Callable, NamedTuple
 import uuid
 
+from utils import rts_constants
+from utils.ipc import DeviceMetadata
 from utils.ipc import IpcClient
 from utils.ipc import IpcConnectionInfo
 from utils.ipc import IpcMessage
@@ -63,10 +65,20 @@ class TestbedProgressState(NamedTuple):
   test_statuses: dict[str, tuple[RtsTestStatus | str, str]]
   is_completed: bool
   exit_code: int | None
+  display_mode: str
+  device_metadata: DeviceMetadata
 
   @classmethod
   def create_empty(cls) -> "TestbedProgressState":
-    return cls([], [], {}, False, None)
+    return cls(
+        discovered_tests=[],
+        assigned_tests=[],
+        test_statuses={},
+        is_completed=False,
+        exit_code=None,
+        display_mode=rts_constants.DISPLAY_MODE_UNFOLDED,
+        device_metadata=DeviceMetadata(),
+    )
 
 
 console_handler: logger.RtsConsoleHandler = logger.add_console_handler(
@@ -1058,7 +1070,9 @@ def _process_testbed_execution_events(
     tb_name = ev.tb_name or "unknown_testbed"
     old = tb_states.get(tb_name, TestbedProgressState.create_empty())
     tb_states[tb_name] = old._replace(
-        discovered_tests=ev.targets,
+        discovered_tests=list(ev.targets),
+        display_mode=ev.display_mode,
+        device_metadata=ev.device_metadata,
     )
   elif isinstance(ev, TestStatusChangeEvent):
     tb_name = ev.tb_name or "unknown_testbed"
