@@ -99,8 +99,6 @@ public class PkgInstallSignatureVerificationTest extends BaseAppSecurityTest {
     @Before
     public void setUp() throws Exception {
         Utils.prepareSingleUser(getDevice());
-        uninstallPackage();
-        uninstallCompanionPackages();
     }
 
     @After
