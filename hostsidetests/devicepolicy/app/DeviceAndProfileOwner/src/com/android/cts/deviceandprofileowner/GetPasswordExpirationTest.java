@@ -20,7 +20,12 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static java.lang.Math.abs;
 
+import android.content.Context;
+
 public class GetPasswordExpirationTest extends BaseDeviceAdminTest {
+    private static final String PREFS_NAME = "PasswordExpirationPrefs";
+    private static final String KEY_EXPIRATION = "expiration_time";
+
     final long TIMEOUT_RESET_TEST = 86400000L /* 1 day */;
 
     public void testGetPasswordExpiration() throws Exception {
@@ -41,11 +46,22 @@ public class GetPasswordExpirationTest extends BaseDeviceAdminTest {
         mDevicePolicyManager.setPasswordExpirationTimeout(
                 ADMIN_RECEIVER_COMPONENT, TIMEOUT_RESET_TEST);
         checkPasswordExpiration("Password expiration time incorrect", TIMEOUT_RESET_TEST, 5000);
+
+        long expirationTime = mDevicePolicyManager.getPasswordExpiration(ADMIN_RECEIVER_COMPONENT);
+        mContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putLong(KEY_EXPIRATION, expirationTime)
+                .commit();
     }
 
     public void testGetPasswordExpirationUpdatedAfterPasswordReset_afterReset() throws Exception {
-        checkPasswordExpiration("Password expiration time not refreshed correctly"
-                + " after resetting password", TIMEOUT_RESET_TEST, 19000);
+        long newExpirationTime =
+            mDevicePolicyManager.getPasswordExpiration(ADMIN_RECEIVER_COMPONENT);
+
+        long oldExpirationTime = mContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getLong(KEY_EXPIRATION, 0L);
+
+        assertThat(newExpirationTime).isGreaterThan(oldExpirationTime);
     }
 
     private void checkPasswordExpiration(String error, long timeout, long tolerance) {

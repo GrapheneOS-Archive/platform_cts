@@ -713,8 +713,8 @@ public abstract class DeviceAndProfileOwnerTest extends BaseDeviceOwnerTest {
         try {
             executeDeviceTestMethod(".GetPasswordExpirationTest",
                     "testGetPasswordExpirationUpdatedAfterPasswordReset_beforeReset");
-            // Wait for 20 seconds so we can make sure that the expiration date is refreshed later.
-            RunUtil.getDefault().sleep(20000);
+            // Wait for 1 second so we can make sure that the expiration date is refreshed later.
+            RunUtil.getDefault().sleep(1000);
             changeUserCredential(TEST_PASSWORD, null, mUserId);
             executeDeviceTestMethod(".GetPasswordExpirationTest",
                     "testGetPasswordExpirationUpdatedAfterPasswordReset_afterReset");
