@@ -16,8 +16,6 @@
 
 package android.bugreport.cts;
 
-import static android.os.Flags.FLAG_BLUETOOTH_BUGREPORT_MODE;
-
 import static com.android.compatibility.common.util.SystemUtil.runShellCommand;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -38,7 +36,6 @@ import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.UserHandle;
 import android.platform.test.annotations.PlatinumTest;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.text.TextUtils;
@@ -241,7 +238,6 @@ public class BugreportManagerTest {
 
     @LargeTest
     @Test
-    @RequiresFlagsEnabled(FLAG_BLUETOOTH_BUGREPORT_MODE)
     @PlatinumTest(focusArea = "bugreport")
     public void testBluetoothBugreport() throws Exception {
         Pair<String, String> brFiles = triggerBugreport(BugreportParams.BUGREPORT_MODE_BLUETOOTH);
