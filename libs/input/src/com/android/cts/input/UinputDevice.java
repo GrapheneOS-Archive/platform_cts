@@ -152,4 +152,18 @@ public class UinputDevice extends VirtualInputDevice {
         }
         writeCommands(json.toString().getBytes());
     }
+
+    /**
+     * Updates the time base for the device.
+     */
+    public void updateTimeBase() {
+        JSONObject json = new JSONObject();
+        try {
+            json.put("command", "updatetimebase");
+            json.put("id", mId);
+        } catch (JSONException e) {
+            throw new RuntimeException("Could not update time base", e);
+        }
+        writeCommands(json.toString().getBytes());
+    }
 }

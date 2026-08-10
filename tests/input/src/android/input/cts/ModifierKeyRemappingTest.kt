@@ -105,6 +105,8 @@ class ModifierKeyRemappingTest {
                         inputDevice?.getKeyCodeForKeyLocation(KeyEvent.KEYCODE_ALT_LEFT)
             }
 
+            keyboardDevice.updateTimeBase()
+
             keyboardDevice.injectKeyDown(KEY_LEFTALT)
             keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
