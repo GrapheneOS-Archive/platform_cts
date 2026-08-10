@@ -57,9 +57,12 @@ CIRCLE_AR_ATOL = 0.1  # circle aspect ratio tolerance
 CIRCLISH_ATOL = 0.10  # contour area vs ideal circle area & aspect ratio TOL
 CIRCLISH_LOW_RES_ATOL = 0.155  # loosen for low res images
 CIRCLE_MIN_PTS = 20
+CIRCLE_MIN_PTS_LOW_RES = 10
 CIRCLE_RADIUS_NUMPTS_THRESH = 2  # contour num_pts/radius: empirically ~3x
 CIRCLE_COLOR_ATOL = 0.05  # circle color fill tolerance
 CIRCLE_LOCATION_VARIATION_RTOL = 0.05  # tolerance to remove similar circles
+CIRCLE_LOCATION_VARIATION_LOW_RES_RTOL = 0.10  # tolerance for low res images
+CIRCLE_LOCATION_VARIATION_LOW_RES_ATOL = 20.0  # absolute tolerance for low res
 
 CV2_CONTRAST_ALPHA = 1.25  # contrast
 CV2_CONTRAST_BETA = 0  # brightness
@@ -537,14 +540,22 @@ def find_circle(img, img_name, min_area, color, use_adaptive_threshold=False):
   circle_contours = []
   logging.debug('Initial number of contours: %d', len(contours))
   min_circle_area = min_area * img_size[0] * img_size[1]
+  circle_min_pts = (
+      CIRCLE_MIN_PTS
+      if img_size[0] * img_size[1] >= LOW_RES_IMG_THRESH
+      else CIRCLE_MIN_PTS_LOW_RES
+  )
   logging.debug('Screening out circles w/ radius < %.1f (pixels) or %d pts.',
-                math.sqrt(min_circle_area / math.pi), CIRCLE_MIN_PTS)
+                math.sqrt(min_circle_area / math.pi), circle_min_pts)
   for contour in contours:
     area = cv2.contourArea(contour)
     num_pts = len(contour)
-    if (area > min_circle_area and num_pts >= CIRCLE_MIN_PTS):
+    if (area > min_circle_area and num_pts >= circle_min_pts):
       shape = component_shape(contour)
-      radius = (shape['width'] + shape['height']) / 4
+      if img_size[0] * img_size[1] < LOW_RES_IMG_THRESH:
+        radius = math.sqrt(area / math.pi)
+      else:
+        radius = (shape['width'] + shape['height']) / 4
       colour = img_bw[shape['cty']][shape['ctx']]
       circlish = (math.pi * radius**2) / area
       aspect_ratio = shape['width'] / shape['height']
@@ -578,8 +589,15 @@ def find_circle(img, img_name, min_area, color, use_adaptive_threshold=False):
         if circle:
           old_circle_center = (circle['x'], circle['y'])
           new_circle_center = (shape['ctx'], shape['cty'])
-          # Based on image height
-          center_distance_atol = img_size[0]*CIRCLE_LOCATION_VARIATION_RTOL
+          # Based on image size
+          if img_size[0] * img_size[1] < LOW_RES_IMG_THRESH:
+            center_distance_atol = max(
+                img_size[0] * CIRCLE_LOCATION_VARIATION_LOW_RES_RTOL,
+                CIRCLE_LOCATION_VARIATION_LOW_RES_ATOL
+            )
+          else:
+            center_distance_atol = img_size[0] * CIRCLE_LOCATION_VARIATION_RTOL
+
           if math.isclose(
               image_processing_utils.distance(
                   old_circle_center, new_circle_center),
@@ -622,7 +640,10 @@ def find_circle(img, img_name, min_area, color, use_adaptive_threshold=False):
         # Populate circle dictionary
         circle['x'] = shape['ctx']
         circle['y'] = shape['cty']
-        circle['r'] = (shape['width'] + shape['height']) / 4
+        if img_size[0] * img_size[1] < LOW_RES_IMG_THRESH:
+          circle['r'] = math.sqrt(area / math.pi)
+        else:
+          circle['r'] = (shape['width'] + shape['height']) / 4
         circle['w'] = float(shape['width'])
         circle['h'] = float(shape['height'])
         circle['x_offset'] = (shape['ctx'] - img_size[1]//2) / circle['w']
