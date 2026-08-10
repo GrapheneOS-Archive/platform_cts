@@ -88,5 +88,86 @@ class ExtractTest(unittest.TestCase):
         self.assertEqual(setprop_mapping["method"], "set")
         self.assertEqual(setprop_mapping["parameters"], ["java.lang.String", "java.lang.String"])
 
+    def test_ime_extraction(self):
+        ime_file = os.path.join(
+            self.root_dir,
+            "frameworks/base/services/core/java/com/android/server/inputmethod/ImeShellCommandController.java"
+        )
+        if not os.path.exists(ime_file):
+            self.skipTest(f"ImeShellCommandController.java not found at {ime_file}")
+
+        mappings, service_class = extract.extract_mappings(ime_file, self.root_dir)
+        service_name = extract.resolve_service_name(ime_file, service_class, {})
+        self.assertEqual(service_name, "ime")
+        self.assertIn("list", mappings)
+        self.assertIn("enable", mappings)
+        self.assertIn("disable", mappings)
+        self.assertIn("set", mappings)
+        self.assertIn("reset", mappings)
+        self.assertIn("tracing", mappings)
+        self.assertIn("help", mappings)
+
+        list_mapping = mappings["list"][0]
+        self.assertEqual(list_mapping["package"], "com.android.server.inputmethod")
+        self.assertEqual(list_mapping["class"], "InputMethodManagerService")
+        self.assertEqual(list_mapping["method"], "getInputMethodListInternal")
+
+        enable_mapping = mappings["enable"][0]
+        self.assertEqual(enable_mapping["package"], "com.android.server.inputmethod")
+        self.assertEqual(enable_mapping["class"], "InputMethodManagerService")
+        self.assertEqual(enable_mapping["method"], "userHasDebugPriv")
+
+    def test_input_extraction(self):
+        input_file = os.path.join(
+            self.root_dir,
+            "frameworks/base/services/core/java/com/android/server/input/InputShellCommand.java"
+        )
+        if not os.path.exists(input_file):
+            self.skipTest(f"InputShellCommand.java not found at {input_file}")
+
+        mappings, service_class = extract.extract_mappings(input_file, self.root_dir)
+        service_name = extract.resolve_service_name(input_file, service_class, {})
+        self.assertEqual(service_name, "input")
+        self.assertIn("text", mappings)
+        self.assertIn("keyevent", mappings)
+        self.assertIn("tap", mappings)
+        self.assertIn("swipe", mappings)
+        self.assertIn("draganddrop", mappings)
+        self.assertIn("press", mappings)
+        self.assertIn("roll", mappings)
+        self.assertIn("scroll", mappings)
+        self.assertIn("motionevent", mappings)
+        self.assertIn("keycombination", mappings)
+
+        tap_mapping = mappings["tap"][0]
+        self.assertEqual(tap_mapping["package"], "com.android.server.input")
+        self.assertEqual(tap_mapping["class"], "InputShellCommand")
+        self.assertEqual(tap_mapping["method"], "runTap")
+
+        keyevent_mapping = mappings["keyevent"][0]
+        self.assertEqual(keyevent_mapping["package"], "com.android.server.input")
+        self.assertEqual(keyevent_mapping["class"], "InputShellCommand")
+        self.assertEqual(keyevent_mapping["method"], "runKeyEvent")
+
+        scroll_mapping = mappings["scroll"][0]
+        self.assertEqual(scroll_mapping["package"], "com.android.server.input")
+        self.assertEqual(scroll_mapping["class"], "InputShellCommand")
+        self.assertEqual(scroll_mapping["method"], "runScroll")
+
+    def test_strip_comments(self):
+        code = '''
+        String url = "http://example.com/api"; // end-of-line comment
+        /* block comment with "quoted string" inside */
+        String msg = "Hello /* not a comment */ // also not a comment";
+        String escaped = "String with \\"escaped quotes\\" inside"; // trailing comment
+        '''
+        stripped = extract.strip_comments(code)
+        self.assertIn('"http://example.com/api"', stripped)
+        self.assertNotIn("end-of-line comment", stripped)
+        self.assertNotIn("block comment with", stripped)
+        self.assertIn('"Hello /* not a comment */ // also not a comment"', stripped)
+        self.assertIn('"String with \\"escaped quotes\\" inside"', stripped)
+        self.assertNotIn("trailing comment", stripped)
+
 if __name__ == "__main__":
     unittest.main()
