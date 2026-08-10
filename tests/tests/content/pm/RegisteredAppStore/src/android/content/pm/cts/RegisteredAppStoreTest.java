@@ -39,7 +39,6 @@ import android.net.Uri;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
-import android.os.UserHandle;
 import android.os.allowlist.AllowlistManager;
 import android.permission.flags.Flags;
 import android.platform.test.annotations.AppModeFull;
@@ -454,6 +453,7 @@ public class RegisteredAppStoreTest {
                         + devUrl;
         runShellCommand(cmd);
         runShellCommand("pm wait-for-handler --timeout 2000");
+        runShellCommand("pm list registered-app-stores --force-fetch");
     }
 
     private void removeAllowlistPackage(String packageName) {
