@@ -252,7 +252,10 @@ class RtsTestExecutor(base_test.BaseTestClass):
       )
       self.ipc_client.emit(
           ResolvedTargetsEvent(
-              targets=self._executable_targets, tb_name=self.tb_name
+              tb_name=self.tb_name,
+              targets=self._executable_targets,
+              display_mode=self.sync_servicer.get_display_mode(),
+              device_metadata=self.sync_servicer.get_device_metadata(),
           )
       )
       self.teardown_class()

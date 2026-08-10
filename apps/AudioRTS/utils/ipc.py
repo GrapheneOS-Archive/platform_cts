@@ -26,6 +26,8 @@ import time
 from typing import Any, Callable, Optional
 import uuid
 
+import audio_rts_api_pb2
+
 
 @dataclasses.dataclass
 class IpcConnectionInfo:
@@ -89,12 +91,24 @@ class IpcMessage:
 # ==============================================================================
 
 
+@dataclasses.dataclass(frozen=True)
+class DeviceMetadata:
+  """Metadata identifying the DUT build & CTS-V version for Equivalence Grouping."""
+
+  build_fingerprint: str = ""
+  ctsv_metadata: audio_rts_api_pb2.CtsvMetadata | None = None
+
+
 @dataclasses.dataclass
 class ResolvedTargetsEvent(IpcMessage):
-  """List of verification targets resolved for execution."""
+  """List of verification targets resolved for execution with device metadata."""
 
   targets: list[str]
   tb_name: str = ""
+  display_mode: str = ""
+  device_metadata: DeviceMetadata = dataclasses.field(
+      default_factory=DeviceMetadata
+  )
 
 
 # ==============================================================================
