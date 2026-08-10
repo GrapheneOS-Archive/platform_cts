@@ -20,6 +20,7 @@ import logging
 import os
 import sys
 import time
+from typing import Any
 
 from adl.proto.testmetrics import ctsv_audio_metrics_pb2 as audio_metrics
 import audio_rts_api_pb2
@@ -32,6 +33,7 @@ from mobly import signals
 from mobly import test_runner
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import adb
+from services import rig_control_servicer
 from services import test_sync_servicer
 from utils import rts_constants
 from utils.ipc import IpcClient
@@ -40,7 +42,6 @@ from utils.ipc import ResolvedTargetsEvent
 from utils.ipc import RtsTestStatus
 from utils.ipc import TestStatusChangeEvent
 import yaml
-
 
 # Types for audio test metrics
 TestStatus = audio_metrics.CtsVerifierAudioTestCases.TestStatus
@@ -90,6 +91,8 @@ class RtsTestExecutor(base_test.BaseTestClass):
   ipc_client: IpcClient | None = None
 
   sync_servicer: test_sync_servicer.TestSyncServicer | None = None
+  rig_servicer: rig_control_servicer.RigControlServicer | None = None
+  _rig_capabilities: set[str] = set()
   _pre_run_executed: bool = False
   _PACKAGE: str = "com.android.cts.verifier"
 
@@ -99,6 +102,26 @@ class RtsTestExecutor(base_test.BaseTestClass):
 
   def __init__(self, configs):
     super().__init__(configs)
+
+    matrix_path = os.path.join(
+        os.path.dirname(__file__),
+        "..",
+        "config",
+        "rig_capabilities_matrix.yaml",
+    )
+    if not os.path.exists(matrix_path):
+      raise FileNotFoundError(
+          f"Capabilities matrix file not found at: {matrix_path}"
+      )
+
+    try:
+      with open(matrix_path, "r") as f:
+        self._capability_matrix = yaml.safe_load(f) or {}
+    except yaml.YAMLError as e:
+      raise ValueError(
+          f"Failed to parse YAML matrix at {matrix_path}: {e}"
+      ) from e
+
     ipc_info = self.user_params.get("ipc_connection_info")
     if ipc_info:
       conn_info = (
@@ -195,6 +218,9 @@ class RtsTestExecutor(base_test.BaseTestClass):
           original_fmt = "%(asctime)s - %(levelname)s - %(message)s"
         handler.setFormatter(ConsoleFormatter(original_fmt))
 
+    self._rig_capabilities = self._resolve_rig_capabilities(
+        self._capability_matrix
+    )
     self._start_grpc_server_and_forwarding()
 
     req_tests = self._get_requested_tests_from_params()
@@ -265,6 +291,14 @@ class RtsTestExecutor(base_test.BaseTestClass):
         self.sync_servicer, self.server
     )
     logging.info("TestSyncServicer registered.")
+
+    self.rig_servicer = rig_control_servicer.RigControlServicer(
+        rig_capability_set=self._rig_capabilities
+    )
+    audio_rts_api_pb2_grpc.add_RigControlServiceServicer_to_server(
+        self.rig_servicer, self.server
+    )
+    logging.info("RigControlServicer registered.")
 
     try:
       server_credentials = grpc.local_server_credentials()
@@ -385,36 +419,22 @@ class RtsTestExecutor(base_test.BaseTestClass):
           f" {list(invalid_tests)}"
       )
 
-  def _resolve_rig_capabilities(self) -> set[str]:
-    """Loads capabilities matrix and resolves active hardware requirements."""
-    matrix_path = os.path.join(
-        os.path.dirname(__file__),
-        "..",
-        "config",
-        "rig_capabilities_matrix.yaml",
-    )
-    capabilities_matrix = {}
-    if os.path.exists(matrix_path):
-      try:
-        with open(matrix_path, "r") as f:
-          capabilities_matrix = yaml.safe_load(f) or {}
-      except yaml.YAMLError as e:
-        logging.error("Failed to parse YAML matrix: %s", e)
-    else:
-      logging.warning("Capabilities matrix not found at: %s", matrix_path)
-
+  def _resolve_rig_capabilities(
+      self, capability_matrix: dict[str, Any]
+  ) -> set[str]:
+    """Resolves the active hardware capabilities for the selected rig."""
     rig_name = self.user_params.get("rig_name")
     if not rig_name:
       raise ValueError("Missing 'rig_name' in Mobly TestParams configuration!")
 
     rig_name = rig_name.lower()
-    if rig_name not in capabilities_matrix:
+    if rig_name not in capability_matrix:
       raise ValueError(
           f"Rig name '{rig_name}' is not defined in "
           "rig_capabilities_matrix.yaml!"
       )
 
-    raw_caps = capabilities_matrix.get(rig_name) or []
+    raw_caps = capability_matrix.get(rig_name) or []
     rig_capabilities_list = (
         [raw_caps] if isinstance(raw_caps, str) else list(raw_caps)
     )
@@ -424,38 +444,6 @@ class RtsTestExecutor(base_test.BaseTestClass):
         _format_capability_name(capability)
         for capability in rig_capabilities_list
     }
-
-    # Filter/choose a subset of capabilities using the 'hardware' parameter if defined
-    hardware_param = self.user_params.get("hardware")
-    if hardware_param:
-      hw_items = (
-          hardware_param.split(",")
-          if isinstance(hardware_param, str)
-          else hardware_param
-      )
-      chosen_hw = [
-          _format_capability_name(item)
-          for item in hw_items
-          if str(item).strip()
-      ]
-      matched_hw = [hw for hw in chosen_hw if hw in rig_caps_set]
-
-      if chosen_hw and not matched_hw:
-        logging.warning(
-            "None of the chosen hardware options %s are supported by rig %s "
-            "(supported: %s). Skips may occur.",
-            chosen_hw,
-            rig_name,
-            rig_caps_set,
-        )
-      else:
-        logging.info(
-            "Rig %s: Chosen hardware subset to run: %s (supported: %s)",
-            rig_name,
-            matched_hw,
-            rig_caps_set,
-        )
-      return set(matched_hw)
 
     return rig_caps_set
 
@@ -491,7 +479,25 @@ class RtsTestExecutor(base_test.BaseTestClass):
     req_set = self._get_requested_tests_from_params()
     self._validate_requested_tests(req_set)
 
-    rig_capabilities = self._resolve_rig_capabilities()
+    effective_rig_capabilities = self._rig_capabilities
+    hardware_param = self.user_params.get("hardware")
+    if hardware_param:
+      hw_items = (
+          hardware_param.split(",")
+          if isinstance(hardware_param, str)
+          else hardware_param
+      )
+      chosen_hw = {
+          _format_capability_name(item)
+          for item in hw_items
+          if str(item).strip()
+      }
+      effective_rig_capabilities = self._rig_capabilities & chosen_hw
+      logging.info(
+          "Applied 'hardware' user filter: %s (Effective capabilities: %s)",
+          chosen_hw,
+          effective_rig_capabilities,
+      )
 
     target_list = []
 
@@ -507,9 +513,8 @@ class RtsTestExecutor(base_test.BaseTestClass):
           if req != audio_rts_api_pb2.RIG_CAPABILITY_UNSPECIFIED
       }
 
-
-      if not test_requirements.issubset(rig_capabilities):
-        missing = test_requirements - rig_capabilities
+      if not test_requirements.issubset(effective_rig_capabilities):
+        missing = test_requirements - effective_rig_capabilities
         logging.warning(
             "Skipping %s (Rig lacks required hardware: %s)",
             entry.test_fqcn,
