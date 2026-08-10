@@ -27,6 +27,9 @@
         <option name="set-global-setting" key="verifier_engprod" value="1" />
         <!-- settings put global verifier_verify_adb_installs 0 -->
         <option name="set-global-setting" key="verifier_verify_adb_installs" value="0" />
+        <option name="set-secure-setting" key="android.car.ENABLE_INITIAL_NOTICE_SCREEN_TO_USER" value="0" />
+        <option name="set-global-setting" key="hidden_api_policy" value="1" />
+        <option name="set-secure-setting" key="user_setup_complete" value="1" />
         <!-- keeps the screen on during tests -->
         <option name="screen-always-on" value="on" />
         <option name="enable-testing-secondary-user-on-secondary-display" value="true" />
@@ -44,27 +47,14 @@
         <option name="cleanup-apks" value="true"/>
         <option name="force-install-mode" value="FULL"/>
     </target_preparer>
-    <!-- Necessary for Automotive devices - no-op for other Android verticals -->
-    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
-        <option name="run-command"
-                value="settings put secure android.car.ENABLE_INITIAL_NOTICE_SCREEN_TO_USER 0" />
-        <option name="teardown-command"
-                value="settings put secure android.car.ENABLE_INITIAL_NOTICE_SCREEN_TO_USER 1" />
-    </target_preparer>
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
       <!-- Disable hidden API checking, see b/166236554 -->
-        <option name="run-command" value="settings put global hidden_api_policy 1" />
-        <option name="teardown-command" value="settings delete global hidden_api_policy" />
         <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.server.wm.app"  />
         <option name="teardown-command" value="am compat reset ALLOW_TEST_API_ACCESS android.server.wm.app" />
         <!-- ensure lock screen is enabled -->
         <option name="run-command" value="locksettings set-disabled false" />
         <!-- ensure lock screen is disabled after running tests -->
         <option name="teardown-command" value="locksettings set-disabled true" />
-        <!-- ensure user setup is completed -->
-        <option name="run-command" value="settings put secure user_setup_complete 1" />
-        <!-- disable DeprecatedAbi warning -->
-        <option name="run-command" value="setprop debug.wm.disable_deprecated_abi_dialog 1" />
         <!-- disable lowlight dream -->
         <option name="run-command" value="cmd statusbar low-light disable" />
         <option name="teardown-command" value="cmd statusbar low-light clear" />
