@@ -24,6 +24,7 @@ android_test {
     static_libs: [
         "android.app.supervision.flags-aconfig-java",
         "android.app.usage.flags-aconfig-java",
+        "am_flags_lib",
         "androidx.test.rules",
         "compatibility-device-util-axt",
         "ctstestrunner-axt",

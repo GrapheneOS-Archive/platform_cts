@@ -23,4 +23,7 @@ interface ITestReceiver {
     void postNotification(int notificationId, in Notification notification);
     void cancelNotification(int notificationId);
     void cancelAll();
+    void registerUidObserver();
+    void unregisterUidObserver();
+    boolean hasUsageStatsPermission();
 }

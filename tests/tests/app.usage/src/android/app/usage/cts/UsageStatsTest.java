@@ -43,6 +43,7 @@ import static org.junit.Assume.assumeTrue;
 import android.Manifest;
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.ActivityManager.RunningAppProcessInfo;
 import android.app.ActivityOptions;
 import android.app.AppOpsManager;
 import android.app.Instrumentation;
@@ -73,6 +74,7 @@ import android.os.IBinder;
 import android.os.Parcel;
 import android.os.PersistableBundle;
 import android.os.Process;
+import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -259,6 +261,9 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
 
     @After
     public void cleanUp() throws Exception {
+        setAppOpsMode("default");
+        setAppOpsModeForPackage(TEST_APP_PKG, "default");
+
         if (mCachedUsageSourceSetting != null &&
                 !mCachedUsageSourceSetting.equals(
                     getSetting(Settings.Global.APP_TIME_LIMIT_USAGE_SOURCE))) {
@@ -321,11 +326,11 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
     }
 
     private void setAppOpsMode(String mode) throws Exception {
-        executeShellCmd(MessageFormat.format(APPOPS_SET_SHELL_COMMAND, mTargetPackage, mode));
+        setAppOpsModeForPackage(mTargetPackage, mode);
     }
 
-    private void resetAppOpsMode() throws Exception {
-        executeShellCmd(MessageFormat.format(APPOPS_RESET_SHELL_COMMAND, mTargetPackage));
+    private void setAppOpsModeForPackage(String pkg, String mode) throws Exception {
+        executeShellCmd(MessageFormat.format(APPOPS_SET_SHELL_COMMAND, pkg, mode));
     }
 
     private void clearTestPackagesData(int userId) throws Exception {
@@ -850,6 +855,130 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
         }
         assertTrue("Only " + numEvents + " events returned", numEvents >= 2);
         assertLessThan(rareTimeStamp, workingTimeStamp);
+    }
+
+    @Test
+    public void testUsageStatsPermissionRevocation_doesNotKillProcessWithNoUidObserver()
+            throws Exception {
+        final TestServiceConnection connection = bindToTestServiceAndGetConnection();
+        try {
+            ITestReceiver receiver = connection.getITestReceiver();
+            setAppOpsModeForPackage(TEST_APP_PKG, "allow");
+            verifyTestAppCanCallUsageStats(receiver);
+
+            setAppOpsModeForPackage(TEST_APP_PKG, "ignore");
+
+            assertTestProcessIsAlive(
+                    "Test app should still be alive because it has no UidObservers");
+        } finally {
+            // AppOps state for the testing package is reset in {@link #cleanUp()}.
+            connection.unbind();
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            com.android.server.am.Flags.FLAG_KILL_ON_USAGE_STATS_PERMISSION_REVOCATION)
+    public void testUsageStatsPermissionRevocation_killsProcessWithUidObserver() throws Exception {
+        final TestServiceConnection connection = bindToTestServiceAndGetConnection();
+        try {
+            ITestReceiver receiver = connection.getITestReceiver();
+            setAppOpsModeForPackage(TEST_APP_PKG, "allow");
+            verifyTestAppCanCallUsageStats(receiver);
+
+            receiver.registerUidObserver();
+
+            setAppOpsModeForPackage(TEST_APP_PKG, "ignore");
+
+            assertTestProcessIsDead("Test app should be dead because it had a UidObserver");
+        } finally {
+            // AppOps state for the testing package is reset in {@link #cleanUp()}.
+            // App was killed, so the UidObserver was implicitly unregistered. No need to call
+            // unregisterUidObserver() here.
+            connection.unbind();
+        }
+    }
+
+    @Test
+    @RequiresFlagsDisabled(
+            com.android.server.am.Flags.FLAG_KILL_ON_USAGE_STATS_PERMISSION_REVOCATION)
+    public void testUsageStatsPermissionRevocation_doesNotKillProcessWithUidObserver()
+            throws Exception {
+        final TestServiceConnection connection = bindToTestServiceAndGetConnection();
+        ITestReceiver receiver = null;
+        try {
+            receiver = connection.getITestReceiver();
+            setAppOpsModeForPackage(TEST_APP_PKG, "allow");
+            verifyTestAppCanCallUsageStats(receiver);
+
+            receiver.registerUidObserver();
+
+            setAppOpsModeForPackage(TEST_APP_PKG, "ignore");
+
+            assertTestProcessIsAlive("Test app should still be alive");
+        } finally {
+            // AppOps state for the testing package is reset in {@link #cleanUp()}.
+            if (receiver != null) {
+                try {
+                    receiver.unregisterUidObserver();
+                } catch (RemoteException e) {
+                    // Ignored, the process might have died for other reasons, which should be
+                    // caught by the test assertions.
+                    Log.w(TAG, "RemoteException while unregistering UidObserver", e);
+                }
+            }
+            connection.unbind();
+        }
+    }
+
+    /**
+     * Verifies that the test app has been granted the PACKAGE_USAGE_STATS permission.
+     * Note: Public APIs like {@code isAppInactive} fail silently and return false rather than
+     * throwing a SecurityException when missing the permission. Therefore, we instead rely on
+     * checking the AppOp status directly via the test app's service.
+     */
+    private void verifyTestAppCanCallUsageStats(ITestReceiver receiver) throws Exception {
+        assertNotNull(receiver);
+        SystemUtil.eventually(() -> {
+            try {
+                assertTrue("Test app should have PACKAGE_USAGE_STATS permission",
+                        receiver.hasUsageStatsPermission());
+            } catch (RemoteException e) {
+                fail("Should not have thrown RemoteException: " + e.getMessage());
+            }
+        });
+    }
+
+    /**
+     * Assert that the test process is dead. This waits for the process importance to become
+     * {@link RunningAppProcessInfo#IMPORTANCE_GONE}.
+     */
+    private void assertTestProcessIsDead(String message) {
+        SystemUtil.eventually(() -> {
+            SystemUtil.runWithShellPermissionIdentity(() -> {
+                int packageImportance = mContext
+                        .getSystemService(ActivityManager.class)
+                        .getPackageImportance(TEST_APP_PKG);
+                assertEquals(message,
+                        RunningAppProcessInfo.IMPORTANCE_GONE, packageImportance);
+            });
+        });
+    }
+
+    /**
+     * Assert that the test process is still alive. This waits for a short period and then checks
+     * that the process importance is not {@link RunningAppProcessInfo#IMPORTANCE_GONE}.
+     */
+    private void assertTestProcessIsAlive(String message) {
+        // Wait a short time to allow for any asynchronous process termination actions to complete.
+        SystemClock.sleep(TimeUnit.SECONDS.toMillis(2));
+        SystemUtil.runWithShellPermissionIdentity(() -> {
+            int packageImportance = mContext
+                    .getSystemService(ActivityManager.class)
+                    .getPackageImportance(TEST_APP_PKG);
+            assertNotEquals(message,
+                    RunningAppProcessInfo.IMPORTANCE_GONE, packageImportance);
+        });
     }
 
     /**
@@ -1464,6 +1593,12 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
     public void testIsAppInactive() throws Exception {
         assumeTrue("Test only works on devices with a battery", BatteryUtils.hasBattery());
 
+        // Force TEST_APP_PKG to be permissionless. Since TEST_APP_PKG requests
+        // PACKAGE_USAGE_STATS in its manifest to test permission revocation kills, it might
+        // be granted by default in some CTS environments. We ignore the AppOp here to
+        // preserve negative test behavior.
+        setAppOpsModeForPackage(TEST_APP_PKG, "ignore");
+
         setStandByBucket(mTargetPackage, "rare");
 
         try {
@@ -1501,6 +1636,7 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
                     isAppInactiveAsPermissionlessApp(TEST_APP_PKG));
 
         } finally {
+            // AppOps state for the testing package is reset in {@link #cleanUp()}.
             BatteryUtils.runDumpsysBatteryReset();
         }
     }
