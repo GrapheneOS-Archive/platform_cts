@@ -1,0 +1,52 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_team: "trendy_team_android_safer_apps",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_test_helper_app {
+    name: "CtsPeopleProviderTestApp",
+    defaults: ["cts_support_defaults"],
+    sdk_version: "test_current",
+    min_sdk_version: "37",
+    static_libs: [
+        "androidx.test.rules",
+        "androidx.test.core",
+        "androidx.test.ext.junit",
+        "compatibility-device-util-axt",
+        "ctstestrunner-axt",
+        "junit",
+        "truth",
+        "flag-junit",
+        "contactsprovider_flags_java_lib",
+        "android.provider.flags-aconfig-java-export",
+        "android.permission.flags-aconfig-java",
+        "Nene",
+    ],
+    libs: [
+        "android.test.base.stubs.test",
+        "android.test.runner.stubs.test",
+    ],
+    srcs: [
+        "src/**/*.java",
+        ":cts_people_provider_test_utils",
+    ],
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+    certificate: ":cts-testkey1",
+}

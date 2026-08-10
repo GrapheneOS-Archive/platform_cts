@@ -84,19 +84,66 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
     private static final List<FakeGroup> sGroups = new CopyOnWriteArrayList<>();
     public static volatile CountDownLatch sQueryLatch = null;
 
-    public static final FakePerson DEFAULT_PERSON =
+    public static final FakePerson DEFAULT_PERSON_1 =
             new FakePerson(
-                    "CTS Integrated Person",
+                    "CTS Integrated Person 1",
                     "cts_person_valid",
-                    "content://cts_photo",
+                    "content://cts_photo_1",
                     3,
                     true,
                     "555-1234",
                     "cts@android.com",
                     "cts_group_valid");
 
-    public static final FakeGroup DEFAULT_GROUP =
-            new FakeGroup("CTS Integrated Person", "cts_group_valid");
+    public static final FakePerson DEFAULT_PERSON = DEFAULT_PERSON_1;
+
+    public static final FakePerson DEFAULT_PERSON_2 =
+            new FakePerson(
+                    "CTS Integrated Person 2",
+                    "cts_person_valid_2",
+                    "content://cts_photo_2",
+                    3,
+                    true,
+                    "555-5678",
+                    "cts2@android.com",
+                    "cts_group_valid_2");
+
+    public static final FakePerson DEFAULT_PERSON_3 =
+            new FakePerson(
+                    "CTS Integrated Person 3",
+                    "cts_person_valid_3",
+                    "content://cts_photo_3",
+                    3,
+                    true,
+                    "555-9012",
+                    "cts3@android.com",
+                    "cts_group_valid_3");
+
+    public static final FakePerson DEFAULT_PERSON_4 =
+            new FakePerson(
+                    "CTS Integrated Person 4",
+                    "cts_person_valid_4",
+                    "content://cts_photo_4",
+                    3,
+                    true,
+                    "555-3456",
+                    "cts4@android.com",
+                    "cts_group_valid_4");
+
+    public static final FakeGroup DEFAULT_GROUP_1 =
+            new FakeGroup("CTS Integrated Person 1", "cts_group_valid");
+
+    public static final FakeGroup DEFAULT_GROUP = DEFAULT_GROUP_1;
+
+    public static final FakeGroup DEFAULT_GROUP_2 =
+            new FakeGroup("CTS Integrated Person 2", "cts_group_valid_2");
+
+    public static final FakeGroup DEFAULT_GROUP_3 =
+            new FakeGroup("CTS Integrated Person 3", "cts_group_valid_3");
+
+    public static final FakeGroup DEFAULT_GROUP_4 =
+            new FakeGroup("CTS Integrated Person 4", "cts_group_valid_4");
+
 
     private static final String[] PERSON_PROJECTION = {
         PeopleContract.Persons.DISPLAY_NAME,
@@ -178,8 +225,14 @@ public class CtsFakePeopleDirectoryProvider extends ContentProvider {
         sGroups.clear();
         sQueryLatch = null;
 
-        sPersons.add(DEFAULT_PERSON);
-        sGroups.add(DEFAULT_GROUP);
+        sPersons.add(DEFAULT_PERSON_1);
+        sPersons.add(DEFAULT_PERSON_2);
+        sPersons.add(DEFAULT_PERSON_3);
+        sPersons.add(DEFAULT_PERSON_4);
+        sGroups.add(DEFAULT_GROUP_1);
+        sGroups.add(DEFAULT_GROUP_2);
+        sGroups.add(DEFAULT_GROUP_3);
+        sGroups.add(DEFAULT_GROUP_4);
     }
 
     @Override
