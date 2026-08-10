@@ -78,6 +78,7 @@ import com.android.bedstead.testapps.annotations.EnsureTestAppHasPermission
 import com.android.xts.root.annotations.requireRootInstrumentation
 import com.google.auto.value.AutoAnnotation
 import kotlin.collections.map
+import kotlin.collections.plus
 
 /** Utility class for enterprise policy tests. */
 object Policy {
@@ -277,30 +278,6 @@ object Policy {
         isPrimary: Boolean,
     ): EnsureHasDelegate = AutoAnnotation_Policy_ensureHasDelegate(admin, scopes, isPrimary)
 
-    private fun generateDelegateAnnotation(
-        annotation: Annotation,
-        policy: EnterprisePolicyWrapper,
-    ): List<Annotation> {
-        val existingAnnotations =
-            filterAnnotations(
-                annotation.annotationType().annotations,
-                EnsureHasNoDelegate::class.java,
-            )
-        return policy.delegatedScopes.map { scope ->
-            val newAnnotations =
-                existingAnnotations +
-                    ensureHasDelegate(
-                        EnsureHasDelegate.AdminType.PRIMARY,
-                        arrayOf(scope),
-                        isPrimary = true,
-                    )
-            DynamicParameterizedAnnotation(
-                (annotation.annotationType().simpleName + "Delegate_" + scope),
-                newAnnotations,
-            )
-        }
-    }
-
     private fun maybeAddDelegationTestCases(
         stateFlags: Int,
         canBeDelegated: Boolean,
@@ -309,11 +286,15 @@ object Policy {
     ): List<Annotation> {
         if (canBeDelegated && enterprisePolicy.canBeDelegated(stateFlags)) {
             return baseAnnotations +
-                baseAnnotations.flatMap { annotation ->
-                    generateDelegateAnnotation(
-                        annotation,
-                        enterprisePolicy,
-                    )
+                baseAnnotations.flatMap {
+                    enterprisePolicy.delegatedScopes.map { scope ->
+                        createDelegateScopeTestCase(
+                            it.annotationType().simpleName + "Delegate_" + scope,
+                            it.annotationType(),
+                            enterprisePolicy,
+                            arrayOf(scope),
+                        )
+                    }
                 }
         }
 
@@ -324,9 +305,20 @@ object Policy {
         return (appliedByFlags and DELEGATABLE_APPLIED_BY_STATES) != 0
     }
 
-    private fun getDpcPolicyAppliesStates(
-        enterprisePolicy: EnterprisePolicyWrapper
-    ): List<Annotation> =
+    private fun getDpcCanSetPolicyStates(enterprisePolicy: EnterprisePolicyWrapper) =
+        DPC_STATE_ANNOTATIONS.entries
+            .filter { enterprisePolicy.willApply(it.key) }
+            .flatMap { entry ->
+                maybeAddDelegationTestCases(
+                    entry.key,
+                    true,
+                    enterprisePolicy,
+                    listOf(entry.value),
+                )
+            }
+            .toList()
+
+    private fun getDpcPolicyAppliesStates(enterprisePolicy: EnterprisePolicyWrapper) =
         STATE_ANNOTATIONS.entries
             .filter { enterprisePolicy.willApply(it.key) }
             .flatMap { entry ->
@@ -344,52 +336,27 @@ object Policy {
      *
      * These are states which should be run where the policy is able to be applied.
      */
-    fun policyAppliesStates(enterprisePolicy: EnterprisePolicyWrapper): List<Annotation> {
-        val annotations = getDpcPolicyAppliesStates(enterprisePolicy).toMutableList()
-
-        for (appOp in enterprisePolicy.appOps) {
-            // TODO(b/219750042): Currently we only test that app ops apply to the current user
-            val withAppOpAnnotations: Array<Annotation> =
-                arrayOf(
-                    ensureTestAppInstalledAsPrimaryDPC(
-                        TestAppsComponent.DELEGATE_KEY,
-                        TestAppQueryBuilder.queryBuilder()
-                            .wherePackageName()
-                            .isEqualTo(DELEGATE_PACKAGE_NAME)
-                            .toAnnotation(),
-                        UserType.INSTRUMENTED_USER,
-                    ),
-                    ensureTestAppHasAppOp(
-                        TestAppsComponent.DELEGATE_KEY,
-                        arrayOf(appOp.appliedWith),
-                    ),
-                )
-            annotations.add(
-                DynamicParameterizedAnnotation(
-                    "AppOp_" + appOp.appliedWith,
-                    withAppOpAnnotations,
-                )
-            )
-        }
-
-        for (permission in enterprisePolicy.permissions) {
-            annotations.add(generateParameterizedPermissionAnnotation(permission))
-        }
-
-        return annotations
-    }
+    fun policyAppliesStates(enterprisePolicy: EnterprisePolicyWrapper) =
+        getDpcPolicyAppliesStates(enterprisePolicy).toMutableList() +
+            enterprisePolicy.appOps.map { createAppOpTestCase(it) } +
+            enterprisePolicy.permissions.map { createPermissionTestCase(it) }
 
     /**
      * Get parameterized test runs for the given policy.
      *
      * These are states which should be run where the policy is not able to be applied.
      */
-    fun policyDoesNotApplyStates(enterprisePolicy: EnterprisePolicyWrapper): List<Annotation> {
-        return STATE_ANNOTATIONS.entries
+    fun policyDoesNotApplyStates(enterprisePolicy: EnterprisePolicyWrapper) =
+        STATE_ANNOTATIONS.entries
             .filter { enterprisePolicy.willNotApply(it.key) }
             .flatMap { it.value }
             .toList()
-    }
+
+    /** Get state annotations where the policy can be set for the given policy. */
+    fun canSetPolicyStates(enterprisePolicy: EnterprisePolicyWrapper) =
+        getDpcCanSetPolicyStates(enterprisePolicy) +
+            enterprisePolicy.appOps.map { createAppOpTestCase(it) } +
+            enterprisePolicy.permissions.map { createPermissionTestCase(it) }
 
     /** Get parameterized test runs where the policy cannot be set for the given policy. */
     fun cannotSetPolicyStates(
@@ -410,67 +377,35 @@ object Policy {
             val scopes =
                 ALL_DELEGATE_SCOPES.filterNot { enterprisePolicy.delegatedScopes.contains(it) }
                     .toTypedArray()
-            val existingAnnotations =
-                filterAnnotations(
-                    IncludeRunOnSystemDeviceOwnerUser::class.java.annotations,
-                    EnsureHasNoDelegate::class.java,
-                )
-
-            val validPermissions: Array<String> = enterprisePolicy.allAppliedPermissions()
 
             if (BedsteadJUnit4.isDebug()) {
                 // Add a non-DPC with no delegate scopes
-                var newAnnotations =
-                    existingAnnotations +
-                        ensureHasDelegate(
-                            EnsureHasDelegate.AdminType.PRIMARY,
-                            emptyArray(),
-                            isPrimary = true,
-                        ) +
-                        ensureTestAppDoesNotHavePermission(
-                            TestAppsComponent.DELEGATE_KEY,
-                            validPermissions,
-                            FailureMode.SKIP,
-                        )
                 annotations.add(
-                    DynamicParameterizedAnnotation("DelegateWithNoScopes", newAnnotations)
+                    createDelegateScopeTestCase(
+                        "DelegateWithNoScopes",
+                        IncludeRunOnSystemDeviceOwnerUser::class.java,
+                        enterprisePolicy,
+                        emptyArray(),
+                    )
                 )
 
                 for (scope in scopes) {
-                    newAnnotations =
-                        existingAnnotations +
-                            ensureHasDelegate(
-                                EnsureHasDelegate.AdminType.PRIMARY,
-                                arrayOf(scope),
-                                isPrimary = true,
-                            )
                     annotations.add(
-                        DynamicParameterizedAnnotation(
-                            "DelegateWithScope:" + scope,
-                            newAnnotations,
+                        createDelegateScopeTestCase(
+                            "DelegateWithScope:$scope",
+                            IncludeRunOnSystemDeviceOwnerUser::class.java,
+                            enterprisePolicy,
+                            arrayOf(scope),
                         )
                     )
                 }
             } else {
-                val newAnnotations =
-                    existingAnnotations +
-                        ensureHasDelegate(
-                            EnsureHasDelegate.AdminType.PRIMARY,
-                            scopes,
-                            /* isPrimary= */ true,
-                        ) +
-                        // TODO: We should add @RequireRootInstrumentation if the permission is
-                        // root-only
-                        //  - but we need to be able to determine that from the host
-                        ensureTestAppDoesNotHavePermission(
-                            TestAppsComponent.DELEGATE_KEY,
-                            validPermissions,
-                            FailureMode.SKIP,
-                        )
                 annotations.add(
-                    DynamicParameterizedAnnotation(
+                    createDelegateScopeTestCase(
                         "DelegateWithoutValidScope",
-                        newAnnotations,
+                        IncludeRunOnSystemDeviceOwnerUser::class.java,
+                        enterprisePolicy,
+                        scopes,
                     )
                 )
             }
@@ -483,66 +418,61 @@ object Policy {
     private fun filterAnnotations(
         annotations: Array<Annotation>,
         filteredAnnotationClass: Class<out Annotation>,
-    ): Array<Annotation> =
-        annotations.filterNot { filteredAnnotationClass.isInstance(it) }.toTypedArray()
-
-    /** Get state annotations where the policy can be set for the given policy. */
-    fun canSetPolicyStates(enterprisePolicy: EnterprisePolicyWrapper): List<Annotation> {
-        val annotations =
-            DPC_STATE_ANNOTATIONS.entries
-                .filter { enterprisePolicy.willApply(it.key) }
-                .flatMap { entry ->
-                    maybeAddDelegationTestCases(
-                        entry.key,
-                        /* canBeDelegated= */ true,
-                        enterprisePolicy,
-                        listOf(entry.value),
-                    )
-                }
-                .toMutableList()
-
-        for (appOp in enterprisePolicy.appOps) {
-            // TODO(b/219750042): Currently we only test that app ops can be set as the primary user
-            val withAppOpAnnotations =
-                arrayOf(
-                    ensureTestAppInstalledAsPrimaryDPC(
-                        TestAppsComponent.DELEGATE_KEY,
-                        TestAppQueryBuilder.queryBuilder()
-                            .wherePackageName()
-                            .isEqualTo(DELEGATE_PACKAGE_NAME)
-                            .toAnnotation(),
-                        UserType.INSTRUMENTED_USER,
-                    ),
-                    ensureTestAppHasAppOp(
-                        TestAppsComponent.DELEGATE_KEY,
-                        arrayOf(appOp.appliedWith),
-                    ),
-                )
-            annotations.add(
-                DynamicParameterizedAnnotation(
-                    "AppOp_" + appOp.appliedWith,
-                    withAppOpAnnotations,
-                )
-            )
-        }
-
-        for (permission in enterprisePolicy.permissions) {
-            annotations.add(generateParameterizedPermissionAnnotation(permission))
-        }
-
-        return annotations
-    }
+    ) = annotations.filterNot { filteredAnnotationClass.isInstance(it) }.toTypedArray()
 
     private val isSystemSupervisionRoleHolderPresent: Boolean
         get() = roles().getRoleHolders(RoleManager.ROLE_SYSTEM_SUPERVISION).isNotEmpty()
+
+    private fun createAppOpTestCase(appOp: EnterprisePolicy.AppOp): Annotation =
+        DynamicParameterizedAnnotation(
+            "AppOp_${appOp.appliedWith}",
+            arrayOf(
+                ensureTestAppInstalledAsPrimaryDPC(
+                    TestAppsComponent.DELEGATE_KEY,
+                    TestAppQueryBuilder.queryBuilder()
+                        .wherePackageName()
+                        .isEqualTo(DELEGATE_PACKAGE_NAME)
+                        .toAnnotation(),
+                    UserType.INSTRUMENTED_USER,
+                ),
+                ensureTestAppHasAppOp(
+                    TestAppsComponent.DELEGATE_KEY,
+                    arrayOf(appOp.appliedWith),
+                ),
+            ),
+        )
+
+    private fun createDelegateScopeTestCase(
+        name: String,
+        baseAnnotationClass: Class<out Annotation>,
+        policy: EnterprisePolicyWrapper,
+        scopes: Array<String>,
+    ) =
+        DynamicParameterizedAnnotation(
+            name,
+            filterAnnotations(
+                baseAnnotationClass.annotations,
+                EnsureHasNoDelegate::class.java,
+            ) +
+                ensureHasDelegate(
+                    EnsureHasDelegate.AdminType.PRIMARY,
+                    scopes,
+                    /* isPrimary= */ true,
+                ) +
+                // TODO: We should add @RequireRootInstrumentation if the permission is
+                // root-only - but we need to be able to determine that from the host.
+                ensureTestAppDoesNotHavePermission(
+                    TestAppsComponent.DELEGATE_KEY,
+                    policy.allAppliedPermissions(),
+                    FailureMode.SKIP,
+                ),
+        )
 
     /**
      * Generate and return the annotations for parameterizing permission tests based on the passed
      * `permission`.
      */
-    private fun generateParameterizedPermissionAnnotation(
-        permission: EnterprisePolicy.Permission
-    ): Annotation {
+    private fun createPermissionTestCase(permission: EnterprisePolicy.Permission): Annotation {
         // TODO(b/219750042): Currently we only test that permissions apply to the current user
         val replacementPermissionAnnotations =
             mutableListOf<Annotation>(
