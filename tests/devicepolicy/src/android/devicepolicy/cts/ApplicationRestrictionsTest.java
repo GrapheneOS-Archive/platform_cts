@@ -157,6 +157,43 @@ public final class ApplicationRestrictionsTest {
 
     @Postsubmit(reason = "New test")
     @CanSetPolicyTest(policy = ApplicationRestrictions.class)
+    @IncludeRunOnBackgroundDeviceOwnerUser
+    @RequireFlagsEnabled(Flags.FLAG_APP_RESTRICTIONS_COEXISTENCE)
+    public void setApplicationRestrictions_maxRestrictionsReached_throwsException() {
+        Bundle bundle = BundleUtils.createBundle("test");
+        int maxPackages = 1000;
+        try {
+            for (int i = 0; i < maxPackages; i++) {
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setApplicationRestrictions(
+                                dpc(sDeviceState).componentName(), "com.test.pkg" + i, bundle);
+            }
+
+            assertThrows(
+                    IllegalStateException.class,
+                    () -> {
+                        dpc(sDeviceState)
+                                .devicePolicyManager()
+                                .setApplicationRestrictions(
+                                        dpc(sDeviceState).componentName(),
+                                        "com.test.pkg" + maxPackages,
+                                        bundle);
+                    });
+        } finally {
+            for (int i = 0; i < maxPackages + 1; i++) {
+                dpc(sDeviceState)
+                        .devicePolicyManager()
+                        .setApplicationRestrictions(
+                                dpc(sDeviceState).componentName(),
+                                "com.test.pkg" + i,
+                                Bundle.EMPTY);
+            }
+        }
+    }
+
+    @Postsubmit(reason = "New test")
+    @CanSetPolicyTest(policy = ApplicationRestrictions.class)
     @IncludeRunOnDevicePolicyManagementRoleHolderUser
     @IncludeRunOnBackgroundDeviceOwnerUser
     // TODO: wait for b/332662548 so we can test DMRH calling
