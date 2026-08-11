@@ -146,6 +146,7 @@ public class RtsTestRunner {
      * @throws InterruptedException if the execution thread is interrupted.
      */
     public TestResult runTestBlocking(RtsBaseTest test) throws InterruptedException {
+        long startTime = System.currentTimeMillis();
         mIsFinished.set(false);
         mFirstStatus = TestStatus.TEST_STATUS_UNSPECIFIED;
         mHasDuplicateWrite.set(false);
@@ -292,7 +293,11 @@ public class RtsTestRunner {
 
                 if (mHostConnection != null && mHostConnection.isBound()) {
                     RtsTestResult.Builder resultBuilder =
-                            RtsTestResult.newBuilder().setAudioMetricsRecord(finalRecord);
+                            RtsTestResult.newBuilder()
+                                    .setTestFqcn(test.getClass().getName())
+                                    .setAudioMetricsRecord(finalRecord)
+                                    .setStartTimeMs(startTime)
+                                    .setEndTimeMs(System.currentTimeMillis());
                     File artifactDir = test.getArtifactDir(test.getTestInfo());
                     if (artifactDir != null && artifactDir.exists() && artifactDir.isDirectory()) {
                         File[] list = artifactDir.listFiles();

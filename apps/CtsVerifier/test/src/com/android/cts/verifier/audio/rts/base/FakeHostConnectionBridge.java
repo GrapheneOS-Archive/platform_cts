@@ -18,6 +18,7 @@ package com.android.cts.verifier.audio.rts.base;
 
 import androidx.annotation.NonNull;
 
+import com.android.cts.audiorts.proto.PullTestResultsResponse;
 import com.android.cts.audiorts.proto.RtsTestEntry;
 import com.android.cts.audiorts.proto.RtsTestResult;
 
@@ -38,9 +39,13 @@ public class FakeHostConnectionBridge implements HostConnectionBridge {
     private int mBoundPort;
     private String mStartedTestFqcn;
     private RtsTestResult mReportedResult;
+    private PullTestResultsResponse mPullTestResultsResponse;
     private final List<RtsTestEntry> mRegisteredEntries = new ArrayList<>();
     private String mRegisteredDisplayMode;
     private boolean mWasUnbound = false;
+    private Boolean mReportedSyncSuccess;
+    private Integer mReportedSyncCount;
+    private String mReportedSyncErrorMessage;
 
     @Override
     public void setListener(Listener listener) {
@@ -94,6 +99,19 @@ public class FakeHostConnectionBridge implements HostConnectionBridge {
         mStartedTestFqcn = testFqcn;
     }
 
+    @Override
+    public PullTestResultsResponse pullTestResults() {
+        return mPullTestResultsResponse;
+    }
+
+    @Override
+    public boolean reportResultSyncStatus(boolean success, int syncedCount, String errorMessage) {
+        mReportedSyncSuccess = success;
+        mReportedSyncCount = syncedCount;
+        mReportedSyncErrorMessage = errorMessage;
+        return true;
+    }
+
     // --- Helper methods for unit tests ---
 
     public void setShouldBindSucceed(boolean shouldSucceed) {
@@ -142,5 +160,21 @@ public class FakeHostConnectionBridge implements HostConnectionBridge {
 
     public String getRegisteredDisplayMode() {
         return mRegisteredDisplayMode;
+    }
+
+    public void setPullTestResultsResponse(PullTestResultsResponse response) {
+        mPullTestResultsResponse = response;
+    }
+
+    public Boolean getReportedSyncSuccess() {
+        return mReportedSyncSuccess;
+    }
+
+    public Integer getReportedSyncCount() {
+        return mReportedSyncCount;
+    }
+
+    public String getReportedSyncErrorMessage() {
+        return mReportedSyncErrorMessage;
     }
 }

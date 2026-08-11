@@ -17,6 +17,12 @@ service TestSyncService {
 
   // Dynamically registers discovered verification targets from the client to the host runner
   rpc RegisterRtsTests(RegisterRtsTestsRequest) returns (RegisterRtsTestsResponse) {}
+
+  // Pulls test execution results from host for local DUT recording and reporting
+  rpc PullTestResults(PullTestResultsRequest) returns (PullTestResultsResponse) {}
+
+  // Reports the final status and total count of local result recordings back to the host
+  rpc ReportResultSyncStatus(ReportResultSyncStatusRequest) returns (ReportResultSyncStatusResponse) {}
 }
 
 // ----------- Rig Control Service -----------
@@ -84,6 +90,25 @@ message RegisterRtsTestsResponse {
 message RtsTestResult {
   android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord audio_metrics_record = 1;
   string artifact_dir = 2;
+  string test_fqcn = 3;
+  int64 start_time_ms = 4;
+  int64 end_time_ms = 5;
+}
+
+message PullTestResultsRequest {}
+
+message PullTestResultsResponse {
+  repeated RtsTestResult results = 1;
+}
+
+message ReportResultSyncStatusRequest {
+  bool success = 1;
+  int32 synced_count = 2;
+  string error_message = 3;
+}
+
+message ReportResultSyncStatusResponse {
+  bool acknowledged = 1;
 }
 
 // ---------------------- Rig Control Messages ----------------------
