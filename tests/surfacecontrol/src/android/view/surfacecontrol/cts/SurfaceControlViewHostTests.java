@@ -118,6 +118,7 @@ import androidx.test.rule.ActivityTestRule;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.FeatureUtil;
 import com.android.compatibility.common.util.PollingCheck;
+import com.android.compatibility.common.util.SystemUtil;
 import com.android.cts.input.BlockingQueueEventVerifier;
 import com.android.cts.input.UinputTouchDevice;
 import com.android.cts.input.UinputTouchScreen;
@@ -335,6 +336,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
         }
         mConnections.clear();
         mInstrumentation.getUiAutomation().dropShellPermissionIdentity();
+        SystemUtil.runShellCommand("settings delete secure input_methods_subtype_history");
         if (mTouchScreen != null) {
             mTouchScreen.close();
         }
