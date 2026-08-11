@@ -28,6 +28,13 @@ open class CoreTestBase : TestBase() {
         TEST_APP_APK_PATH
     )
 
+    protected val testAppDifferentKey = AppHelper(
+        instrumentation,
+        userId,
+        TEST_APP_PACKAGE_NAME,
+        TEST_APP_DIFFERENT_KEY_APK_PATH
+    )
+
     @CallSuper
     override fun setUp() {
         super.setUp()

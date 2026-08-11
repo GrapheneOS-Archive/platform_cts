@@ -18,3 +18,4 @@ package android.companion.cts.core
 
 const val TEST_APP_PACKAGE_NAME = "android.companion.cts.companiondevicetestapp"
 const val TEST_APP_APK_PATH = "/data/local/tmp/cts/companion/CompanionDeviceTestApp.apk"
+const val TEST_APP_DIFFERENT_KEY_APK_PATH = "/data/local/tmp/cts/companion/CompanionDeviceTestAppDifferentKey.apk"
