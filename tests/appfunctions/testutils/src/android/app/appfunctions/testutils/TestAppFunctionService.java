@@ -66,6 +66,8 @@ public class TestAppFunctionService extends AppFunctionService {
         switch (request.getFunctionIdentifier()) {
             case "addWithRestrictCallersWithExecuteAppFunctionsTrue":
             case "addWithRestrictCallersWithExecuteAppFunctionsFalse":
+            case "addSystem":
+            case "addSelf":
             case "add", "add_disabledByDefault":
                 {
                     ExecuteAppFunctionResponse result = add(request);

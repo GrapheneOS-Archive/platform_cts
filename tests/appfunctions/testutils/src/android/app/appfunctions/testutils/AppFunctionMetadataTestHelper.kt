@@ -193,6 +193,9 @@ class AppFunctionMetadataTestHelper {
             val GLOBAL_SCOPE = AppFunctionName(PACKAGE_NAME, "appFunctionGlobalScope")
             val ACTIVITY_SCOPE = AppFunctionName(PACKAGE_NAME, "appFunctionActivityScope")
             val CONTEXT_CHECK_ATTRIBUTION = AppFunctionName(PACKAGE_NAME, "contextCheckAttribution")
+            val DYNAMIC_ADD_SYSTEM = AppFunctionName(PACKAGE_NAME, "dynamicAddSystem")
+            val DYNAMIC_ADD_SELF = AppFunctionName(PACKAGE_NAME, "dynamicAddSelf")
+
 
             val APP_LEVEL_FUNCTIONS: Set<AppFunctionName> =
                 setOf(
@@ -210,12 +213,20 @@ class AppFunctionMetadataTestHelper {
                     DYNAMIC_GET_URIS,
                     GLOBAL_SCOPE,
                     CONTEXT_CHECK_ATTRIBUTION,
+                    DYNAMIC_ADD_SYSTEM,
+                    DYNAMIC_ADD_SELF,
                 )
 
             val SERVICE_LEVEL_FUNCTIONS: Set<AppFunctionName> =
                 setOf(HIGH_SCHEMA_VERSION, ENABLED_BY_DEFAULT, DISABLED_BY_DEFAULT)
 
             val ALL_FUNCTIONS = APP_LEVEL_FUNCTIONS + SERVICE_LEVEL_FUNCTIONS
+
+            val ALL_FUNCTIONS_FOR_ANDROID_TRUSTED =
+                ALL_FUNCTIONS.filter {
+                    it.functionIdentifier != DYNAMIC_ADD_SYSTEM.functionIdentifier &&
+                        it.functionIdentifier != DYNAMIC_ADD_SELF.functionIdentifier
+                }
 
             val ACTIVITY_SCOPED_FUNCTIONS =
                 setOf(
@@ -420,6 +431,8 @@ class AppFunctionMetadataTestHelper {
             val CONTEXT = AppFunctionName(PACKAGE_NAME, "contextDisabledByDefault")
             val ACTIVITY_CONCAT_STRINGS = AppFunctionName(PACKAGE_NAME, "activityConcatStrings")
             val CHECK_ATTRIBUTION = AppFunctionName(PACKAGE_NAME, "checkAttribution")
+            val ADD_SELF = AppFunctionName(PACKAGE_NAME, "addSelf")
+            val DYNAMIC_ADD_SELF = AppFunctionName(PACKAGE_NAME, "dynamicAddSelf")
 
             val ALL_FUNCTIONS =
                 setOf(
@@ -441,6 +454,8 @@ class AppFunctionMetadataTestHelper {
                     CONTEXT,
                     ACTIVITY_CONCAT_STRINGS,
                     CHECK_ATTRIBUTION,
+                    ADD_SELF,
+                    DYNAMIC_ADD_SELF,
                 )
         }
 
@@ -561,8 +576,10 @@ class AppFunctionMetadataTestHelper {
 
             object FunctionNames {
                 val ADD = AppFunctionName(PACKAGE_NAME, "add")
+                val ADD_SYSTEM = AppFunctionName(PACKAGE_NAME, "addSystem")
+                val ADD_SELF = AppFunctionName(PACKAGE_NAME, "addSelf")
 
-                val ALL_FUNCTIONS = setOf(ADD)
+                val ALL_FUNCTIONS = setOf(ADD, ADD_SYSTEM, ADD_SELF)
             }
 
             object FunctionMetadata {
@@ -598,9 +615,61 @@ class AppFunctionMetadataTestHelper {
                             PACKAGE_METADATA,
                         )
                         .build()
+
+                val ADD_SYSTEM =
+                    AppFunctionMetadata.Builder(
+                            GenericDocument.Builder<GenericDocument.Builder<*>>(
+                                    "app_functions",
+                                    "$PACKAGE_NAME/addSystem",
+                                    "AppFunctionStaticMetadata-$PACKAGE_NAME",
+                                )
+                                .setPropertyString("packageName", PACKAGE_NAME)
+                                .setPropertyLong(
+                                    "packageNameHash",
+                                    PACKAGE_NAME.hashCode().toLong(),
+                                )
+                                .setPropertyBoolean(
+                                    AppFunctionStaticMetadataHelper
+                                        .STATIC_PROPERTY_ENABLED_BY_DEFAULT,
+                                    true,
+                                )
+                                .setPropertyString("functionId", "addSystem")
+                                .setPropertyString(AppFunctionMetadata.PROPERTY_ACCESS_LEVEL, AppFunctionMetadata.PROPERTY_VALUE_ACCESS_LEVEL_SYSTEM)
+                                .setPropertyString("scope", "global")
+                                .setPropertyString("serviceName", TEST_SERVICE_NAME)
+                                .build(),
+                            PACKAGE_METADATA,
+                        )
+                        .build()
+
+                val ADD_SELF =
+                    AppFunctionMetadata.Builder(
+                            GenericDocument.Builder<GenericDocument.Builder<*>>(
+                                    "app_functions",
+                                    "$PACKAGE_NAME/addSelf",
+                                    "AppFunctionStaticMetadata-$PACKAGE_NAME",
+                                )
+                                .setPropertyString("packageName", PACKAGE_NAME)
+                                .setPropertyLong(
+                                    "packageNameHash",
+                                    PACKAGE_NAME.hashCode().toLong(),
+                                )
+                                .setPropertyBoolean(
+                                    AppFunctionStaticMetadataHelper
+                                        .STATIC_PROPERTY_ENABLED_BY_DEFAULT,
+                                    true,
+                                )
+                                .setPropertyString("functionId", "addSelf")
+                                .setPropertyString(AppFunctionMetadata.PROPERTY_ACCESS_LEVEL, AppFunctionMetadata.PROPERTY_VALUE_ACCESS_LEVEL_SELF)
+                                .setPropertyString("scope", "global")
+                                .setPropertyString("serviceName", TEST_SERVICE_NAME)
+                                .build(),
+                            PACKAGE_METADATA,
+                        )
+                        .build()
             }
 
-            val ALL_FUNCTIONS = setOf(FunctionMetadata.ADD)
+            val ALL_FUNCTIONS = setOf(FunctionMetadata.ADD, FunctionMetadata.ADD_SYSTEM, FunctionMetadata.ADD_SELF)
         }
 
         object Service2 {

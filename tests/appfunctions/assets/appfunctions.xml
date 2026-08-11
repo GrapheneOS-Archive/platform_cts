@@ -125,4 +125,14 @@
         <schema_name>AppFunctionStaticMetadata-android.app.appfunctions.cts</schema_name>
         <enabled_by_default>true</enabled_by_default>
     </appfunction>
+    <appfunction>
+        <id>addSelf</id>
+        <schema_name>AppFunctionStaticMetadata-android.app.appfunctions.cts</schema_name>
+        <schema_version>1</schema_version>
+        <schema_category>utils</schema_category>
+        <enabled_by_default>true</enabled_by_default>
+        <display_name_string_res>10</display_name_string_res>
+        <restrict_callers_with_execute_app_functions>true</restrict_callers_with_execute_app_functions>
+        <accessLevel>self</accessLevel>
+    </appfunction>
 </appfunctions>
