@@ -592,7 +592,20 @@ public class QuickAccessWalletClientTest {
         QuickAccessWalletClient client = QuickAccessWalletClient.create(mContext);
         TestEventListener listener = new TestEventListener();
         client.addWalletServiceEventListener(listener);
+
+        // getWalletCards acts as a barrier to ensure that the
+        // addWalletServiceEventListener call, which precedes it, has been processed.
+        TestCallback callback1 = new TestCallback();
+        client.getWalletCards(GET_WALLET_CARDS_REQUEST, callback1);
+        callback1.await(TIMEOUT_DEFAULT);
+
         client.removeWalletServiceEventListener(listener);
+
+        // getWalletCards acts as a barrier to ensure that the
+        // removeWalletServiceEventListener call, which precedes it, has been processed.
+        TestCallback callback2 = new TestCallback();
+        client.getWalletCards(GET_WALLET_CARDS_REQUEST, callback2);
+        callback2.await(TIMEOUT_DEFAULT);
 
         TestQuickAccessWalletService.sendEvent(
                 new WalletServiceEvent(WalletServiceEvent.TYPE_NFC_PAYMENT_STARTED));
@@ -741,8 +754,7 @@ public class QuickAccessWalletClientTest {
 
     private PendingIntent createPendingIntent() {
         Intent intent = new Intent(mContext, QuickAccessWalletActivity.class);
-        return PendingIntent
-                .getActivity(mContext, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+        return PendingIntent.getActivity(mContext, 0, intent, PendingIntent.FLAG_IMMUTABLE);
     }
 
     private WalletCard.Builder createStandardWalletCardBuilder() {
