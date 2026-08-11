@@ -309,6 +309,7 @@ public class MultiViewTest extends Camera2MultiViewTestCase {
 
     private void testSharedSurfaceBasicByCamera(String cameraId) throws Exception {
         Size previewSize = getOrderedPreviewSizes(cameraId).get(0);
+        updateTextureViewSize(previewSize, 2);
         CameraPreviewListener[] previewListener = new CameraPreviewListener[2];
         SurfaceTexture[] previewTexture = new SurfaceTexture[2];
         Surface[] surfaces = new Surface[2];
@@ -421,6 +422,9 @@ public class MultiViewTest extends Camera2MultiViewTestCase {
         }
 
         stopPreview(cameraId);
+
+        if (outputSurface != null) outputSurface.release();
+        if (outputTexture != null) outputTexture.release();
     }
 
     /*
@@ -766,6 +770,7 @@ public class MultiViewTest extends Camera2MultiViewTestCase {
     private void testSharedSurfaceLimitByCamera(String cameraId, int surfaceLimit)
             throws Exception {
         Size previewSize = getOrderedPreviewSizes(cameraId).get(0);
+        updateTextureViewSize(previewSize, surfaceLimit);
         CameraPreviewListener[] previewListener = new CameraPreviewListener[surfaceLimit];
         SurfaceTexture[] previewTexture = new SurfaceTexture[surfaceLimit];
         Surface[] surfaces = new Surface[surfaceLimit];
@@ -883,6 +888,7 @@ public class MultiViewTest extends Camera2MultiViewTestCase {
     private void testSharedSurfaceSwitchByCamera(String cameraId, int switchCount)
             throws Exception {
         Size previewSize = getOrderedPreviewSizes(cameraId).get(0);
+        updateTextureViewSize(previewSize, 2);
         CameraPreviewListener[] previewListener = new CameraPreviewListener[2];
         SurfaceTexture[] previewTexture = new SurfaceTexture[2];
         Surface[] surfaces = new Surface[2];
@@ -1443,6 +1449,7 @@ public class MultiViewTest extends Camera2MultiViewTestCase {
 
     private void testSharedSurfacesCaptureSessionByCamera(String cameraId) throws Exception {
         Size previewSize = getOrderedPreviewSizes(cameraId).get(0);
+        updateTextureViewSize(previewSize, 2);
         CameraPreviewListener[] previewListener = new CameraPreviewListener[2];
         SurfaceTexture[] previewTexture = new SurfaceTexture[2];
         Surface[] surfaces = new Surface[2];
@@ -1485,6 +1492,7 @@ public class MultiViewTest extends Camera2MultiViewTestCase {
 
     private void testSharedDeferredSurfacesByCamera(String cameraId) throws Exception {
         Size previewSize = getOrderedPreviewSizes(cameraId).get(0);
+        updateTextureViewSize(previewSize, 2);
         CameraPreviewListener[] previewListener = new CameraPreviewListener[2];
         SurfaceTexture[] previewTexture = new SurfaceTexture[2];
         Surface[] surfaces = new Surface[2];
