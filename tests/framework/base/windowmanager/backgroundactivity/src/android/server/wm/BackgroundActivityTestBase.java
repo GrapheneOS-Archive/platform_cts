@@ -683,7 +683,7 @@ public abstract class BackgroundActivityTestBase extends ActivityManagerTestBase
             if (!dump.taskStates.equals(lastDump.taskStates)) {
                 for (String s : dump.taskStates) {
                     if (lastDump.taskStates.contains(s)) {
-                        sb.append(s.substring(0, s.indexOf("\n")) + " <unchanged>");
+                        sb.append(s.split("\n", 2)[0]).append(" <unchanged>");
                     } else {
                         sb.append(s);
                     }
