@@ -71,6 +71,13 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
         mActivity.onUsername((v) -> v.setText(username));
     }
 
+    /** Triggers autofill by clearing initial view focus and selecting the username field. */
+    protected void triggerAutofillOnUsername() throws Exception {
+        clearFocus();
+        mUiBot.selectByRelativeId(ID_USERNAME);
+        mUiBot.waitForIdle();
+    }
+
     @Presubmit
     @AutofillCriticalInternal
     @Test
@@ -98,8 +105,7 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
                 .build());
 
         // Trigger auto-fill.
-        mUiBot.selectByRelativeId(ID_USERNAME);
-        mUiBot.waitForIdle();
+        triggerAutofillOnUsername();
         sReplier.getNextFillRequest();
 
         // With no filter text all datasets should be shown
@@ -154,8 +160,7 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
                 .build());
 
         // Trigger auto-fill.
-        mUiBot.selectByRelativeId(ID_USERNAME);
-        mUiBot.waitForIdle();
+        triggerAutofillOnUsername();
         sReplier.getNextFillRequest();
 
         // With no filter text all datasets should be shown
@@ -217,8 +222,7 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
         final ImeEventStream stream = mockImeSession.openEventStream();
 
         // Trigger auto-fill.
-        mUiBot.selectByRelativeId(ID_USERNAME);
-        mUiBot.waitForIdle();
+        triggerAutofillOnUsername();
 
         // Wait until the MockIme gets bound to the TestActivity.
         expectBindInput(stream, Process.myPid(), MOCK_IME_TIMEOUT_MS);
@@ -273,8 +277,7 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
                 .build());
 
         // Trigger auto-fill.
-        mUiBot.selectByRelativeId(ID_USERNAME);
-        mUiBot.waitForIdle();
+        triggerAutofillOnUsername();
         sReplier.getNextFillRequest();
 
         // With no input the dataset should show
@@ -317,8 +320,7 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
                 .build());
 
         // Trigger auto-fill.
-        mUiBot.selectByRelativeId(ID_USERNAME);
-        mUiBot.waitForIdle();
+        triggerAutofillOnUsername();
         sReplier.getNextFillRequest();
 
         // With no filter text all datasets should be shown
@@ -371,8 +373,7 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
                 .build());
 
         // Trigger auto-fill.
-        mUiBot.selectByRelativeId(ID_USERNAME);
-        mUiBot.waitForIdle();
+        triggerAutofillOnUsername();
         sReplier.getNextFillRequest();
 
         // With no filter text all datasets should be shown
@@ -418,8 +419,7 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
                 .build());
 
         // Trigger auto-fill.
-        mUiBot.selectByRelativeId(ID_USERNAME);
-        mUiBot.waitForIdle();
+        triggerAutofillOnUsername();
         sReplier.getNextFillRequest();
 
         // With no filter text all datasets should be shown
@@ -479,8 +479,7 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
                 .build());
 
         // Trigger auto-fill.
-        mUiBot.selectByRelativeId(ID_USERNAME);
-        mUiBot.waitForIdle();
+        triggerAutofillOnUsername();
         sReplier.getNextFillRequest();
 
         // With no filter text all datasets should be shown
@@ -558,8 +557,7 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
                 .build());
 
         // Trigger auto-fill.
-        mUiBot.selectByRelativeId(ID_USERNAME);
-        mUiBot.waitForIdle();
+        triggerAutofillOnUsername();
         sReplier.getNextFillRequest();
 
         // With no filter text all datasets should be shown
@@ -577,6 +575,9 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
     @Test
     @AppModeFull(reason = "testFilter_usingKeyboard() is enough")
     public void testFilter_mixPlainAndRegex_usingKeyboard() throws Exception {
+        final MockImeSession mockImeSession = sMockImeSessionRule.getMockImeSession();
+        assumeTrue("MockIME not available", mockImeSession != null);
+
         mUiBot.assumeMinimumResolution(500);
         final String plain = "Plain";
         final String regexPlain = "RegexPlain";
@@ -612,20 +613,31 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
                         .build())
                 .build());
 
+        final ImeEventStream stream = mockImeSession.openEventStream();
+
         // Trigger auto-fill.
-        mUiBot.selectByRelativeId(ID_USERNAME);
-        mUiBot.waitForIdle();
+        triggerAutofillOnUsername();
+
+        // Wait until the MockIme gets bound to the TestActivity.
+        expectBindInput(stream, Process.myPid(), MOCK_IME_TIMEOUT_MS);
+        expectEvent(
+                stream,
+                editorMatcher("onStartInput", mActivity.getUsername().getId()),
+                MOCK_IME_TIMEOUT_MS);
+
         sReplier.getNextFillRequest();
 
         // With no filter text all datasets should be shown
         mUiBot.assertDatasets(plain, regexPlain, authRegex, kitchnSync);
 
         // All datasets start with 'a'
-        sendKeyEvent("KEYCODE_A");
+        final ImeCommand cmd1 = mockImeSession.callCommitText("a", 1);
+        expectCommand(stream, cmd1, MOCK_IME_TIMEOUT_MS);
         mUiBot.assertDatasets(plain, regexPlain, authRegex, kitchnSync);
 
         // Only the regex datasets should start with 'ab'
-        sendKeyEvent("KEYCODE_B");
+        final ImeCommand cmd2 = mockImeSession.callCommitText("b", 1);
+        expectCommand(stream, cmd2, MOCK_IME_TIMEOUT_MS);
         mUiBot.assertDatasets(regexPlain, authRegex, kitchnSync);
     }
 
@@ -693,7 +705,7 @@ public abstract class DatasetFilteringTest extends AbstractLoginActivityTestCase
         final EditText username = mActivity.getUsername();
 
         // Trigger auto-fill.
-        mUiBot.selectByRelativeId(ID_USERNAME);
+        triggerAutofillOnUsername();
         callback.assertUiShownEvent(username);
 
         sReplier.getNextFillRequest();
