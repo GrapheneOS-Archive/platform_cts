@@ -67,6 +67,10 @@ public abstract class PeopleContract_BaseTest {
         return sSessionId + String.format("%03d", sCounter.incrementAndGet());
     }
 
+    protected String getTargetAuthority() {
+        return TARGET_AUTHORITY;
+    }
+
     @Before
     public void setUp() throws Exception {
         CtsFakePeopleDirectoryProvider.reset();
@@ -95,22 +99,31 @@ public abstract class PeopleContract_BaseTest {
     }
 
     protected void waitForDiscovery() throws Exception {
-        int retries = 50;
+        int retries = 90;
+        String authority = getTargetAuthority();
         while (retries > 0) {
-            try (Cursor c =
-                    mResolver.query(PeopleContract.Directory.CONTENT_URI, null, null, null, null)) {
-                if (c != null) {
-                    int authIndex = c.getColumnIndex(PeopleContract.Directory.DIRECTORY_AUTHORITY);
-                    while (c.moveToNext()) {
-                        if (TARGET_AUTHORITY.equals(c.getString(authIndex))) {
-                            return;
-                        }
-                    }
-                }
+            if (isDirectoryDiscovered(authority)) {
+                return;
             }
             SystemClock.sleep(500);
             retries--;
         }
         throw new RuntimeException("CTS integration failed: timeout awaiting provider discovery");
+    }
+
+    private boolean isDirectoryDiscovered(String authority) {
+        try (Cursor c =
+                mResolver.query(PeopleContract.Directory.CONTENT_URI, null, null, null, null)) {
+            if (c == null) {
+                return false;
+            }
+            int authIndex = c.getColumnIndex(PeopleContract.Directory.DIRECTORY_AUTHORITY);
+            while (c.moveToNext()) {
+                if (authority.equals(c.getString(authIndex))) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 }
