@@ -62,7 +62,6 @@ import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioT
 
 import org.hyphonate.megaaudio.common.Globals;
 import org.hyphonate.megaaudio.common.StreamBase;
-import org.junit.rules.TestName;
 
 import java.io.File;
 import java.util.Locale;
@@ -192,8 +191,6 @@ public class AudioLoopbackLatencyActivity extends AudioTestBaseActivity {
 
     private TestSpec[] mTestSpecs = new TestSpec[NUM_TEST_ROUTES];
     private volatile UsbDeviceReport mUsbDeviceReport;
-
-    final TestName mTestName = new TestName();
 
     // WAV File Stuff
     File mFilesDir;
@@ -861,9 +858,8 @@ public class AudioLoopbackLatencyActivity extends AudioTestBaseActivity {
     }
 
     @Override
-    public void recordPerformanceClassTestResults() {
+    public void recordPerformanceClassTestResults(PerformanceClassEvaluator pce) {
         int bestRoute = getBestRoute();
-        PerformanceClassEvaluator pce = new PerformanceClassEvaluator(mTestName);
         RoundTripAudioLatencyRequirement roundTripAudioLatencyRequirement =
                 Requirements.addR5_6__H_1_2().to(pce);
         TwentyFourBitAudioRequirement twentyFourBitAudioRequirement =
@@ -872,8 +868,6 @@ public class AudioLoopbackLatencyActivity extends AudioTestBaseActivity {
         roundTripAudioLatencyRequirement.setRoundTripAudioLatencyMs(
                 mTestSpecs[bestRoute].mMeanLatencyMS);
         twentyFourBitAudioRequirement.setTwentyFourBitAudioSupported(calc24BitSupportPass());
-
-        pce.submitAndVerify();
     }
 
     private void startAudioTest(Handler messageHandler, int testRouteId) {

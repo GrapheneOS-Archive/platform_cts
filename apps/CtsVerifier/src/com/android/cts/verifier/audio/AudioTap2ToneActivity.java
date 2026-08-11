@@ -18,10 +18,6 @@ package com.android.cts.verifier.audio;
 
 import android.content.Context;
 import android.media.AudioDeviceCallback;
-import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
-import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
-import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
-import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TapToToneLatency;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.mediapc.cts.common.PerformanceClassEvaluator;
@@ -37,11 +33,6 @@ import android.widget.RadioButton;
 import android.widget.TextView;
 
 import com.android.compatibility.common.util.CddTest;
-import com.android.compatibility.common.util.ResultType;
-import com.android.compatibility.common.util.ResultUnit;
-import com.android.cts.verifier.CtsVerifierReportLog;
-import com.android.cts.verifier.PassFailButtons;
-import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.analyzers.TapLatencyAnalyzer;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
@@ -50,7 +41,12 @@ import com.android.cts.verifier.audio.audiolib.CircularBufferFloat;
 import com.android.cts.verifier.audio.audiolib.DisplayUtils;
 import com.android.cts.verifier.audio.audiolib.StatUtils;
 import com.android.cts.verifier.audio.audiolib.WaveformView;
+import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
 import com.android.cts.verifier.audio.sources.BlipAudioSourceProvider;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TapToToneLatency;
 
 import org.hyphonate.megaaudio.common.BuilderBase;
 import org.hyphonate.megaaudio.common.StreamBase;
@@ -61,7 +57,6 @@ import org.hyphonate.megaaudio.recorder.AudioSinkProvider;
 import org.hyphonate.megaaudio.recorder.Recorder;
 import org.hyphonate.megaaudio.recorder.sinks.AppCallback;
 import org.hyphonate.megaaudio.recorder.sinks.AppCallbackAudioSinkProvider;
-import org.junit.rules.TestName;
 
 import java.util.Locale;
 
@@ -154,8 +149,6 @@ public class AudioTap2ToneActivity
     private boolean mArmed = true;  // OK to fire another beep
 
     private double[] mLatencyMillis = new double[NUM_TEST_PHASES];
-
-    public final TestName testName = new TestName();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -612,14 +605,11 @@ public class AudioTap2ToneActivity
     }
 
     @Override
-    public void recordPerformanceClassTestResults() {
-        PerformanceClassEvaluator pce = new PerformanceClassEvaluator(testName);
+    public void recordPerformanceClassTestResults(PerformanceClassEvaluator pce) {
         TapToToneLatencyRequirement r5_6__h_1_1 = Requirements.addR5_6__H_1_1().to(pce);
 
         r5_6__h_1_1.setNativeLatencyMs(mLatencyAve[TEST_API_NATIVE]);
         r5_6__h_1_1.setJavaLatencyMs(mLatencyAve[TEST_API_JAVA]);
-
-        pce.submitAndVerify();
     }
 
      //
