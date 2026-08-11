@@ -405,7 +405,13 @@ public class AudioManagerTest {
                         + " FLAG_RECEIVER_VISIBLE_TO_INSTANT_APPS)")
     @Test
     public void testVolumeChangedIntent() throws Exception {
-        if (mAudioManager.isVolumeFixed()) {
+        if (MediaUtils.check(
+                mAudioManager.isVolumeFixed(), "No volume test for fixed volume devices")) {
+            return;
+        }
+        if (MediaUtils.check(
+                mIsTelevision,
+                "No volume test on TV devices which behave as full volume devices")) {
             return;
         }
         if (mSkipAutoVolumeTests) {
