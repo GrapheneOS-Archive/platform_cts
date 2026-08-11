@@ -163,17 +163,12 @@ public class PerformanceClassTest {
                 "2.2.7.3/7.1.1.3/H-2-1",
             })
     public void testMinimumResolutionAndDensity() {
-        int density = Utils.getDisplayDpi();
         int longPix = Utils.getMaxDisplayDim();
         int shortPix = Utils.getMinDisplayDim();
-
-        Log.i(TAG, String.format("dpi=%d size=%dx%dpix", density, longPix, shortPix));
 
         PerformanceClassEvaluator pce = pcRule.getPerformanceClassEvaluator();
         ScreenResolutionRRequirement r7_1_1_1__h_1_1 = Requirements.addR7_1_1_1__H_1_1().to(pce);
         ScreenResolutionRequirement r7_1_1_1__h_2_1 = Requirements.addR7_1_1_1__H_2_1().to(pce);
-        ScreenDensityRRequirement r7_1_1_3__h_1_1 = Requirements.addR7_1_1_3__H_1_1().to(pce);
-        ScreenDensityRequirement r7_1_1_3__h_2_1 = Requirements.addR7_1_1_3__H_2_1().to(pce);
 
         r7_1_1_1__h_1_1.setLongResolutionPixels(longPix);
         r7_1_1_1__h_2_1.setLongResolutionPixels(longPix);
@@ -181,8 +176,47 @@ public class PerformanceClassTest {
         r7_1_1_1__h_1_1.setShortResolutionPixels(shortPix);
         r7_1_1_1__h_2_1.setShortResolutionPixels(shortPix);
 
-        r7_1_1_3__h_1_1.setDisplayDensityDpi(density);
-        r7_1_1_3__h_2_1.setDisplayDensityDpi(density);
+        DisplayManager dm = Utils.getContext().getSystemService(DisplayManager.class);
+        Display[] displayList = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS);
+        if (displayList == null || displayList.length == 0) {
+            Display defaultDisplay = dm.getDisplay(Display.DEFAULT_DISPLAY);
+            displayList = defaultDisplay != null ? new Display[] {defaultDisplay} : new Display[0];
+        }
+        int mpc = Utils.getPerfClass();
+        int minDensity = Integer.MAX_VALUE;
+        boolean hasNonExemptDisplay = false;
+
+        for (Display display : displayList) {
+            int density = Utils.getDisplayDpi(display);
+            int displayShortPix = Utils.getMinDisplayDim(display);
+            int screenWidthDp = (int) (displayShortPix / (density / 160.0f));
+
+            Log.i(
+                    TAG,
+                    String.format(
+                            "display=%d dpi=%d size=%dx%dpix sw=%ddp",
+                            display.getDisplayId(),
+                            density,
+                            Utils.getMaxDisplayDim(display),
+                            displayShortPix,
+                            screenWidthDp));
+
+            // Refer to https://source.android.com/docs/compatibility/17/mpc#r7_1_1_3__h_2_1
+            // for density requirements under [7.1.1.3/H-2-1].
+            if (mpc < Build.VERSION_CODES.VANILLA_ICE_CREAM || screenWidthDp < 600) {
+                hasNonExemptDisplay = true;
+                minDensity = Math.min(minDensity, density);
+            }
+        }
+
+        if (hasNonExemptDisplay) {
+            ScreenDensityRRequirement r7_1_1_3__h_1_1 =
+                    Requirements.addR7_1_1_3__H_1_1().to(pce);
+            r7_1_1_3__h_1_1.setDisplayDensityDpi(minDensity);
+            ScreenDensityRequirement r7_1_1_3__h_2_1 =
+                    Requirements.addR7_1_1_3__H_2_1().to(pce);
+            r7_1_1_3__h_2_1.setDisplayDensityDpi(minDensity);
+        }
     }
 
     @Test
