@@ -269,7 +269,11 @@ public class DisplayTest extends TestBase {
                 || MediaUtils.onCuttlefish());
 
         mDisplayManager = mContext.getSystemService(DisplayManager.class);
-        if (mDisplayManager != null) mDisplayManager.setAppRequestEnabledForTesting(true);
+        if (mDisplayManager != null) {
+            mDisplayManager.setAppRequestEnabledForTesting(true);
+            mDisplayManager.setUserDisabledHdrTypes(new int[]{});
+            mDisplayManager.setAreUserDisabledHdrTypesAllowed(true);
+        }
         mUiModeManager = mContext.getSystemService(UiModeManager.class);
         mDefaultDisplay = mDisplayManager.getDisplay(DEFAULT_DISPLAY);
         mSupportedWideGamuts = mDefaultDisplay.getSupportedWideColorGamut();
@@ -285,6 +289,8 @@ public class DisplayTest extends TestBase {
     public void tearDown() throws InterruptedException {
         if (mDisplayManager != null) {
             mDisplayManager.overrideHdrTypes(DEFAULT_DISPLAY, new int[]{});
+            mDisplayManager.setUserDisabledHdrTypes(new int[]{});
+            mDisplayManager.setAreUserDisabledHdrTypesAllowed(true);
             removeSecondaryDisplays();
             mDisplayManager.setAppRequestEnabledForTesting(false);
         }
@@ -719,9 +725,16 @@ public class DisplayTest extends TestBase {
         // For ARR displays we might have multiple modes differ only by VSYNC - switching between
         // them will be transparent for applications (VSYNC is hidden API)
         // Also for ARR displays we introduced synthetic modes - that only limit render rate
+        // Filter out modes that differ in HDR types from the initial display mode. The app-level
+        // setPreferredDisplayMode API only votes for resolution and refresh rate, and cannot
+        // override the global user/system HDR preference (e.g. persistent_hdr). Attempting to
+        // switch to a mode with a different HDR type will fail to change the HDR state, causing
+        // assertions to fail.
+        final int[] initialHdrTypes = mDefaultDisplay.getMode().getSupportedHdrTypes();
         Map<DisplayModeState, Display.Mode> modes =
                 Arrays.stream(mDefaultDisplay.getSupportedModes())
                         .filter(mode -> !mode.isSynthetic()) // filter out synthetic modes
+                        .filter(mode -> Arrays.equals(mode.getSupportedHdrTypes(), initialHdrTypes))
                         // filter modes that differ only by VSYNC
                         .collect(
                                 Collectors.<Display.Mode, DisplayModeState, Display.Mode>toMap(
@@ -781,8 +794,11 @@ public class DisplayTest extends TestBase {
     @Test
     public void testModeSwitchOnPrimaryDisplayWithRestart() {
         final Display.Mode oldMode = mDefaultDisplay.getMode();
+        // Filter to match current HDR types as setPreferredDisplayMode cannot switch HDR states.
+        final int[] oldHdrTypes = oldMode.getSupportedHdrTypes();
         final Optional<Display.Mode> newMode = Arrays.stream(mDefaultDisplay.getSupportedModes())
                 .filter(x -> !getPhysicalSize(x).equals(getPhysicalSize(oldMode)))
+                .filter(x -> Arrays.equals(x.getSupportedHdrTypes(), oldHdrTypes))
                 .findFirst();
         assumeTrue("Modes with different sizes are not available", newMode.isPresent());
 
@@ -1089,13 +1105,18 @@ public class DisplayTest extends TestBase {
                         presentationSignal.countDown();
                     });
             assertTrue(presentationSignal.await(5, TimeUnit.SECONDS));
+
+            // Wait until the display change is effective.
+            assertTrue(changeSignal.await(5, TimeUnit.SECONDS));
+
+            assertEquals(newMode, display.getMode());
+            final CountDownLatch dismissLatch = new CountDownLatch(1);
+            handler.post(() -> {
+                mPresentation.dismiss();
+                dismissLatch.countDown();
+            });
+            assertTrue(dismissLatch.await(5, TimeUnit.SECONDS));
         }
-
-        // Wait until the display change is effective.
-        assertTrue(changeSignal.await(5, TimeUnit.SECONDS));
-
-        assertEquals(newMode, display.getMode());
-        handler.post(() -> mPresentation.dismiss());
     }
 
     /**
