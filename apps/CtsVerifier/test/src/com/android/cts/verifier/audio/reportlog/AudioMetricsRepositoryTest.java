@@ -17,11 +17,14 @@
 package com.android.cts.verifier.audio.reportlog;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.cts.verifier.CtsVerifierReportLog;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioFrequencyUnprocessed;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioLoopbackLatencyActivity;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
@@ -38,9 +41,13 @@ import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.Freque
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TapToToneLatency;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @RunWith(AndroidJUnit4.class)
 public class AudioMetricsRepositoryTest {
@@ -447,5 +454,236 @@ public class AudioMetricsRepositoryTest {
         assertEquals(
                 "Test not run: USB multichannel device unavailable.",
                 infoJson.getString("test_detail"));
+    }
+
+    private static class FakeReportLog extends CtsVerifierReportLog {
+        JSONArray lastSubmittedValues = null;
+        boolean submitCalled = false;
+        JSONObject existingStreamJson = null;
+
+        FakeReportLog() {
+            super("fake_manifest", "fake_stream");
+        }
+
+        FakeReportLog(JSONObject existingStream) {
+            super("fake_manifest", "fake_stream");
+            this.existingStreamJson = existingStream;
+        }
+
+        @Override
+        public JSONObject getReportLogForStream() {
+            if (existingStreamJson != null) {
+                return existingStreamJson;
+            }
+            return super.getReportLogForStream();
+        }
+
+        @Override
+        public void addValues(String message, JSONArray values) {
+            if ("audio_metrics_records".equals(message)) {
+                lastSubmittedValues = values;
+            }
+            super.addValues(message, values);
+        }
+
+        @Override
+        public void submit() {
+            submitCalled = true;
+        }
+    }
+
+    @Test
+    public void testSingleSubmit_delegatesToBatchSubmit() throws Exception {
+        AudioTestInfo info =
+                AudioTestInfo.newBuilder()
+                        .setTestName("single_test")
+                        .setDisplayMode("unfolded")
+                        .setTestStatus(TestStatus.TEST_STATUS_PASSED)
+                        .build();
+        AudioMetricsRecord record = AudioMetricsRecord.newBuilder().setTestInfo(info).build();
+
+        FakeReportLog reportLog = new FakeReportLog();
+        AudioMetricsRepository.submit(reportLog, record);
+
+        assertTrue(reportLog.submitCalled);
+        assertNotNull(reportLog.lastSubmittedValues);
+        assertEquals(1, reportLog.lastSubmittedValues.length());
+        JSONObject obj = reportLog.lastSubmittedValues.getJSONObject(0);
+        assertEquals("single_test", obj.getJSONObject("test_info").getString("test_name"));
+    }
+
+    @Test
+    public void testSubmit_deduplicatesSameTestNameDisplayModeHarness() throws Exception {
+        AudioTestInfo infoInitial =
+                AudioTestInfo.newBuilder()
+                        .setTestName("dedup_test")
+                        .setDisplayMode("unfolded")
+                        .setTestHarness(AudioTestHarness.MANUAL)
+                        .setTestStatus(TestStatus.TEST_STATUS_FAILED)
+                        .build();
+        AudioMetricsRecord recordInitial =
+                AudioMetricsRecord.newBuilder().setTestInfo(infoInitial).build();
+
+        AudioTestInfo infoUpdated =
+                AudioTestInfo.newBuilder()
+                        .setTestName("dedup_test")
+                        .setDisplayMode("unfolded")
+                        .setTestHarness(AudioTestHarness.MANUAL)
+                        .setTestStatus(TestStatus.TEST_STATUS_PASSED)
+                        .build();
+        AudioMetricsRecord recordUpdated =
+                AudioMetricsRecord.newBuilder().setTestInfo(infoUpdated).build();
+
+        FakeReportLog reportLog = new FakeReportLog();
+        AudioMetricsRepository.submit(reportLog, List.of(recordInitial, recordUpdated));
+
+        assertTrue(reportLog.submitCalled);
+        assertNotNull(reportLog.lastSubmittedValues);
+        assertEquals(1, reportLog.lastSubmittedValues.length());
+
+        JSONObject infoObj =
+                reportLog.lastSubmittedValues.getJSONObject(0).getJSONObject("test_info");
+        assertEquals("dedup_test", infoObj.getString("test_name"));
+        assertEquals("TEST_STATUS_PASSED", infoObj.getString("test_status"));
+    }
+
+    @Test
+    public void testSubmit_mergesWithExistingMetricsFromReportLog() throws Exception {
+        JSONObject existingInfo = new JSONObject();
+        existingInfo.put("test_name", "existing_test");
+        existingInfo.put("display_mode", "unfolded");
+        existingInfo.put("test_harness", "UNSPECIFIED");
+
+        JSONObject existingMetric = new JSONObject();
+        existingMetric.put("test_info", existingInfo);
+
+        JSONArray existingArray = new JSONArray();
+        existingArray.put(existingMetric);
+
+        JSONObject existingStream = new JSONObject();
+        existingStream.put("audio_metrics_records", existingArray);
+
+        FakeReportLog reportLog = new FakeReportLog(existingStream);
+
+        AudioTestInfo infoNew =
+                AudioTestInfo.newBuilder()
+                        .setTestName("new_test")
+                        .setDisplayMode("folded")
+                        .setTestStatus(TestStatus.TEST_STATUS_PASSED)
+                        .build();
+        AudioMetricsRecord recordNew =
+                AudioMetricsRecord.newBuilder().setTestInfo(infoNew).build();
+
+        AudioMetricsRepository.submit(reportLog, recordNew);
+
+        assertTrue(reportLog.submitCalled);
+        assertNotNull(reportLog.lastSubmittedValues);
+        assertEquals(2, reportLog.lastSubmittedValues.length());
+
+        boolean foundExisting = false;
+        boolean foundNew = false;
+        for (int i = 0; i < reportLog.lastSubmittedValues.length(); i++) {
+            String name =
+                    reportLog
+                            .lastSubmittedValues
+                            .getJSONObject(i)
+                            .getJSONObject("test_info")
+                            .getString("test_name");
+            if ("existing_test".equals(name)) {
+                foundExisting = true;
+            } else if ("new_test".equals(name)) {
+                foundNew = true;
+            }
+        }
+        assertTrue(foundExisting);
+        assertTrue(foundNew);
+    }
+
+    @Test
+    public void testBatchSubmit_multipleRecords_submitsAllRecords() throws Exception {
+        AudioTestInfo info1 =
+                AudioTestInfo.newBuilder()
+                        .setTestName("test_one")
+                        .setDisplayMode("unfolded")
+                        .setTestStatus(TestStatus.TEST_STATUS_PASSED)
+                        .build();
+        AudioMetricsRecord record1 = AudioMetricsRecord.newBuilder().setTestInfo(info1).build();
+
+        AudioTestInfo info2 =
+                AudioTestInfo.newBuilder()
+                        .setTestName("test_two")
+                        .setDisplayMode("folded")
+                        .setTestStatus(TestStatus.TEST_STATUS_FAILED)
+                        .build();
+        AudioMetricsRecord record2 = AudioMetricsRecord.newBuilder().setTestInfo(info2).build();
+
+        FakeReportLog reportLog = new FakeReportLog();
+        AudioMetricsRepository.submit(reportLog, List.of(record1, record2));
+
+        assertTrue(reportLog.submitCalled);
+        assertNotNull(reportLog.lastSubmittedValues);
+        assertEquals(2, reportLog.lastSubmittedValues.length());
+
+        boolean foundTestOne = false;
+        boolean foundTestTwo = false;
+        for (int i = 0; i < reportLog.lastSubmittedValues.length(); i++) {
+            JSONObject info = reportLog.lastSubmittedValues.getJSONObject(i).getJSONObject("test_info");
+            String testName = info.getString("test_name");
+            if ("test_one".equals(testName)) {
+                foundTestOne = true;
+            } else if ("test_two".equals(testName)) {
+                foundTestTwo = true;
+            }
+        }
+        assertTrue(foundTestOne);
+        assertTrue(foundTestTwo);
+    }
+
+    @Test
+    public void testSingleSubmit_nullRecord_throwsNullPointerException() {
+        FakeReportLog reportLog = new FakeReportLog();
+        assertThrows(
+                NullPointerException.class,
+                () -> AudioMetricsRepository.submit(reportLog, (AudioMetricsRecord) null));
+    }
+
+    @Test
+    public void testBatchSubmit_nullRecords_throwsNullPointerException() {
+        FakeReportLog reportLog = new FakeReportLog();
+        assertThrows(
+                NullPointerException.class,
+                () -> AudioMetricsRepository.submit(reportLog, (List<AudioMetricsRecord>) null));
+    }
+
+    @Test
+    public void testBatchSubmit_listWithNullElements_safelySkipsNullElements() throws Exception {
+        AudioTestInfo info =
+                AudioTestInfo.newBuilder()
+                        .setTestName("valid_test")
+                        .setDisplayMode("unfolded")
+                        .setTestStatus(TestStatus.TEST_STATUS_PASSED)
+                        .build();
+        AudioMetricsRecord record = AudioMetricsRecord.newBuilder().setTestInfo(info).build();
+
+        List<AudioMetricsRecord> recordsWithNull = new ArrayList<>();
+        recordsWithNull.add(null);
+        recordsWithNull.add(record);
+        recordsWithNull.add(null);
+
+        FakeReportLog reportLog = new FakeReportLog();
+        AudioMetricsRepository.submit(reportLog, recordsWithNull);
+
+        assertTrue(reportLog.submitCalled);
+        assertNotNull(reportLog.lastSubmittedValues);
+        assertEquals(1, reportLog.lastSubmittedValues.length());
+        JSONObject obj = reportLog.lastSubmittedValues.getJSONObject(0);
+        assertEquals("valid_test", obj.getJSONObject("test_info").getString("test_name"));
+    }
+
+    @Test
+    public void testBatchSubmit_emptyList_doesNothing() {
+        FakeReportLog reportLog = new FakeReportLog();
+        AudioMetricsRepository.submit(reportLog, List.of());
+        assertFalse(reportLog.submitCalled);
     }
 }

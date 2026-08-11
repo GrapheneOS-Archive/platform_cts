@@ -23,8 +23,8 @@ import androidx.annotation.NonNull;
 import com.android.cts.verifier.CtsVerifierReportLog;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
-import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.AudioTestHarness;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo;
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.AudioTestHarness;
 import com.google.gson.ExclusionStrategy;
 import com.google.gson.FieldAttributes;
 import com.google.gson.FieldNamingStrategy;
@@ -43,8 +43,10 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -312,18 +314,32 @@ public final class AudioMetricsRepository {
         return new JSONObject(sGson.toJson(recordProto));
     }
 
-    /** Merges a new TestInfo result into the repository and commits the updated array. */
+    /** Merges multiple TestInfo results into the repository and commits the updated array once. */
     public static synchronized void submit(
-            @NonNull CtsVerifierReportLog reportLog, @NonNull AudioMetricsRecord recordProto) {
+            @NonNull CtsVerifierReportLog reportLog, @NonNull List<AudioMetricsRecord> records) {
+        Objects.requireNonNull(reportLog, "reportLog must not be null");
+        Objects.requireNonNull(records, "records must not be null");
+        if (records.isEmpty()) {
+            return;
+        }
 
         Map<String, JSONObject> metricsMap = loadExistingMetrics(reportLog);
 
         try {
-            AudioTestInfo testInfo = recordProto.getTestInfo();
-            JSONObject currentMetric = protoToJsonObject(recordProto);
+            for (AudioMetricsRecord recordProto : records) {
+                if (recordProto != null && recordProto.hasTestInfo()) {
+                    AudioTestInfo testInfo = recordProto.getTestInfo();
+                    try {
+                        JSONObject currentMetric = protoToJsonObject(recordProto);
 
-            String key = generateCacheKey(testInfo);
-            metricsMap.put(key, currentMetric);
+                        String key = generateCacheKey(testInfo);
+                        metricsMap.put(key, currentMetric);
+                    } catch (Exception e) {
+                        String name = testInfo.getTestName();
+                        Log.e(TAG, "Failed to serialize AudioMetricsRecord for test: " + name, e);
+                    }
+                }
+            }
 
             JSONArray updatedArray = new JSONArray();
             for (JSONObject m : metricsMap.values()) {
@@ -333,7 +349,15 @@ public final class AudioMetricsRepository {
             reportLog.addValues(KEY_AUDIO_METRICS_RECORDS, updatedArray);
             reportLog.submit();
         } catch (Exception e) {
-            Log.e(TAG, "Failed to serialize and submit metrics compiler array", e);
+            Log.e(TAG, "Failed to serialize and submit metrics compiler array batch", e);
         }
+    }
+
+    /** Merges a new TestInfo result into the repository and commits the updated array. */
+    public static synchronized void submit(
+            @NonNull CtsVerifierReportLog reportLog, @NonNull AudioMetricsRecord recordProto) {
+        Objects.requireNonNull(reportLog, "reportLog must not be null");
+        Objects.requireNonNull(recordProto, "recordProto must not be null");
+        submit(reportLog, List.of(recordProto));
     }
 }

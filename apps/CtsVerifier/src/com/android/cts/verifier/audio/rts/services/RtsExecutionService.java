@@ -391,11 +391,8 @@ public class RtsExecutionService extends Service {
             }
 
             Log.i(TAG, "Received " + response.getResultsCount() + " results to record.");
-            CtsVerifierReportLog reportLog =
-                    new CtsVerifierReportLog(
-                            PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME,
-                            AudioMetricsRepository.ROOT_METRICS_FIELD_NAME);
 
+            List<AudioMetricsRecord> recordsToSubmit = new ArrayList<>();
             for (RtsTestResult rtsResult : response.getResultsList()) {
                 AudioMetricsRecord record =
                         rtsResult.hasAudioMetricsRecord()
@@ -427,8 +424,16 @@ public class RtsExecutionService extends Service {
                         rtsResult.getEndTimeMs(),
                         /* isAutomated= */ true);
 
-                AudioMetricsRepository.submit(reportLog, record);
+                recordsToSubmit.add(record);
                 syncedCount++;
+            }
+
+            if (!recordsToSubmit.isEmpty()) {
+                CtsVerifierReportLog reportLog =
+                        new CtsVerifierReportLog(
+                                PassFailButtons.AUDIO_TESTS_REPORT_LOG_NAME,
+                                AudioMetricsRepository.ROOT_METRICS_FIELD_NAME);
+                AudioMetricsRepository.submit(reportLog, recordsToSubmit);
             }
             success = true;
         } catch (StatusRuntimeException e) {
