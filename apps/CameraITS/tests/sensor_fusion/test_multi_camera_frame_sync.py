@@ -159,16 +159,6 @@ class MultiCameraFrameSyncTest(its_base_test.ItsBaseTest):
     camera_properties_utils.skip_unless(
         cam.is_stream_combination_supported(out_surfaces))
 
-    # Define capture request
-    sens, exp, _, _, _ = cam.do_3a(get_results=True, do_af=False)
-    req = capture_request_utils.manual_capture_request(sens, exp)
-    fd_min = props['android.lens.info.minimumFocusDistance']
-    fd_chart = 1 / (_CHART_DISTANCE_SF * _CM_TO_M)
-    if fd_min < fd_chart:
-      req['android.lens.focusDistance'] = fd_min
-    else:
-      req['android.lens.focusDistance'] = fd_chart
-
     # Start camera rotation & wait to let rotations start
     rotation_rig_args = (
         rot_rig['cntl'],
@@ -191,6 +181,17 @@ class MultiCameraFrameSyncTest(its_base_test.ItsBaseTest):
           sensor_fusion_utils.ARDUINO_SERVO_SPEED_SENSOR_FUSION,
           sensor_fusion_utils.ARDUINO_MOVE_TIME_SENSOR_FUSION,
       )
+
+    # Define capture request after gen2 lighting is set up
+    sens, exp, _, _, _ = cam.do_3a(get_results=True, do_af=False)
+    req = capture_request_utils.manual_capture_request(sens, exp)
+    fd_min = props['android.lens.info.minimumFocusDistance']
+    fd_chart = 1 / (_CHART_DISTANCE_SF * _CM_TO_M)
+    if fd_min < fd_chart:
+      req['android.lens.focusDistance'] = fd_min
+    else:
+      req['android.lens.focusDistance'] = fd_chart
+
     p = threading.Thread(
         target=rotate_func,
         args=rotation_rig_args,
