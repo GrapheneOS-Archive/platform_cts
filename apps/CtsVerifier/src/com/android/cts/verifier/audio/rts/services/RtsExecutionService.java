@@ -160,6 +160,10 @@ public class RtsExecutionService extends Service {
                         () -> {
                             Log.i(TAG, "Test execution task started for target unit: " + testFqcn);
                             long startTimeMs = System.currentTimeMillis();
+                            long endTimeMs = -1;
+                            TestStatus status = TestStatus.TEST_STATUS_FAILED;
+                            String detail = null;
+
                             try {
                                 Class<?> testClass = loadTestClass(testFqcn);
                                 Constructor<?> constructor =
@@ -171,29 +175,29 @@ public class RtsExecutionService extends Service {
                                 test.setTestConfig(intent.getExtras());
 
                                 RtsTestRunner runner = new RtsTestRunner(getApplicationContext());
-                                RtsTestRunner.TestResult result = runner.runTestBlocking(test);
+                                RtsTestResult result = runner.runTestBlocking(test);
 
-                                RtsTestUtils.setCtsvTestResult(
-                                        getApplicationContext(),
-                                        testFqcn,
-                                        result.getStatus(),
-                                        result.getMessage(),
-                                        displayMode,
-                                        startTimeMs,
-                                        System.currentTimeMillis(),
-                                        /* isAutomated= */ true);
+                                if (result != null) {
+                                    if (result.hasAudioMetricsRecord()
+                                            && result.getAudioMetricsRecord().hasTestInfo()) {
+                                        AudioMetricsRecord record = result.getAudioMetricsRecord();
+                                        status = record.getTestInfo().getTestStatus();
+                                        detail = record.getTestInfo().getTestDetail();
+                                    } else {
+                                        status = TestStatus.TEST_STATUS_FAILED;
+                                        detail = "No test info recorded";
+                                    }
+                                    startTimeMs = result.getStartTimeMs();
+                                    endTimeMs = result.getEndTimeMs();
+                                } else {
+                                    status = TestStatus.TEST_STATUS_FAILED;
+                                    detail = "Test execution returned null result";
+                                }
 
                             } catch (InterruptedException e) {
                                 Log.i(TAG, "Test task execution was interrupted/cancelled.");
-                                RtsTestUtils.setCtsvTestResult(
-                                        getApplicationContext(),
-                                        testFqcn,
-                                        TestStatus.TEST_STATUS_FAILED,
-                                        "Test execution interrupted.",
-                                        displayMode,
-                                        startTimeMs,
-                                        System.currentTimeMillis(),
-                                        /* isAutomated= */ true);
+                                status = TestStatus.TEST_STATUS_FAILED;
+                                detail = "Test execution interrupted.";
                             } catch (ClassNotFoundException
                                     | NoSuchMethodException
                                     | InstantiationException
@@ -204,31 +208,30 @@ public class RtsExecutionService extends Service {
                                         "Reflection Exception encountered for target test: "
                                                 + testFqcn,
                                         e);
-                                RtsTestUtils.setCtsvTestResult(
-                                        getApplicationContext(),
-                                        testFqcn,
-                                        TestStatus.TEST_STATUS_FAILED,
-                                        "Reflection Exception: " + e.toString(),
-                                        displayMode,
-                                        startTimeMs,
-                                        System.currentTimeMillis(),
-                                        /* isAutomated= */ true);
+                                status = TestStatus.TEST_STATUS_FAILED;
+                                detail = "Reflection Exception: " + e.toString();
                             } catch (RuntimeException e) {
                                 Log.e(
                                         TAG,
                                         "Runtime Exception encountered for target test: "
                                                 + testFqcn,
                                         e);
+                                status = TestStatus.TEST_STATUS_FAILED;
+                                detail = "Runtime Exception: " + e.toString();
+                            } finally {
+                                if (endTimeMs < 0) {
+                                    endTimeMs = System.currentTimeMillis();
+                                }
                                 RtsTestUtils.setCtsvTestResult(
                                         getApplicationContext(),
                                         testFqcn,
-                                        TestStatus.TEST_STATUS_FAILED,
-                                        "Runtime Exception: " + e.toString(),
+                                        status,
+                                        detail != null ? detail : "",
                                         displayMode,
                                         startTimeMs,
-                                        System.currentTimeMillis(),
+                                        endTimeMs,
                                         /* isAutomated= */ true);
-                            } finally {
+
                                 Intent broadcastIntent =
                                         new Intent(RtsConstants.ACTION_RTS_TEST_FINISHED);
                                 broadcastIntent.setPackage(getPackageName());

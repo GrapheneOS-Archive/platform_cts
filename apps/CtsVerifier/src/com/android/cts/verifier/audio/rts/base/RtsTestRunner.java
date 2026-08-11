@@ -62,24 +62,7 @@ public class RtsTestRunner {
     private final AtomicBoolean mHasDuplicateWrite = new AtomicBoolean(false);
     private volatile String mDuplicateWriteMessage = "";
 
-    /** Carrier class for test execution results. */
-    public static class TestResult {
-        private final TestStatus mStatus;
-        private final String mMessage;
 
-        public TestResult(TestStatus status, String message) {
-            mStatus = status;
-            mMessage = message;
-        }
-
-        public TestStatus getStatus() {
-            return mStatus;
-        }
-
-        public String getMessage() {
-            return mMessage;
-        }
-    }
 
     private final HostConnectionBridge.Listener mConnectionListener =
             new HostConnectionBridge.Listener() {
@@ -142,11 +125,11 @@ public class RtsTestRunner {
      * Runs the given test synchronously, blocking the calling thread until completion.
      *
      * @param test The test instance to run.
-     * @return The final TestResult.
+     * @return The final RtsTestResult Protobuf payload.
      * @throws InterruptedException if the execution thread is interrupted.
      */
-    public TestResult runTestBlocking(RtsBaseTest test) throws InterruptedException {
-        long startTime = System.currentTimeMillis();
+    public RtsTestResult runTestBlocking(RtsBaseTest test) throws InterruptedException {
+        long startTimeMs = System.currentTimeMillis();
         mIsFinished.set(false);
         mFirstStatus = TestStatus.TEST_STATUS_UNSPECIFIED;
         mHasDuplicateWrite.set(false);
@@ -210,67 +193,9 @@ public class RtsTestRunner {
                 };
         testInfoManager.addListener(listener);
 
+        RtsTestResult finalResult = null;
         try {
-            String host = null;
-            if (config != null) {
-                host = config.getString("host");
-            }
-            if (host == null) {
-                host = "localhost";
-            }
-            int port = config != null ? config.getInt("port", 8080) : 8080;
-            int executionTimeoutSec =
-                    config != null
-                            ? config.getInt(
-                                    RtsConstants.EXTRA_EXECUTION_TIMEOUT_SEC,
-                                    RtsConstants.DEFAULT_EXECUTION_TIMEOUT_SEC)
-                            : RtsConstants.DEFAULT_EXECUTION_TIMEOUT_SEC;
-
-            Log.d(TAG, "Connecting to host bridge at " + host + ":" + port);
-            if (!mHostConnection.bind(host, port)) {
-                test.markAsFailed("Failed to bind to RtsHostBridgeService");
-                return new TestResult(
-                        test.getTestInfo().getTestStatus(), test.getTestInfo().getTestDetail());
-            }
-            // 1. Wait for gRPC connection bridge to connect
-            Log.d(TAG, "Waiting for host connection bridge...");
-            if (!mConnectionLatch.await(10, TimeUnit.SECONDS)) {
-                throw new TimeoutException("Timed out waiting for host connection bridge (10s)");
-            }
-
-            if (test.getTestInfo().getTestStatus() == TestStatus.TEST_STATUS_FAILED) {
-                return new TestResult(
-                        test.getTestInfo().getTestStatus(), test.getTestInfo().getTestDetail());
-            }
-
-            // 2. Handshake start
-            mHostConnection.startTest(test.getTestName());
-
-            if (setupError != null) {
-                test.markAsFailed(setupError);
-                return new TestResult(
-                        test.getTestInfo().getTestStatus(), test.getTestInfo().getTestDetail());
-            }
-
-            // 3. Run test setup and test logic
-            test.clearArtifacts(test.getTestInfo());
-            if (mRigControllerSupplier != null) {
-                test.setRigController(mRigControllerSupplier.get());
-            }
-            test.onTestSetup();
-            if (test.getTestInfo().getTestStatus() != TestStatus.TEST_STATUS_FAILED) {
-                test.runTestLogic();
-
-                // 4. Block thread waiting for test completion (or timeout)
-                Log.d(TAG, "Waiting for test completion (timeout=" + executionTimeoutSec + "s)...");
-                if (!mLifecycleLatch.await(executionTimeoutSec, TimeUnit.SECONDS)) {
-                    test.markAsFailed(
-                            "Framework execution timeout after "
-                                    + executionTimeoutSec
-                                    + " seconds.");
-                }
-            }
-
+            executeTestSteps(test, config, setupError);
         } catch (TimeoutException e) {
             test.markAsFailed(e.getMessage());
         } catch (InterruptedException e) {
@@ -285,30 +210,12 @@ public class RtsTestRunner {
         } finally {
             // 5. Guaranteed cleanup and reporting
             Log.d(TAG, "Performing post-test cleanup and reporting...");
+            safeRemoveListener(testInfoManager, listener);
+            AudioMetricsRecord record = safeCompileMetrics(test);
+            safeTestCleanup(test);
             try {
-                testInfoManager.removeListener(listener);
-                AudioMetricsRecord finalRecord = test.compileMetricsRecord();
-                test.reportTestMetrics(finalRecord);
-                test.onTestCleanup();
-
-                if (mHostConnection != null && mHostConnection.isBound()) {
-                    RtsTestResult.Builder resultBuilder =
-                            RtsTestResult.newBuilder()
-                                    .setTestFqcn(test.getClass().getName())
-                                    .setAudioMetricsRecord(finalRecord)
-                                    .setStartTimeMs(startTime)
-                                    .setEndTimeMs(System.currentTimeMillis());
-                    File artifactDir = test.getArtifactDir(test.getTestInfo());
-                    if (artifactDir != null && artifactDir.exists() && artifactDir.isDirectory()) {
-                        File[] list = artifactDir.listFiles();
-                        if (list != null && list.length > 0) {
-                            resultBuilder.setArtifactDir(artifactDir.getAbsolutePath());
-                        }
-                    }
-                    mHostConnection.reportTestResult(resultBuilder.build());
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "Error in post-test reporting/cleanup", e);
+                finalResult = buildTestResult(test, startTimeMs, record);
+                reportHostResult(finalResult);
             } finally {
                 // Reset thread reference BEFORE calling unbind to avoid self-interrupt
                 synchronized (mThreadLock) {
@@ -324,8 +231,126 @@ public class RtsTestRunner {
         if (mHasDuplicateWrite.get()) {
             throw new IllegalStateException(mDuplicateWriteMessage);
         }
-        return new TestResult(
-                test.getTestInfo().getTestStatus(), test.getTestInfo().getTestDetail());
+        return finalResult;
+    }
+
+    private void safeRemoveListener(
+            AudioTestInfoManager testInfoManager, AudioTestInfoManager.TestInfoListener listener) {
+        try {
+            testInfoManager.removeListener(listener);
+        } catch (Exception e) {
+            Log.e(TAG, "Error removing testInfoManager listener", e);
+        }
+    }
+
+    private AudioMetricsRecord safeCompileMetrics(RtsBaseTest test) {
+        try {
+            AudioMetricsRecord record = test.compileMetricsRecord();
+            test.reportTestMetrics(record);
+            return record;
+        } catch (Exception e) {
+            Log.e(TAG, "Error compiling or reporting test metrics", e);
+            return null;
+        }
+    }
+
+    private void safeTestCleanup(RtsBaseTest test) {
+        try {
+            test.onTestCleanup();
+        } catch (Exception e) {
+            Log.e(TAG, "Error in test cleanup hook", e);
+        }
+    }
+
+    private RtsTestResult buildTestResult(
+            RtsBaseTest test, long startTimeMs, AudioMetricsRecord record) {
+        if (record == null) {
+            record = AudioMetricsRecord.newBuilder().setTestInfo(test.getTestInfo()).build();
+        }
+
+        RtsTestResult.Builder builder =
+                RtsTestResult.newBuilder()
+                        .setTestFqcn(test.getClass().getName())
+                        .setStartTimeMs(startTimeMs)
+                        .setEndTimeMs(System.currentTimeMillis())
+                        .setAudioMetricsRecord(record);
+
+        File artifactDir = test.getArtifactDir(test.getTestInfo());
+        if (artifactDir != null && artifactDir.exists() && artifactDir.isDirectory()) {
+            File[] list = artifactDir.listFiles();
+            if (list != null && list.length > 0) {
+                builder.setArtifactDir(artifactDir.getAbsolutePath());
+            }
+        }
+        return builder.build();
+    }
+
+    private void reportHostResult(RtsTestResult result) {
+        if (mHostConnection != null && mHostConnection.isBound()) {
+            try {
+                mHostConnection.reportTestResult(result);
+            } catch (Exception e) {
+                Log.e(TAG, "Error reporting test result to host connection", e);
+            }
+        }
+    }
+
+    private void executeTestSteps(RtsBaseTest test, Bundle config, String setupError)
+            throws InterruptedException, TimeoutException {
+        String host = config != null ? config.getString("host") : null;
+        if (host == null) {
+            host = "localhost";
+        }
+        int port = config != null ? config.getInt("port", 8080) : 8080;
+        int executionTimeoutSec =
+                config != null
+                        ? config.getInt(
+                                RtsConstants.EXTRA_EXECUTION_TIMEOUT_SEC,
+                                RtsConstants.DEFAULT_EXECUTION_TIMEOUT_SEC)
+                        : RtsConstants.DEFAULT_EXECUTION_TIMEOUT_SEC;
+
+        Log.d(TAG, "Connecting to host bridge at " + host + ":" + port);
+        if (!mHostConnection.bind(host, port)) {
+            test.markAsFailed("Failed to bind to RtsHostBridgeService");
+            return;
+        }
+
+        // 1. Wait for gRPC connection bridge to connect
+        Log.d(TAG, "Waiting for host connection bridge...");
+        if (!mConnectionLatch.await(10, TimeUnit.SECONDS)) {
+            throw new TimeoutException("Timed out waiting for host connection bridge (10s)");
+        }
+
+        if (test.getTestInfo().getTestStatus() == TestStatus.TEST_STATUS_FAILED) {
+            return;
+        }
+
+        // 2. Handshake start
+        mHostConnection.startTest(test.getTestName());
+
+        if (setupError != null) {
+            test.markAsFailed(setupError);
+            return;
+        }
+
+        // 3. Run test setup and test logic
+        test.clearArtifacts(test.getTestInfo());
+        if (mRigControllerSupplier != null) {
+            test.setRigController(mRigControllerSupplier.get());
+        }
+        test.onTestSetup();
+        if (test.getTestInfo().getTestStatus() == TestStatus.TEST_STATUS_FAILED) {
+            return;
+        }
+
+        test.runTestLogic();
+
+        // 4. Block thread waiting for test completion (or timeout)
+        Log.d(TAG, "Waiting for test completion (timeout=" + executionTimeoutSec + "s)...");
+        if (!mLifecycleLatch.await(executionTimeoutSec, TimeUnit.SECONDS)) {
+            test.markAsFailed(
+                    "Framework execution timeout after " + executionTimeoutSec + " seconds.");
+        }
     }
 
     private void finishTest() {
