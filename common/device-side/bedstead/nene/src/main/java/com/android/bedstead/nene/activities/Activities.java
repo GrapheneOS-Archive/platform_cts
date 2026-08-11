@@ -17,7 +17,6 @@
 package com.android.bedstead.nene.activities;
 
 import static android.Manifest.permission.REAL_GET_TASKS;
-import static android.cts.testapisreflection.TestApisReflectionKt.getDisplayId;
 import static android.os.Build.VERSION_CODES.Q;
 import static android.os.Build.VERSION_CODES.S;
 
@@ -33,6 +32,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.cts.testapisreflection.ActivityTaskManagerProxy;
 import android.os.Bundle;
+import android.os.UserManager;
 import android.util.Log;
 import android.view.Display;
 
@@ -97,10 +97,11 @@ public final class Activities {
     }
 
     /**
-     * Get the {@link ComponentReference} instances for each activity at the top of a recent task.
+     * Get the {@link ComponentReference} instances for each activity at the top of a recent task on
+     * the display associated with {@link
+     * com.android.bedstead.nene.context.Context#instrumentedContext()}.
      *
-     * <p>This is ordered from most recent to least recent and includes tasks on the display of the
-     * instrumented context.
+     * <p>This is ordered from most recent to least recent.
      */
     @Experimental
     @TargetApi(Q)
@@ -110,7 +111,7 @@ public final class Activities {
 
     /**
      * Get the {@link ComponentReference} instances for each activity at the top of a recent task on
-     * the display of the given {@code context}.
+     * the display associated with the provided {@code context}.
      *
      * <p>This is ordered from most recent to least recent.
      */
@@ -121,12 +122,25 @@ public final class Activities {
 
         try (PermissionContext p = TestApis.permissions().withPermission(REAL_GET_TASKS)) {
             ActivityManager activityManager = context.getSystemService(ActivityManager.class);
-            int displayId = context.getDisplayId();
+            int displayId = getDisplayIdForContext(context);
             return activityManager.getRunningTasks(100).stream()
                     .filter(r -> getDisplayIdInternal(r) == displayId)
                     .map(r -> new ComponentReference(r.topActivity))
                     .collect(Collectors.toList());
         }
+    }
+
+    private int getDisplayIdForContext(Context context) {
+        UserManager userManager = context.getSystemService(UserManager.class);
+        if (userManager != null) {
+            int userDisplayId = userManager.getMainDisplayIdAssignedToUser();
+            if (userDisplayId != Display.INVALID_DISPLAY) {
+                return userDisplayId;
+            }
+        }
+
+        int displayId = context.getDisplayId();
+        return displayId != Display.INVALID_DISPLAY ? displayId : Display.DEFAULT_DISPLAY;
     }
 
     private int getDisplayIdInternal(ActivityManager.RunningTaskInfo task) {
@@ -138,16 +152,26 @@ public final class Activities {
     }
 
     /**
-     * Get the {@link ComponentReference} of the activity currently in the foreground of the default
-     * display.
+     * Get the {@link ComponentReference} of the activity currently in the foreground of the display
+     * associated with {@link com.android.bedstead.nene.context.Context#instrumentedContext()}.
      */
     @Experimental
     @Nullable
     public ComponentReference foregroundActivity() {
+        return foregroundActivity(TestApis.context().instrumentedContext());
+    }
+
+    /**
+     * Get the {@link ComponentReference} of the activity currently in the foreground of the display
+     * associated with the provided {@code context}.
+     */
+    @Experimental
+    @Nullable
+    public ComponentReference foregroundActivity(Context context) {
         if (!Versions.meetsMinimumSdkVersionRequirement(Q)) {
             return foregroundActivityPreQ();
         }
-        return recentActivities().stream().findFirst().orElse(null);
+        return recentActivities(context).stream().findFirst().orElse(null);
     }
 
     private ComponentReference foregroundActivityPreQ() {
