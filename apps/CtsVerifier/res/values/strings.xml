@@ -2299,7 +2299,7 @@
     </string>
     <string name="live_update_notification_appearance_semantic_text_styling" formatted="false"><b>Notification Appearance: Semantic Text Color</b>
          \n A Live Update Notification is posted.
-         \n View the Live Update notification in the shade and verify that it has correctly <b>colored text</b>. The words INFO, SAFE, CAUTION, DANGER should appear respectively in BLUE, GREEN, YELLOW/ORANGE, AND RED (subject to slight adjustment according to the current theme).
+         \n View the Live Update notification in the shade and verify that it has correctly <b>colored text</b>. The uncolored word NONE should appear first. Then, the words INFO, SAFE, CAUTION, DANGER should appear respectively in BLUE, GREEN, YELLOW/ORANGE, AND RED (subject to slight adjustment according to the current theme).
     </string>
     <string name="live_update_notification_appearance_semantic_metric_styling" formatted="false"><b>Notification Appearance: Semantic Metric Color</b>
          \n A Live Update Notification with a running timer is posted.
