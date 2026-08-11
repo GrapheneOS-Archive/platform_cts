@@ -168,6 +168,11 @@ public final class BedsteadJUnit4 extends BlockJUnit4ClassRunner {
                     var list = new ArrayList<FrameworkMethod>();
                     expandedMethods.forEach(
                             item -> list.addAll(generator.handleFrameworkMethod(item, annotation)));
+                    if (list.isEmpty()) {
+                        // Prevent 'No runnable methods' exception when this is the only test
+                        // method, and make test output easier to understand.
+                        list.add(new FrameworkMethodWithParameter(method, new DummyParameter()));
+                    }
                     expandedMethods = list.stream();
                 }
             }

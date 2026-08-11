@@ -16,6 +16,7 @@
 
 package com.android.bedstead.harrier;
 
+import org.junit.AssumptionViolatedException;
 import org.junit.runners.model.FrameworkMethod;
 
 import java.lang.annotation.Annotation;
@@ -71,6 +72,10 @@ public final class FrameworkMethodWithParameter extends FrameworkMethod {
 
     @Override
     public Object invokeExplosively(Object target, Object... params) throws Throwable {
+        if (mInjectedParam instanceof DummyParameter) {
+            throw new AssumptionViolatedException(
+                    "no parameters generated for this test method, skipping execution");
+        }
         Object[] allParams = params;
         if (mInjectedParam != null) {
             allParams = new Object[1 + params.length];
