@@ -191,7 +191,8 @@ public class DefaultSmsAppHelper {
                             Runnable::run, queue::offer));
         } else {
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(roleManager,
-                    (m) -> m.addRoleHolderAsUser(RoleManager.ROLE_SMS, packageName, 0,
+                    (m) -> m.addRoleHolderAsUser(RoleManager.ROLE_SMS, packageName,
+                            RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
                             android.os.Process.myUserHandle(),
                             // Run on calling binder thread.
                             Runnable::run, queue::offer));
