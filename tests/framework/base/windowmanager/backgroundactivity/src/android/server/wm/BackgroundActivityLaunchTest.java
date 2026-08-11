@@ -231,7 +231,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
     @Test
     public void testStartNextMatchingActivity_whenForeground_allowed() throws Exception {
-        EventReceiver receiver = new EventReceiver(Event.APP_A_TOP_RESUMED_ACTIVITY);
+        EventReceiver receiver = new EventReceiver();
         Intent intent = new Intent("StartNextMatchingActivityAction");
         intent.setPackage(APP_A_PACKAGE_NAME);
         intent.setComponent(APP_A_START_NEXT_MATCHING_ACTIVITY);
@@ -240,10 +240,14 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         mContext.startActivity(intent);
         // Wait for StartNextMatchingActivity to achieve top-resumed focus in foreground before
         // launching.
-        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
+        receiver.waitForEventOrThrow(Event.APP_A_TOP_RESUMED_ACTIVITY, ACTIVITY_START_TIMEOUT);
 
         // Trigger startNextMatchingActivity while App A is in foreground (has BAL privilege)
         getTestService(APP_A_TEST_SERVICE).triggerStartNextMatchingActivity();
+
+        // Wait directly for BackgroundActivity to resume via fast Binder event (<5ms)
+        receiver.waitForEventOrThrow(
+                Event.APP_A_BACKGROUND_ACTIVITY_RESUMED, ACTIVITY_START_TIMEOUT);
 
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
     }
