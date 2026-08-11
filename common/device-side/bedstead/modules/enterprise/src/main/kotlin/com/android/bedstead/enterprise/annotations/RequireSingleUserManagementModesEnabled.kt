@@ -30,8 +30,4 @@ import com.android.bedstead.nene.packages.CommonPackages.FEATURE_DEVICE_ADMIN
 @Retention(AnnotationRetention.RUNTIME)
 @AnnotationPriority(AnnotationPriority.EARLY)
 @RequireFeature(FEATURE_DEVICE_ADMIN)
-@RequireResourcesBooleanValue(
-    configName = "config_disableSingleUserDeviceManagementModes",
-    requiredValue = false,
-)
 annotation class RequireSingleUserManagementModesEnabled()
