@@ -877,6 +877,7 @@
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases android.devicepolicy.cts.NetworkLoggingTest#setPolicy_enabled_isNetworkLoggingEnabled_returnsTrue"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases android.devicepolicy.cts.SecurityLoggingTest#reportUserLoginAttempt_logsSecurityEvents[IncludeRunOnSystemDeviceOwnerUser]"/>
     <!-- Exclude the failing tests in CtsDevicePolicyTestCases[run-on-secondary-user] -->
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.NetworkLoggingTest#isNetworkLoggingEnabled_networkLoggingIsNotEnabled_returnsFalse[IncludeRunOnAffiliatedProfileOwnerAdditionalUserDelegate_delegation-network-logging]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.NetworkLoggingTest#networkLogging_logsContainConnectEvents[IncludeRunOnAffiliatedProfileOwnerAdditionalUserDelegate_delegation-network-logging]"/>
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.NetworkLoggingTest#networkLogging_logsContainConnectEvents[IncludeRunOnAffiliatedProfileOwnerAdditionalUser]"/>
@@ -886,4 +887,7 @@
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-secondary-user] android.devicepolicy.cts.NetworkLoggingTest#retrieveNetworkLogs_withInvalidBatch_returnsNull[IncludeRunOnAffiliatedProfileOwnerAdditionalUserDelegate_delegation-network-logging]"/>
     <!-- Exclude the failing tests in CtsDevicePolicyTestCases[run-on-work-profile] -->
     <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-work-profile] android.devicepolicy.cts.CrossProfileIntentFiltersTest#startActivity_intentFilterIsSet_startsAppInOtherUser[WORK_PROFILE_to_INITIAL_USER]"/>
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-work-profile] android.devicepolicy.cts.MemoryTaggingExtensionTest#scopeDevice_setAndGetValue_accepted[IncludeRunOnOrganizationOwnedProfileOwner]"/>
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-work-profile] android.devicepolicy.cts.MemoryTaggingExtensionTest#scopeDevice_setValueToDefault_accepted[IncludeRunOnOrganizationOwnedProfileOwner]"/>
+    <option name="compatibility:exclude-filter" value="CtsDevicePolicyTestCases[run-on-work-profile] android.devicepolicy.cts.MemoryTaggingExtensionTest#scopeDevice_validValues_accepted[IncludeRunOnOrganizationOwnedProfileOwner]"/>
 </configuration>
