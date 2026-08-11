@@ -1,4 +1,6 @@
+# Bug component: 1051309
+# for Android backported fixes.
+#
 # TODO change the owners to APE once ready.
 
-essick@google.com
-portmannc@google.com
+include platform/frameworks/av:/media/janitors/backported_fixes_OWNERS

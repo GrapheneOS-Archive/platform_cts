@@ -1,3 +1,5 @@
-essick@google.com
-nchalko@google.com
-portmannc@google.com
+# Bug component: 1051309
+# for Android backported fixes.
+
+# entirely through the team page
+include platform/frameworks/av:/media/janitors/backported_fixes_OWNERS
