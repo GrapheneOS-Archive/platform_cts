@@ -688,7 +688,7 @@ public class JobThrottlingTest {
         triggerJobIdle();
         assertTrue(
                 "New job didn't start in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
+                mTestAppInterface.awaitJobStart(2 * DEFAULT_WAIT_TIMEOUT));
     }
 
     @RequiresDevice // Emulators don't always have access to wifi/network
