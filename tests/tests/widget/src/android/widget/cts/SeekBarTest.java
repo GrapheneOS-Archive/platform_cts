@@ -142,8 +142,11 @@ public class SeekBarTest {
         long eventTime = SystemClock.uptimeMillis();
         int seekBarXY[] = new int[2];
         mSeekBar.getLocationOnScreen(seekBarXY);
-        MotionEvent event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_DOWN,
-                seekBarXY[0], seekBarXY[1], 0);
+        int startX = seekBarXY[0] + mSeekBar.getPaddingLeft();
+        int middleY = seekBarXY[1] + (mSeekBar.getHeight() >> 1);
+        MotionEvent event =
+                MotionEvent.obtain(
+                        downTime, eventTime, MotionEvent.ACTION_DOWN, startX, middleY, 0);
         mUserHelper.injectDisplayIdIfNeeded(event);
         try {
             mInstrumentation.sendPointerSync(event);
@@ -160,8 +163,14 @@ public class SeekBarTest {
         reset(mockChangeListener);
         downTime = SystemClock.uptimeMillis();
         eventTime = SystemClock.uptimeMillis();
-        event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_MOVE,
-                seekBarXY[0] + (mSeekBar.getWidth() >> 1), seekBarXY[1], 0);
+        event =
+                MotionEvent.obtain(
+                        downTime,
+                        eventTime,
+                        MotionEvent.ACTION_MOVE,
+                        seekBarXY[0] + (mSeekBar.getWidth() >> 1),
+                        middleY,
+                        0);
         mUserHelper.injectDisplayIdIfNeeded(event);
         mInstrumentation.sendPointerSync(event);
         WidgetTestUtils.runOnMainAndDrawSync(mActivityRule, mSeekBar, null);
@@ -171,8 +180,14 @@ public class SeekBarTest {
         reset(mockChangeListener);
         downTime = SystemClock.uptimeMillis();
         eventTime = SystemClock.uptimeMillis();
-        event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_UP,
-                seekBarXY[0] + (mSeekBar.getWidth() >> 1), seekBarXY[1], 0);
+        event =
+                MotionEvent.obtain(
+                        downTime,
+                        eventTime,
+                        MotionEvent.ACTION_UP,
+                        seekBarXY[0] + (mSeekBar.getWidth() >> 1),
+                        middleY,
+                        0);
         mUserHelper.injectDisplayIdIfNeeded(event);
         mInstrumentation.sendPointerSync(event);
         WidgetTestUtils.runOnMainAndDrawSync(mActivityRule, mSeekBar, null);

@@ -26,6 +26,7 @@ import android.accounts.AccountManager;
 import android.accounts.AuthenticatorException;
 import android.accounts.OperationCanceledException;
 import android.os.Bundle;
+import android.util.Log;
 
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.annotations.Experimental;
@@ -167,7 +168,14 @@ public final class AccountReference implements AutoCloseable {
                      TestApis.permissions().withPermission(INTERACT_ACROSS_USERS_FULL)) {
             return accountManager().hasFeatures(mAndroidAccount,
                     new String[]{feature}, /* callback= */ null, /* handler= */ null).getResult();
-        } catch (OperationCanceledException | AuthenticatorException | IOException e) {
+        } catch (AuthenticatorException e) {
+            // Some apps throw exceptions during hasFeatures and we treat this as a missing feature.
+            Log.w(
+                    "AccountReference",
+                    "AuthenticatorException checking feature " + feature + " for user " + mUser,
+                    e);
+            return false;
+        } catch (OperationCanceledException | IOException e) {
             throw new NeneException("Error checking feature " + feature + " for user " + mUser, e);
         }
     }

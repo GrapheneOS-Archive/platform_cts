@@ -35,6 +35,7 @@
         <option name="run-command" value="input keyevent KEYCODE_WAKEUP" />
         <option name="run-command" value="wm dismiss-keyguard" />
         <option name="run-command" value="settings put secure immersive_mode_confirmations confirmed" />
+        <option name="run-command" value="am start -a com.android.setupwizard.FOUR_CORNER_EXIT"/>
         <option name="run-command" value="input keyevent KEYCODE_HOME" />
     </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >

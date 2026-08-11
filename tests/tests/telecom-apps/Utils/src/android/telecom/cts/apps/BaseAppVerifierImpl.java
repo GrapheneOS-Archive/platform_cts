@@ -806,7 +806,13 @@ public class BaseAppVerifierImpl {
      */
     public void acquireAudioFocusForMusic() {
         final int[] result = {AudioManager.AUDIOFOCUS_REQUEST_FAILED};
-        ShellIdentityUtils.invokeWithShellPermissions(() -> {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        "android.permission.MODIFY_AUDIO_ROUTING",
+                        "android.permission.MODIFY_AUDIO_SETTINGS_PRIVILEGED",
+                        "android.permission.MODIFY_PHONE_STATE");
+        try {
             int attempts = 0;
             while (result[0] == AudioManager.AUDIOFOCUS_REQUEST_FAILED
                     && attempts <= MAX_FOCUS_ATTEMPTS) {
@@ -816,7 +822,11 @@ public class BaseAppVerifierImpl {
                     sleep(TIME_BETWEEN_FOCUS_ATTEMPTS_MILLIS);
                 }
             }
-        });
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+        }
         if (result[0] == AudioManager.AUDIOFOCUS_REQUEST_DELAYED) {
             waitForAndVerifyMusicFocus(true, new int[] {AudioManager.AUDIOFOCUS_REQUEST_GRANTED});
         } else {

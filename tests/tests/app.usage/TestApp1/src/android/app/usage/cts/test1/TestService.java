@@ -16,6 +16,8 @@
 
 package android.app.usage.cts.test1;
 
+import android.app.ActivityManager;
+import android.app.AppOpsManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -24,6 +26,7 @@ import android.app.usage.UsageStatsManager;
 import android.app.usage.cts.ITestReceiver;
 import android.content.Intent;
 import android.os.IBinder;
+import android.os.Process;
 
 public class TestService extends Service {
 
@@ -31,6 +34,8 @@ public class TestService extends Service {
     public IBinder onBind(Intent intent) {
         return new TestReceiver();
     }
+
+    private ActivityManager.OnUidImportanceListener mUidObserver;
 
     private class TestReceiver extends ITestReceiver.Stub {
         @Override
@@ -61,6 +66,31 @@ public class TestService extends Service {
         @Override
         public void cancelAll() {
             getNotificationManager().cancelAll();
+        }
+
+        @Override
+        public synchronized void registerUidObserver() {
+            if (mUidObserver != null) return;
+            mUidObserver = (uid, importance) -> {};
+            getSystemService(ActivityManager.class).addOnUidImportanceListener(mUidObserver,
+                    ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+        }
+
+        @Override
+        public synchronized void unregisterUidObserver() {
+            if (mUidObserver == null) return;
+            getSystemService(ActivityManager.class).removeOnUidImportanceListener(mUidObserver);
+            mUidObserver = null;
+        }
+
+        @Override
+        public boolean hasUsageStatsPermission() {
+            AppOpsManager appOps = getSystemService(AppOpsManager.class);
+            int mode = appOps.checkOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    getPackageName());
+            return mode == AppOpsManager.MODE_ALLOWED;
         }
 
         private NotificationManager getNotificationManager() {

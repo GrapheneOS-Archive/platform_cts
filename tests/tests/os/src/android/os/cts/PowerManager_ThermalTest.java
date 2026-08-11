@@ -149,7 +149,6 @@ public class PowerManager_ThermalTest {
     @Test
     @ApiTest(apis = {"android.os.PowerManager#addThermalHeadroomListener",
             "android.os.PowerManager#removeThermalHeadroomListener"})
-    @RequiresFlagsEnabled(Flags.FLAG_ALLOW_THERMAL_THRESHOLDS_CALLBACK)
     public void testThermalHeadroomCallback() throws Exception {
         float headroom = mPowerManager.getThermalHeadroom(0);
         // If the device doesn't support thermal headroom, return early

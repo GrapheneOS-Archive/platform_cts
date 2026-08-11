@@ -516,58 +516,40 @@ public class MediaRoute2InfoTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
-    public void getSupportedRoutingTypes_default() {
+    public void getRoutingType_default() {
         MediaRoute2Info routeInfo =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
                         .addFeature(TEST_ROUTE_TYPE_0)
                         .build();
-        assertThat(routeInfo.getSupportedRoutingTypes())
-                .containsExactly(MediaRoute2Info.ROUTING_TYPE_REMOTE);
+        assertThat(routeInfo.getRoutingType()).isEqualTo(MediaRoute2Info.ROUTING_TYPE_REMOTE);
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
-    public void setSupportedRoutingTypes() {
-        Set<Integer> routingTypes =
-                Set.of(
-                        MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION,
-                        MediaRoute2Info.ROUTING_TYPE_DISPLAY_MIRRORING);
+    public void setRoutingType() {
         MediaRoute2Info routeInfo =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
                         .addFeature(TEST_ROUTE_TYPE_0)
-                        .setSupportedRoutingTypes(routingTypes)
+                        .setRoutingType(MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION)
                         .build();
-        assertThat(routeInfo.getSupportedRoutingTypes()).isEqualTo(routingTypes);
+        assertThat(routeInfo.getRoutingType())
+                .isEqualTo(MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION);
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
-    public void setSupportedRoutingTypes_withEmptySet_throwsIAE() {
+    public void setRoutingType_withInvalidValue_throwsIAE() {
         MediaRoute2Info.Builder builder = new MediaRoute2Info.Builder(TEST_ID, TEST_NAME);
-        assertThrows(
-                IllegalArgumentException.class, () -> builder.setSupportedRoutingTypes(Set.of()));
+        assertThrows(IllegalArgumentException.class, () -> builder.setRoutingType(12345));
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
-    public void setSupportedRoutingTypes_withInvalidValue_throwsIAE() {
-        MediaRoute2Info.Builder builder = new MediaRoute2Info.Builder(TEST_ID, TEST_NAME);
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> builder.setSupportedRoutingTypes(Set.of(12345)));
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
-    public void parcelingAndUnParceling_withSupportedRoutingTypes() {
-        Set<Integer> routingTypes =
-                Set.of(
-                        MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION,
-                        MediaRoute2Info.ROUTING_TYPE_DISPLAY_MIRRORING);
+    public void parcelingAndUnParceling_withRoutingType() {
         MediaRoute2Info routeInfo =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
                         .addFeature(TEST_ROUTE_TYPE_0)
-                        .setSupportedRoutingTypes(routingTypes)
+                        .setRoutingType(MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION)
                         .build();
 
         Parcel parcel = Parcel.obtain();
@@ -575,28 +557,28 @@ public class MediaRoute2InfoTest {
         parcel.setDataPosition(0);
 
         MediaRoute2Info routeInfoFromParcel = parcel.readParcelable(null, MediaRoute2Info.class);
-        assertThat(routeInfoFromParcel.getSupportedRoutingTypes()).isEqualTo(routingTypes);
+        assertThat(routeInfoFromParcel.getRoutingType())
+                .isEqualTo(MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION);
         parcel.recycle();
     }
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_MIRRORING_IN_MEDIA_ROUTER_2)
-    public void equalsAndHashCode_withSupportedRoutingTypes() {
+    public void equalsAndHashCode_withRoutingType() {
         MediaRoute2Info route1 =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
                         .addFeature(TEST_ROUTE_TYPE_0)
-                        .setSupportedRoutingTypes(Set.of(MediaRoute2Info.ROUTING_TYPE_REMOTE))
+                        .setRoutingType(MediaRoute2Info.ROUTING_TYPE_REMOTE)
                         .build();
         MediaRoute2Info route2 =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
                         .addFeature(TEST_ROUTE_TYPE_0)
-                        .setSupportedRoutingTypes(Set.of(MediaRoute2Info.ROUTING_TYPE_REMOTE))
+                        .setRoutingType(MediaRoute2Info.ROUTING_TYPE_REMOTE)
                         .build();
         MediaRoute2Info route3 =
                 new MediaRoute2Info.Builder(TEST_ID, TEST_NAME)
                         .addFeature(TEST_ROUTE_TYPE_0)
-                        .setSupportedRoutingTypes(
-                                Set.of(MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION))
+                        .setRoutingType(MediaRoute2Info.ROUTING_TYPE_AUDIO_PROJECTION)
                         .build();
 
         assertThat(route1).isEqualTo(route2);

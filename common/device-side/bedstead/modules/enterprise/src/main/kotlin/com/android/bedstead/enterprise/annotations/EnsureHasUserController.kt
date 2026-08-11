@@ -18,10 +18,12 @@ package com.android.bedstead.enterprise.annotations
 
 import com.android.bedstead.harrier.UserType
 import com.android.bedstead.harrier.UserType.INSTRUMENTED_USER
-import com.android.bedstead.harrier.annotations.meta.AnnotationPriority.Companion.DO_PO_PRIORITY
+import com.android.bedstead.harrier.annotations.RequireFeature
 import com.android.bedstead.harrier.annotations.meta.AnnotationPriority
+import com.android.bedstead.harrier.annotations.meta.AnnotationPriority.Companion.DO_PO_PRIORITY
 import com.android.bedstead.harrier.annotations.meta.UsesAnnotationExecutor
 import com.android.bedstead.multiuser.annotations.RequireHeadlessSystemUserMode
+import com.android.bedstead.nene.packages.CommonPackages.FEATURE_DEVICE_ADMIN
 import com.android.queryable.annotations.Query
 import java.lang.annotation.Repeatable
 
@@ -41,6 +43,7 @@ import java.lang.annotation.Repeatable
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.TYPE, AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
 @AnnotationPriority(DO_PO_PRIORITY)
+@RequireFeature(FEATURE_DEVICE_ADMIN)
 // TODO(b/461439459): Require feature flag when the API lands.
 @RequireHeadlessSystemUserMode(reason = "Multi-User Management assumes HSUM")
 @UsesAnnotationExecutor(UsesAnnotationExecutor.ENTERPRISE)

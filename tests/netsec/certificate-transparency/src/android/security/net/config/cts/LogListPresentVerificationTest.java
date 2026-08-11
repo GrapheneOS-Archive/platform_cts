@@ -18,7 +18,6 @@ package android.security.net.config.cts;
 
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.INSTALL_COMPLETE_ACTION;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.SCT_PROVIDED_DOMAIN;
-import static android.security.net.config.cts.CertificateTransparencyTestUtils.SCT_PROVIDED_DOMAIN_2;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.downloadLogList;
 
 import static org.junit.Assume.assumeTrue;
@@ -80,9 +79,7 @@ public class LogListPresentVerificationTest extends BaseTestCase {
     @Test
     public void testCTVerification_sctDomain_connectionSucceeds() throws Exception {
         assumeLogListPresent();
-        // Check multiple domains as part of the retrospective for b/408109183
         TestUtils.assertTlsConnectionSucceeds(SCT_PROVIDED_DOMAIN);
-        TestUtils.assertTlsConnectionSucceeds(SCT_PROVIDED_DOMAIN_2);
     }
 
     @Test

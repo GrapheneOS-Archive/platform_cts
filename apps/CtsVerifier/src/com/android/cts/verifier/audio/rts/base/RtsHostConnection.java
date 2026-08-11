@@ -27,8 +27,12 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 import com.android.cts.audiorts.proto.EndTestRequest;
+import com.android.cts.audiorts.proto.PullTestResultsRequest;
+import com.android.cts.audiorts.proto.PullTestResultsResponse;
 import com.android.cts.audiorts.proto.RegisterRtsTestsRequest;
 import com.android.cts.audiorts.proto.RegisterRtsTestsResponse;
+import com.android.cts.audiorts.proto.ReportResultSyncStatusRequest;
+import com.android.cts.audiorts.proto.ReportResultSyncStatusResponse;
 import com.android.cts.audiorts.proto.RigControlServiceGrpc;
 import com.android.cts.audiorts.proto.RtsTestEntry;
 import com.android.cts.audiorts.proto.RtsTestResult;
@@ -153,6 +157,32 @@ public class RtsHostConnection implements HostConnectionBridge {
             StartTestRequest request = StartTestRequest.newBuilder().setTestFqcn(testFqcn).build();
             stub.startTest(request);
         }
+    }
+
+    @Override
+    public PullTestResultsResponse pullTestResults() {
+        TestSyncServiceGrpc.TestSyncServiceBlockingStub stub = getTestSyncStub();
+        if (stub != null) {
+            return stub.pullTestResults(PullTestResultsRequest.newBuilder().build());
+        }
+        return null;
+    }
+
+    @Override
+    public boolean reportResultSyncStatus(boolean success, int syncedCount, String errorMessage) {
+        TestSyncServiceGrpc.TestSyncServiceBlockingStub stub = getTestSyncStub();
+        if (stub != null) {
+            ReportResultSyncStatusRequest.Builder builder =
+                    ReportResultSyncStatusRequest.newBuilder()
+                            .setSuccess(success)
+                            .setSyncedCount(syncedCount);
+            if (errorMessage != null) {
+                builder.setErrorMessage(errorMessage);
+            }
+            ReportResultSyncStatusResponse response = stub.reportResultSyncStatus(builder.build());
+            return response != null && response.getAcknowledged();
+        }
+        return false;
     }
 
     private final ServiceConnection mConnection =

@@ -32,8 +32,10 @@ import com.android.bedstead.enterprise.annotations.EnterprisePolicy;
             APPLIED_BY_DEVICE_OWNER
                     | APPLIES_TO_OWN_USER
                     | APPLIED_BY_PROFILE_OWNER_PROFILE
-                    | APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
                     | CAN_BE_DELEGATED
+                    | CANNOT_BE_APPLIED_BY_ROLE_HOLDER,
+            APPLIED_BY_AFFILIATED_FULL_USER_PROFILE_OWNER
+                    | APPLIES_TO_OWN_USER
                     | CANNOT_BE_APPLIED_BY_ROLE_HOLDER
         },
         delegatedScopes = DELEGATION_NETWORK_LOGGING)

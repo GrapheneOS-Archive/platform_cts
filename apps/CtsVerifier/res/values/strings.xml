@@ -2299,7 +2299,7 @@
     </string>
     <string name="live_update_notification_appearance_semantic_text_styling" formatted="false"><b>Notification Appearance: Semantic Text Color</b>
          \n A Live Update Notification is posted.
-         \n View the Live Update notification in the shade and verify that it has correctly <b>colored text</b>. The words INFO, SAFE, CAUTION, DANGER should appear respectively in BLUE, GREEN, YELLOW/ORANGE, AND RED (subject to slight adjustment according to the current theme).
+         \n View the Live Update notification in the shade and verify that it has correctly <b>colored text</b>. The uncolored word NONE should appear first. Then, the words INFO, SAFE, CAUTION, DANGER should appear respectively in BLUE, GREEN, YELLOW/ORANGE, AND RED (subject to slight adjustment according to the current theme).
     </string>
     <string name="live_update_notification_appearance_semantic_metric_styling" formatted="false"><b>Notification Appearance: Semantic Metric Color</b>
          \n A Live Update Notification with a running timer is posted.
@@ -5967,6 +5967,22 @@ You should be prompted to select credentials; choose the ones you just installed
         \nNote that in some versions of Android, this setting may be called \"Touch sounds\".
     </string>
     <string name="audio_coldstart_notouchsounds_message">Tap &amp; click sounds are DISABLED.</string>
+
+    <!-- Audio Frequency Tests -->
+    <string name="audio_frequency_test_confirm_btn">Confirm</string>
+    <string name="audio_frequency_test_ok_btn">OK</string>
+    <string name="audio_frequency_test_cancel_btn">Cancel</string>
+    <string name="audio_frequency_test_no_builtin_mic_title">
+        No Built-in Microphone
+    </string>
+    <string name="audio_frequency_test_no_builtin_mic_msg">
+        Detected that device doesn\'t have a built-in microphone. Please press confirm button after
+        unplugging all external microphones.
+    </string>
+    <string name="audio_frequency_test_no_primary_mic_title">No Assigned Primary Microphone</string>
+    <string name="audio_frequency_test_no_primary_mic_msg">
+        Primary microphone is not assigned. Please run \'TEST NOISE\' first to assign the primary microphone.
+    </string>
 
     <!-- Audio Frequency Line Test -->
     <string name="audio_frequency_line_test">Audio Frequency Line Test</string>

@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 from concurrent import futures
-import json
 import logging
 import os
 import sys
@@ -38,10 +37,13 @@ from services import test_sync_servicer
 from utils import rts_constants
 from utils.ipc import IpcClient
 from utils.ipc import IpcConnectionInfo
+from utils.ipc import PullTestResultsRequest
 from utils.ipc import ResolvedTargetsEvent
 from utils.ipc import RtsTestStatus
+from utils.ipc import TestResultEvent
 from utils.ipc import TestStatusChangeEvent
 import yaml
+
 
 # Types for audio test metrics
 TestStatus = audio_metrics.CtsVerifierAudioTestCases.TestStatus
@@ -229,6 +231,16 @@ class RtsTestExecutor(base_test.BaseTestClass):
     )
     self._start_grpc_server_and_forwarding()
 
+    if self.user_params.get("sync_results"):
+      logging.info("Result Sync mode enabled.")
+      try:
+        self.execute_result_sync_from_ipc()
+      finally:
+        # Dedicated result sync in a subprocess: call teardown_class() to
+        # clean up the gRPC server and ADB reverse rules before exiting.
+        self.teardown_class()
+      sys.exit(0)
+
     req_tests = self._get_requested_tests_from_params()
 
     # If FQCN targets are explicitly requested, skip discovery and execute them
@@ -258,6 +270,8 @@ class RtsTestExecutor(base_test.BaseTestClass):
               device_metadata=self.sync_servicer.get_device_metadata(),
           )
       )
+      # Dedicated discovery in a subprocess: call teardown_class() to
+      # clean up the gRPC server and ADB reverse rules before exiting.
       self.teardown_class()
       sys.exit(0)
 
@@ -277,6 +291,24 @@ class RtsTestExecutor(base_test.BaseTestClass):
         name_func=get_mobly_test_name,
         arg_sets=arg_sets,
     )
+
+  def execute_result_sync_from_ipc(self) -> None:
+    """Executes result sync by fetching peer results via IPC socket."""
+    logging.info("=" * 40)
+    logging.info("Result Sync: Requesting results to sync...")
+    response = self.ipc_client.request(
+        PullTestResultsRequest(tb_name=self.tb_name)
+    )
+    if response and hasattr(response, "results"):
+      results = response.results
+      logging.info(
+          "Received %d test results to sync.",
+          len(results),
+      )
+      self.sync_results(results)
+      logging.info("Result Sync completed successfully.")
+    else:
+      asserts.fail("No response received from host IPC server for result sync.")
 
   def _start_grpc_server_and_forwarding(self) -> None:
     """Spawns the local gRPC host server and sets up ADB reverse port forwarding."""
@@ -758,6 +790,13 @@ class RtsTestExecutor(base_test.BaseTestClass):
 
     self._save_rts_test_result(result, self.current_test_info.output_path)
     self._pull_test_artifacts(result, self.current_test_info.output_path)
+    self.ipc_client.emit(
+        TestResultEvent(
+            test_fqcn=test_fqcn,
+            rts_test_result=result,
+            tb_name=self.tb_name,
+        )
+    )
 
     # Centrally map outcomes directly to Mobly native verdicts & assertions
     if status in (
@@ -779,6 +818,51 @@ class RtsTestExecutor(base_test.BaseTestClass):
           test_detail if test_detail else "None",
       )
       asserts.fail(test_detail if test_detail else "")
+
+  def sync_results(
+      self,
+      results: list[audio_rts_api_pb2.RtsTestResult],
+      timeout: float = rts_constants.DEFAULT_RESULT_SYNC_TIMEOUT_SEC,
+  ) -> None:
+    """Result Sync: Pre-loads peer results, triggers ACTION_SET_TEST_RESULTS on DUT, and waits for ACK."""
+    logging.info(
+        "Starting Result Sync: Pre-loading %d peer results into gRPC"
+        " servicer...",
+        len(results),
+    )
+    self.sync_servicer.set_results_to_sync(results)
+
+    cmd = [
+        "am",
+        "startservice",
+        "-n",
+        f"{self._PACKAGE}/.audio.rts.services.RtsExecutionService",
+        "-a",
+        f"{self._PACKAGE}.action.SET_TEST_RESULTS",
+        "--ei",
+        "port",
+        str(self.device_grpc_port),
+    ]
+    logging.info(
+        "Triggering Result Sync on DUT with port %d...",
+        self.device_grpc_port,
+    )
+    self.dut.adb.shell(cmd)
+    logging.info("Triggering Result Sync on DUT. Waiting for completion...")
+
+    success, synced_count, error_msg = (
+        self.sync_servicer.wait_for_sync_completion(timeout=timeout)
+    )
+    if not success:
+      raise RuntimeError(
+          f"Result Sync failed on DUT: {error_msg} (synced"
+          f" {synced_count}/{len(results)} results)."
+      )
+
+    logging.info(
+        "Result Sync completed successfully on DUT (%d results synced).",
+        synced_count,
+    )
 
   def teardown_class(self) -> None:
     """Tears down the universal executor class."""

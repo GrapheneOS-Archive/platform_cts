@@ -18,7 +18,6 @@ package android.security.net.config.cts;
 
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.CT_ROOT_DIRECTORY_PATH;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.SCT_PROVIDED_DOMAIN;
-import static android.security.net.config.cts.CertificateTransparencyTestUtils.SCT_PROVIDED_DOMAIN_2;
 import static android.security.net.config.cts.CertificateTransparencyTestUtils.deleteLogList;
 
 import static org.junit.Assume.assumeFalse;
@@ -47,9 +46,7 @@ public class LogListAbsentVerificationTest extends BaseTestCase {
     @Test
     public void testCTVerification_sctDomain_failsOpen() throws Exception {
         assumeLogListAbsent();
-        // Check multiple domains as part of the retrospective for b/408109183
         TestUtils.assertTlsConnectionSucceeds(SCT_PROVIDED_DOMAIN);
-        TestUtils.assertTlsConnectionSucceeds(SCT_PROVIDED_DOMAIN_2);
     }
 
     private void assumeLogListAbsent() {

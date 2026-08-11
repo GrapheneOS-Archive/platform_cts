@@ -25,7 +25,6 @@ import com.android.bedstead.harrier.DeviceStateComponent
 import com.android.bedstead.harrier.UserType
 import com.android.bedstead.harrier.annotations.FailureMode
 import com.android.bedstead.harrier.annotations.RequireFeature
-import com.android.bedstead.harrier.annotations.RequireResourcesBooleanValue
 import com.android.bedstead.harrier.logic
 import com.android.bedstead.multiuser.UsersComponent
 import com.android.bedstead.nene.TestApis.devicePolicy
@@ -93,7 +92,6 @@ class DeviceOwnerComponent(locator: BedsteadServiceLocator) : DeviceStateCompone
         dpcQuery: TestAppQueryBuilder = TestAppProvider().query(),
     ) {
         RequireFeature(FEATURE_DEVICE_ADMIN, failureMode = failureMode).logic()
-        RequireResourcesBooleanValue("config_disableSingleUserDeviceManagementModes", false).logic()
 
         // TODO(scottjonathan): Should support non-remotedpc device owner (default to remotedpc)
         var dpcQueryMutable = dpcQuery

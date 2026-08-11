@@ -105,6 +105,8 @@ class ModifierKeyRemappingTest {
                         inputDevice?.getKeyCodeForKeyLocation(KeyEvent.KEYCODE_ALT_LEFT)
             }
 
+            keyboardDevice.updateTimeBase()
+
             keyboardDevice.injectKeyDown(KEY_LEFTALT)
             keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
@@ -152,6 +154,8 @@ class ModifierKeyRemappingTest {
                         inputDevice?.getKeyCodeForKeyLocation(KeyEvent.KEYCODE_ALT_LEFT)
             }
 
+            keyboardDevice.updateTimeBase()
+
             keyboardDevice.injectKeyDown(KEY_LEFTALT)
             keyboardDevice.injectKeyUp(KEY_LEFTALT)
             verifier.assertReceivedKey(allOf(
@@ -195,6 +199,8 @@ class ModifierKeyRemappingTest {
                 KeyEvent.KEYCODE_CAPS_LOCK ==
                         inputDevice?.getKeyCodeForKeyLocation(KeyEvent.KEYCODE_ALT_LEFT)
             }
+
+            keyboardDevice.updateTimeBase()
 
             keyboardDevice.injectKeyDown(KEY_LEFTALT)
             keyboardDevice.injectKeyUp(KEY_LEFTALT)

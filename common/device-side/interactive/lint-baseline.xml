@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.3.0-alpha09" type="baseline" client="" dependencies="true" name="" variant="all" version="9.3.0-alpha09">
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 29): `android.app.StatusBarManager#canSetAgentTask`"
+        errorLine1="        return Optional.of(sbm.canSetAgentTask())"
+        errorLine2="                               ~~~~~~~~~~~~~~~">
+        <location
+            file="cts/common/device-side/interactive/steps/src/main/java/com/android/interactive/steps/agenticon/GetCanSetTaskAgentStep.kt"
+            line="29"
+            column="32"/>
+    </issue>
+
+</issues>

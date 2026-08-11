@@ -27,11 +27,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.UserHandle
 import android.os.UserManager
 import android.platform.test.annotations.AppModeFull
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.bedstead.nene.TestApis
+import com.android.bedstead.nene.users.UserReference
 import com.android.bedstead.testapp.TestApp
 import com.android.bedstead.testapp.TestAppInstance
 import com.android.bedstead.testapp.TestAppProvider
@@ -91,25 +91,24 @@ open class BaseSupervisionTest {
         hasPin: Boolean = true,
         action: () -> Unit = {},
     ) {
-        val userHandle = userManager.createSupervisingUser()
-
-        try {
-            if (supervisionEnabled) {
-                setSupervisionEnabled(true)
+        userManager.createSupervisingUser().use { userRef ->
+            try {
+                if (supervisionEnabled) {
+                    setSupervisionEnabled(true)
+                }
+                if (hasPin) {
+                    val pin = "1234"
+                    val result =
+                        runShellCommand(
+                            InstrumentationRegistry.getInstrumentation(),
+                            "locksettings set-pin --user ${userRef.userHandle().identifier} $pin",
+                        )
+                    assertThat(result).contains(pin)
+                }
+                action()
+            } finally {
+                setSupervisionEnabled(false)
             }
-            if (hasPin) {
-                val pin = "1234"
-                val result =
-                    runShellCommand(
-                        InstrumentationRegistry.getInstrumentation(),
-                        "locksettings set-pin --user ${userHandle.identifier} $pin",
-                    )
-                assertThat(result).contains(pin)
-            }
-            action()
-        } finally {
-            setSupervisionEnabled(false)
-            userManager.removeSupervisingUser(userHandle)
         }
     }
 
@@ -159,23 +158,18 @@ open class BaseSupervisionTest {
     }
 
     /**
-     * Installs and executes the given [action] with a test app specified by
-     * [packageName].
+     * Installs and executes the given [action] with a test app specified by [packageName].
      *
-     * Once the [action] completes or fails, the test app is automatically
-     * uninstalled to ensure a clean test environment.
+     * Once the [action] completes or fails, the test app is automatically uninstalled to ensure a
+     * clean test environment.
      *
      * @param packageName The package name of the test app to install.
-     * @param action The block of code to execute, receiving the
-     *     [TestAppInstance] of the installed app.
+     * @param action The block of code to execute, receiving the [TestAppInstance] of the installed
+     *   app.
      */
-    fun withTestApp(
-        packageName: String,
-        action: (app: TestAppInstance) -> Unit
-    ) {
+    fun withTestApp(packageName: String, action: (app: TestAppInstance) -> Unit) {
         val provider = TestAppProvider()
-        val app: TestApp = provider.query()
-            .wherePackageName().isEqualTo(packageName).get()
+        val app: TestApp = provider.query().wherePackageName().isEqualTo(packageName).get()
 
         installAndWaitForBroadcast(app)
         val appInstance = app.instance(TestApis.users().instrumented())
@@ -257,22 +251,17 @@ open class BaseSupervisionTest {
 // Corresponds to UserInfo.FLAG_FOR_TESTING
 private const val USER_INFO_FLAG_FOR_TESTING = 0x00008000
 
-private fun UserManager.createSupervisingUser(): UserHandle =
+internal fun UserManager.createUserForTesting(
+    name: String,
+    userType: String,
+    flags: Int = 0,
+): UserReference? =
     callWithShellPermissionIdentity(CREATE_USERS) {
-        val userInfo =
-            createUser(
-                "Supervising",
-                UserManager.USER_TYPE_PROFILE_SUPERVISING,
-                USER_INFO_FLAG_FOR_TESTING,
-            )
-        assertThat(userInfo).isNotNull()
-        assertThat(userInfo?.userHandle).isNotNull()
-        userInfo?.userHandle!!
-    }
+            createUser(name, userType, flags or USER_INFO_FLAG_FOR_TESTING)
+        }
+        ?.let { UserReference.of(it.userHandle) }
 
-private fun UserManager.removeSupervisingUser(userHandle: UserHandle) {
-    callWithShellPermissionIdentity(CREATE_USERS) {
-        val removed = removeUser(userHandle)
-        assertThat(removed).isTrue()
+internal fun UserManager.createSupervisingUser(): UserReference =
+    checkNotNull(createUserForTesting("Supervising", UserManager.USER_TYPE_PROFILE_SUPERVISING)) {
+        "Failed to create supervising profile"
     }
-}

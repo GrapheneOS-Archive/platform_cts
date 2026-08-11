@@ -17,7 +17,9 @@
 package com.android.cts.verifier.audio.base;
 
 import android.content.res.Configuration;
+import android.mediapc.cts.common.PerformanceClassEvaluator;
 import android.os.Bundle;
+import android.util.Log;
 
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.TestListActivity;
@@ -36,6 +38,7 @@ import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestSt
  */
 public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
         implements AudioTestInfoReporter, AudioArtifactReporter {
+    private static final String TAG = AudioTestBaseActivity.class.getSimpleName();
 
     private AudioTestInfoManager mTestInfoManager;
 
@@ -91,8 +94,6 @@ public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
         getPassButton().setEnabled(canPass && isReportLogOkToPass());
     }
 
-
-
     @Override
     public final boolean requiresReportLog() {
         return true; // Enables PassFailButtons storage permission and UI checks
@@ -108,11 +109,17 @@ public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
         return AudioMetricsRepository.ROOT_METRICS_FIELD_NAME;
     }
 
-
-
     @Override
     public final void recordTestResults() {
         reportTestMetrics();
+        try {
+            PerformanceClassEvaluator pce = compilePerformanceClassEvaluator();
+            if (pce != null && !pce.getRequirements().isEmpty()) {
+                pce.submitAndVerify();
+            }
+        } catch (Throwable e) {
+            Log.e(TAG, "Error submitting PerformanceClassEvaluator: ", e);
+        }
     }
 
     @Override

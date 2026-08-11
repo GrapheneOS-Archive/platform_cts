@@ -28,19 +28,25 @@ import time
 from typing import Any, Callable, NamedTuple
 import uuid
 
+import audio_rts_api_pb2
 from utils import rts_constants
 from utils.ipc import DeviceMetadata
 from utils.ipc import IpcClient
 from utils.ipc import IpcConnectionInfo
 from utils.ipc import IpcMessage
 from utils.ipc import IpcServer
+from utils.ipc import MessageHandler
+from utils.ipc import PullTestResultsRequest
+from utils.ipc import PullTestResultsResponse
 from utils.ipc import ResolvedTargetsEvent
 from utils.ipc import RtsTestStatus
 from utils.ipc import SequenceCompletedEvent
+from utils.ipc import TestResultEvent
 from utils.ipc import TestStatusChangeEvent
 from utils.live_dashboard import LiveDashboard
 import utils.logger as logger
 import yaml
+
 
 sys.dont_write_bytecode = True
 
@@ -76,6 +82,7 @@ class TestbedProgressState(NamedTuple):
   exit_code: int | None
   display_mode: str
   device_metadata: DeviceMetadata
+  rts_test_results: dict[str, audio_rts_api_pb2.RtsTestResult]
 
   @classmethod
   def create_empty(cls) -> "TestbedProgressState":
@@ -87,6 +94,7 @@ class TestbedProgressState(NamedTuple):
         exit_code=None,
         display_mode=rts_constants.DISPLAY_MODE_UNFOLDED,
         device_metadata=DeviceMetadata(),
+        rts_test_results={},
     )
 
 
@@ -504,6 +512,7 @@ def _prepare_test_config(
     tb_name: str = "",
     discovery_mode: bool = False,
     ipc_connection_info: IpcConnectionInfo | None = None,
+    sync_results: bool = False,
 ) -> None:
   """Reads a source config, modifies the tests and first_run params, and writes to output_config_path."""
   with open(source_config_path, "r") as f:
@@ -518,6 +527,10 @@ def _prepare_test_config(
     test_params["ipc_connection_info"] = ipc_connection_info.to_dict()
   else:
     test_params.pop("ipc_connection_info", None)
+  if sync_results:
+    test_params["sync_results"] = True
+  else:
+    test_params.pop("sync_results", None)
   test_params.pop("event_log_path", None)
   testbed["TestParams"] = test_params
   with open(output_config_path, "w") as f_out:
@@ -821,8 +834,8 @@ def _run_discovery_phase(
     dashboard: LiveDashboard,
     tb_states: dict[str, TestbedProgressState],
 ) -> dict[str, Any]:
-  """Phase 1: Dynamic discovery across testbeds with live dashboard updates."""
-  logging.info("Initiating Phase 1: Discover tests for all testbeds...")
+  """Dynamic discovery across testbeds with live dashboard updates."""
+  logging.info("Initiating test discovery for all testbeds...")
 
   def discover_task(tb_name: str, config_path: str):
     return _discover_tests_for_testbed(
@@ -1105,8 +1118,8 @@ def _dispatch_workload_phase(
     capabilities_matrix: dict[str, list[str]],
     tb_states: dict[str, TestbedProgressState],
     dashboard: LiveDashboard,
-) -> None:
-  """Phase 1.5: Workload dispatching and target assignment across Equivalence Groups."""
+) -> list[EquivalenceGroup]:
+  """Workload dispatching and target assignment across Equivalence Groups."""
   logging.info("Initiating Workload Dispatching & Target Assignment...")
 
   groups = build_equivalence_groups(tb_states, temp_configs)
@@ -1152,6 +1165,8 @@ def _dispatch_workload_phase(
         format_testbed_progress_lite(tb_name, tb_state, dashboard.is_tty)
     )
   dashboard.update(status_lines)
+
+  return groups
 
 
 def _get_test_rolling_window(
@@ -1251,6 +1266,11 @@ def _process_testbed_execution_events(
         is_completed=True,
         exit_code=ev.exit_code,
     )
+  elif isinstance(ev, TestResultEvent):
+    tb_name = ev.tb_name or "unknown_testbed"
+    old = tb_states.get(tb_name, TestbedProgressState.create_empty())
+    new_results = {**old.rts_test_results, ev.test_fqcn: ev.rts_test_result}
+    tb_states[tb_name] = old._replace(rts_test_results=new_results)
 
 
 def _run_execution_phase(
@@ -1261,8 +1281,8 @@ def _run_execution_phase(
     dashboard: LiveDashboard,
     tb_states: dict[str, TestbedProgressState],
 ) -> tuple[dict[str, int], dict[str, float]]:
-  """Phase 2: Parallel test execution with live dashboard updates."""
-  logging.info("Initiating Phase 2: Parallel test execution...")
+  """Parallel test execution with live dashboard updates."""
+  logging.info("Initiating parallel test execution...")
 
   def execute_task(tb_name: str, config_path: str):
     state = tb_states.get(tb_name, TestbedProgressState.create_empty())
@@ -1316,17 +1336,130 @@ def _run_execution_phase(
   return exit_codes, tb_durations
 
 
+def _build_syncable_results_map(
+    tb_states: dict[str, TestbedProgressState],
+    groups: list[EquivalenceGroup],
+) -> dict[str, list[tuple[str, audio_rts_api_pb2.RtsTestResult, str]]]:
+  """Pre-computes peer test results eligible for cross-device synchronization.
+
+  For each testbed, it collects results executed by peer testbeds belonging to
+  the same Equivalence Group. Results are excluded if the requesting testbed
+  has already executed the test locally in that specific display mode. Duplicate
+  peer results across multiple equivalent testbeds are deduplicated.
+  """
+  sync_map: dict[
+      str, list[tuple[str, audio_rts_api_pb2.RtsTestResult, str]]
+  ] = {}
+
+  for group in groups:
+    for req_tb in group.testbeds:
+      req_state = tb_states.get(req_tb)
+      if not req_state:
+        continue
+      executed_test_id_set = {
+          (fqcn, req_state.display_mode) for fqcn in req_state.rts_test_results
+      }
+
+      results_to_sync: list[
+          tuple[str, audio_rts_api_pb2.RtsTestResult, str]
+      ] = []
+      collected_test_id_set = set()
+      for peer_tb in group.testbeds:
+        if peer_tb == req_tb or peer_tb not in tb_states:
+          continue
+        peer_state = tb_states[peer_tb]
+        for fqcn, res in peer_state.rts_test_results.items():
+          test_id = (fqcn, peer_state.display_mode)
+          if (
+              test_id not in executed_test_id_set
+              and test_id not in collected_test_id_set
+          ):
+            results_to_sync.append((fqcn, res, peer_state.display_mode))
+            collected_test_id_set.add(test_id)
+      sync_map[req_tb] = results_to_sync
+
+  return sync_map
+
+
 def _run_sync_results_phase(
     temp_configs: list[tuple[str, str]],
+    remaining_args: list[str],
     log_dir: str,
     ipc_server: IpcServer,
     dashboard: LiveDashboard,
     tb_states: dict[str, TestbedProgressState],
+    groups: list[EquivalenceGroup],
 ) -> None:
-  """Phase 3: Cross-device result synchronization across equivalent testbeds."""
-  logging.info("Initiating Phase 3: Cross-device result synchronization...")
-  # TODO(jijielin): Implement this phase.
-  pass
+  """Cross-device result synchronization across equivalent testbeds."""
+  logging.info("Initiating cross-device result synchronization...")
+  syncable_map = _build_syncable_results_map(tb_states, groups)
+
+  def handle_sync_request(req: IpcMessage) -> IpcMessage:
+    if not isinstance(req, PullTestResultsRequest):
+      return PullTestResultsResponse(results=[])
+
+    requesting_tb = req.tb_name
+    peer_results = syncable_map.get(requesting_tb, [])
+
+    logging.info(
+        "Result Sync Handler: Serving %d peer results to [%s]",
+        len(peer_results),
+        requesting_tb,
+    )
+    for fqcn, _, mode in peer_results:
+      logging.debug(
+          "  - [%s] Serving peer result: %s [%s]",
+          requesting_tb,
+          fqcn,
+          mode,
+      )
+
+    return PullTestResultsResponse(results=[res for _, res, _ in peer_results])
+
+  ipc_server.register_handler(
+      PullTestResultsRequest, MessageHandler(callback=handle_sync_request, is_request=True)
+  )
+
+  def sync_task(tb_name: str, config_path: str):
+    tb_log_dir = get_testbed_log_dir(log_dir, tb_name)
+    sync_dir = os.path.join(tb_log_dir, "sync_results")
+    os.makedirs(sync_dir, exist_ok=True)
+    single_config_path = os.path.join(sync_dir, "config.yml")
+    _prepare_test_config(
+        config_path,
+        target_tests=[],
+        first_run=False,
+        output_config_path=single_config_path,
+        tb_name=tb_name,
+        sync_results=True,
+        ipc_connection_info=ipc_server.connection_info,
+    )
+    logging.info("[%s] Executing Mobly result sync run...", tb_name)
+    return _run_single_config(
+        config_path=single_config_path,
+        tb_name=tb_name,
+        run_name="sync_results",
+        log_dir=log_dir,
+        remaining_args=remaining_args,
+    )
+
+  temp_configs_to_sync = [
+      config for config in temp_configs if syncable_map.get(config[0])
+  ]
+  if not temp_configs_to_sync:
+    logging.info("No testbeds require result synchronization.")
+    return
+
+  try:
+    _run_testbed_tasks_parallel(
+        temp_configs_to_sync,
+        sync_task,
+        ipc_server,
+        dashboard,
+        tb_states,
+    )
+  finally:
+    ipc_server.remove_handler(PullTestResultsRequest)
 
 
 def execute_rts_pipeline(
@@ -1368,7 +1501,7 @@ def execute_rts_pipeline(
     )
 
     # --- Phase 1.5: Workload Dispatching & Target Assignment ---
-    _dispatch_workload_phase(
+    groups = _dispatch_workload_phase(
         temp_configs,
         args,
         tb_rig_names,
@@ -1389,7 +1522,13 @@ def execute_rts_pipeline(
 
     # --- Phase 3: Cross-Device Result Synchronization ---
     _run_sync_results_phase(
-        temp_configs, log_dir, ipc_server, dashboard, tb_states
+        temp_configs,
+        remaining_args,
+        log_dir,
+        ipc_server,
+        dashboard,
+        tb_states,
+        groups,
     )
 
   consolidate_reports(log_dir, temp_configs, tb_states)

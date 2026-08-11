@@ -37,6 +37,7 @@ import android.Manifest.permission.MANAGE_DEVICE_POLICY_PHYSICAL_SIM
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SAFE_BOOT
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SCREEN_CAPTURE
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_SUPPORT_MESSAGE
+import android.Manifest.permission.MANAGE_DEVICE_POLICY_TASK_CONTINUITY_HANDOFF
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_UNIVERSAL_CLIPBOARD
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_USB_DATA_SIGNALLING
 import android.Manifest.permission.MANAGE_DEVICE_POLICY_USB_FILE_TRANSFER
@@ -191,6 +192,11 @@ class DeviceControllerPermissionsGeneratedTest {
         )
         assertPermissionIsNotGranted(
             packageName,
+            MANAGE_DEVICE_POLICY_TASK_CONTINUITY_HANDOFF,
+            "TASK_CONTINUITY_HANDOFF",
+        )
+        assertPermissionIsNotGranted(
+            packageName,
             MANAGE_DEVICE_POLICY_UNIVERSAL_CLIPBOARD,
             "UNIVERSAL_CLIPBOARD",
         )
@@ -239,8 +245,8 @@ class DeviceControllerPermissionsGeneratedTest {
 
         assertWithMessage(
                 "Device Controller should hold permission '$permission' for policy " +
-                    "'$policyName', since its PolicyDefinition.allowedRoles field contains " +
-                    "'deviceController'"
+                    "'$policyName', since its PolicyDefinition.allowedRoles field " +
+                    "contains 'deviceController'"
             )
             .that(result)
             .isEqualTo(PERMISSION_GRANTED)
@@ -255,9 +261,9 @@ class DeviceControllerPermissionsGeneratedTest {
         val result = packageManager.checkPermission(permission, packageName)
 
         assertWithMessage(
-                "Device Controller should NOT hold permission '$permission' for policy " +
-                    "'$policyName', since its PolicyDefinition.allowedRoles field " +
-                    "does NOT contain 'deviceController'"
+                "Device Controller should NOT hold permission '$permission' for " +
+                    "policy '$policyName', since its PolicyDefinition.allowedRoles " +
+                    "field does NOT contain 'deviceController'"
             )
             .that(result)
             .isNotEqualTo(PERMISSION_GRANTED)
