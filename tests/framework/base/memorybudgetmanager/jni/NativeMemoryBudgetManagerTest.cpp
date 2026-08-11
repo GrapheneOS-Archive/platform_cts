@@ -432,15 +432,11 @@ public:
 
     void clearMemoryBudget(void) {
         if (resetPackage) {
-            snprintf(cmd, sizeof(cmd), "am memory-limiter manual -u %d none", gUid);
-            runShellCommand(cmd);
             AMemoryBudgetManager_clearPackageBudget();
 
             waitUntilBudgetReached(baselinePackageLimits, true);
         }
         if (resetProcess) {
-            snprintf(cmd, sizeof(cmd), "am memory-limiter manual -p %d none", pid);
-            runShellCommand(cmd);
             AMemoryBudgetManager_clearProcessBudget();
 
             waitUntilBudgetReached(baselineProcessLimits, false);
@@ -448,14 +444,14 @@ public:
     }
 
     void setProcessCeiling(int64_t limitBytes) {
-        snprintf(cmd, sizeof(cmd), "am memory-limiter manual -p %d %" PRId64, pid, limitBytes);
-        runShellCommand(cmd);
+        AMemoryBudgetResult res = AMemoryBudgetManager_setProcessBudgetBytes(limitBytes);
+        ASSERT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
         waitUntilBudgetReached(limitBytes, false);
     }
 
     void setPackageCeiling(int64_t limitBytes) {
-        snprintf(cmd, sizeof(cmd), "am memory-limiter manual -u %d %" PRId64, uid, limitBytes);
-        runShellCommand(cmd);
+        AMemoryBudgetResult res = AMemoryBudgetManager_setPackageBudgetBytes(limitBytes);
+        ASSERT_EQ(res, AMEMORY_BUDGET_RESULT_SUCCESS);
         waitUntilBudgetReached(limitBytes, true);
     }
 

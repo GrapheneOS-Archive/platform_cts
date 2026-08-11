@@ -34,12 +34,14 @@ import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Assume;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -58,11 +60,25 @@ import java.util.function.BooleanSupplier;
 @RequiresFlagsEnabled(Flags.FLAG_MEMORY_BUDGETS_ENABLED)
 @RunWith(AndroidJUnit4.class)
 public class MemoryBudgetManagerTest {
+    private static final String TAG = "MemoryBudgetManagerTest";
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final int TIMEOUT_SECONDS = 7;
+
+    private long mBaselinePackageLimit;
+    private long mBaselineProcessLimit;
+
+    @Before
+    public void setUp() {
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+        // These may return MemoryBudgetManager.LIMIT_IS_DISABLED
+        mBaselinePackageLimit = manager.getPackageBudgetBytes();
+        Log.d(TAG, "Baseline package limit=" + mBaselinePackageLimit);
+        mBaselineProcessLimit = manager.getProcessBudgetBytes();
+        Log.d(TAG, "Baseline process limit=" + mBaselineProcessLimit);
+    }
 
     @After
     public void tearDown() throws Exception {
@@ -103,20 +119,6 @@ public class MemoryBudgetManagerTest {
     }
 
     private static final long BUDGET_REACHED_TIMEOUT_MS = 5_000;
-
-    private static void waitUntilPackageBudgetReached(
-            MemoryBudgetManager manager, long budgetBytes) {
-        waitUntil(
-                () -> manager.getPackageCurrentUsageBytes() >= budgetBytes,
-                BUDGET_REACHED_TIMEOUT_MS);
-    }
-
-    private static void waitUntilProcessBudgetReached(
-            MemoryBudgetManager manager, long budgetBytes) {
-        waitUntil(
-                () -> manager.getProcessCurrentUsageBytes() >= budgetBytes,
-                BUDGET_REACHED_TIMEOUT_MS);
-    }
 
     private static void waitUntilPackageBudgetSet(MemoryBudgetManager manager, long budgetBytes) {
         waitUntil(() -> manager.getPackageBudgetBytes() == budgetBytes, BUDGET_REACHED_TIMEOUT_MS);
@@ -185,11 +187,12 @@ public class MemoryBudgetManagerTest {
 
         try {
             // Set budget ceiling
-            runShellCommand("am memory-limiter manual " + flag + targetId + " " + limitBytes);
             if (isPackage) {
-                waitUntilPackageBudgetReached(manager, limitBytes);
+                manager.setPackageBudgetBytes(limitBytes);
+                waitUntilPackageBudgetSet(manager, limitBytes);
             } else {
-                waitUntilProcessBudgetReached(manager, limitBytes);
+                manager.setProcessBudgetBytes(limitBytes);
+                waitUntilProcessBudgetSet(manager, limitBytes);
             }
 
             // Register watcher
@@ -263,7 +266,13 @@ public class MemoryBudgetManagerTest {
                 }
             }
             // Reset the budget
-            runShellCommand("am memory-limiter manual " + flag + targetId + " none");
+            if (isPackage) {
+                manager.clearPackageBudget();
+                waitUntilPackageBudgetSet(manager, mBaselinePackageLimit);
+            } else {
+                manager.clearProcessBudget();
+                waitUntilProcessBudgetSet(manager, mBaselineProcessLimit);
+            }
         }
         // To prevent an OOM on repeated calls of this method, we hint to the system that
         // gc might free some memory.
