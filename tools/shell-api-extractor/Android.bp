@@ -29,6 +29,7 @@ genrule {
     out: ["shell_commands_map.json"],
     tools: ["shell-api-extractor"],
     srcs: [
+        ":bmgr-sources",
         ":framework-non-updatable-sources",
         ":nfc-sources",
         ":service-adservices-sources",
