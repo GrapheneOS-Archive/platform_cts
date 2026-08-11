@@ -67,7 +67,7 @@ public class TestResultsProvider extends ContentProvider {
     /** ReportLog containing the test result metrics. */
     static final String COLUMN_TEST_METRICS = "testmetrics";
     /** TestResultHistory containing the test run histories. */
-    static final String COLUMN_TEST_RESULT_HISTORY = "testresulthistory";
+    public static final String COLUMN_TEST_RESULT_HISTORY = "testresulthistory";
     /** TestScreenshotsMetadata containing the test screenshot metadata. */
     static final String COLUMN_TEST_SCREENSHOTS_METADATA = "testscreenshotsmetadata";
 
@@ -124,7 +124,7 @@ public class TestResultsProvider extends ContentProvider {
         return Uri.withAppendedPath(getResultContentUri(context), testName);
     }
 
-    static void setTestResult(Context context, String testName, int testResult,
+    public static void setTestResult(Context context, String testName, int testResult,
             String testDetails, ReportLog reportLog, TestResultHistoryCollection historyCollection,
             TestScreenshotsMetadata screenshotsMetadata) {
         ContentValues values = new ContentValues(2);

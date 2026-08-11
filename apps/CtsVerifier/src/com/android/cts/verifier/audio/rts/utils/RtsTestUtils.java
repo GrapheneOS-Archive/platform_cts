@@ -16,18 +16,29 @@
 
 package com.android.cts.verifier.audio.rts.utils;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import com.android.compatibility.common.util.TestResultHistory;
 import com.android.cts.audiorts.proto.CtsvMetadata;
+import com.android.cts.verifier.TestListAdapter;
+import com.android.cts.verifier.TestResult;
+import com.android.cts.verifier.TestResultHistoryCollection;
+import com.android.cts.verifier.TestResultsProvider;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
 
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
+
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 /** Utility class containing shared helper methods for the RTS test framework. */
 public final class RtsTestUtils {
@@ -107,5 +118,111 @@ public final class RtsTestUtils {
                 .setVersionName(versionName)
                 .setVersionCode(versionCode)
                 .build();
+    }
+
+    /**
+     * Saves a test execution outcome directly into CTS Verifier's persistent SQLite database with
+     * execution timing and automation flag.
+     *
+     * @param context Application context.
+     * @param testFqcn Fully qualified class name of the target test.
+     * @param status Test execution status.
+     * @param message Outcome message or failure detail.
+     * @param displayMode Active device display mode ("folded" or "unfolded").
+     * @param startTimeMs Execution start timestamp in millis (0 to omit adding a history record).
+     * @param endTimeMs Execution end timestamp in millis (0 to omit adding a history record).
+     * @param isAutomated Whether the test run was automated.
+     */
+    public static void setCtsvTestResult(
+            @NonNull Context context,
+            @NonNull String testFqcn,
+            @NonNull TestStatus status,
+            String message,
+            @NonNull String displayMode,
+            long startTimeMs,
+            long endTimeMs,
+            boolean isAutomated) {
+        Objects.requireNonNull(context, "context must not be null");
+        Objects.requireNonNull(testFqcn, "testFqcn must not be null");
+        Objects.requireNonNull(displayMode, "displayMode must not be null");
+        Objects.requireNonNull(status, "status must not be null");
+        int testResult;
+        switch (status) {
+            case TEST_STATUS_PASSED:
+            case TEST_STATUS_PASSED_ON_COMPLETION:
+            case TEST_STATUS_MARGINAL_PASSED:
+            case TEST_STATUS_SKIPPED:
+            case TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE:
+            case TEST_STATUS_FAILED_NOT_YET_MANDATED:
+                testResult = TestResult.TEST_RESULT_PASSED;
+                break;
+            case TEST_STATUS_FAILED:
+            case TEST_STATUS_NOT_RUN:
+            case TEST_STATUS_UNSPECIFIED:
+            default:
+                testResult = TestResult.TEST_RESULT_FAILED;
+                break;
+        }
+
+        String ctsvTestId = TestListAdapter.setTestNameSuffix(displayMode, testFqcn);
+
+        // 1. Retrieve existing history collection from SQLite DB to preserve previous runs
+        var historyCollection = fetchExistingHistoryFromDb(context, ctsvTestId);
+        // Append history record only if valid timestamps are provided.
+        if (startTimeMs > 0 && endTimeMs > 0) {
+            var record = new TestResultHistory.ExecutionRecord(startTimeMs, endTimeMs, isAutomated);
+            historyCollection.addAll(ctsvTestId, new HashSet<>(Set.of(record)));
+        }
+
+        Log.i(
+                TAG,
+                "Test: "
+                        + ctsvTestId
+                        + " status: "
+                        + status.name()
+                        + " -> marking as "
+                        + (testResult == TestResult.TEST_RESULT_PASSED ? "PASS" : "FAIL")
+                        + ". Message: "
+                        + message);
+
+        // 2. Direct write to CTS-V SQLite database
+        TestResultsProvider.setTestResult(
+                context, ctsvTestId, testResult, message, null, historyCollection, null);
+    }
+
+    /**
+     * Reads existing test result history for a test directly from CTS Verifier's persistent SQLite
+     * DB.
+     *
+     * @param context Application context.
+     * @param ctsvTestId Formatted CTS Verifier test ID (with display mode suffix if applicable).
+     * @return Existing TestResultHistoryCollection or a new empty collection.
+     */
+    public static TestResultHistoryCollection fetchExistingHistoryFromDb(
+            Context context, String ctsvTestId) {
+        TestResultHistoryCollection existingHistory = null;
+        ContentResolver resolver = context.getContentResolver();
+        try (Cursor cursor =
+                resolver.query(
+                        TestResultsProvider.getTestNameUri(context, ctsvTestId),
+                        new String[] {TestResultsProvider.COLUMN_TEST_RESULT_HISTORY},
+                        null,
+                        null,
+                        null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int colIdx = cursor.getColumnIndex(TestResultsProvider.COLUMN_TEST_RESULT_HISTORY);
+                if (colIdx != -1) {
+                    byte[] historyBlob = cursor.getBlob(colIdx);
+                    if (historyBlob != null) {
+                        existingHistory =
+                                (TestResultHistoryCollection)
+                                        TestListAdapter.deserialize(historyBlob);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Could not read existing history for " + ctsvTestId, e);
+        }
+        return existingHistory != null ? existingHistory : new TestResultHistoryCollection();
     }
 }

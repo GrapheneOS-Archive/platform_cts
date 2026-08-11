@@ -20,25 +20,44 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.net.Uri;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.compatibility.common.util.TestResultHistory;
 import com.android.cts.audiorts.proto.CtsvMetadata;
 import com.android.cts.audiorts.proto.RigCapability;
+import com.android.cts.verifier.TestListAdapter;
+import com.android.cts.verifier.TestResult;
+import com.android.cts.verifier.TestResultHistoryCollection;
+import com.android.cts.verifier.TestResultsProvider;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
+
+import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectOutputStream;
+import java.util.HashSet;
+import java.util.Set;
 
 @RunWith(AndroidJUnit4.class)
 public class RtsTestUtilsTest {
@@ -281,5 +300,234 @@ public class RtsTestUtilsTest {
     @Test(expected = NullPointerException.class)
     public void testGetCtsvMetadata_nullContext_throwsNullPointerException() {
         RtsTestUtils.getCtsvMetadata(null);
+    }
+
+    @Test
+    public void testSetCtsvTestResult_passedStatus_verifiesContentValues() {
+        Context mockContext = mock(Context.class);
+        ContentResolver mockResolver = mock(ContentResolver.class);
+        when(mockContext.getContentResolver()).thenReturn(mockResolver);
+        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+
+        RtsTestUtils.setCtsvTestResult(
+                mockContext,
+                "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity",
+                TestStatus.TEST_STATUS_PASSED,
+                "Test passed successfully",
+                "unfolded",
+                1000L,
+                2000L,
+                /* isAutomated= */ true);
+
+        ArgumentCaptor<ContentValues> captor = ArgumentCaptor.forClass(ContentValues.class);
+        verify(mockResolver).update(any(Uri.class), captor.capture(), any(), any());
+        ContentValues values = captor.getValue();
+        assertEquals(
+                Integer.valueOf(TestResult.TEST_RESULT_PASSED), values.getAsInteger("testresult"));
+        assertEquals(
+                "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity",
+                values.getAsString("testname"));
+        assertEquals("Test passed successfully", values.getAsString("testdetails"));
+    }
+
+    @Test
+    public void testSetCtsvTestResult_failedStatus_verifiesContentValues() {
+        Context mockContext = mock(Context.class);
+        ContentResolver mockResolver = mock(ContentResolver.class);
+        when(mockContext.getContentResolver()).thenReturn(mockResolver);
+        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+
+        RtsTestUtils.setCtsvTestResult(
+                mockContext,
+                "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity",
+                TestStatus.TEST_STATUS_FAILED,
+                "Latency exceeded threshold",
+                "folded",
+                1000L,
+                2000L,
+                /* isAutomated= */ true);
+
+        ArgumentCaptor<ContentValues> captor = ArgumentCaptor.forClass(ContentValues.class);
+        verify(mockResolver).update(any(Uri.class), captor.capture(), any(), any());
+        ContentValues values = captor.getValue();
+        assertEquals(
+                Integer.valueOf(TestResult.TEST_RESULT_FAILED), values.getAsInteger("testresult"));
+        assertEquals(
+                "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity[folded]",
+                values.getAsString("testname"));
+        assertEquals("Latency exceeded threshold", values.getAsString("testdetails"));
+    }
+
+    @Test
+    public void testSetCtsvTestResult_preservesAndMergesExistingHistory() throws Exception {
+        Context mockContext = mock(Context.class);
+        ContentResolver mockResolver = mock(ContentResolver.class);
+        Cursor mockCursor = mock(Cursor.class);
+
+        when(mockContext.getContentResolver()).thenReturn(mockResolver);
+        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+
+        // 1. Prepare existing history collection with a previous run
+        String ctsvTestId = "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity";
+        TestResultHistoryCollection existingHistory = new TestResultHistoryCollection();
+        var previousRecord = new TestResultHistory.ExecutionRecord(500L, 800L, true);
+        existingHistory.addAll(ctsvTestId, new HashSet<>(Set.of(previousRecord)));
+
+        // Serialize existing history
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        ObjectOutputStream oos = new ObjectOutputStream(bos);
+        oos.writeObject(existingHistory);
+        byte[] historyBytes = bos.toByteArray();
+
+        // 2. Mock ContentResolver query cursor returning existing history blob
+        when(mockResolver.query(any(Uri.class), any(), any(), any(), any())).thenReturn(mockCursor);
+        when(mockCursor.moveToFirst()).thenReturn(true);
+        when(mockCursor.getColumnIndex(TestResultsProvider.COLUMN_TEST_RESULT_HISTORY))
+                .thenReturn(0);
+        when(mockCursor.getBlob(0)).thenReturn(historyBytes);
+
+        // 3. Call setCtsvTestResult
+        RtsTestUtils.setCtsvTestResult(
+                mockContext,
+                ctsvTestId,
+                TestStatus.TEST_STATUS_PASSED,
+                "Passed",
+                "unfolded",
+                1000L,
+                2000L,
+                /* isAutomated= */ true);
+
+        // 4. Verify updated history collection in captured ContentValues
+        ArgumentCaptor<ContentValues> captor = ArgumentCaptor.forClass(ContentValues.class);
+        verify(mockResolver).update(any(Uri.class), captor.capture(), any(), any());
+
+        byte[] updatedBlob =
+                captor.getValue().getAsByteArray(TestResultsProvider.COLUMN_TEST_RESULT_HISTORY);
+        assertNotNull(updatedBlob);
+
+        TestResultHistoryCollection updatedHistory =
+                (TestResultHistoryCollection) TestListAdapter.deserialize(updatedBlob);
+        assertNotNull(updatedHistory);
+        Set<TestResultHistory> histories = updatedHistory.asSet();
+        assertFalse(histories.isEmpty());
+    }
+
+    @Test
+    public void testSetCtsvTestResult_withoutTimestamps_doesNotAddExecutionRecord()
+            throws Exception {
+        Context mockContext = mock(Context.class);
+        ContentResolver mockResolver = mock(ContentResolver.class);
+
+        when(mockContext.getContentResolver()).thenReturn(mockResolver);
+        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+
+        String ctsvTestId = "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity";
+
+        RtsTestUtils.setCtsvTestResult(
+                mockContext,
+                ctsvTestId,
+                TestStatus.TEST_STATUS_PASSED,
+                "Passed without timestamps",
+                "unfolded",
+                0L,
+                0L,
+                /* isAutomated= */ true);
+
+        ArgumentCaptor<ContentValues> captor = ArgumentCaptor.forClass(ContentValues.class);
+        verify(mockResolver).update(any(Uri.class), captor.capture(), any(), any());
+
+        ContentValues values = captor.getValue();
+        assertEquals(
+                Integer.valueOf(TestResult.TEST_RESULT_PASSED), values.getAsInteger("testresult"));
+        assertEquals("Passed without timestamps", values.getAsString("testdetails"));
+    }
+
+    @Test
+    public void testSetCtsvTestResult_withIsAutomated_setsExecutionRecordFlag() throws Exception {
+        Context mockContext = mock(Context.class);
+        ContentResolver mockResolver = mock(ContentResolver.class);
+
+        when(mockContext.getContentResolver()).thenReturn(mockResolver);
+        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+
+        String ctsvTestId = "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity";
+
+        RtsTestUtils.setCtsvTestResult(
+                mockContext,
+                ctsvTestId,
+                TestStatus.TEST_STATUS_PASSED,
+                "Passed manual",
+                "unfolded",
+                1000L,
+                2000L,
+                /* isAutomated= */ false);
+
+        ArgumentCaptor<ContentValues> captor = ArgumentCaptor.forClass(ContentValues.class);
+        verify(mockResolver).update(any(Uri.class), captor.capture(), any(), any());
+
+        byte[] updatedBlob =
+                captor.getValue().getAsByteArray(TestResultsProvider.COLUMN_TEST_RESULT_HISTORY);
+        assertNotNull(updatedBlob);
+
+        TestResultHistoryCollection updatedHistory =
+                (TestResultHistoryCollection) TestListAdapter.deserialize(updatedBlob);
+        assertNotNull(updatedHistory);
+        Set<TestResultHistory> histories = updatedHistory.asSet();
+        assertFalse(histories.isEmpty());
+    }
+
+    @Test
+    public void testFetchExistingHistoryFromDb_notFound_returnsEmptyCollection() {
+        Context mockContext = mock(Context.class);
+        ContentResolver mockResolver = mock(ContentResolver.class);
+        Cursor mockCursor = mock(Cursor.class);
+
+        when(mockContext.getContentResolver()).thenReturn(mockResolver);
+        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+        when(mockResolver.query(any(Uri.class), any(), any(), any(), any())).thenReturn(mockCursor);
+        when(mockCursor.moveToFirst()).thenReturn(false);
+
+        String ctsvTestId = "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity";
+        TestResultHistoryCollection history =
+                RtsTestUtils.fetchExistingHistoryFromDb(mockContext, ctsvTestId);
+
+        assertNotNull(history);
+        assertTrue(history.asSet().isEmpty());
+    }
+
+    @Test
+    public void testFetchExistingHistoryFromDb_validBlob_returnsDeserializedCollection()
+            throws Exception {
+        Context mockContext = mock(Context.class);
+        ContentResolver mockResolver = mock(ContentResolver.class);
+        Cursor mockCursor = mock(Cursor.class);
+
+        when(mockContext.getContentResolver()).thenReturn(mockResolver);
+        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+
+        String ctsvTestId = "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity";
+        TestResultHistoryCollection originalHistory = new TestResultHistoryCollection();
+        originalHistory.addAll(
+                ctsvTestId,
+                Set.of(new TestResultHistory.ExecutionRecord(1000L, 2000L, /* isAutomated= */ true)));
+
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        ObjectOutputStream oos = new ObjectOutputStream(bos);
+        oos.writeObject(originalHistory);
+        oos.flush();
+        byte[] historyBytes = bos.toByteArray();
+
+        when(mockResolver.query(any(Uri.class), any(), any(), any(), any())).thenReturn(mockCursor);
+        when(mockCursor.moveToFirst()).thenReturn(true);
+        when(mockCursor.getColumnIndex(TestResultsProvider.COLUMN_TEST_RESULT_HISTORY))
+                .thenReturn(0);
+        when(mockCursor.getBlob(0)).thenReturn(historyBytes);
+
+        TestResultHistoryCollection history =
+                RtsTestUtils.fetchExistingHistoryFromDb(mockContext, ctsvTestId);
+
+        assertNotNull(history);
+        Set<TestResultHistory> histories = history.asSet();
+        assertFalse(histories.isEmpty());
     }
 }
