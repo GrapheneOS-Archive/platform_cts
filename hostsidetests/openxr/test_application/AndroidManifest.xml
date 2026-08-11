@@ -20,7 +20,7 @@
      android:versionCode="1"
      android:versionName="1.0">
 
-     <application>
+     <application android:extractNativeLibs="true">
           <uses-library android:name="android.test.runner" />
      </application>
 
