@@ -22,6 +22,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import android.mediapc.cts.common.PerformanceClassEvaluator;
+
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.cts.verifier.CtsVerifierReportLog;
@@ -132,7 +134,7 @@ public class AudioTestInfoReporterTest {
         }
 
         @Override
-        public void recordPerformanceClassTestResults() {
+        public void recordPerformanceClassTestResults(PerformanceClassEvaluator pce) {
             mpcCalled = true;
         }
 
@@ -206,7 +208,6 @@ public class AudioTestInfoReporterTest {
         mReporter
                 .reportTestMetrics(); // Bypasses metrics population and commits stateless info
                                       // perfectly!
-        assertFalse(mReporter.mpcCalled);
 
         FakeReportLog fakeLog = mReporter.getFakeReportLog();
         assertTrue(fakeLog.submitCalled);
@@ -220,7 +221,6 @@ public class AudioTestInfoReporterTest {
         mReporter.populateCorrectly = true;
         mReporter.markAsPassed("Physical pass");
         mReporter.reportTestMetrics();
-        assertTrue(mReporter.mpcCalled);
 
         FakeReportLog fakeLog = mReporter.getFakeReportLog();
         assertTrue(fakeLog.submitCalled);
@@ -255,7 +255,6 @@ public class AudioTestInfoReporterTest {
                 true; // Leaves record unset, matching METRICSRECORD_NOT_SET perfectly!
         mReporter.markAsPassed("Decoupled pass");
         mReporter.reportTestMetrics();
-        assertTrue(mReporter.mpcCalled);
         assertEquals(TestStatus.TEST_STATUS_PASSED, mReporter.getTestInfo().getTestStatus());
         assertEquals("Decoupled pass", mReporter.getTestInfo().getTestDetail());
 
@@ -263,6 +262,14 @@ public class AudioTestInfoReporterTest {
         assertTrue(fakeLog.submitCalled);
         assertNotNull(fakeLog.lastSubmittedValues);
         assertEquals(1, fakeLog.lastSubmittedValues.length());
+    }
+
+    @Test
+    public void testCompilePerformanceClassEvaluator() {
+        mReporter.hasRunVal = true;
+        PerformanceClassEvaluator pce = mReporter.compilePerformanceClassEvaluator();
+        assertTrue(mReporter.mpcCalled);
+        assertNotNull(pce);
     }
 
     @Test

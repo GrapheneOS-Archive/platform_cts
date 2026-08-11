@@ -16,6 +16,8 @@
 
 package com.android.cts.verifier.audio.reportlog;
 
+import android.mediapc.cts.common.PerformanceClassEvaluator;
+
 import androidx.annotation.NonNull;
 
 import com.android.cts.verifier.CtsVerifierReportLog;
@@ -53,8 +55,17 @@ public interface AudioTestInfoReporter {
     /** Subclass contract to populate custom metrics into the builder. */
     void recordAudioMetrics(AudioMetricsRecord.Builder recordBuilder);
 
-    /** Subclass contract to record Media Performance Class (MPC) evaluations. */
-    default void recordPerformanceClassTestResults() {}
+    /** Subclass contract to populate Media Performance Class (MPC) evaluations into the evaluator. */
+    default void recordPerformanceClassTestResults(PerformanceClassEvaluator pce) {}
+
+    /** Compiles the finalized PerformanceClassEvaluator instance. */
+    default PerformanceClassEvaluator compilePerformanceClassEvaluator() {
+        PerformanceClassEvaluator pce = new PerformanceClassEvaluator(getTestName());
+        if (hasRun()) {
+            recordPerformanceClassTestResults(pce);
+        }
+        return pce;
+    }
 
     /**
      * Retrieves the canonical snake_case test name used for dashboard tracking and report logging.
@@ -90,8 +101,7 @@ public interface AudioTestInfoReporter {
         AudioMetricsRecord.Builder recordBuilder =
                 AudioMetricsRecord.newBuilder().setTestInfo(getTestInfo());
 
-        // 1. Subclass contract populates custom metrics and MPC evaluations only if the test
-        // physically ran
+        // 1. Subclass contract populates custom metrics only if the test physically ran
         if (hasRun()) {
             recordAudioMetrics(recordBuilder);
 
@@ -103,8 +113,6 @@ public interface AudioTestInfoReporter {
                                 + ", but found: "
                                 + recordBuilder.getMetricsRecordCase().name());
             }
-
-            recordPerformanceClassTestResults();
         }
         return recordBuilder.build();
     }

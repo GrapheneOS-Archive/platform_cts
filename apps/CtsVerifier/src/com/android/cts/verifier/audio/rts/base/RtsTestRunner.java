@@ -212,6 +212,14 @@ public class RtsTestRunner {
             Log.d(TAG, "Performing post-test cleanup and reporting...");
             safeRemoveListener(testInfoManager, listener);
             AudioMetricsRecord record = safeCompileMetrics(test);
+            try {
+                var pce = test.compilePerformanceClassEvaluator();
+                if (pce != null && !pce.getRequirements().isEmpty()) {
+                    pce.submitAndVerify();
+                }
+            } catch (Throwable e) {
+                Log.e(TAG, "Error submitting PerformanceClassEvaluator", e);
+            }
             safeTestCleanup(test);
             try {
                 finalResult = buildTestResult(test, startTimeMs, record);
