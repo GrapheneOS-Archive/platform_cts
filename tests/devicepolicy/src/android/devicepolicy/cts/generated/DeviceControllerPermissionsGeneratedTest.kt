@@ -245,8 +245,8 @@ class DeviceControllerPermissionsGeneratedTest {
 
         assertWithMessage(
                 "Device Controller should hold permission '$permission' for policy " +
-                    "'$policyName', since its PolicyDefinition.allowedRoles field contains " +
-                    "'deviceController'"
+                    "'$policyName', since its PolicyDefinition.allowedRoles field " +
+                    "contains 'deviceController'"
             )
             .that(result)
             .isEqualTo(PERMISSION_GRANTED)
@@ -261,9 +261,9 @@ class DeviceControllerPermissionsGeneratedTest {
         val result = packageManager.checkPermission(permission, packageName)
 
         assertWithMessage(
-                "Device Controller should NOT hold permission '$permission' for policy " +
-                    "'$policyName', since its PolicyDefinition.allowedRoles field " +
-                    "does NOT contain 'deviceController'"
+                "Device Controller should NOT hold permission '$permission' for " +
+                    "policy '$policyName', since its PolicyDefinition.allowedRoles " +
+                    "field does NOT contain 'deviceController'"
             )
             .that(result)
             .isNotEqualTo(PERMISSION_GRANTED)

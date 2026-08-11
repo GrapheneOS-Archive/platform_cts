@@ -26,6 +26,7 @@ import android.security.keystore.KeyProperties
 import com.android.bedstead.enterprise.annotations.CanSetPolicyTest
 import com.android.bedstead.enterprise.annotations.CannotSetPolicyTest
 import com.android.bedstead.enterprise.annotations.EnsureHasProfileOwner
+import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
 import com.android.bedstead.enterprise.dpc
 import com.android.bedstead.enterprise.dpcOnly
 import com.android.bedstead.enterprise.policies.GlobalSecurityLogging
@@ -183,11 +184,13 @@ class SecurityLoggingTest {
     @RequireFlagsEnabled(
         android.app.admin.flags.Flags.FLAG_POLICY_STREAMLINING_SECURITY_LOGGING_ENABLED
     )
-    @EnsureHasProfileOwner
+    @EnsureHasWorkProfile
+    @EnsureHasProfileOwner(onUser = UserType.WORK_PROFILE)
     fun isSecurityLoggingEnabled_profileOwnerUnderFlag_doesNotThrowException() {
-        val dpc = deviceState.profileOwner()
+        val dpc = deviceState.profileOwner(UserType.WORK_PROFILE)
 
-        // Profile Owner is allowed to call isSecurityLoggingEnabled under the streamlining flag.
+        // Work Profile Owner is allowed to call isSecurityLoggingEnabled under the streamlining
+        // flag.
         // It returns false by default.
         val enabled = dpc.devicePolicyManager().isSecurityLoggingEnabled(dpc.componentName())
         assertThat(enabled).isFalse()
@@ -299,6 +302,7 @@ class SecurityLoggingTest {
 
         val dpc = deviceState.dpc()
         val userId = TestApis.users().instrumented().id()
+        val testStartTimeNanos = System.currentTimeMillis() * 1_000_000
 
         try {
             dpc.devicePolicyManager().setSecurityLoggingEnabled(dpc.componentName(), true)
@@ -316,7 +320,11 @@ class SecurityLoggingTest {
             assertThat(logs).isNotNull()
 
             val loginEvents =
-                logs.stream().filter { e -> e.tag == SecurityLog.TAG_USER_LOGIN_ATTEMPT }.toList()
+                logs
+                    .stream()
+                    .filter { e -> e.tag == SecurityLog.TAG_USER_LOGIN_ATTEMPT }
+                    .filter { e -> e.timeNanos >= testStartTimeNanos }
+                    .toList()
             assertThat(loginEvents.size).isEqualTo(2)
 
             for (event in loginEvents) {
@@ -990,7 +998,8 @@ class SecurityLoggingTest {
     }
 
     private fun ensureNoAdditionalFullUsers() {
-        TestApis.users().ensureNoOtherUsersExcept { u: UserReference -> u.isProfile }
+        val dpcUser = deviceState.dpc().user()
+        TestApis.users().ensureNoOtherUsersExcept { u: UserReference -> u == dpcUser }
     }
 
     /** Callback that stores the list of events with which it is invoked. */
