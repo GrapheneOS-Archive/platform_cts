@@ -62,6 +62,8 @@ public class HostTestsActivity extends PassFailButtons.TestListActivity {
     private static final HostTestCategory[] HOST_TEST_CATEGORIES = {
         // Multi-device Modules
         new HostTestCategory("Multidevice Tests"),
+        new HostTestCategory("Bluetooth Tests")
+                .addTest("CtsBluetoothMultiDeviceTests", "CtsBluetoothMultiDeviceTests"),
         new HostTestCategory("CompanionDeviceManager Tests")
                 .addTest(
                         "CtsCompanionDeviceManagerMultiDeviceTestCases",
