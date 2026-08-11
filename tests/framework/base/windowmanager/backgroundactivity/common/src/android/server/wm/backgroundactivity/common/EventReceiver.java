@@ -24,6 +24,9 @@ import android.os.ResultReceiver;
 import android.server.wm.backgroundactivity.common.Components.Event;
 
 import java.time.Duration;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -36,9 +39,14 @@ import java.util.concurrent.TimeoutException;
 public class EventReceiver {
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final ConditionVariable mEventReceivedVariable = new ConditionVariable(false);
+    private final Map<Integer, ConditionVariable> mEventVariables = new ConcurrentHashMap<>();
 
     @Event
     private final int mEvent;
+
+    public EventReceiver() {
+        mEvent = -1;
+    }
 
     public EventReceiver(@Event int event) {
         mEvent = event;
@@ -51,6 +59,7 @@ public class EventReceiver {
                 if (event == mEvent) {
                     mEventReceivedVariable.open();
                 }
+                mEventVariables.computeIfAbsent(event, k -> new ConditionVariable(false)).open();
             }
         };
     }
@@ -73,5 +82,24 @@ public class EventReceiver {
     public void waitForEventOrThrow(Duration timeout) throws TimeoutException {
         java.util.Objects.requireNonNull(timeout, "timeout must not be null");
         waitForEventOrThrow(timeout.toMillis());
+    }
+
+    /** Waits for specified event or throws {@link TimeoutException}. */
+    public void waitForEventOrThrow(@Event int event, long timeoutMs) throws TimeoutException {
+        if (Thread.currentThread() == mHandler.getLooper().getThread()) {
+            throw new IllegalStateException("This method should be called from different thread");
+        }
+
+        ConditionVariable variable =
+                mEventVariables.computeIfAbsent(event, k -> new ConditionVariable(false));
+        if (!variable.block(timeoutMs)) {
+            throw new TimeoutException("Timed out waiting for event " + event);
+        }
+    }
+
+    /** Waits for specified event or throws {@link TimeoutException}. */
+    public void waitForEventOrThrow(@Event int event, Duration timeout) throws TimeoutException {
+        Objects.requireNonNull(timeout, "timeout must not be null");
+        waitForEventOrThrow(event, timeout.toMillis());
     }
 }

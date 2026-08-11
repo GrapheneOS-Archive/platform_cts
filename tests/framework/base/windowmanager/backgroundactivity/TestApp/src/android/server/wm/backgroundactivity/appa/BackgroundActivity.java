@@ -16,10 +16,15 @@
 
 package android.server.wm.backgroundactivity.appa;
 
+import static android.server.wm.backgroundactivity.common.Components.EVENT_NOTIFIER_EXTRA;
+
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Process;
+import android.os.ResultReceiver;
 import android.os.StrictMode;
+import android.server.wm.backgroundactivity.common.Components;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -43,6 +48,14 @@ public class BackgroundActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Log.i(TAG, "onResume(" + Process.myUserHandle() + ")");
+        Intent intent = getIntent();
+        if (intent != null) {
+            ResultReceiver receiver =
+                    intent.getParcelableExtra(EVENT_NOTIFIER_EXTRA, ResultReceiver.class);
+            if (receiver != null) {
+                receiver.send(Components.Event.APP_A_BACKGROUND_ACTIVITY_RESUMED, null);
+            }
+        }
     }
 
     @Override
