@@ -146,6 +146,22 @@ public class RtsTestRunnerTest {
         }
     }
 
+    private static TestStatus getStatus(RtsTestResult result) {
+        return (result != null
+                        && result.hasAudioMetricsRecord()
+                        && result.getAudioMetricsRecord().hasTestInfo())
+                ? result.getAudioMetricsRecord().getTestInfo().getTestStatus()
+                : TestStatus.TEST_STATUS_UNSPECIFIED;
+    }
+
+    private static String getMessage(RtsTestResult result) {
+        return (result != null
+                        && result.hasAudioMetricsRecord()
+                        && result.getAudioMetricsRecord().hasTestInfo())
+                ? result.getAudioMetricsRecord().getTestInfo().getTestDetail()
+                : "";
+    }
+
     @Test
     public void testRunTestBlocking_successFlow() throws Exception {
         TestBaseDummy dummyTest =
@@ -157,11 +173,11 @@ public class RtsTestRunnerTest {
                         "unfolded",
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
 
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
 
         assertTrue(dummyTest.isLogicExecuted());
-        assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
-        assertEquals("success", result.getMessage());
+        assertEquals(TestStatus.TEST_STATUS_PASSED, getStatus(result));
+        assertEquals("success", getMessage(result));
         assertEquals("audio_workload_test", mFakeHostConnection.getStartedTestFqcn());
         assertTrue(mFakeHostConnection.wasUnbound());
     }
@@ -178,12 +194,12 @@ public class RtsTestRunnerTest {
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
         dummyTest.setExceptionToThrow(new RuntimeException("Test Exception"));
 
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
 
         assertTrue(dummyTest.isLogicExecuted());
-        assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
+        assertEquals(TestStatus.TEST_STATUS_FAILED, getStatus(result));
         assertTrue(
-                result.getMessage()
+                getMessage(result)
                         .contains("Runtime Exception: java.lang.RuntimeException: Test Exception"));
         assertTrue(mFakeHostConnection.wasUnbound());
     }
@@ -233,11 +249,11 @@ public class RtsTestRunnerTest {
                         "unfolded",
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
 
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
 
         assertTrue(dummyTest.isLogicExecuted());
-        assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
-        assertEquals("async_success", result.getMessage());
+        assertEquals(TestStatus.TEST_STATUS_PASSED, getStatus(result));
+        assertEquals("async_success", getMessage(result));
         assertTrue(mFakeHostConnection.wasUnbound());
     }
 
@@ -286,10 +302,10 @@ public class RtsTestRunnerTest {
                         "unfolded",
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
 
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
 
-        assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
-        assertTrue(result.getMessage().contains("Invalid rig configuration"));
+        assertEquals(TestStatus.TEST_STATUS_FAILED, getStatus(result));
+        assertTrue(getMessage(result).contains("Invalid rig configuration"));
         assertTrue(mFakeHostConnection.wasUnbound());
     }
 
@@ -306,10 +322,10 @@ public class RtsTestRunnerTest {
                         "unfolded",
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
 
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
 
-        assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
-        assertTrue(result.getMessage().contains("Failed to bind to RtsHostBridgeService"));
+        assertEquals(TestStatus.TEST_STATUS_FAILED, getStatus(result));
+        assertTrue(getMessage(result).contains("Failed to bind to RtsHostBridgeService"));
         assertTrue(mFakeHostConnection.wasUnbound());
     }
 
@@ -326,10 +342,10 @@ public class RtsTestRunnerTest {
                         "unfolded",
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
 
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
 
-        assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
-        assertTrue(result.getMessage().contains("Timed out waiting for host connection bridge"));
+        assertEquals(TestStatus.TEST_STATUS_FAILED, getStatus(result));
+        assertTrue(getMessage(result).contains("Timed out waiting for host connection bridge"));
         assertTrue(mFakeHostConnection.wasUnbound());
     }
 
@@ -349,10 +365,10 @@ public class RtsTestRunnerTest {
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
         dummyTest.setShouldMarkStatusInLogic(false); // don't mark status
 
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
 
-        assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
-        assertTrue(result.getMessage().contains("Framework execution timeout"));
+        assertEquals(TestStatus.TEST_STATUS_FAILED, getStatus(result));
+        assertTrue(getMessage(result).contains("Framework execution timeout"));
         assertTrue(mFakeHostConnection.wasUnbound());
     }
 
@@ -375,9 +391,9 @@ public class RtsTestRunnerTest {
                         "unfolded",
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
 
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
 
-        assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
+        assertEquals(TestStatus.TEST_STATUS_PASSED, getStatus(result));
         RtsTestResult reportedResult = mFakeHostConnection.getReportedResult();
         assertNotNull(reportedResult);
         assertFalse(reportedResult.getArtifactDir().isEmpty());
@@ -402,9 +418,9 @@ public class RtsTestRunnerTest {
                         "unfolded",
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
 
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
 
-        assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
+        assertEquals(TestStatus.TEST_STATUS_PASSED, getStatus(result));
         assertTrue(mFakeHostConnection.wasUnbound());
     }
 
@@ -461,11 +477,11 @@ public class RtsTestRunnerTest {
                         "unfolded",
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
 
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
 
         assertTrue(dummyTest.isSetupExecuted());
         assertTrue(dummyTest.isLogicExecuted());
-        assertEquals(TestStatus.TEST_STATUS_PASSED, result.getStatus());
+        assertEquals(TestStatus.TEST_STATUS_PASSED, getStatus(result));
         assertTrue(mFakeHostConnection.wasUnbound());
     }
 
@@ -487,12 +503,12 @@ public class RtsTestRunnerTest {
                         "unfolded",
                         AudioTestInfo.AudioTestHarness.UNSPECIFIED));
 
-        RtsTestRunner.TestResult result = mRunner.runTestBlocking(dummyTest);
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
 
         assertTrue(dummyTest.isSetupExecuted());
         assertFalse(dummyTest.isLogicExecuted());
-        assertEquals(TestStatus.TEST_STATUS_FAILED, result.getStatus());
-        assertEquals("Setup failed due to missing device", result.getMessage());
+        assertEquals(TestStatus.TEST_STATUS_FAILED, getStatus(result));
+        assertEquals("Setup failed due to missing device", getMessage(result));
         assertTrue(mFakeHostConnection.wasUnbound());
     }
 

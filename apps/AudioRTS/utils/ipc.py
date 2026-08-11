@@ -136,6 +136,36 @@ class SequenceCompletedEvent(IpcMessage):
 
 
 # ==============================================================================
+# Result Sync Messages
+# ==============================================================================
+
+
+@dataclasses.dataclass
+class TestResultEvent(IpcMessage):
+  """Event representing an authoritative test execution result (Phase 2)."""
+
+  test_fqcn: str
+  rts_test_result: audio_rts_api_pb2.RtsTestResult
+  tb_name: str = ""
+
+
+@dataclasses.dataclass
+class PullTestResultsRequest(IpcMessage):
+  """Request from child subprocess to host IPC server to fetch peer test results (Phase 3)."""
+
+  tb_name: str = ""
+
+
+@dataclasses.dataclass
+class PullTestResultsResponse(IpcMessage):
+  """Response from host IPC server containing consolidated peer test results (Phase 3)."""
+
+  results: list[audio_rts_api_pb2.RtsTestResult] = dataclasses.field(
+      default_factory=list
+  )
+
+
+# ==============================================================================
 # Message Handler Configuration
 # ==============================================================================
 

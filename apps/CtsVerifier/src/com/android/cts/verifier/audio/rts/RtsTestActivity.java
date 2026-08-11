@@ -75,101 +75,12 @@ public class RtsTestActivity extends DialogTestListActivity {
                 @Override
                 public void onReceive(Context context, Intent intent) {
                     if (RtsConstants.ACTION_RTS_TEST_FINISHED.equals(intent.getAction())) {
-                        String testFqcn = intent.getStringExtra(RtsConstants.EXTRA_TEST_FQCN);
-                        Log.i(TAG, "Received test finished broadcast for: " + testFqcn);
-
-                        int statusInt =
-                                intent.getIntExtra(
-                                        RtsConstants.EXTRA_TEST_STATUS,
-                                        TestStatus.TEST_STATUS_UNSPECIFIED.getNumber());
-                        TestStatus status = TestStatus.forNumber(statusInt);
-                        if (status == null) {
-                            status = TestStatus.TEST_STATUS_UNSPECIFIED;
+                        if (mAdapter != null) {
+                            mAdapter.loadTestResults();
                         }
-
-                        String message = intent.getStringExtra(RtsConstants.EXTRA_TEST_MESSAGE);
-                        long startTimeMs =
-                                intent.getLongExtra(RtsConstants.EXTRA_START_TIME_MS, -1L);
-                        long endTimeMs = intent.getLongExtra(RtsConstants.EXTRA_END_TIME_MS, -1L);
-                        if (startTimeMs < 0 || endTimeMs < 0) {
-                            Log.w(TAG, testFqcn + " missing start/end time. Setting to now.");
-                            startTimeMs = endTimeMs = System.currentTimeMillis();
-                        }
-
-                        String displayMode = intent.getStringExtra(RtsConstants.EXTRA_DISPLAY_MODE);
-                        if (displayMode == null) {
-                            Log.w(
-                                    TAG,
-                                    "Received broadcast without EXTRA_DISPLAY_MODE. Falling back"
-                                            + " to TestListActivity display mode.");
-                            displayMode = TestListActivity.getDisplayMode(context);
-                        }
-                        setCtsvTestResult(
-                                testFqcn, status, message, displayMode, startTimeMs, endTimeMs);
                     }
                 }
             };
-
-    private void setCtsvTestResult(
-            String testFqcn,
-            TestStatus status,
-            String message,
-            String displayMode,
-            long startTimeMs,
-            long endTimeMs) {
-        boolean passed;
-        switch (status) {
-            case TEST_STATUS_PASSED:
-            case TEST_STATUS_PASSED_ON_COMPLETION:
-            case TEST_STATUS_MARGINAL_PASSED:
-            case TEST_STATUS_SKIPPED:
-            case TEST_STATUS_SKIPPED_UNSUPPORTED_DEVICE:
-            case TEST_STATUS_FAILED_NOT_YET_MANDATED:
-                passed = true;
-                break;
-            case TEST_STATUS_FAILED:
-            case TEST_STATUS_NOT_RUN:
-            case TEST_STATUS_UNSPECIFIED:
-            default:
-                passed = false;
-                break;
-        }
-
-        String ctsvTestId = TestListAdapter.setTestNameSuffix(displayMode, testFqcn);
-        TestResultHistoryCollection historyCollection =
-                mAdapter != null ? mAdapter.getHistoryCollection(ctsvTestId) : null;
-        if (historyCollection == null) {
-            historyCollection = new TestResultHistoryCollection();
-        }
-        var record = new TestResultHistory.ExecutionRecord(startTimeMs, endTimeMs, true);
-        historyCollection.addAll(ctsvTestId, new HashSet<>(Set.of(record)));
-
-        if (passed) {
-            Log.i(
-                    TAG,
-                    "Test: "
-                            + ctsvTestId
-                            + " status: "
-                            + status.name()
-                            + " -> marking as PASS. Message: "
-                            + message);
-            TestResult.setPassedResult(this, ctsvTestId, message, null, historyCollection);
-        } else {
-            Log.i(
-                    TAG,
-                    "Test: "
-                            + ctsvTestId
-                            + " status: "
-                            + status.name()
-                            + " -> marking as FAIL. Message: "
-                            + message);
-            TestResult.setFailedResult(this, ctsvTestId, message, null, historyCollection);
-        }
-
-        if (mAdapter != null) {
-            mAdapter.loadTestResults();
-        }
-    }
 
     public RtsTestActivity() {
         super(

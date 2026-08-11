@@ -56,4 +56,17 @@ public interface HostConnectionBridge {
 
     /** Signals the host to start test execution for the given fully-qualified test class name. */
     void startTest(String testFqcn);
+
+    /** Pulls test execution results from the remote host service. */
+    com.android.cts.audiorts.proto.PullTestResultsResponse pullTestResults();
+
+    /**
+     * Reports the outcome/status of local result sync back to the remote host service.
+     *
+     * @param success Whether the result sync on the DUT was successful.
+     * @param syncedCount The number of results successfully saved into the local device DB.
+     * @param errorMessage Error message details if ingestion failed, or null/empty string if successful.
+     * @return True if the host acknowledged receipt of the sync status.
+     */
+    boolean reportResultSyncStatus(boolean success, int syncedCount, String errorMessage);
 }

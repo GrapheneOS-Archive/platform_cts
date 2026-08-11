@@ -26,6 +26,8 @@ public final class RtsConstants {
     public static final String ACTION_LIST_TESTS = "com.android.cts.verifier.action.LIST_TESTS";
     public static final String ACTION_RTS_TEST_FINISHED =
             "com.android.cts.verifier.action.RTS_TEST_FINISHED";
+    public static final String ACTION_SET_TEST_RESULTS =
+            "com.android.cts.verifier.action.SET_TEST_RESULTS";
 
     // Intent Extras
     public static final String EXTRA_TEST_FQCN = "test_fqcn";
