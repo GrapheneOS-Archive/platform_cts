@@ -20,6 +20,10 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     package="android.personalcontext.cts.testapp">
 
+    <queries>
+        <package android:name="android.personalcontext.cts" />
+    </queries>
+
     <application
         android:testOnly="true">
 
@@ -98,6 +102,16 @@
             </intent-filter>
         </service>
 
+        <service android:name="android.personalcontext.cts.testapp.components.AgentUnderstanderService"
+            android:permission="android.permission.BIND_CONTEXT_COMPONENT_SERVICE"
+            android:exported="true"
+            android:enabled="false"
+            android:privateComputeCore="true">
+            <intent-filter>
+                <action android:name="android.service.personalcontext.UnderstanderService" />
+            </intent-filter>
+        </service>
+
         <!-- Renderers -->
 
         <service android:name="android.personalcontext.cts.testapp.components.Renderer1"
@@ -126,5 +140,46 @@
                 <action android:name="android.service.personalcontext.renderer.InsightRendererService" />
             </intent-filter>
         </service>
+
+        <!-- Voice Interaction / Assistant Services -->
+        <service android:name="android.personalcontext.cts.testapp.components.MyVoiceInteractionService"
+            android:label="@string/voice_interaction_service_label"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true">
+            <meta-data android:name="android.voice_interaction"
+                android:resource="@xml/interaction_service" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+
+        <service android:name="android.personalcontext.cts.testapp.components.MyVoiceInteractionSessionService"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true">
+        </service>
+
+        <service android:name="android.personalcontext.cts.testapp.components.MyRecognitionService"
+            android:label="@string/recognition_service_label"
+            android:permission="android.permission.BIND_RECOGNITION_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
+        <!-- Consent Introduction activity -->
+        <activity android:name="android.personalcontext.cts.testapp.components.ConsentIntroActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.service.personalcontext.action.LAUNCH_PERSONAL_CONTEXT_UNDERSTANDER_CONSENT_INTRO" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Empty activity -->
+        <activity android:name="android.personalcontext.cts.testapp.components.EmptyActivity"
+            android:exported="true" />
     </application>
 </manifest>

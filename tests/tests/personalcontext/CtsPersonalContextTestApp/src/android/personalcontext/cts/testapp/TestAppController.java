@@ -17,10 +17,12 @@
 package android.personalcontext.cts.testapp;
 
 import android.app.Service;
+import android.app.personalcontext.understander.RegistrationResponse;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.IBinder;
+import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.personalcontext.cts.testapp.components.Refiner1;
 import android.personalcontext.cts.testapp.components.Refiner2;
@@ -35,10 +37,10 @@ import android.util.Log;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -50,7 +52,10 @@ public class TestAppController extends Service {
     private static final ScheduledExecutorService sExecutor =
             Executors.newSingleThreadScheduledExecutor();
 
-    public static Map<ComponentName, ITestAppComponentListener> sListeners = new HashMap<>();
+    public static Map<ComponentName, ITestAppComponentListener> sListeners =
+            new ConcurrentHashMap<>();
+
+    private final Binder mBinder = new Binder(this);
 
     /** Gets the current listener for a component. */
     public static ITestAppComponentListener getListener(ComponentName componentName) {
@@ -68,7 +73,7 @@ public class TestAppController extends Service {
     @Override
     public final IBinder onBind(Intent intent) {
         Log.w(TAG, "onBind()");
-        return new Binder(this);
+        return mBinder;
     }
 
     private static final class Binder extends ITestAppController.Stub {
@@ -157,10 +162,62 @@ public class TestAppController extends Service {
             }
         }
 
+        private volatile int mRegistrationResponseCode = RegistrationResponse.RESPONSE_PROCEED;
+        private final RemoteCallbackList<ITestAppEventListener> mEventListeners =
+                new RemoteCallbackList<>();
+
         @Override
         public void killProcess() {
             Log.w(TAG, "killProcess()");
             android.os.Process.killProcess(android.os.Process.myPid());
+        }
+
+        /**
+         * Sets the registration response code (e.g. {@link RegistrationResponse#RESPONSE_PROCEED}
+         * or {@link RegistrationResponse#RESPONSE_CANCEL}) to be returned by
+         * {@link android.personalcontext.cts.testapp.components.ConsentIntroActivity}.
+         */
+        @Override
+        public void setRegistrationResponseCode(int responseCode) {
+            mRegistrationResponseCode = responseCode;
+        }
+
+        /**
+         * Gets the registration response code configured for
+         * {@link android.personalcontext.cts.testapp.components.ConsentIntroActivity}.
+         */
+        @Override
+        public int getRegistrationResponseCode() {
+            return mRegistrationResponseCode;
+        }
+
+        @Override
+        public void registerEventListener(ITestAppEventListener listener) {
+            Log.w(TAG, "registerEventListener()");
+            mEventListeners.register(listener);
+        }
+
+        @Override
+        public void unregisterEventListener(ITestAppEventListener listener) {
+            Log.w(TAG, "unregisterEventListener()");
+            mEventListeners.unregister(listener);
+        }
+
+        @Override
+        public void publishEvent(int eventType) {
+            Log.w(TAG, "publishEvent(" + eventType + ")");
+            final int count = mEventListeners.beginBroadcast();
+            try {
+                for (int i = 0; i < count; i++) {
+                    try {
+                        mEventListeners.getBroadcastItem(i).onEvent(eventType);
+                    } catch (RemoteException e) {
+                        Log.w(TAG, "Failed to deliver event " + eventType, e);
+                    }
+                }
+            } finally {
+                mEventListeners.finishBroadcast();
+            }
         }
 
         private void updateComponentState(boolean enabled, Collection<ComponentName>... components)

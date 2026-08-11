@@ -21,7 +21,10 @@ android_library {
     name: "CtsTestPersonalContextControlLib",
     srcs: [
         "src/**/*.aidl",
+        "src/**/TestAppEvents.java",
+        "src/**/TestAppControllerClient.java",
     ],
+    platform_apis: true,
 }
 
 android_test_helper_app {
@@ -29,6 +32,10 @@ android_test_helper_app {
     defaults: ["cts_support_defaults"],
     srcs: [
         "src/**/*.java",
+    ],
+    exclude_srcs: [
+        "src/**/TestAppEvents.java",
+        "src/**/TestAppControllerClient.java",
     ],
     static_libs: [
         "CtsTestPersonalContextControlLib",
