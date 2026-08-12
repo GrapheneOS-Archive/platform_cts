@@ -1341,7 +1341,7 @@ class VirtualDeviceMirroringTest {
             val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
 
             // Verify activity is initially on the default display, but mirrored.
-            assertActivityOnDisplay(activityComponent, Display.DEFAULT_DISPLAY)
+            assertActivityOnDisplay(activityComponent, userHelper.mainDisplayId)
 
             val mirrored =
                 waitForWindowInfo(
@@ -1389,10 +1389,10 @@ class VirtualDeviceMirroringTest {
 
         virtualDevice.transferTasksFromVirtualDisplay(
             virtualDisplay.display.displayId,
-            Display.DEFAULT_DISPLAY,
+            userHelper.mainDisplayId,
         )
 
-        assertActivityOnDisplay(activityComponent, Display.DEFAULT_DISPLAY)
+        assertActivityOnDisplay(activityComponent, userHelper.mainDisplayId)
     }
 
     /**
@@ -1643,7 +1643,7 @@ class VirtualDeviceMirroringTest {
      * flakiness.
      */
     private fun assertActivityOnDisplay(activityComponent: ComponentName, displayId: Int) {
-        if (displayId == Display.DEFAULT_DISPLAY) {
+        if (displayId == userHelper.mainDisplayId) {
             // Activities reparented to DEFAULT_DISPLAY gain top system focus. Poll until both
             // focused activity and application on DEFAULT_DISPLAY update to the target component.
             wmState.waitForWithAmState(
