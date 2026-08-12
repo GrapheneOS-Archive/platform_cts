@@ -22,13 +22,16 @@ import static android.server.wm.BuildUtils.HW_TIMEOUT_MULTIPLIER;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.PixelFormat;
 import android.os.Binder;
 import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.CtsWindowInfoUtils;
@@ -42,6 +45,8 @@ import android.window.TrustedPresentationThresholds;
 
 import androidx.annotation.NonNull;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
+
+import com.android.window.flags.Flags;
 
 import junit.framework.Assert;
 
@@ -272,6 +277,39 @@ public class TrustedPresentationListenerTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_TRUSTED_PRESENTATION_STRICT_OCCLUSION)
+    public void testTrustedPresentationThresholdGetters_defaultMode() {
+        float alpha = 0.5f;
+        float fractionRendered = 0.9f;
+        int stabilityRequirementMs = 20;
+        TrustedPresentationThresholds thresholds =
+                new TrustedPresentationThresholds(alpha, fractionRendered, stabilityRequirementMs);
+        Assert.assertEquals(
+                TrustedPresentationThresholds.SIGNAL_MODE_TRUSTED_PRESENTATION,
+                thresholds.getSignalMode());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_TRUSTED_PRESENTATION_STRICT_OCCLUSION)
+    public void testTrustedPresentationThresholdGetters_strictMode() {
+        float alpha = 0.5f;
+        float fractionRendered = 0.9f;
+        int stabilityRequirementMs = 20;
+        TrustedPresentationThresholds thresholds =
+                new TrustedPresentationThresholds(
+                        alpha,
+                        fractionRendered,
+                        stabilityRequirementMs,
+                        TrustedPresentationThresholds.SIGNAL_MODE_STRICT_OCCLUSION);
+        Assert.assertEquals(alpha, thresholds.getMinAlpha());
+        Assert.assertEquals(fractionRendered, thresholds.getMinFractionRendered());
+        Assert.assertEquals(stabilityRequirementMs, thresholds.getStabilityRequirementMillis());
+        Assert.assertEquals(
+                TrustedPresentationThresholds.SIGNAL_MODE_STRICT_OCCLUSION,
+                thresholds.getSignalMode());
+    }
+
+    @Test
     public void testEquals() {
         float alpha = 0.5f;
         float fractionRendered = 0.9f;
@@ -281,6 +319,35 @@ public class TrustedPresentationListenerTest {
         TrustedPresentationThresholds thresholdsB =
                 new TrustedPresentationThresholds(alpha, fractionRendered, stabilityRequirementMs);
         Assert.assertEquals(thresholdsA, thresholdsB);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_TRUSTED_PRESENTATION_STRICT_OCCLUSION)
+    public void testEquals_strictMode() {
+        float alpha = 0.5f;
+        float fractionRendered = 0.9f;
+        int stabilityRequirementMs = 20;
+        TrustedPresentationThresholds thresholdsA =
+                new TrustedPresentationThresholds(
+                        alpha,
+                        fractionRendered,
+                        stabilityRequirementMs,
+                        TrustedPresentationThresholds.SIGNAL_MODE_STRICT_OCCLUSION);
+        TrustedPresentationThresholds thresholdsB =
+                new TrustedPresentationThresholds(
+                        alpha,
+                        fractionRendered,
+                        stabilityRequirementMs,
+                        TrustedPresentationThresholds.SIGNAL_MODE_STRICT_OCCLUSION);
+        Assert.assertEquals(thresholdsA, thresholdsB);
+
+        TrustedPresentationThresholds thresholdsC =
+                new TrustedPresentationThresholds(
+                        alpha,
+                        fractionRendered,
+                        stabilityRequirementMs,
+                        TrustedPresentationThresholds.SIGNAL_MODE_TRUSTED_PRESENTATION);
+        Assert.assertFalse(thresholdsA.equals(thresholdsC));
     }
 
     @Test
@@ -323,6 +390,291 @@ public class TrustedPresentationListenerTest {
                 Runnable::run,
                 listener);
         assertResults(listener, List.of(true));
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_TRUSTED_PRESENTATION_STRICT_OCCLUSION)
+    public void testStrictOcclusionMode() throws InterruptedException {
+        WindowManager windowManager = mActivity.getSystemService(WindowManager.class);
+
+        SurfaceView presentationSurfaceView = new SurfaceView(mActivity);
+        SurfaceView occluderSurfaceView = new SurfaceView(mActivity);
+
+        View presentationView = new View(mActivity);
+        presentationView.setBackgroundColor(Color.GREEN);
+
+        View occluderView = new View(mActivity);
+        occluderView.setBackgroundColor(Color.RED);
+
+        final SurfaceControlViewHost[] scvhs = new SurfaceControlViewHost[2];
+        final SurfaceControlViewHost.SurfacePackage[] packages =
+                new SurfaceControlViewHost.SurfacePackage[2];
+
+        try {
+            mActivityRule
+                    .getScenario()
+                    .onActivity(
+                            activity -> {
+                                android.widget.FrameLayout frameLayout =
+                                        new android.widget.FrameLayout(activity);
+                                frameLayout.addView(
+                                        presentationSurfaceView,
+                                        new android.widget.FrameLayout.LayoutParams(100, 100));
+                                frameLayout.addView(
+                                        occluderSurfaceView,
+                                        new android.widget.FrameLayout.LayoutParams(100, 100));
+                                activity.setContentView(frameLayout);
+
+                                // 1. Setup Presentation (Bottom)
+                                scvhs[0] =
+                                        new SurfaceControlViewHost(
+                                                mActivity,
+                                                mActivity.getDisplay(),
+                                                presentationSurfaceView.getHostToken());
+                                packages[0] = scvhs[0].getSurfacePackage();
+                                scvhs[0].setView(presentationView, 100, 100);
+                                presentationSurfaceView.setChildSurfacePackage(packages[0]);
+
+                                // 2. Setup Occluder (Top) - initially translucent
+                                scvhs[1] =
+                                        new SurfaceControlViewHost(
+                                                mActivity,
+                                                mActivity.getDisplay(),
+                                                occluderSurfaceView.getHostToken());
+                                packages[1] = scvhs[1].getSurfacePackage();
+                                // Set occluder as TRANSLUCENT initially
+                                WindowManager.LayoutParams lp =
+                                        new WindowManager.LayoutParams(
+                                                100,
+                                                100,
+                                                WindowManager.LayoutParams.TYPE_APPLICATION,
+                                                0,
+                                                PixelFormat.TRANSLUCENT);
+                                scvhs[1].setView(occluderView, lp);
+                                occluderSurfaceView.setChildSurfacePackage(packages[1]);
+                            });
+
+            waitForViewAttach(presentationView);
+            waitForViewAttach(occluderView);
+
+            // Register listener on the presentation's window token
+            TrustedPresentationThresholds strictThresholds =
+                    new TrustedPresentationThresholds(
+                            1.0f /* minAlpha */,
+                            0.9f /* minFractionRendered */,
+                            100 /* stabilityRequirementMs */,
+                            TrustedPresentationThresholds.SIGNAL_MODE_STRICT_OCCLUSION);
+            Listener listener = new Listener(1 /*numExpectedResults*/);
+            windowManager.registerTrustedPresentationListener(
+                    presentationView.getWindowToken(), strictThresholds, Runnable::run, listener);
+
+            // Should be trusted because occluder is TRANSLUCENT (contentOpaque=false)
+            assertResults(listener, List.of(true));
+
+            // 3. Make the Occluder OPAQUE
+            listener.mReceivedResultsLatch = new CountDownLatch(1);
+            mActivityRule
+                    .getScenario()
+                    .onActivity(
+                            activity -> {
+                                WindowManager.LayoutParams lp =
+                                        new WindowManager.LayoutParams(
+                                                100,
+                                                100,
+                                                WindowManager.LayoutParams.TYPE_APPLICATION,
+                                                0,
+                                                PixelFormat.OPAQUE);
+                                scvhs[1].relayout(lp);
+                            });
+
+            // Should become untrusted because strictFraction becomes 0.0
+            assertResults(listener, List.of(true, false));
+
+        } finally {
+            mActivityRule
+                    .getScenario()
+                    .onActivity(
+                            activity -> {
+                                for (int i = 0; i < 2; i++) {
+                                    if (packages[i] != null) {
+                                        SurfaceControl sc = packages[i].getSurfaceControl();
+                                        if (sc != null) {
+                                            new SurfaceControl.Transaction()
+                                                    .reparent(sc, null)
+                                                    .apply();
+                                        }
+                                        packages[i].release();
+                                    }
+                                    if (scvhs[i] != null) {
+                                        scvhs[i].release();
+                                    }
+                                }
+                            });
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_TRUSTED_PRESENTATION_STRICT_OCCLUSION)
+    public void testCompareOcclusionModes() throws InterruptedException {
+        WindowManager windowManager = mActivity.getSystemService(WindowManager.class);
+
+        SurfaceView presentationASurfaceView = new SurfaceView(mActivity);
+        SurfaceView presentationBSurfaceView = new SurfaceView(mActivity);
+        SurfaceView occluderSurfaceView = new SurfaceView(mActivity);
+
+        View presentationAView = new View(mActivity);
+        presentationAView.setBackgroundColor(Color.BLUE);
+        View presentationBView = new View(mActivity);
+        presentationBView.setBackgroundColor(Color.GREEN);
+        View occluderView = new View(mActivity);
+        occluderView.setBackgroundColor(Color.argb(128, 255, 0, 0)); // Translucent Red
+
+        final SurfaceControlViewHost[] scvhs = new SurfaceControlViewHost[3];
+        final SurfaceControlViewHost.SurfacePackage[] packages =
+                new SurfaceControlViewHost.SurfacePackage[3];
+
+        try {
+            mActivityRule
+                    .getScenario()
+                    .onActivity(
+                            activity -> {
+                                android.widget.FrameLayout root =
+                                        new android.widget.FrameLayout(activity);
+                                android.widget.LinearLayout container =
+                                        new android.widget.LinearLayout(activity);
+                                container.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+
+                                container.addView(
+                                        presentationASurfaceView,
+                                        new android.widget.LinearLayout.LayoutParams(100, 100));
+                                container.addView(
+                                        presentationBSurfaceView,
+                                        new android.widget.LinearLayout.LayoutParams(100, 100));
+
+                                root.addView(
+                                        container,
+                                        new android.widget.FrameLayout.LayoutParams(200, 100));
+                                root.addView(
+                                        occluderSurfaceView,
+                                        new android.widget.FrameLayout.LayoutParams(200, 100));
+                                activity.setContentView(root);
+
+                                // 1. Setup Presentation A (Default Mode)
+                                scvhs[0] =
+                                        new SurfaceControlViewHost(
+                                                mActivity,
+                                                mActivity.getDisplay(),
+                                                presentationASurfaceView.getHostToken());
+                                packages[0] = scvhs[0].getSurfacePackage();
+                                scvhs[0].setView(presentationAView, 100, 100);
+                                presentationASurfaceView.setChildSurfacePackage(packages[0]);
+
+                                // 2. Setup Presentation B (Strict Mode)
+                                scvhs[1] =
+                                        new SurfaceControlViewHost(
+                                                mActivity,
+                                                mActivity.getDisplay(),
+                                                presentationBSurfaceView.getHostToken());
+                                packages[1] = scvhs[1].getSurfacePackage();
+                                scvhs[1].setView(presentationBView, 100, 100);
+                                presentationBSurfaceView.setChildSurfacePackage(packages[1]);
+
+                                // 3. Setup Occluder (Initially Translucent)
+                                scvhs[2] =
+                                        new SurfaceControlViewHost(
+                                                mActivity,
+                                                mActivity.getDisplay(),
+                                                occluderSurfaceView.getHostToken());
+                                packages[2] = scvhs[2].getSurfacePackage();
+                                WindowManager.LayoutParams lp =
+                                        new WindowManager.LayoutParams(
+                                                200,
+                                                100,
+                                                WindowManager.LayoutParams.TYPE_APPLICATION,
+                                                0,
+                                                PixelFormat.TRANSLUCENT);
+                                scvhs[2].setView(occluderView, lp);
+                                occluderSurfaceView.setChildSurfacePackage(packages[2]);
+                            });
+
+            waitForViewAttach(presentationAView);
+            waitForViewAttach(presentationBView);
+            waitForViewAttach(occluderView);
+
+            TrustedPresentationThresholds defaultThresholds =
+                    new TrustedPresentationThresholds(
+                            1.0f /* minAlpha */,
+                            0.9f /* minFractionRendered */,
+                            100 /* stabilityRequirementMs */,
+                            TrustedPresentationThresholds.SIGNAL_MODE_TRUSTED_PRESENTATION);
+            TrustedPresentationThresholds strictThresholds =
+                    new TrustedPresentationThresholds(
+                            1.0f /* minAlpha */,
+                            0.9f /* minFractionRendered */,
+                            100 /* stabilityRequirementMs */,
+                            TrustedPresentationThresholds.SIGNAL_MODE_STRICT_OCCLUSION);
+
+            Listener defaultListener = new Listener(1);
+            Listener strictListener = new Listener(1);
+
+            windowManager.registerTrustedPresentationListener(
+                    presentationAView.getWindowToken(),
+                    defaultThresholds,
+                    Runnable::run,
+                    defaultListener);
+            windowManager.registerTrustedPresentationListener(
+                    presentationBView.getWindowToken(),
+                    strictThresholds,
+                    Runnable::run,
+                    strictListener);
+
+            // Behavior Comparison:
+            // Default Mode (A): Should be UNTRUSTED because it's covered by a translucent window
+            // handle.
+            // Strict Mode (B): Should be TRUSTED because the occluder is not OPAQUE.
+
+            // Note: Since default starts as untrusted, it won't send 'true'.
+            // We expect strictListener to receive 'true'.
+            assertResults(strictListener, List.of(true));
+            assertEquals(0, defaultListener.mResults.size());
+
+            // Now make the occluder OPAQUE
+            strictListener.mReceivedResultsLatch = new CountDownLatch(1);
+            defaultListener.mReceivedResultsLatch = new CountDownLatch(1);
+
+            mActivityRule
+                    .getScenario()
+                    .onActivity(
+                            activity -> {
+                                WindowManager.LayoutParams lp =
+                                        new WindowManager.LayoutParams(
+                                                200,
+                                                100,
+                                                WindowManager.LayoutParams.TYPE_APPLICATION,
+                                                0,
+                                                PixelFormat.OPAQUE);
+                                scvhs[2].relayout(lp);
+                            });
+
+            // Now Strict Mode should also become UNTRUSTED
+            assertResults(strictListener, List.of(true, false));
+            // Default Mode still untrusted (size stays 0 or receives false if it ever flickered
+            // true)
+            assertTrue(
+                    defaultListener.mResults.isEmpty()
+                            || !defaultListener.mResults.get(defaultListener.mResults.size() - 1));
+
+        } finally {
+            mActivityRule
+                    .getScenario()
+                    .onActivity(
+                            activity -> {
+                                for (int i = 0; i < 3; i++) {
+                                    if (packages[i] != null) packages[i].release();
+                                    if (scvhs[i] != null) scvhs[i].release();
+                                }
+                            });
+        }
     }
 
     static boolean wait(CountDownLatch latch, long waitTimeMs) {
