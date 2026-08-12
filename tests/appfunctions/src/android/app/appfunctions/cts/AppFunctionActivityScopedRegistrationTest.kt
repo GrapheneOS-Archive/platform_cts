@@ -93,7 +93,7 @@ class AppFunctionActivityScopedRegistrationTest {
 
         setInteractionAllowlist(
             CtsApp.TEST_ALLOWLIST_PACKAGE,
-            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+            listOf(CtsApp.TEST_ALLOWLIST_PACKAGE, DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
         )
 
         assertFunctionEnabledState(

@@ -44,6 +44,7 @@ class TestAppFunctionRegistrationService : Service() {
                         manager.registerAppFunction(functionId, mainExecutor, function)
                     registrations[functionId] = registration
                 } catch (e: Exception) {
+                    Log.e(TAG, "Failed to register", e)
                     return false
                 }
                 Log.d(TAG, "Registered callback for function id $functionId")
@@ -78,6 +79,7 @@ class TestAppFunctionRegistrationService : Service() {
                 try {
                     registrations[functionId]?.unregister()
                 } catch (e: Exception) {
+                    Log.e(TAG, "Failed to register", e)
                     return false
                 }
                 registrations.remove(functionId)
@@ -105,6 +107,8 @@ class TestAppFunctionRegistrationService : Service() {
             GetUris.GET_URIS_FUNCTION_ID -> GetUris()
             ConcatStrings.ACTIVITY_CONCAT_STRINGS_FUNCTION_ID -> ConcatStrings()
             CheckAttribution.CHECK_ATTRIBUTION_FUNCTION_ID -> CheckAttribution()
+            "dynamicAddSystem" -> ConcatStrings()
+            "dynamicAddSelf" -> ConcatStrings()
             else -> throw IllegalArgumentException("Unknown function id $functionId")
         }
     }
