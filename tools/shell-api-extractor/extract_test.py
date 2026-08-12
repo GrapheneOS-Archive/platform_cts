@@ -154,6 +154,76 @@ class ExtractTest(unittest.TestCase):
         self.assertEqual(scroll_mapping["class"], "InputShellCommand")
         self.assertEqual(scroll_mapping["method"], "runScroll")
 
+    def test_bmgr_extraction(self):
+        bmgr_file = os.path.join(
+            self.root_dir,
+            "frameworks/base/cmds/bmgr/cmds/bmgr/src/com/android/commands/bmgr/Bmgr.java"
+        )
+        if not os.path.exists(bmgr_file):
+            self.skipTest(f"Bmgr.java not found at {bmgr_file}")
+
+        mappings, service_class = extract.extract_mappings(bmgr_file, self.root_dir)
+        service_name = extract.resolve_service_name(bmgr_file, service_class, {})
+        self.assertEqual(service_name, "bmgr")
+        self.assertIn("backup", mappings)
+        self.assertIn("restore", mappings)
+        self.assertIn("run", mappings)
+        self.assertIn("enable", mappings)
+        self.assertIn("enabled", mappings)
+        self.assertIn("list", mappings)
+        self.assertIn("transport", mappings)
+        self.assertIn("wipe", mappings)
+        self.assertIn("fullbackup", mappings)
+        self.assertIn("backupnow", mappings)
+        self.assertIn("cancel", mappings)
+        self.assertIn("init", mappings)
+        self.assertIn("activate", mappings)
+        self.assertIn("activated", mappings)
+        self.assertIn("autorestore", mappings)
+        self.assertIn("scheduling", mappings)
+        self.assertIn("whitelist", mappings)
+
+        backup_mapping = mappings["backup"][0]
+        self.assertEqual(backup_mapping["package"], "android.app.backup")
+        self.assertEqual(backup_mapping["class"], "IBackupManager")
+        self.assertEqual(backup_mapping["method"], "dataChangedForUser")
+        self.assertEqual(backup_mapping["parameters"], ["int", "java.lang.String"])
+
+        run_mapping = mappings["run"][0]
+        self.assertEqual(run_mapping["package"], "android.app.backup")
+        self.assertEqual(run_mapping["class"], "IBackupManager")
+        self.assertEqual(run_mapping["method"], "backupNowForUser")
+        self.assertEqual(run_mapping["parameters"], ["int"])
+
+    def test_netpolicy_extraction(self):
+        netpolicy_file = os.path.join(
+            self.root_dir,
+            "frameworks/base/services/core/java/com/android/server/net/NetworkPolicyManagerShellCommand.java"
+        )
+        if not os.path.exists(netpolicy_file):
+            self.skipTest(f"NetworkPolicyManagerShellCommand.java not found at {netpolicy_file}")
+
+        mappings, service_class = extract.extract_mappings(netpolicy_file, self.root_dir)
+        service_name = extract.resolve_service_name(netpolicy_file, service_class, {})
+        self.assertEqual(service_name, "netpolicy")
+        self.assertIn("get", mappings)
+        self.assertIn("set", mappings)
+        self.assertIn("list", mappings)
+        self.assertIn("add", mappings)
+        self.assertIn("remove", mappings)
+        self.assertIn("start-watching", mappings)
+        self.assertIn("stop-watching", mappings)
+
+        get_mapping = mappings["get"][0]
+        self.assertEqual(get_mapping["package"], "com.android.server.net")
+        self.assertEqual(get_mapping["class"], "NetworkPolicyManagerService")
+        self.assertEqual(get_mapping["method"], "getRestrictBackground")
+
+        set_mapping = mappings["set"][0]
+        self.assertEqual(set_mapping["package"], "com.android.server.net")
+        self.assertEqual(set_mapping["class"], "NetworkPolicyManagerService")
+        self.assertEqual(set_mapping["method"], "setWifiMeteredOverride")
+
     def test_strip_comments(self):
         code = '''
         String url = "http://example.com/api"; // end-of-line comment
@@ -171,3 +241,4 @@ class ExtractTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
