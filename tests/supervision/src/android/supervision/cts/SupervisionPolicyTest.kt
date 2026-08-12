@@ -30,6 +30,7 @@ import android.app.usage.AppUsageDurationQuery
 import android.app.usage.UsageStatsManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.annotations.NotificationsTest
@@ -40,6 +41,7 @@ import com.android.bedstead.nene.utils.Poll
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.bedstead.testapp.TestAppInstance
 import com.android.compatibility.common.util.ApiTest
+import com.android.compatibility.common.util.SystemUtil.runShellCommand
 import com.android.compatibility.common.util.supervision.waitForSupervisionRoleHolderRemoved
 import com.android.compatibility.common.util.supervision.withSupervisionRoleHeld
 import com.android.eventlib.EventLogs
@@ -381,48 +383,18 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
             withSupervisionApps(count = 1) { (supervisionApp) ->
                 val targetPkg = testApp.packageName()
-
-                val timeZone = ZoneId.systemDefault()
-                val today = LocalDate.now(timeZone)
-                // Query baseline usage accumulated earlier today to set the limit relative to
-                // existing usage, preventing immediate app suspension from leftover usage across
-                // sequential test runs.
-                val baselineUsage = getAppUsageForPackage(today, timeZone, targetPkg)
-
-                val policy =
-                    PackageUsagePolicy.Builder(targetPkg, PackageUsagePolicy.TYPE_TIME_LIMIT)
-                        .setTimeLimit(Duration.ofMillis(baselineUsage + 3000L))
-                        .build()
-
-                val expectedPolicy =
-                    PackageUsagePolicy.Builder(policy).setVersion(policy.version + 1).build()
-
-                supervisionApp.supervisionManager().setPolicy(policy)
-
-                // Wait for the policy to be processed by SupervisionService and broadcasted to
-                // supervision apps before launching the test app.
-                val onPolicyChangedEvent =
-                    supervisionApp.events().policyChanged().wherePolicy().isEqualTo(expectedPolicy)
-                assertThat(onPolicyChangedEvent).eventOccurredWithin(TIMEOUT)
-                assertThat(supervisionApp.supervisionManager().getPolicies())
-                    .contains(expectedPolicy)
-
-                assertThat(isPackageSuspended(targetPkg)).isFalse()
+                setAndVerifyPackageUsageTimeLimitPolicy(
+                    supervisionApp,
+                    targetPkg,
+                    Duration.ofSeconds(3),
+                )
 
                 launchAppAndEnsureForeground(targetPkg)
-
                 try {
-                    // Poll until package suspension is triggered upon reaching the time limit,
-                    // using TIMEOUT (60s) to account for timing variations in app launching and
-                    // UsageStats registering foreground usage.
-                    Poll.forValue("package suspended") { isPackageSuspended(targetPkg) }
-                        .toBeEqualTo(true)
-                        .timeout(TIMEOUT)
-                        .errorOnFail()
-                        .await()
+                    awaitPackageSuspendedState(targetPkg, suspended = true)
                 } finally {
                     // Ensure the test app is force-stopped even if polling fails or times out.
-                    testApp.pkg().forceStop()
+                    stopAndAwaitTermination(testApp)
                 }
             }
         }
@@ -480,7 +452,7 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
                         .errorOnFail()
                         .await()
 
-                testApp.pkg().forceStop()
+                stopAndAwaitTermination(testApp)
 
                 val accumulatedUsage = baselineUsage + usageTimeMs
 
@@ -649,6 +621,106 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         }
     }
 
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.supervision.PackageUsagePolicy.Builder#setPackageName",
+                "android.app.supervision.PackageUsagePolicy.Builder#setTimeLimit",
+                "android.app.supervision.PackageUsagePolicy.Builder#setType",
+                "android.app.supervision.PackageUsagePolicy#getPackageName",
+                "android.app.supervision.PackageUsagePolicy#getTimeLimit",
+                "android.app.supervision.PackageUsagePolicy#getType",
+                "android.app.supervision.Policy.Builder#build",
+                "android.app.supervision.Policy.Builder#setVersion",
+                "android.app.supervision.SupervisionAppService#onPolicyChanged",
+                "android.app.supervision.SupervisionManager#getPolicies",
+                "android.app.supervision.SupervisionManager#setPolicy",
+                "android.app.usage.UsageStatsManager#queryAppUsageDuration",
+                "android.content.pm.PackageManager#isPackageSuspended",
+            ]
+    )
+    @RequireFlagsEnabled(
+        Flags.FLAG_ENABLE_SUPERVISION_PACKAGE_USAGE_APIS,
+        Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS,
+    )
+    fun setPolicy_packageUsagePolicy_dailyUsageReset_unsuspendsApp() {
+        withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
+            withSupervisionApps(count = 1) { (supervisionApp) ->
+                val targetPkg = testApp.packageName()
+                val expectedPolicy =
+                    setAndVerifyPackageUsageTimeLimitPolicy(
+                        supervisionApp,
+                        targetPkg,
+                        Duration.ofSeconds(3),
+                    )
+
+                launchAppAndEnsureForeground(targetPkg)
+                try {
+                    awaitPackageSuspendedState(targetPkg, suspended = true)
+                } finally {
+                    stopAndAwaitTermination(testApp)
+                }
+
+                // Advance system clock to 00:00:01 of the next calendar day to trigger midnight
+                // alarm & daily usage reset
+                withSystemTimeAdvancedToNextDayStart {
+                    awaitPackageSuspendedState(targetPkg, suspended = false)
+                    assertThat(supervisionApp.supervisionManager().getPolicies())
+                        .contains(expectedPolicy)
+                }
+            }
+        }
+    }
+
+    /** Force-stops app and waits until process terminates. */
+    private fun stopAndAwaitTermination(testApp: TestAppInstance) {
+        testApp.pkg().forceStop()
+        Poll.forValue("test app process terminated") { testApp.process() }
+            .toBeNull()
+            .timeout(Duration.ofSeconds(5))
+            .errorOnFail()
+            .await()
+    }
+
+    /** Polls until package suspension state matches [suspended]. */
+    private fun awaitPackageSuspendedState(packageName: String, suspended: Boolean) {
+        Poll.forValue("package suspended = $suspended") { isPackageSuspended(packageName) }
+            .toBeEqualTo(suspended)
+            .timeout(TIMEOUT)
+            .errorOnFail()
+            .await()
+    }
+
+    /**
+     * Safely advances system time to 00:00:01 of the next day for [action], restoring initial time
+     * in finally.
+     */
+    private inline fun withSystemTimeAdvancedToNextDayStart(action: () -> Unit) {
+        val originalAutoTime = TestApis.settings().global().getInt("auto_time", 1)
+        val startRealtime = SystemClock.elapsedRealtime()
+        val startWallTime = System.currentTimeMillis()
+
+        val timeZone = ZoneId.systemDefault()
+        val nextDayOneSecMillis =
+            LocalDate.now(timeZone)
+                .plusDays(1)
+                .atTime(0, 0, 1)
+                .atZone(timeZone)
+                .toInstant()
+                .toEpochMilli()
+
+        try {
+            TestApis.settings().global().putInt("auto_time", 0)
+            runShellCommand("cmd alarm set-time $nextDayOneSecMillis")
+            action()
+        } finally {
+            val elapsed = SystemClock.elapsedRealtime() - startRealtime
+            runShellCommand("cmd alarm set-time ${startWallTime + elapsed}")
+            TestApis.settings().global().putInt("auto_time", originalAutoTime)
+        }
+    }
+
     private fun verifyAndClearNotification(
         notificationListener: NotificationListener,
         targetPkg: String,
@@ -735,7 +807,7 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         supervisionApp: TestAppInstance,
         expectEnabled: Boolean,
         expectSuspended: Boolean,
-    ) {
+    ): PackageUsagePolicy {
         // If the app is already in the expected state, then no broadcast will be sent.
         val expectBroadcast = getApplicationEnabledState(policy.packageName) != expectEnabled
         val expectedPolicy =
@@ -751,13 +823,15 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         assertThat(supervisionApp.supervisionManager().getPolicies()).contains(expectedPolicy)
         assertThat(getApplicationEnabledState(policy.packageName)).isEqualTo(expectEnabled)
         assertThat(isPackageSuspended(policy.packageName)).isEqualTo(expectSuspended)
+
+        return expectedPolicy
     }
 
     private fun setAndVerifyPackageUsageTimeLimitPolicy(
         supervisionApp: TestAppInstance,
         targetPkg: String,
         usageLimit: Duration,
-    ) {
+    ): PackageUsagePolicy {
         val timeZone = ZoneId.systemDefault()
         val today = LocalDate.now(timeZone)
         val baselineUsage = getAppUsageForPackage(today, timeZone, targetPkg)
@@ -768,7 +842,7 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
                 .setTimeLimit(Duration.ofMillis(limitMs))
                 .build()
 
-        setAndVerifyPackageUsagePolicy(
+        return setAndVerifyPackageUsagePolicy(
             policy,
             supervisionApp,
             expectEnabled = true,
