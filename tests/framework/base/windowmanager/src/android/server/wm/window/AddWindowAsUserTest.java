@@ -21,7 +21,6 @@ import static android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import android.app.Flags;
 import android.content.Context;
 import android.hardware.display.DisplayManager;
 import android.os.UserHandle;
@@ -38,17 +37,6 @@ public class AddWindowAsUserTest extends ActivityManagerTestBase  {
 
     @Test
     public void testAddWindowSecondaryUser() {
-        if (!Flags.enableDynamicDisplayRetrieval()) {
-            // Context#getDisplayId() always returns the default display ID, even if it is called
-            // from an app running as a passenger user on secondary display (b/356478691).
-            // To work around it, let's set the correct display ID manually.
-            // When the enable_dynamic_display_retrieval flag is fully enabled, remove this
-            // workaround
-            final int myDisplayId = getMainDisplayId();
-            if (mContext.getDisplayId() != myDisplayId) {
-                mContext.updateDisplay(myDisplayId);
-            }
-        }
 
         // Get original userId from context first, not every platform use SYSTEM as default user.
         final int myUserId = mContext.getUserId();
