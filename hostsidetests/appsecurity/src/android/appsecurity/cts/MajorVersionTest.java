@@ -41,7 +41,6 @@ public class MajorVersionTest extends BaseAppSecurityTest {
     @Before
     public void setUp() throws Exception {
         Utils.prepareSingleUser(getDevice());
-        getDevice().uninstallPackage(PKG);
     }
 
     @After
