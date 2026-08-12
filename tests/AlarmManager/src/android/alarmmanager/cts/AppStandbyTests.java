@@ -363,10 +363,13 @@ public class AppStandbyTests {
         setPowerAllowlisted(false);
         setBatteryCharging(true);
         mConfigHelper.restoreAll();
-        final Intent cancelAlarmsIntent = new Intent(TestAlarmScheduler.ACTION_CANCEL_ALL_ALARMS);
-        cancelAlarmsIntent.setComponent(mAlarmScheduler);
-        sContext.sendBroadcast(cancelAlarmsIntent);
+        cancelAlarms();
         sContext.unregisterReceiver(mAlarmStateReceiver);
+    }
+
+    private void cancelAlarms() throws InterruptedException {
+        final Intent cancelAlarmsIntent = new Intent(TestAlarmScheduler.ACTION_CANCEL_ALL_ALARMS);
+        sendBroadcastAndWait(cancelAlarmsIntent);
     }
 
     @AfterClass
