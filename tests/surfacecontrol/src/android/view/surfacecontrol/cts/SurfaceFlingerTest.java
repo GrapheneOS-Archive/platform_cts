@@ -71,7 +71,7 @@ public class SurfaceFlingerTest {
         assumeScreenOffSupported();
 
         mInitialAodState =
-                Settings.Secure.getInt(mContentResolver, Settings.Secure.DOZE_ALWAYS_ON, 0);
+                Settings.Secure.getInt(mContentResolver, Settings.Secure.DOZE_ALWAYS_ON, -1);
         Settings.Secure.putInt(mContentResolver, Settings.Secure.DOZE_ALWAYS_ON, 0);
 
         mInitialStayOnWhilePluggedInSetting =
@@ -81,7 +81,11 @@ public class SurfaceFlingerTest {
 
     @After
     public void tearDown() {
-        Settings.Secure.putInt(mContentResolver, Settings.Secure.DOZE_ALWAYS_ON, mInitialAodState);
+        if (mInitialAodState == -1) {
+            SystemUtil.runShellCommand("settings delete secure " + Settings.Secure.DOZE_ALWAYS_ON);
+        } else {
+            Settings.Secure.putInt(mContentResolver, Settings.Secure.DOZE_ALWAYS_ON, mInitialAodState);
+        }
         Settings.Global.putInt(
                 mContentResolver,
                 Settings.Global.STAY_ON_WHILE_PLUGGED_IN,
