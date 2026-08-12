@@ -41,6 +41,7 @@ import android.service.autofill.augmented.FillRequest;
 import android.service.autofill.augmented.FillResponse;
 import android.util.ArraySet;
 import android.util.Log;
+import android.view.autofill.AutofillId;
 import android.view.autofill.AutofillManager;
 
 import androidx.annotation.NonNull;
@@ -247,6 +248,35 @@ public class CtsAugmentedAutofillService extends AugmentedAutofillService {
 
         private List<Throwable> mExceptions;
         private boolean mReportUnhandledFillRequest = true;
+        private boolean mIgnoreAccessibilityFocusChanges = false;
+
+        /**
+         * Sets whether this {@link AugmentedReplier} should ignore augmented fill requests
+         * triggered by outer container accessibility focus events
+         * (`AutofillId.getAutofillVirtualId() < Helper.MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT`).
+         *
+         * <p>When testing Augmented Autofill interaction with WebView, WebView dispatches
+         * accessibility focus events on outer container nodes right when view focus synchronizes.
+         * These events prompt AutofillManager to send secondary `AugmentedFillRequest` Binder calls
+         * once standard responses are consumed (`onSuccess(null)`).
+         *
+         * <p>By enabling this option (`true`), tests can focus exclusively on verifying the primary
+         * augmented requests triggered for inner HTML DOM elements (`>=
+         * Helper.MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT`), while safely dropping intermediate
+         * container accessibility focus requests once primary canned responses are popped.
+         */
+        public void setIgnoreAccessibilityFocusChanges(boolean ignore) {
+            mIgnoreAccessibilityFocusChanges = ignore;
+        }
+
+        /**
+         * Returns whether this {@link AugmentedReplier} is ignoring augmented fill requests
+         * triggered by outer container accessibility focus events
+         * (`AutofillId.getAutofillVirtualId() < Helper.MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT`).
+         */
+        public boolean isIgnoringAccessibilityFocusChanges() {
+            return mIgnoreAccessibilityFocusChanges;
+        }
 
         private AugmentedReplier() {
         }
@@ -282,9 +312,35 @@ public class CtsAugmentedAutofillService extends AugmentedAutofillService {
          * Gets the next fill request, in the order received.
          */
         public AugmentedFillRequest getNextFillRequest() {
+            return getNextFillRequest(mIgnoreAccessibilityFocusChanges);
+        }
+
+        /**
+         * Gets the next fill request, filtering out container accessibility focus requests if
+         * {@code ignoreAccessibilityFocus} is true.
+         */
+        public AugmentedFillRequest getNextFillRequest(boolean ignoreAccessibilityFocus) {
             AugmentedFillRequest request;
             try {
-                request = mFillRequests.poll(AUGMENTED_FILL_TIMEOUT.ms(), TimeUnit.MILLISECONDS);
+                while (true) {
+                    request =
+                            mFillRequests.poll(AUGMENTED_FILL_TIMEOUT.ms(), TimeUnit.MILLISECONDS);
+                    if (request != null && ignoreAccessibilityFocus) {
+                        AutofillId id = request.request.getFocusedId();
+                        if (id != null
+                                && id.isVirtual()
+                                && id.getAutofillVirtualId()
+                                        < Helper.MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT) {
+                            Log.d(
+                                    TAG,
+                                    "getNextFillRequest(): ignoring accessibility focus request for"
+                                            + " id "
+                                            + id);
+                            continue;
+                        }
+                    }
+                    break;
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("Interrupted", e);
@@ -330,11 +386,23 @@ public class CtsAugmentedAutofillService extends AugmentedAutofillService {
             mFillRequests.clear();
             mExceptions = null;
             mReportUnhandledFillRequest = true;
+            mIgnoreAccessibilityFocusChanges = false;
         }
 
         private void handleOnFillRequest(@NonNull Context context, @NonNull FillRequest request,
                 @NonNull CancellationSignal cancellationSignal, @NonNull FillController controller,
                 @NonNull FillCallback callback) {
+            AutofillId id = request.getFocusedId();
+            if (mIgnoreAccessibilityFocusChanges
+                    && id != null
+                    && id.isVirtual()
+                    && id.getAutofillVirtualId() < Helper.MIN_VIRTUAL_ID_FOR_HTML_DOM_ELEMENT) {
+                Log.d(
+                        TAG,
+                        "handleOnFillRequest(): ignoring secondary accessibility focus id " + id);
+                callback.onSuccess(null);
+                return;
+            }
             final AugmentedFillRequest myRequest = new AugmentedFillRequest(request,
                     cancellationSignal, controller, callback);
             Log.d(TAG, "offering " + myRequest);
