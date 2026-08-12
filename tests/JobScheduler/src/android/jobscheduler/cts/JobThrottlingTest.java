@@ -144,6 +144,9 @@ public class JobThrottlingTest {
 
     @Before
     public void setUp() throws Exception {
+        // Disable DeviceConfig sync during the test run to prevent background flag syncing
+        // services (like Phenotype/GMS) from overriding the custom test configuration properties.
+        mUiDevice.executeShellCommand("device_config set_sync_disabled_for_tests until_reboot");
         mPowerManager = mContext.getSystemService(PowerManager.class);
 
         makeTestPackageIdle();
@@ -1310,6 +1313,9 @@ public class JobThrottlingTest {
 
         // Reduce allowed time for testing.
         mDeviceConfigStateHelper.set("qc_allowed_time_per_period_rare_ms", "60000");
+        // Set battery level to 100% before unplugging to prevent automatic battery saver
+        // from triggering if the physical device's battery is low in the test lab.
+        BatteryUtils.runDumpsysBatterySetLevel(100);
         setChargingState(false);
         setTestPackageStandbyBucket(Bucket.RARE);
 
@@ -1317,6 +1323,9 @@ public class JobThrottlingTest {
         runJob();
         assertTrue("New job didn't start",
                 mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
+        // Force the package state to idle immediately to transition the app's effective
+        // standby bucket from ACTIVE back to RARE and start enforcing standard quota limits.
+        makeTestPackageIdle();
 
         Thread.sleep(60000);
 
@@ -1507,6 +1516,8 @@ public class JobThrottlingTest {
 
     @After
     public void tearDown() throws Exception {
+        // Re-enable DeviceConfig sync after the test finishes.
+        mUiDevice.executeShellCommand("device_config set_sync_disabled_for_tests none");
         AppOpsUtils.reset(TEST_APP_PACKAGE);
         // Lock thermal service to not throttling
         ThermalUtils.overrideThermalNotThrottling();
