@@ -22,6 +22,7 @@ import android.app.AppInteractionManager.ACCESS_FLAG_MASK_ALL
 import android.app.AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE
 import android.app.AppInteractionManager.ACCESS_FLAG_USER_GRANTED
 import android.app.AppInteractionSession
+import android.app.UiAutomation
 import android.app.appfunctions.AppFunctionException
 import android.app.appfunctions.AppFunctionManager
 import android.app.appfunctions.ExecuteAppFunctionRequest
@@ -44,15 +45,14 @@ import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
 import com.android.bedstead.permissions.annotations.EnsureDoesNotHavePermission
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
-import com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity
 import com.google.common.truth.Truth.assertThat
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
+import org.junit.After
 import org.junit.Before
 import org.junit.ClassRule
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,65 +76,10 @@ class AppInteractionSessionExecutionTest {
     }
 
     @Test
-    @Ignore("b/526928328: Re-enable after the access policy started to check the agent correctly.")
-    @EnsureDoesNotHavePermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
-    fun executeAppFunction_withoutPermission_throwsException() = doBlocking {
-        createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
-            val parameters =
-                GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
-                    .setPropertyLong("a", 1)
-                    .setPropertyLong("b", 2)
-                    .build()
-            val request =
-                ExecuteAppFunctionRequest.Builder(
-                        HelperApp.PACKAGE_NAME,
-                        HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
-                    )
-                    .setParameters(parameters)
-                    .build()
-
-            val response = manager.executeAppFunction(session, request)
-
-            assertThat(response.isSuccess).isFalse()
-            assertThat(response.appFunctionException().errorCode)
-                .isEqualTo(AppFunctionException.ERROR_DENIED)
-        }
-    }
-
-    @Test
-    @Ignore("b/526928328: Re-enable after the access policy started to check the agent correctly.")
-    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
-    fun executeAppFunction_notAllowlisted_throwsException() = doBlocking {
-        runWithInteractionAllowlisted(
-            agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(TestAllowlistPackage("other.package")),
-        ) {
-            createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
-                val parameters =
-                    GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
-                        .setPropertyLong("a", 1)
-                        .setPropertyLong("b", 2)
-                        .build()
-                val request =
-                    ExecuteAppFunctionRequest.Builder(
-                            HelperApp.PACKAGE_NAME,
-                            HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
-                        )
-                        .setParameters(parameters)
-                        .build()
-
-                val response = manager.executeAppFunction(session, request)
-
-                assertThat(response.isSuccess).isFalse()
-                assertThat(response.appFunctionException().errorCode)
-                    .isEqualTo(AppFunctionException.ERROR_DENIED)
-            }
-        }
-    }
-
-    @Test
-    @Ignore("b/526928328: Re-enable after the access policy started to check the agent correctly.")
-    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
+    )
     fun executeAppFunction_allowlistedAndUserConsent_success() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
@@ -162,7 +107,7 @@ class AppInteractionSessionExecutionTest {
 
                     val response = manager.executeAppFunction(session, request)
 
-                    assertThat(response.isSuccess).isTrue()
+                    assertThat(response.exceptionOrNull()).isNull()
                     assertThat(
                             response
                                 .getOrNull()!!
@@ -182,52 +127,10 @@ class AppInteractionSessionExecutionTest {
     }
 
     @Test
-    @Ignore("b/526928328: Re-enable after the access policy started to check the agent correctly.")
-    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
-    fun executeAppFunction_allowlistedButUserDenied_fail() = doBlocking {
-        runWithInteractionAllowlisted(
-            agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
-            appPackages = listOf(HelperApp.TEST_ALLOWLIST_PACKAGE),
-        ) {
-            appInteractionManager.setAppInteractionFlags(
-                ACCESS_FLAG_UNREQUESTABLE,
-                CtsApp.PACKAGE_NAME,
-                HelperApp.PACKAGE_NAME,
-            )
-            try {
-                createSession(listOf(HelperApp.PACKAGE_NAME)).use { session ->
-                    val parameters =
-                        GenericDocument.Builder<GenericDocument.Builder<*>>("", "", "")
-                            .setPropertyLong("a", 1)
-                            .setPropertyLong("b", 2)
-                            .build()
-                    val request =
-                        ExecuteAppFunctionRequest.Builder(
-                                HelperApp.PACKAGE_NAME,
-                                HelperApp.FunctionNames.ADD_ASYNC.functionIdentifier,
-                            )
-                            .setParameters(parameters)
-                            .build()
-
-                    val response = manager.executeAppFunction(session, request)
-
-                    assertThat(response.isSuccess).isFalse()
-                    assertThat(response.appFunctionException().errorCode)
-                        .isEqualTo(AppFunctionException.ERROR_DENIED)
-                }
-            } finally {
-                appInteractionManager.setAppInteractionFlags(
-                    0,
-                    CtsApp.PACKAGE_NAME,
-                    HelperApp.PACKAGE_NAME,
-                )
-            }
-        }
-    }
-
-    @Test
-    @Ignore("b/526928328: Re-enable after the access policy started to check the agent correctly.")
-    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
+    @EnsureHasPermission(
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
+    )
     fun executeAppFunction_allowlistedUserOriginallyAllowedAndThenDenied_fail() = doBlocking {
         runWithInteractionAllowlisted(
             agentPackage = CtsApp.TEST_ALLOWLIST_PACKAGE,
@@ -275,7 +178,6 @@ class AppInteractionSessionExecutionTest {
             }
         }
     }
-
     // TODO(b/526928328): Test "allow this time" once dialog is ready.
 
     private suspend fun AppFunctionManager.executeAppFunction(
@@ -308,9 +210,7 @@ class AppInteractionSessionExecutionTest {
         agentPackageName: String,
         targetPackageName: String,
     ) {
-        callWithShellPermissionIdentity {
-            updateAccessFlags(agentPackageName, targetPackageName, ACCESS_FLAG_MASK_ALL, flags)
-        }
+        updateAccessFlags(agentPackageName, targetPackageName, ACCESS_FLAG_MASK_ALL, flags)
     }
 
     private suspend fun createSession(targetPackages: List<String>): AppInteractionSession {

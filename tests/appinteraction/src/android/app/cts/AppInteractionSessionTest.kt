@@ -16,6 +16,7 @@
 
 package android.app.cts
 
+import android.Manifest
 import android.app.AppInteractionDeniedException
 import android.app.AppInteractionException
 import android.app.AppInteractionManager
@@ -30,15 +31,16 @@ import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.OutcomeReceiver
+import android.os.allowlist.AllowlistManager
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
 import androidx.core.os.asOutcomeReceiver
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.SystemUtil
-import com.android.compatibility.common.util.SystemUtil.callWithShellPermissionIdentity
 import com.android.compatibility.common.util.UiAutomatorUtils2
 import com.google.common.truth.Truth.assertThat
 import java.security.MessageDigest
@@ -60,6 +62,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
+@EnsureHasPermission(Manifest.permission.MANAGE_APP_INTERACTION_ACCESS)
 @RequireFlagsEnabled(FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED)
 class AppInteractionSessionTest {
     private lateinit var context: Context
@@ -69,19 +72,14 @@ class AppInteractionSessionTest {
     fun setUp() {
         context = InstrumentationRegistry.getInstrumentation().context
         manager = context.getSystemService(AppInteractionManager::class.java)!!
-
-        AppFunctionUtils.setInteractionAllowlist(
-            AppFunctionUtils.TestAllowlistPackage(
-                context.packageName,
-                getCertificateDigest(context, context.packageName)
-            ),
+        AppFunctionUtils.setInteractionAllowlistWithAgentMetadata(
+            AppFunctionMetadataTestHelper.AppInteractionCtsTestApp.TEST_ALLOWLIST_PACKAGE,
+            AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED to true,
             listOf(
                 AppFunctionMetadataTestHelper.HelperApp.TEST_ALLOWLIST_PACKAGE,
                 AppFunctionMetadataTestHelper.DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE,
-            )
+            ),
         )
-        AppFunctionUtils.setTemporaryCaller(context.packageName)
-
         manager.setAppInteractionFlags(
             ACCESS_FLAG_USER_GRANTED,
             context.packageName,
@@ -94,7 +92,6 @@ class AppInteractionSessionTest {
         manager.setAppInteractionFlags(0, context.packageName, TARGET_PKG_NAME)
         manager.setAppInteractionFlags(0, context.packageName, ADDITIONAL_TARGET_PKG_NAME)
         AppFunctionUtils.clearInteractionAllowlist()
-        AppFunctionUtils.clearTemporaryCaller()
     }
 
     @Test
@@ -136,6 +133,7 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(apis = ["android.app.AppInteractionSession#addLifecycleListener"])
     fun createSession_manualClose_shouldCallSessionClosed() = doBlocking {
         manager
@@ -170,6 +168,7 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(
         apis =
             [
@@ -207,6 +206,7 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(apis = ["android.app.AppInteractionSession#addLifecycleListener"])
     fun addLifecycleListener_multipleListeners_allInvoked() = doBlocking {
         manager
@@ -259,6 +259,7 @@ class AppInteractionSessionTest {
 
     @Test
     @ApiTest(apis = ["android.app.AppInteractionSession#addLifecycleListener"])
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun addLifecycleListener_alreadyClosed_invokedImmediately() = doBlocking {
         val session =
             manager.createSession(
@@ -290,6 +291,7 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(
         apis =
             [
@@ -322,6 +324,7 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     fun createSession_timeout_sessionClosed() = doBlocking {
         try {
@@ -362,6 +365,7 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(apis = ["android.app.AppInteractionSession#update"])
     fun updateSession_additionalTargetPackagesAlreadyAllowed_success() = doBlocking {
         manager.setAppInteractionFlags(
@@ -394,6 +398,7 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun updateSession_additionalTargetPackagesRequestable_receivesIntentSender() = doBlocking {
         manager
             .createSession(
@@ -435,6 +440,7 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(apis = ["android.app.AppInteractionSession#update"])
     fun updateSession_additionalTargetPackagesNotRequestable_returnsException() = doBlocking {
         manager.setAppInteractionFlags(
@@ -470,6 +476,7 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @ApiTest(apis = ["android.app.AppInteractionSession#update"])
     fun updateSession_alreadyClosed_throwsException() = doBlocking {
         manager
@@ -588,9 +595,7 @@ class AppInteractionSessionTest {
         agentPackageName: String,
         targetPackageName: String,
     ) {
-        callWithShellPermissionIdentity {
-            updateAccessFlags(agentPackageName, targetPackageName, ACCESS_FLAG_MASK_ALL, flags)
-        }
+        updateAccessFlags(agentPackageName, targetPackageName, ACCESS_FLAG_MASK_ALL, flags)
     }
 
     private fun doBlocking(block: suspend CoroutineScope.() -> Unit) = runBlocking(block = block)

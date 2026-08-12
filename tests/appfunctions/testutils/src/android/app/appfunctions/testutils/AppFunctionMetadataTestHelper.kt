@@ -27,6 +27,13 @@ import android.app.appsearch.GenericDocument
 import kotlin.collections.minus
 
 class AppFunctionMetadataTestHelper {
+    object AppInteractionCtsTestApp {
+        const val PACKAGE_NAME = "android.app.appinteraction.cts"
+        const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
+
+        val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
+    }
+
     object AgentHelperApp {
         const val PACKAGE_NAME = "android.app.appfunctions.cts.agent.helper"
         const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
