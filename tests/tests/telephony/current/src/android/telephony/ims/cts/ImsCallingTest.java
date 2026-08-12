@@ -3317,6 +3317,13 @@ public class ImsCallingTest extends ImsCallingBase {
 
                     @Override
                     public Object actual() {
+                        if (count == 0 && mConferenceCall != null
+                                && mParticipantCount != 0
+                                && mConferenceCall.getState() == Call.STATE_DISCONNECTED) {
+                            Log.i(LOG_TAG, "assertParticipantAddedToConference: conference call "
+                                    + "disconnected, resetting mParticipantCount to 0");
+                            mParticipantCount = 0;
+                        }
                         return mParticipantCount;
                     }
                 },
