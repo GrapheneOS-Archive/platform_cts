@@ -23,7 +23,6 @@ import android.Manifest.permission.MANAGE_ROLE_HOLDERS
 import android.Manifest.permission.OBSERVE_ROLE_HOLDERS
 import android.Manifest.permission.QUERY_USERS
 import android.app.Notification as AndroidNotification
-import android.app.NotificationManager
 import android.app.supervision.PackageUsagePolicy
 import android.app.supervision.flags.Flags
 import android.app.usage.AppUsageDuration
@@ -677,7 +676,6 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
             assertThat(title).isEqualTo(expectedTitle)
         } finally {
             notification?.cancel()
-            clearNotification(targetPkg, notificationId)
             testApp.pkg().forceStop()
         }
     }
@@ -695,17 +693,6 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
             throw IllegalStateException("Framework string resource $name not found")
         }
         return context.resources.getString(resId, *formatArgs)
-    }
-
-    private fun clearNotification(packageName: String, notificationId: Int) {
-        callWithShellPermissionIdentity(
-            BYPASS_ROLE_QUALIFICATION,
-            MANAGE_NOTIFICATIONS,
-            OBSERVE_ROLE_HOLDERS,
-        ) {
-            val notificationManager = context.getSystemService(NotificationManager::class.java)!!
-            notificationManager.cancel(packageName, notificationId)
-        }
     }
 
     private fun launchAppAndEnsureForeground(packageName: String) {
