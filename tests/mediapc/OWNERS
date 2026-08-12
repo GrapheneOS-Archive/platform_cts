@@ -1,4 +1,7 @@
 # Bug component: 1344
-include platform/frameworks/av:/media/janitors/codec_OWNERS
+
+# reliability team drove performance class; so start there
+include platform/frameworks/av:/media/janitors/media_reliability_OWNERS
+
 include platform/frameworks/av:/media/janitors/avic_OWNERS
-include platform/frameworks/av:/media/janitors/reliability_mainline_OWNERS
+include platform/frameworks/av:/media/janitors/codec_OWNERS
