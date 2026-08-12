@@ -281,11 +281,12 @@ public class CujTestBase {
     // Wait for playback to finish
     synchronized (PlayerListener.LISTENER_LOCK) {
       while (!PlayerListener.mPlaybackEnded) {
-        PlayerListener.LISTENER_LOCK.wait(timeout.toMillis());
-        if (endTime < System.currentTimeMillis()) {
+        long remaining = endTime - System.currentTimeMillis();
+        if (remaining <= 0) {
           throw new TimeoutException(
               "playback timed out after " + timeout.toMillis() + " milli seconds.");
         }
+        PlayerListener.LISTENER_LOCK.wait(remaining);
       }
       PlayerListener.mPlaybackEnded = false;
     }
