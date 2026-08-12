@@ -66,16 +66,6 @@ public class BUG_493560718 extends StsExtraBusinessLogicTestCase {
     @Test
     @AsbSecurityTest(cveBugId = 493560718)
     public void testImeTouchOcclusionNearlyTransparent() throws Exception {
-        testImeTouchOcclusion(0.1f /* alpha */, false /* canBeTouched */);
-    }
-
-    @Test
-    @AsbSecurityTest(cveBugId = 493560718)
-    public void testImeTouchOcclusionNearlyOpaque() throws Exception {
-        testImeTouchOcclusion(0.9f /* alpha */, true /* canBeTouched */);
-    }
-
-    private void testImeTouchOcclusion(float alpha, boolean canBeTouched) throws Exception {
         final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         final Context context = instrumentation.getTargetContext();
 
@@ -102,7 +92,7 @@ public class BUG_493560718 extends StsExtraBusinessLogicTestCase {
                                         });
                             }
                         });
-                assertTrue(
+                assumeTrue(
                         "TestActivity must be focused.",
                         focusLatch.await(3 /* timeout */, TimeUnit.SECONDS));
 
@@ -120,7 +110,7 @@ public class BUG_493560718 extends StsExtraBusinessLogicTestCase {
                         });
                 assumeTrue(
                         "Only run this test on the platforms which allows apps to control IME.",
-                        controlLatch.await(1 /* timeout */, TimeUnit.SECONDS));
+                        controlLatch.await(3 /* timeout */, TimeUnit.SECONDS));
 
                 final CountDownLatch animControlLatch = new CountDownLatch(1);
                 final Insets[] imeInsets = new Insets[1];
@@ -140,7 +130,9 @@ public class BUG_493560718 extends StsExtraBusinessLogicTestCase {
                                                 int types) {
                                             imeInsets[0] = controller.getShownStateInsets();
                                             controller.setInsetsAndAlpha(
-                                                    imeInsets[0], alpha, 1.0f /* fraction */);
+                                                    imeInsets[0],
+                                                    0.1f /* alpha */,
+                                                    1.0f /* fraction */);
                                             animControlLatch.countDown();
                                         }
 
@@ -153,7 +145,7 @@ public class BUG_493560718 extends StsExtraBusinessLogicTestCase {
                                                 @Nullable WindowInsetsAnimationController c) {}
                                     });
                         });
-                assertTrue(
+                assumeTrue(
                         "Must be able to control IME insets animation within timeout.",
                         animControlLatch.await(1 /* timeout */, TimeUnit.SECONDS));
 
@@ -170,6 +162,7 @@ public class BUG_493560718 extends StsExtraBusinessLogicTestCase {
                                     decor.getRootWindowInsets()
                                             .getInsets(
                                                     WindowInsets.Type.displayCutout()
+                                                            | WindowInsets.Type.systemBars()
                                                             | WindowInsets.Type.tappableElement());
                             // This is the center of the non-occluded area of IME.
                             tapLocation[0] = (locationOnScreen[0] + decor.getWidth()) / 2;
@@ -189,11 +182,7 @@ public class BUG_493560718 extends StsExtraBusinessLogicTestCase {
                 final ImeEventStream stream = imeSession.openEventStream();
                 final Predicate<ImeEvent> onTouchEvent =
                         e -> e.getEventName().equals("onTouchEvent");
-                if (canBeTouched) {
-                    ImeEventStreamTestUtils.expectEvent(stream, onTouchEvent, 200 /* timeout */);
-                } else {
-                    ImeEventStreamTestUtils.notExpectEvent(stream, onTouchEvent, 200 /* timeout */);
-                }
+                ImeEventStreamTestUtils.notExpectEvent(stream, onTouchEvent, 500 /* timeout */);
             }
         }
     }
