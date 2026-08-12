@@ -48,6 +48,22 @@ TEST_KEY_SENSOR_FUSION = 'sensor_fusion'
 TEST_KEY_GEN2 = 'gen2'
 PLACEHOLDER_DEVICE_TEXT = '<device-id>'
 PLACEHOLDER_TABLET_TEXT = '<tablet-id>'
+PLACEHOLDER_SCENE_TEXT = '<scene-name>'
+_CHECKERBOARD_SCENE = 'checkerboard'
+_FEATURE_COMBINATION_SCENE = 'feature_combination'
+_GEN2_SCENES_ALIAS = 'gen2_scenes'
+_FLASH_SCENE_PREFIX = 'flash'
+_EXTENSIONS_PREFIX = 'extensions'
+_IP_PREFIX = 'ip'
+_SCENE_PREFIX = 'scene'
+_NON_PREFIXED_SCENE_PATTERNS = (
+    _CHECKERBOARD_SCENE,
+    TEST_KEY_SENSOR_FUSION,
+    _GEN2_SCENES_ALIAS,
+    _FLASH_SCENE_PREFIX,
+    _FEATURE_COMBINATION_SCENE,
+    PLACEHOLDER_SCENE_TEXT,
+)
 ACTIVITY_START_WAIT = 1.5  # seconds
 MERGE_RESULTS_TIMEOUT = 3600  # seconds
 _RESULTSTORE_UPLOAD_TIMEOUT = 300  # seconds
@@ -125,7 +141,7 @@ _TELE_SCENES = (
     os.path.join('scene_tele', 'scene7_tele'),
 )
 _SCENE_IP_SCENES = ('scene_ip',)
-_SCENE_GEN2_CHART = ('scene_gen2_chart')
+_SCENE_GEN2_CHART = ('scene_gen2_chart',)
 _GEN2_RIG_SCENES = (
     'scene_ip', 'sensor_fusion', 'scene_flash', 'feature_combination',
     'scene_gen2_chart'
@@ -135,16 +151,23 @@ _GEN2_RIG_SCENES = (
 # therefore, only aspect ratio and crop tests (scene4)
 # are required to validate the cropped stream behavior.
 _VIRTUAL_CROPPED_CAMERA_SCENES = ('scene4',)
-# All possible scenes
-_ALL_SCENES = (_TABLET_SCENES + _MANUAL_SCENES + _MOTION_SCENES +
-               _FLASH_SCENES + _GEN2_RIG_SCENES)
+
+# All possible scenes (guaranteed unique and order-preserved)
+_ALL_SCENES = tuple(dict.fromkeys(
+    _TABLET_SCENES + _MANUAL_SCENES + _SENSOR_FUSION_RIG_SCENES +
+    _GEN2_RIG_SCENES
+))
 
 # Scenes that are logically grouped and can be called as group
 # scene6_tele is not grouped with scene6 because it requires extension rig
 _GROUPED_SCENES = types.MappingProxyType({
-        'scene1': ('scene1_1', 'scene1_2', 'scene1_3'),
-        'scene2': ('scene2_a', 'scene2_b', 'scene2_c', 'scene2_d', 'scene2_e',
-                   'scene2_f', 'scene2_g')
+    'scene1': ('scene1_1', 'scene1_2', 'scene1_3'),
+    'scene2': ('scene2_a', 'scene2_b', 'scene2_c', 'scene2_d', 'scene2_e',
+               'scene2_f', 'scene2_g'),
+    'scene_extensions': _EXTENSIONS_SCENES,
+    'scene_tele': _TELE_SCENES,
+    _GEN2_SCENES_ALIAS: _GEN2_RIG_SCENES,
+    'scene_wide_gamut': _SCENES_WIDE_GAMUT,
 })
 
 # Scene requirements for manual testing.
@@ -336,8 +359,13 @@ def report_result_subset(device_id, camera_id, tablet_name, results, activity_na
   """
 
   adb = f'adb -s {device_id}'
-  its_device_utils.start_its_test_activity_with_name(device_id, activity_name)
-  time.sleep(ACTIVITY_START_WAIT)
+  try:
+    its_device_utils.start_its_test_activity_with_name(device_id, activity_name)
+    time.sleep(ACTIVITY_START_WAIT)
+  except subprocess.CalledProcessError as e:
+    logging.warning('Could not start activity %s on device %s: %s',
+                    activity_name, device_id, e)
+    return
 
   # Validate/process results argument
   for scene in results:
@@ -665,6 +693,35 @@ def augment_sub_camera_tests(first_api_level):
     SUB_CAMERA_TESTS['scene6'] = ('test_in_sensor_zoom',)
 
 
+def normalize_and_expand_scenes(scenes):
+  """Normalizes scene names, expands grouped aliases, and removes duplicates."""
+  if not scenes:
+    return []
+  normalized_scenes = list(scenes)
+  for i, s in enumerate(normalized_scenes):
+    if (not s.startswith(_SCENE_PREFIX) and
+        not s.startswith(_NON_PREFIXED_SCENE_PATTERNS)):
+      normalized_scenes[i] = f'{_SCENE_PREFIX}{s}'
+    if (s.startswith(_FLASH_SCENE_PREFIX) or
+        s.startswith(_EXTENSIONS_PREFIX) or
+        s.startswith(_IP_PREFIX)):
+      normalized_scenes[i] = f'{_SCENE_PREFIX}_{s}'
+    # Handle scene_extensions
+    if any(s.startswith(extension) for extension in _EXTENSION_NAMES):
+      normalized_scenes[i] = f'scene_extensions/scene_{s}'
+    if (any(s.startswith(f'{_SCENE_PREFIX}_' + extension)
+            for extension in _EXTENSION_NAMES)):
+      normalized_scenes[i] = f'scene_extensions/{s}'
+    # Handle scene_tele
+    if any(s == os.path.basename(tele_scene) for tele_scene in _TELE_SCENES):
+      normalized_scenes[i] = f'scene_tele/{s}'
+
+  expanded = [_GROUPED_SCENES[s] if s in _GROUPED_SCENES else s
+              for s in normalized_scenes]
+  flattened = np.hstack(expanded).tolist()
+  return sorted(set(flattened), key=flattened.index)
+
+
 def get_config_file_contents_for_scenes(config_file_contents, scenes):
   """Returns pruned config file contents based on requested scenes.
 
@@ -677,19 +734,24 @@ def get_config_file_contents_for_scenes(config_file_contents, scenes):
   if not scenes:
     logging.info('No scenes specified. Assuming tablet scenes requested. '
                  'Please explicitly specify rotation scenes if desired.')
-  requested_gen2_scenes = (
-      set(scenes).intersection(set(_GEN2_RIG_SCENES)) or
-      scenes == ['gen2_scenes']
+  scenes = normalize_and_expand_scenes(scenes)
+  has_gen2_only_scenes = bool(
+      set(scenes).intersection(
+          set(_GEN2_RIG_SCENES) - set(_SENSOR_FUSION_RIG_SCENES)
+      )
   )
-  requested_gen1_scenes = (
-      set(scenes).intersection(set(_SENSOR_FUSION_RIG_SCENES)) or
-      scenes == ['checkerboard']
+  requested_gen2_scenes = bool(set(scenes).intersection(set(_GEN2_RIG_SCENES)))
+  requested_sensor_fusion_scenes = (
+      not has_gen2_only_scenes and bool(
+          set(scenes).intersection(set(_SENSOR_FUSION_RIG_SCENES)) or
+          _CHECKERBOARD_SCENE in scenes
+      )
   )
-  requested_tablet_scenes = (
-      set(scenes).intersection(set(_TABLET_SCENES)) or
-      set(scenes).intersection(set(['scene_extensions'])) or
-      set(scenes).intersection(set(['scene_tele'])) or
-      scenes == ['<scene-name>'] or not scenes
+  requested_tablet_scenes = bool(
+      set(scenes).intersection(
+          set(_TABLET_SCENES + _MANUAL_SCENES + _SCENES_WIDE_GAMUT)
+      ) or
+      PLACEHOLDER_SCENE_TEXT in scenes or not scenes
   )
   testbed_index = None
   for i, testbed in enumerate(config_file_contents['TestBeds']):
@@ -705,7 +767,7 @@ def get_config_file_contents_for_scenes(config_file_contents, scenes):
     ):
       testbed_index = i
     elif (
-        requested_gen1_scenes and
+        requested_sensor_fusion_scenes and
         TEST_KEY_SENSOR_FUSION in name and
         device_specified
     ):
@@ -819,24 +881,8 @@ def main():
     raise ValueError('testbed_index must be less than num_testbeds. '
                      'testbed_index starts at 0.')
 
-  # Prepend 'scene' if not specified at cmd line
-  for i, s in enumerate(scenes):
-    if (not s.startswith('scene') and
-        not s.startswith(('checkerboard', 'sensor_fusion', 'gen2_scenes',
-                          'flash', 'feature_combination', '<scene-name>'))):
-      scenes[i] = f'scene{s}'
-    if (s.startswith('flash') or s.startswith('extensions')
-        or s.startswith('ip')):
-      scenes[i] = f'scene_{s}'
-    # Handle scene_extensions
-    if any(s.startswith(extension) for extension in _EXTENSION_NAMES):
-      scenes[i] = f'scene_extensions/scene_{s}'
-    if (any(s.startswith('scene_' + extension)
-            for extension in _EXTENSION_NAMES)):
-      scenes[i] = f'scene_extensions/{s}'
-    # Handle scene_tele
-    if s == 'scene6_tele' or s == 'scene7_tele':
-      scenes[i] = f'scene_tele/{s}'
+  # Prepend 'scene' if not specified at cmd line, expand grouped aliases
+  scenes = normalize_and_expand_scenes(scenes)
 
   # Read config file and extract relevant TestBed
   config_file_contents = get_config_file_contents()
@@ -859,8 +905,9 @@ def main():
                      'either via command line or in config.yml.')
 
   if not scenes:
-    scenes = str(test_params_content['scene']).split(',')
-    scenes = [_INT_STR_DICT.get(n, n) for n in scenes]  # recover '1_1' & '1_2'
+    default_scenes = str(test_params_content['scene']).split(',')
+    default_scenes = [_INT_STR_DICT.get(n, n) for n in default_scenes]  # recover '1_1' & '1_2'
+    scenes = normalize_and_expand_scenes(default_scenes)
 
   device_id = get_device_serial_number('dut', config_file_contents)
   if not device_id or device_id == PLACEHOLDER_DEVICE_TEXT:
@@ -924,11 +971,6 @@ def main():
   if (lighting_controller in VALID_LIGHTING_CONTROLLERS and
       'manual' not in config_file_test_key):
     testing_flash_with_controller = True
-
-  # Expand GROUPED_SCENES and remove any duplicates
-  scenes = [_GROUPED_SCENES[s] if s in _GROUPED_SCENES else s for s in scenes]
-  scenes = np.hstack(scenes).tolist()
-  scenes = sorted(set(scenes), key=scenes.index)
   # List of scenes to be executed in folded state will have '_folded'
   # prefix. This will help distinguish the test results from folded vs
   # open device state for front camera_ids.
@@ -990,17 +1032,20 @@ def main():
             'Please make sure the device is unfolded and press <ENTER> '
             'after positioning properly.\n')
 
-    # Determine allowed scenes for current camera and rig context
+    # Determine possible scenes based on testbed configuration
     if TEST_KEY_SENSOR_FUSION in config_file_test_key:
-      allowed_scenes = _SENSOR_FUSION_RIG_SCENES
+      possible_scenes = _SENSOR_FUSION_RIG_SCENES
     elif TEST_KEY_GEN2 in config_file_test_key:
-      allowed_scenes = _GEN2_RIG_SCENES
-    elif its_session_utils.SUB_CAMERA_SEPARATOR in camera_id:
-      allowed_scenes = list(SUB_CAMERA_TESTS.keys())
-      if auto_scene_switch and 'sensor_fusion' in allowed_scenes:
-        allowed_scenes.remove('sensor_fusion')
+      possible_scenes = _GEN2_RIG_SCENES
     else:
-      allowed_scenes = _TABLET_SCENES if auto_scene_switch else _ALL_SCENES
+      possible_scenes = _TABLET_SCENES if auto_scene_switch else _ALL_SCENES
+
+    # Further restrict possible scenes for sub-cameras
+    if its_session_utils.SUB_CAMERA_SEPARATOR in camera_id:
+      sub_camera_scenes = list(SUB_CAMERA_TESTS.keys())
+      if auto_scene_switch and TEST_KEY_SENSOR_FUSION in sub_camera_scenes:
+        sub_camera_scenes.remove(TEST_KEY_SENSOR_FUSION)
+      possible_scenes = [s for s in sub_camera_scenes if s in possible_scenes]
 
     is_virtual = False
     virtual_details = None
@@ -1029,8 +1074,8 @@ def main():
         is_virtual = False
 
     if is_virtual:
-      allowed_scenes = [
-          s for s in allowed_scenes
+      possible_scenes = [
+          s for s in possible_scenes
           if any(vc_scene in s for vc_scene in _VIRTUAL_CROPPED_CAMERA_SCENES)
       ]
       if (parent_id is not None and parent_fov is not None and
@@ -1038,21 +1083,21 @@ def main():
         logging.info(
             'Camera %s is a virtual cropped camera (FoV: %.1f° vs primary '
             'camera %s FoV: %.1f°). Restricting allowed tests to: %s',
-            camera_id, cam_fov, parent_id, parent_fov, allowed_scenes
+            camera_id, cam_fov, parent_id, parent_fov, possible_scenes
         )
       else:
         logging.info(
             'Camera %s is a virtual cropped camera. Restricting allowed '
             'tests to: %s',
-            camera_id, allowed_scenes
+            camera_id, possible_scenes
         )
 
-    if '<scene-name>' in scenes or 'checkerboard' in scenes:
-      per_camera_scenes = allowed_scenes
+    if PLACEHOLDER_SCENE_TEXT in scenes or _CHECKERBOARD_SCENE in scenes:
+      per_camera_scenes = list(possible_scenes)
     else:
-      # Validate user scene names against allowed scenes for camera & rig
-      per_camera_scenes = [s for s in scenes if s in allowed_scenes]
-      skipped_scenes = [s for s in scenes if s not in allowed_scenes]
+      # Filter requested scenes to those supported for this camera and testbed
+      per_camera_scenes = [s for s in scenes if s in possible_scenes]
+      skipped_scenes = [s for s in scenes if s not in possible_scenes]
       if skipped_scenes:
         if (is_virtual and parent_id is not None and parent_fov is not None and
             cam_fov is not None):
@@ -1065,14 +1110,15 @@ def main():
           )
         else:
           logging.warning(
-              'Scene(s) %s are not supported for camera %s in testbed %s and '
-              'will be skipped.',
+              'Scene(s) %s are not supported for camera %s in testbed %s and'
+              ' will be skipped.',
               skipped_scenes, camera_id, config_file_test_key
           )
       if not per_camera_scenes:
-        logging.info(
-            'No matching tests for camera %s in scene(s) %s, skipping.',
-            camera_id, scenes
+        logging.warning(
+            'Camera %s has no supported scenes in testbed %s (requested: %s).'
+            ' Skipping camera %s entirely.',
+            camera_id, config_file_test_key, scenes, camera_id
         )
         continue
 
