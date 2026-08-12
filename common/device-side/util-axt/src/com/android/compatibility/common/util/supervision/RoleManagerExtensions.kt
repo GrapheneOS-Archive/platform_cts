@@ -30,6 +30,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -71,6 +72,8 @@ private fun withRoleHeld(
     }
 }
 
+private val shouldBypassRoleQualificationCount = AtomicInteger(0)
+
 private class RoleHolderSession(
     private val roleName: String,
     private val packages: List<String>,
@@ -81,8 +84,17 @@ private class RoleHolderSession(
     private val supervisionManager = context.getSystemService(SupervisionManager::class.java)
     private val userManager = context.getSystemService(UserManager::class.java)
 
+    // Stores the previous role holders to restore them upon closing the session.
+    // This should help with the reliability to avoid removing existing state in the test device.
+    private var previousRoleHolders: List<String> = emptyList()
+
     fun enter(): RoleHolderSession {
-        supervisionManager.setShouldAllowBypassingSupervisionRoleQualification(true)
+        previousRoleHolders = roleManager.getRoleHoldersAsUser(roleName, user)
+
+        if (shouldBypassRoleQualificationCount.getAndIncrement() == 0) {
+            supervisionManager.setShouldAllowBypassingSupervisionRoleQualification(true)
+            roleManager.setBypassingRoleQualification(true)
+        }
 
         val bypassAllowed = supervisionManager.shouldAllowBypassingSupervisionRoleQualification()
         if (!bypassAllowed) {
@@ -97,16 +109,17 @@ private class RoleHolderSession(
                 .isTrue()
         }
 
-        roleManager.setBypassingRoleQualification(true)
         packages.forEach { roleManager.addRoleHolderForUser(context, roleName, it, user) }
         return this
     }
 
     override fun close() {
-        packages.forEach { roleManager.removeRoleHolderForUser(context, roleName, it, user) }
-        roleManager.setBypassingRoleQualification(false)
-        supervisionManager.setShouldAllowBypassingSupervisionRoleQualification(false)
-        assertThat(supervisionManager.shouldAllowBypassingSupervisionRoleQualification()).isFalse()
+        val removeHolders = packages.toSet() - previousRoleHolders.toSet()
+        removeHolders.forEach { roleManager.removeRoleHolderForUser(context, roleName, it, user) }
+        if (shouldBypassRoleQualificationCount.decrementAndGet() == 0) {
+            roleManager.setBypassingRoleQualification(false)
+            supervisionManager.setShouldAllowBypassingSupervisionRoleQualification(false)
+        }
     }
 }
 
