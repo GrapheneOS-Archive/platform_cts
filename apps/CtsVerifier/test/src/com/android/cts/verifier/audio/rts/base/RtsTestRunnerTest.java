@@ -537,4 +537,32 @@ public class RtsTestRunnerTest {
                         com.android.cts.audiorts.proto.RigCapability.RIG_CAPABILITY_USB_HEADSET));
         assertEquals(1, mFakeRigController.getSetPeripheralCallCount());
     }
+
+    @Test
+    public void testRunTestBlocking_submitsPerformanceClassEvaluatorWhenPresent() throws Exception {
+        TestBaseDummy dummyTest =
+                new TestBaseDummy(
+                        mContext, AudioMetricsRecord.MetricsRecordCase.AUDIO_WORKLOAD_TEST) {
+                    @Override
+                    public android.mediapc.cts.common.PerformanceClassEvaluator
+                            compilePerformanceClassEvaluator() {
+                        android.mediapc.cts.common.PerformanceClassEvaluator pce =
+                                new android.mediapc.cts.common.PerformanceClassEvaluator(
+                                        getTestName());
+                        android.mediapc.cts.common.Requirements.addR5_6__H_1_1().to(pce);
+                        return pce;
+                    }
+                };
+        dummyTest.setTestInfoManager(
+                new AudioTestInfoManager(
+                        "audio_workload_test",
+                        "unfolded",
+                        AudioTestInfo.AudioTestHarness.UNSPECIFIED));
+
+        RtsTestResult result = mRunner.runTestBlocking(dummyTest);
+
+        assertNotNull(result);
+        assertTrue(dummyTest.isLogicExecuted());
+        assertTrue(mFakeHostConnection.wasUnbound());
+    }
 }

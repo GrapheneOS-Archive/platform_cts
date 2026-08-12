@@ -16,6 +16,8 @@
 
 package com.android.cts.verifier.audio.rts.base;
 
+import android.mediapc.cts.common.RequirementConstants;
+
 /** Shared host-safe constants for RTS automated tests. */
 public final class RtsConstants {
     private RtsConstants() {}
@@ -46,4 +48,10 @@ public final class RtsConstants {
     // Display Mode values, mirrored from TestListActivity.DisplayMode.
     public static final String DISPLAY_MODE_UNFOLDED = "unfolded";
     public static final String DISPLAY_MODE_FOLDED = "folded";
+
+    public static final String REPORT_LOG_DIR = "ReportLogFiles";
+
+    // Media Performance Class Report Log path relative to external storage
+    public static final String MPC_REPORT_LOG_RELATIVE_PATH =
+            REPORT_LOG_DIR + "/" + RequirementConstants.REPORT_LOG_NAME + ".reportlog.json";
 }

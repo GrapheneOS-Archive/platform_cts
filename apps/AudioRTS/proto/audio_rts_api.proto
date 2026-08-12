@@ -93,6 +93,7 @@ message RtsTestResult {
   string test_fqcn = 3;
   int64 start_time_ms = 4;
   int64 end_time_ms = 5;
+  string mpc_report_log_json = 6;
 }
 
 message PullTestResultsRequest {}
