@@ -20,8 +20,6 @@ import static android.content.syncmanager.cts.common.Values.APP1_AUTHORITY;
 import static android.content.syncmanager.cts.common.Values.APP1_PACKAGE;
 
 import static com.android.compatibility.common.util.BundleUtils.makeBundle;
-import static com.android.compatibility.common.util.ConnectivityUtils.assertNetworkConnected;
-import static com.android.compatibility.common.util.ConnectivityUtils.isNetworkConnected;
 import static com.android.compatibility.common.util.SystemUtil.runCommandAndPrintOnLogcat;
 import static com.android.compatibility.common.util.TestUtils.waitUntil;
 
@@ -328,6 +326,13 @@ public class CtsSyncManagerTest {
 
     @Test
     public void testInitialSyncInNeverBucket() throws Exception {
+        // Set battery to plugged in to bypass quota/batching restrictions of WORKING_SET bucket.
+        // On devices without FEATURE_DEVICE_ADMIN, DevicePolicyManagerService is stripped down
+        // and won't bind to the authenticator (which would elevate process state and bypass
+        // batching). Simulating charging ensures the promoted sync job runs immediately without
+        // relying on DPMS.
+        BatteryUtils.runDumpsysBatterySetPluggedIn(true);
+
         removeAllAccounts();
 
         AmUtils.setStandbyBucketAsUser(APP1_PACKAGE, STANDBY_BUCKET_NEVER, mTestRunningUserId);

@@ -55,3 +55,11 @@ android_test {
     min_sdk_version: "37",
     per_testcase_directory: true,
 }
+
+filegroup {
+    name: "cts_people_provider_test_utils",
+    srcs: [
+        "src/android/provider/cts/people/PeopleContract_BaseTest.java",
+        "src/android/provider/cts/people/CtsFakePeopleDirectoryProvider.java",
+    ],
+}

@@ -17,6 +17,8 @@
 package com.android.cts.verifier.audio.rts.base;
 
 import android.content.Context;
+import android.mediapc.cts.common.PerformanceClassEvaluator;
+import android.mediapc.cts.common.Requirement;
 import android.os.Bundle;
 import android.util.Log;
 
@@ -26,11 +28,13 @@ import com.android.cts.verifier.CtsVerifierReportLog;
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.audio.reportlog.AudioMetricsRepository;
 import com.android.cts.verifier.audio.reportlog.AudioTestInfoManager;
+import com.android.cts.verifier.audio.rts.utils.RtsTestUtils;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.AudioTestHarness;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
+import com.google.common.collect.ImmutableSet;
 
 import java.io.File;
 import java.util.concurrent.CountDownLatch;
@@ -212,17 +216,10 @@ public class RtsTestRunner {
             Log.d(TAG, "Performing post-test cleanup and reporting...");
             safeRemoveListener(testInfoManager, listener);
             AudioMetricsRecord record = safeCompileMetrics(test);
-            try {
-                var pce = test.compilePerformanceClassEvaluator();
-                if (pce != null && !pce.getRequirements().isEmpty()) {
-                    pce.submitAndVerify();
-                }
-            } catch (Throwable e) {
-                Log.e(TAG, "Error submitting PerformanceClassEvaluator", e);
-            }
+            String mpcReportLogJson = safeSubmitPerformanceClassEvaluator(test);
             safeTestCleanup(test);
             try {
-                finalResult = buildTestResult(test, startTimeMs, record);
+                finalResult = buildTestResult(test, startTimeMs, record, mpcReportLogJson);
                 reportHostResult(finalResult);
             } finally {
                 // Reset thread reference BEFORE calling unbind to avoid self-interrupt
@@ -262,6 +259,27 @@ public class RtsTestRunner {
         }
     }
 
+    private String safeSubmitPerformanceClassEvaluator(RtsBaseTest test) {
+        try {
+            PerformanceClassEvaluator pce = test.compilePerformanceClassEvaluator();
+            if (pce != null && !pce.getRequirements().isEmpty()) {
+                // Snapshot requirements BEFORE calling submitAndVerify(), because
+                // PerformanceClassEvaluator clears mRequirements internally upon submission.
+                ImmutableSet<Requirement> requirements = ImmutableSet.copyOf(pce.getRequirements());
+                try {
+                    pce.submitAndVerify();
+                } catch (Throwable t) {
+                    Log.e(TAG, "Performance class requirements failed", t);
+                }
+                return RtsTestUtils.extractMpcReportLogJson(
+                        RtsTestUtils.getMpcReportLogFile(), requirements);
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "Error submitting PerformanceClassEvaluator or extracting MPC log", t);
+        }
+        return "";
+    }
+
     private void safeTestCleanup(RtsBaseTest test) {
         try {
             test.onTestCleanup();
@@ -271,7 +289,10 @@ public class RtsTestRunner {
     }
 
     private RtsTestResult buildTestResult(
-            RtsBaseTest test, long startTimeMs, AudioMetricsRecord record) {
+            RtsBaseTest test,
+            long startTimeMs,
+            AudioMetricsRecord record,
+            String mpcReportLogJson) {
         if (record == null) {
             record = AudioMetricsRecord.newBuilder().setTestInfo(test.getTestInfo()).build();
         }
@@ -282,6 +303,10 @@ public class RtsTestRunner {
                         .setStartTimeMs(startTimeMs)
                         .setEndTimeMs(System.currentTimeMillis())
                         .setAudioMetricsRecord(record);
+
+        if (mpcReportLogJson != null && !mpcReportLogJson.isEmpty()) {
+            builder.setMpcReportLogJson(mpcReportLogJson);
+        }
 
         File artifactDir = test.getArtifactDir(test.getTestInfo());
         if (artifactDir != null && artifactDir.exists() && artifactDir.isDirectory()) {

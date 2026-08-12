@@ -1,4 +1,7 @@
 # Bug component: 1344
+
+# primarily for the codec team
 include platform/frameworks/av:/media/janitors/avic_OWNERS
+
+# with fallback to overall media team
 include platform/frameworks/av:/media/OWNERS
-essick@google.com

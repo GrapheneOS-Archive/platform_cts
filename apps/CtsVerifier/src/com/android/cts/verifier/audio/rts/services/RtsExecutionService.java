@@ -425,6 +425,10 @@ public class RtsExecutionService extends Service {
                         /* isAutomated= */ true);
 
                 recordsToSubmit.add(record);
+                if (!rtsResult.getMpcReportLogJson().isEmpty()) {
+                    RtsTestUtils.mergeMpcReportLogJson(
+                            RtsTestUtils.getMpcReportLogFile(), rtsResult.getMpcReportLogJson());
+                }
                 syncedCount++;
             }
 

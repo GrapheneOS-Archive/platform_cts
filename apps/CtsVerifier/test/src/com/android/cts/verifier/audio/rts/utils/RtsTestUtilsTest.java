@@ -33,6 +33,8 @@ import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.mediapc.cts.common.RequiredMeasurement;
+import android.mediapc.cts.common.Requirement;
 import android.net.Uri;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -49,18 +51,26 @@ import com.android.cts.verifier.audio.rts.base.AudioRTS;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
+import org.json.JSONObject;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.ObjectOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
 
 @RunWith(AndroidJUnit4.class)
 public class RtsTestUtilsTest {
+
+    @Rule public TemporaryFolder mTempFolder = new TemporaryFolder();
 
     private Context mContext;
 
@@ -529,5 +539,77 @@ public class RtsTestUtilsTest {
         assertNotNull(history);
         Set<TestResultHistory> histories = history.asSet();
         assertFalse(histories.isEmpty());
+    }
+
+    @Test
+    public void testExtractMpcReportLogJson_nullOrEmptyRequirements_returnsEmptyString()
+            throws Exception {
+        File file = mTempFolder.newFile("dummy.json");
+        assertEquals("", RtsTestUtils.extractMpcReportLogJson(file, null));
+        assertEquals("", RtsTestUtils.extractMpcReportLogJson(file, Set.of()));
+    }
+
+    @Test
+    public void testExtractMpcReportLogJson_validFile_extractsMatchingRequirementBlocks()
+            throws Exception {
+        File file = mTempFolder.newFile("MediaPerformanceClassTestCases.reportlog.json");
+
+        JSONObject mockLog = new JSONObject();
+        JSONObject req1Block =
+                new JSONObject().put("test_name", "dummy_test").put("java_latency_ms", 80);
+        JSONObject req2Block =
+                new JSONObject()
+                        .put("test_name", "dummy_test2")
+                        .put("round_trip_audio_latency_ms", 15);
+        mockLog.put("r5_6__h_1_1", req1Block);
+        mockLog.put("r5_6__h_1_2", req2Block);
+        Files.write(file.toPath(), mockLog.toString().getBytes(StandardCharsets.UTF_8));
+
+        Requirement mockReq1 =
+                new Requirement("r5_6__h_1_1", "5.6/H-1-1", new RequiredMeasurement<?>[0]) {};
+
+        String extractedJsonStr = RtsTestUtils.extractMpcReportLogJson(file, Set.of(mockReq1));
+        assertNotNull(extractedJsonStr);
+        assertFalse(extractedJsonStr.isEmpty());
+
+        JSONObject extractedJson = new JSONObject(extractedJsonStr);
+        assertTrue(extractedJson.has("r5_6__h_1_1"));
+        assertFalse(extractedJson.has("r5_6__h_1_2"));
+        assertEquals(80, extractedJson.getJSONObject("r5_6__h_1_1").getInt("java_latency_ms"));
+    }
+
+    @Test
+    public void testMergeMpcReportLogJson_nullOrEmpty_noOp() throws Exception {
+        File file = mTempFolder.newFile("dummy_merge.json");
+        RtsTestUtils.mergeMpcReportLogJson(file, null);
+        RtsTestUtils.mergeMpcReportLogJson(file, "");
+    }
+
+    @Test
+    public void testMergeMpcReportLogJson_mergesSyncedRequirementBlocks() throws Exception {
+        File file = mTempFolder.newFile("MediaPerformanceClassTestCases_merge.reportlog.json");
+
+        // 1. Write initial local log with r5_6__h_1_1
+        JSONObject initialLog = new JSONObject();
+        initialLog.put("r5_6__h_1_1", new JSONObject().put("java_latency_ms", 80));
+        Files.write(file.toPath(), initialLog.toString().getBytes(StandardCharsets.UTF_8));
+
+        // 2. Prepare synced JSON containing r5_6__h_1_2
+        JSONObject syncedLog = new JSONObject();
+        syncedLog.put("r5_6__h_1_2", new JSONObject().put("round_trip_audio_latency_ms", 15));
+
+        // 3. Merge
+        RtsTestUtils.mergeMpcReportLogJson(file, syncedLog.toString());
+
+        // 4. Verify merged file on disk contains both requirements
+        assertTrue(file.exists());
+        String content = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        JSONObject mergedJson = new JSONObject(content);
+
+        assertTrue(mergedJson.has("r5_6__h_1_1"));
+        assertTrue(mergedJson.has("r5_6__h_1_2"));
+        assertEquals(80, mergedJson.getJSONObject("r5_6__h_1_1").getInt("java_latency_ms"));
+        assertEquals(
+                15, mergedJson.getJSONObject("r5_6__h_1_2").getInt("round_trip_audio_latency_ms"));
     }
 }

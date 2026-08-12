@@ -70,4 +70,16 @@
         <function_id>contextCheckAttribution</function_id>
         <scope>global</scope>
     </appfunction>
+    <appfunction>
+        <id>dynamicAddSystem</id>
+        <schema_name>AppFunctionStaticMetadata-android.app.appfunctions.cts.dynamic.schema</schema_name>
+        <scope>global</scope>
+        <accessLevel>system</accessLevel>
+    </appfunction>
+    <appfunction>
+        <id>dynamicAddSelf</id>
+        <schema_name>AppFunctionStaticMetadata-android.app.appfunctions.cts.dynamic.schema</schema_name>
+        <scope>global</scope>
+        <accessLevel>self</accessLevel>
+    </appfunction>
 </appfunctions>

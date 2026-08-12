@@ -7560,12 +7560,12 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="auto_sim_pin_test">Automatic SIM PIN Management Test</string>
     <string name="auto_sim_pin_test_info">This test verifies that the automatic SIM PIN management features are working properly.\n\nPre-requirements include having a device lock set up.</string>
     <string name="auto_sim_pin_enroll">1. Enroll in Automatic SIM PIN management</string>
-    <string name="auto_sim_pin_enroll_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Enable \"Automatic PIN management\".</string>
+    <string name="auto_sim_pin_enroll_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle \"Require SIM PIN\", enter the SIM PIN, then click on \"Require SIM PIN\" and select \"Automatic unlock\".</string>
     <string name="auto_sim_pin_removal">2. SIM Removal prompts for PIN</string>
     <string name="auto_sim_pin_removal_instruction">Physically remove the SIM card and verify that the device prompts for PIN retrieval via notification.</string>
     <string name="auto_sim_pin_reinsertion">3. SIM Re-insertion re-locks device</string>
     <string name="auto_sim_pin_reinsertion_instruction">Re-insert the SIM card and verify that the device returns to the lock screen. Verify that after authentication (entering the screen lock) the SIM card is also unlocked and showing service bars at the status bar.</string>
     <string name="auto_sim_pin_unenroll">4. Unenroll from Automatic SIM PIN management</string>
-    <string name="auto_sim_pin_unenroll_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Disable \"Automatic PIN management\".</string>
+    <string name="auto_sim_pin_unenroll_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle off \"Require SIM PIN\".</string>
 
 </resources>

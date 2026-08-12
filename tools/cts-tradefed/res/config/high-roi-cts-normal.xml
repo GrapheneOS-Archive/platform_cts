@@ -8540,12 +8540,12 @@
     <option name="compatibility:include-filter" value="CtsPdfModuleTestCases[instant] android.graphics.pdf.cts.module.PdfRendererTest#testGetAddUpdateRemovePageAnnotation_afterPageClosure"/>
     <option name="compatibility:include-filter" value="CtsPdfModuleTestCases[instant] android.graphics.pdf.cts.module.PdfRendererTest#testGetAddUpdateRemovePageObject_afterPageClosure"/>
     <!-- CtsPeopleProviderTestCases -->
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_cacheEvictedAndRefreshedWithNotify"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_groupsCacheEvictedAndRefreshed"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_invalidQueryArgs_returnsFalse"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testObserver_crossProcessNotifyChange_triggersClientObserver"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testQuery_cacheHitReturnsOldDataWithoutInvalidation"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testRequestRefresh_prefetchWarmsCache"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderHostTestCases android.provider.cts.people.hostsidetests.PeopleContract_QueryHostTest#testQuery_lookupKey"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderHostTestCases android.provider.cts.people.hostsidetests.PeopleContract_QueryHostTest#testQuery_phone"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderHostTestCases android.provider.cts.people.hostsidetests.PeopleContract_QueryHostTest#testQuery_email"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderHostTestCases android.provider.cts.people.hostsidetests.PeopleContract_QueryHostTest#testQuery_groupLookupKey"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderHostTestCases android.provider.cts.people.hostsidetests.PeopleContract_QueryHostTest#testQuery_multipleValidQueries"/>
+    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_DirectoryRefreshTest#testNotifyChange_invalidQueryArgs_returnsFalse"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_DiscoveryTest#testDiscovery_systemRegistersCtsDirectory"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_EnforcementTest#testContractEnforcement_deleteIsUnsupported"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_EnforcementTest#testContractEnforcement_insertIsUnsupported"/>

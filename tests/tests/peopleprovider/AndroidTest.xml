@@ -26,8 +26,10 @@
     <option name="force-queryable" value="true" />
 
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="run-command" value="device_config set_sync_disabled_for_tests persistent" />
         <option name="run-command" value="device_config put contacts_provider discover_directories_debounce_delay_ms 0" />
         <option name="teardown-command" value="device_config delete contacts_provider discover_directories_debounce_delay_ms" />
+        <option name="teardown-command" value="device_config set_sync_disabled_for_tests none" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">

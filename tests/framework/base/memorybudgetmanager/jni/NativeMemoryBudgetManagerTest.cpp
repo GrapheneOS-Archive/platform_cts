@@ -35,6 +35,9 @@
 #define ALOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 #define ALOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 
+static bool isIsolatedProcess(void);
+static int gUid = getuid();
+
 struct WatcherTestContext {
     std::mutex mutex;
     std::condition_variable cv;
@@ -196,8 +199,10 @@ public:
     void allocate(int64_t bytes) { allocateMemory(bytes); }
 };
 
+static JavaVM* gJavaVM = nullptr;
+
 static JNIEnv* getJniEnv() {
-    JavaVM* vm = GetJavaVM();
+    JavaVM* vm = gJavaVM ? gJavaVM : GetJavaVM();
     if (!vm) {
         return nullptr;
     }
@@ -215,6 +220,34 @@ static std::string runShellCommand(const std::string& cmd) {
     JNIEnv* env = getJniEnv();
     if (!env) {
         return "Failed to get JNIEnv";
+    }
+
+    if (isIsolatedProcess()) {
+        ScopedLocalRef<jclass>
+                serviceClass(env,
+                             env->FindClass("android/memorybudgetmanager/cts/IsolatedTestService"));
+        if (serviceClass != nullptr) {
+            jmethodID execMethod = env->GetStaticMethodID(serviceClass.get(), "executeShellCommand",
+                                                          "(Ljava/lang/String;)Ljava/lang/String;");
+            if (execMethod != nullptr) {
+                ScopedLocalRef<jstring> jCmd(env, env->NewStringUTF(cmd.c_str()));
+                ScopedLocalRef<jstring> jRes(env,
+                                             (jstring)
+                                                     env->CallStaticObjectMethod(serviceClass.get(),
+                                                                                 execMethod,
+                                                                                 jCmd.get()));
+                if (jRes != nullptr) {
+                    const char* resStr = env->GetStringUTFChars(jRes.get(), nullptr);
+                    std::string result(resStr ? resStr : "");
+                    if (resStr) {
+                        env->ReleaseStringUTFChars(jRes.get(), resStr);
+                    }
+                    return result;
+                }
+            }
+        }
+        env->ExceptionClear();
+        return "Could not find TestService or executeShellCommand method";
     }
 
     ScopedLocalRef<jclass>
@@ -366,7 +399,6 @@ private:
 public:
     explicit SetMemoryBudgetWrapper(int reset_mask) {
         pid = getpid();
-        uid = getuid();
         if (reset_mask & RESET_PACKAGE) {
             resetPackage = true;
         }
@@ -376,7 +408,7 @@ public:
     }
 
     void ignoreUid(void) {
-        snprintf(cmd, sizeof(cmd), "am memory-limiter ignore %d", uid);
+        snprintf(cmd, sizeof(cmd), "am memory-limiter ignore %d", gUid);
         runShellCommand(cmd);
     }
 
@@ -386,13 +418,13 @@ public:
     }
 
     void forcePackageCeilingToMax(void) {
-        snprintf(cmd, sizeof(cmd), "am memory-limiter write-cgroup-file MemHigh %d 0 max", uid);
+        snprintf(cmd, sizeof(cmd), "am memory-limiter write-cgroup-file MemHigh %d 0 max", gUid);
         runShellCommand(cmd);
         waitUntilBudgetReached(-1, true);
     }
 
     void forceProcessCeilingToMax(void) {
-        snprintf(cmd, sizeof(cmd), "am memory-limiter write-cgroup-file MemHigh %d %d max", uid,
+        snprintf(cmd, sizeof(cmd), "am memory-limiter write-cgroup-file MemHigh %d %d max", gUid,
                  pid);
         runShellCommand(cmd);
         waitUntilBudgetReached(-1, false);
@@ -400,7 +432,7 @@ public:
 
     void clearMemoryBudget(void) {
         if (resetPackage) {
-            snprintf(cmd, sizeof(cmd), "am memory-limiter manual -u %d none", uid);
+            snprintf(cmd, sizeof(cmd), "am memory-limiter manual -u %d none", gUid);
             runShellCommand(cmd);
             AMemoryBudgetManager_clearPackageBudget();
 
@@ -483,11 +515,15 @@ protected:
         if (result != AMEMORY_BUDGET_RESULT_SUCCESS &&
             result != AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED) {
             ALOGE("Unable to fetch baseline process limits");
+        } else {
+            ALOGI("Baseline process limit=%" PRIu64, baselineProcessLimits);
         }
         result = AMemoryBudgetManager_getPackageBudgetBytes(&baselinePackageLimits);
         if (result != AMEMORY_BUDGET_RESULT_SUCCESS &&
             result != AMEMORY_BUDGET_RESULT_LIMIT_IS_DISABLED) {
             ALOGE("Unable to fetch baseline package limits");
+        } else {
+            ALOGI("Baseline package limit=%" PRIu64, baselinePackageLimits);
         }
     }
 };
@@ -630,10 +666,8 @@ static void testWatcherCallbackOnBudgetBreach(int64_t baselineBytes, int32_t inp
  * our package budget. See testWatcherCallbackOnBudgetBreach() for more details.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackOnProcessBudgetBreach) {
-    if (!isIsolatedProcess()) {
-        testWatcherCallbackOnBudgetBreach(AMemoryBudgetManager_getProcessCurrentUsageBytes(),
-                                          AMEMORY_BUDGET_MANAGER_EVENT_PROCESS);
-    }
+    testWatcherCallbackOnBudgetBreach(AMemoryBudgetManager_getProcessCurrentUsageBytes(),
+                                      AMEMORY_BUDGET_MANAGER_EVENT_PROCESS);
 }
 
 /**
@@ -746,10 +780,8 @@ static void testWatcherCallbackDebouncing(int64_t baselineBytes, int32_t input_m
  * See testWatcherCallbackDebouncing() for more details.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingProcess) {
-    if (!isIsolatedProcess()) {
-        testWatcherCallbackDebouncing(AMemoryBudgetManager_getProcessCurrentUsageBytes(),
-                                      AMEMORY_BUDGET_MANAGER_EVENT_PROCESS, 1, 2);
-    }
+    testWatcherCallbackDebouncing(AMemoryBudgetManager_getProcessCurrentUsageBytes(),
+                                  AMEMORY_BUDGET_MANAGER_EVENT_PROCESS, 1, 2);
 }
 
 /**
@@ -785,7 +817,7 @@ TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackDebouncingPackageAndPro
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledPackageBudget) {
     if (isIsolatedProcess()) {
-        GTEST_SKIP() << "Isolated process cannot access cgroups to get budget";
+        GTEST_SKIP() << "Isolated process are prohibied from getting package budget";
     }
     uint64_t bytes;
 
@@ -803,9 +835,6 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledPackageBudget) {
  * set.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testGetDisabledProcessBudget) {
-    if (isIsolatedProcess()) {
-        GTEST_SKIP() << "Isolated process cannot access cgroups to get budget";
-    }
     uint64_t bytes;
 
     SetMemoryBudgetWrapper memoryBudgetWrapper(RESET_PROCESS);
@@ -851,11 +880,11 @@ TEST_F(NativeMemoryBudgetManagerTest, testGetIsolatedPackageBudgetFails) {
  */
 TEST_F(NativeMemoryBudgetManagerTest, testSetAndGetPackageBudget) {
     if (isIsolatedProcess()) {
-         // In isolated process, we don't have access to cgroup to get usage.
-         // Just test that setting budget fails with PERMISSION_DENIED.
-         AMemoryBudgetResult res = AMemoryBudgetManager_setPackageBudgetBytes(100 * 1024 * 1024);
-         EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_ERROR_PERMISSION_DENIED);
-         return;
+        // Isolated process is not allowed to set package budget.
+        // Just test that setting budget fails with PERMISSION_DENIED.
+        AMemoryBudgetResult res = AMemoryBudgetManager_setPackageBudgetBytes(100 * 1024 * 1024);
+        EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_ERROR_PERMISSION_DENIED);
+        return;
     }
 
     int64_t currentUsageBytes = AMemoryBudgetManager_getPackageCurrentUsageBytes();
@@ -879,14 +908,6 @@ TEST_F(NativeMemoryBudgetManagerTest, testSetAndGetPackageBudget) {
  * Test that we can set a process budget, and retrieve it.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testSetAndGetProcessBudget) {
-    if (isIsolatedProcess()) {
-         // In isolated process, we don't have access to cgroup to get usage.
-         // Just test that setting budget fails with PERMISSION_DENIED.
-         AMemoryBudgetResult res = AMemoryBudgetManager_setProcessBudgetBytes(100 * 1024 * 1024);
-         EXPECT_EQ(res, AMEMORY_BUDGET_RESULT_ERROR_PERMISSION_DENIED);
-         return;
-    }
-
     int64_t currentUsageBytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
     EXPECT_GT(currentUsageBytes, 0);
 
@@ -965,11 +986,6 @@ TEST_F(NativeMemoryBudgetManagerTest, testSetAndClearPackageBudget) {
  * Test that we can set a process budget, and clear it.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testSetAndClearProcessBudget) {
-
-    if (isIsolatedProcess()) {
-        return;
-    }
-
     int64_t currentUsageBytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
     EXPECT_GT(currentUsageBytes, 0);
 
@@ -1054,7 +1070,13 @@ class LogcatPrinter : public ::testing::EmptyTestEventListener {
 };
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_android_memorybudgetmanager_cts_IsolatedTestService_nRunGTests(JNIEnv* env, jclass /*clazz*/) {
+Java_android_memorybudgetmanager_cts_IsolatedTestService_nRunGTests(JNIEnv* env, jclass /* clazz */,
+                                                                    jint appUid) {
+    if (env != nullptr) {
+        env->GetJavaVM(&gJavaVM);
+    }
+    gUid = (int)appUid;
+
     static bool gtest_initialized = false;
     if (!gtest_initialized) {
         int argc = 1;

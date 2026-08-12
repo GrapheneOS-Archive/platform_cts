@@ -35,4 +35,10 @@
         <enabled_by_default>false</enabled_by_default>
         <scope>global</scope>
     </appfunction>
+    <appfunction>
+        <id>dynamicAddSelf</id>
+        <schema_name>AppFunctionStaticMetadata-android.app.appfunctions.cts</schema_name>
+        <scope>global</scope>
+        <accessLevel>self</accessLevel>
+    </appfunction>
 </appfunctions>

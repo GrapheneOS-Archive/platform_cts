@@ -73,12 +73,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.PollingCheck
+import com.android.compatibility.common.util.UserHelper
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.time.Duration
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertThrows
+import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -95,6 +97,7 @@ class VirtualDeviceMirroringTest {
     private lateinit var virtualDeviceManager: VirtualDeviceManager
     private lateinit var virtualDevice: VirtualDevice
     private lateinit var defaultDisplay: Display
+    private lateinit var userHelper: UserHelper
 
     private val SENSITIVE_CONTENT_THRESHOLD = 0.80f
 
@@ -115,6 +118,7 @@ class VirtualDeviceMirroringTest {
             context
                 .getSystemService(DisplayManager::class.java)!!
                 .getDisplay(Display.DEFAULT_DISPLAY)!!
+        userHelper = UserHelper(context)
     }
 
     @ApiTest(
@@ -531,6 +535,10 @@ class VirtualDeviceMirroringTest {
         contentSensitive: Boolean,
         expectedColor: Int,
     ) {
+        assumeFalse(
+            "Mirroring secondary displays is not supported for visible background users",
+            userHelper.isVisibleBackgroundUser
+        )
         // Step 1: Create intent for launching the test Activity on the default display.
         val testActivityIntent = Intent(context, Activity::class.java)
         testActivityIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -659,6 +667,10 @@ class VirtualDeviceMirroringTest {
     @ApiTest(apis = ["android.hardware.display.VirtualDisplayConfig.Builder#setFlags"])
     @Test
     fun fullDisplayMirror_recordsEntireScreen() {
+        assumeFalse(
+            "Mirroring secondary displays is not supported for visible background users",
+            userHelper.isVisibleBackgroundUser
+        )
         val testActivityIntent = Intent(context, Activity::class.java)
         ActivityScenario.launch<Activity>(testActivityIntent).use { scenario ->
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -695,6 +707,10 @@ class VirtualDeviceMirroringTest {
     @ApiTest(apis = ["android.hardware.display.VirtualDisplayConfig.Builder#setFlags"])
     @Test
     fun fullDisplayMirror_withRotation_recordsEntireScreen() {
+        assumeFalse(
+            "Mirroring secondary displays is not supported for visible background users",
+            userHelper.isVisibleBackgroundUser
+        )
         assumeTrue("Skipping test: no rotation support", supportsRotation(context, wmState))
         val virtualDisplay =
             rule.createManagedVirtualDisplayWithFlags(
@@ -1325,7 +1341,7 @@ class VirtualDeviceMirroringTest {
             val virtualDisplay = rule.createManagedVirtualDisplay(virtualDevice, builder)!!
 
             // Verify activity is initially on the default display, but mirrored.
-            assertActivityOnDisplay(activityComponent, Display.DEFAULT_DISPLAY)
+            assertActivityOnDisplay(activityComponent, userHelper.mainDisplayId)
 
             val mirrored =
                 waitForWindowInfo(
@@ -1373,10 +1389,10 @@ class VirtualDeviceMirroringTest {
 
         virtualDevice.transferTasksFromVirtualDisplay(
             virtualDisplay.display.displayId,
-            Display.DEFAULT_DISPLAY,
+            userHelper.mainDisplayId,
         )
 
-        assertActivityOnDisplay(activityComponent, Display.DEFAULT_DISPLAY)
+        assertActivityOnDisplay(activityComponent, userHelper.mainDisplayId)
     }
 
     /**
@@ -1627,7 +1643,7 @@ class VirtualDeviceMirroringTest {
      * flakiness.
      */
     private fun assertActivityOnDisplay(activityComponent: ComponentName, displayId: Int) {
-        if (displayId == Display.DEFAULT_DISPLAY) {
+        if (displayId == userHelper.mainDisplayId) {
             // Activities reparented to DEFAULT_DISPLAY gain top system focus. Poll until both
             // focused activity and application on DEFAULT_DISPLAY update to the target component.
             wmState.waitForWithAmState(

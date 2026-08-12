@@ -75,7 +75,7 @@ public class KeyAgreementTest {
 
     @Test
     public void testGenerateSecret_succeeds() throws Exception {
-        KeyAgreement ka = getKeyStoreKeyAgreement();
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
         ka.init(generateEphemeralAndroidKeyPair().getPrivate());
         ka.doPhase(generateEphemeralServerKeyPair().getPublic(), true);
         byte[] sharedSecret = ka.generateSecret();
@@ -87,7 +87,7 @@ public class KeyAgreementTest {
         KeyPair ourKeyPair = generateEphemeralAndroidKeyPair();
         KeyPair theirKeyPair = generateEphemeralServerKeyPair();
 
-        KeyAgreement ka = getKeyStoreKeyAgreement();
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
         // Generate the shared secret with our own private key and the public key of the other party
         ka.init(ourKeyPair.getPrivate());
         ka.doPhase(theirKeyPair.getPublic(), true);
@@ -104,7 +104,7 @@ public class KeyAgreementTest {
     @Test
     public void testGenerateSecret_preservesPrivateKeyAndNothingElse() throws Exception {
         KeyPair otherPartyKey = generateEphemeralServerKeyPair();
-        KeyAgreement ka = getKeyStoreKeyAgreement();
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
         ka.init(generateEphemeralAndroidKeyPair().getPrivate());
         ka.doPhase(otherPartyKey.getPublic(), true);
         byte[] sharedSecret1 = ka.generateSecret();
@@ -132,7 +132,7 @@ public class KeyAgreementTest {
                 R.raw.ec_key4_secp256r1_pkcs8, R.raw.ec_key4_secp256r1_cert, importParams);
         KeyPair keyPair = importedKey.getKeystoreBackedKeyPair();
 
-        KeyAgreement ka = getKeyStoreKeyAgreement();
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
         ka.init(keyPair.getPrivate());
         ka.doPhase(generateEphemeralServerKeyPair().getPublic(), true);
         byte[] sharedSecret = ka.generateSecret();
@@ -151,7 +151,7 @@ public class KeyAgreementTest {
         PrivateKey keystoreKey = (PrivateKey) sKeyStore.getKey(PRIVATE_KEY_ALIAS, null);
         assertNotNull(keystoreKey);
 
-        KeyAgreement ka = getKeyStoreKeyAgreement();
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
         ka.init(keystoreKey);
         ka.doPhase(generateEphemeralServerKeyPair().getPublic(), true);
         byte[] sharedSecret = ka.generateSecret();
@@ -160,7 +160,7 @@ public class KeyAgreementTest {
 
     @Test
     public void testInit_withNonPrivateKey_fails() throws Exception {
-        KeyAgreement ka = getKeyStoreKeyAgreement();
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
         try {
             ka.init(new TransparentSecretKey(new byte[0], null));
             fail("Initializing KeyAgreement with non-keystore key didn't throw exception.");
@@ -176,7 +176,7 @@ public class KeyAgreementTest {
         kpg.initialize(
                 new KeyGenParameterSpec.Builder("rsakey", KeyProperties.PURPOSE_AGREE_KEY).build());
         KeyPair rsaKeyPair = kpg.genKeyPair();
-        KeyAgreement ka = getKeyStoreKeyAgreement();
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
 
         try {
             ka.init(rsaKeyPair.getPrivate());
@@ -188,7 +188,7 @@ public class KeyAgreementTest {
 
     @Test
     public void testDoPhase_withoutInitialization_fails() throws Exception {
-        KeyAgreement ka = getKeyStoreKeyAgreement();
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
         try {
             ka.doPhase(generateEphemeralServerKeyPair().getPublic(), true);
             fail("Should not be able to call doPhase without performing initialization first");
@@ -199,7 +199,7 @@ public class KeyAgreementTest {
 
     @Test
     public void testGenerateSecret_withoutSecondPartyKey_fails() throws Exception {
-        KeyAgreement ka = getKeyStoreKeyAgreement();
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
         ka.init(generateEphemeralAndroidKeyPair().getPrivate());
         try {
             ka.generateSecret();
@@ -212,7 +212,7 @@ public class KeyAgreementTest {
     @Test
     public void testDoPhase_multiparty_fails() throws Exception {
         // Multi-party key agreement is not supported by Keymint
-        KeyAgreement ka = getKeyStoreKeyAgreement();
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
         ka.init(generateEphemeralAndroidKeyPair().getPrivate());
         try {
             ka.doPhase(generateEphemeralServerKeyPair().getPublic(), false);
@@ -232,7 +232,7 @@ public class KeyAgreementTest {
     @Test
     @ApiTest(apis = "javax.crypto.KeyAgreement#doPhase")
     public void testDoPhase_withDifferentCurveKey_fails_withSecp256AndSecp224() throws Exception {
-        KeyAgreement ka = getKeyStoreKeyAgreement();
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
         ka.init(generateEphemeralAndroidKeyPair(
                 new ECGenParameterSpec("secp256r1")).getPrivate());
         assertThrows("Calling KeyAgreement.doPhase with EC key of different curves should throw an "
@@ -244,39 +244,24 @@ public class KeyAgreementTest {
 
     @Test
     @ApiTest(apis = "javax.crypto.KeyAgreement#doPhase")
-    public void testDoPhase_withDifferentCurveKey_fails_withX25519AndSecp224() throws Exception {
-        // Due to key factory for x25519 not available we could not use
-        // generateEphemeralAndroidKeyPair().
-        KeyPairGenerator kpg =
-                KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
-        KeyGenParameterSpec.Builder specBuilder = new KeyGenParameterSpec.Builder(PRIVATE_KEY_ALIAS,
-                KeyProperties.PURPOSE_AGREE_KEY)
-                .setAlgorithmParameterSpec(new ECGenParameterSpec("x25519"));
-        kpg.initialize(specBuilder.build());
-
-        KeyPair kp = kpg.generateKeyPair();
-        KeyAgreement ka = getKeyStoreKeyAgreement();
-        /* TODO This case is temporary commented, because OpenSSL implementation does not implement
-         * OpenSSLX25519PublicKey from XECKey interface (b/214203951). This case has to execute
-         * once conscrypt implements OpenSSLX25519PublicKey from XECKey interface.
-         * ka.init(kp.getPrivate());
-         * assertThrows("Calling KeyAgreement.doPhase with XEC private key and EC public key should"
-         *       + " throw an InvalidKeyException.", InvalidKeyException.class, () -> {
-         *       ka.doPhase(generateEphemeralAndroidKeyPair(
-         *               new ECGenParameterSpec("secp224r1")).getPublic(), true);
-         *   });*/
-        ka.init(generateEphemeralAndroidKeyPair(
-                new ECGenParameterSpec("secp224r1")).getPrivate());
-        assertThrows("Calling KeyAgreement.doPhase with EC private key and XEC public key should"
-                + " throw an InvalidKeyException.", InvalidKeyException.class, () -> {
-                ka.doPhase(kp.getPublic(), true);
-            });
+    public void testDoPhase_withDifferentCurveKey_fails_withSecp224AndX25519() throws Exception {
+        KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
+        ka.init(generateEphemeralAndroidKeyPair(new ECGenParameterSpec("secp224r1")).getPrivate());
+        assertThrows(
+                "KeyAgreement.doPhase with EC private key and X25519 public key should fail",
+                InvalidKeyException.class,
+                () -> {
+                    ka.doPhase(
+                            generateEphemeralAndroidKeyPair(new ECGenParameterSpec("x25519"))
+                                    .getPublic(),
+                            true);
+                });
     }
 
     @Test
     @ApiTest(apis = "android.hardware.biometrics.BiometricPrompt.CryptoObject#getKeyAgreement")
     public void testCryptoObjectReturnsCorrectKeyAgreement() throws Exception {
-        KeyAgreement keyAgreement = getKeyStoreKeyAgreement();
+        KeyAgreement keyAgreement = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
         BiometricPrompt.CryptoObject cryptoObject = new BiometricPrompt.CryptoObject(keyAgreement);
 
         assertEquals(keyAgreement, cryptoObject.getKeyAgreement());
@@ -319,19 +304,5 @@ public class KeyAgreementTest {
         kpg.initialize(256);
 
         return kpg.generateKeyPair();
-    }
-
-    // Helper function allowing us to include information about Keystore2 likely not being available
-    // in the test output.
-    private static KeyAgreement getKeyStoreKeyAgreement() throws NoSuchProviderException {
-        try {
-            KeyAgreement ka = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
-            return ka;
-        } catch (NoSuchAlgorithmException nsa) {
-            fail(
-                    "AndroidKeyStore is missing an ECDH implementation, which is likely caused by"
-                        + " keystore2 not being enabled. See b/160623310 for more information.");
-            return null;
-        }
     }
 }

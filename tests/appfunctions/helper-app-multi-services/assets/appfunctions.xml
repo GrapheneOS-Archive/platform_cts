@@ -18,4 +18,14 @@
         <id>add</id>
         <enabledByDefault>true</enabledByDefault>
     </appfunction>
+    <appfunction>
+        <id>addSystem</id>
+        <enabledByDefault>true</enabledByDefault>
+        <accessLevel>system</accessLevel>
+    </appfunction>
+    <appfunction>
+        <id>addSelf</id>
+        <enabledByDefault>true</enabledByDefault>
+        <accessLevel>self</accessLevel>
+    </appfunction>
 </appfunctions>

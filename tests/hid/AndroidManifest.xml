@@ -20,6 +20,11 @@
      android:targetSandboxVersion="2">
     <uses-permission android:name="android.permission.ACCESS_HID" />
 
+    <application>
+        <!-- Grants explicit window focus for input reporting -->
+        <activity android:name=".HidFocusActivity" android:exported="false" />
+    </application>
+
     <!--  self-instrumenting test package. -->
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
          android:label="CTS HID Manager API tests"

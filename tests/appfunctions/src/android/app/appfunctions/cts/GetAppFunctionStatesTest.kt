@@ -23,6 +23,7 @@ import android.app.appfunctions.flags.Flags
 import android.permission.flags.Flags as PermissionFlags
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
+import android.app.appfunctions.testutils.AppFunctionUtils.installPackage
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.MultiServicesHelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils.clearInteractionAllowlist
 import android.app.appfunctions.testutils.AppFunctionUtils.clearTemporaryCaller
@@ -291,7 +292,9 @@ class GetAppFunctionStatesTest {
             val results = getAppFunctionStates(request).associateBy { it.functionName }
 
             assertThat(results.keys)
-                .containsExactlyElementsIn(DynamicSchemaHelperApp.FunctionNames.ALL_FUNCTIONS)
+                .containsExactlyElementsIn(
+                    DynamicSchemaHelperApp.FunctionNames.ALL_FUNCTIONS_FOR_ANDROID_TRUSTED
+                )
         }
     }
 
@@ -736,4 +739,172 @@ class GetAppFunctionStatesTest {
     private companion object {
         @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
     }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(
+        Manifest.permission.QUERY_ALL_PACKAGES,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS, // NO SYSTEM PERMISSION
+    )
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS,
+        Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS
+    )
+    fun getAppFunctionStates_requiresSystemAccess_failsForNormalCaller_dynamic() = doBlocking {
+        installPackage(
+            DynamicSchemaHelperApp.ApkPaths.BASE_APP,
+            DynamicSchemaHelperApp.PACKAGE_NAME,
+            context,
+            true,
+        )
+        val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+        service.registerAppFunction("dynamicAddSystem")
+
+        val request = listOf(
+            AppFunctionName(
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                "dynamicAddSystem"
+            )
+        )
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val results = getAppFunctionStates(request)
+            assertThat(results).isEmpty()
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(
+        Manifest.permission.QUERY_ALL_PACKAGES,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        "android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM"
+    )
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS,
+        Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS
+    )
+    fun getAppFunctionStates_requiresSystemAccess_succeedsForSystemCaller_dynamic() = doBlocking {
+        installPackage(
+            DynamicSchemaHelperApp.ApkPaths.BASE_APP,
+            DynamicSchemaHelperApp.PACKAGE_NAME,
+            context,
+            true,
+        )
+        val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+        service.registerAppFunction("dynamicAddSystem")
+
+        val request = listOf(
+            AppFunctionName(
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                "dynamicAddSystem"
+            )
+        )
+        runWithInteractionAllowlisted(
+            CtsApp.TEST_ALLOWLIST_PACKAGE,
+            listOf(DynamicSchemaHelperApp.TEST_ALLOWLIST_PACKAGE),
+        ) {
+            val results = getAppFunctionStates(request)
+            assertThat(results).hasSize(1)
+        }
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(
+        Manifest.permission.QUERY_ALL_PACKAGES,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+        Manifest.permission.DISCOVER_APP_FUNCTIONS
+    )
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS,
+        Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS
+    )
+    fun getAppFunctionStates_requiresSystemAccess_succeedsForDiscoverCaller_dynamic() = doBlocking {
+        installPackage(
+            DynamicSchemaHelperApp.ApkPaths.BASE_APP,
+            DynamicSchemaHelperApp.PACKAGE_NAME,
+            context,
+            true,
+        )
+        val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+        service.registerAppFunction("dynamicAddSystem")
+
+        val request = listOf(
+            AppFunctionName(
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                "dynamicAddSystem"
+            )
+        )
+        // No runWithInteractionAllowlisted, so we are not allowlisted
+        val results = getAppFunctionStates(request)
+        assertThat(results).hasSize(1)
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(
+        Manifest.permission.QUERY_ALL_PACKAGES,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS, // No interaction allowlist since it requires SELF
+    )
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS,
+        Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS
+    )
+    fun getAppFunctionStates_requiresSelfAccess_failsForNormalCaller_dynamic() = doBlocking {
+        installPackage(
+            DynamicSchemaHelperApp.ApkPaths.BASE_APP,
+            DynamicSchemaHelperApp.PACKAGE_NAME,
+            context,
+            true,
+        )
+        val service = bindToRegistrationService(DynamicSchemaHelperApp.PACKAGE_NAME)
+        service.registerAppFunction("dynamicAddSelf")
+
+        val request = listOf(
+            AppFunctionName(
+                DynamicSchemaHelperApp.PACKAGE_NAME,
+                "dynamicAddSelf"
+            )
+        )
+
+        // Caller acts normally without self access (from CtsApp querying DynamicSchemaHelperApp)
+        val results = getAppFunctionStates(request)
+        assertThat(results).isEmpty()
+    }
+
+    @Test
+    @ApiTest(apis = ["android.app.appfunctions.AppFunctionManager#getAppFunctionStates"])
+    @EnsureHasNoDeviceOwner
+    @EnsureHasPermission(
+        Manifest.permission.QUERY_ALL_PACKAGES,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+    )
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_RESTRICTING_FUNCTION_CALLERS,
+        Flags.FLAG_ENABLE_DYNAMIC_APP_FUNCTIONS
+    )
+    fun getAppFunctionStates_requiresSelfAccess_succeedsForSelfCaller_dynamic() = doBlocking {
+        val service = bindToRegistrationService(context.packageName)
+        check(service.registerAppFunction("dynamicAddSelf")) {
+            "Failed to register dynamicAddSelf in the CTS app"
+        }
+
+        val request = listOf(
+            AppFunctionName(
+                context.packageName,
+                "dynamicAddSelf"
+            )
+        )
+
+        val results = getAppFunctionStates(request)
+        assertThat(results).hasSize(1)
+    }
+
 }

@@ -27,6 +27,11 @@ SERVICE_NAME_OVERRIDES = {
     "DreamManagerService": "dreams",
     "IResourcesManager": "resources",
     "NetworkPolicyManagerService": "netpolicy",
+    "NetworkPolicyManagerShellCommand": "netpolicy",
+    "NetworkPolicyManager": "netpolicy",
+    "INetworkPolicyManager": "netpolicy",
+    "Bmgr": "bmgr",
+    "IBackupManager": "bmgr",
     "IAppFunctionManager": "appfunctions",
     "AutofillManagerService": "autofill",
     "ITelecomService": "telecom",
@@ -74,16 +79,31 @@ _CLASS_DETAILS_CACHE = {}
 COMMON_SOURCE_ROOTS = [
     "frameworks/base/core/java",
     "frameworks/base/services/core/java",
+    "frameworks/base/services/backup/java",
     "frameworks/base/services/devicepolicy/java",
     "frameworks/base/services/usage/java",
     "frameworks/base/services/companion/java",
     "frameworks/base/services/accessibility/java",
+    "frameworks/base/cmds",
     "frameworks/base/packages/SettingsProvider/src",
     "packages/modules/ConfigInfrastructure/framework/java",
     "packages/modules/Wifi/service/java",
     "packages/modules/Permission/service/java",
     "packages/modules/Bluetooth/service/src",
 ]
+
+EXCLUDED_METHOD_CALLS = {
+    # Java keywords and control structures
+    "if", "while", "switch", "catch", "for", "super", "this", "synchronized",
+    # Basic parsers and string utilities
+    "parseInt", "parseLong", "parseFloat", "parseBoolean", "equalsIgnoreCase", "equals", "parseUserId",
+    # Output and logging
+    "println", "print", "printf", "log", "showUsage",
+    # Shell argument parsing and standard handlers
+    "getNextArgRequired", "getNextOption", "getOutPrintWriter", "getErrPrintWriter",
+    "enforceCallingOrSelfPermission", "checkRootPermission", "getContext",
+    "peekNextArg", "getNextArg", "nextArg", "waitForCompletion", "handleRemoteException",
+}
 
 def build_class_index(root_dir):
     global _CLASS_INDEX
@@ -440,12 +460,9 @@ def extract_mappings(file_path, root_dir):
         if service_name_candidate.endswith(suffix):
             service_name_candidate = service_name_candidate[:-len(suffix)]
             break
-    if not (service_name_candidate.endswith("Service") or
-            service_name_candidate.endswith("Controller") or
-            service_name_candidate.endswith("Manager")):
-        service_target = find_class_file(root_dir, file_path, service_name_candidate + "Service")
-        if service_target:
-            service_name_candidate = service_name_candidate + "Service"
+    service_target = find_class_file(root_dir, file_path, service_name_candidate + "Service")
+    if service_target:
+        service_name_candidate = service_name_candidate + "Service"
 
     if (service_name_candidate.endswith("Service") or
         service_name_candidate.endswith("Controller") or
@@ -539,24 +556,42 @@ def extract_mappings(file_path, root_dir):
                 _RESOLVE_SERVICE_CACHE[method_name] = res
                 return res
 
+        calls = re.findall(r'\b(\w+)\s*\(', strip_comments(handler_body))
+        for call in calls:
+            if call not in visited and call not in EXCLUDED_METHOD_CALLS:
+                res_class, res_method = resolve_service_call(call, visited)
+                if res_class and res_method:
+                    _RESOLVE_SERVICE_CACHE[method_name] = (res_class, res_method)
+                    return (res_class, res_method)
+
         _RESOLVE_SERVICE_CACHE[method_name] = (None, None)
         return None, None
 
-    # 3. Extract onCommand method body
+    # 3. Extract onCommand or run method body
     on_command_match = re.search(r'\b(?:public|protected|private|final|synchronized|static|\s)+int\s+onCommand\s*\(\s*(?:@\w+\s+)?(?:final\s+)?String\s+(\w+)\s*\)', content)
     if not on_command_match:
         on_command_match = re.search(r'\bint\s+onCommand\s*\(\s*(?:@\w+\s+)?(?:final\s+)?String\s+(\w+)\s*\)', content)
-    if not on_command_match:
-        raise ValueError("Could not find onCommand method in " + file_path)
-
-    cmd_var_name = on_command_match.group(1)
-    start_idx = on_command_match.end()
+    cmd_var_name = None
+    if on_command_match:
+        cmd_var_name = on_command_match.group(1)
+        start_idx = on_command_match.end()
+    else:
+        run_match = re.search(r'\b(?:public|protected|private|final|synchronized|static|\s)+(?:int|void)\s+run\s*\(\s*String\s*\[\s*\]\s*(\w+)\s*\)', content)
+        if run_match:
+            start_idx = run_match.end()
+            op_match = re.search(r'\bString\s+(\w+)\s*=\s*(?:nextArg|getNextArg)\s*\(\s*\)', content[start_idx:])
+            if op_match:
+                cmd_var_name = op_match.group(1)
+            else:
+                cmd_var_name = "cmd"
+        else:
+            raise ValueError("Could not find onCommand or run method in " + file_path)
 
     while start_idx < len(content) and content[start_idx] != '{':
         start_idx += 1
 
     if start_idx >= len(content):
-        raise ValueError("Could not find opening brace for onCommand")
+        raise ValueError("Could not find opening brace for onCommand or run")
 
     body_chars = []
     brace_count = 1
@@ -642,7 +677,7 @@ def extract_mappings(file_path, root_dir):
         # 3. Direct function calls: method(...)
         calls = re.findall(r'\b(\w+)\s*\(', clean_body)
         for call in calls:
-            if call not in ["if", "while", "switch", "catch", "for", "super", "this", "synchronized", "parseInt", "parseLong", "parseFloat", "equalsIgnoreCase", "equals", "println", "print", "checkRootPermission", "getNextArgRequired", "getNextOption", "getOutPrintWriter", "getErrPrintWriter", "enforceCallingOrSelfPermission", "getContext", "peekNextArg", "getNextArg", "log"]:
+            if call not in EXCLUDED_METHOD_CALLS:
                 resolved_class, resolved_method = resolve_service_call(call)
                 if resolved_class and resolved_method:
                     target_class = resolved_class
@@ -797,7 +832,7 @@ def extract_mappings(file_path, root_dir):
     if not mappings:
         delegation_matches = re.findall(r'\b(\w+)\s*\([^)]*\b' + re.escape(cmd_var_name) + r'\b[^)]*\)', on_command_body)
         for delegated_method_name in delegation_matches:
-            if delegated_method_name not in ["if", "while", "switch", "for", "synchronized", "catch", "equals", "println", "print", "checkRootPermission"]:
+            if delegated_method_name not in EXCLUDED_METHOD_CALLS:
                 try:
                     delegated_body, delegated_cmd_var = get_method_body_and_cmd_var(content, delegated_method_name)
                     if delegated_body and delegated_cmd_var:
@@ -812,7 +847,7 @@ def extract_mappings(file_path, root_dir):
         if not detected_commands:
              delegation_matches = re.findall(r'\b(\w+)\s*\([^)]*\b' + re.escape(cmd_var_name) + r'\b[^)]*\)', on_command_body)
              for delegated_method_name in delegation_matches:
-                 if delegated_method_name not in ["if", "while", "switch", "for", "synchronized", "catch", "equals", "println", "print", "checkRootPermission"]:
+                 if delegated_method_name not in EXCLUDED_METHOD_CALLS:
                      try:
                          delegated_body, delegated_cmd_var = get_method_body_and_cmd_var(content, delegated_method_name)
                          if delegated_body and delegated_cmd_var:
@@ -889,12 +924,14 @@ def find_handler_files(root_dir):
         for root, dirs, files in os.walk(base):
             dirs[:] = [d for d in dirs if d not in exclude_dirs and not d.endswith("test") and not d.endswith("tests")]
             for file in files:
-                if file.endswith(".java") and (("Shell" in file) or file.endswith("Service.java") or file.endswith("Controller.java") or file.endswith("Manager.java")):
+                if file.endswith(".java") and (("Shell" in file) or file.endswith("Service.java") or file.endswith("Controller.java") or file.endswith("Manager.java") or file == "Bmgr.java"):
                     full_path = os.path.join(root, file)
                     try:
                         with open(full_path, 'r', errors='ignore') as f:
                             content = f.read()
-                            if re.search(r'\bextends\s+ShellCommand\b', content) or re.search(r'\bextends\s+BasicShellCommandHandler\b', content):
+                            if (re.search(r'\bextends\s+ShellCommand\b', content) or
+                                re.search(r'\bextends\s+BasicShellCommandHandler\b', content) or
+                                (file == "Bmgr.java" and re.search(r'\bpublic\s+void\s+run\s*\(', content))):
                                 class_name = file.replace(".java", "")
                                 if not re.search(r'\babstract\s+(?:public\s+)?class\s+' + re.escape(class_name) + r'\b', content) and not re.search(r'\binterface\s+' + re.escape(class_name) + r'\b', content):
                                     handler_files.append(full_path)

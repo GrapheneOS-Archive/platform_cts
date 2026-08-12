@@ -16,13 +16,28 @@
 
 package android.supervision.cts
 
+import android.Manifest.permission.BYPASS_ROLE_QUALIFICATION
+import android.Manifest.permission.FORCE_STOP_PACKAGES
+import android.Manifest.permission.MANAGE_NOTIFICATIONS
+import android.Manifest.permission.MANAGE_ROLE_HOLDERS
+import android.Manifest.permission.OBSERVE_ROLE_HOLDERS
+import android.Manifest.permission.QUERY_USERS
+import android.app.Notification as AndroidNotification
 import android.app.supervision.PackageUsagePolicy
 import android.app.supervision.flags.Flags
+import android.app.usage.AppUsageDuration
+import android.app.usage.AppUsageDurationQuery
+import android.app.usage.UsageStatsManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.bedstead.harrier.annotations.NotificationsTest
 import com.android.bedstead.nene.TestApis
+import com.android.bedstead.nene.notifications.Notification
+import com.android.bedstead.nene.notifications.NotificationListener
+import com.android.bedstead.nene.utils.Poll
+import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.bedstead.testapp.TestAppInstance
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.supervision.waitForSupervisionRoleHolderRemoved
@@ -31,6 +46,8 @@ import com.android.eventlib.EventLogs
 import com.android.eventlib.truth.EventLogsSubject.assertThat
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -40,6 +57,10 @@ import org.junit.runner.RunWith
 @RunWith(BedsteadJUnit4::class)
 @RequireFlagsEnabled(Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS)
 class SupervisionPolicyTest : BaseSupervisionTest() {
+
+    private val usageStatsManager by lazy {
+        context.getSystemService(UsageStatsManager::class.java)!!
+    }
 
     @Before
     fun setUp() {
@@ -326,6 +347,371 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         }
     }
 
+    @Test
+    @EnsureHasPermission(
+        BYPASS_ROLE_QUALIFICATION,
+        MANAGE_ROLE_HOLDERS,
+        QUERY_USERS,
+        OBSERVE_ROLE_HOLDERS,
+        FORCE_STOP_PACKAGES,
+    )
+    @ApiTest(
+        apis =
+            [
+                "android.app.supervision.PackageUsagePolicy.Builder#setPackageName",
+                "android.app.supervision.PackageUsagePolicy.Builder#setTimeLimit",
+                "android.app.supervision.PackageUsagePolicy.Builder#setType",
+                "android.app.supervision.PackageUsagePolicy#getPackageName",
+                "android.app.supervision.PackageUsagePolicy#getTimeLimit",
+                "android.app.supervision.PackageUsagePolicy#getType",
+                "android.app.supervision.Policy.Builder#build",
+                "android.app.supervision.Policy.Builder#setVersion",
+                "android.app.supervision.SupervisionAppService#onPolicyChanged",
+                "android.app.supervision.SupervisionManager#getPolicies",
+                "android.app.supervision.SupervisionManager#setPolicy",
+                "android.app.usage.UsageStatsManager#queryAppUsageDuration",
+                "android.content.pm.PackageManager#isPackageSuspended",
+            ]
+    )
+    @RequireFlagsEnabled(
+        Flags.FLAG_ENABLE_SUPERVISION_PACKAGE_USAGE_APIS,
+        Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS,
+    )
+    fun setPolicy_packageUsagePolicy_timeLimitReached_suspendsApp() {
+        withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
+            withSupervisionApps(count = 1) { (supervisionApp) ->
+                val targetPkg = testApp.packageName()
+
+                val timeZone = ZoneId.systemDefault()
+                val today = LocalDate.now(timeZone)
+                // Query baseline usage accumulated earlier today to set the limit relative to
+                // existing usage, preventing immediate app suspension from leftover usage across
+                // sequential test runs.
+                val baselineUsage = getAppUsageForPackage(today, timeZone, targetPkg)
+
+                val policy =
+                    PackageUsagePolicy.Builder(targetPkg, PackageUsagePolicy.TYPE_TIME_LIMIT)
+                        .setTimeLimit(Duration.ofMillis(baselineUsage + 3000L))
+                        .build()
+
+                val expectedPolicy =
+                    PackageUsagePolicy.Builder(policy).setVersion(policy.version + 1).build()
+
+                supervisionApp.supervisionManager().setPolicy(policy)
+
+                // Wait for the policy to be processed by SupervisionService and broadcasted to
+                // supervision apps before launching the test app.
+                val onPolicyChangedEvent =
+                    supervisionApp.events().policyChanged().wherePolicy().isEqualTo(expectedPolicy)
+                assertThat(onPolicyChangedEvent).eventOccurredWithin(TIMEOUT)
+                assertThat(supervisionApp.supervisionManager().getPolicies())
+                    .contains(expectedPolicy)
+
+                assertThat(isPackageSuspended(targetPkg)).isFalse()
+
+                launchAppAndEnsureForeground(targetPkg)
+
+                try {
+                    // Poll until package suspension is triggered upon reaching the time limit,
+                    // using TIMEOUT (60s) to account for timing variations in app launching and
+                    // UsageStats registering foreground usage.
+                    Poll.forValue("package suspended") { isPackageSuspended(targetPkg) }
+                        .toBeEqualTo(true)
+                        .timeout(TIMEOUT)
+                        .errorOnFail()
+                        .await()
+                } finally {
+                    // Ensure the test app is force-stopped even if polling fails or times out.
+                    testApp.pkg().forceStop()
+                }
+            }
+        }
+    }
+
+    @Test
+    @EnsureHasPermission(
+        BYPASS_ROLE_QUALIFICATION,
+        MANAGE_ROLE_HOLDERS,
+        QUERY_USERS,
+        OBSERVE_ROLE_HOLDERS,
+        FORCE_STOP_PACKAGES,
+    )
+    @ApiTest(
+        apis =
+            [
+                "android.app.supervision.PackageUsagePolicy.Builder#setPackageName",
+                "android.app.supervision.PackageUsagePolicy.Builder#setTimeLimit",
+                "android.app.supervision.PackageUsagePolicy.Builder#setType",
+                "android.app.supervision.PackageUsagePolicy#getPackageName",
+                "android.app.supervision.PackageUsagePolicy#getTimeLimit",
+                "android.app.supervision.PackageUsagePolicy#getType",
+                "android.app.supervision.Policy.Builder#build",
+                "android.app.supervision.Policy.Builder#setVersion",
+                "android.app.supervision.SupervisionAppService#onPolicyChanged",
+                "android.app.supervision.SupervisionManager#getPolicies",
+                "android.app.supervision.SupervisionManager#setPolicy",
+                "android.app.usage.UsageStatsManager#queryAppUsageDuration",
+                "android.content.pm.PackageManager#isPackageSuspended",
+            ]
+    )
+    @RequireFlagsEnabled(
+        Flags.FLAG_ENABLE_SUPERVISION_PACKAGE_USAGE_APIS,
+        Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS,
+    )
+    fun setPolicy_packageUsagePolicy_policyChange_updatesSuspensionState() {
+        withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
+            withSupervisionApps(count = 1) { (supervisionApp) ->
+                val targetPkg = testApp.packageName()
+
+                val timeZone = ZoneId.systemDefault()
+                val today = LocalDate.now(timeZone)
+                val baselineUsage = getAppUsageForPackage(today, timeZone, targetPkg)
+
+                // Accumulate foreground usage time.
+                launchAppAndEnsureForeground(targetPkg)
+
+                val usageTimeMs =
+                    Poll.forValue("accumulated usage duration") {
+                            val current = getAppUsageForPackage(today, timeZone, targetPkg)
+                            current - baselineUsage
+                        }
+                        .toMeet { duration -> duration >= 4000L }
+                        .timeout(Duration.ofSeconds(15))
+                        .errorOnFail()
+                        .await()
+
+                testApp.pkg().forceStop()
+
+                val accumulatedUsage = baselineUsage + usageTimeMs
+
+                // Sub-case A: Set limit above usage (L1 > U)
+                val policyHigherLimit =
+                    PackageUsagePolicy.Builder(targetPkg, PackageUsagePolicy.TYPE_TIME_LIMIT)
+                        .setTimeLimit(Duration.ofMillis(accumulatedUsage + 10000L))
+                        .build()
+                setAndVerifyPackageUsagePolicy(
+                    policyHigherLimit,
+                    supervisionApp,
+                    expectEnabled = true,
+                    expectSuspended = false,
+                )
+
+                // Sub-case B: Lower limit below usage (L2 < U)
+                val lowerLimitMs = baselineUsage + (usageTimeMs / 2)
+                val policyLowerLimit =
+                    PackageUsagePolicy.Builder(targetPkg, PackageUsagePolicy.TYPE_TIME_LIMIT)
+                        .setTimeLimit(Duration.ofMillis(lowerLimitMs))
+                        .setVersion(1)
+                        .build()
+                setAndVerifyPackageUsagePolicy(
+                    policyLowerLimit,
+                    supervisionApp,
+                    expectEnabled = true,
+                    expectSuspended = true,
+                )
+
+                // Sub-case C: Change to TYPE_ALLOWED
+                val policyAllowed =
+                    PackageUsagePolicy.Builder(targetPkg, PackageUsagePolicy.TYPE_ALLOWED)
+                        .setVersion(2)
+                        .build()
+                setAndVerifyPackageUsagePolicy(
+                    policyAllowed,
+                    supervisionApp,
+                    expectEnabled = true,
+                    expectSuspended = false,
+                )
+
+                // Sub-case D: Change to TYPE_BLOCKED
+                val policyBlocked =
+                    PackageUsagePolicy.Builder(targetPkg, PackageUsagePolicy.TYPE_BLOCKED)
+                        .setVersion(3)
+                        .build()
+                setAndVerifyPackageUsagePolicy(
+                    policyBlocked,
+                    supervisionApp,
+                    expectEnabled = false,
+                    expectSuspended = false,
+                )
+            }
+        }
+    }
+
+    @Test
+    @EnsureHasPermission(
+        BYPASS_ROLE_QUALIFICATION,
+        MANAGE_ROLE_HOLDERS,
+        QUERY_USERS,
+        OBSERVE_ROLE_HOLDERS,
+        FORCE_STOP_PACKAGES,
+        MANAGE_NOTIFICATIONS,
+    )
+    @NotificationsTest
+    @ApiTest(
+        apis =
+            [
+                "android.app.supervision.PackageUsagePolicy.Builder#setPackageName",
+                "android.app.supervision.PackageUsagePolicy.Builder#setTimeLimit",
+                "android.app.supervision.PackageUsagePolicy.Builder#setType",
+                "android.app.supervision.PackageUsagePolicy#getPackageName",
+                "android.app.supervision.PackageUsagePolicy#getTimeLimit",
+                "android.app.supervision.PackageUsagePolicy#getType",
+                "android.app.supervision.Policy.Builder#build",
+                "android.app.supervision.Policy.Builder#setVersion",
+                "android.app.supervision.SupervisionAppService#onPolicyChanged",
+                "android.app.supervision.SupervisionManager#getPolicies",
+                "android.app.supervision.SupervisionManager#setPolicy",
+                "android.app.usage.UsageStatsManager#queryAppUsageDuration",
+            ]
+    )
+    @RequireFlagsEnabled(
+        Flags.FLAG_ENABLE_SUPERVISION_PACKAGE_USAGE_APIS,
+        Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS,
+    )
+    fun setPolicy_packageUsagePolicy_thresholdReached_postsWarningNotification() {
+        TestApis.notifications().createListener().use { notificationListener ->
+            withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
+                withSupervisionApps(count = 1) { (supervisionApp) ->
+                    val targetPkg = testApp.packageName()
+                    setAndVerifyPackageUsageTimeLimitPolicy(
+                        supervisionApp,
+                        targetPkg,
+                        TIME_LIMIT_WITHIN_WARNING_THRESHOLD,
+                    )
+
+                    val appLabel = getAppLabel(targetPkg)
+                    val expectedTitle =
+                        getFrameworkString("supervision_app_time_limit_warning_title", appLabel)
+                    verifyAndClearNotification(
+                        notificationListener,
+                        targetPkg,
+                        NOTIFICATION_ID_TIME_LIMIT_WARNING,
+                        expectedTitle,
+                        testApp,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    @EnsureHasPermission(
+        BYPASS_ROLE_QUALIFICATION,
+        MANAGE_ROLE_HOLDERS,
+        QUERY_USERS,
+        OBSERVE_ROLE_HOLDERS,
+        FORCE_STOP_PACKAGES,
+        MANAGE_NOTIFICATIONS,
+    )
+    @NotificationsTest
+    @ApiTest(
+        apis =
+            [
+                "android.app.supervision.PackageUsagePolicy.Builder#setPackageName",
+                "android.app.supervision.PackageUsagePolicy.Builder#setTimeLimit",
+                "android.app.supervision.PackageUsagePolicy.Builder#setType",
+                "android.app.supervision.PackageUsagePolicy#getPackageName",
+                "android.app.supervision.PackageUsagePolicy#getTimeLimit",
+                "android.app.supervision.PackageUsagePolicy#getType",
+                "android.app.supervision.Policy.Builder#build",
+                "android.app.supervision.Policy.Builder#setVersion",
+                "android.app.supervision.SupervisionAppService#onPolicyChanged",
+                "android.app.supervision.SupervisionManager#getPolicies",
+                "android.app.supervision.SupervisionManager#setPolicy",
+                "android.app.usage.UsageStatsManager#queryAppUsageDuration",
+            ]
+    )
+    @RequireFlagsEnabled(
+        Flags.FLAG_ENABLE_SUPERVISION_PACKAGE_USAGE_APIS,
+        Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS,
+    )
+    fun setPolicy_packageUsagePolicy_thresholdNotReached_postsTimeLimitSetNotification() {
+        TestApis.notifications().createListener().use { notificationListener ->
+            withTestApp(NOT_EMPTY_TEST_APP_PACKAGE_NAME) { testApp ->
+                withSupervisionApps(count = 1) { (supervisionApp) ->
+                    val targetPkg = testApp.packageName()
+                    setAndVerifyPackageUsageTimeLimitPolicy(
+                        supervisionApp,
+                        targetPkg,
+                        TIME_LIMIT_ABOVE_WARNING_THRESHOLD,
+                    )
+
+                    val expectedTitle = getFrameworkString("supervision_policy_update_title")
+                    verifyAndClearNotification(
+                        notificationListener,
+                        targetPkg,
+                        NOTIFICATION_ID_POLICY_UPDATE,
+                        expectedTitle,
+                        testApp,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun verifyAndClearNotification(
+        notificationListener: NotificationListener,
+        targetPkg: String,
+        notificationId: Int,
+        expectedTitle: String,
+        testApp: TestAppInstance,
+    ) {
+        var notification: Notification? = null
+        try {
+            notification =
+                notificationListener
+                    .query()
+                    .whereNotification()
+                    .tag()
+                    .isEqualTo(targetPkg)
+                    .poll(TIMEOUT)
+            assertThat(notification).isNotNull()
+
+            val title =
+                notification
+                    ?.notification
+                    ?.extras
+                    ?.getCharSequence(AndroidNotification.EXTRA_TITLE)
+                    ?.toString()
+            assertThat(title).isEqualTo(expectedTitle)
+        } finally {
+            notification?.cancel()
+            testApp.pkg().forceStop()
+        }
+    }
+
+    private fun getAppLabel(packageName: String): String {
+        return context.packageManager
+            .getApplicationInfo(packageName, PackageManager.MATCH_UNINSTALLED_PACKAGES)
+            .loadLabel(context.packageManager)
+            .toString()
+    }
+
+    private fun getFrameworkString(name: String, vararg formatArgs: Any): String {
+        val resId = context.resources.getIdentifier(name, "string", "android")
+        if (resId == 0) {
+            throw IllegalStateException("Framework string resource $name not found")
+        }
+        return context.resources.getString(resId, *formatArgs)
+    }
+
+    private fun launchAppAndEnsureForeground(packageName: String) {
+        TestApis.device().wakeUp()
+        TestApis.device().unlock()
+
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)!!
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        TestApis.activities().startActivity(launchIntent)
+
+        Poll.forValue("foreground activity") {
+                TestApis.activities().foregroundActivity()?.pkg()?.packageName()
+            }
+            .toBeEqualTo(packageName)
+            .timeout(Duration.ofSeconds(5))
+            .errorOnFail()
+            .await()
+    }
+
     private fun verifySetPackageUsagePolicy(
         type: Int,
         expectedEnabledState: Boolean,
@@ -349,7 +735,6 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         supervisionApp: TestAppInstance,
         expectEnabled: Boolean,
         expectSuspended: Boolean,
-
     ) {
         // If the app is already in the expected state, then no broadcast will be sent.
         val expectBroadcast = getApplicationEnabledState(policy.packageName) != expectEnabled
@@ -365,8 +750,58 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         assertThat(onPolicyChangedEvent).eventOccurredWithin(TIMEOUT)
         assertThat(supervisionApp.supervisionManager().getPolicies()).contains(expectedPolicy)
         assertThat(getApplicationEnabledState(policy.packageName)).isEqualTo(expectEnabled)
-        assertThat(context.packageManager.isPackageSuspended(policy.packageName))
-            .isEqualTo(expectSuspended)
+        assertThat(isPackageSuspended(policy.packageName)).isEqualTo(expectSuspended)
+    }
+
+    private fun setAndVerifyPackageUsageTimeLimitPolicy(
+        supervisionApp: TestAppInstance,
+        targetPkg: String,
+        usageLimit: Duration,
+    ) {
+        val timeZone = ZoneId.systemDefault()
+        val today = LocalDate.now(timeZone)
+        val baselineUsage = getAppUsageForPackage(today, timeZone, targetPkg)
+
+        val limitMs = baselineUsage + usageLimit.toMillis()
+        val policy =
+            PackageUsagePolicy.Builder(targetPkg, PackageUsagePolicy.TYPE_TIME_LIMIT)
+                .setTimeLimit(Duration.ofMillis(limitMs))
+                .build()
+
+        setAndVerifyPackageUsagePolicy(
+            policy,
+            supervisionApp,
+            expectEnabled = true,
+            expectSuspended = false,
+        )
+    }
+
+    private fun isPackageSuspended(packageName: String): Boolean =
+        context.packageManager.isPackageSuspended(packageName)
+
+    private fun getAppUsageForPackage(date: LocalDate, zoneId: ZoneId, packageName: String): Long {
+        val statsList: MutableList<AppUsageDuration> = mutableListOf()
+
+        withSupervisionRoleHeld {
+            val dayStart = date.atStartOfDay(zoneId)
+            val startTime = dayStart.toInstant()
+            val endTime = dayStart.plusDays(1).toInstant()
+
+            statsList.addAll(
+                usageStatsManager.queryAppUsageDuration(
+                    AppUsageDurationQuery.Builder(
+                            startTime.toEpochMilli(),
+                            endTime.toEpochMilli(),
+                            UsageStatsManager.INTERVAL_DAILY,
+                        )
+                        .build()
+                )
+            )
+        }
+
+        return statsList
+            .filter { it.packageName == packageName }
+            .sumOf { it.totalUsageDurationMillis }
     }
 
     private fun maybeWaitForPackageBroadcast(
@@ -409,5 +844,9 @@ class SupervisionPolicyTest : BaseSupervisionTest() {
         const val MULTIPLE_ACTIVITIES_TEST_APP_PACKAGE_NAME =
             "com.android.bedstead.testapp.MultipleActivitiesTestApp"
         const val NOT_EMPTY_TEST_APP_PACKAGE_NAME = "com.android.bedstead.testapp.NotEmptyTestApp"
+        const val NOTIFICATION_ID_POLICY_UPDATE = 1
+        const val NOTIFICATION_ID_TIME_LIMIT_WARNING = 2
+        val TIME_LIMIT_WITHIN_WARNING_THRESHOLD = Duration.ofMinutes(4)
+        val TIME_LIMIT_ABOVE_WARNING_THRESHOLD = Duration.ofMinutes(10)
     }
 }

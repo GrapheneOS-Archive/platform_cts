@@ -21,6 +21,8 @@ import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.mediapc.cts.common.Requirement;
+import android.os.Environment;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -32,10 +34,17 @@ import com.android.cts.verifier.TestResult;
 import com.android.cts.verifier.TestResultHistoryCollection;
 import com.android.cts.verifier.TestResultsProvider;
 import com.android.cts.verifier.audio.rts.base.AudioRTS;
+import com.android.cts.verifier.audio.rts.base.RtsConstants;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
 
+import org.json.JSONObject;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -224,5 +233,87 @@ public final class RtsTestUtils {
             Log.w(TAG, "Could not read existing history for " + ctsvTestId, e);
         }
         return existingHistory != null ? existingHistory : new TestResultHistoryCollection();
+    }
+
+    /** Returns the target device File for MPC report log storage. */
+    public static File getMpcReportLogFile() {
+        return new File(
+                Environment.getExternalStorageDirectory(),
+                RtsConstants.MPC_REPORT_LOG_RELATIVE_PATH);
+    }
+
+    /**
+     * Extracts JSON stream blocks for the specified requirements from the target MPC report log
+     * file.
+     *
+     * @param mpcFile Target MPC report log file.
+     * @param requirements Set of requirements to extract.
+     * @return Formatted JSON string containing requirement blocks, or empty string if none found.
+     */
+    public static String extractMpcReportLogJson(File mpcFile, Set<Requirement> requirements) {
+        if (requirements == null
+                || requirements.isEmpty()
+                || mpcFile == null
+                || !mpcFile.exists()) {
+            return "";
+        }
+        JSONObject mpcJson = new JSONObject();
+        try {
+            String content =
+                    new String(Files.readAllBytes(mpcFile.toPath()), StandardCharsets.UTF_8);
+            if (content.trim().isEmpty()) {
+                return "";
+            }
+            JSONObject fullJson = new JSONObject(content);
+            for (Requirement req : requirements) {
+                JSONObject reqBlock = fullJson.optJSONObject(req.id());
+                if (reqBlock != null) {
+                    mpcJson.put(req.id(), reqBlock);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed reading MPC report log for requirements", e);
+        }
+        return mpcJson.length() > 0 ? mpcJson.toString() : "";
+    }
+
+    /**
+     * Merges synced MPC requirement JSON blocks into the target local MPC report log file.
+     *
+     * @param mpcFile Target MPC report log file.
+     * @param syncedMpcJsonStr JSON string containing synced requirement streams from peer DUT.
+     */
+    public static void mergeMpcReportLogJson(File mpcFile, String syncedMpcJsonStr) {
+        if (syncedMpcJsonStr == null || syncedMpcJsonStr.isEmpty() || mpcFile == null) {
+            return;
+        }
+        File dir = mpcFile.getParentFile();
+        if (dir != null && !dir.exists()) {
+            dir.mkdirs();
+        }
+        try {
+            JSONObject existingJson = new JSONObject();
+            if (mpcFile.exists()) {
+                String content =
+                        new String(Files.readAllBytes(mpcFile.toPath()), StandardCharsets.UTF_8);
+                if (!content.trim().isEmpty()) {
+                    existingJson = new JSONObject(content);
+                }
+            }
+            JSONObject syncedJson = new JSONObject(syncedMpcJsonStr);
+            Iterator<String> keys = syncedJson.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                existingJson.put(key, syncedJson.get(key));
+            }
+            Files.write(
+                    mpcFile.toPath(), existingJson.toString(2).getBytes(StandardCharsets.UTF_8));
+            Log.i(
+                    TAG,
+                    "Successfully merged synced MPC report log entries into "
+                            + mpcFile.getAbsolutePath());
+        } catch (Exception e) {
+            Log.e(TAG, "Failed merging synced MPC report log JSON", e);
+        }
     }
 }

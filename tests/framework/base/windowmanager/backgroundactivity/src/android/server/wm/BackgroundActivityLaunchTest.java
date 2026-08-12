@@ -231,7 +231,7 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
 
     @Test
     public void testStartNextMatchingActivity_whenForeground_allowed() throws Exception {
-        EventReceiver receiver = new EventReceiver(Event.APP_A_TOP_RESUMED_ACTIVITY);
+        EventReceiver receiver = new EventReceiver();
         Intent intent = new Intent("StartNextMatchingActivityAction");
         // Restrict package scope to APP_A to prevent matching activities across other packages
         // installed on the device.
@@ -241,10 +241,14 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         mContext.startActivity(intent);
         // Wait for StartNextMatchingActivity to achieve top-resumed focus in foreground before
         // launching.
-        receiver.waitForEventOrThrow(ACTIVITY_START_TIMEOUT);
+        receiver.waitForEventOrThrow(Event.APP_A_TOP_RESUMED_ACTIVITY, ACTIVITY_START_TIMEOUT);
 
         // Trigger startNextMatchingActivity while App A is in foreground (has BAL privilege)
         getTestService(APP_A_TEST_SERVICE).triggerStartNextMatchingActivity();
+
+        // Wait directly for BackgroundActivity to resume via fast Binder event (<5ms)
+        receiver.waitForEventOrThrow(
+                Event.APP_A_BACKGROUND_ACTIVITY_RESUMED, ACTIVITY_START_TIMEOUT);
 
         assertActivityFocused(APP_A_BACKGROUND_ACTIVITY);
     }
@@ -919,7 +923,6 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     }
 
     @Test
-    @SuppressWarnings("MissingFail") // TODO(b/320664730) expect Exception after V release
     public void testPI_appAIsFgDenyCreatorPrivilege_appBTryOverrideCreatorPrivilege_isBlocked()
             throws Exception {
         // Start AppA foreground activity
@@ -936,15 +939,16 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         PendingIntent pi =
                 serviceA.generatePendingIntent(APP_B_BACKGROUND_ACTIVITY, CREATE_OPTIONS_DENY_BAL);
         TestServiceClient serviceB = getTestService(APP_B_TEST_SERVICE);
-        try {
-            serviceB.sendPendingIntent(pi, CREATE_OPTIONS_ALLOW_BAL);
-        } catch (IllegalArgumentException e) {
-            assertThat(e)
-                    .hasMessageThat()
-                    .contains("pendingIntentCreatorBackgroundActivityStartMode");
-            // If sending the PendingIntent failed because we detected a mismatch in the bundle,
-            // the result should be the same as suppressing the start (just earlier).
-        }
+        // Enforce ActivityOptions security contract: attempting to override PendingIntent creator
+        // privileges without explicit creator authorization throws an IllegalArgumentException at the
+        // ATMS server-side validation boundary, preventing unauthorized BAL escalation.
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> serviceB.sendPendingIntent(pi, CREATE_OPTIONS_ALLOW_BAL));
+        assertThat(e)
+                .hasMessageThat()
+                .contains("pendingIntentCreatorBackgroundActivityStartMode");
         assertPackageNotFocused(APP_B_PACKAGE_NAME);
     }
 
