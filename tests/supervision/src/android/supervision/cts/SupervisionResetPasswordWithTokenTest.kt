@@ -24,7 +24,6 @@ import android.Manifest.permission.OBSERVE_ROLE_HOLDERS
 import android.app.KeyguardManager
 import android.app.admin.DevicePolicyManager
 import android.app.supervision.flags.Flags.FLAG_ENABLE_REMOVE_DEVICE_ADMIN_CHECKS_FOR_RESET_PASSWORD_TOKEN
-import android.app.supervision.flags.Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS
 import android.content.Context
 import android.os.UserManager
 import android.permission.flags.Flags.FLAG_ENABLE_SYSTEM_SUPERVISION_ROLE_BEHAVIOR
@@ -53,7 +52,6 @@ import org.testng.Assert.assertThrows
 @RequireFlagsEnabled(
     FLAG_ENABLE_REMOVE_DEVICE_ADMIN_CHECKS_FOR_RESET_PASSWORD_TOKEN,
     FLAG_ENABLE_SYSTEM_SUPERVISION_ROLE_BEHAVIOR,
-    FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS,
 )
 @RequireFeature(FEATURE_SECURE_LOCK_SCREEN)
 class SupervisionResetPasswordWithTokenTest : BaseSupervisionTest() {

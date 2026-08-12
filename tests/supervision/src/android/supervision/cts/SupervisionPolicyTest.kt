@@ -57,7 +57,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS)
 class SupervisionPolicyTest : BaseSupervisionTest() {
 
     private val usageStatsManager by lazy {
