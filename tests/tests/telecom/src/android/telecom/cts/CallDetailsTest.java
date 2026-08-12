@@ -1236,10 +1236,11 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
                 TelecomManager.EXTRA_CALL_NETWORK_TYPE, TelephonyManager.NETWORK_TYPE_LTE);
         // To Verify the HD+ call log
         testBundle.putInt(Connection.EXTRA_AUDIO_CODEC, Connection.AUDIO_CODEC_EVS_SWB);
+        int startCount = mOnExtrasChangedCounter.getInvokeCount();
         mConnection.putExtras(testBundle);
 
-        // Wait for the 2nd invocation; setExtras is called in the setup method.
-        mOnExtrasChangedCounter.waitForCount(2, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+        // Wait for the extras change to propagate to the call details
+        mOnExtrasChangedCounter.waitForCount(startCount + 1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
 
         mCall.disconnect();
 
@@ -1274,10 +1275,11 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
 
         Bundle testBundle = new Bundle();
         testBundle.putInt(TelecomManager.EXTRA_CALL_NETWORK_TYPE, TelephonyManager.NETWORK_TYPE_NR);
+        int startCount = mOnExtrasChangedCounter.getInvokeCount();
         mConnection.putExtras(testBundle);
 
-        // Wait for the 2nd invocation; setExtras is called in the setup method.
-        mOnExtrasChangedCounter.waitForCount(2, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+        // Wait for the extras change to propagate to the call details
+        mOnExtrasChangedCounter.waitForCount(startCount + 1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
 
         mCall.disconnect();
 
@@ -1309,10 +1311,11 @@ public class CallDetailsTest extends BaseTelecomTestWithMockServices {
         testBundle.putInt(Connection.EXTRA_AUDIO_CODEC, Connection.AUDIO_CODEC_EVS_FB);
         testBundle.putFloat(
                 Connection.EXTRA_AUDIO_CODEC_BITRATE_KBPS, TEST_MIN_BITRATE_FOR_HD_PLUS);
+        int startCount = mOnExtrasChangedCounter.getInvokeCount();
         mConnection.putExtras(testBundle);
 
-        // Wait for the 2nd invocation; setExtras is called in the setup method.
-        mOnExtrasChangedCounter.waitForCount(2, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
+        // Wait for the extras change to propagate to the call details
+        mOnExtrasChangedCounter.waitForCount(startCount + 1, WAIT_FOR_STATE_CHANGE_TIMEOUT_MS);
         mCall.disconnect();
         // Wait on the call log latch.
         callLogEntryLatch.await(ASYNC_TIMEOUT, TimeUnit.MILLISECONDS);
