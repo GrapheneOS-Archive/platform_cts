@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<issues format="6" by="lint 8.4.0-alpha08" type="baseline" client="" dependencies="true" name="" variant="all" version="8.4.0-alpha08">
-
+<issues
+    format="6"
+    by="lint 8.4.0-alpha08"
+    type="baseline"
+    client=""
+    dependencies="true"
+    name=""
+    variant="all"
+    version="8.4.0-alpha08">
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 24): `android.app.UiAutomation#adoptShellPermissionIdentity`"
@@ -37,7 +44,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 31 (current min is 24): `android.app.UiAutomation#executeShellCommandRw`"
-        errorLine1='                .executeShellCommandRw("am monitor");'
+        errorLine1="                .executeShellCommandRw(&quot;am monitor&quot;);"
         errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/AmMonitor.java"
@@ -48,7 +55,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 31 (current min is 24): `android.app.UiAutomation#executeShellCommandRw`"
-        errorLine1='                    .executeShellCommandRw("am monitor -s -k -p " + mTargetProcess);'
+        errorLine1="                    .executeShellCommandRw(&quot;am monitor -s -k -p &quot; + mTargetProcess);"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/AnrMonitor.java"
@@ -136,7 +143,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 26 (current min is 24): `android.graphics.Color#red`"
-        errorLine1='        String red = verifyChannel("red", expected, observed, tolerance, (c) -&gt; c.red());'
+        errorLine1="        String red = verifyChannel(&quot;red&quot;, expected, observed, tolerance, (c) -&gt; c.red());"
         errorLine2="                                                                                  ~~~">
         <location
             file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/ColorUtils.java"
@@ -147,7 +154,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 26 (current min is 24): `android.graphics.Color#green`"
-        errorLine1='        String green = verifyChannel("green", expected, observed, tolerance, (c) -&gt; c.green());'
+        errorLine1="        String green = verifyChannel(&quot;green&quot;, expected, observed, tolerance, (c) -&gt; c.green());"
         errorLine2="                                                                                      ~~~~~">
         <location
             file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/ColorUtils.java"
@@ -158,7 +165,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 26 (current min is 24): `android.graphics.Color#blue`"
-        errorLine1='        String blue = verifyChannel("blue", expected, observed, tolerance, (c) -&gt; c.blue());'
+        errorLine1="        String blue = verifyChannel(&quot;blue&quot;, expected, observed, tolerance, (c) -&gt; c.blue());"
         errorLine2="                                                                                    ~~~~">
         <location
             file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/ColorUtils.java"
@@ -169,7 +176,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 26 (current min is 24): `android.graphics.Color#alpha`"
-        errorLine1='        String alpha = verifyChannel("alpha", expected, observed, tolerance, (c) -&gt; c.alpha());'
+        errorLine1="        String alpha = verifyChannel(&quot;alpha&quot;, expected, observed, tolerance, (c) -&gt; c.alpha());"
         errorLine2="                                                                                      ~~~~~">
         <location
             file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/ColorUtils.java"
@@ -928,7 +935,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 26 (current min is 24): `android.view.accessibility.AccessibilityWindowInfo#isInPictureInPictureMode`"
-        errorLine1='            if (window.isInPictureInPictureMode()) out.append("#PIP ");'
+        errorLine1="            if (window.isInPictureInPictureMode()) out.append(&quot;#PIP &quot;);"
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/UiDumpUtils.java"
@@ -961,7 +968,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 28 (current min is 24): `android.view.accessibility.AccessibilityNodeInfo#getPaneTitle`"
-        errorLine1='        ifNotEmpty(node.getPaneTitle(), s -&gt; out.append("## ").append(s).append(" "));'
+        errorLine1="        ifNotEmpty(node.getPaneTitle(), s -&gt; out.append(&quot;## &quot;).append(s).append(&quot; &quot;));"
         errorLine2="                        ~~~~~~~~~~~~">
         <location
             file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/UiDumpUtils.java"
@@ -1027,7 +1034,7 @@
     <issue
         id="DefaultLocale"
         message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1='                fail(String.format("Failed to launch activity %s as user %d", activityName,'
+        errorLine1="                fail(String.format(&quot;Failed to launch activity %s as user %d&quot;, activityName,"
         errorLine2="                     ^">
         <location
             file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/concurrentuser/ConcurrentUserActivityUtils.java"
@@ -1038,7 +1045,7 @@
     <issue
         id="DefaultLocale"
         message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1='                fail(String.format("Failed to send %s to %s (user %d)", bundleToSend,'
+        errorLine1="                fail(String.format(&quot;Failed to send %s to %s (user %d)&quot;, bundleToSend,"
         errorLine2="                     ^">
         <location
             file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/concurrentuser/ConcurrentUserActivityUtils.java"
@@ -1055,6 +1062,17 @@
             file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/concurrentuser/ConcurrentUserActivityBase.java"
             line="84"
             column="17"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `FEATURE_XR_API_SPATIAL` is a flagged API and should be inside an `if (xr.xrManifestEntries())` check (or annotate the surrounding method `isXrHeadset` with `@RequiresFlag(xr.xr_manifest_entries) to transfer requirement to caller`)"
+        errorLine1="        return hasSystemFeature(getPackageManager().FEATURE_XR_API_SPATIAL);"
+        errorLine2="                                                    ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/common/device-side/util-axt/src/com/android/compatibility/common/util/FeatureUtil.java"
+            line="119"
+            column="53"/>
     </issue>
 
 </issues>
