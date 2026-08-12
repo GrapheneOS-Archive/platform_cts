@@ -18,14 +18,17 @@ package android.content.cts;
 
 import static android.content.cts.contenturitestapp.IContentUriTestService.URI_NO_PERMISSION_ID;
 import static android.content.cts.contenturitestapp.IContentUriTestService.URI_READ_PERMISSION_ID;
-import static android.content.cts.contenturitestapp.IContentUriTestService.URI_WRITE_PERMISSION_ID;
 import static android.content.cts.contenturitestapp.IContentUriTestService.URI_READ_WRITE_PERMISSION_ID;
+import static android.content.cts.contenturitestapp.IContentUriTestService.URI_WRITE_PERMISSION_ID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.Activity;
+import android.app.ActivityOptions;
 import android.app.Service;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
@@ -358,6 +361,82 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
                 sReferrerName);
     }
 
+    @Test
+    @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @RequiresFlagsEnabled(
+            android.security.Flags.FLAG_FIX_WM_DEADLOCK_IN_CONTENT_URI_PERMISSION_APIS)
+    public void testAllAttributes_startActivities_passingAnyUriInUnknownExtra_doesNotThrow(
+            @TestParameter TestedAttributeActivity testedAttributeActivity,
+            @TestParameter ModeFlags modeFlags)
+            throws Exception {
+        resetTestResults(/* expectedActivityInvocations= */ 2);
+        Intent intent1 = getTestIntent(testedAttributeActivity.mComponent);
+        Intent intent2 = getTestIntent(testedAttributeActivity.mComponent);
+        Uri uri = sUrisFromService[modeFlags.mIdFromService];
+        intent1.putExtra("UNKNOWN_EXTRA", uri);
+        intent2.putExtra("UNKNOWN_EXTRA", uri);
+
+        sContext.startActivities(new Intent[] {intent1, intent2});
+
+        assertActivityWasInvoked();
+    }
+
+    @Test
+    @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @RequiresFlagsEnabled(
+            android.security.Flags.FLAG_FIX_WM_DEADLOCK_IN_CONTENT_URI_PERMISSION_APIS)
+    public void
+            testAllAttributes_startActivities_passingNonUriExtraStreamDoesNotAffectRetrieveOfExtras(
+                    @TestParameter TestedAttributeActivity testedAttributeActivity)
+                    throws Exception {
+        resetTestResults(/* expectedActivityInvocations= */ 2);
+        Intent intent1 = getTestIntent(testedAttributeActivity.mComponent);
+        Intent intent2 = getTestIntent(testedAttributeActivity.mComponent);
+        String nonUriExtraStream = "non-uri";
+        String referrerName = "ComponentCaller";
+        intent1.putExtra(Intent.EXTRA_STREAM, nonUriExtraStream);
+        intent1.putExtra(Intent.EXTRA_REFERRER_NAME, referrerName);
+        intent2.putExtra(Intent.EXTRA_STREAM, nonUriExtraStream);
+        intent2.putExtra(Intent.EXTRA_REFERRER_NAME, referrerName);
+
+        sContext.startActivities(new Intent[] {intent1, intent2});
+
+        assertActivityWasInvoked();
+        assertEquals(
+                "Passing a non-URI item as EXTRA_STREAM should not affect the retrieval of"
+                        + " EXTRA_STREAM",
+                nonUriExtraStream,
+                sExtraStreamString);
+        assertEquals(
+                "Passing a non-URI item as EXTRA_STREAM should not affect the retrieval of"
+                        + " other extras, such as EXTRA_REFERRER_NAME",
+                referrerName,
+                sReferrerName);
+    }
+
+    @Test
+    @ApiTest(apis = {"android.R.attr#requireContentUriPermissionFromCaller"})
+    @CddTest(requirements = {"3.1/C-0-1"})
+    @RequiresFlagsEnabled(
+            android.security.Flags.FLAG_FIX_WM_DEADLOCK_IN_CONTENT_URI_PERMISSION_APIS)
+    public void testReadAttribute_startActivities_mixedPermissions_throws(
+            @TestParameter UriLocation uriLocation) throws Exception {
+        Intent validIntent = getTestIntent(TEST_READ_ACTIVITY, ModeFlags.READ, uriLocation);
+        Intent invalidIntent = getTestIntent(TEST_READ_ACTIVITY, ModeFlags.NONE, uriLocation);
+
+        assertThrows(
+                "Should throw a SecurityException when second intent lacks permission",
+                SecurityException.class,
+                () -> sContext.startActivities(new Intent[] {validIntent, invalidIntent}));
+
+        assertThrows(
+                "Should throw a SecurityException when first intent lacks permission",
+                SecurityException.class,
+                () -> sContext.startActivities(new Intent[] {invalidIntent, validIntent}));
+    }
+
     private void internalTestAssertDoesNotThrow(TestedAttributeActivity attributeActivity,
             TestedActivityStart testedActivityStart, ModeFlags modeFlags, UriLocation uriLocation)
             throws Exception {
@@ -382,6 +461,61 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
             case START_ACTIVITY_FOR_RESULT ->
                     internalTest_startActivityForResult(attributeActivity, modeFlags, uriLocation,
                             assertThrows);
+            case START_ACTIVITIES ->
+                    internalTest_startActivities(
+                            attributeActivity,
+                            modeFlags,
+                            uriLocation,
+                            assertThrows,
+                            /* withBundle= */ false);
+            case START_ACTIVITIES_WITH_BUNDLE ->
+                    internalTest_startActivities(
+                            attributeActivity,
+                            modeFlags,
+                            uriLocation,
+                            assertThrows,
+                            /* withBundle= */ true);
+        }
+    }
+
+    private void internalTest_startActivities(
+            TestedAttributeActivity attributeActivity,
+            ModeFlags modeFlags,
+            UriLocation uriLocation,
+            boolean assertThrows,
+            boolean withBundle)
+            throws Exception {
+        assumeTrue(
+                "startActivities fix is gated by fix_wm_deadlock_in_content_uri_permission_apis",
+                android.security.Flags.fixWmDeadlockInContentUriPermissionApis());
+        if (!assertThrows) {
+            resetTestResults(/* expectedActivityInvocations= */ 2);
+        }
+        Intent intent1 = getTestIntent(attributeActivity.mComponent, modeFlags, uriLocation);
+        Intent intent2 = getTestIntent(attributeActivity.mComponent, modeFlags, uriLocation);
+
+        if (assertThrows) {
+            String errorMsg = getErrorMessage(modeFlags, assertThrows, attributeActivity.mIsOr);
+            assertThrows(
+                    errorMsg,
+                    SecurityException.class,
+                    () -> {
+                        if (withBundle) {
+                            sContext.startActivities(
+                                    new Intent[] {intent1, intent2},
+                                    ActivityOptions.makeBasic().toBundle());
+                        } else {
+                            sContext.startActivities(new Intent[] {intent1, intent2});
+                        }
+                    });
+        } else {
+            if (withBundle) {
+                sContext.startActivities(
+                        new Intent[] {intent1, intent2}, ActivityOptions.makeBasic().toBundle());
+            } else {
+                sContext.startActivities(new Intent[] {intent1, intent2});
+            }
+            assertActivityWasInvoked();
         }
     }
 
@@ -389,17 +523,11 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
             ModeFlags modeFlags, UriLocation uriLocation, boolean assertThrows) throws Exception {
         Intent intent = getTestIntent(attributeActivity.mComponent, modeFlags, uriLocation);
 
-        boolean securityExceptionCaught = false;
-        try {
+        if (assertThrows) {
+            String errorMsg = getErrorMessage(modeFlags, assertThrows, attributeActivity.mIsOr);
+            assertThrows(errorMsg, SecurityException.class, () -> sContext.startActivity(intent));
+        } else {
             sContext.startActivity(intent);
-        } catch (SecurityException e) {
-            securityExceptionCaught = true;
-        }
-
-        String errorMsg = getErrorMessage(modeFlags, assertThrows, attributeActivity.mIsOr);
-        assertEquals(errorMsg, securityExceptionCaught, assertThrows);
-
-        if (!assertThrows) {
             assertActivityWasInvoked();
         }
     }
@@ -467,7 +595,11 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
     }
 
     private void resetTestResults() {
-        sLatch = new CountDownLatch(1);
+        resetTestResults(/* expectedActivityInvocations= */ 1);
+    }
+
+    private void resetTestResults(int expectedActivityInvocations) {
+        sLatch = new CountDownLatch(expectedActivityInvocations);
         sExtraStreamString = null;
         sReferrerName = null;
     }
@@ -591,5 +723,10 @@ public class ActivityRequireContentUriPermissionFromCallerTest {
         }
     }
 
-    public enum TestedActivityStart { START_ACTIVITY, START_ACTIVITY_FOR_RESULT }
+    public enum TestedActivityStart {
+        START_ACTIVITY,
+        START_ACTIVITY_FOR_RESULT,
+        START_ACTIVITIES,
+        START_ACTIVITIES_WITH_BUNDLE
+    }
 }
