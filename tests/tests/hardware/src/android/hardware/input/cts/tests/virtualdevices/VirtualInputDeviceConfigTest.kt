@@ -696,7 +696,7 @@ class VirtualInputDeviceConfigTest {
         val parcel = Parcel.obtain()
         config.writeToParcel(parcel, 0)
         parcel.setDataPosition(0)
-        val configFromParcel = VirtualDpadConfig.CREATOR.createFromParcel(parcel)
+        val configFromParcel = VirtualTouchscreenConfig.CREATOR.createFromParcel(parcel)
 
         Truth.assertThat(configFromParcel.viewBehaviorConfig.primaryDirectionalMotionAxis)
             .isEqualTo(MotionEvent.AXIS_Y)
@@ -742,7 +742,7 @@ class VirtualInputDeviceConfigTest {
         val parcel = Parcel.obtain()
         config.writeToParcel(parcel, 0)
         parcel.setDataPosition(0)
-        val configFromParcel = VirtualDpadConfig.CREATOR.createFromParcel(parcel)
+        val configFromParcel = VirtualNavigationTouchpadConfig.CREATOR.createFromParcel(parcel)
 
         Truth.assertThat(configFromParcel.viewBehaviorConfig.primaryDirectionalMotionAxis)
             .isEqualTo(MotionEvent.AXIS_Y)
