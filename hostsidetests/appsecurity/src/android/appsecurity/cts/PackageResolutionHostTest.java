@@ -38,7 +38,6 @@ public class PackageResolutionHostTest extends BaseAppSecurityTest {
 
     @Before
     public void setUp() throws Exception {
-        getDevice().uninstallPackage(TINY_PKG);
     }
 
     @After
