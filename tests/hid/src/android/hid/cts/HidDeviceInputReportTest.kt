@@ -26,10 +26,12 @@ import android.os.OutcomeReceiver
 import android.os.SystemClock
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.PollingCheck
 import java.util.concurrent.CountDownLatch
@@ -63,6 +65,9 @@ class HidDeviceInputReportTest {
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var fakeDevice: FakeInputReportGamepad
     private lateinit var device: HidDevice
+    private lateinit var listener: TestEventListener
+
+    private var focusScenario: ActivityScenario<HidFocusActivity>? = null
 
     @Before
     fun setUp() {
@@ -73,12 +78,23 @@ class HidDeviceInputReportTest {
         hidManager = context.getSystemService(HidManager::class.java)
         requireNotNull(hidManager)
 
+        // Give the CTS test application focus so it can receive HID input reports
+        focusScenario = ActivityScenario.launch(HidFocusActivity::class.java)
+
         fakeDevice = FakeInputReportGamepad(instrumentation, null)
         device = openDevice(FakeInputReportGamepad.VID, FakeInputReportGamepad.PID)
+
+        // Main test event listener registered early for all tests. This listener, and
+        // any other listener registered afterwards are automatically unregistered during
+        // device.close() in teardDown().
+        listener = TestEventListener()
+        device.registerEventListener(executor, listener)
+        waitForFocusPropagation(listener)
     }
 
     @After
     fun tearDown() {
+        focusScenario?.close()
         if (::device.isInitialized) {
             try {
                 device.close()
@@ -91,6 +107,19 @@ class HidDeviceInputReportTest {
         }
         executor.shutdownNow()
         waitForLingeringVirtualDevicesToDisconnect()
+    }
+
+    private fun waitForFocusPropagation(listener: TestEventListener) {
+        val testReport = createReport1()
+        for (i in 0 until 10) {
+            fakeDevice.sendInputReport(testReport)
+            val received = listener.waitForReport(500, TimeUnit.MILLISECONDS)
+            if (received != null) {
+                listener.clear()
+                return
+            }
+        }
+        org.junit.Assert.fail("Focus did not propagate to HID service within 5 seconds")
     }
 
     private fun waitForLingeringVirtualDevicesToDisconnect() {
@@ -162,10 +191,32 @@ class HidDeviceInputReportTest {
 
     @ApiTest(apis = ["android.hardware.hid.HidEventListener#onInputReport"])
     @Test
-    fun testReportSizes() {
-        val listener = TestEventListener()
-        device.registerEventListener(executor, listener)
+    @RequiresFlagsEnabled(com.android.hardware.input.Flags.FLAG_ENABLE_HID_SERVICE_FOCUS_MONITORING)
+    fun testReceiveInputReport_WithoutFocus() {
+        // Drop focus by pressing Home key (transferring focus to Launcher UID)
+        val uiDevice = UiDevice.getInstance(instrumentation)
+        uiDevice.pressHome()
+        uiDevice.waitForIdle()
 
+        val report62 = createReport1()
+
+        // The HID service takes time to learn about focus loss.
+        // Probe continuously until a report is dropped, indicating focus loss notification processed
+        var focusLossPropagated = false
+        for (i in 0 until 50) {
+            fakeDevice.sendInputReport(report62)
+            val received = listener.waitForReport(500, TimeUnit.MILLISECONDS)
+            if (received == null) {
+                focusLossPropagated = true
+                break
+            }
+        }
+        assertTrue("HID service did not drop reports after focus loss timeout", focusLossPropagated)
+    }
+
+    @ApiTest(apis = ["android.hardware.hid.HidEventListener#onInputReport"])
+    @Test
+    fun testReportSizes() {
         // 1. Short report (62 bytes total: ID 1 + 1 byte button + 60 bytes data)
         val report62 = createReport1()
         fakeDevice.sendInputReport(report62)
@@ -206,9 +257,6 @@ class HidDeviceInputReportTest {
     @ApiTest(apis = ["android.hardware.hid.HidDevice#close"])
     @Test
     fun testListenerRemovedOnClose() {
-        val listener = TestEventListener()
-        device.registerEventListener(executor, listener)
-
         val report62 = createReport1()
         fakeDevice.sendInputReport(report62)
         assertNotNull(listener.waitForReport(2, TimeUnit.SECONDS))
@@ -227,9 +275,6 @@ class HidDeviceInputReportTest {
     @ApiTest(apis = ["android.hardware.hid.HidEventListener#onDisconnected"])
     @Test
     fun testListenerOnDisconnected() {
-        val listener = TestEventListener()
-        device.registerEventListener(executor, listener)
-
         val report62 = createReport1()
         fakeDevice.sendInputReport(report62)
         assertNotNull(listener.waitForReport(2, TimeUnit.SECONDS))
@@ -245,9 +290,6 @@ class HidDeviceInputReportTest {
     @ApiTest(apis = ["android.hardware.hid.HidDevice#unregisterEventListener"])
     @Test
     fun testManualListenerRemoval() {
-        val listener = TestEventListener()
-        device.registerEventListener(executor, listener)
-
         val report62 = createReport1()
         fakeDevice.sendInputReport(report62)
         assertNotNull(listener.waitForReport(2, TimeUnit.SECONDS))
@@ -264,6 +306,7 @@ class HidDeviceInputReportTest {
         // Re-register should work
         val listener2 = TestEventListener()
         device.registerEventListener(executor, listener2)
+        waitForFocusPropagation(listener2)
         fakeDevice.sendInputReport(report62)
         assertNotNull(
             "Device should still be functional",
@@ -274,15 +317,13 @@ class HidDeviceInputReportTest {
     @ApiTest(apis = ["android.hardware.hid.HidDevice#registerEventListener"])
     @Test
     fun testMultipleListeners() {
-        val listener1 = TestEventListener()
         val listener2 = TestEventListener()
-        device.registerEventListener(executor, listener1)
         device.registerEventListener(executor, listener2)
 
         val report62 = createReport1()
         fakeDevice.sendInputReport(report62)
 
-        val received1 = listener1.waitForReport(2, TimeUnit.SECONDS)
+        val received1 = listener.waitForReport(2, TimeUnit.SECONDS)
         val received2 = listener2.waitForReport(2, TimeUnit.SECONDS)
 
         verifyReport(report62, received1)
@@ -292,8 +333,6 @@ class HidDeviceInputReportTest {
     @ApiTest(apis = ["android.hardware.hid.HidDevice#registerEventListener"])
     @Test
     fun testRegisterSameListenerTwice() {
-        val listener = TestEventListener()
-        device.registerEventListener(executor, listener)
         device.registerEventListener(executor, listener) // Should be no-op
 
         val report62 = createReport1()
