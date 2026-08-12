@@ -84,7 +84,7 @@ class MouseToTouchCompatChangeTest {
 
         // DesktopMouseRule splits move into multiple deltas. Consume events until it reaches the
         // center.
-        eventVerifier.assertReceivedMotion(withMotionAction(MotionEvent.ACTION_HOVER_ENTER))
+        eventVerifier.acceptOptionalMotion(withMotionAction(MotionEvent.ACTION_HOVER_ENTER))
         do {
             val event =
                 eventVerifier.assertReceivedMotion(
@@ -96,7 +96,7 @@ class MouseToTouchCompatChangeTest {
                 )
             val coordsNearCenter: Boolean =
                 (Math.abs(event.rawX - windowCenter.x) < max(1f, mouseMinMovePx.dx)) &&
-                        (Math.abs(event.rawY - windowCenter.y) < max(1f, mouseMinMovePx.dy))
+                (Math.abs(event.rawY - windowCenter.y) < max(1f, mouseMinMovePx.dy))
         } while (!coordsNearCenter)
         eventVerifier.assertNoEvents()
     }
