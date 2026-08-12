@@ -31,6 +31,7 @@ import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.keystore.cts.util.SkipNetworkConsentRule;
 import android.keystore.cts.util.TestUtils;
 import android.os.Build;
 import android.security.AttestedKeyPair;
@@ -80,6 +81,9 @@ public class DeviceOwnerKeyManagementTest {
 
     @ClassRule @Rule
     public static final DeviceState sDeviceState = new DeviceState();
+
+    @Rule
+    public final SkipNetworkConsentRule mSkipNetworkConsentRule = new SkipNetworkConsentRule();
 
     private static class SupportedKeyAlgorithm {
         public final String keyAlgorithm;

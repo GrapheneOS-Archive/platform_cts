@@ -17,13 +17,17 @@
 package android.keystore.cts.performance;
 
 import android.keystore.cts.performance.PerformanceTestBase.AndroidKeystoreKeyGenerator;
+import android.keystore.cts.util.SkipNetworkConsentRule;
 import android.keystore.cts.util.TestUtils;
 import android.security.keystore.KeyProperties;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 
 public class AttestationPerformanceTest extends PerformanceTestBase {
+    @Rule
+    public final SkipNetworkConsentRule mSkipNetworkConsentRule = new SkipNetworkConsentRule();
 
     private final int[] RSA_KEY_SIZES = {2048, 3072, 4096};
     private final int[] EC_CURVES = {224, 256, 384, 521};

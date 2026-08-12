@@ -31,6 +31,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.pm.PackageManager;
+import android.keystore.cts.util.SkipNetworkConsentRule;
 import android.keystore.cts.util.TestUtils;
 import android.security.keystore.KeyGenParameterSpec;
 import android.util.Log;
@@ -41,6 +42,7 @@ import com.android.compatibility.common.util.CddTest;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 
 import java.security.GeneralSecurityException;
@@ -57,6 +59,9 @@ import java.util.Arrays;
 import java.util.stream.Stream;
 
 public class AttestKeyTest {
+    @Rule
+    public final SkipNetworkConsentRule mSkipNetworkConsentRule = new SkipNetworkConsentRule();
+
     private static final String TAG = AttestKeyTest.class.getSimpleName();
 
     private KeyStore mKeyStore;
