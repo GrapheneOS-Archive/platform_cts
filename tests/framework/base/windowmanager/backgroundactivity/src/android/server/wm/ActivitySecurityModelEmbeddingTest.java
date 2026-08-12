@@ -26,7 +26,6 @@ import static android.server.wm.jetpack.utils.ActivityEmbeddingUtil.assumeActivi
 
 import android.content.ComponentName;
 
-import androidx.test.filters.FlakyTest;
 
 import com.android.bedstead.harrier.DeviceState;
 
@@ -57,7 +56,6 @@ public class ActivitySecurityModelEmbeddingTest extends BackgroundActivityTestBa
     }
 
     @Test
-    @FlakyTest(bugId = 291212072)
     public void testEmbeddingLaunchesActivity_launchAllowed() {
         // Base State:
         // | A.FGE (A1) | B.FG (B1) |   --> left | right
@@ -77,7 +75,6 @@ public class ActivitySecurityModelEmbeddingTest extends BackgroundActivityTestBa
     }
 
     @Test
-    @FlakyTest(bugId = 291212072)
     public void testEmbeddedLaunchesActivity_launchAllowedOnlyOnTop() {
         // Base State:
         // | A.FGE (A1) | B.FG (B1) |   --> left | right
