@@ -457,6 +457,7 @@ public class MemoryBudgetManagerTest {
      * that exceeds system limits throws {@link IllegalArgumentException}.
      */
     @Test
+    @RequiresFlagsEnabled(com.android.server.am.Flags.FLAG_MEMORY_LIMITER_SETS_MEMORY_BUDGET)
     public void testSetPackageBudgetBytesExceedsLimitThrows() {
         Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
         MemoryBudgetManager manager = getMemoryBudgetManager();
@@ -475,6 +476,7 @@ public class MemoryBudgetManagerTest {
      * that exceeds system limits throws {@link IllegalArgumentException}.
      */
     @Test
+    @RequiresFlagsEnabled(com.android.server.am.Flags.FLAG_MEMORY_LIMITER_SETS_MEMORY_BUDGET)
     public void testSetProcessBudgetBytesExceedsLimitThrows() {
         Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
         MemoryBudgetManager manager = getMemoryBudgetManager();
