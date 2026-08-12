@@ -2367,7 +2367,8 @@ class ScaleGestureDetectorTest {
             val firstPointer = touchScreen.touchDown(pointer0Down.toIntPoint())
             val secondPointer = touchScreen.touchDown(pointer1Down.toIntPoint())
             secondPointer.moveTo(pointer1Move.toIntPoint())
-            Thread.sleep(ofMillis(50))
+            // Sleep 300ms to prevent VSYNC input batching from coalescing moves into a single SCALE event on virtual displays.
+            Thread.sleep(ofMillis(300))
             firstPointer.moveTo(pointer0Move.toIntPoint())
             secondPointer.lift()
             firstPointer.lift()
