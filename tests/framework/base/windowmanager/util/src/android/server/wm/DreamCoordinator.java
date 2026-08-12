@@ -55,6 +55,7 @@ public class DreamCoordinator {
             if (!mDefaultDreamServiceEnabled) {
                 mDreamManager.setScreensaverEnabled(true);
             }
+            mDreamManager.setSystemDreamComponent(null);
         });
 
         mSetup = true;
@@ -71,13 +72,13 @@ public class DreamCoordinator {
 
         mSetup = false;
 
-        // Nothing to restore if dreams are enabled by default.
-        if (mDefaultDreamServiceEnabled) {
-            return;
-        }
-
-        SystemUtil.runWithShellPermissionIdentity(
-                () -> mDreamManager.setScreensaverEnabled(false));
+        SystemUtil.runWithShellPermissionIdentity(() -> {
+            mDreamManager.setSystemDreamComponent(null);
+            if (!mDefaultDreamServiceEnabled) {
+                // Restore original disabled state if screensaver was disabled by default.
+                mDreamManager.setScreensaverEnabled(false);
+            }
+        });
     }
 
     public void startDream() {
