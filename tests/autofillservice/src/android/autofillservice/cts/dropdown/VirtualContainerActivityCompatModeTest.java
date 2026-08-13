@@ -47,7 +47,7 @@ import android.platform.test.annotations.Presubmit;
 import android.provider.DeviceConfig;
 import android.service.autofill.SaveInfo;
 
-import com.android.compatibility.common.util.DeviceConfigStateHelper;
+import com.android.compatibility.common.util.DeviceConfigStateManager;
 
 import org.junit.After;
 import org.junit.Before;
@@ -59,8 +59,8 @@ import org.junit.Test;
  */
 public class VirtualContainerActivityCompatModeTest extends VirtualContainerActivityTest {
 
-    private final DeviceConfigStateHelper mAutofillDeviceConfig =
-            new DeviceConfigStateHelper(DeviceConfig.NAMESPACE_AUTOFILL);
+    private DeviceConfigStateManager mDeviceConfigStateManager;
+    private String mOriginalCompatModePackages;
 
     public VirtualContainerActivityCompatModeTest() {
         super(true);
@@ -68,14 +68,21 @@ public class VirtualContainerActivityCompatModeTest extends VirtualContainerActi
 
     @Before
     public void setCompatMode() {
-        mAutofillDeviceConfig.set(DEVICE_CONFIG_AUTOFILL_COMPAT_MODE_ALLOWED_PACKAGES,
-                SERVICE_PACKAGE + "[my_url_bar]");
+        mDeviceConfigStateManager =
+                new DeviceConfigStateManager(
+                        sContext,
+                        DeviceConfig.NAMESPACE_AUTOFILL,
+                        DEVICE_CONFIG_AUTOFILL_COMPAT_MODE_ALLOWED_PACKAGES);
+        mOriginalCompatModePackages = mDeviceConfigStateManager.get();
+        mDeviceConfigStateManager.set(SERVICE_PACKAGE + "[my_url_bar]");
     }
 
     @After
     public void resetCompatMode() {
         sContext.getApplicationContext().setAutofillOptions(null);
-        mAutofillDeviceConfig.restoreOriginalValues();
+        if (mDeviceConfigStateManager != null) {
+            mDeviceConfigStateManager.set(mOriginalCompatModePackages);
+        }
     }
 
     @Override
@@ -111,8 +118,7 @@ public class VirtualContainerActivityCompatModeTest extends VirtualContainerActi
     @Presubmit
     @Test
     public void testMultipleUrlBars_firstDoesNotExist() throws Exception {
-        mAutofillDeviceConfig.set(DEVICE_CONFIG_AUTOFILL_COMPAT_MODE_ALLOWED_PACKAGES,
-                SERVICE_PACKAGE + "[first_am_i,my_url_bar]");
+        mDeviceConfigStateManager.set(SERVICE_PACKAGE + "[first_am_i,my_url_bar]");
 
         // Set service.
         enableService();
@@ -136,8 +142,7 @@ public class VirtualContainerActivityCompatModeTest extends VirtualContainerActi
     @Test
     @AppModeFull(reason = "testMultipleUrlBars_firstDoesNotExist() is enough")
     public void testMultipleUrlBars_bothExist() throws Exception {
-        mAutofillDeviceConfig.set(DEVICE_CONFIG_AUTOFILL_COMPAT_MODE_ALLOWED_PACKAGES,
-                SERVICE_PACKAGE + "[my_url_bar,my_url_bar2]");
+        mDeviceConfigStateManager.set(SERVICE_PACKAGE + "[my_url_bar,my_url_bar2]");
 
         // Set service.
         enableService();
