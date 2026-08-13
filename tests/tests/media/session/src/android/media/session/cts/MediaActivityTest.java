@@ -29,6 +29,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.hardware.hdmi.HdmiControlManager;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceVolumeManager;
 import android.media.AudioManager;
 import android.media.session.MediaSession;
 import android.os.ConditionVariable;
@@ -45,6 +46,8 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.UserTest;
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 
 import org.junit.After;
@@ -102,7 +105,7 @@ public class MediaActivityTest {
 
         mContext = mInstrumentation.getContext();
         mAudioManager = (AudioManager) mContext.getSystemService(Context.AUDIO_SERVICE);
-        mUseFixedVolume = mAudioManager.isVolumeFixed();
+        mUseFixedVolume = isVolumeFixedOrFull();
 
         mStreamVolumeMap.clear();
         for (Integer stream : ALL_VOLUME_STREAMS) {
@@ -326,6 +329,24 @@ public class MediaActivityTest {
             }
         }
         return pollingCount >= 0;
+    }
+
+    private boolean isVolumeFixedOrFull() {
+        if (mAudioManager.isVolumeFixed()) {
+            return true;
+        }
+        AudioDeviceVolumeManager audioDeviceVolumeManager =
+                mContext.getSystemService(AudioDeviceVolumeManager.class);
+        if (audioDeviceVolumeManager == null) {
+            return false;
+        }
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(
+                                Manifest.permission.MODIFY_AUDIO_ROUTING,
+                                Manifest.permission.QUERY_AUDIO_STATE)) {
+            return audioDeviceVolumeManager.isFullVolumeDevice();
+        }
     }
 
     private boolean isAutomotive() {
