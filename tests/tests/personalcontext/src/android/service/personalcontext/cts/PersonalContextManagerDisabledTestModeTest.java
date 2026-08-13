@@ -23,6 +23,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import android.Manifest;
+import android.content.res.Resources;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -81,12 +82,23 @@ public class PersonalContextManagerDisabledTestModeTest {
     @Test
     public void testPersonalContextMode_defaultValue() {
         try (TestAppInstance testApp = testApp(sDeviceState)) {
-            // Default value is disabled.
+            final int resId =
+                    Resources.getSystem()
+                            .getIdentifier(
+                                    "config_personalContextPerAppSettingDefault",
+                                    "bool",
+                                    "android");
+            final boolean resourceDefault = resId != 0 && Resources.getSystem().getBoolean(resId);
+
+            // From a clean slate, the framework calculates the per-app setting default value as:
+            // (settingDefault || (flagEnabled && resourceDefault)). Since the setting default is
+            // not set (false), the default is the flag && the resource default.
+            final boolean expectedMode = Flags.perAppSettingResourceDefault() && resourceDefault;
+
             assertThat(mPersonalContextManager.isPersonalContextModeEnabled(testApp.packageName()))
-                    .isFalse();
+                    .isEqualTo(expectedMode);
         }
     }
-
     @ApiTest(
             apis = {
                 "android.service.personalcontext.PersonalContextManager"
@@ -100,15 +112,18 @@ public class PersonalContextManagerDisabledTestModeTest {
     @Test
     public void testPersonalContextMode_noPermissions_fails() {
         try (TestAppInstance testApp = testApp(sDeviceState)) {
+            final boolean initialMode =
+                    mPersonalContextManager.isPersonalContextModeEnabled(testApp.packageName());
+
             assertThrows(
                     SecurityException.class,
                     () ->
                             mPersonalContextManager.setPersonalContextModeEnabled(
-                                    testApp.packageName(), true));
+                                    testApp.packageName(), !initialMode));
 
             // Value has not changed since the call failed.
             assertThat(mPersonalContextManager.isPersonalContextModeEnabled(testApp.packageName()))
-                    .isFalse();
+                    .isEqualTo(initialMode);
         }
     }
 
