@@ -183,7 +183,7 @@ public class DisplayInfoChangedStatsTests extends BaseHostJUnit4Test implements 
                         DeviceUtils.STATSD_ATOM_TEST_PKG,
                         "StatsdCtsForegroundActivity",
                         "action",
-                        "action.show_application_overlay")) {
+                        "action.long_sleep_top --windowingMode 1")) {
             int newRotation =
                     userRotationBeforeTest == rotationLandscape
                             ? rotationPortrait
