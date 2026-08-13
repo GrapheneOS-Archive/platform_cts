@@ -122,6 +122,7 @@ android_ravenwood_test {
         // Require hardware support
         "src/android/graphics/cts/HardwareRendererTest.java",
         "src/android/graphics/cts/SyncTest.java",
+        "src/android/graphics/cts/SurfaceTextureTest.java",
 
         // Testing NDK APIs
         "src/android/graphics/cts/ANativeWindowTest.java",
