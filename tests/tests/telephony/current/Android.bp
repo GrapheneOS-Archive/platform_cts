@@ -185,6 +185,7 @@ android_test {
         "src/android/telephony/satellite/cts/MultiProviderCoexistSatelliteTest.java",
         "src/android/telephony/satellite/cts/SatelliteManagerForNbIotNtnTest.java",
         "src/android/telephony/satellite/cts/SatelliteManagerTestOnMockService.java",
+        "src/android/telephony/satellite/cts/SatelliteUpsellNotificationTest.java",
         "src/android/telephony/cts/ServiceStateRadioStateListener.java",
         "src/android/telephony/cts/InCallServiceStateValidator.java",
         "src/android/telephony/ims/cts/ImsServiceConnector.java",
