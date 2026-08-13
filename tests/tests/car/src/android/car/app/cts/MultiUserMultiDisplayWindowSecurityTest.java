@@ -155,6 +155,12 @@ public class MultiUserMultiDisplayWindowSecurityTest {
                 + " other than user %s", UserHandle.myUserId())
                 .that(mDevice.hasObject(overlayWindowSelector))
                 .isFalse();
+
+        // Launching an activity targeting legacy SDK 22 triggers an OS-level AppWarnings
+        // modal dialog (DeprecatedTargetSdkVersionDialog) on the primary display. Because
+        // system alert dialogs persist across package force-stops in tearDown(), go back
+        // to explicitly dismiss the warning dialog and prevent downstream test failures.
+        mDevice.pressBack();
     }
 
     private List<Integer> getUnassignedDisplaysForUser(int userId) {
