@@ -983,43 +983,33 @@ def main():
             'Please make sure the device is unfolded and press <ENTER> '
             'after positioning properly.\n')
 
-    # Run through all scenes if user does not supply one and config file doesn't
-    # have specific scene name listed.
+    # Determine allowed scenes for current camera and rig context
     if TEST_KEY_SENSOR_FUSION in config_file_test_key:
-      possible_scenes = _SENSOR_FUSION_RIG_SCENES
+      allowed_scenes = _SENSOR_FUSION_RIG_SCENES
+    elif TEST_KEY_GEN2 in config_file_test_key:
+      allowed_scenes = _GEN2_RIG_SCENES
     elif its_session_utils.SUB_CAMERA_SEPARATOR in camera_id:
-      possible_scenes = list(SUB_CAMERA_TESTS.keys())
-      if auto_scene_switch:
-        possible_scenes.remove('sensor_fusion')
-      if 'scene_tele' in scenes:
-        possible_scenes = _TELE_SCENES
+      allowed_scenes = list(SUB_CAMERA_TESTS.keys())
+      if auto_scene_switch and 'sensor_fusion' in allowed_scenes:
+        allowed_scenes.remove('sensor_fusion')
     else:
-      if 'scene_extensions' in scenes:
-        possible_scenes = _EXTENSIONS_SCENES
-      elif 'scene_tele' in scenes:
-        possible_scenes = _TELE_SCENES
-      elif 'scene_ip' in scenes:
-        possible_scenes = _SCENE_IP_SCENES
-      elif 'scene_gen2_chart' in scenes:
-        possible_scenes = _SCENE_GEN2_CHART
-      elif 'gen2_scenes' in scenes:
-        possible_scenes = _GEN2_RIG_SCENES
-      elif 'scene_wide_gamut' in scenes:
-        possible_scenes = _SCENES_WIDE_GAMUT
-      else:
-        possible_scenes = _TABLET_SCENES if auto_scene_switch else _ALL_SCENES
-    if ('<scene-name>' in scenes or 'checkerboard' in scenes or
-        'scene_extensions' in scenes or 'scene_tele' in scenes
-        or 'scene_ip' in scenes or 'gen2_scenes' in scenes):
-      per_camera_scenes = possible_scenes
+      allowed_scenes = _TABLET_SCENES if auto_scene_switch else _ALL_SCENES
+
+    if '<scene-name>' in scenes or 'checkerboard' in scenes:
+      per_camera_scenes = allowed_scenes
     else:
-      # Validate user input scene names
-      per_camera_scenes = []
-      for s in scenes:
-        if s in possible_scenes:
-          per_camera_scenes.append(s)
+      # Validate user input scene names against allowed scenes for this camera & rig
+      per_camera_scenes = [s for s in scenes if s in allowed_scenes]
+      skipped_scenes = [s for s in scenes if s not in allowed_scenes]
+      if skipped_scenes:
+        logging.warning(
+            'Scene(s) %s are not supported for camera %s in testbed %s and will be skipped.',
+            skipped_scenes, camera_id, config_file_test_key
+        )
       if not per_camera_scenes:
-        raise ValueError('No valid scene specified for this camera.')
+        logging.info('No matching tests for camera %s in scene(s) %s, skipping.',
+                     camera_id, scenes)
+        continue
 
     # Folded state scenes will have 'folded' suffix only for
     # front cameras since rear cameras are common in both folded

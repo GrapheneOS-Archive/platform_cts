@@ -1667,3 +1667,51 @@ def draw_aruco_markers(img_bgr, corners, ids, valid_ids=None):
     p = centers[marker_id]
     cv2.circle(img_bgr, (int(p[0]), int(p[1])), 10, (0, 0, 255), -1)
 
+
+def crop_sensor_region_patch(img, props, sc_tl_border, sc_br_border, yuv_size):
+  """Crops an image patch matching sensor active array boundary coordinates.
+
+  Args:
+    img: numpy array; RGB image.
+    props: dict; camera properties object.
+    sc_tl_border: tuple of (x, y) top-left sensor active array coordinates.
+    sc_br_border: tuple of (x, y) bottom-right sensor active array coordinates.
+    yuv_size: dict; frame format specifying 'width' and 'height'.
+
+  Returns:
+    tuple of (cropped_image_patch, (cx, cy, cw, ch)) where (cx, cy, cw, ch)
+    are the image pixel coordinates of the cropped bounding box.
+  """
+  aa = props['android.sensor.info.activeArraySize']
+  aa_width = aa['right'] - aa['left']
+  aa_height = aa['bottom'] - aa['top']
+
+  pt1 = image_processing_utils.convert_sensor_coords_to_image_coords(
+      aa_width, aa_height, sc_tl_border,
+      yuv_size['width'], yuv_size['height'])
+  pt2 = image_processing_utils.convert_sensor_coords_to_image_coords(
+      aa_width, aa_height, sc_br_border,
+      yuv_size['width'], yuv_size['height'])
+
+  cx, cy = int(pt1[0]), int(pt1[1])
+  cw = int(pt2[0] - pt1[0])
+  ch = int(pt2[1] - pt1[1])
+  return img[cy:cy + ch, cx:cx + cw], (cx, cy, cw, ch)
+
+
+def compute_image_y_average(img):
+  """Computes average Y (luminance) for an RGB image patch.
+
+  Args:
+    img: numpy array; RGB image (float [0.0, 1.0] or uint8 [0, 255]).
+
+  Returns:
+    float: average Y channel value in range [0.0, 255.0].
+  """
+  if img.dtype != numpy.uint8:
+    img_uint8 = (img * 255.0).astype(numpy.uint8)
+  else:
+    img_uint8 = img
+  yuv = cv2.cvtColor(img_uint8, cv2.COLOR_RGB2YUV)
+  return float(numpy.mean(yuv[:, :, 0]))
+
