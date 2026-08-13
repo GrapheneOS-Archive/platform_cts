@@ -29,17 +29,16 @@ import android.os.SystemClock;
 
 import androidx.test.InstrumentationRegistry;
 
+import org.junit.AssumptionViolatedException;
 import org.junit.Before;
 
-import java.time.DateTimeException;
+import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Base test case for all tests under {@link android.security.net.config.cts}.
- */
+/** Base test case for all tests under {@link android.security.net.config.cts}. */
 public abstract class BaseTestCase {
 
-    private static final long MAX_ALLOWED_CLOCK_DRIFT_MILLIS = TimeUnit.MINUTES.toMillis(10);
+    private static final long MAX_ALLOWED_CLOCK_DRIFT_MILLIS = TimeUnit.DAYS.toMillis(1);
     Context mContext = InstrumentationRegistry.getContext();
 
     private boolean isInternetConnected(Context context) {
@@ -57,17 +56,6 @@ public abstract class BaseTestCase {
                 && caps.hasCapability(NET_CAPABILITY_VALIDATED);
     }
 
-    private boolean isNtpClockSynchronized() {
-        try {
-            long networkTimeMillis = SystemClock.currentNetworkTimeClock().millis();
-            long systemTimeMillis = System.currentTimeMillis();
-
-            return Math.abs(networkTimeMillis - systemTimeMillis) <= MAX_ALLOWED_CLOCK_DRIFT_MILLIS;
-        } catch (DateTimeException | IllegalStateException | SecurityException e) {
-            return false;
-        }
-    }
-
     @Before
     public void validateConnectivity() throws Exception {
         assumeTrue("CTS requires a working internet connection", isInternetConnected(mContext));
@@ -75,8 +63,30 @@ public abstract class BaseTestCase {
 
     @Before
     public void validateSystemTime() throws Exception {
-        assumeTrue(
-                "CTS requires a roughly accurate system time to validate TLS certificates.",
-                isNtpClockSynchronized());
+        long networkTimeMillis;
+        try {
+            networkTimeMillis = SystemClock.currentNetworkTimeClock().millis();
+        } catch (Exception e) {
+            throw new AssumptionViolatedException(
+                    "CTS requires a roughly accurate system time to validate TLS certificates, "
+                            + "but network time is not available",
+                    e);
+        }
+
+        long systemTimeMillis = System.currentTimeMillis();
+        long driftMillis = Math.abs(networkTimeMillis - systemTimeMillis);
+        if (driftMillis > MAX_ALLOWED_CLOCK_DRIFT_MILLIS) {
+            throw new AssumptionViolatedException(
+                    String.format(
+                            "CTS requires a roughly accurate system time to validate TLS"
+                                + " certificates. System time (%s / %d ms) drifts from network time"
+                                + " (%s / %d ms) by %d ms (max allowed: %d ms).",
+                            Instant.ofEpochMilli(systemTimeMillis),
+                            systemTimeMillis,
+                            Instant.ofEpochMilli(networkTimeMillis),
+                            networkTimeMillis,
+                            driftMillis,
+                            MAX_ALLOWED_CLOCK_DRIFT_MILLIS));
+        }
     }
 }
