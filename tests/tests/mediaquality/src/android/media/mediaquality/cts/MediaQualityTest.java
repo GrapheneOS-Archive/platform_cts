@@ -1829,6 +1829,30 @@ public class MediaQualityTest {
         }
     }
 
+    @Test
+    public void testApplicationProfileSecurity_doesNotLeakUnownedProfile()
+            throws InterruptedException {
+        PictureProfile toCreate = getTestPictureProfile("SecurityTestProfile");
+        mManager.createPictureProfile(toCreate);
+
+        boolean created =
+                waitForCondition(
+                        () ->
+                                mManager.getPictureProfile(
+                                                toCreate.getProfileType(),
+                                                toCreate.getName(),
+                                                includeParams(true))
+                                        != null);
+        Assert.assertTrue("Profile should be created.", created);
+
+        List<PictureProfile> otherPkgProfiles =
+                mManager.getPictureProfilesByPackage(
+                        "com.unauthorized.fake.package", includeParams(false));
+        Assert.assertTrue(
+                "Queries for unauthorized packages must return empty list",
+                otherPkgProfiles.isEmpty());
+    }
+
     private SoundProfile getTestSoundProfile(String methodName) {
         PersistableBundle bundle = new PersistableBundle();
         bundle.putInt(SoundQuality.PARAMETER_BALANCE, 12);
