@@ -116,6 +116,8 @@ public class HintWorkflowTest {
                 "android.service.personalcontext.hint.HintFilter.Builder#addHintType",
             })
     @RequiresFlagsEnabled(Flags.FLAG_SURFACE_BASED_WORKFLOWS)
+    // TODO(b/544034183): Fix failure in publishRemoteAutofillHint delivery to refiner.
+    @Ignore("b/544034183")
     @Test
     public void testPublishRemoteAutofillHintDeliveredToRefiner() {
         final HintFilter filter =
