@@ -83,6 +83,8 @@ class PeripheralCustomizationTest {
     companion object {
         private const val OPSTR_MANAGE_PERIPHERAL = "android:manage_peripheral_customization"
         private const val CLEANUP_TIMEOUT_MILLIS = 5000L
+        private const val POLLING_RETRIES = 50
+        private const val POLLING_DELAY_MILLIS = 100L
         private val instrumentation = InstrumentationRegistry.getInstrumentation()
         private val context = instrumentation.targetContext
         private val packageName = context.packageName
@@ -703,6 +705,64 @@ class PeripheralCustomizationTest {
                 assertNotNull(result)
                 assertTrue(result is SimpleCustomizationAction)
                 assertEquals(action.type, (result as SimpleCustomizationAction).type)
+            }
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = [
+            "android.hardware.input.InputManager#addPeripheralCustomization",
+            "android.hardware.input.InputManager#removePeripheralCustomization"
+        ]
+    )
+    fun testRemoveDoNothingCustomization_restoresDefaultKeyEvents() {
+        UinputKeyboard(
+            instrumentation,
+            listOf("KEY_F13")
+        ).use { keyboard ->
+            val device = requireNotNull(inputManager.getInputDevice(keyboard.deviceId))
+            val vendorId = device.vendorId
+            val productId = device.productId
+
+            verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_F13)
+
+            val trigger = KeyCustomizationTrigger(
+                KeyCustomizationTrigger.CUSTOMIZABLE_KEYCODE_F13
+            )
+            val action = SimpleCustomizationAction(SimpleCustomizationAction.TYPE_DO_NOTHING)
+
+            CustomizationSession(vendorId, productId).use { session ->
+                session.addCustomization(trigger, action)
+
+                // Since DO_NOTHING is handled by the system, the app should receive NO events.
+                // TODO(b/545085079): Implement a callback or asynchronous API to avoid polling for
+                // configuration changes.
+                var interceptedBySystem = false
+                for (i in 0 until POLLING_RETRIES) {
+                    keyboard.injectKeyDown(KEY_F13)
+                    keyboard.injectKeyUp(KEY_F13)
+                    try {
+                        verifier.assertNoEvents()
+                        interceptedBySystem = true
+                        break
+                    } catch (e: AssertionError) {
+                        // Clear any events triggered by previous interactions.
+                        verifier.queue.clear()
+
+                        // Wait before retrying to allow InputManagerService to process the update.
+                        SystemClock.sleep(POLLING_DELAY_MILLIS)
+                    }
+                }
+                assertTrue(
+                    "Timed out waiting for system to intercept F13 for DO_NOTHING",
+                    interceptedBySystem
+                )
+
+                inputManager.removePeripheralCustomization(vendorId, productId, trigger)
+
+                // Verify the default behavior is restored.
+                verifyKeyPressWithPolling(keyboard, KEY_F13, KeyEvent.KEYCODE_F13)
             }
         }
     }
