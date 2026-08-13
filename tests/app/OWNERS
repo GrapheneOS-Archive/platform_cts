@@ -5,3 +5,6 @@ include platform/frameworks/base:/services/core/java/com/android/server/notifica
 
 # Bug template url: https://b.corp.google.com/issues/new?component=158088&template=1975266 = per-file *AppStartTest*
 per-file *AppStartTest* = yforta@google.com, carmenjackson@google.com
+
+# App Lock
+per-file *AppLock* = file:platform/frameworks/base:/core/java/android/content/pm/APP_LOCK_OWNERS
