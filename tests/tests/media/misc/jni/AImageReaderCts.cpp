@@ -396,6 +396,9 @@ class ImageReaderTestCase {
                 case ANATIVEWINDOW_TRANSFORM_ROTATE_90:
                 case ANATIVEWINDOW_TRANSFORM_ROTATE_180:
                 case ANATIVEWINDOW_TRANSFORM_ROTATE_270:
+                case (ANATIVEWINDOW_TRANSFORM_MIRROR_HORIZONTAL |
+                      ANATIVEWINDOW_TRANSFORM_ROTATE_90):
+                case (ANATIVEWINDOW_TRANSFORM_MIRROR_VERTICAL | ANATIVEWINDOW_TRANSFORM_ROTATE_90):
                     // The image transform is a valid, known value.
                     break;
                 default:
