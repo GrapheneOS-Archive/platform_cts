@@ -170,6 +170,12 @@
         <option name="teardown-command" value="settings delete system notification_cooldown_enabled" />
     </target_preparer>
 
+    <!-- Disable desktop windowing education tooltips to prevent touch interception during tests -->
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="run-command" value="settings put secure force_hide_desktop_mode_education 1" />
+        <option name="teardown-command" value="settings delete secure force_hide_desktop_mode_education" />
+    </target_preparer>
+
     <!-- Create a place to store files for DumpOnFailure -->
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
         <!-- LINT.IfChange(path_prep) -->
