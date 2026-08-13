@@ -15,6 +15,10 @@
 // This package contains a java library for the calculation of
 // Bjontegaard-Delta (BD) rate from rate-distortion data.
 
+package {
+    default_team: "trendy_team_android_media_reliability",
+}
+
 java_library_host {
     name: "cts-media-videoquality-bdrate-lib",
     srcs: [
@@ -31,6 +35,23 @@ java_library_host {
     ],
     plugins: [
         "auto_value_plugin",
+    ],
+    java_version: "11",
+}
+
+java_test_host {
+    name: "cts-media-videoquality-bdrate-tests",
+    srcs: [
+        "src/test/java/com/android/media/videoquality/bdrate/*.java",
+    ],
+    static_libs: [
+        "cts-media-videoquality-bdrate-lib",
+        "junit",
+        "junit-params",
+        "truth",
+    ],
+    test_suites: [
+        "general-tests",
     ],
     java_version: "11",
 }
