@@ -64,9 +64,6 @@ public class DirectBootHostTest extends BaseHostJUnit4Test {
         Utils.prepareSingleUser(getDevice());
         assertNotNull(getAbi());
         assertNotNull(getBuild());
-
-        getDevice().uninstallPackage(PKG);
-        getDevice().uninstallPackage(OTHER_PKG);
     }
 
     @After
