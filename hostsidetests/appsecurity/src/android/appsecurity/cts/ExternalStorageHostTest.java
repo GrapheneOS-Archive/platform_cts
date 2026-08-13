@@ -143,7 +143,6 @@ public class ExternalStorageHostTest extends BaseHostJUnit4Test {
         }
     }
 
-    @Before
     @After
     public void cleanUp() throws DeviceNotAvailableException {
         getDevice().uninstallPackage(NONE_PKG);
