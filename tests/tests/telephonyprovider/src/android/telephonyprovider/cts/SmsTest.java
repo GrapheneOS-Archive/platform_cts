@@ -727,6 +727,11 @@ public class SmsTest {
             FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
     @EnsureHasNoDeviceOwner
     public void testOtpSms_retrieverHashOwningAppCanRead() {
+        assumeTrue(
+                "Skipping test: SMS is not supported on this device",
+                mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
+
         final String message =
                 SmsOtpTestHelper.TEST_OTP_SMS_BODY
                         + " "
