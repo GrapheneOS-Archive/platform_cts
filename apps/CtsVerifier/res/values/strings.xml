@@ -7412,6 +7412,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <!-- Also add test categories for these modules in .HostTestsActivity -->
     <string-array name="host_modules">
         <!-- Multi-device modules -->
+        <item>CtsBluetoothMultiDeviceTests</item>
         <item>CtsCompanionDeviceManagerMultiDeviceTestCases</item>
         <item>CtsNfcHceMultiDeviceTestCases</item>
         <item>CtsUwbMultiDeviceFiraRangingTests</item>
