@@ -178,6 +178,7 @@ import com.android.compatibility.common.util.CtsTouchUtils;
 import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.WidgetTestUtils;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -248,6 +249,14 @@ public class TextViewTest {
         mCtsKeyEventUtil = new CtsKeyEventUtil(mInstrumentation.getTargetContext());
         mActivity = mActivityRule.getActivity();
         PollingCheck.waitFor(TIMEOUT, mActivity::hasWindowFocus);
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        if (mActivity != null) {
+            mActivity.finish();
+            PollingCheck.waitFor(TIMEOUT, mActivity::isDestroyed);
+        }
     }
 
     /**
