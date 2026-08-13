@@ -346,8 +346,25 @@ public class UiBot {
      * @return the dataset picker object.
      */
     public UiObject2 assertDatasets(String...names) throws Exception {
-        final UiObject2 picker = findDatasetPicker(UI_DATASET_PICKER_TIMEOUT);
-        return assertDatasets(picker, names);
+        final List<String> expected = Arrays.asList(names);
+        try {
+            return UI_DATASET_PICKER_TIMEOUT.run(
+                    "assertDatasets(" + expected + ")",
+                    () -> {
+                        try {
+                            final UiObject2 picker = findDatasetPicker(UI_DATASET_PICKER_TIMEOUT);
+                            if (getChildrenAsText(picker).equals(expected)) {
+                                return picker;
+                            }
+                        } catch (Throwable t) {
+                            Log.d(TAG, "Retry assertDatasets: " + t);
+                        }
+                        return null;
+                    });
+        } catch (RetryableException e) {
+            final UiObject2 picker = findDatasetPicker(UI_DATASET_PICKER_TIMEOUT);
+            return assertDatasets(picker, names);
+        }
     }
 
     protected UiObject2 assertDatasets(UiObject2 picker, String...names) {
