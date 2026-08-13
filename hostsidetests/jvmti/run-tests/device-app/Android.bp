@@ -23,4 +23,5 @@ android_test_helper_app {
     // This test is also run via Mainline Testing against the ART Mainline
     // Module, which is updatable since Android 12 (API level 31).
     sdk_version: "31",
+    dxflags: ["--debug"],
 }
