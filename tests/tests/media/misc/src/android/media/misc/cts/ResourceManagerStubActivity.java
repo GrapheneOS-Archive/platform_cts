@@ -22,7 +22,10 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.util.Log;
+
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import junit.framework.Assert;
 
@@ -142,6 +145,155 @@ public class ResourceManagerStubActivity extends Activity {
                 mFinishEvent.wait();
             }
         }
+    }
+
+    private void runShellCommand(String command) {
+        Log.d(TAG, "Running shell command: " + command);
+        try {
+            ParcelFileDescriptor pfd =
+                    InstrumentationRegistry.getInstrumentation()
+                            .getUiAutomation()
+                            .executeShellCommand(command);
+            // Wait for the command to finish by reading its output
+            try (java.io.InputStream is = new java.io.FileInputStream(pfd.getFileDescriptor())) {
+                byte[] buf = new byte[1024];
+                while (is.read(buf) != -1) {
+                    // consume the stream
+                }
+            }
+            pfd.close();
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to run shell command: " + command, e);
+        }
+    }
+
+    /**
+     * Tests resource reclamation when a background activity's process is frozen. Note:
+     * ResourceManagerTestActivity1 moves itself to the background by calling moveTaskToBack(true)
+     * during onCreate().
+     */
+    public void testReclaimResourceForFrozenBackgroundApp(int type1, int type2)
+            throws InterruptedException {
+        mType1 = type1;
+        mType2 = type2;
+        mWaitForReclaim = true;
+        Thread thread =
+                new Thread() {
+                    @Override
+                    public void run() {
+                        try {
+                            Context context = getApplicationContext();
+                            Intent intent = new Intent(context, ResourceManagerTestActivity1.class);
+                            intent.putExtra("test-type", mType1);
+                            intent.putExtra("wait-for-reclaim", mWaitForReclaim);
+                            intent.putExtra("changing-app-state-to-frozen", true);
+                            mStartedOnlyOneActivity = true;
+                            Log.d(TAG, "Starting ResourceManagerTestActivity1");
+                            startActivityForResult(intent, mRequestCodes[0]);
+                            Thread.sleep(
+                                    5000); // wait for process to launch and allocate all codecs.
+
+                            // Freeze Activity1's process
+                            Log.d(TAG, "Freezing ResourceManagerTestActivity1's process");
+                            runShellCommand(
+                                    "am freeze android.media.misc.cts:mediaCodecTestProcess1");
+
+                            Thread.sleep(
+                                    5000); // Keep the test process in frozen state for 5 seconds
+
+                            // Unfreeze Activity1's process to let it receive the reclaim callback
+                            Log.d(TAG, "Unfreezing ResourceManagerTestActivity1's process");
+                            runShellCommand(
+                                    "am unfreeze android.media.misc.cts:mediaCodecTestProcess1");
+
+                            // Pull StubActivity back to the foreground to receive the buffered
+                            // result
+                            Log.d(
+                                    TAG,
+                                    "Bringing ResourceManagerStubActivity back to the foreground");
+                            Intent resumeIntent =
+                                    new Intent(context, ResourceManagerStubActivity.class);
+                            resumeIntent.addFlags(
+                                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                                            | Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(resumeIntent);
+
+                            waitForOneActivityToComplete();
+
+                        } catch (Exception e) {
+                            Log.d(
+                                    TAG,
+                                    "testReclaimResourceForFrozenBackgroundApp got exception "
+                                            + e.toString());
+                        }
+                    }
+                };
+        thread.start();
+        Log.i(TAG, "Started and waiting for Activities");
+        thread.join();
+        Log.i(TAG, "Activities completed");
+
+        // Since we have started one activity, set the other activity code to success.
+        mResults[1] = RESULT_OK;
+        processActivityResults();
+    }
+
+    /**
+     * Tests resource reclamation when a foreground activity's process is frozen. Note:
+     * ResourceManagerTestActivity2 remains in the foreground (running its test logic in onResume()
+     * without moving task to back).
+     */
+    public void testReclaimResourceForFrozenForegroundApp(int type1, int type2)
+            throws InterruptedException {
+        mType1 = type1;
+        mType2 = type2;
+        mWaitForReclaim = true;
+        Thread thread =
+                new Thread() {
+                    @Override
+                    public void run() {
+                        try {
+                            Context context = getApplicationContext();
+                            Intent intent = new Intent(context, ResourceManagerTestActivity2.class);
+                            intent.putExtra("test-type", mType1);
+                            intent.putExtra("wait-for-reclaim", mWaitForReclaim);
+                            intent.putExtra("changing-app-state-to-frozen", true);
+                            mStartedOnlyOneActivity = true;
+                            Log.d(TAG, "Starting ResourceManagerTestActivity2");
+                            startActivityForResult(intent, mRequestCodes[0]);
+                            Thread.sleep(
+                                    5000); // wait for process to launch and allocate all codecs.
+
+                            // Freeze Activity2's process
+                            Log.d(TAG, "Freezing ResourceManagerTestActivity2's process");
+                            runShellCommand(
+                                    "am freeze android.media.misc.cts:mediaCodecTestProcess2");
+
+                            Thread.sleep(
+                                    5000); // Keep the test process in frozen state for 5 seconds
+
+                            // Unfreeze Activity2's process to let it receive the reclaim callback
+                            Log.d(TAG, "Unfreezing ResourceManagerTestActivity2's process");
+                            runShellCommand(
+                                    "am unfreeze android.media.misc.cts:mediaCodecTestProcess2");
+
+                            waitForOneActivityToComplete();
+                        } catch (Exception e) {
+                            Log.d(
+                                    TAG,
+                                    "testReclaimResourceForFrozenForegroundApp got exception "
+                                            + e.toString());
+                        }
+                    }
+                };
+        thread.start();
+        Log.i(TAG, "Started and waiting for Activities");
+        thread.join();
+        Log.i(TAG, "Activities completed");
+
+        // Since we have started one activity, set the other activity code to success.
+        mResults[1] = RESULT_OK;
+        processActivityResults();
     }
 
     public void testReclaimResource(int type1, int type2, boolean highResolutionForActivity1,

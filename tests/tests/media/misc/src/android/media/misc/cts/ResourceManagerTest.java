@@ -16,6 +16,8 @@
 
 package android.media.misc.cts;
 
+import static android.media.codec.Flags.FLAG_RECLAIM_RESOURCES_ON_PROCESS_FROZEN;
+
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
@@ -459,5 +461,25 @@ public class ResourceManagerTest {
         doTestCodecImportanceReclaim(true, /*high resolution */
                                      MediaFormat.MIMETYPE_VIDEO_HEVC, /*use hevc codec*/
                                      false /*change importance after codec config with setParam*/);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_RECLAIM_RESOURCES_ON_PROCESS_FROZEN)
+    public void testForFrozenForegroundApp() throws Exception {
+        ResourceManagerStubActivity activity = mActivityRule.launchActivity(new Intent());
+        activity.testReclaimResourceForFrozenForegroundApp(
+                ResourceManagerTestActivityBase.TYPE_NONSECURE,
+                ResourceManagerTestActivityBase.TYPE_NONSECURE);
+        activity.finish();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(FLAG_RECLAIM_RESOURCES_ON_PROCESS_FROZEN)
+    public void testForFrozenBackgroundApp() throws Exception {
+        ResourceManagerStubActivity activity = mActivityRule.launchActivity(new Intent());
+        activity.testReclaimResourceForFrozenBackgroundApp(
+                ResourceManagerTestActivityBase.TYPE_NONSECURE,
+                ResourceManagerTestActivityBase.TYPE_NONSECURE);
+        activity.finish();
     }
 }
