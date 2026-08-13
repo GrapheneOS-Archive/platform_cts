@@ -1278,6 +1278,7 @@ public class SimpleSaveActivityTest extends CustomDescriptionWithLinkTestCase<Si
 
         // Dismiss Save Dialog
         mUiBot.pressBack();
+        mUiBot.assertShownByRelativeId(WelcomeActivity.ID_WELCOME);
         // Go back and make sure it's showing the right activity.
         mUiBot.pressBack();
         assertActivityShownInBackground(SimpleSaveActivity.class);
