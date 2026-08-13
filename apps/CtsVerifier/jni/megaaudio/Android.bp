@@ -41,11 +41,10 @@ cc_test_library {
     sdk_version: "current",
     stl: "libc++_static",
     header_libs: ["jni_headers"],
+    local_include_dirs: ["common"],
     include_dirs: [
-        "cts/apps/CtsVerifier/jni/megaaudio/common",
         "external/oboe/include",
         "external/oboe/src",
-        "frameworks/av/media/libaaudio/include/",
     ],
     shared_libs: [
         "liblog",
