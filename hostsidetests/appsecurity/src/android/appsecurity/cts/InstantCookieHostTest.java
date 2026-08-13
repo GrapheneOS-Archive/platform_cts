@@ -47,7 +47,6 @@ public class InstantCookieHostTest extends BaseHostJUnit4Test {
     @Before
     public void setUp() throws Exception {
         Utils.prepareSingleUser(getDevice());
-        uninstallPackage(INSTANT_COOKIE_APP_PKG);
         clearAppCookieData();
     }
 
