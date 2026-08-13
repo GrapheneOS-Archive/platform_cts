@@ -76,6 +76,7 @@ public final class SingletonAPITest extends BaseMultiUserTest {
     @Presubmit
     @Test
     public void testContextAPI() throws Exception {
+        assumeSupportsSecondaryUser();
         int userId = -1;
         try {
             // Create a new user for this test
