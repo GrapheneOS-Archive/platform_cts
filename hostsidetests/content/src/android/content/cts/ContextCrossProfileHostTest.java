@@ -96,7 +96,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_differentUser_bindsServiceToCorrectUser()
             throws Exception {
         assumeTrue(supportsManagedUsers());
-        int userInSameProfileGroup = createProfile(mParentUserId);
+        int userInSameProfileGroup = getOrCreateProfile(mParentUserId);
         getDevice().startUser(userInSameProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInSameProfileGroup));
         getDevice().installPackageForUser(
@@ -124,7 +124,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_sameProfileGroup_samePackage_withAcrossUsersPermission_bindsService()
             throws Exception {
         assumeTrue(supportsManagedUsers());
-        int userInSameProfileGroup = createProfile(mParentUserId);
+        int userInSameProfileGroup = getOrCreateProfile(mParentUserId);
         getDevice().startUser(userInSameProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInSameProfileGroup));
         getDevice().installPackageForUser(
@@ -152,7 +152,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_sameProfileGroup_differentPackage_withAcrossUsersPermission_bindsService()
             throws Exception {
         assumeTrue(supportsManagedUsers());
-        int userInSameProfileGroup = createProfile(mParentUserId);
+        int userInSameProfileGroup = getOrCreateProfile(mParentUserId);
         getDevice().startUser(userInSameProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInSameProfileGroup));
         getDevice().installPackageForUser(
@@ -180,7 +180,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_sameProfileGroup_samePackage_withAcrossProfilesPermission_bindsService()
             throws Exception {
         assumeTrue(supportsManagedUsers());
-        int userInSameProfileGroup = createProfile(mParentUserId);
+        int userInSameProfileGroup = getOrCreateProfile(mParentUserId);
         getDevice().startUser(userInSameProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInSameProfileGroup));
         getDevice().installPackageForUser(
@@ -208,7 +208,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_sameProfileGroup_differentPackage_withAcrossProfilesPermission_throwsException()
             throws Exception {
         assumeTrue(supportsManagedUsers());
-        int userInSameProfileGroup = createProfile(mParentUserId);
+        int userInSameProfileGroup = getOrCreateProfile(mParentUserId);
         getDevice().startUser(userInSameProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInSameProfileGroup));
         getDevice().installPackageForUser(
@@ -236,7 +236,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_sameProfileGroup_samePackage_withAcrossProfilesAppOp_bindsService()
             throws Exception {
         assumeTrue(supportsManagedUsers());
-        int userInSameProfileGroup = createProfile(mParentUserId);
+        int userInSameProfileGroup = getOrCreateProfile(mParentUserId);
         getDevice().startUser(userInSameProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInSameProfileGroup));
         getDevice().installPackageForUser(
@@ -264,7 +264,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_sameProfileGroup_differentPackage_withAcrossProfilesAppOp_throwsException()
             throws Exception {
         assumeTrue(supportsManagedUsers());
-        int userInSameProfileGroup = createProfile(mParentUserId);
+        int userInSameProfileGroup = getOrCreateProfile(mParentUserId);
         getDevice().startUser(userInSameProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInSameProfileGroup));
         getDevice().installPackageForUser(
@@ -292,7 +292,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_differentProfileGroup_samePackage_withAcrossUsersPermission_bindsService()
             throws Exception {
         assumeTrue(mSupportsSecondaryUsers);
-        int userInDifferentProfileGroup = createUser();
+        int userInDifferentProfileGroup = getOrCreateUser();
         getDevice().startUser(userInDifferentProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInDifferentProfileGroup));
         getDevice().installPackageForUser(
@@ -322,7 +322,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_differentProfileGroup_differentPackage_withAcrossUsersPermission_throwsException()
             throws Exception {
         assumeTrue(mSupportsSecondaryUsers);
-        int userInDifferentProfileGroup = createUser();
+        int userInDifferentProfileGroup = getOrCreateUser();
         getDevice().startUser(userInDifferentProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInDifferentProfileGroup));
         getDevice().installPackageForUser(
@@ -352,7 +352,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_differentProfileGroup_withInteractAcrossProfilesAppOp_throwsException()
             throws Exception {
         assumeTrue(mSupportsSecondaryUsers);
-        int userInDifferentProfileGroup = createUser();
+        int userInDifferentProfileGroup = getOrCreateUser();
         getDevice().startUser(userInDifferentProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInDifferentProfileGroup));
         getDevice().installPackageForUser(
@@ -382,7 +382,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_differentProfileGroup_withInteractAcrossProfilesPermission_throwsException()
             throws Exception {
         assumeTrue(mSupportsSecondaryUsers);
-        int userInDifferentProfileGroup = createUser();
+        int userInDifferentProfileGroup = getOrCreateUser();
         getDevice().startUser(userInDifferentProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInDifferentProfileGroup));
         getDevice().installPackageForUser(
@@ -412,7 +412,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testBindServiceAsUser_sameProfileGroup_withNoPermissions_throwsException()
             throws Exception {
         assumeTrue(supportsManagedUsers());
-        int userInSameProfileGroup = createProfile(mParentUserId);
+        int userInSameProfileGroup = getOrCreateProfile(mParentUserId);
         getDevice().startUser(userInSameProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInSameProfileGroup));
         getDevice().installPackageForUser(
@@ -440,7 +440,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testCreateContextAsUser_sameProfileGroup_withInteractAcrossProfilesPermission_throwsException()
             throws Exception {
         assumeTrue(supportsManagedUsers());
-        int userInSameProfileGroup = createProfile(mParentUserId);
+        int userInSameProfileGroup = getOrCreateProfile(mParentUserId);
         getDevice().startUser(userInSameProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInSameProfileGroup));
         getDevice().installPackageForUser(
@@ -468,7 +468,7 @@ public class ContextCrossProfileHostTest extends BaseContextCrossProfileTest
     public void testCreateContextAsUser_sameProfileGroup_withInteractAcrossUsersPermission_createsContext()
             throws Exception {
         assumeTrue(supportsManagedUsers());
-        int userInSameProfileGroup = createProfile(mParentUserId);
+        int userInSameProfileGroup = getOrCreateProfile(mParentUserId);
         getDevice().startUser(userInSameProfileGroup, /* waitFlag= */true);
         mTestArgs.put("testUser", Integer.toString(userInSameProfileGroup));
         getDevice().installPackageForUser(
