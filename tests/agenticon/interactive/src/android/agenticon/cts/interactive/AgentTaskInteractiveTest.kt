@@ -503,7 +503,7 @@ class AgentTaskInteractiveTest {
 
         // The receiver gets error
         latch.await(LATCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
-        assertThat(receiver.result!!).isNull()
+        assertThat(receiver.result).isNull()
         assertThat(receiver.error).isNotNull()
     }
 
