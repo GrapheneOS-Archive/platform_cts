@@ -16,6 +16,13 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+filegroup {
+    name: "FreezableNotificationListenerConstants",
+    srcs: [
+        "src/com/android/test/notificationlistener/FreezableNotificationListenerConstants.java",
+    ],
+}
+
 android_test_helper_app {
     name: "NotificationListener",
     defaults: ["cts_support_defaults"],
@@ -24,7 +31,12 @@ android_test_helper_app {
         "**/*.kt",
         "src/com/android/test/notificationlistener/INotificationUriAccessService.aidl",
         "src/com/android/test/notificationlistener/INLSControlService.aidl",
+        "src/com/android/test/notificationlistener/IFreezableNotificationListenerCallback.aidl",
+        "src/com/android/test/notificationlistener/IFreezableNotificationListenerControl.aidl",
     ],
+    aidl: {
+        local_include_dirs: ["src"],
+    },
     // Tag this module as a cts test artifact
     test_suites: [
         "vts10",
