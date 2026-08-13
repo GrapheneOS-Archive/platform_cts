@@ -870,6 +870,7 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
         assertLessThan(rareTimeStamp, workingTimeStamp);
     }
 
+    @AppModeFull(reason = "No usage stats access in instant apps")
     @Test
     public void testUsageStatsPermissionRevocation_doesNotKillProcessWithNoUidObserver()
             throws Exception {
@@ -889,6 +890,7 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
         }
     }
 
+    @AppModeFull(reason = "No usage stats access in instant apps")
     @Test
     @RequiresFlagsEnabled(
             com.android.server.am.Flags.FLAG_KILL_ON_USAGE_STATS_PERMISSION_REVOCATION)
@@ -912,6 +914,7 @@ public class UsageStatsTest extends StsExtraBusinessLogicTestCase {
         }
     }
 
+    @AppModeFull(reason = "No usage stats access in instant apps")
     @Test
     @RequiresFlagsDisabled(
             com.android.server.am.Flags.FLAG_KILL_ON_USAGE_STATS_PERMISSION_REVOCATION)
