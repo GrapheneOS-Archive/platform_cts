@@ -22,26 +22,17 @@ import static org.junit.Assume.assumeFalse;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.provider.Flags;
 import android.provider.Settings;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Tests to ensure the Activity to handle {@link Settings#ACTION_VPN_APP_EXCLUSION_SETTINGS} */
 @RunWith(AndroidJUnit4.class)
 public final class VpnAppExclusionSettingsTest {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
-    @RequiresFlagsEnabled(Flags.FLAG_EXPOSE_VPN_APP_EXCLUSION_SETTINGS)
     @Test
     public void testVpnAppExclusionSettingsExist() {
         assumeFalse(
