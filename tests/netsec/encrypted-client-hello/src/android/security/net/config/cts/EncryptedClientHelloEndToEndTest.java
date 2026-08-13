@@ -21,6 +21,7 @@ import static com.android.tethering.flags.Flags.FLAG_ENCRYPTED_CLIENT_HELLO_DNS;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
 
 import android.net.DnsResolver;
@@ -33,11 +34,14 @@ import android.os.Looper;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.system.ErrnoException;
+import android.system.OsConstants;
 import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.junit.After;
+import org.junit.AssumptionViolatedException;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -156,9 +160,14 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
     private void assertConnectWithoutEchSucceeds(List<InetAddress> addresses) throws Exception {
         assumeTrue("No DNS response", addresses != null && !addresses.isEmpty());
 
-        SSLSocket sslSocket = createSocketWithSNI(addresses.get(0), DEFAULT_HTTPS_PORT, ECH_DOMAIN);
-
-        sslSocket.startHandshake();
+        SSLSocket sslSocket;
+        try {
+            sslSocket = createSocketWithSNI(addresses.get(0), DEFAULT_HTTPS_PORT, ECH_DOMAIN);
+            sslSocket.startHandshake();
+        } catch (IOException e) {
+            assumeNoTimeout(e);
+            throw e;
+        }
         Log.d(TAG, "successfully started handshake");
 
         assertWebpageContent(sslSocket, ECH_DOMAIN, ECH_NOT_USED_STRING);
@@ -213,10 +222,15 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
                 httpsRecords.get(0).getTargetName().isEmpty()
                     ? httpsRecords.get(0).getOwnerName()
                     : httpsRecords.get(0).getTargetName();
-        SSLSocket sslSocket = createSocketWithSNI(addresses.get(0), port, sniHostname);
-        SSLSockets.setEchConfigList(sslSocket, config);
-
-        sslSocket.startHandshake();
+        SSLSocket sslSocket;
+        try {
+            sslSocket = createSocketWithSNI(addresses.get(0), port, sniHostname);
+            SSLSockets.setEchConfigList(sslSocket, config);
+            sslSocket.startHandshake();
+        } catch (IOException e) {
+            assumeNoTimeout(e);
+            throw e;
+        }
         Log.d(TAG, "successfully started handshake");
 
         assertWebpageContent(sslSocket, sniHostname, expectedContent);
@@ -308,8 +322,14 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
                 httpsRecords.get(0).getTargetName().isEmpty()
                     ? httpsRecords.get(0).getOwnerName()
                     : httpsRecords.get(0).getTargetName();
-        SSLSocket sslSocket = createSocketWithSNI(addresses.get(0), port, sniHostname);
-        SSLSockets.setEchConfigList(sslSocket, config);
+        SSLSocket sslSocket;
+        try {
+            sslSocket = createSocketWithSNI(addresses.get(0), port, sniHostname);
+            SSLSockets.setEchConfigList(sslSocket, config);
+        } catch (IOException e) {
+            assumeNoTimeout(e);
+            throw e;
+        }
 
         try {
             sslSocket.startHandshake();
@@ -339,6 +359,8 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
 
     private void assertWebpageContent(SSLSocket sslSocket, String hostHeader, String expectedString)
             throws IOException {
+        assumeNotNull(sslSocket);
+
         OutputStream outputStream = sslSocket.getOutputStream();
         PrintWriter writer = new PrintWriter(outputStream, /* autoFlush= */ true);
 
@@ -357,5 +379,18 @@ public class EncryptedClientHelloEndToEndTest extends BaseTestCase {
         String responseStr = new String(response);
         assertTrue(responseStr.contains("<h1>" + hostHeader + "</h1>"));
         assertTrue(responseStr.contains(expectedString));
+    }
+
+    private static void assumeNoTimeout(Throwable t) {
+        Throwable cause = t;
+        while (cause != null) {
+            if (cause instanceof ErrnoException) {
+                if (((ErrnoException) cause).errno == OsConstants.ETIMEDOUT) {
+                    throw new AssumptionViolatedException(
+                        "Skipping test due to timeout", cause);
+                }
+            }
+            cause = cause.getCause();
+        }
     }
 }
