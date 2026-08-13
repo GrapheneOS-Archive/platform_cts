@@ -259,6 +259,22 @@ public class KeyAgreementTest {
     }
 
     @Test
+    @ApiTest(apis = "javax.crypto.KeyAgreement#doPhase")
+    public void testDoPhase_withDifferentCurveKey_fails_withX25519AndSecp224() throws Exception {
+        KeyAgreement ka = KeyAgreement.getInstance("XDH", "AndroidKeyStore");
+        ka.init(generateEphemeralAndroidKeyPair(new ECGenParameterSpec("x25519")).getPrivate());
+        assertThrows(
+                "KeyAgreement.doPhase with X25519 private key and EC public key should fail",
+                InvalidKeyException.class,
+                () -> {
+                    ka.doPhase(
+                            generateEphemeralAndroidKeyPair(new ECGenParameterSpec("secp224r1"))
+                                    .getPublic(),
+                            true);
+                });
+    }
+
+    @Test
     @ApiTest(apis = "android.hardware.biometrics.BiometricPrompt.CryptoObject#getKeyAgreement")
     public void testCryptoObjectReturnsCorrectKeyAgreement() throws Exception {
         KeyAgreement keyAgreement = KeyAgreement.getInstance("ECDH", "AndroidKeyStore");
