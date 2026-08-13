@@ -471,30 +471,31 @@ class CompanionDeviceTestAppActivity : Activity() {
     override fun onStart() {
         super.onStart()
 
+        try {
+            bleServerThread?.shutdown()
+            rfcommServerThread?.shutdown()
+        } catch (ignored: Exception) {}
+
         bleServerThread = BluetoothServerThread()
         rfcommServerThread = RfcommServerThread()
-        if (
-            checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) ==
-                PackageManager.PERMISSION_GRANTED &&
-            checkSelfPermission(android.Manifest.permission.BLUETOOTH_ADVERTISE) ==
-                PackageManager.PERMISSION_GRANTED &&
-            checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN) ==
-                PackageManager.PERMISSION_GRANTED &&
-            checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED
-        ) {
+        val requiredPermissions = arrayOf(
+            android.Manifest.permission.BLUETOOTH_CONNECT,
+            android.Manifest.permission.BLUETOOTH_ADVERTISE,
+            android.Manifest.permission.BLUETOOTH_SCAN,
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+        )
+        val missingPermissions = requiredPermissions.filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }.toTypedArray()
+
+        if (missingPermissions.isNotEmpty()) {
+            requestPermissions(missingPermissions, REQUEST_CODE_BLUETOOTH_CONNECT_PERMISSION)
+        }
+
+        if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) ==
+                PackageManager.PERMISSION_GRANTED) {
             bleServerThread?.start()
             rfcommServerThread?.start()
-        } else {
-            requestPermissions(
-                arrayOf(
-                    android.Manifest.permission.BLUETOOTH_CONNECT,
-                    android.Manifest.permission.BLUETOOTH_ADVERTISE,
-                    android.Manifest.permission.BLUETOOTH_SCAN,
-                    android.Manifest.permission.ACCESS_FINE_LOCATION,
-                ),
-                REQUEST_CODE_BLUETOOTH_CONNECT_PERMISSION,
-            )
         }
     }
 
@@ -532,9 +533,10 @@ class CompanionDeviceTestAppActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_CODE_BLUETOOTH_CONNECT_PERMISSION) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                bleServerThread?.start()
-                rfcommServerThread?.start()
+            if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) ==
+                    PackageManager.PERMISSION_GRANTED) {
+                if (bleServerThread?.isAlive != true) bleServerThread?.start()
+                if (rfcommServerThread?.isAlive != true) rfcommServerThread?.start()
             }
         }
     }
@@ -548,25 +550,35 @@ class CompanionDeviceTestAppActivity : Activity() {
         val macAddress =
             associationInfo.deviceMacAddress!!.toString().uppercase(Locale.getDefault())
         val clientDevice = bt.getRemoteDevice(macAddress)
-        toast("Connecting to $macAddress...")
-        try {
-            val socket = clientDevice.createRfcommSocketToServiceRecord(SERVICE_UUID)
-            socket.connect()
-            rfcommClientSocket = socket
-            Log.v(TAG, "Attaching client socket $socket")
-            cdm.attachSystemDataTransport(
-                associationInfo.id,
-                socket.inputStream,
-                socket.outputStream,
-            )
-            Log.i(
-                TAG,
-                "Socket connected and attached on client for association ${associationInfo.id}",
-            )
-        } catch (e: IOException) {
-            Log.e(TAG, "Failed to connect rfcomm socket", e)
-            toast("Failed to connect rfcomm socket: ${e.message}")
-        }
+        toast("Connecting to $macAddress via RFCOMM...")
+        Thread {
+            try {
+                if (bt.isDiscovering) {
+                    bt.cancelDiscovery()
+                }
+                val socket = clientDevice.createInsecureRfcommSocketToServiceRecord(SERVICE_UUID)
+                socket.connect()
+                rfcommClientSocket = socket
+                Log.v(TAG, "Attaching client socket $socket")
+                cdm.attachSystemDataTransport(
+                    associationInfo.id,
+                    socket.inputStream,
+                    socket.outputStream,
+                )
+                Log.i(
+                    TAG,
+                    "Socket connected and attached on client for association ${associationInfo.id}",
+                )
+                mainHandler.post {
+                    toast("RFCOMM socket connected & attached for association ${associationInfo.id}")
+                }
+            } catch (e: IOException) {
+                Log.e(TAG, "Failed to connect rfcomm socket", e)
+                mainHandler.post {
+                    toast("Failed to connect rfcomm socket: ${e.message}")
+                }
+            }
+        }.start()
     }
 
     private fun connectLeAndAttachTransport() {
@@ -836,8 +848,8 @@ class CompanionDeviceTestAppActivity : Activity() {
 
         override fun run() {
             try {
-                Log.v(TAG, "Listening for remote RFCOMM connections...")
-                serverSocket = bt.listenUsingRfcommWithServiceRecord(SERVICE_NAME, SERVICE_UUID)
+                Log.i(TAG, "Listening for remote RFCOMM connections on $SERVICE_UUID...")
+                serverSocket = bt.listenUsingInsecureRfcommWithServiceRecord(SERVICE_NAME, SERVICE_UUID)
                 while (true) {
                     val socket = serverSocket?.accept() ?: break
                     rfcommActiveServerSocket = socket
@@ -860,7 +872,7 @@ class CompanionDeviceTestAppActivity : Activity() {
                     }
                 }
             } catch (e: IOException) {
-                Log.v(TAG, "RFCOMM server thread closed or failed: ${e.message}")
+                Log.w(TAG, "RFCOMM server thread closed or failed: ${e.message}")
             }
         }
 
