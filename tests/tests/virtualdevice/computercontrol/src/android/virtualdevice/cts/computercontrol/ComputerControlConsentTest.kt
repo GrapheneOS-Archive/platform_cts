@@ -90,7 +90,7 @@ class ComputerControlConsentTest {
     }
 
     @Test
-    fun testConsentDialog_alwaysAllow_grantsPersistentConsent() {
+    fun testConsentDialog_allow_grantsPersistentConsent() {
         computerControlRule.resetConsent(TEST_APP_PACKAGE_NAMES)
 
         val firstParams =
@@ -113,7 +113,7 @@ class ComputerControlConsentTest {
         intentSender.sendIntent(context, 0, null, null, null)
 
         val allowButton = uiDevice.wait(
-            Until.findObject(By.res(PERMISSION_CONTROLLER_PACKAGE, "always_allow_button")),
+            Until.findObject(By.res(PERMISSION_CONTROLLER_PACKAGE, "allow_button")),
             UI_TIMEOUT_MS
         )
         assertThat(allowButton).isNotNull()
