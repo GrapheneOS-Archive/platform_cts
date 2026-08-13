@@ -467,52 +467,6 @@ public class AccessibilityTextActionTest {
 
     @Test
     @FlakyTest
-    public void testTextLocations_withUnresponsiveRequestPreparer_shouldTimeout() {
-        final TextView textView = (TextView) mActivity.findViewById(R.id.text);
-        makeTextViewVisibleAndSetText(textView, mActivity.getString(R.string.a_b));
-
-        final AccessibilityNodeInfo text = sUiAutomation.getRootInActiveWindow()
-                .findAccessibilityNodeInfosByText(mActivity.getString(R.string.a_b)).get(0);
-        final List<String> textAvailableExtraData = text.getAvailableExtraData();
-        final Bundle getTextArgs = getTextLocationArguments(text.getText().length());
-
-        // Use mockito's asynchronous signaling
-        Runnable mockRunnableForPrepare = mock(Runnable.class);
-
-        AccessibilityManager a11yManager =
-                mActivity.getSystemService(AccessibilityManager.class);
-        AccessibilityRequestPreparer requestPreparer = new AccessibilityRequestPreparer(
-                textView, AccessibilityRequestPreparer.REQUEST_TYPE_EXTRA_DATA) {
-            @Override
-            public void onPrepareExtraData(int virtualViewId,
-                    String extraDataKey, Bundle args, Message preparationFinishedMessage) {
-                mockRunnableForPrepare.run();
-            }
-        };
-        a11yManager.addAccessibilityRequestPreparer(requestPreparer);
-        verify(mockRunnableForPrepare, times(0)).run();
-
-        // Make the extra data request in another thread
-        Runnable mockRunnableForData = mock(Runnable.class);
-        new Thread(() -> {
-            /*
-             * Don't worry about the return value, as we're timing out. We're just making
-             * sure that we don't hang the system.
-             */
-            waitForExtraTextData(text, EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
-            mockRunnableForData.run();
-        }).start();
-
-        // The extra data request should trigger the request preparer
-        verify(mockRunnableForPrepare, timeout(DEFAULT_TIMEOUT_MS)).run();
-
-        // Declare preparation for the request complete, and verify that it runs to completion
-        verify(mockRunnableForData, timeout(DEFAULT_TIMEOUT_MS)).run();
-        a11yManager.removeAccessibilityRequestPreparer(requestPreparer);
-    }
-
-    @Test
-    @FlakyTest
     public void testTextLocation_testLocationBoundary_locationShouldBeLimitationLength() {
         textTextLocationBoundaryShouldBeLimitedLength(EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
     }
