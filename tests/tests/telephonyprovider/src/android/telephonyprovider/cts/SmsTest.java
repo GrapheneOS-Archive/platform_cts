@@ -1227,7 +1227,7 @@ public class SmsTest {
                         mRoleManager.addRoleHolderAsUser(
                                 roleName,
                                 packageName,
-                                0,
+                                RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
                                 android.os.Process.myUserHandle(),
                                 getContext().getMainExecutor(),
                                 success -> {
@@ -1247,7 +1247,7 @@ public class SmsTest {
                         mRoleManager.removeRoleHolderAsUser(
                                 roleName,
                                 packageName,
-                                0,
+                                RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
                                 Process.myUserHandle(),
                                 getContext().getMainExecutor(),
                                 success -> {
