@@ -18,9 +18,7 @@ package android.supervision.cts
 
 import android.Manifest.permission.BYPASS_ROLE_QUALIFICATION
 import android.Manifest.permission.MANAGE_ROLE_HOLDERS
-import android.app.supervision.flags.Flags
 import android.os.UserManager
-import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.nene.TestApis
 import com.android.compatibility.common.util.ApiTest
@@ -31,7 +29,6 @@ import org.junit.runner.RunWith
 import org.testng.Assert.assertThrows
 
 @RunWith(BedsteadJUnit4::class)
-@RequireFlagsEnabled(Flags.FLAG_ENABLE_SUPERVISION_MANAGER_POLICY_APIS)
 @ApiTest(
     apis =
         [
