@@ -122,7 +122,6 @@ public final class ResumeOnRebootHostTest extends BaseHostJUnit4Test {
         mOriginalVerifyAdbInstallerSetting =
                 getDevice().getSetting("global", "verifier_verify_adb_installs");
         getDevice().setSetting("global", "verifier_verify_adb_installs", "0");
-        removeTestPackages();
         deviceSetupServerBasedParameter();
         if (getDevice().hasFeature(FEATURE_WATCH)) {
             // Prevent charging screen from causing keyguard to report as occluded when device is
