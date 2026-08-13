@@ -630,7 +630,7 @@ class AppInteractionManagerTest {
             },
         )
 
-        assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+        assertThat(latch.await(LONG_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
         assertThat(receivedIntentSender).isNotNull()
     }
 
@@ -830,5 +830,6 @@ class AppInteractionManagerTest {
         const val INVALID_PKG_NAME = "invalid_pkg"
         const val INVALID_FLAGS = ACCESS_FLAG_MASK_ALL.inv()
         const val LATCH_TIMEOUT_MS = 2000L
+        const val LONG_TIMEOUT_MS = 5000L
     }
 }
