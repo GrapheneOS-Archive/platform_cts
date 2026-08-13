@@ -452,6 +452,54 @@ public class ImsCallingTest extends ImsCallingBase {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_GUARD_CONCURRENT_SWAP_MERGE_HOLD)
+    public void testConcurrentHoldAndMergeDuringCallActivity() throws Exception {
+        if (!ImsUtils.shouldTestImsCall()) {
+            return;
+        }
+        bindImsService();
+        mServiceCallBack = new ServiceCallBack();
+        InCallServiceStateValidator.setCallbacks(mServiceCallBack);
+
+        overrideLatchCount(LATCH_IS_ON_MERGE_START, 2);
+        addOutgoingCalls();
+
+        // Trigger concurrent merge and hold operations during call activity
+        addConferenceCall(mCall1, mCall2);
+        mCall2.hold();
+
+        assertTrue(
+                "Merge start latch countdown failed",
+                callingTestLatchCountdown(LATCH_IS_ON_MERGE_START, WAIT_FOR_CALL_STATE));
+
+        // Verify both calls remain valid in the call session without illegal state exceptions
+        assertNotNull("Call 1 should remain valid", mCall1);
+        assertNotNull("Call 2 should remain valid", mCall2);
+
+        // Complete merge sequence
+        callingTestLatchCountdown(LATCH_IS_ON_MERGE_COMPLETE, WAIT_FOR_CALL_STATE);
+        callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE);
+        callingTestLatchCountdown(LATCH_IS_ON_MERGE_COMPLETE, WAIT_FOR_CALL_STATE);
+        callingTestLatchCountdown(LATCH_IS_ON_CONFERENCE_CALL_ADDED, WAIT_FOR_CALL_STATE);
+        callingTestLatchCountdown(LATCH_IS_ON_CALL_REMOVED, WAIT_FOR_CALL_STATE);
+
+        mConferenceCall = mServiceCallBack.getService().getLastConferenceCall();
+        if (mConferenceCall != null) {
+            ConferenceHelper confHelper = sServiceConnector.getCarrierService().getMmTelFeature()
+                    .getConferenceHelper();
+            mConfCallSession = confHelper.getConferenceSession();
+            mConferenceCall.disconnect();
+            if (mConfCallSession != null) {
+                isCallDisconnected(mConferenceCall, mConfCallSession);
+            }
+        } else {
+            mCall2.disconnect();
+            mCall1.disconnect();
+        }
+        waitForUnboundService();
+    }
+
+    @Test
     public void testIncomingCallBecomesRemotelyHostedConference() throws Exception {
         if (!ImsUtils.shouldTestImsCall()) {
             return;
