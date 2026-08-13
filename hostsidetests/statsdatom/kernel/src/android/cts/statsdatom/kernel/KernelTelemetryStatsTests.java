@@ -25,6 +25,7 @@ import android.cts.statsdatom.lib.DeviceUtils;
 import android.cts.statsdatom.lib.ReportUtils;
 import com.android.os.AtomsProto;
 import com.android.os.kernel.CompactionDuration;
+import com.android.os.kernel.DmabufRequestSizes;
 import com.android.os.kernel.KernelExtensionAtoms;
 import android.bpfprogs.flags.Flags;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -99,6 +100,28 @@ public class KernelTelemetryStatsTests extends BaseHostJUnit4Test {
         assertThat(newBuckets).isNotEqualTo(baselineBuckets);
     }
 
+    @Test
+    public void testDmabufRequestSizesDeterministicTrigger() throws Exception {
+        // 1. Pull baseline DMABUF size histogram buckets for "system" heap
+        List<Integer> baselineBuckets = getDmabufBuckets("system");
+
+        // 2. Deterministically trigger DMA-BUF allocations via screencap
+        getDevice().executeShellCommand("screencap /dev/null");
+
+        // 3. Pull new DMABUF size histogram buckets
+        List<Integer> newBuckets = getDmabufBuckets("system");
+
+        assertThat(newBuckets).hasSize(baselineBuckets.size());
+
+        // Condition 1: Verify every histogram bucket is monotonically non-decreasing
+        for (int i = 0; i < newBuckets.size(); i++) {
+            assertThat(newBuckets.get(i)).isAtLeast(baselineBuckets.get(i));
+        }
+
+        // Condition 2: Verify total allocation count strictly increased
+        assertThat(newBuckets).isNotEqualTo(baselineBuckets);
+    }
+
     private List<Integer> getCompactionBuckets() throws Exception {
         List<CompactionDuration> stats = pullCompactionDuration();
         assertThat(stats).isNotEmpty();
@@ -119,6 +142,34 @@ public class KernelTelemetryStatsTests extends BaseHostJUnit4Test {
         return atoms.stream()
                 .filter(atom -> atom.hasExtension(KernelExtensionAtoms.compactionDuration))
                 .map(atom -> atom.getExtension(KernelExtensionAtoms.compactionDuration))
+                .collect(Collectors.toList());
+    }
+
+    private List<Integer> getDmabufBuckets(String targetHeapName) throws Exception {
+        List<DmabufRequestSizes> stats = pullDmabufRequestSizes();
+        assertThat(stats).isNotEmpty();
+        for (DmabufRequestSizes entry : stats) {
+            if (targetHeapName.equals(entry.getHeapName())) {
+                return entry.getSizeLog2BucketsBytesList();
+            }
+        }
+        throw new AssertionError("Heap " + targetHeapName + " not found in pulled DMA-BUF stats");
+    }
+
+    private List<DmabufRequestSizes> pullDmabufRequestSizes() throws Exception {
+        ConfigUtils.uploadConfigForPulledAtom(
+                getDevice(), DeviceUtils.STATSD_ATOM_TEST_PKG,
+                KernelExtensionAtoms.DMABUF_REQUEST_SIZES_FIELD_NUMBER);
+
+        AtomTestUtils.sendAppBreadcrumbReportedAtom(getDevice());
+        RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG);
+
+        final List<AtomsProto.Atom> atoms =
+                ReportUtils.getGaugeMetricAtoms(getDevice(), mRegistry, true);
+
+        return atoms.stream()
+                .filter(atom -> atom.hasExtension(KernelExtensionAtoms.dmabufRequestSizes))
+                .map(atom -> atom.getExtension(KernelExtensionAtoms.dmabufRequestSizes))
                 .collect(Collectors.toList());
     }
 }
