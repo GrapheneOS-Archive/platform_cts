@@ -66,6 +66,13 @@ public final class DeviceConfigStateManager implements StateManager<String> {
     }
 
     private void setWithPermissionsGranted(@Nullable String value) {
+        // Prevent timeout by returning early if the value is already in the expected state
+        final String currentValue = DeviceConfig.getProperty(mNamespace, mKey);
+        if (Objects.equals(value, currentValue)) {
+            debug("set", "Value already set to %s, skipping update", value);
+            return;
+        }
+
         final OneTimeDeviceConfigListener listener = new OneTimeDeviceConfigListener(mNamespace,
                 mKey);
         DeviceConfig.addOnPropertiesChangedListener(mNamespace, mContext.getMainExecutor(),
