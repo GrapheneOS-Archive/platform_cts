@@ -1,0 +1,12 @@
+{
+  "presubmit": [
+    {
+      "name": "CtsMediaSessionTestCases"
+    }
+  ],
+  "auto-presubmit": [
+    {
+      "name": "CtsMediaSessionTestCases"
+    }
+  ]
+}
