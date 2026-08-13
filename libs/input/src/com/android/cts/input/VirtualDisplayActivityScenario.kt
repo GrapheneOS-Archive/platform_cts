@@ -36,6 +36,7 @@ import android.view.Surface
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.compatibility.common.util.SystemUtil
 import com.android.cts.input.VirtualDisplayActivityScenario.Companion.CAPTURE_SECURE_VIDEO_OUTPUT
+import com.android.cts.input.VirtualDisplayActivityScenario.Companion.CAPTURE_VIDEO_OUTPUT
 import com.android.cts.input.VirtualDisplayActivityScenario.Companion.DENSITY
 import com.android.cts.input.VirtualDisplayActivityScenario.Companion.TAG
 import com.android.cts.input.VirtualDisplayActivityScenario.Companion.VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT
@@ -54,6 +55,7 @@ interface VirtualDisplayActivityScenario<A : Activity> {
     companion object {
         const val TAG = "VirtualDisplayActivityScenario"
         const val VIRTUAL_DISPLAY_NAME = "CtsVirtualDisplay"
+        const val CAPTURE_VIDEO_OUTPUT = "android.permission.CAPTURE_VIDEO_OUTPUT"
         const val CAPTURE_SECURE_VIDEO_OUTPUT = "android.permission.CAPTURE_SECURE_VIDEO_OUTPUT"
         const val DEFAULT_WIDTH = 480
         const val DEFAULT_HEIGHT = 800
@@ -253,7 +255,11 @@ private class Impl<A : Activity>(
         }, Handler(Looper.getMainLooper()))
 
         val runWithPermissions =
-            if (useSecureDisplay) this::runWithSecureDisplayPermission else ::defaultRunner
+            if (useSecureDisplay) {
+                this::runWithSecureDisplayPermission
+            } else {
+                this::runWithDisplayPermission
+            }
         val flags = VIRTUAL_DISPLAY_FLAG_SUPPORTS_TOUCH or
                 VIRTUAL_DISPLAY_FLAG_ROTATES_WITH_CONTENT or
                 (if (useSecureDisplay) VIRTUAL_DISPLAY_FLAG_SECURE else 0)
@@ -264,6 +270,10 @@ private class Impl<A : Activity>(
             )
         }
         assertTrue(displayCreated.await(5, TimeUnit.SECONDS))
+    }
+
+    private fun runWithDisplayPermission(command: () -> Unit) {
+        SystemUtil.runWithShellPermissionIdentity(command, CAPTURE_VIDEO_OUTPUT)
     }
 
     /**
@@ -328,5 +338,3 @@ private class Impl<A : Activity>(
         return bitmap
     }
 }
-
-private fun defaultRunner(command: () -> Unit) = command()
