@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<issues format="6" by="lint 8.13.0-alpha04" type="baseline" client="" dependencies="true" name="" variant="all" version="8.13.0-alpha04">
-
+<issues
+    format="6"
+    by="lint 8.13.0-alpha04"
+    type="baseline"
+    client=""
+    dependencies="true"
+    name=""
+    variant="all"
+    version="8.13.0-alpha04">
     <issue
         id="FlaggedApi"
         message="Method `enterBackgroundAudioProcessing()` is a flagged API and should be inside an `if (Flags.enableAudioProcessingUseCase())` check (or annotate the surrounding method `testAudioProcessingFromIncomingActivePlaceEmergencyCall` with `@FlaggedApi(Flags.FLAG_ENABLE_AUDIO_PROCESSING_USE_CASE) to transfer requirement to caller`)"
@@ -147,7 +154,7 @@
     <issue
         id="FlaggedApi"
         message="Method `getCallConnectedIndicatorPreference()` is a flagged API and should be inside an `if (Flags.callConnectedIndicatorPreference())` check (or annotate the surrounding method `setUp` with `@FlaggedApi(Flags.FLAG_CALL_CONNECTED_INDICATOR_PREFERENCE) to transfer requirement to caller`)"
-        errorLine1="                    mTelecomManager, (tm) -> mOldPrefs = tm.getCallConnectedIndicatorPreference());"
+        errorLine1="                    mTelecomManager, (tm) -&gt; mOldPrefs = tm.getCallConnectedIndicatorPreference());"
         errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CallConnectedIndicatorTest.java"
@@ -158,7 +165,7 @@
     <issue
         id="FlaggedApi"
         message="Method `setCallConnectedIndicatorPreference()` is a flagged API and should be inside an `if (Flags.callConnectedIndicatorPreference())` check (or annotate the surrounding method `tearDown` with `@FlaggedApi(Flags.FLAG_CALL_CONNECTED_INDICATOR_PREFERENCE) to transfer requirement to caller`)"
-        errorLine1="                    mTelecomManager, (tm) -> tm.setCallConnectedIndicatorPreference(mOldPrefs));"
+        errorLine1="                    mTelecomManager, (tm) -&gt; tm.setCallConnectedIndicatorPreference(mOldPrefs));"
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CallConnectedIndicatorTest.java"
@@ -441,7 +448,6 @@
             column="38"/>
     </issue>
 
-
     <issue
         id="FlaggedApi"
         message="Field `FEATURES_VONR` is a flagged API and should be inside an `if (Flags.hdPlusCall())` check (or annotate the surrounding method `testFeaturesVoNr` with `@FlaggedApi(Flags.FLAG_HD_PLUS_CALL) to transfer requirement to caller`)"
@@ -643,7 +649,7 @@
     <issue
         id="FlaggedApi"
         message="Method `getId()` is a flagged API and should be inside an `if (Flags.callDetailsIdChanges())` check (or annotate the surrounding method `getCallState` with `@FlaggedApi(Flags.FLAG_CALL_DETAILS_ID_CHANGES) to transfer requirement to caller`)"
-        errorLine1="                    .filter(c -> c.getDetails().getId().equals(callId))"
+        errorLine1="                    .filter(c -&gt; c.getDetails().getId().equals(callId))"
         errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/Api29InCallServiceTestApp/src/android/telecom/cts/api29incallservice/CtsApi29InCallServiceControl.java"
@@ -1171,7 +1177,7 @@
     <issue
         id="FlaggedApi"
         message="Method `getCallCapablePhoneAccountsAcrossProfiles()` is a flagged API and should be inside an `if (Flags.workProfileApiSplit())` check (or annotate the surrounding method `testGetCallCapablePhoneAccountsAcrossProfiles` with `@FlaggedApi(Flags.FLAG_WORK_PROFILE_API_SPLIT) to transfer requirement to caller`)"
-        errorLine1="                        (tm) -> tm.getCallCapablePhoneAccountsAcrossProfiles(),"
+        errorLine1="                        (tm) -&gt; tm.getCallCapablePhoneAccountsAcrossProfiles(),"
         errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/PhoneAccountRegistrarTest.java"
@@ -1182,7 +1188,7 @@
     <issue
         id="FlaggedApi"
         message="Method `getCallCapablePhoneAccountsAcrossProfiles()` is a flagged API and should be inside an `if (Flags.workProfileApiSplit())` check (or annotate the surrounding method `testGetCallCapablePhoneAccountsAcrossProfiles` with `@FlaggedApi(Flags.FLAG_WORK_PROFILE_API_SPLIT) to transfer requirement to caller`)"
-        errorLine1="                            (tm) -> tm.getCallCapablePhoneAccountsAcrossProfiles(),"
+        errorLine1="                            (tm) -&gt; tm.getCallCapablePhoneAccountsAcrossProfiles(),"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/PhoneAccountRegistrarTest.java"
@@ -1193,7 +1199,7 @@
     <issue
         id="FlaggedApi"
         message="Method `getCallCapablePhoneAccountsAcrossProfiles()` is a flagged API and should be inside an `if (Flags.workProfileApiSplit())` check (or annotate the surrounding method `testGetCallCapablePhoneAccountsAcrossProfiles` with `@FlaggedApi(Flags.FLAG_WORK_PROFILE_API_SPLIT) to transfer requirement to caller`)"
-        errorLine1="                            (tm) -> tm.getCallCapablePhoneAccountsAcrossProfiles(),"
+        errorLine1="                            (tm) -&gt; tm.getCallCapablePhoneAccountsAcrossProfiles(),"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/PhoneAccountRegistrarTest.java"
@@ -1204,7 +1210,7 @@
     <issue
         id="FlaggedApi"
         message="Method `getCallCapablePhoneAccountsAcrossProfiles()` is a flagged API and should be inside an `if (Flags.workProfileApiSplit())` check (or annotate the surrounding method `testGetCallCapablePhoneAccountsAcrossProfiles` with `@FlaggedApi(Flags.FLAG_WORK_PROFILE_API_SPLIT) to transfer requirement to caller`)"
-        errorLine1="                            (tm) -> tm.getCallCapablePhoneAccountsAcrossProfiles(true),"
+        errorLine1="                            (tm) -&gt; tm.getCallCapablePhoneAccountsAcrossProfiles(true),"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/PhoneAccountRegistrarTest.java"
@@ -1215,7 +1221,7 @@
     <issue
         id="FlaggedApi"
         message="Method `getCallCapablePhoneAccountsAcrossProfiles()` is a flagged API and should be inside an `if (Flags.workProfileApiSplit())` check (or annotate the surrounding method `testGetCallCapablePhoneAccountsAcrossProfilesWithWorkProfile` with `@FlaggedApi(Flags.FLAG_WORK_PROFILE_API_SPLIT) to transfer requirement to caller`)"
-        errorLine1="                            (tm) -> tm.getCallCapablePhoneAccountsAcrossProfiles(),"
+        errorLine1="                            (tm) -&gt; tm.getCallCapablePhoneAccountsAcrossProfiles(),"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/PhoneAccountRegistrarTest.java"
@@ -1226,7 +1232,7 @@
     <issue
         id="FlaggedApi"
         message="Method `getCallCapablePhoneAccountsAcrossProfiles()` is a flagged API and should be inside an `if (Flags.workProfileApiSplit())` check (or annotate the surrounding method `testGetCallCapablePhoneAccountsAcrossProfilesWithWorkProfile` with `@FlaggedApi(Flags.FLAG_WORK_PROFILE_API_SPLIT) to transfer requirement to caller`)"
-        errorLine1="                            (tm) -> tm.getCallCapablePhoneAccountsAcrossProfiles(),"
+        errorLine1="                            (tm) -&gt; tm.getCallCapablePhoneAccountsAcrossProfiles(),"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/PhoneAccountRegistrarTest.java"
@@ -1237,7 +1243,7 @@
     <issue
         id="FlaggedApi"
         message="Method `getCallCapablePhoneAccountsAcrossProfiles()` is a flagged API and should be inside an `if (Flags.workProfileApiSplit())` check (or annotate the surrounding method `testGetCallCapablePhoneAccountsAcrossProfilesWithWorkProfile` with `@FlaggedApi(Flags.FLAG_WORK_PROFILE_API_SPLIT) to transfer requirement to caller`)"
-        errorLine1="                            (tm) -> tm.getCallCapablePhoneAccountsAcrossProfiles(true),"
+        errorLine1="                            (tm) -&gt; tm.getCallCapablePhoneAccountsAcrossProfiles(true),"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/PhoneAccountRegistrarTest.java"
@@ -1435,7 +1441,7 @@
     <issue
         id="FlaggedApi"
         message="Method `getVoipCallLogIntegrationStatus()` is a flagged API and should be inside an `if (Flags.integratedCallLogsStage2())` check (or annotate the surrounding method `testGetVoipCallLogIntegrationStatus` with `@FlaggedApi(Flags.FLAG_INTEGRATED_CALL_LOGS_STAGE2) to transfer requirement to caller`)"
-        errorLine1="            Map&lt;String, Boolean> supportedPackages = mTelecomManager"
+        errorLine1="            Map&lt;String, Boolean&gt; supportedPackages = mTelecomManager"
         errorLine2="                                                     ^">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TelecomManagerTest.java"
@@ -2018,7 +2024,7 @@
     <issue
         id="InlinedApi"
         message="Field requires API level 26 (current min is 24): `android.app.AppOpsManager#OPSTR_PROCESS_OUTGOING_CALLS`"
-        errorLine1="                (appOpsMan) -> appOpsMan.setUidMode(AppOpsManager.OPSTR_PROCESS_OUTGOING_CALLS,"
+        errorLine1="                (appOpsMan) -&gt; appOpsMan.setUidMode(AppOpsManager.OPSTR_PROCESS_OUTGOING_CALLS,"
         errorLine2="                                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/BaseTelecomTestWithMockServices.java"
@@ -6209,7 +6215,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 24): `android.app.role.RoleManager#clearRoleHoldersAsUser`"
-        errorLine1="        runWithShellPermissionIdentity(() -> mRoleManager.clearRoleHoldersAsUser(roleName,"
+        errorLine1="        runWithShellPermissionIdentity(() -&gt; mRoleManager.clearRoleHoldersAsUser(roleName,"
         errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/BackgroundCallAudioTest.java"
@@ -6275,7 +6281,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 31 (current min is 24): `android.telephony.TelephonyManager#registerTelephonyCallback`"
-        errorLine1="        mTelephonyManager.registerTelephonyCallback(r -> r.run(), mTestCallStateListener);"
+        errorLine1="        mTelephonyManager.registerTelephonyCallback(r -&gt; r.run(), mTestCallStateListener);"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/BaseTelecomTestWithMockServices.java"
@@ -6286,7 +6292,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 31 (current min is 24): `android.telephony.TelephonyManager#registerTelephonyCallback`"
-        errorLine1="                (tm) -> tm.registerTelephonyCallback("
+        errorLine1="                (tm) -&gt; tm.registerTelephonyCallback("
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/BaseTelecomTestWithMockServices.java"
@@ -6924,7 +6930,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 26 (current min is 24): `android.telecom.Call.Details#getCreationTimeMillis`"
-        errorLine1="                mCall.getDetails().getCreationTimeMillis() > 0);"
+        errorLine1="                mCall.getDetails().getCreationTimeMillis() &gt; 0);"
         errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CallDetailsTest.java"
@@ -7320,7 +7326,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 24): `android.app.role.RoleManager#getRoleHolders`"
-        errorLine1="            List&lt;String> callRedirectionApps = mRoleManager.getRoleHolders(ROLE_CALL_REDIRECTION);"
+        errorLine1="            List&lt;String&gt; callRedirectionApps = mRoleManager.getRoleHolders(ROLE_CALL_REDIRECTION);"
         errorLine2="                                                            ~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CallRedirectionServiceTest.java"
@@ -7342,7 +7348,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 24): `android.app.role.RoleManager#addRoleHolderAsUser`"
-        errorLine1="        runWithShellPermissionIdentity(() -> mRoleManager.addRoleHolderAsUser(roleName,"
+        errorLine1="        runWithShellPermissionIdentity(() -&gt; mRoleManager.addRoleHolderAsUser(roleName,"
         errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CallRedirectionServiceTest.java"
@@ -7364,7 +7370,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 24): `android.app.role.RoleManager#removeRoleHolderAsUser`"
-        errorLine1="        runWithShellPermissionIdentity(() -> mRoleManager.removeRoleHolderAsUser(roleName,"
+        errorLine1="        runWithShellPermissionIdentity(() -&gt; mRoleManager.removeRoleHolderAsUser(roleName,"
         errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CallRedirectionServiceTest.java"
@@ -7485,7 +7491,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                    new OutcomeReceiver&lt;CallControl, CallException>() {"
+        errorLine1="                    new OutcomeReceiver&lt;CallControl, CallException&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CallStreamingTest.java"
@@ -7496,7 +7502,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 34 (current min is 24): `android.telecom.CallControl#startCallStreaming`"
-        errorLine1="                    outcome -> mCallControl.startCallStreaming(Runnable::run, outcome),"
+        errorLine1="                    outcome -&gt; mCallControl.startCallStreaming(Runnable::run, outcome),"
         errorLine2="                                            ~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CallStreamingTest.java"
@@ -7518,7 +7524,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 34 (current min is 24): `android.telecom.CallControl#setActive`"
-        errorLine1="                    outcome -> mCallControl.setActive(Runnable::run, outcome),"
+        errorLine1="                    outcome -&gt; mCallControl.setActive(Runnable::run, outcome),"
         errorLine2="                                            ~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CallStreamingTest.java"
@@ -7540,7 +7546,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="            implements OutcomeReceiver&lt;R, E> {"
+        errorLine1="            implements OutcomeReceiver&lt;R, E&gt; {"
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CallStreamingTest.java"
@@ -8585,7 +8591,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 35 (current min is 24): `android.telecom.Call.Details#getId`"
-        errorLine1="                    .filter(c -> c.getDetails().getId().equals(callId))"
+        errorLine1="                    .filter(c -&gt; c.getDetails().getId().equals(callId))"
         errorLine2="                                                ~~~~~">
         <location
             file="cts/tests/tests/telecom/Api29InCallServiceTestApp/src/android/telecom/cts/api29incallservice/CtsApi29InCallServiceControl.java"
@@ -8992,7 +8998,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 24): `android.app.role.RoleManager#setBypassingRoleQualification`"
-        errorLine1="                    () -> mRoleManager.setBypassingRoleQualification(bypass));"
+        errorLine1="                    () -&gt; mRoleManager.setBypassingRoleQualification(bypass));"
         errorLine2="                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CtsRoleManagerAdapter.java"
@@ -9003,7 +9009,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 24): `android.app.role.RoleManager#getRoleHolders`"
-        errorLine1="            List&lt;String> previousHolders = mRoleManager.getRoleHolders(roleName);"
+        errorLine1="            List&lt;String&gt; previousHolders = mRoleManager.getRoleHolders(roleName);"
         errorLine2="                                                        ~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/CtsRoleManagerAdapter.java"
@@ -9454,7 +9460,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                    new OutcomeReceiver&lt;Location, QueryLocationException>() {"
+        errorLine1="                    new OutcomeReceiver&lt;Location, QueryLocationException&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/EmergencyCallOnSimCallManagerTest.java"
@@ -9531,7 +9537,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                    new OutcomeReceiver&lt;Location, QueryLocationException>() {"
+        errorLine1="                    new OutcomeReceiver&lt;Location, QueryLocationException&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/EmergencyCallOnSimCallManagerTest.java"
@@ -9608,7 +9614,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                    new OutcomeReceiver&lt;Location, QueryLocationException>() {"
+        errorLine1="                    new OutcomeReceiver&lt;Location, QueryLocationException&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/EmergencyCallOnSimCallManagerTest.java"
@@ -9817,7 +9823,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                    new OutcomeReceiver&lt;>() {"
+        errorLine1="                    new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/ExtendedInCallServiceTest.java"
@@ -9839,7 +9845,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                    new OutcomeReceiver&lt;>() {"
+        errorLine1="                    new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/ExtendedInCallServiceTest.java"
@@ -9883,7 +9889,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                new OutcomeReceiver&lt;>() {"
+        errorLine1="                new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                    ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/ExtendedInCallServiceTest.java"
@@ -10125,7 +10131,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 26 (current min is 24): `android.media.AudioPlaybackConfiguration#getAudioAttributes`"
-        errorLine1="                        .anyMatch(c -> c.getAudioAttributes().getUsage()"
+        errorLine1="                        .anyMatch(c -&gt; c.getAudioAttributes().getUsage()"
         errorLine2="                                         ~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/IncomingCallTest.java"
@@ -10620,7 +10626,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 24): `android.app.role.RoleManager#addRoleHolderAsUser`"
-        errorLine1="        runWithShellPermissionIdentity(() -> mRoleManager.addRoleHolderAsUser(roleName,"
+        errorLine1="        runWithShellPermissionIdentity(() -&gt; mRoleManager.addRoleHolderAsUser(roleName,"
         errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/NullBindingCallScreeningServiceTest.java"
@@ -10642,7 +10648,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 24): `android.app.role.RoleManager#removeRoleHolderAsUser`"
-        errorLine1="        runWithShellPermissionIdentity(() -> mRoleManager.removeRoleHolderAsUser(roleName,"
+        errorLine1="        runWithShellPermissionIdentity(() -&gt; mRoleManager.removeRoleHolderAsUser(roleName,"
         errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/NullBindingCallScreeningServiceTest.java"
@@ -10741,7 +10747,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 24): `new android.util.ArraySet`"
-        errorLine1="                .setSimultaneousCallingRestriction(new ArraySet&lt;>(restrictionHandles)).build();"
+        errorLine1="                .setSimultaneousCallingRestriction(new ArraySet&lt;&gt;(restrictionHandles)).build();"
         errorLine2="                                                   ~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/PhoneAccountRegistrarTest.java"
@@ -10752,7 +10758,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 35 (current min is 24): `android.telecom.PhoneAccount.Builder#setSimultaneousCallingRestriction`"
-        errorLine1="                .setSimultaneousCallingRestriction(new ArraySet&lt;>(restrictionHandles)).build();"
+        errorLine1="                .setSimultaneousCallingRestriction(new ArraySet&lt;&gt;(restrictionHandles)).build();"
         errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/PhoneAccountRegistrarTest.java"
@@ -10906,7 +10912,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 24): `android.telecom.PhoneAccountSuggestion#getPhoneAccountHandle`"
-        errorLine1="                .filter(s -> TEST_PHONE_ACCOUNT_HANDLE.equals(s.getPhoneAccountHandle()))"
+        errorLine1="                .filter(s -&gt; TEST_PHONE_ACCOUNT_HANDLE.equals(s.getPhoneAccountHandle()))"
         errorLine2="                                                                ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/PhoneAccountSuggestionServiceTest.java"
@@ -11819,7 +11825,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                    new OutcomeReceiver&lt;>() {"
+        errorLine1="                    new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/SelfManagedConnectionServiceTest.java"
@@ -11852,7 +11858,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                    new OutcomeReceiver&lt;>() {"
+        errorLine1="                    new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/SelfManagedConnectionServiceTest.java"
@@ -12237,7 +12243,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="    public static class LatchedOutcomeReceiver implements OutcomeReceiver&lt;Void, CallException> {"
+        errorLine1="    public static class LatchedOutcomeReceiver implements OutcomeReceiver&lt;Void, CallException&gt; {"
         errorLine2="                                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TelecomCtsVoipCall.java"
@@ -12457,7 +12463,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                        new OutcomeReceiver&lt;>() {"
+        errorLine1="                        new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                            ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/ThirdPartyInCallServiceAppOpsPermissionTest.java"
@@ -12479,7 +12485,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                        new OutcomeReceiver&lt;>() {"
+        errorLine1="                        new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                            ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/ThirdPartyInCallServiceAppOpsPermissionTest.java"
@@ -12501,7 +12507,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                    new OutcomeReceiver&lt;>() {"
+        errorLine1="                    new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/ThirdPartyInCallServiceAppOpsPermissionTest.java"
@@ -12776,7 +12782,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 34 (current min is 24): `android.telecom.TelecomManager#addCall`"
-        errorLine1="            mTelecomManager.addCall(null, Runnable::run, new OutcomeReceiver&lt;>() {"
+        errorLine1="            mTelecomManager.addCall(null, Runnable::run, new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                            ~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TransactionalApisTest.java"
@@ -12787,7 +12793,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="            mTelecomManager.addCall(null, Runnable::run, new OutcomeReceiver&lt;>() {"
+        errorLine1="            mTelecomManager.addCall(null, Runnable::run, new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                                                             ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TransactionalApisTest.java"
@@ -12897,7 +12903,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                    new OutcomeReceiver&lt;Void, CallException>() {"
+        errorLine1="                    new OutcomeReceiver&lt;Void, CallException&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TransactionalApisTest.java"
@@ -12963,7 +12969,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 34 (current min is 24): `android.telecom.CallControl#setInactive`"
-        errorLine1="            mCall1.mCallControl.setInactive(Runnable::run, new OutcomeReceiver&lt;>() {"
+        errorLine1="            mCall1.mCallControl.setInactive(Runnable::run, new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                                ~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TransactionalApisTest.java"
@@ -12974,7 +12980,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="            mCall1.mCallControl.setInactive(Runnable::run, new OutcomeReceiver&lt;>() {"
+        errorLine1="            mCall1.mCallControl.setInactive(Runnable::run, new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                                                               ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TransactionalApisTest.java"
@@ -13007,7 +13013,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 34 (current min is 24): `android.telecom.CallControl#setActive`"
-        errorLine1="            mCall1.mCallControl.setActive(Runnable::run, new OutcomeReceiver&lt;>() {"
+        errorLine1="            mCall1.mCallControl.setActive(Runnable::run, new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                                ~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TransactionalApisTest.java"
@@ -13018,7 +13024,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="            mCall1.mCallControl.setActive(Runnable::run, new OutcomeReceiver&lt;>() {"
+        errorLine1="            mCall1.mCallControl.setActive(Runnable::run, new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                                                             ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TransactionalApisTest.java"
@@ -13392,7 +13398,7 @@
     <issue
         id="NewApi"
         message="Call requires API level 34 (current min is 24): `android.telecom.TelecomManager#addCall`"
-        errorLine1="        mTelecomManager.addCall(attributes, Runnable::run, new OutcomeReceiver&lt;>() {"
+        errorLine1="        mTelecomManager.addCall(attributes, Runnable::run, new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                        ~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TransactionalApisTest.java"
@@ -13403,7 +13409,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="        mTelecomManager.addCall(attributes, Runnable::run, new OutcomeReceiver&lt;>() {"
+        errorLine1="        mTelecomManager.addCall(attributes, Runnable::run, new OutcomeReceiver&lt;&gt;() {"
         errorLine2="                                                               ~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TransactionalApisTest.java"
@@ -13513,7 +13519,7 @@
     <issue
         id="NewApi"
         message="Class requires API level 31 (current min is 24): `android.os.OutcomeReceiver`"
-        errorLine1="                    new OutcomeReceiver&lt;Void, CallException>() {"
+        errorLine1="                    new OutcomeReceiver&lt;Void, CallException&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="cts/tests/tests/telecom/src/android/telecom/cts/TransactionalApisTest.java"
@@ -13667,7 +13673,7 @@
     <issue
         id="CoarseFineLocation"
         message="If you need access to FINE location, you must request both `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`"
-        errorLine1="    &lt;uses-permission android:name=&quot;android.permission.ACCESS_FINE_LOCATION&quot;/>"
+        errorLine1="    &lt;uses-permission android:name=&quot;android.permission.ACCESS_FINE_LOCATION&quot;/&gt;"
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="./out/soong/.intermediates/cts/tests/tests/telecom/CtsTelecomTestLib/android_common/manifest_fixer/AndroidManifest.xml"
@@ -13689,7 +13695,7 @@
     <issue
         id="ExportedService"
         message="Exported service does not require permission"
-        errorLine1="        &lt;service android:name=&quot;.NullBindingCallRedirectionServiceController&quot; android:exported=&quot;true&quot;>"
+        errorLine1="        &lt;service android:name=&quot;.NullBindingCallRedirectionServiceController&quot; android:exported=&quot;true&quot;&gt;"
         errorLine2="         ~~~~~~~">
         <location
             file="./out/soong/.intermediates/cts/tests/tests/telecom/CtsTelecomTestLib/android_common/manifest_fixer/AndroidManifest.xml"
@@ -13700,7 +13706,7 @@
     <issue
         id="ExportedService"
         message="Exported service does not require permission"
-        errorLine1="        &lt;service android:name=&quot;com.android.compatibility.common.util.BlockedNumberService&quot; android:exported=&quot;true&quot; android:singleUser=&quot;true&quot;>"
+        errorLine1="        &lt;service android:name=&quot;com.android.compatibility.common.util.BlockedNumberService&quot; android:exported=&quot;true&quot; android:singleUser=&quot;true&quot;&gt;"
         errorLine2="         ~~~~~~~">
         <location
             file="./out/soong/.intermediates/cts/tests/tests/telecom/CtsTelecomTestLib/android_common/manifest_fixer/AndroidManifest.xml"
@@ -14143,6 +14149,72 @@
         message="This class uses PackageManager.hasSystemFeature(\&quot;android.hardware.type.automotive\&quot;) or other equivalent methods. If it is used to make a CTS test behave differently on AAOS, you should use @RequireAutomotive or @RequireNotAutomotive instead; otherwise, please ignore this warning. See https://g3doc.corp.google.com/wireless/android/partner/compatibility/g3doc/dev/write-a-test/index.md#write-a-test-that-behaves-differently-on-aaos">
         <location
             file="./out/soong/.intermediates/frameworks/base/api/android-non-updatable.stubs.test.from-text/android_common/android-non-updatable.stubs.test.from-text/android-non-updatable.stubs.test.from-text.jar!/android/content/pm/PackageManager.class"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `getTelemetryId()` is a flagged API and should be inside an `if (Flags.callMetricsApi())` check (or annotate the surrounding method `actual` with `@RequiresFlag(Flags.FLAG_CALL_METRICS_API) to transfer requirement to caller`)"
+        errorLine1="                return mConferenceObject.getTelemetryId() != -1;"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/tests/tests/telecom/src/android/telecom/cts/ConferenceTest.java"
+            line="151"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `getTelemetryId()` is a flagged API and should be inside an `if (Flags.callMetricsApi())` check (or annotate the surrounding method `testConferenceTelemetryId` with `@RequiresFlag(Flags.FLAG_CALL_METRICS_API) to transfer requirement to caller`)"
+        errorLine1="        int telemetryId = mConferenceObject.getTelemetryId();"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/tests/tests/telecom/src/android/telecom/cts/ConferenceTest.java"
+            line="154"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `getTelemetryId()` is a flagged API and should be inside an `if (Flags.callMetricsApi())` check (or annotate the surrounding method `testExistingConnectionTelemetryId` with `@RequiresFlag(Flags.FLAG_CALL_METRICS_API) to transfer requirement to caller`)"
+        errorLine1="            int telemetryId = connection.getTelemetryId();"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/tests/tests/telecom/src/android/telecom/cts/ConnectionServiceTest.java"
+            line="389"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `ACTION_PHONE_ACCOUNT_CHANGED` is a flagged API and should be inside an `if (Flags.phoneAccountChangedBroadcast())` check (or annotate the surrounding method `onReceive` with `@RequiresFlag(Flags.FLAG_PHONE_ACCOUNT_CHANGED_BROADCAST) to transfer requirement to caller`)"
+        errorLine1="            } else if (TelecomManager.ACTION_PHONE_ACCOUNT_CHANGED.equals(intent.getAction())) {"
+        errorLine2="                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/tests/tests/telecom/src/android/telecom/cts/MockPhoneAccountChangedReceiver.java"
+            line="50"
+            column="39"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `getTelemetryId()` is a flagged API and should be inside an `if (Flags.callMetricsApi())` check (or annotate the surrounding method `testRemoteConferenceTelemetryId` with `@RequiresFlag(Flags.FLAG_CALL_METRICS_API) to transfer requirement to caller`)"
+        errorLine1="        int telemetryId = mRemoteConferenceObject.getTelemetryId();"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/tests/tests/telecom/src/android/telecom/cts/RemoteConferenceTest.java"
+            line="113"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `getTelemetryId()` is a flagged API and should be inside an `if (Flags.callMetricsApi())` check (or annotate the surrounding method `testRemoteConnectionTelemetryId` with `@RequiresFlag(Flags.FLAG_CALL_METRICS_API) to transfer requirement to caller`)"
+        errorLine1="        int telemetryId = mRemoteConnectionObject.getTelemetryId();"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/tests/tests/telecom/src/android/telecom/cts/RemoteConnectionTest.java"
+            line="115"
+            column="27"/>
     </issue>
 
 </issues>

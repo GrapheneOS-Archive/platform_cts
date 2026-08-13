@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues
+    type="baseline">
+    <issue
+        id="FlaggedApi"
+        message="Field `POLICY_SCOPE_LOGIN_SCREEN` is a flagged API and should be inside an `if (Flags.policyStreamliningLoginScreen())` check (or annotate the surrounding method `getPolicyWithScope` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_LOGIN_SCREEN) to transfer requirement to caller`)"
+        errorLine1="                POLICY_SCOPE_LOGIN_SCREEN -&gt; policyUnderTest.scopeLoginScreen"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/common/device-side/bedstead/modules/enterprise/src/main/kotlin/com/android/bedstead/enterprise/EnterpriseParameterizedTestGenerator.kt"
+            line="147"
+            column="17"/>
+    </issue>
+
+</issues>

@@ -21,4 +21,7 @@ java_library {
     name: "CtsAssistCommon",
     srcs: ["src/**/*.java"],
     sdk_version: "test_current",
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }

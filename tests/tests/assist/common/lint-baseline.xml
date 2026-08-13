@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues
+    type="baseline">
+    <issue
+        id="FlaggedApi"
+        message="Field `FEATURE_XR_API_SPATIAL` is a flagged API and should be inside an `if (xr.xrManifestEntries())` check (or annotate the surrounding method `isXr` with `@RequiresFlag(xr.xr_manifest_entries) to transfer requirement to caller`)"
+        errorLine1="        return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_XR_API_SPATIAL);"
+        errorLine2="                                                                           ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="cts/tests/tests/assist/common/src/android/assist/common/Utils.java"
+            line="285"
+            column="76"/>
+    </issue>
+
+</issues>
