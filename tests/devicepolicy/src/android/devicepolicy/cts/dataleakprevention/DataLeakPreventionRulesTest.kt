@@ -23,7 +23,11 @@ import android.app.admin.dataleakprevention.DataLeakPreventionRule
 import android.app.admin.dataleakprevention.DataLeakPreventionRules
 import android.app.admin.dataleakprevention.DestinationMatcher
 import android.app.admin.dataleakprevention.EnforcementAction
+import android.app.admin.dataleakprevention.PortableStorageMatcher
+import android.app.admin.dataleakprevention.SharedStorageMatcher
 import android.app.admin.dataleakprevention.SourceMatcher
+import android.app.admin.dataleakprevention.StorageDestinationMatcher
+import android.app.admin.dataleakprevention.StorageMatcher
 import android.app.admin.dataleakprevention.TransferAction
 import android.app.admin.dataleakprevention.TransferActionMatcher
 import android.platform.test.annotations.RequiresFlagsEnabled
@@ -120,6 +124,54 @@ class DataLeakPreventionRulesTest {
     )
     @Postsubmit(reason = "new test")
     @CanSetPolicyTest(policy = [DataLeakPreventionRulesPolicy::class])
+    fun setDataLeakPreventionRules_sharedStoragePolicy_setsRules() {
+        try {
+            sDeviceState
+                .dpc()
+                .devicePolicyManager()
+                .setDataLeakPreventionRules(SHARED_STORAGE_POLICY)
+
+            assertThat(sDeviceState.dpc().devicePolicyManager().dataLeakPreventionRules)
+                .isEqualTo(SHARED_STORAGE_POLICY)
+        } finally {
+            sDeviceState.dpc().devicePolicyManager().setDataLeakPreventionRules(null)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setDataLeakPreventionRules",
+                "android.app.admin.DevicePolicyManager#getDataLeakPreventionRules",
+            ]
+    )
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = [DataLeakPreventionRulesPolicy::class])
+    fun setDataLeakPreventionRules_portableStoragePolicy_setsRules() {
+        try {
+            sDeviceState
+                .dpc()
+                .devicePolicyManager()
+                .setDataLeakPreventionRules(PORTABLE_STORAGE_POLICY)
+
+            assertThat(sDeviceState.dpc().devicePolicyManager().dataLeakPreventionRules)
+                .isEqualTo(PORTABLE_STORAGE_POLICY)
+        } finally {
+            sDeviceState.dpc().devicePolicyManager().setDataLeakPreventionRules(null)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.DevicePolicyManager#setDataLeakPreventionRules",
+                "android.app.admin.DevicePolicyManager#getDataLeakPreventionRules",
+            ]
+    )
+    @Postsubmit(reason = "new test")
+    @CanSetPolicyTest(policy = [DataLeakPreventionRulesPolicy::class])
     fun setDataLeakPreventionRules_clearsRules() {
         try {
             sDeviceState.dpc().devicePolicyManager().setDataLeakPreventionRules(COMPLEX_POLICY)
@@ -148,11 +200,179 @@ class DataLeakPreventionRulesTest {
         assertThrows(IllegalArgumentException::class.java, ::createInvalidRule)
     }
 
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.dataleakprevention.DataLeakPreventionRule.Builder#setDestinationMatcher"
+            ]
+    )
+    @Postsubmit(reason = "new test")
+    fun buildDataLeakPreventionRule_withSharedStorageDestinationMatcher_buildsCorrectly() {
+        val sourceMatcher: SourceMatcher = AppSourceMatcher(AppMatcher(listOf("com.source")))
+        val destMatcher: DestinationMatcher =
+            StorageDestinationMatcher(
+                SharedStorageMatcher(intArrayOf(DestinationMatcher.USER_AFFILIATED_STATE_SELF))
+            )
+        val transferMatcher =
+            TransferActionMatcher(listOf(TransferAction(TransferAction.ACTION_TYPE_DATA_TRANSFER)))
+        val enforcement =
+            EnforcementAction(EnforcementAction.VERDICT_BLOCKED, /* reportingEnabled= */ true)
+
+        val rule =
+            DataLeakPreventionRule.Builder("rule_shared_storage", enforcement)
+                .setSourceMatcher(sourceMatcher)
+                .setDestinationMatcher(destMatcher)
+                .setTransferActionMatcher(transferMatcher)
+                .build()
+
+        assertThat(rule.ruleId).isEqualTo("rule_shared_storage")
+        assertThat(rule.sourceMatcher).isEqualTo(sourceMatcher)
+        assertThat(rule.destinationMatcher).isEqualTo(destMatcher)
+        assertThat(rule.transferActionMatcher).isEqualTo(transferMatcher)
+        assertThat(rule.enforcementAction).isEqualTo(enforcement)
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.dataleakprevention.DataLeakPreventionRule.Builder#setDestinationMatcher"
+            ]
+    )
+    @Postsubmit(reason = "new test")
+    fun buildDataLeakPreventionRule_withPortableStorageDestinationMatcher_buildsCorrectly() {
+        val sourceMatcher: SourceMatcher = AppSourceMatcher(AppMatcher(listOf("com.source")))
+        val destMatcher: DestinationMatcher = StorageDestinationMatcher(PortableStorageMatcher())
+        val transferMatcher =
+            TransferActionMatcher(listOf(TransferAction(TransferAction.ACTION_TYPE_DATA_TRANSFER)))
+        val enforcement =
+            EnforcementAction(EnforcementAction.VERDICT_BLOCKED, /* reportingEnabled= */ true)
+
+        val rule =
+            DataLeakPreventionRule.Builder("rule_portable_storage", enforcement)
+                .setSourceMatcher(sourceMatcher)
+                .setDestinationMatcher(destMatcher)
+                .setTransferActionMatcher(transferMatcher)
+                .build()
+
+        assertThat(rule.ruleId).isEqualTo("rule_portable_storage")
+        assertThat(rule.sourceMatcher).isEqualTo(sourceMatcher)
+        assertThat(rule.destinationMatcher).isEqualTo(destMatcher)
+        assertThat(rule.transferActionMatcher).isEqualTo(transferMatcher)
+        assertThat(rule.enforcementAction).isEqualTo(enforcement)
+    }
+
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.dataleakprevention.StorageDestinationMatcher#getStorageMatcher"]
+    )
+    @Postsubmit(reason = "new test")
+    fun storageDestinationMatcher_sharedStorage_returnsCorrectStorageMatcher() {
+        val storageMatcher =
+            SharedStorageMatcher(intArrayOf(DestinationMatcher.USER_AFFILIATED_STATE_SELF))
+        val destMatcher = StorageDestinationMatcher(storageMatcher)
+
+        assertThat(destMatcher.storageMatcher).isEqualTo(storageMatcher)
+    }
+
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.dataleakprevention.StorageDestinationMatcher#getStorageMatcher"]
+    )
+    @Postsubmit(reason = "new test")
+    fun storageDestinationMatcher_portableStorage_returnsCorrectStorageMatcher() {
+        val storageMatcher = PortableStorageMatcher()
+        val destMatcher = StorageDestinationMatcher(storageMatcher)
+
+        assertThat(destMatcher.storageMatcher).isEqualTo(storageMatcher)
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.dataleakprevention.StorageDestinationMatcher#StorageDestinationMatcher"
+            ]
+    )
+    @Postsubmit(reason = "new test")
+    fun storageDestinationMatcher_nullStorageMatcher_throwsException() {
+        assertThrows(IllegalArgumentException::class.java) {
+            @Suppress("NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS")
+            StorageDestinationMatcher(null!!)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            [
+                "android.app.admin.dataleakprevention.StorageDestinationMatcher#StorageDestinationMatcher"
+            ]
+    )
+    @Postsubmit(reason = "new test")
+    fun storageDestinationMatcher_invalidStorageMatcher_throwsException() {
+        val customMatcher = object : StorageMatcher {}
+        assertThrows(IllegalArgumentException::class.java) {
+            StorageDestinationMatcher(customMatcher)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.dataleakprevention.SharedStorageMatcher#getUserAffiliatedStates"]
+    )
+    @Postsubmit(reason = "new test")
+    fun sharedStorageMatcher_returnsCorrectUserAffiliatedStates() {
+        val userAffiliatedStates =
+            intArrayOf(
+                DestinationMatcher.USER_AFFILIATED_STATE_SELF,
+                DestinationMatcher.USER_AFFILIATED_STATE_AFFILIATED,
+                DestinationMatcher.USER_AFFILIATED_STATE_OTHER,
+            )
+        val matcher = SharedStorageMatcher(userAffiliatedStates)
+
+        assertThat(matcher.userAffiliatedStates).isEqualTo(userAffiliatedStates)
+    }
+
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.dataleakprevention.SharedStorageMatcher#SharedStorageMatcher"]
+    )
+    @Postsubmit(reason = "new test")
+    fun sharedStorageMatcher_nullUserAffiliatedStates_throwsException() {
+        assertThrows(NullPointerException::class.java) {
+            @Suppress("NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS") SharedStorageMatcher(null!!)
+        }
+    }
+
+    @Test
+    @ApiTest(
+        apis = ["android.app.admin.dataleakprevention.SharedStorageMatcher#SharedStorageMatcher"]
+    )
+    @Postsubmit(reason = "new test")
+    fun sharedStorageMatcher_invalidUserAffiliatedState_throwsException() {
+        assertThrows(IllegalArgumentException::class.java) { SharedStorageMatcher(intArrayOf(-1)) }
+    }
+
+    @Test
+    @ApiTest(
+        apis =
+            ["android.app.admin.dataleakprevention.PortableStorageMatcher#PortableStorageMatcher"]
+    )
+    @Postsubmit(reason = "new test")
+    fun portableStorageMatcher_constructsSuccessfully() {
+        val matcher = PortableStorageMatcher()
+        assertThat(matcher).isNotNull()
+    }
+
     companion object {
         @JvmField @ClassRule @Rule val sDeviceState = DeviceState()
 
         private val COMPLEX_POLICY = createComplexPolicy()
         private val EMPTY_POLICY = DataLeakPreventionRules(emptyList())
+        private val SHARED_STORAGE_POLICY = createSharedStoragePolicy()
+        private val PORTABLE_STORAGE_POLICY = createPortableStoragePolicy()
 
         /**
          * Creates an invalid {@link DataLeakPreventionRule}.
@@ -172,13 +392,17 @@ class DataLeakPreventionRulesTest {
                 .build()
         }
 
-        private fun createComplexPolicy(): DataLeakPreventionRules {
-            val ruleId = "rule_1"
+        private fun createSharedStoragePolicy(): DataLeakPreventionRules {
+            val ruleId = "rule_shared_storage"
             val sourceMatcher: SourceMatcher = AppSourceMatcher(AppMatcher(listOf("com.source")))
             val destMatcher: DestinationMatcher =
-                AppDestinationMatcher(
-                    intArrayOf(DestinationMatcher.USER_AFFILIATED_STATE_SELF),
-                    AppMatcher(listOf("com.dest")),
+                StorageDestinationMatcher(
+                    SharedStorageMatcher(
+                        intArrayOf(
+                            DestinationMatcher.USER_AFFILIATED_STATE_SELF,
+                            DestinationMatcher.USER_AFFILIATED_STATE_AFFILIATED,
+                        )
+                    )
                 )
             val transferMatcher =
                 TransferActionMatcher(
@@ -193,6 +417,92 @@ class DataLeakPreventionRulesTest {
                     .setTransferActionMatcher(transferMatcher)
                     .build()
             return DataLeakPreventionRules(listOf(rule))
+        }
+
+        private fun createPortableStoragePolicy(): DataLeakPreventionRules {
+            val ruleId = "rule_portable_storage"
+            val sourceMatcher: SourceMatcher = AppSourceMatcher(AppMatcher(listOf("com.source")))
+            val destMatcher: DestinationMatcher =
+                StorageDestinationMatcher(PortableStorageMatcher())
+            val transferMatcher =
+                TransferActionMatcher(
+                    listOf(TransferAction(TransferAction.ACTION_TYPE_DATA_TRANSFER))
+                )
+            val enforcement =
+                EnforcementAction(EnforcementAction.VERDICT_BLOCKED, /* reportingEnabled= */ true)
+            val rule =
+                DataLeakPreventionRule.Builder(ruleId, enforcement)
+                    .setSourceMatcher(sourceMatcher)
+                    .setDestinationMatcher(destMatcher)
+                    .setTransferActionMatcher(transferMatcher)
+                    .build()
+            return DataLeakPreventionRules(listOf(rule))
+        }
+
+        private fun createComplexPolicy(): DataLeakPreventionRules {
+            val appRule =
+                DataLeakPreventionRule.Builder(
+                        "rule_app",
+                        EnforcementAction(
+                            EnforcementAction.VERDICT_BLOCKED,
+                            /* reportingEnabled= */ true,
+                        ),
+                    )
+                    .setSourceMatcher(AppSourceMatcher(AppMatcher(listOf("com.source"))))
+                    .setDestinationMatcher(
+                        AppDestinationMatcher(
+                            intArrayOf(DestinationMatcher.USER_AFFILIATED_STATE_SELF),
+                            AppMatcher(listOf("com.dest")),
+                        )
+                    )
+                    .setTransferActionMatcher(
+                        TransferActionMatcher(
+                            listOf(TransferAction(TransferAction.ACTION_TYPE_DATA_TRANSFER))
+                        )
+                    )
+                    .build()
+
+            val sharedStorageRule =
+                DataLeakPreventionRule.Builder(
+                        "rule_shared_storage",
+                        EnforcementAction(
+                            EnforcementAction.VERDICT_BLOCKED,
+                            /* reportingEnabled= */ false,
+                        ),
+                    )
+                    .setSourceMatcher(AppSourceMatcher(AppMatcher(listOf("com.source.storage"))))
+                    .setDestinationMatcher(
+                        StorageDestinationMatcher(
+                            SharedStorageMatcher(
+                                intArrayOf(DestinationMatcher.USER_AFFILIATED_STATE_OTHER)
+                            )
+                        )
+                    )
+                    .setTransferActionMatcher(
+                        TransferActionMatcher(
+                            listOf(TransferAction(TransferAction.ACTION_TYPE_DATA_TRANSFER))
+                        )
+                    )
+                    .build()
+
+            val portableStorageRule =
+                DataLeakPreventionRule.Builder(
+                        "rule_portable_storage",
+                        EnforcementAction(
+                            EnforcementAction.VERDICT_BLOCKED,
+                            /* reportingEnabled= */ true,
+                        ),
+                    )
+                    .setSourceMatcher(AppSourceMatcher(AppMatcher(listOf("com.source.usb"))))
+                    .setDestinationMatcher(StorageDestinationMatcher(PortableStorageMatcher()))
+                    .setTransferActionMatcher(
+                        TransferActionMatcher(
+                            listOf(TransferAction(TransferAction.ACTION_TYPE_DATA_TRANSFER))
+                        )
+                    )
+                    .build()
+
+            return DataLeakPreventionRules(listOf(appRule, sharedStorageRule, portableStorageRule))
         }
     }
 }

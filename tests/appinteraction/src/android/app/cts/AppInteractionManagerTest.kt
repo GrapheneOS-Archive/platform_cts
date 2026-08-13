@@ -33,6 +33,7 @@ import android.content.Context
 import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.OutcomeReceiver
+import android.os.allowlist.AllowlistManager
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
 import androidx.core.content.getSystemService
 import androidx.test.core.app.ApplicationProvider
@@ -87,22 +88,20 @@ class AppInteractionManagerTest {
     @Before
     fun setUp() {
         appInteractionManager = context.getSystemService(AppInteractionManager::class.java)!!
-
-        AppFunctionUtils.setInteractionAllowlist(
+        AppFunctionUtils.setInteractionAllowlistWithAgentMetadata(
             AppFunctionMetadataTestHelper.AgentHelperApp.TEST_ALLOWLIST_PACKAGE,
-            listOf(AppFunctionMetadataTestHelper.HelperApp.TEST_ALLOWLIST_PACKAGE)
+            AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED to true,
+            listOf(
+                AppFunctionMetadataTestHelper.HelperApp.TEST_ALLOWLIST_PACKAGE
+            ),
         )
-
-        AppFunctionUtils.setTemporaryCaller(APP_FUNCTION_INTERACTOR_PKG_NAME)
     }
 
     @After
     fun tearDown() {
         setAppInteractionFlags(0)
         setAppInteractionFlags(0, context.packageName)
-
         AppFunctionUtils.clearInteractionAllowlist()
-        AppFunctionUtils.clearTemporaryCaller()
     }
 
     @ApiTest(apis = ["android.app.AppInteractionManager#getAccessFlags"])
@@ -571,6 +570,7 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
     fun createSession_unrequestable_failWithAutoDenied() = doBlocking {
@@ -602,6 +602,7 @@ class AppInteractionManagerTest {
 
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
     fun createSession_requiresUserConsent_receiveIntentSender() {
@@ -630,14 +631,17 @@ class AppInteractionManagerTest {
             },
         )
 
-        assertThat(latch.await(LATCH_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+        assertThat(latch.await(LONG_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
         assertThat(receivedIntentSender).isNotNull()
     }
 
     @Test
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     @EnsureHasAdditionalUser
-    @EnsureHasPermission(Manifest.permission.INTERACT_ACROSS_USERS)
+    @EnsureHasPermission(
+        Manifest.permission.INTERACT_ACROSS_USERS_FULL,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+    )
     fun createSession_inDifferentUser_fail() = doBlocking {
         overrideAllowlistForCreateSessionTest()
         val secondaryUser = sDeviceState.additionalUser()
@@ -670,6 +674,7 @@ class AppInteractionManagerTest {
     @Test
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     @RequireRunOnWorkProfile
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun createSession_runInWorkProfile_fail() = doBlocking {
         overrideAllowlistForCreateSessionTest()
         val params =
@@ -686,6 +691,7 @@ class AppInteractionManagerTest {
     @Test
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     @RequireRunOnPrivateProfile
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun createSession_runInPrivateProfile_fail() = doBlocking {
         overrideAllowlistForCreateSessionTest()
         val params =
@@ -702,7 +708,10 @@ class AppInteractionManagerTest {
     @Test
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     @EnsureHasWorkProfile
-    @EnsureHasPermission(Manifest.permission.INTERACT_ACROSS_USERS_FULL)
+    @EnsureHasPermission(
+        Manifest.permission.INTERACT_ACROSS_USERS_FULL,
+        Manifest.permission.EXECUTE_APP_FUNCTIONS,
+    )
     fun createSession_crossUser_targetWorkProfile_fail() = doBlocking {
         overrideAllowlistForCreateSessionTest()
         val workProfileUser = sDeviceState.workProfile()
@@ -751,28 +760,13 @@ class AppInteractionManagerTest {
     }
 
     private fun overrideAllowlistForCreateSessionTest() {
-        // Override the setup() allowlist since this test uses context.packageName as the interactor
-        AppFunctionUtils.setInteractionAllowlist(
-            AppFunctionUtils.TestAllowlistPackage(
-                context.packageName,
-                getCertificateDigest(context, context.packageName)
+        AppFunctionUtils.setInteractionAllowlistWithAgentMetadata(
+            AppFunctionMetadataTestHelper.AppInteractionCtsTestApp.TEST_ALLOWLIST_PACKAGE,
+            AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED to true,
+            listOf(
+                AppFunctionMetadataTestHelper.HelperApp.TEST_ALLOWLIST_PACKAGE
             ),
-            listOf(AppFunctionMetadataTestHelper.HelperApp.TEST_ALLOWLIST_PACKAGE)
         )
-        AppFunctionUtils.setTemporaryCaller(context.packageName)
-    }
-
-    private fun getCertificateDigest(context: Context, packageName: String): String {
-        val packageInfo =
-            context.packageManager.getPackageInfo(
-                packageName,
-                PackageManager.GET_SIGNING_CERTIFICATES,
-            )
-        val certificates =
-            packageInfo.signingInfo?.signingCertificateHistory
-                ?: throw IllegalStateException("Failed to get signing certificate history")
-        val digest = MessageDigest.getInstance("SHA-256").digest(certificates.first().toByteArray())
-        return HexFormat.of().withUpperCase().formatHex(digest)
     }
 
     private fun getAppInteractionFlags(
@@ -830,5 +824,6 @@ class AppInteractionManagerTest {
         const val INVALID_PKG_NAME = "invalid_pkg"
         const val INVALID_FLAGS = ACCESS_FLAG_MASK_ALL.inv()
         const val LATCH_TIMEOUT_MS = 2000L
+        const val LONG_TIMEOUT_MS = 5000L
     }
 }

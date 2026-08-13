@@ -1681,13 +1681,16 @@ public class TelephonyCallbackTest {
         registerTelephonyCallbackWithPermission(mAllowedNetworkTypesCallback);
 
         try {
+            long sanitizedOriginal =
+                    originalAllowedNetworkTypeUser & ~TelephonyManager.NETWORK_TYPE_BITMASK_LTE_CA;
+            long sanitizedSupported =
+                    supportedNetworkTypes & ~TelephonyManager.NETWORK_TYPE_BITMASK_LTE_CA;
+
             long targetBit =
-                    (supportedNetworkTypes & TelephonyManager.NETWORK_TYPE_BITMASK_NR) != 0
+                    (sanitizedSupported & TelephonyManager.NETWORK_TYPE_BITMASK_NR) != 0
                             ? TelephonyManager.NETWORK_TYPE_BITMASK_NR
-                            : TelephonyManager.NETWORK_TYPE_BITMASK_LTE;
-            long calculatedNetworkTypes = originalAllowedNetworkTypeUser ^ targetBit;
-            final long networkTypesToBeTested =
-                    calculatedNetworkTypes != 0 ? calculatedNetworkTypes : targetBit;
+                            : Long.highestOneBit(sanitizedSupported);
+            final long networkTypesToBeTested = sanitizedOriginal ^ targetBit;
 
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(
                     mTelephonyManager,

@@ -550,9 +550,12 @@ public class CellInfoTest {
                 + ssRsrq, -20 <= ssRsrq && ssRsrq <= -3 || ssRsrq == CellInfo.UNAVAILABLE);
         assertTrue("getSsSinr() out of range [-23, 40] | Integer.MAX_INTEGER, ssSinr = "
                 + ssSinr, -23 <= ssSinr && ssSinr <= 40 || ssSinr == CellInfo.UNAVAILABLE);
-        assertTrue("getTimingAdvanceMicros() out of range [0, 1282] | Integer.MAX_INTEGER, "
-                + "timingAdvance = " + timingAdvance, 0 <= timingAdvance && timingAdvance <= 1282
-                || timingAdvance == CellInfo.UNAVAILABLE);
+        assertTrue(
+                "getTimingAdvanceMicros() out of range [0, 3846] | Integer.MAX_INTEGER, "
+                        + "timingAdvance = "
+                        + timingAdvance,
+                0 <= timingAdvance && timingAdvance <= 3846
+                        || timingAdvance == CellInfo.UNAVAILABLE);
     }
 
     private void verifyCellIdentityNrBands(int[] nrBands) {

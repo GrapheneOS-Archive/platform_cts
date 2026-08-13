@@ -44,7 +44,8 @@ public class ConfigUpdateIntentsTest {
         "android.os.action.UPDATE_CARRIER_ID_DB",
         "android.os.action.UPDATE_EMERGENCY_NUMBER_DB",
         "android.os.action.UPDATE_CONFIG",
-        "android.os.action.UPDATE_CARRIER_PRESET_SIM_PIN_DB"
+        "android.os.action.UPDATE_CARRIER_PRESET_SIM_PIN_DB",
+        "android.os.action.UPDATE_CARRIER_PRIVILEGES_DB"
     };
 
     public static final String[] CONFIG_UPDATE_EXTRA = {
@@ -65,6 +66,7 @@ public class ConfigUpdateIntentsTest {
     private static final int INDEX_INTENT_EMERGENCY_NUMBER_DB = 10;
     private static final int INDEX_INTENT_CONFIG = 11;
     private static final int INDEX_INTENT_CARRIER_PRESET_SIM_PIN = 12;
+    private static final int INDEX_INTENT_CARRIER_PRIVILEGES_DB = 13;
 
     private static final int INDEX_EXTRA_VERSION = 0;
     private static final int INDEX_EXTRA_REQUIRED_HASH = 1;
@@ -156,5 +158,10 @@ public class ConfigUpdateIntentsTest {
         assertEquals(
                 configUpdateIntent.getAction(),
                 CONFIG_UPDATE_INTENT[INDEX_INTENT_CARRIER_PRESET_SIM_PIN]);
+
+        configUpdateIntent.setAction(ConfigUpdate.ACTION_UPDATE_CARRIER_PRIVILEGES_DB);
+        assertEquals(
+                configUpdateIntent.getAction(),
+                CONFIG_UPDATE_INTENT[INDEX_INTENT_CARRIER_PRIVILEGES_DB]);
     }
 }

@@ -54,6 +54,7 @@ import static android.scopedstorage.cts.lib.TestUtils.fileExistsAs;
 import static android.scopedstorage.cts.lib.TestUtils.getAlarmsDir;
 import static android.scopedstorage.cts.lib.TestUtils.getAndroidDataDir;
 import static android.scopedstorage.cts.lib.TestUtils.getAndroidMediaDir;
+import static android.scopedstorage.cts.lib.TestUtils.getAndroidObbDir;
 import static android.scopedstorage.cts.lib.TestUtils.getAudiobooksDir;
 import static android.scopedstorage.cts.lib.TestUtils.getContentResolver;
 import static android.scopedstorage.cts.lib.TestUtils.getDcimDir;
@@ -3209,6 +3210,155 @@ public class ScopedStorageDeviceTest extends ScopedStorageBaseDeviceTest {
         assertWithMessage(message)
                 .that(fileExistsAs(APP_B_NO_PERMS, getExternalObbDir()))
                 .isEqualTo(expectToSee);
+    }
+
+    /**
+     * Test that listing Android/data does not reveal other apps' directories when FUSE BPF is
+     * enabled.
+     */
+    @Test
+    public void testFuseBpf_listAndroidDataHidesOtherAppDirs() throws Exception {
+        if (!isFuseBpfEnabled() || !mVolumeName.equals(MediaStore.VOLUME_EXTERNAL)) {
+            return;
+        }
+
+        final File testFile = new File(getExternalFilesDir(), NONMEDIA_FILE_NAME);
+
+        try {
+            assertThat(testFile.createNewFile()).isTrue();
+
+            assertThrows(
+                    IOException.class, () -> listAs(APP_B_NO_PERMS, getAndroidDataDir().getPath()));
+        } finally {
+            testFile.delete();
+        }
+    }
+
+    /**
+     * Test that listing Android/obb does not reveal other apps' directories when FUSE BPF is
+     * enabled.
+     */
+    @Test
+    public void testFuseBpf_listAndroidObbHidesOtherAppDirs() throws Exception {
+        if (!isFuseBpfEnabled() || !mVolumeName.equals(MediaStore.VOLUME_EXTERNAL)) {
+            return;
+        }
+
+        final File testFile = new File(getExternalObbDir(), NONMEDIA_FILE_NAME);
+
+        try {
+            assertThat(testFile.createNewFile()).isTrue();
+
+            assertThrows(
+                    IOException.class, () -> listAs(APP_B_NO_PERMS, getAndroidObbDir().getPath()));
+        } finally {
+            testFile.delete();
+        }
+    }
+
+    /**
+     * Test that apps cannot create, delete or open files inside other app's external dirs with FUSE
+     * BPF.
+     */
+    @Test
+    public void testFuseBpf_cantMutateFilesInOtherAppDirs() throws Exception {
+        if (!isFuseBpfEnabled() || !mVolumeName.equals(MediaStore.VOLUME_EXTERNAL)) {
+            return;
+        }
+
+        final File testFile = new File(getExternalFilesDir(), "fuse_bpf_mutate_test.txt");
+        final File newUnauthorizedFile =
+                new File(getExternalFilesDir(), "bpf_unauthorized_create.txt");
+
+        try {
+            assertThat(testFile.createNewFile()).isTrue();
+
+            assertThat(deleteFileAsNoThrow(APP_B_NO_PERMS, testFile.getAbsolutePath())).isFalse();
+            assertThat(canOpenFileAs(APP_B_NO_PERMS, testFile, /* forWrite */ false)).isFalse();
+            assertThat(canOpenFileAs(APP_B_NO_PERMS, testFile, /* forWrite */ true)).isFalse();
+            assertThrows(
+                    Exception.class,
+                    () -> createFileAs(APP_B_NO_PERMS, newUnauthorizedFile.getPath()));
+            assertThat(testFile.exists()).isTrue();
+        } finally {
+            testFile.delete();
+            newUnauthorizedFile.delete();
+        }
+    }
+
+    /** Test data integrity for owner app fast-path read/write with FUSE BPF. */
+    @Test
+    public void testFuseBpf_ownerFastPathReadWriteDataIntegrity() throws Exception {
+        if (!isFuseBpfEnabled() || !mVolumeName.equals(MediaStore.VOLUME_EXTERNAL)) {
+            return;
+        }
+
+        final File testFile = new File(getExternalFilesDir(), "fuse_bpf_fastpath.bin");
+        final byte[] testData = new byte[64 * 1024];
+        for (int i = 0; i < testData.length; i++) {
+            testData[i] = (byte) (i % 256);
+        }
+
+        try {
+            assertCanWriteAndRead(testFile, testData);
+        } finally {
+            testFile.delete();
+        }
+    }
+
+    /**
+     * Test that even apps with MANAGE_EXTERNAL_STORAGE (File Manager) cannot probe or access files
+     * inside other apps' Android/data directory with FUSE BPF.
+     */
+    @Test
+    public void testFuseBpf_fileManagerCantProbeOrReadOtherAppAndroidData() throws Exception {
+        if (!isFuseBpfEnabled() || !mVolumeName.equals(MediaStore.VOLUME_EXTERNAL)) {
+            return;
+        }
+
+        final File testFile = new File(getExternalFilesDir(), "bpf_fm_test.txt");
+
+        try {
+            assertThat(testFile.createNewFile()).isTrue();
+
+            assertThrows(IOException.class, () -> listAs(APP_FM, getAndroidDataDir().getPath()));
+            assertThat(canOpenFileAs(APP_FM, testFile, /* forWrite */ false)).isFalse();
+            assertThat(canOpenFileAs(APP_FM, testFile, /* forWrite */ true)).isFalse();
+        } finally {
+            testFile.delete();
+        }
+    }
+
+    /** Test case folding resolution on Android/data directory paths under FUSE BPF. */
+    @Test
+    public void testFuseBpf_caseFoldingOnAndroidDataPath() throws Exception {
+        if (!isFuseBpfEnabled() || !mVolumeName.equals(MediaStore.VOLUME_EXTERNAL)) {
+            return;
+        }
+
+        final File testFile = new File(getExternalFilesDir(), "bpf_case_test.txt");
+
+        try {
+            assertThat(testFile.createNewFile()).isTrue();
+
+            final File upperCaseDataFile =
+                    new File(
+                            getExternalFilesDir().getPath().replace("Android/data", "ANDROID/DATA"),
+                            "bpf_case_test.txt");
+            assertThat(upperCaseDataFile.exists()).isTrue();
+            assertThat(canOpen(upperCaseDataFile, /* forWrite */ false)).isTrue();
+            assertThat(canOpen(upperCaseDataFile, /* forWrite */ true)).isTrue();
+
+            final File mixedCaseDataFile =
+                    new File(
+                            getExternalFilesDir().getPath().replace("Android/data", "aNdRoId/DaTa"),
+                            "bpf_case_test.txt");
+            assertThat(mixedCaseDataFile.exists()).isTrue();
+            assertThat(canOpen(mixedCaseDataFile, /* forWrite */ false)).isTrue();
+            assertThat(canOpen(mixedCaseDataFile, /* forWrite */ true)).isTrue();
+        } finally {
+            testFile.delete();
+        }
     }
 
     private boolean isFuseBpfEnabled() throws Exception {

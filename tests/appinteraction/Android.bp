@@ -19,6 +19,7 @@ android_test {
     team: "trendy_team_system_intelligence",
     defaults: ["cts_defaults"],
     static_libs: [
+        "CtsAppFunctionsTestUtils",
         "androidx.annotation_annotation",
         "androidx.test.core",
         "androidx.test.ext.junit",
@@ -39,6 +40,8 @@ android_test {
         "testng",
         "CtsAppFunctionsTestUtils",
     ],
+    // Add certificate to make sure allowlist logic is stable.
+    certificate: ":cts-appsearch-helper-cert-a",
     sdk_version: "test_current",
     data: [
         ":CtsAppFunctionsTestAgentHelper",

@@ -37,6 +37,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
+import androidx.core.os.BundleCompat;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -151,7 +152,10 @@ public class PackageChangedBroadcastGroupPolicyTest {
                             switch (result.getInt(EXTRA_REMOTE_CALLBACK_RESULT_TYPE)) {
                                 case EXTRA_REMOTE_CALLBACK_RESULT_TYPE_ACTIVITY_READY:
                                     mActivityRemoteCallback =
-                                            result.getParcelable(EXTRA_ACTIVITY_REMOTE_CALLBACK);
+                                            BundleCompat.getParcelable(
+                                                    result,
+                                                    EXTRA_ACTIVITY_REMOTE_CALLBACK,
+                                                    RemoteCallback.class);
                                     activityFuture.complete(null);
                                     Log.d(TAG, "startActivity ready");
                                     break;

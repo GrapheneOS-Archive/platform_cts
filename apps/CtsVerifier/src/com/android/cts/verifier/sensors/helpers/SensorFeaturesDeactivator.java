@@ -16,15 +16,13 @@
 
 package com.android.cts.verifier.sensors.helpers;
 
-import com.android.cts.verifier.R;
-import com.android.cts.verifier.sensors.base.ISensorTestStateContainer;
-
 import android.content.ContentResolver;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.provider.Settings;
 
-import java.lang.reflect.Field;
+import com.android.cts.verifier.R;
+import com.android.cts.verifier.sensors.base.ISensorTestStateContainer;
 
 /**
  * A helper class that provides a mechanism to:
@@ -152,7 +150,8 @@ public class SensorFeaturesDeactivator {
 
     private class AutoRotateScreenModeSettingContainer extends SensorSettingContainer {
         public AutoRotateScreenModeSettingContainer() {
-            super(Settings.ACTION_ACCESSIBILITY_SETTINGS,
+            super(
+                    Settings.ACTION_AUTO_ROTATE_SETTINGS,
                     R.string.snsr_setting_auto_rotate_screen_mode);
         }
 

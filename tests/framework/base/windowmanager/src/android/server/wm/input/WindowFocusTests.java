@@ -59,6 +59,10 @@ import android.hardware.display.VirtualDisplay;
 import android.media.ImageReader;
 import android.os.SystemClock;
 import android.platform.test.annotations.Presubmit;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.server.wm.BuildUtils;
 import android.server.wm.CtsWindowInfoUtils;
 import android.server.wm.StateLogger;
@@ -94,6 +98,9 @@ import javax.annotation.concurrent.GuardedBy;
 public class WindowFocusTests extends WindowManagerTestBase {
 
     @Rule public DebugInputRule mDebugInputRule = new DebugInputRule();
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static void sendKey(int action, int keyCode, int displayId) {
         final long downTime = SystemClock.uptimeMillis();
@@ -456,10 +463,10 @@ public class WindowFocusTests extends WindowManagerTestBase {
      * window on that display.
      */
     @Test
+    @RequiresFlagsDisabled(android.view.flags.Flags.FLAG_ENABLE_GLOBAL_KEYBOARD_WINDOW_NAVIGATION)
     public void testTapNonFocusableWindow() throws Throwable {
         assumeTrue(supportsMultiDisplay());
         assumeFalse(perDisplayFocusEnabled());
-        assumeFalse(android.view.flags.Flags.enableGlobalKeyboardWindowNavigation());
 
         PrimaryActivity primaryActivity = startActivity(PrimaryActivity.class, getMainDisplayId());
         final SecondaryActivity secondaryActivity =
@@ -483,10 +490,10 @@ public class WindowFocusTests extends WindowManagerTestBase {
     }
 
     @Test
+    @RequiresFlagsEnabled(android.view.flags.Flags.FLAG_ENABLE_GLOBAL_KEYBOARD_WINDOW_NAVIGATION)
     public void testTapNonFocusableWindow_displayMovesToFront() throws Throwable {
         // With enableGlobalKeyboardWindowNavigation(), tapping on non focusable window moves
         // display it's on to focus
-        assumeTrue(android.view.flags.Flags.enableGlobalKeyboardWindowNavigation());
         assumeTrue(supportsMultiDisplay());
         assumeFalse(perDisplayFocusEnabled());
 

@@ -18,6 +18,9 @@ android_library {
         "RemoteAccountAuthenticator",
     ],
     plugins: ["auto_annotation_plugin"],
+    lint: {
+        baseline_filename: "lint-baseline-bedstead-enterprise.xml",
+    },
 }
 
 android_test {

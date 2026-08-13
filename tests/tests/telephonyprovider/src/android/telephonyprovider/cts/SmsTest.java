@@ -83,6 +83,7 @@ import org.junit.runner.RunWith;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 @SmallTest
 @RunWith(BedsteadJUnit4.class)
@@ -828,13 +829,21 @@ public class SmsTest {
         assumeTrue(
                 mContext.getPackageManager()
                         .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION));
-        Uri inserted =
-                mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
-                        TEST_ADDRESS,
-                        message,
-                        System.currentTimeMillis(),
-                        SmsOtpTestHelper.CONTAINS_SMS_RETRIEVER_OTP,
-                        -1);
+        // Retry insertion to handle TextClassifier cold-start package hash caching.
+        AtomicReference<Uri> insertedRef = new AtomicReference<>();
+        SystemUtil.eventually(
+                () -> {
+                    Uri inserted =
+                            mSmsTestHelper.insertTestOtpSmsAndWaitForOtpDetection(
+                                    TEST_ADDRESS,
+                                    message,
+                                    System.currentTimeMillis(),
+                                    SmsOtpTestHelper.CONTAINS_SMS_RETRIEVER_OTP,
+                                    -1);
+                    insertedRef.set(inserted);
+                },
+                TimeUnit.SECONDS.toMillis(30));
+        Uri inserted = insertedRef.get();
         try {
             stopBeingDefaultSmsApp();
             CarrierPrivilegeUtils.withCarrierPrivileges(

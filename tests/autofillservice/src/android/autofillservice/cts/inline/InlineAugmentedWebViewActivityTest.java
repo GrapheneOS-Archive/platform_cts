@@ -157,6 +157,8 @@ public class InlineAugmentedWebViewActivityTest
     }
 
     private void enableAutofillServices() throws Exception {
+        sReplier.setIgnoreAccessibilityFocusChanges(true);
+        sAugmentedReplier.setIgnoreAccessibilityFocusChanges(true);
         enableService();
         enableAugmentedService();
     }
