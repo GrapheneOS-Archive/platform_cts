@@ -1,1 +1,3 @@
 # Bug component: 487497
+
+include platform/frameworks/base:/core/java/android/service/smartspace/OWNERS
