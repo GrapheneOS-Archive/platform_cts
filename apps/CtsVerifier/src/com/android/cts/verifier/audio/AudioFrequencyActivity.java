@@ -24,16 +24,22 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+import com.android.cts.verifier.audio.audiolib.WaveFileWriter;
+import com.android.cts.verifier.audio.base.AudioDataConsumer;
 import com.android.cts.verifier.audio.base.AudioTestBaseActivity;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -283,5 +289,118 @@ public abstract class AudioFrequencyActivity extends AudioTestBaseActivity {
                 + (mLatestRoutedDevice != null
                         ? AudioDeviceUtils.formatDeviceName(mLatestRoutedDevice)
                         : "null");
+    }
+
+    private static final int MENU_SAVE_WAVE = Menu.FIRST + 1;
+    private volatile boolean mSaveWaveFile = false;
+    protected final WaveWriter mWaveWriter = new WaveWriter();
+
+    public boolean isSaveWaveFile() {
+        return mSaveWaveFile;
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        MenuItem saveWaveItem = menu.add(Menu.NONE, MENU_SAVE_WAVE, Menu.NONE,
+                R.string.audio_frequency_test_save_wave_file);
+        saveWaveItem.setCheckable(true);
+        saveWaveItem.setChecked(mSaveWaveFile);
+        return super.onCreateOptionsMenu(menu);
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == MENU_SAVE_WAVE) {
+            mSaveWaveFile = !item.isChecked();
+            item.setChecked(mSaveWaveFile);
+            Log.d(TAG, "Save Wave File set to: " + mSaveWaveFile);
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    /**
+     * WaveWriter helper class to save PCM audio data to WAV file format on external storage.
+     */
+    public static class WaveWriter implements AudioDataConsumer {
+        private static final int DEFAULT_SAMPLE_RATE = 48000;
+        private static final int DEFAULT_CHANNEL = 1;
+        private static final int DEFAULT_BITS_PER_SAMPLE = 16;
+        private File mFile;
+        private WaveFileWriter mWaveFileWriter;
+        private final Object mLock = new Object();
+
+        public WaveWriter() {}
+
+        public boolean create(File baseDir, String subTestName, int sampleRate) {
+            return create(baseDir, subTestName, sampleRate, DEFAULT_CHANNEL, DEFAULT_BITS_PER_SAMPLE);
+        }
+
+        public boolean create(File baseDir, String subTestName, int sampleRate, int channel, int bitsPerSample) {
+            synchronized (mLock) {
+                close();
+                try {
+                    if (!baseDir.exists()) {
+                        baseDir.mkdirs();
+                    }
+                    String fileName = subTestName + ".wav";
+
+                    mFile = new File(baseDir, fileName);
+                    mWaveFileWriter = new WaveFileWriter(mFile);
+                    if (sampleRate <= 0) {
+                        sampleRate = DEFAULT_SAMPLE_RATE;
+                        Log.d(TAG, "sample rate <= 0, set to " + sampleRate);
+                    }
+                    if (channel <= 0) {
+                        channel = DEFAULT_CHANNEL;
+                        Log.d(TAG, "channel <= 0, set to " + channel);
+                    }
+                    mWaveFileWriter.setFrameRate(sampleRate);
+                    mWaveFileWriter.setSamplesPerFrame(channel);
+                    mWaveFileWriter.setBitsPerSample(bitsPerSample);
+                    Log.i(TAG, "Created wave file: " + mFile.getAbsolutePath());
+                    return true;
+                } catch (IOException e) {
+                    Log.e(TAG, "Failed to create wave file", e);
+                    close();
+                    return false;
+                }
+            }
+        }
+
+        @Override
+        public void onDataReady(double[] data) {
+            synchronized (mLock) {
+                if (mWaveFileWriter == null || data == null) {
+                    return;
+                }
+
+                try {
+                    for (double val : data) {
+                        mWaveFileWriter.write((float) val);
+                    }
+                } catch (IOException e) {
+                    Log.e(TAG, "Error writing audio data to wave file", e);
+                }
+            }
+        }
+
+        public void close() {
+            synchronized (mLock) {
+                if (mWaveFileWriter != null) {
+                    try {
+                        mWaveFileWriter.close();
+                        Log.i(
+                                TAG,
+                                "Closed wave file: " + (mFile != null ? mFile.getAbsolutePath() : ""));
+                    } catch (IOException e) {
+                        Log.e(TAG, "Error closing wave file", e);
+                    } finally {
+                        mWaveFileWriter = null;
+                        mFile = null;
+                    }
+                }
+            }
+        }
     }
 }

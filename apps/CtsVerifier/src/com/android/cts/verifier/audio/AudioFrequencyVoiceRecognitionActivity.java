@@ -172,6 +172,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
                         rmsTempSum += value * value;
                         mData.mData[i] = value;
                     }
+                    mWaveWriter.onDataReady(mData.mData);
                     double rms = Math.sqrt(rmsTempSum / samplesNeeded);
 
                     double total_rms = rms * RMS_SMOOTHING_PARAM + mRMS * (1 - RMS_SMOOTHING_PARAM);
@@ -816,11 +817,18 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
                                 + " with address "
                                 + mic.getAddress());
             }
+            if (isSaveWaveFile()) {
+                mWaveWriter.create(
+                        getArtifactDir(getTestInfo()),
+                        getSubTestName(mCurrentTest),
+                        SAMPLING_RATE);
+            }
             // Start recording.
             if (!mSRecorder.startRecording(mic)) {
                 Log.e(TAG, "Failed to start recording.");
                 Thread.currentThread().interrupt();
                 mErrorMessage = "Failed to start recording";
+                mWaveWriter.close();
                 return false;
             }
             try {
@@ -835,6 +843,7 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
                 Log.i(TAG, "Test id " + mTestId + " no routed microphone found");
                 mErrorMessage = "No routed microphone found";
                 mSRecorder.stopRecording();
+                mWaveWriter.close();
                 return false;
             }
             if (mTestId == TEST_NOISE || mTestId == TEST_TONE) {
@@ -846,9 +855,11 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
                 Log.i(TAG, "Test id " + mTestId + " not using external usb reference microphone");
                 mErrorMessage = "Not using external usb reference microphone";
                 mSRecorder.stopRecording();
+                mWaveWriter.close();
                 return false;
             }
             mSRecorder.stopRecording();
+            mWaveWriter.close();
             return true;
         }
         public void sendMessage(int testId, int msgType, String str) {
@@ -1071,4 +1082,23 @@ public class AudioFrequencyVoiceRecognitionActivity extends AudioFrequencyActivi
         showMessage(TEST_TONE, str);
     }
 
+    private String getSubTestName(int testId) {
+        switch (testId) {
+            case TEST_TONE -> {
+                return "tone";
+            }
+            case TEST_NOISE -> {
+                return "noise";
+            }
+            case TEST_USB_BACKGROUND -> {
+                return "usb_background";
+            }
+            case TEST_USB_NOISE -> {
+                return "usb_noise";
+            }
+            default -> {
+                return "undefined";
+            }
+        }
+    }
 }

@@ -190,6 +190,7 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity {
                                 rmsTempSum += value * value;
                                 mData.mData[i] = value;
                             }
+                            mWaveWriter.onDataReady(mData.mData);
                             double rms = Math.sqrt(rmsTempSum / samplesNeeded);
 
                             double total_rms =
@@ -860,11 +861,18 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity {
                                 + " with address "
                                 + mic.getAddress());
             }
+            if (isSaveWaveFile()) {
+                mWaveWriter.create(
+                        getArtifactDir(getTestInfo()),
+                        getSubTestName(mCurrentTest),
+                        SAMPLING_RATE);
+            }
             // Start recording.
             if (!mSRecorder.startRecording(mic)) {
                 Log.e(TAG, "Failed to start recording.");
                 Thread.currentThread().interrupt();
                 mErrorMessage = "Failed to start recording";
+                mWaveWriter.close();
                 return false;
             }
             try {
@@ -879,6 +887,7 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity {
                 Log.i(TAG, "Test id " + mTestId + " no routed microphone found");
                 mErrorMessage = "No routed microphone found";
                 mSRecorder.stopRecording();
+                mWaveWriter.close();
                 return false;
             }
             if (mTestId == TEST_NOISE || mTestId == TEST_TONE) {
@@ -890,9 +899,11 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity {
                 Log.i(TAG, "Test id " + mTestId + " not using external usb reference microphone");
                 mErrorMessage = "Not using external usb reference microphone";
                 mSRecorder.stopRecording();
+                mWaveWriter.close();
                 return false;
             }
             mSRecorder.stopRecording();
+            mWaveWriter.close();
             return true;
         }
         public void sendMessage(int testId, int msgType, String str) {
@@ -1121,4 +1132,23 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity {
         showMessage(TEST_TONE, str);
     }
 
+    private String getSubTestName(int testId) {
+        switch (testId) {
+            case TEST_TONE -> {
+                return "tone";
+            }
+            case TEST_NOISE -> {
+                return "noise";
+            }
+            case TEST_USB_BACKGROUND -> {
+                return "usb_background";
+            }
+            case TEST_USB_NOISE -> {
+                return "usb_noise";
+            }
+            default -> {
+                return "undefined";
+            }
+        }
+    }
 }
