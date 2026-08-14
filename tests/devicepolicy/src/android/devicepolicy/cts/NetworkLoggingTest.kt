@@ -281,6 +281,7 @@ class NetworkLoggingTest {
     @RequireFlagsEnabled(
         Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED,
         Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING,
+        Flags.FLAG_MULTI_USER_MANAGEMENT_REPORTING,
     )
     fun networkLogging_dpeEnabled_recordsDnsEvents() {
         val dcRoleHolder = deviceState.deviceController()
@@ -854,6 +855,7 @@ class NetworkLoggingTest {
     @RequireFlagsEnabled(
         Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED,
         Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING,
+        Flags.FLAG_MULTI_USER_MANAGEMENT_REPORTING,
     )
     fun setPolicy_enabled_isNetworkLoggingEnabled_returnsTrue() {
         val dpm = deviceState.deviceController().devicePolicyManager()
@@ -882,6 +884,7 @@ class NetworkLoggingTest {
     @RequireFlagsEnabled(
         Flags.FLAG_POLICY_STREAMLINING_NETWORK_LOGGING_ENABLED,
         Flags.FLAG_MULTI_USER_MANAGEMENT_DEVICE_PROVISIONING,
+        Flags.FLAG_MULTI_USER_MANAGEMENT_REPORTING,
     )
     fun setPolicy_disabled_isNetworkLoggingEnabled_returnsFalse() {
         val dpm = deviceState.deviceController().devicePolicyManager()
