@@ -130,6 +130,8 @@ public class CommonConfigLoadingTest {
         // to replace the main application class with Test Application so Hilt can swap
         // dependencies for testing.
         RUNNER_EXCEPTION.add("com.android.photopicker.tests.HiltTestRunner");
+        // FilesApp APK uses Hilt for dependency injection.
+        RUNNER_EXCEPTION.add("com.android.filesapp.tests.HiltTestRunner");
     }
 
     /** List of performance test modules that are allowed to be added. */
