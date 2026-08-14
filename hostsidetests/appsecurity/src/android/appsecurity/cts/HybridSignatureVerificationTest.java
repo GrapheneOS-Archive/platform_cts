@@ -58,7 +58,6 @@ public class HybridSignatureVerificationTest extends BaseAppSecurityTest {
     @Before
     public void setUp() throws Exception {
         Utils.prepareSingleUser(getDevice());
-        uninstallPackages();
         assertInstallOnDeviceFromBuildSucceeds(DEVICE_TEST_APK, getDevice(), getBuild());
     }
 
