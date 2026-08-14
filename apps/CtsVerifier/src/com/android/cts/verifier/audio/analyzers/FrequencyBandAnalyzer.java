@@ -82,21 +82,41 @@ public class FrequencyBandAnalyzer {
         }
     }
 
-    public FrequencyBandResult.Builder analyze(VectorAverage freqAverage) {
-        FrequencyBandResult.Builder builder = new FrequencyBandResult.Builder(mBandSpecs.length);
 
-        if (freqAverage != null) {
-            int points = freqAverage.getSize();
-            if (points > 0) {
-                double[] values = new double[points];
-                freqAverage.getData(values, false);
-                builder.mValuesLog = new double[points];
-                for (int i = 0; i < points; i++) {
-                    builder.mValuesLog[i] = 20 * Math.log10(values[i]);
-                }
-            }
+    public FrequencyBandResult.Builder analyze(
+            VectorAverage averageVector, VectorAverage refAverageVector) {
+        double[] values = new double[averageVector.getSize()];
+        double[] refValues = new double[refAverageVector.getSize()];
+        if (averageVector.getSize() != refAverageVector.getSize()) {
+            throw new IllegalArgumentException(
+                    "Average vectors must have the same size. "
+                            + "Average vector size: "
+                            + averageVector.getSize()
+                            + " Ref average vector size: "
+                            + refAverageVector.getSize());
         }
+        averageVector.getData(values, false);
+        refAverageVector.getData(refValues, false);
+        for (int i = 0; i < averageVector.getSize(); i++) {
+            double value = 20 * Math.log10(values[i]);
+            double refValue = 20 * Math.log10(refValues[i]);
+            values[i] = value - refValue;
+        }
+        return analyze(values);
+    }
 
+    public FrequencyBandResult.Builder analyze(VectorAverage freqAverage) {
+        double[] values = new double[freqAverage.getSize()];
+        freqAverage.getData(values, false);
+        for (int i = 0; i < values.length; i++) {
+            values[i] = 20 * Math.log10(values[i]);
+        }
+        return analyze(values);
+    }
+
+    private FrequencyBandResult.Builder analyze(double[] valuesDb) {
+        FrequencyBandResult.Builder builder = new FrequencyBandResult.Builder(mBandSpecs.length);
+        builder.mValuesLog = valuesDb;
         processSpectrum(builder);
         testAll(builder);
         return builder;
