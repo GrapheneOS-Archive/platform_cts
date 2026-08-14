@@ -417,14 +417,14 @@ public class TelephonyManagerTest {
                     + "[\"914C26403B57D2D482359FC235CC825AD00D52B0121C18EF2B2B9D4DDA4B8996\"]},");
         cr.append(
                 "\"com.xfinity.digitalhome\":{\"carrierIds\":[2032,2532,2556],\"callerSHA256Ids\""
-                    + ":[\"31b4c17315c2269040d535f7b6a79cf4d11517c664d9de8f1ddf4f8a785aad47\"]},");
+                    + ":[\"31B4C17315C2269040D535F7B6A79CF4D11517C664D9DE8F1DDF4F8A785AAD47\"]},");
         cr.append(
                 "\"com.xfinity.digitalhome.debug\":{\"carrierIds\":[2032,2532,2556],"
                     + "\"callerSHA256Ids\":"
-                    + "[\"c9133e8168f97573c8c567f46777dff74ade0c015ecf2c5e91be3e4e76ddcae2\"]},");
+                    + "[\"C9133E8168F97573C8C567F46777DFF74ADE0C015ECF2C5E91BE3E4E76DDCAE2\"]},");
         cr.append(
                 "\"com.xfinity.dh.xm.app\":{\"carrierIds\":[2032,2532,2556],\"callerSHA256Ids\":"
-                    + "[\"c9133e8168f97573c8c567f46777dff74ade0c015ecf2c5e91be3e4e76ddcae2\"]},");
+                    + "[\"C9133E8168F97573C8C567F46777DFF74ADE0C015ECF2C5E91BE3E4E76DDCAE2\"]},");
         cr.append(
                 "\"com.tmobile.tmte\": {\"carrierIds\": [1],\"callerSHA256Ids\":"
                     + "[\"8D286D2E50C50EDD4D8426F73558EC5B023CF8B0D3401A8D2569EB380CDF79BC\","
