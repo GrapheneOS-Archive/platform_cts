@@ -33,7 +33,9 @@ import android.widget.TextView;
 
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.analyzers.FrequencyAnalyzer;
-import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+import com.android.cts.verifier.audio.analyzers.FrequencyBandAnalyzer;
+import com.android.cts.verifier.audio.analyzers.FrequencyBandResult;
+import com.android.cts.verifier.audio.analyzers.metric.SingleMetric;
 import com.android.cts.verifier.audio.base.AudioDataConsumer;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
 import com.android.cts.verifier.audio.wavelib.VectorAverage;
@@ -68,9 +70,9 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
     private static final int TEST_COUNT = 3;
     private int mCurrentTest = TEST_NONE;
     private boolean mTestsDone[] = new boolean[TEST_COUNT];
-    private Results mResultsBuiltIn;
-    private Results mResultsBase;
-    private Results mResultsUsbNoise;
+    private FrequencyBandResult mResultsBuiltIn;
+    private FrequencyBandResult mResultsBase;
+    private FrequencyBandResult mResultsUsbNoise;
 
     private static final int TEST_DURATION_DEFAULT = 2000;
     private static final int TEST_DURATION_NOISE = TEST_DURATION_DEFAULT;
@@ -103,6 +105,9 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
     private DspBufferDouble mData;
 
     private FrequencyAnalyzer mFrequencyAnalyzer;
+    private FrequencyBandAnalyzer mBandAnalyzer;
+    private FrequencyBandAnalyzer mBaseBandAnalyzer;
+
     private VectorAverage mFreqAverageUsbBackground = new VectorAverage();
     private VectorAverage mFreqAverageNoise = new VectorAverage();
     private VectorAverage mFreqAverageUsbNoise = new VectorAverage();
@@ -227,6 +232,25 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
                 12000, 20000,   /* frequency start,stop */
                 30.0, -50.0,      /* start top,bottom value */
                 30.0, -50.0      /* stop top,bottom value */);
+
+        mBandAnalyzer =
+                new FrequencyBandAnalyzer.Builder(mSamplingRate, bandSpecsArray)
+                        .setMinFractionPointsInBand(MIN_FRACTION_POINTS_IN_BAND)
+                        .setLevelMetric(
+                                new SingleMetric<>(
+                                        SingleMetric.Operator.GREATER_THAN_OR_EQUAL,
+                                        MIN_ENERGY_BAND_1))
+                        .setAnchorBand(1)
+                        .build();
+        mBaseBandAnalyzer =
+                new FrequencyBandAnalyzer.Builder(mSamplingRate, baseBandSpecsArray)
+                        .setMinFractionPointsInBand(MIN_FRACTION_POINTS_IN_BAND)
+                        .setLevelMetric(
+                                new SingleMetric<>(
+                                        SingleMetric.Operator.LESS_THAN_OR_EQUAL,
+                                        MAX_ENERGY_BAND_1_BASE))
+                        .setAnchorBand(1)
+                        .build();
 
         updateTestState();
         if (mSupportsUsbMic) {
@@ -585,90 +609,6 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
         }
     };
 
-    private class Results {
-        private int mTestId;
-        private String mLabel;
-        public double[] mValuesLog;
-        int[] mPointsPerBand = new int[mBands];
-        double[] mAverageEnergyPerBand = new double[mBands];
-        int[] mInBoundPointsPerBand = new int[mBands];
-        public boolean mIsBaseMeasurement = false;
-        Results(String label, int testId) {
-            mLabel = label;
-            mTestId = testId;
-        }
-
-        //append results
-        public String toString() {
-            StringBuilder sb = new StringBuilder();
-            sb.append(String.format("Channel %s\n", mLabel));
-            sb.append("Level in Band 1 : " + (testLevel() ? "OK" :"Not Optimal") +
-                    (mIsBaseMeasurement ? " (Base Meas.)" : "") + "\n");
-            for (int b = 0; b < mBands; b++) {
-                double percent = 0;
-                if (mPointsPerBand[b] > 0) {
-                    percent = 100.0 * (double) mInBoundPointsPerBand[b] / mPointsPerBand[b];
-                }
-                sb.append(String.format(
-                        " Band %d: Av. Level: %.1f dB InBand: %d/%d (%.1f%%) %s\n",
-                        b, mAverageEnergyPerBand[b],
-                        mInBoundPointsPerBand[b],
-                        mPointsPerBand[b],
-                        percent,
-                        (testInBand(b) ? "OK" : "Not Optimal")));
-            }
-            return sb.toString();
-        }
-
-        public boolean testLevel() {
-            if (mIsBaseMeasurement && mAverageEnergyPerBand[1] <= MAX_ENERGY_BAND_1_BASE) {
-                return true;
-            } else if (mAverageEnergyPerBand[1] >= MIN_ENERGY_BAND_1) {
-                return true;
-            }
-            return false;
-        }
-
-        public boolean testInBand(int b) {
-            if (b >= 0 && b < mBands && mPointsPerBand[b] > 0) {
-                if ((double) mInBoundPointsPerBand[b] / mPointsPerBand[b] >
-                    MIN_FRACTION_POINTS_IN_BAND) {
-                        return true;
-                }
-            }
-            return false;
-        }
-
-        public boolean testAll() {
-            if (!testLevel()) {
-                return false;
-            }
-            for (int b = 0; b < mBands; b++) {
-                if (!testInBand(b)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        public FrequencyPath toProto() {
-            var pathBuilder = FrequencyPath.newBuilder();
-            for (int b = 0; b < mBands; b++) {
-                pathBuilder.addBands(FrequencyBand.newBuilder()
-                        .setLevel((float) mAverageEnergyPerBand[b])
-                        .setPointsInBound(mInBoundPointsPerBand[b])
-                        .setPointsTotal(mPointsPerBand[b])
-                        .build());
-            }
-            if (mValuesLog != null) {
-                for (double val : mValuesLog) {
-                    pathBuilder.addMagnitudeSpectrumLog((float) val);
-                }
-            }
-            return pathBuilder.build();
-        }
-    }
-
     private void updateTestState() {
         if (!mSupportsUsbMic) {
             markAsSkipped(SkipReason.USB_MIC_UNSUPPORTED);
@@ -682,9 +622,9 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
                     mResultsBuiltIn != null
                             && mResultsBase != null
                             && mResultsUsbNoise != null
-                            && mResultsBuiltIn.testAll()
-                            && mResultsBase.testAll()
-                            && mResultsUsbNoise.testAll();
+                            && mResultsBuiltIn.isAllPassed()
+                            && mResultsBase.isAllPassed()
+                            && mResultsUsbNoise.isAllPassed();
             if (pass) {
                 markAsPassed(null);
             } else {
@@ -718,90 +658,30 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
 
         sb.append("\n");
 
-        mResultsBuiltIn = new Results(getTestString(TEST_NOISE), TEST_NOISE);
-        if (computeResultsForVector(mFreqAverageNoise, mResultsBuiltIn, false, bandSpecsArray)) {
-            sb.append(mResultsBuiltIn.toString());
-            sb.append("\n");
-        }
+        // Default microphone: noise
+        var builtInResultBuilder = mBandAnalyzer.analyze(mFreqAverageNoise);
+        builtInResultBuilder.setTestId(TEST_NOISE);
+        builtInResultBuilder.setLabel(getTestString(TEST_NOISE));
+        mResultsBuiltIn = builtInResultBuilder.build();
+        sb.append(mResultsBuiltIn.toString());
+        sb.append("\n");
 
-        mResultsBase = new Results(getTestString(TEST_USB_BACKGROUND), TEST_USB_BACKGROUND);
-        if (computeResultsForVector(mFreqAverageUsbBackground, mResultsBase, true,
-                baseBandSpecsArray)) {
-            sb.append(mResultsBase.toString());
-            sb.append("\n");
-        }
+        // Reference microphone: background
+        var baseResultBuilder = mBaseBandAnalyzer.analyze(mFreqAverageUsbBackground);
+        baseResultBuilder.setTestId(TEST_USB_BACKGROUND);
+        baseResultBuilder.setLabel(getTestString(TEST_USB_BACKGROUND));
+        mResultsBase = baseResultBuilder.build();
+        sb.append(mResultsBase.toString());
+        sb.append("\n");
 
-        mResultsUsbNoise = new Results(getTestString(TEST_USB_NOISE), TEST_USB_NOISE);
-        if (computeResultsForVector(mFreqAverageUsbNoise, mResultsUsbNoise, false,
-                bandSpecsArray)) {
-            sb.append(mResultsUsbNoise.toString());
-            sb.append("\n");
-        }
+        // Reference microphone: noise
+        var usbNoiseResultBuilder = mBandAnalyzer.analyze(mFreqAverageUsbNoise);
+        usbNoiseResultBuilder.setTestId(TEST_USB_NOISE);
+        usbNoiseResultBuilder.setLabel(getTestString(TEST_USB_NOISE));
+        mResultsUsbNoise = usbNoiseResultBuilder.build();
+        sb.append(mResultsUsbNoise.toString());
+        sb.append("\n");
         return sb.toString();
-    }
-
-    private boolean computeResultsForVector(VectorAverage freqAverage, Results results,
-            boolean isBase, AudioBandSpecs[] bandSpecs) {
-
-        results.mIsBaseMeasurement = isBase;
-        int points = freqAverage.getSize();
-        if (points > 0) {
-            //compute vector in db
-            double[] values = new double[points];
-            freqAverage.getData(values, false);
-            results.mValuesLog = new double[points];
-            for (int i = 0; i < points; i++) {
-                results.mValuesLog[i] = 20 * Math.log10(values[i]);
-            }
-
-            int currentBand = 0;
-            for (int i = 0; i < points; i++) {
-                double freq = (double)mSamplingRate * i / (double)mBlockSizeSamples;
-                if (freq > bandSpecs[currentBand].mFreqStop) {
-                    currentBand++;
-                    if (currentBand >= mBands)
-                        break;
-                }
-
-                if (freq >= bandSpecs[currentBand].mFreqStart) {
-                    results.mAverageEnergyPerBand[currentBand] += results.mValuesLog[i];
-                    results.mPointsPerBand[currentBand]++;
-                }
-            }
-
-            for (int b = 0; b < mBands; b++) {
-                if (results.mPointsPerBand[b] > 0) {
-                    results.mAverageEnergyPerBand[b] =
-                            results.mAverageEnergyPerBand[b] / results.mPointsPerBand[b];
-                }
-            }
-
-            //set offset relative to band 1 level
-            for (int b = 0; b < mBands; b++) {
-                bandSpecs[b].setOffset(results.mAverageEnergyPerBand[1]);
-            }
-
-            //test points in band.
-            currentBand = 0;
-            for (int i = 0; i < points; i++) {
-                double freq = (double)mSamplingRate * i / (double)mBlockSizeSamples;
-                if (freq > bandSpecs[currentBand].mFreqStop) {
-                    currentBand++;
-                    if (currentBand >= mBands)
-                        break;
-                }
-
-                if (freq >= bandSpecs[currentBand].mFreqStart) {
-                    double value = results.mValuesLog[i];
-                    if (bandSpecs[currentBand].isInBounds(freq, value)) {
-                        results.mInBoundPointsPerBand[currentBand]++;
-                    }
-                }
-            }
-            return true;
-        } else {
-            return false;
-        }
     }
 
     //append results
