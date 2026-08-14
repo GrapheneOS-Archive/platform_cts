@@ -27,11 +27,15 @@ import android.content.pm.PackageManager;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
+import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
 
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
 import com.android.compatibility.common.util.AmUtils;
 import com.android.compatibility.common.util.FeatureUtil;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.UiccUtil;
 
 import org.junit.Before;
@@ -51,6 +55,8 @@ import java.util.List;
  * executed if preconditions are not met.
  */
 public abstract class BaseCarrierApiTest {
+    private static final String TAG = "BaseCarrierApiTest";
+
     protected static final String NO_CARRIER_PRIVILEGES_FAILURE_MESSAGE =
             "This test requires a SIM card with carrier privilege rules on it.\n"
                     + "Visit https://source.android.com/devices/tech/config/uicc.html";
@@ -71,16 +77,27 @@ public abstract class BaseCarrierApiTest {
         return InstrumentationRegistry.getInstrumentation().getTargetContext();
     }
 
-    private int mActiveCarrierPrivSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
+    private static volatile int sActiveCarrierPrivSubId =
+            SubscriptionManager.INVALID_SUBSCRIPTION_ID;
 
     protected int getActiveCarrierPrivSubId() {
-        return mActiveCarrierPrivSubId;
+        return sActiveCarrierPrivSubId;
     }
 
-    private boolean mPreconditionsSatisfied = false;
+    private static volatile boolean sPreconditionsSatisfied = false;
+    private static volatile boolean sCheckedPreconditions = false;
 
     protected boolean werePreconditionsSatisfied() {
-        return mPreconditionsSatisfied;
+        return sPreconditionsSatisfied;
+    }
+
+    private void assertCarrierPrivilegesSatisfied() {
+        assertWithMessage(
+                        UiccUtil.uiccHasCertificate(CTS_UICC_LEGACY)
+                                ? DEPRECATED_TEST_SIM_FAILURE_MESSAGE
+                                : NO_CARRIER_PRIVILEGES_FAILURE_MESSAGE)
+                .that(sPreconditionsSatisfied)
+                .isTrue();
     }
 
     /**
@@ -94,32 +111,81 @@ public abstract class BaseCarrierApiTest {
      */
     @Before
     public void ensurePreconditionsMet() {
-        mPreconditionsSatisfied = false;
-        // Bail out if no cellular support.
-        assumeTrue(
-                "No cellular support, CarrierAPI."
-                        + getClass().getSimpleName()
-                        + " cases will be skipped",
-                FeatureUtil.hasTelephony());
+        if (sCheckedPreconditions) {
+            assertCarrierPrivilegesSatisfied();
+            return;
+        }
 
-        // Wait for the broadcast queue to be handled completely to make sure
-        // CarrierPrivilegesTracker has received the ACTION_PACKAGE_ADDED for this test package and
-        // updated the carrier privileges in advance to avoid flakiness.
-        AmUtils.waitForBroadcastBarrier();
-
-        TelephonyManager tm = getContext().getSystemService(TelephonyManager.class);
-        SubscriptionManager sm = getContext().getSystemService(SubscriptionManager.class);
-
-        List<SubscriptionInfo> activeSubInfos = sm.getActiveSubscriptionInfoList();
-        if (activeSubInfos != null) {
-            for (SubscriptionInfo info : activeSubInfos) {
-                int subId = info.getSubscriptionId();
-                if (tm.createForSubscriptionId(subId).hasCarrierPrivileges()) {
-                    mActiveCarrierPrivSubId = subId;
-                    mPreconditionsSatisfied = true;
-                    break;
-                }
+        synchronized (BaseCarrierApiTest.class) {
+            if (sCheckedPreconditions) {
+                assertCarrierPrivilegesSatisfied();
+                return;
             }
+
+            // Bail out if no cellular support.
+            assumeTrue(
+                    "No cellular support, CarrierAPI."
+                            + getClass().getSimpleName()
+                            + " cases will be skipped",
+                    FeatureUtil.hasTelephony());
+
+            // Wait for the broadcast queue to be handled completely to make sure
+            // CarrierPrivilegesTracker has received the ACTION_PACKAGE_ADDED for this test package
+            // and updated the carrier privileges in advance to avoid flakiness.
+            AmUtils.waitForBroadcastBarrier();
+
+            TelephonyManager tm = getContext().getSystemService(TelephonyManager.class);
+            SubscriptionManager sm = getContext().getSystemService(SubscriptionManager.class);
+
+            // Wait for SIM records to be loaded and carrier privileges to be recognized on an
+            // active subscription.
+            try {
+                PollingCheck.waitFor(
+                        30000,
+                        () -> {
+                            try (PermissionContext p =
+                                    TestApis.permissions()
+                                            .withPermission(
+                                                    "android.permission.READ_PHONE_STATE",
+                                                    "android.permission"
+                                                            + ".READ_PRIVILEGED_PHONE_STATE")) {
+                                List<SubscriptionInfo> activeSubInfos =
+                                        sm.getActiveSubscriptionInfoList();
+                                if (activeSubInfos != null) {
+                                    for (SubscriptionInfo info : activeSubInfos) {
+                                        int subId = info.getSubscriptionId();
+                                        TelephonyManager subTm = tm.createForSubscriptionId(subId);
+                                        int appState = subTm.getSimApplicationState();
+                                        if (appState == TelephonyManager.SIM_STATE_LOADED
+                                                && subTm.hasCarrierPrivileges()) {
+                                            sActiveCarrierPrivSubId = subId;
+                                            sPreconditionsSatisfied = true;
+                                            Log.i(
+                                                    TAG,
+                                                    "Preconditions satisfied: SIM_STATE_LOADED with"
+                                                        + " carrier privileges on subscription "
+                                                            + subId
+                                                            + " (slot="
+                                                            + info.getSimSlotIndex()
+                                                            + ")");
+                                            return true;
+                                        }
+                                    }
+                                }
+                                return false;
+                            }
+                        });
+            } catch (AssertionError e) {
+                Log.w(TAG, "Timeout waiting for SIM_STATE_LOADED with carrier privileges.", e);
+            } catch (Exception e) {
+                Log.e(TAG, "Error waiting for carrier privileges", e);
+            }
+
+            if (!sPreconditionsSatisfied) {
+                Log.w(TAG, "Preconditions not met: No active SIM with carrier privileges found.");
+            }
+
+            sCheckedPreconditions = true;
         }
 
         // We must run with carrier privileges. As of 2022, all devices must run CTS with a SIM
@@ -127,12 +193,7 @@ public abstract class BaseCarrierApiTest {
         // still explicitly check for the legacy certificate, and if we don't have carrier
         // privileges but detect the legacy cert, we tell the tester they must upgrade to pass this
         // test suite.
-        assertWithMessage(
-                        UiccUtil.uiccHasCertificate(CTS_UICC_LEGACY)
-                                ? DEPRECATED_TEST_SIM_FAILURE_MESSAGE
-                                : NO_CARRIER_PRIVILEGES_FAILURE_MESSAGE)
-                .that(mPreconditionsSatisfied)
-                .isTrue();
+        assertCarrierPrivilegesSatisfied();
     }
 
     protected boolean hasTelephonyCalling() {
