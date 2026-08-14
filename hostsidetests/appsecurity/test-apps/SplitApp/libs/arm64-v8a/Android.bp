@@ -15,7 +15,7 @@
 //
 
 // Automatically generated file from build_libs.sh.
-// DO NOT MODIFY THIS FILE
+// DO NOT MODIFY THIS FILE.
 
 package {
     default_team: "trendy_team_framework_android_packages",
