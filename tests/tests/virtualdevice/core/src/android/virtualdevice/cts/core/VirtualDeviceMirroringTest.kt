@@ -129,6 +129,10 @@ class VirtualDeviceMirroringTest {
     )
     @Test
     fun recordingOverlay_captureLayersBelow_overlayNotCaptured() {
+        assumeFalse(
+            "Mirroring secondary displays is not supported for visible background users",
+            userHelper.isVisibleBackgroundUser
+        )
         val testActivityIntent =
             Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
@@ -189,6 +193,10 @@ class VirtualDeviceMirroringTest {
     )
     @Test
     fun recordingOverlay_captureLayersBelow_multipleOverlays_onlyTopOverlayNotCaptured() {
+        assumeFalse(
+            "Mirroring secondary displays is not supported for visible background users",
+            userHelper.isVisibleBackgroundUser
+        )
         val testActivityIntent =
             Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
@@ -275,6 +283,10 @@ class VirtualDeviceMirroringTest {
     )
     @Test
     fun recordingOverlay_captureLayersBelow_multipleOverlays_neitherCaptured() {
+        assumeFalse(
+            "Mirroring secondary displays is not supported for visible background users",
+            userHelper.isVisibleBackgroundUser
+        )
         val testActivityIntent =
             Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
@@ -365,6 +377,10 @@ class VirtualDeviceMirroringTest {
     )
     @Test
     fun recordingOverlay_captureLayersBelow_overlayRemoved_secondOverlayCaptured() {
+        assumeFalse(
+            "Mirroring secondary displays is not supported for visible background users",
+            userHelper.isVisibleBackgroundUser
+        )
         val testActivityIntent =
             Intent(context, Activity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         val activityScenario = ActivityScenario.launch<Activity>(testActivityIntent)
