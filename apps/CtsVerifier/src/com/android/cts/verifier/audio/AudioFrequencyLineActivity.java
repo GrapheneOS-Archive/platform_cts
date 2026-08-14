@@ -31,6 +31,9 @@ import android.widget.TextView;
 
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.analyzers.FrequencyAnalyzer;
+import com.android.cts.verifier.audio.analyzers.FrequencyBandAnalyzer;
+import com.android.cts.verifier.audio.analyzers.FrequencyBandResult;
+import com.android.cts.verifier.audio.analyzers.metric.SingleMetric;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
 import com.android.cts.verifier.audio.base.AudioDataConsumer;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
@@ -39,8 +42,6 @@ import com.android.cts.verifier.audio.wavelib.VectorAverage;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioTestInfo.SkipReason;
-import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.FrequencyBand;
-import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.FrequencyPath;
 
 /**
  * Tests Audio Device roundtrip latency by using a loopback plug.
@@ -53,6 +54,11 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
     static final int TEST_MESSAGE = 902;
     static final double MIN_ENERGY_BAND_1 = -20.0;
     static final double MIN_FRACTION_POINTS_IN_BAND = 0.3;
+
+    private static final int TEST_LEFT = 0;
+    private static final int TEST_RIGHT = 1;
+    private static final String TEST_LEFT_LABEL = "left";
+    private static final String TEST_RIGHT_LABEL = "right";
 
     OnBtnClickListener mBtnClickListener = new OnBtnClickListener();
 
@@ -71,6 +77,7 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
 
     private DspBufferDouble mData;
     private FrequencyAnalyzer mFrequencyAnalyzer;
+    private FrequencyBandAnalyzer mFrequencyBandAnalyzer;
     private VectorAverage mFreqAverageMain = new VectorAverage();
 
     private VectorAverage mFreqAverage0 = new VectorAverage();
@@ -78,8 +85,8 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
 
     private int mCurrentTest = -1;
     int mBands = 4;
-    private Results mResultsLeft;
-    private Results mResultsRight;
+    private FrequencyBandResult mResultsLeft;
+    private FrequencyBandResult mResultsRight;
     AudioBandSpecs[] bandSpecsArray = new AudioBandSpecs[mBands];
 
     private class OnBtnClickListener implements OnClickListener {
@@ -177,6 +184,16 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
                 12000, 20000,   /* frequency start,stop */
                 5.0, -5.0,      /* start top,bottom value */
                 5.0, -30.0      /* stop top,bottom value */);
+
+        mFrequencyBandAnalyzer =
+                new FrequencyBandAnalyzer.Builder(mSamplingRate, bandSpecsArray)
+                        .setMinFractionPointsInBand(MIN_FRACTION_POINTS_IN_BAND)
+                        .setLevelMetric(
+                                new SingleMetric<>(
+                                        SingleMetric.Operator.GREATER_THAN_OR_EQUAL,
+                                        MIN_ENERGY_BAND_1))
+                        .setAnchorBand(1)
+                        .build();
 
         boolean supportAnalogHeadset =
                 AudioDeviceUtils.supportsAnalogHeadset(this) == AudioDeviceUtils.SUPPORTSDEVICE_YES;
@@ -354,89 +371,13 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
         }
     };
 
-    private class Results {
-        private String mLabel;
-        public double[] mValuesLog;
-        int[] mPointsPerBand = new int[mBands];
-        double[] mAverageEnergyPerBand = new double[mBands];
-        int[] mInBoundPointsPerBand = new int[mBands];
-        Results(String label) {
-            mLabel = label;
-        }
 
-        //append results
-        public String toString() {
-            StringBuilder sb = new StringBuilder();
-            sb.append(String.format("Channel %s\n", mLabel));
-            sb.append("Level in Band 1 : " + (testLevel() ? "OK" :"Not Optimal") +"\n");
-            for (int b = 0; b < mBands; b++) {
-                double percent = 0;
-                if (mPointsPerBand[b] > 0) {
-                    percent = 100.0 * (double)mInBoundPointsPerBand[b] / mPointsPerBand[b];
-                }
-                sb.append(String.format(
-                        " Band %d: Av. Level: %.1f dB InBand: %d/%d (%.1f%%) %s\n",
-                        b, mAverageEnergyPerBand[b],
-                        mInBoundPointsPerBand[b],
-                        mPointsPerBand[b],
-                        percent,
-                        (testInBand(b) ? "OK" : "Not Optimal")));
-            }
-            return sb.toString();
-        }
-
-        public boolean testLevel() {
-            if (mAverageEnergyPerBand[1] >= MIN_ENERGY_BAND_1) {
-                return true;
-            }
-            return false;
-        }
-
-        public boolean testInBand(int b) {
-            if (b >= 0 && b < mBands && mPointsPerBand[b] > 0) {
-                if ((double)mInBoundPointsPerBand[b] / mPointsPerBand[b] >
-                MIN_FRACTION_POINTS_IN_BAND)
-                    return true;
-            }
-            return false;
-        }
-
-        public boolean testAll() {
-            if (!testLevel()) {
-                return false;
-            }
-            for (int b = 0; b < mBands; b++) {
-                if (!testInBand(b)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        public FrequencyPath toProto() {
-            var pathBuilder = FrequencyPath.newBuilder();
-            for (int b = 0; b < mBands; b++) {
-                pathBuilder.addBands(
-                        FrequencyBand.newBuilder()
-                                .setLevel((float) mAverageEnergyPerBand[b])
-                                .setPointsInBound(mInBoundPointsPerBand[b])
-                                .setPointsTotal(mPointsPerBand[b])
-                                .build());
-            }
-            if (mValuesLog != null) {
-                for (double val : mValuesLog) {
-                    pathBuilder.addMagnitudeSpectrumLog((float) val);
-                }
-            }
-            return pathBuilder.build();
-        }
-    }
 
     private void updateTestState() {
         if (!mSupportsWired) {
             markAsSkipped(SkipReason.WIRED_PERIPHERAL_UNSUPPORTED);
         } else if (mResultsLeft != null && mResultsRight != null) {
-            boolean pass = mResultsLeft.testAll() && mResultsRight.testAll();
+            boolean pass = mResultsLeft.isAllPassed() && mResultsRight.isAllPassed();
             if (pass) {
                 markAsPassed(null);
             } else {
@@ -451,11 +392,19 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
      * compute test results
      */
     private void computeResults() {
-        mResultsLeft = new Results("left");
-        computeResultsForVector(mFreqAverage0, mResultsLeft);
-        mResultsRight = new Results("right");
-        computeResultsForVector(mFreqAverage1, mResultsRight);
-        if (mResultsLeft.testAll() && mResultsRight.testAll()) {
+        var leftResultBuilder = mFrequencyBandAnalyzer.analyze(mFreqAverage0);
+        leftResultBuilder.setTestId(TEST_LEFT);
+        leftResultBuilder.setLabel(TEST_LEFT_LABEL);
+        mResultsLeft = leftResultBuilder.build();
+        appendResultsToScreen(mResultsLeft.toString());
+
+        var rightResultBuilder = mFrequencyBandAnalyzer.analyze(mFreqAverage1);
+        rightResultBuilder.setTestId(TEST_RIGHT);
+        rightResultBuilder.setLabel(TEST_RIGHT_LABEL);
+        mResultsRight = rightResultBuilder.build();
+        appendResultsToScreen(mResultsRight.toString());
+
+        if (mResultsLeft.isAllPassed() && mResultsRight.isAllPassed()) {
             String strSuccess = getResources().getString(R.string.audio_general_test_passed);
             appendResultsToScreen(strSuccess);
         } else {
@@ -465,69 +414,6 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
             appendResultsToScreen(strWarning);
         }
         updateTestState();
-    }
-
-    private void computeResultsForVector(VectorAverage freqAverage,Results results) {
-
-        int points = freqAverage.getSize();
-        if (points > 0) {
-            //compute vector in db
-            double[] values = new double[points];
-            freqAverage.getData(values, false);
-            results.mValuesLog = new double[points];
-            for (int i = 0; i < points; i++) {
-                results.mValuesLog[i] = 20 * Math.log10(values[i]);
-            }
-
-            int currentBand = 0;
-            for (int i = 0; i < points; i++) {
-                double freq = (double)mSamplingRate * i / (double)mBlockSizeSamples;
-                if (freq > bandSpecsArray[currentBand].mFreqStop) {
-                    currentBand++;
-                    if (currentBand >= mBands)
-                        break;
-                }
-
-                if (freq >= bandSpecsArray[currentBand].mFreqStart) {
-                    results.mAverageEnergyPerBand[currentBand] += results.mValuesLog[i];
-                    results.mPointsPerBand[currentBand]++;
-                }
-            }
-
-            for (int b = 0; b < mBands; b++) {
-                if (results.mPointsPerBand[b] > 0) {
-                    results.mAverageEnergyPerBand[b] =
-                            results.mAverageEnergyPerBand[b] / results.mPointsPerBand[b];
-                }
-            }
-
-            //set offset relative to band 1 level
-            for (int b = 0; b < mBands; b++) {
-                bandSpecsArray[b].setOffset(results.mAverageEnergyPerBand[1]);
-            }
-
-            //test points in band.
-            currentBand = 0;
-            for (int i = 0; i < points; i++) {
-                double freq = (double)mSamplingRate * i / (double)mBlockSizeSamples;
-                if (freq >  bandSpecsArray[currentBand].mFreqStop) {
-                    currentBand++;
-                    if (currentBand >= mBands)
-                        break;
-                }
-
-                if (freq >= bandSpecsArray[currentBand].mFreqStart) {
-                    double value = results.mValuesLog[i];
-                    if (bandSpecsArray[currentBand].isInBounds(freq, value)) {
-                        results.mInBoundPointsPerBand[currentBand]++;
-                    }
-                }
-            }
-
-            appendResultsToScreen(results.toString());
-        } else {
-            appendResultsToScreen("Failed testing channel " + results.mLabel);
-        }
     }
 
     //append results
