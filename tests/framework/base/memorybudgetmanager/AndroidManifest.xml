@@ -18,6 +18,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
         package="android.memorybudgetmanager.cts">
     <application>
+        <!-- LINT.IfChange(budget_limits) -->
+        <memory-budget android:maxMb="1024" android:state="foreground" />
+        <processes>
+            <process android:process="android.memorybudgetmanager.cts">
+                <memory-budget android:maxMb="1024" />
+            </process>
+            <process android:process=".IsolatedTestService">
+                <memory-budget android:maxMb="1024" />
+            </process>
+        </processes>
+        <!-- LINT.ThenChange(cts/tests/framework/base/memorybudgetmanager/src/android/memorybudgetmanager/cts/MemoryBudgetManagerTest.java) -->
+
         <uses-library android:name="android.test.runner" />
         <service android:name=".IsolatedTestService"
                  android:isolatedProcess="true"

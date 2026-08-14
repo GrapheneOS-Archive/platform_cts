@@ -20,8 +20,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
-import android.app.ActivityManager;
 import android.app.Flags;
 import android.app.MemoryBudgetManager;
 import android.content.Context;
@@ -34,7 +34,6 @@ import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -67,17 +66,25 @@ public class MemoryBudgetManagerTest {
 
     private static final int TIMEOUT_SECONDS = 7;
 
-    private long mBaselinePackageLimit;
-    private long mBaselineProcessLimit;
+    // The package budget and the process budget from the manifest.
+    // LINT.IfChange(budget_limits)
+    private static final long PACKAGE_BUDGET = 1024L * 1024 * 1024;
+    private static final long PROCESS_BUDGET = 1024L * 1024 * 1024;
+    // LINT.ThenChange(cts/tests/framework/base/memorybudgetmanager/AndroidManifest.xml)
+
+    // A small amount designed to exceed the budgets above.  100MB.
+    private static final long OVER_BUDGET = 1024L * 1024 * 100;
 
     @Before
     public void setUp() {
         MemoryBudgetManager manager = getMemoryBudgetManager();
-        // These may return MemoryBudgetManager.LIMIT_IS_DISABLED
-        mBaselinePackageLimit = manager.getPackageBudgetBytes();
-        Log.d(TAG, "Baseline package limit=" + mBaselinePackageLimit);
-        mBaselineProcessLimit = manager.getProcessBudgetBytes();
-        Log.d(TAG, "Baseline process limit=" + mBaselineProcessLimit);
+        manager.clearPackageBudget();
+        manager.clearProcessBudget();
+
+        // If the budgets to not return to the known values from the manifest, the test setup is
+        // invalid, and the test should be skipped.
+        assumeTrue(waitUntilPackageBudgetSet(manager, PACKAGE_BUDGET));
+        assumeTrue(waitUntilProcessBudgetSet(manager, PROCESS_BUDGET));
     }
 
     @After
@@ -120,12 +127,16 @@ public class MemoryBudgetManagerTest {
 
     private static final long BUDGET_REACHED_TIMEOUT_MS = 5_000;
 
-    private static void waitUntilPackageBudgetSet(MemoryBudgetManager manager, long budgetBytes) {
-        waitUntil(() -> manager.getPackageBudgetBytes() == budgetBytes, BUDGET_REACHED_TIMEOUT_MS);
+    private static boolean waitUntilPackageBudgetSet(
+            MemoryBudgetManager manager, long budgetBytes) {
+        return waitUntil(
+                () -> manager.getPackageBudgetBytes() == budgetBytes, BUDGET_REACHED_TIMEOUT_MS);
     }
 
-    private static void waitUntilProcessBudgetSet(MemoryBudgetManager manager, long budgetBytes) {
-        waitUntil(() -> manager.getProcessBudgetBytes() == budgetBytes, BUDGET_REACHED_TIMEOUT_MS);
+    private static boolean waitUntilProcessBudgetSet(
+            MemoryBudgetManager manager, long budgetBytes) {
+        return waitUntil(
+                () -> manager.getProcessBudgetBytes() == budgetBytes, BUDGET_REACHED_TIMEOUT_MS);
     }
 
     private static MemoryBudgetManager getMemoryBudgetManager() {
@@ -268,10 +279,10 @@ public class MemoryBudgetManagerTest {
             // Reset the budget
             if (isPackage) {
                 manager.clearPackageBudget();
-                waitUntilPackageBudgetSet(manager, mBaselinePackageLimit);
+                waitUntilPackageBudgetSet(manager, PACKAGE_BUDGET);
             } else {
                 manager.clearProcessBudget();
-                waitUntilProcessBudgetSet(manager, mBaselineProcessLimit);
+                waitUntilProcessBudgetSet(manager, PROCESS_BUDGET);
             }
         }
         // To prevent an OOM on repeated calls of this method, we hint to the system that
@@ -470,7 +481,7 @@ public class MemoryBudgetManagerTest {
     public void testSetPackageBudgetBytesExceedsLimitThrows() {
         Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
         MemoryBudgetManager manager = getMemoryBudgetManager();
-        long hugeBudget = getExceedLimitBudget();
+        long hugeBudget = PACKAGE_BUDGET + OVER_BUDGET;
         try {
             assertThrows(
                     IllegalArgumentException.class,
@@ -489,7 +500,7 @@ public class MemoryBudgetManagerTest {
     public void testSetProcessBudgetBytesExceedsLimitThrows() {
         Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
         MemoryBudgetManager manager = getMemoryBudgetManager();
-        long hugeBudget = getExceedLimitBudget();
+        long hugeBudget = PROCESS_BUDGET + OVER_BUDGET;
         try {
             assertThrows(
                     IllegalArgumentException.class,
@@ -497,13 +508,5 @@ public class MemoryBudgetManagerTest {
         } finally {
             manager.clearProcessBudget();
         }
-    }
-
-    private static long getExceedLimitBudget() {
-        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        ActivityManager activityManager = context.getSystemService(ActivityManager.class);
-        ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
-        activityManager.getMemoryInfo(memoryInfo);
-        return memoryInfo.totalMem + 1024 * 1024 * 1024L; // totalMem + 1GB
     }
 }
