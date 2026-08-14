@@ -34,6 +34,7 @@ import android.widget.TextView;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.analyzers.FrequencyAnalyzer;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+import com.android.cts.verifier.audio.base.AudioDataConsumer;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
 import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
@@ -91,7 +92,6 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
 
     TextView mGlobalResultText;
     TextView mUsbStatusText;
-    private short[] mAudioShortArray2;
 
     private final int mBlockSizeSamples = 4096;
     private final int mSamplingRate = 48000;
@@ -150,56 +150,35 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
         mSPlayer.setBalance(0.5f);
 
         mSRecorder =
-                new SoundRecorderObject(mSamplingRate, mBlockSizeSamples, mSelectedRecordSource) {
-                    @Override
-                    public void periodicNotification(AudioRecord recorder) {
-                        int samplesAvailable = mPipe.availableToRead();
-                        int samplesNeeded = mBlockSizeSamples;
-                        if (samplesAvailable >= samplesNeeded) {
-                            mPipe.read(mAudioShortArray2, 0, samplesNeeded);
+                new SoundRecorderObjectBuilder()
+                        .setSamplingRate(mSamplingRate)
+                        .setBlockSize(mBlockSizeSamples)
+                        .setSelectedRecordSource(mSelectedRecordSource)
+                        .registerConsumer(
+                                new AudioDataConsumer() {
+                                    @Override
+                                    public void onDataReady(double[] data) {
+                                        System.arraycopy(data, 0, mData.mData, 0, mBlockSizeSamples);
+                                        mWaveWriter.onDataReady(data);
+                                        double[] halfMagnitude =
+                                                mFrequencyAnalyzer.computeWhiteNoisePeakSpectrum(mData);
 
-                            //compute stuff.
-                            int clipcount = 0;
-                            double sum = 0;
-                            double maxabs = 0;
-                            int i;
+                                        switch(mCurrentTest) {
+                                            case TEST_NOISE:
+                                                mFreqAverageNoise.setData(halfMagnitude, false);
+                                                break;
+                                            case TEST_USB_BACKGROUND:
+                                                mFreqAverageUsbBackground.setData(halfMagnitude, false);
+                                                break;
+                                            case TEST_USB_NOISE:
+                                                mFreqAverageUsbNoise.setData(halfMagnitude, false);
+                                                break;
+                                        }
+                                    }
+                                })
+                        .build();
 
-                            for (i = 0; i < samplesNeeded; i++) {
-                                double value = mAudioShortArray2[i] / MAX_VAL;
-                                double valueabs = Math.abs(value);
-
-                                if (valueabs > maxabs) {
-                                    maxabs = valueabs;
-                                }
-
-                                if (valueabs > CLIP_LEVEL) {
-                                    clipcount++;
-                                }
-
-                                sum += value * value;
-                                //fft stuff
-                                mData.mData[i] = value;
-                            }
-                            mWaveWriter.onDataReady(mData.mData);
-                            double[] halfMagnitude =
-                                    mFrequencyAnalyzer.computeWhiteNoisePeakSpectrum(mData);
-
-                            switch(mCurrentTest) {
-                                case TEST_NOISE:
-                                    mFreqAverageNoise.setData(halfMagnitude, false);
-                                    break;
-                                case TEST_USB_BACKGROUND:
-                                    mFreqAverageUsbBackground.setData(halfMagnitude, false);
-                                    break;
-                                case TEST_USB_NOISE:
-                                    mFreqAverageUsbNoise.setData(halfMagnitude, false);
-                                    break;
-                            }
-                        }
-                    }
-                };
         //Init FFT stuff
-        mAudioShortArray2 = new short[mBlockSizeSamples*2];
         mData = new DspBufferDouble(mBlockSizeSamples);
         mFrequencyAnalyzer = new FrequencyAnalyzer.Builder().setWindowSize(mBlockSizeSamples).build();
 

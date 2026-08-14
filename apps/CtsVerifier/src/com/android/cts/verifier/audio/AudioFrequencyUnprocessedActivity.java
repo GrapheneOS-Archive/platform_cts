@@ -34,6 +34,7 @@ import android.widget.TextView;
 import com.android.compatibility.common.util.CddTest;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.analyzers.FrequencyAnalyzer;
+import com.android.cts.verifier.audio.base.AudioDataConsumer;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
 import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
@@ -111,8 +112,6 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity {
     private TextView mUsbStatusText;
     private TextView mTextViewUnprocessedStatus;
 
-    private short[] mAudioShortArray2;
-
     private SoundPlayerObject mSPlayer;
     private SoundRecorderObject mSRecorder;
     private AudioDeviceInfo mPrimaryMic;
@@ -165,70 +164,61 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity {
         mFrequencyAnalyzer = new FrequencyAnalyzer.Builder().setWindowSize(BLOCK_SIZE_SAMPLES).build();
 
         mSRecorder =
-                new SoundRecorderObject(SAMPLING_RATE, BLOCK_SIZE_SAMPLES, RECORD_SOURCE) {
-                    @Override
-                    public void periodicNotification(AudioRecord recorder) {
+                new SoundRecorderObjectBuilder()
+                        .setSamplingRate(SAMPLING_RATE)
+                        .setBlockSize(BLOCK_SIZE_SAMPLES)
+                        .setSelectedRecordSource(RECORD_SOURCE)
+                        .registerConsumer(
+                                new AudioDataConsumer() {
+                                    @Override
+                                    public void onDataReady(double[] data) {
+                                        // compute
+                                        double rmsTempSum = 0;
 
-                        int samplesAvailable = mPipe.availableToRead();
-                        int samplesNeeded = BLOCK_SIZE_SAMPLES;
-                        if (samplesAvailable >= samplesNeeded) {
-                            mPipe.read(mAudioShortArray2, 0, samplesNeeded);
+                                        for (int i = 0; i < BLOCK_SIZE_SAMPLES; i++) {
+                                            double value = data[i];
+                                            rmsTempSum += value * value;
+                                            mData.mData[i] = value;
+                                        }
+                                        mWaveWriter.onDataReady(mData.mData);
+                                        double rms = Math.sqrt(rmsTempSum / BLOCK_SIZE_SAMPLES);
 
-                            // compute
-                            double maxabs = 0;
-                            int i;
-                            double rmsTempSum = 0;
+                                        double total_rms =
+                                                rms * RMS_SMOOTHING_PARAM + mRMS * (1 - RMS_SMOOTHING_PARAM);
+                                        mRMS = total_rms;
+                                        if (mRMS > mRMSMax) {
+                                            mRMSMax = mRMS;
+                                        }
 
-                            for (i = 0; i < samplesNeeded; i++) {
-                                double value = mAudioShortArray2[i] / MAX_VAL;
-                                double valueabs = Math.abs(value);
+                                        // compute magnitude spectrum
+                                        double[] magnitude;
+                                        if (mCurrentTest == TEST_TONE) {
+                                            magnitude = mFrequencyAnalyzer.computeSinePeakSpectrum(mData);
+                                        } else {
+                                            magnitude = mFrequencyAnalyzer.computeWhiteNoisePeakSpectrum(mData);
+                                        }
 
-                                if (valueabs > maxabs) {
-                                    maxabs = valueabs;
-                                }
-
-                                rmsTempSum += value * value;
-                                mData.mData[i] = value;
-                            }
-                            mWaveWriter.onDataReady(mData.mData);
-                            double rms = Math.sqrt(rmsTempSum / samplesNeeded);
-
-                            double total_rms =
-                                    rms * RMS_SMOOTHING_PARAM + mRMS * (1 - RMS_SMOOTHING_PARAM);
-                            mRMS = total_rms;
-                            if (mRMS > mRMSMax) {
-                                mRMSMax = mRMS;
-                            }
-
-                            // compute magnitude spectrum
-                            double[] magnitude;
-                            if (mCurrentTest == TEST_TONE) {
-                                magnitude = mFrequencyAnalyzer.computeSinePeakSpectrum(mData);
-                            } else {
-                                magnitude = mFrequencyAnalyzer.computeWhiteNoisePeakSpectrum(mData);
-                            }
-
-                            switch (mCurrentTest) {
-                                case TEST_TONE -> {
-                                    mFreqAverageTone.setData(magnitude, false);
-                                    // Update realtime info on screen
-                                    mRMSTone = mRMS;
-                                    mRMSMaxTone = mRMSMax;
-                                    showToneRMS();
-                                }
-                                case TEST_NOISE -> {
-                                    mFreqAverageNoise.setData(magnitude, false);
-                                }
-                                case TEST_USB_BACKGROUND -> {
-                                    mFreqAverageUsbBackground.setData(magnitude, false);
-                                }
-                                case TEST_USB_NOISE -> {
-                                    mFreqAverageUsbNoise.setData(magnitude, false);
-                                }
-                            }
-                        }
-                    }
-                };
+                                        switch (mCurrentTest) {
+                                            case TEST_TONE -> {
+                                                mFreqAverageTone.setData(magnitude, false);
+                                                // Update realtime info on screen
+                                                mRMSTone = mRMS;
+                                                mRMSMaxTone = mRMSMax;
+                                                showToneRMS();
+                                            }
+                                            case TEST_NOISE -> {
+                                                mFreqAverageNoise.setData(magnitude, false);
+                                            }
+                                            case TEST_USB_BACKGROUND -> {
+                                                mFreqAverageUsbBackground.setData(magnitude, false);
+                                            }
+                                            case TEST_USB_NOISE -> {
+                                                mFreqAverageUsbNoise.setData(magnitude, false);
+                                            }
+                                        }
+                                    }
+                                })
+                        .build();
 
         // Test tone
         mButtonTestTone = (Button) findViewById(R.id.unprocessed_test_tone_btn);
@@ -270,7 +260,6 @@ public class AudioFrequencyUnprocessedActivity extends AudioFrequencyActivity {
         mUsbStatusText = (TextView) findViewById(R.id.audio_frequency_unprocessed_usb_status);
 
         //Init FFT stuff
-        mAudioShortArray2 = new short[BLOCK_SIZE_SAMPLES*2];
         mData = new DspBufferDouble(BLOCK_SIZE_SAMPLES);
 
         setPassFailButtonClickListeners();
