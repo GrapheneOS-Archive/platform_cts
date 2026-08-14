@@ -18,6 +18,10 @@ package android.contextualsearch.caller
 import android.app.Activity
 import android.app.contextualsearch.ContextualSearchConfig
 import android.app.contextualsearch.ContextualSearchManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import android.util.Log
 import android.view.Display
@@ -26,9 +30,68 @@ import java.util.concurrent.CountDownLatch
 
 class BackgroundCallerActivity : Activity() {
 
+    private val invokeReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                Log.d(TAG, "invokeReceiver.onReceive: calling startContextualSearch")
+                val manager = getSystemService(ContextualSearchManager::class.java)
+                try {
+                    if (
+                        intent.getBooleanExtra(
+                            ContextualSearchExtras.EXTRA_USE_CONFIG_ONLY_API,
+                            false,
+                        ) ||
+                            this@BackgroundCallerActivity.intent.getBooleanExtra(
+                                ContextualSearchExtras.EXTRA_USE_CONFIG_ONLY_API,
+                                false,
+                            )
+                    ) {
+                        val config =
+                            this@BackgroundCallerActivity.intent.getParcelableExtra(
+                                ContextualSearchExtras.EXTRA_CONTEXTUAL_SEARCH_CONFIG,
+                                ContextualSearchConfig::class.java,
+                            )
+                        val configWithDisplay =
+                            if (config == null || config.displayId == Display.INVALID_DISPLAY) {
+                                val builder =
+                                    if (config != null) {
+                                        ContextualSearchConfig.Builder(config)
+                                    } else {
+                                        ContextualSearchConfig.Builder()
+                                    }
+                                builder.setDisplayId(display!!.displayId).build()
+                            } else {
+                                config
+                            }
+                        manager.startContextualSearch(configWithDisplay)
+                    } else {
+                        manager.startContextualSearch(this@BackgroundCallerActivity, null)
+                    }
+                    BroadcastMessenger.send(
+                        this@BackgroundCallerActivity,
+                        ContextualSearchMessage.TAG,
+                        ContextualSearchMessage(ContextualSearchMessage.RESULT_OK),
+                    )
+                } catch (e: SecurityException) {
+                    Log.d(TAG, "Caught expected SecurityException", e)
+                    BroadcastMessenger.send(
+                        this@BackgroundCallerActivity,
+                        ContextualSearchMessage.TAG,
+                        ContextualSearchMessage(ContextualSearchMessage.RESULT_EXCEPTION),
+                    )
+                }
+                finish()
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.d(TAG, "onCreate")
+        registerReceiver(
+            invokeReceiver,
+            IntentFilter(ACTION_START_SEARCH),
+            Context.RECEIVER_EXPORTED,
+        )
         WATCHER?.instance = this
         WATCHER?.created?.countDown()
     }
@@ -47,45 +110,24 @@ class BackgroundCallerActivity : Activity() {
     override fun onStop() {
         super.onStop()
         Log.d(TAG, "onStop")
-        val manager = getSystemService(ContextualSearchManager::class.java)
-        try {
-            if (intent.getBooleanExtra(ContextualSearchExtras.EXTRA_USE_CONFIG_ONLY_API, false)) {
-                val config =
-                    intent.getParcelableExtra(
-                        ContextualSearchExtras.EXTRA_CONTEXTUAL_SEARCH_CONFIG,
-                        ContextualSearchConfig::class.java,
-                    )
-                val configWithDisplay =
-                    if (config == null || config.displayId == Display.INVALID_DISPLAY) {
-                        val builder =
-                            if (config != null) ContextualSearchConfig.Builder(config)
-                            else ContextualSearchConfig.Builder()
-                        builder.setDisplayId(display!!.displayId).build()
-                    } else {
-                        config
-                    }
-                manager.startContextualSearch(configWithDisplay)
-            } else {
-                manager.startContextualSearch(this, null)
-            }
-            BroadcastMessenger.send(
-                this,
-                ContextualSearchMessage.TAG,
-                ContextualSearchMessage(ContextualSearchMessage.RESULT_OK),
-            )
-        } catch (e: SecurityException) {
-            BroadcastMessenger.send(
-                this,
-                ContextualSearchMessage.TAG,
-                ContextualSearchMessage(ContextualSearchMessage.RESULT_EXCEPTION),
-            )
-        }
-        finish()
+        BroadcastMessenger.send(
+            this,
+            STOPPED_TAG,
+            ContextualSearchMessage(ContextualSearchMessage.RESULT_OK),
+        )
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        Log.d(TAG, "onDestroy")
+        unregisterReceiver(invokeReceiver)
     }
 
     companion object {
         private val TAG = BackgroundCallerActivity::class.java.simpleName
         val RESUMED_TAG = "$TAG.RESUMED"
+        val STOPPED_TAG = "$TAG.STOPPED"
+        const val ACTION_START_SEARCH = "android.contextualsearch.caller.ACTION_START_SEARCH"
         var WATCHER: Watcher? = null
             set(value) {
                 if (field == null) {
