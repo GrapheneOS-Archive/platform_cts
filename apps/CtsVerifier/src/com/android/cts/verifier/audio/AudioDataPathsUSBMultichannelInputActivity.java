@@ -292,6 +292,10 @@ public class AudioDataPathsUSBMultichannelInputActivity extends AudioDataPathsBa
             TestModule module = new TestModule(
                     AudioDeviceInfo.TYPE_USB_DEVICE, mDetectedSampleRate, mDetectedOutChannelCount,
                     AudioDeviceInfo.TYPE_USB_DEVICE, mDetectedSampleRate, mDetectedInChannelCount);
+            // MMAP NOIRQ hardware capture paths are typically only supported for mono/stereo
+            // streams in Android audio architecture and are not supported for 4-channel capture.
+            // Disable MMAP test modes to test multichannel paths exclusively via Legacy modes.
+            module.setCanRunMMAP(false);
             module.setSectionTitle("USB Multichannel Input (Analysis Ch: " + channelIndex + ")");
             module.setAnalysisChannel(channelIndex);
             module.mEncoding = mDetectedEncoding;
