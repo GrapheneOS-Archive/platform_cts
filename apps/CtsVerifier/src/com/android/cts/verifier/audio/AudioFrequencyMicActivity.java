@@ -180,6 +180,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
                                 //fft stuff
                                 mData.mData[i] = value;
                             }
+                            mWaveWriter.onDataReady(mData.mData);
                             double[] halfMagnitude =
                                     mFrequencyAnalyzer.computeWhiteNoisePeakSpectrum(mData);
 
@@ -529,6 +530,12 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
                                 + " with address "
                                 + mic.getAddress());
             }
+            if (isSaveWaveFile()) {
+                mWaveWriter.create(
+                        getArtifactDir(getTestInfo()),
+                        getSubTestName(mCurrentTest),
+                        mSamplingRate);
+            }
             mSRecorder.startRecording(mic);
             try {
                 Thread.sleep(durationMs);
@@ -542,6 +549,7 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
                 Log.i(TAG, "Test id " + mTestId + " no routed microphone found");
                 mErrorMessage = "No routed microphone found";
                 mSRecorder.stopRecording();
+                mWaveWriter.close();
                 return false;
             }
             if (mTestId == TEST_NOISE) {
@@ -551,9 +559,11 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
                 Log.i(TAG, "Test id " + mTestId + " not using external usb reference microphone");
                 mErrorMessage = "Not using external usb reference microphone";
                 mSRecorder.stopRecording();
+                mWaveWriter.close();
                 return false;
             }
             mSRecorder.stopRecording();
+            mWaveWriter.close();
             return true;
         }
         public void sendMessage(int testId, int msgType, String str) {
@@ -872,5 +882,22 @@ public class AudioFrequencyMicActivity extends AudioFrequencyActivity {
         builder.addAllBaseBandSpecs(bandSpecsToProto(baseBandSpecsArray));
 
         recordBuilder.setAudioFrequencyMic(builder.build());
+    }
+
+    private String getSubTestName(int testId) {
+        switch (testId) {
+            case TEST_NOISE -> {
+                return "noise";
+            }
+            case TEST_USB_BACKGROUND -> {
+                return "usb_background";
+            }
+            case TEST_USB_NOISE -> {
+                return "usb_noise";
+            }
+            default -> {
+                return "undefined";
+            }
+        }
     }
 }

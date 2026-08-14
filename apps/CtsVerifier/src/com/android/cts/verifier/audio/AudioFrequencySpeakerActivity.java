@@ -143,6 +143,7 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity {
                                 }
                                 index++;
                             }
+                            mWaveWriter.onDataReady(mData.mData);
                             double[] halfMagnitude =
                                     mFrequencyAnalyzer.computeWhiteNoisePeakSpectrum(mData);
                             mFreqAverageMain.setData(halfMagnitude, false); //average all of them!
@@ -314,6 +315,12 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity {
         }
 
         private void play() {
+            if (isSaveWaveFile()) {
+                mWaveWriter.create(
+                        getArtifactDir(getTestInfo()),
+                        getSubTestName(mCurrentTest),
+                        mSamplingRate);
+            }
             mSRecorder.startRecording();
             mSPlayer.play(true);
 
@@ -325,6 +332,7 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity {
 
             mSPlayer.play(false);
             mSRecorder.stopRecording();
+            mWaveWriter.close();
         }
 
         private void sendMessage(String str) {
@@ -580,5 +588,22 @@ public class AudioFrequencySpeakerActivity extends AudioFrequencyActivity {
         builder.addAllBaseBandSpecs(bandSpecsToProto(baseBandSpecsArray));
 
         recordBuilder.setAudioFrequencySpeaker(builder.build());
+    }
+
+    private String getSubTestName(int testId) {
+        switch (testId) {
+            case 0 -> {
+                return "background";
+            }
+            case 1 -> {
+                return "left";
+            }
+            case 2 -> {
+                return "right";
+            }
+            default -> {
+                return "undefined";
+            }
+        }
     }
 }
