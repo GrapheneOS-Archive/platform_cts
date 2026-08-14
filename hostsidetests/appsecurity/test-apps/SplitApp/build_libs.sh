@@ -17,14 +17,14 @@
 
 # Please change NDK_BUILD to point to the appropriate ndk-build in NDK. It's recommended to
 # use the NDK with maximum backward compatibility, such as the NDK bundle in Android SDK.
-NDK_BUILD="$HOME/Android/android-ndk-r16b/ndk-build"
+NDK_BUILD="${NDK_BUILD:-$HOME/Downloads/android-ndk-r29/ndk-build}"
 
 function generateCopyRightComment() {
   local year="$1"
   local isAndroidManifest="$2"
-  local lineComment='#'
-  local copyrightStart=""
-  local copyrightEnd=""
+  local lineComment='//'
+  local copyrightStart=$'//\n'
+  local copyrightEnd=$'\n//'
   local commentStart=""
   local commentEnd=""
   if [[ -n "$isAndroidManifest" ]]; then
@@ -35,7 +35,7 @@ function generateCopyRightComment() {
     commentEnd='-->'
   fi
 
-  copyrightInMk=$(
+  copyrightInBp=$(
     cat <<COPYRIGHT_COMMENT
 ${copyrightStart}${lineComment} Copyright (C) ${year} The Android Open Source Project
 ${lineComment}
@@ -53,22 +53,9 @@ ${lineComment} limitations under the License.${copyrightEnd}
 
 ${commentStart}${lineComment} Automatically generated file from build_libs.sh.${commentEnd}
 ${commentStart}${lineComment} DO NOT MODIFY THIS FILE.${commentEnd}
-
 COPYRIGHT_COMMENT
   )
-  echo "${copyrightInMk}"
-}
-
-function generateLibsAndroidMk {
-  local targetFile=$1
-  local copyrightInMk=$(generateCopyRightComment "2015")
-  (
-    cat <<LIBS_ANDROID_MK
-${copyrightInMk}
-include \$(call all-subdir-makefiles)
-LIBS_ANDROID_MK
-  ) >"${targetFile}"
-
+  echo "${copyrightInBp}"
 }
 
 function generateAndroidManifest {
@@ -90,55 +77,69 @@ ANDROIDMANIFEST
 
 }
 
-function generateModuleForContentPartialMk {
+function generateModuleForContentPartialBp {
   local arch="$1"
   local packagePartialName="$2"
   local rawDir="$3"
-  local aaptRevisionFlags="$4"
+  local revisionCodeFlag="$4"
+
+  local extraFlag=""
+  if [[ -n "$revisionCodeFlag" ]]; then
+    extraFlag=$'\n        "--revision-code '"${revisionCodeFlag}\","
+  fi
 
   localPackage=$(
-    cat <<MODULE_CONTENT_FOR_PARTIAL_MK
+    cat <<MODULE_CONTENT_FOR_PARTIAL_BP
 
-include \$(CLEAR_VARS)
-
-LOCAL_PACKAGE_NAME := CtsSplitApp${packagePartialName}_${arch}
-LOCAL_SDK_VERSION := current
-
-LOCAL_JAVA_RESOURCE_DIRS := ${rawDir}
-
-# tag this module as a cts test artifact
-LOCAL_COMPATIBILITY_SUITE := cts general-tests
-
-LOCAL_CERTIFICATE := cts/hostsidetests/appsecurity/certs/cts-testkey1
-LOCAL_AAPT_FLAGS := --version-code 100 --replace-version${aaptRevisionFlags}
-
-include \$(BUILD_CTS_SUPPORT_PACKAGE)
-MODULE_CONTENT_FOR_PARTIAL_MK
+android_test_helper_app {
+    name: "CtsSplitApp${packagePartialName}_${arch}",
+    defaults: ["cts_support_defaults"],
+    sdk_version: "current",
+    java_resource_dirs: ["${rawDir}"],
+    // tag this module as a cts test artifact
+    test_suites: [
+        "general-tests",
+    ],
+    certificate: ":cts-testkey1",
+    aaptflags: [
+        "--version-code 100",
+        "--replace-version",${extraFlag}
+    ],
+}
+MODULE_CONTENT_FOR_PARTIAL_BP
   )
   echo "${localPackage}"
 }
 
-function generateAndroidMk() {
+function generateAndroidBp() {
   local targetFile="$1"
   local arch="$2"
-  local copyrightInMk=$(generateCopyRightComment "2014")
-  local baseSplitMkModule=$(generateModuleForContentPartialMk "${arch}" "" "raw" "")
-  local revisionSplitMkModule=$(generateModuleForContentPartialMk "${arch}" "_revision12" \
-      "raw_revision" " --revision-code 12")
+  local copyrightInBp=$(generateCopyRightComment "2014")
+  local baseSplitBpModule=$(generateModuleForContentPartialBp "${arch}" "" "raw" "")
+  local revisionSplitBpModule=$(generateModuleForContentPartialBp "${arch}" "_revision12" "raw_revision" "12")
 
   (
-    cat <<LIBS_ARCH_ANDROID_MK
-#
-${copyrightInMk}
-LOCAL_PATH := \$(call my-dir)
-${baseSplitMkModule}
-${revisionSplitMkModule}
-LIBS_ARCH_ANDROID_MK
+    cat <<LIBS_ARCH_ANDROID_BP
+${copyrightInBp}
+
+package {
+    default_team: "trendy_team_framework_android_packages",
+    // See: http://go/android-license-faq
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+${baseSplitBpModule}
+${revisionSplitBpModule}
+LIBS_ARCH_ANDROID_BP
   ) >"${targetFile}"
 }
 
 # Go build everything
-rm -rf libs
+rm -rf tmp obj libs_legacy
+if [ -d libs ]; then
+  mv libs libs_legacy
+fi
+mkdir -p libs
+
 cd jni/
 $NDK_BUILD clean
 $NDK_BUILD
@@ -157,13 +158,19 @@ for arch in $(ls libs/); do
     archWithoutDash="${arch//[^a-zA-Z0-9_]/_}"
     generateAndroidManifest "tmp/$arch/AndroidManifest.xml" "${archWithoutDash}" ""
 
-    generateAndroidMk "tmp/$arch/Android.mk" "$arch"
+    generateAndroidBp "tmp/$arch/Android.bp" "$arch"
   )
 done
 
-generateLibsAndroidMk "tmp/Android.mk"
-
-rm -rf libs
-rm -rf obj
-
+rm -rf libs obj
 mv tmp libs
+
+# Preserve legacy archs (such as armeabi, mips, mips64) from stashed libs
+if [ -d libs_legacy ]; then
+  for arch in $(ls libs_legacy/); do
+    if [ ! -d "libs/$arch" ]; then
+      cp -r "libs_legacy/$arch" "libs/"
+    fi
+  done
+  rm -rf libs_legacy
+fi
