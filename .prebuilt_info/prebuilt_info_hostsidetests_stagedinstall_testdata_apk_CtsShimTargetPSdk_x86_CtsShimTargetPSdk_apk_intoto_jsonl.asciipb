@@ -1,0 +1,15 @@
+drops {
+  android_build_drop {
+    build_id: "16073248"
+    target: "CtsShim"
+    source_file: "multiple.intoto.jsonl"
+  }
+  dest_file: "hostsidetests/stagedinstall/testdata/apk/CtsShimTargetPSdk/x86/CtsShimTargetPSdk.apk.intoto.jsonl"
+  version: ""
+  version_group: ""
+  git_project: "platform/cts"
+  git_branch: "main"
+  transform: TRANSFORM_NONE
+  transform_options {
+  }
+}
