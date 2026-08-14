@@ -24,6 +24,8 @@ import com.android.tradefed.result.TestDescription;
 import com.android.tradefed.result.TestResult;
 import com.android.tradefed.result.TestRunResult;
 import com.android.tradefed.testtype.IDeviceTest;
+import com.android.tradefed.invoker.TestInformation;
+import com.android.tradefed.testtype.junit4.AfterClassWithInfo;
 
 import org.junit.After;
 import org.junit.Before;
@@ -34,10 +36,17 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Base class for context cross profile tests.
+ *
+ * <p>This base class supplies single reusable user and profile instances across tests
+ * to reduce test execution overhead and prevent out-of-memory issues.
  */
 public class BaseContextCrossProfileTest implements IDeviceTest {
 
     private static final int USER_SYSTEM = 0; // From the UserHandle class.
+
+    private static int sTestUserId = -1;
+    private static int sTestProfileId = -1;
+    private static int sTestProfileParentId = -1;
 
     /** Whether multi-user is supported. */
     protected boolean mSupportsSecondaryUsers;
@@ -101,20 +110,54 @@ public class BaseContextCrossProfileTest implements IDeviceTest {
     }
 
     /**
+     * Gets or creates a managed profile for the given user, returning a cached profile if one
+     * already exists for the specified parent user. Calling this multiple times with the same
+     * parent user returns the same profile.
+     *
      * @param userId the userId of the parent for this profile
-     * @return the userId of the created user
+     * @return the userId of the created or cached profile
      */
-    protected int createProfile(int userId)
+    protected int getOrCreateProfile(int userId)
             throws DeviceNotAvailableException, IllegalStateException {
-        return createUser("--profileOf " + userId + " --managed");
+        // Reuse the profile if it was already created in a previous test for the same parent user
+        // to avoid the overhead of creating and starting a new user, which can cause LMK.
+        if (sTestProfileId != -1) {
+            boolean exists = userExists(sTestProfileId);
+            if (sTestProfileParentId == userId && exists) {
+                CLog.d("Reusing existing test profile: " + sTestProfileId
+                        + " for parent user: " + userId);
+                return sTestProfileId;
+            }
+            if (exists) {
+                CLog.d("Removing existing test profile " + sTestProfileId
+                           + " because parent userId changed ("
+                           + sTestProfileParentId + " -> " + userId + ")");
+                getDevice().removeUser(sTestProfileId);
+            }
+            sTestProfileId = -1;
+            sTestProfileParentId = -1;
+        }
+        sTestProfileId = createUser("--profileOf " + userId + " --managed");
+        sTestProfileParentId = userId;
+        return sTestProfileId;
     }
 
     /**
-     * @return the userid of the created user
+     * Gets or creates a secondary user, returning a cached user if one already exists.
+     * Calling this multiple times returns the same user.
+     *
+     * @return the userid of the created or cached user
      */
-    protected int createUser()
+    protected int getOrCreateUser()
             throws DeviceNotAvailableException, IllegalStateException {
-        return createUser("");
+        // Reuse the user if it was already created in a previous test to avoid
+        // the overhead of creating and starting a new user, which can cause LMK.
+        if (sTestUserId != -1 && userExists(sTestUserId)) {
+            CLog.d("Reusing existing test user: " + sTestUserId);
+            return sTestUserId;
+        }
+        sTestUserId = createUser("");
+        return sTestUserId;
     }
 
     private int createUser(String extraParam)
@@ -190,9 +233,49 @@ public class BaseContextCrossProfileTest implements IDeviceTest {
 
     private void removeTestUsers() throws Exception {
         for (int userId : getDevice().listUsers()) {
-            if (!mFixedUsers.contains(userId)) {
+            // Do not remove the cached test user/profile as they will be reused.
+            // They will be cleaned up in tearDownClass.
+            if (!mFixedUsers.contains(userId)
+                    && userId != sTestUserId
+                    && userId != sTestProfileId) {
                 getDevice().removeUser(userId);
             }
+        }
+    }
+
+    /**
+     * Checks if a user with the given ID exists on the device.
+     *
+     * @param userId the ID of the user to check
+     * @return true if the user exists, false otherwise
+     */
+    private boolean userExists(int userId) throws DeviceNotAvailableException {
+        return getDevice().listUsers().contains(userId);
+    }
+
+    /**
+     * Cleans up the cached test user and profile created during the test run.
+     *
+     * @param testInfo the {@link TestInformation} containing device info
+     */
+    @AfterClassWithInfo
+    public static void tearDownClass(TestInformation testInfo) throws Exception {
+        if (sTestUserId != -1) {
+            try {
+                testInfo.getDevice().removeUser(sTestUserId);
+            } catch (DeviceNotAvailableException e) {
+                CLog.e("Failed to remove test user " + sTestUserId, e);
+            }
+            sTestUserId = -1;
+        }
+        if (sTestProfileId != -1) {
+            try {
+                testInfo.getDevice().removeUser(sTestProfileId);
+            } catch (DeviceNotAvailableException e) {
+                CLog.e("Failed to remove test profile " + sTestProfileId, e);
+            }
+            sTestProfileId = -1;
+            sTestProfileParentId = -1;
         }
     }
 }
