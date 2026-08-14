@@ -68,7 +68,6 @@ class PackageSetInstallerTest : BaseAppSecurityTest() {
     @Parameterized.Parameter(1)
     lateinit var testName: String
 
-    @Before
     @After
     fun uninstallTestPackages() {
         device.uninstallPackage(TARGET_PKG)
