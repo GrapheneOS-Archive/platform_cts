@@ -32,6 +32,7 @@ import android.widget.TextView;
 import com.android.cts.verifier.R;
 import com.android.cts.verifier.audio.analyzers.FrequencyAnalyzer;
 import com.android.cts.verifier.audio.audiolib.AudioDeviceUtils;
+import com.android.cts.verifier.audio.base.AudioDataConsumer;
 import com.android.cts.verifier.audio.wavelib.DspBufferDouble;
 import com.android.cts.verifier.audio.wavelib.VectorAverage;
 
@@ -61,7 +62,6 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
     TextView mLoopbackStatusText;
     ProgressBar mProgressBar;
     private boolean mSupportsWired = false;
-    private short[] mAudioShortArray2;
 
     private final int mBlockSizeSamples = 1024;
     private final int mSamplingRate = 48000;
@@ -123,61 +123,33 @@ public class AudioFrequencyLineActivity extends AudioFrequencyActivity {
         mSPlayer.setBalance(0.5f);
 
         mSRecorder =
-                new SoundRecorderObject(mSamplingRate, mBlockSizeSamples, mSelectedRecordSource) {
-                    @Override
-                    public void periodicNotification(AudioRecord recorder) {
-                        int samplesAvailable = mPipe.availableToRead();
-                        int samplesNeeded = mBlockSizeSamples;
-                        if (samplesAvailable >= samplesNeeded) {
-                            mPipe.read(mAudioShortArray2, 0, samplesNeeded);
+                new SoundRecorderObjectBuilder()
+                        .setSamplingRate(mSamplingRate)
+                        .setBlockSize(mBlockSizeSamples)
+                        .setSelectedRecordSource(mSelectedRecordSource)
+                        .registerConsumer(
+                                new AudioDataConsumer() {
+                                    @Override
+                                    public void onDataReady(double[] data) {
+                                        System.arraycopy(data, 0, mData.mData, 0, mBlockSizeSamples);
+                                        double[] halfMagnitude =
+                                                mFrequencyAnalyzer.computeWhiteNoisePeakSpectrum(mData);
+                                        mWaveWriter.onDataReady(mData.mData);
+                                        mFreqAverageMain.setData(halfMagnitude, false); //average all of them!
 
-                            //compute stuff.
-                            double maxval = Math.pow(2, 15);
-                            int clipcount = 0;
-                            double cliplevel = (maxval-10) / maxval;
-                            double sum = 0;
-                            double maxabs = 0;
-                            int i;
-                            int index = 0;
-
-                            for (i = 0; i < samplesNeeded; i++) {
-                                double value = mAudioShortArray2[i] / maxval;
-                                double valueabs = Math.abs(value);
-
-                                if (valueabs > maxabs) {
-                                    maxabs = valueabs;
-                                }
-
-                                if (valueabs > cliplevel) {
-                                    clipcount++;
-                                }
-
-                                sum += value * value;
-                                //fft stuff
-                                if (index < mBlockSizeSamples) {
-                                    mData.mData[index] = value;
-                                }
-                                index++;
-                            }
-                            mWaveWriter.onDataReady(mData.mData);
-                            double[] halfMagnitude =
-                                    mFrequencyAnalyzer.computeWhiteNoisePeakSpectrum(mData);
-                            mFreqAverageMain.setData(halfMagnitude, false); //average all of them!
-
-                            switch(mCurrentTest) {
-                                case 0:
-                                    mFreqAverage0.setData(halfMagnitude, false);
-                                    break;
-                                case 1:
-                                    mFreqAverage1.setData(halfMagnitude, false);
-                                    break;
-                            }
-                        }
-                    }
-                };
+                                        switch(mCurrentTest) {
+                                            case 0:
+                                                mFreqAverage0.setData(halfMagnitude, false);
+                                                break;
+                                            case 1:
+                                                mFreqAverage1.setData(halfMagnitude, false);
+                                                break;
+                                        }
+                                    }
+                                })
+                        .build();
 
         //Init FFT stuff
-        mAudioShortArray2 = new short[mBlockSizeSamples*2];
         mData = new DspBufferDouble(mBlockSizeSamples);
         mFrequencyAnalyzer = new FrequencyAnalyzer.Builder().setWindowSize(mBlockSizeSamples).build();
 

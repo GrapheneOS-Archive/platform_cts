@@ -22,6 +22,8 @@ import android.content.DialogInterface;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.Menu;
@@ -401,6 +403,77 @@ public abstract class AudioFrequencyActivity extends AudioTestBaseActivity {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Builder for creating and configuring a {@link SoundRecorderObject}
+     * with automated pipe reading and normalization for {@link AudioDataConsumer} instances.
+     */
+    public static class SoundRecorderObjectBuilder {
+        private static final double MAX_VAL = Math.pow(2, 15);
+
+        private int mSamplingRate = 48000;
+        private int mBlockSizeSamples = 4096;
+        private int mSelectedRecordSource = MediaRecorder.AudioSource.UNPROCESSED;
+        private final List<AudioDataConsumer> mConsumers = new ArrayList<>();
+        private short[] mAudioShortArray;
+        private double[] mDoubleData;
+        private SoundRecorderObject mRecorderObject;
+
+        public SoundRecorderObjectBuilder setSamplingRate(int samplingRate) {
+            mSamplingRate = samplingRate;
+            return this;
+        }
+
+        public SoundRecorderObjectBuilder setBlockSize(int blockSize) {
+            mBlockSizeSamples = blockSize;
+            return this;
+        }
+
+        public SoundRecorderObjectBuilder setSelectedRecordSource(int recordSource) {
+            mSelectedRecordSource = recordSource;
+            return this;
+        }
+
+        public SoundRecorderObjectBuilder registerConsumer(AudioDataConsumer consumer) {
+            if (mRecorderObject != null) {
+                throw new IllegalStateException(
+                        "Cannot register consumer after SoundRecorderObject is built.");
+            }
+            if (consumer != null && !mConsumers.contains(consumer)) {
+                mConsumers.add(consumer);
+            }
+            return this;
+        }
+
+        public SoundRecorderObject getSoundRecorderObject() {
+            return mRecorderObject;
+        }
+
+        public SoundRecorderObject build() {
+            if (mRecorderObject == null) {
+                mAudioShortArray = new short[mBlockSizeSamples];
+                mDoubleData = new double[mBlockSizeSamples];
+
+                mRecorderObject = new SoundRecorderObject(mSamplingRate, mBlockSizeSamples, mSelectedRecordSource) {
+                    @Override
+                    public void periodicNotification(AudioRecord recorder) {
+                        while (mPipe.availableToRead() >= mBlockSizeSamples) {
+                            mPipe.read(mAudioShortArray, 0, mBlockSizeSamples);
+                            for (int i = 0; i < mBlockSizeSamples; i++) {
+                                mDoubleData[i] = mAudioShortArray[i] / MAX_VAL;
+                            }
+                            for (AudioDataConsumer consumer : mConsumers) {
+                                if (consumer != null) {
+                                    consumer.onDataReady(mDoubleData);
+                                }
+                            }
+                        }
+                    }
+                };
+            }
+            return mRecorderObject;
         }
     }
 }
