@@ -22,6 +22,7 @@ import android.os.Handler
 import android.os.Looper
 import android.server.wm.WindowManagerStateHelper
 import android.view.Display
+import android.view.InputDevice
 import com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity
 import com.android.compatibility.common.util.TestUtils.waitOn
 import java.util.concurrent.TimeUnit
@@ -70,8 +71,8 @@ class InputDeviceAssociationByDescriptor private constructor(
             }, PERMISSION_ASSOCIATE_INPUT_DEVICE_TO_DISPLAY)
 
             waitForDeviceUpdatesUntil {
-                val inputDevice = inputManager.getInputDevice(deviceId)!!
-                inputDevice.associatedDisplayId == display.displayId
+                val inputDevice = getDeviceByDescriptor(descriptor)
+                inputDevice != null && inputDevice.associatedDisplayId == display.displayId
             }
 
             // Before continuing, ensure the display has finished any transitions. Associating an
@@ -94,9 +95,19 @@ class InputDeviceAssociationByDescriptor private constructor(
             }, PERMISSION_ASSOCIATE_INPUT_DEVICE_TO_DISPLAY)
 
             waitForDeviceUpdatesUntil {
-                val inputDevice = inputManager.getInputDevice(deviceId)
-                inputDevice?.associatedDisplayId?.let { it == Display.INVALID_DISPLAY } ?: true
+                val inputDevice = getDeviceByDescriptor(descriptor)
+                inputDevice == null || inputDevice.associatedDisplayId == Display.INVALID_DISPLAY
             }
+        }
+
+        private fun getDeviceByDescriptor(descriptor: String): InputDevice? {
+            for (id in inputManager.inputDeviceIds) {
+                val device = inputManager.getInputDevice(id)
+                if (device != null && device.descriptor == descriptor) {
+                    return device
+                }
+            }
+            return null
         }
 
         private fun waitForDeviceUpdatesUntil(condition: () -> Boolean) {
