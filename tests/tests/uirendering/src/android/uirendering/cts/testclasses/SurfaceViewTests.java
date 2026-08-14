@@ -17,6 +17,8 @@ package android.uirendering.cts.testclasses;
 
 import static android.view.flags.Flags.FLAG_SURFACE_VIEW_SET_COMPOSITION_ORDER;
 
+import static com.android.graphics.surfaceflinger.flags.Flags.FLAG_BLUR_OUTLINE_REGIONS;
+
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -27,7 +29,9 @@ import android.graphics.Bitmap.Config;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.HardwareBufferRenderer;
+import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.RenderNode;
@@ -54,6 +58,7 @@ import android.uirendering.cts.util.BitmapAsserter;
 import android.view.BlurRegion;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.OutlineBlurRegion;
 import android.view.PixelCopy;
 import android.view.RoundedRectBlurRegion;
 import android.view.SurfaceControl;
@@ -687,6 +692,47 @@ public class SurfaceViewTests extends ActivityTestBase {
     @Test
     @ApiTest(
             apis = {
+                "android.view.OutlineBlurRegion#OutlineBlurRegion",
+                "android.view.OutlineBlurRegion#copy",
+                "android.view.OutlineBlurRegion#getAlpha",
+                "android.view.OutlineBlurRegion#getBlurRadius",
+                "android.view.OutlineBlurRegion#getOutline",
+                "android.view.OutlineBlurRegion#setAlpha",
+                "android.view.OutlineBlurRegion#setBlurRadius",
+                "android.view.OutlineBlurRegion#setOutline"
+            })
+    @RequiresFlagsEnabled(FLAG_BLUR_OUTLINE_REGIONS)
+    public void testOutlineBlurRegionAttributes() {
+        Outline outline = new Outline();
+        Rect rect = new Rect(0, 0, TEST_WIDTH, TEST_HEIGHT);
+        outline.setRect(rect);
+        OutlineBlurRegion blurRegionOne = new OutlineBlurRegion();
+        blurRegionOne.setAlpha(1.0f);
+        blurRegionOne.setBlurRadius(10.0f);
+        blurRegionOne.setOutline(outline);
+        Assert.assertEquals(1.0f, blurRegionOne.getAlpha(), 0.0f);
+        Assert.assertEquals(10.0f, blurRegionOne.getBlurRadius(), 0.0f);
+        Assert.assertNotNull(blurRegionOne.getOutline());
+        OutlineBlurRegion blurRegionTwo = blurRegionOne.copy();
+        Assert.assertEquals(blurRegionOne, blurRegionTwo);
+
+        Path trianglePath = new Path();
+        trianglePath.moveTo(TEST_WIDTH / 2.0f, 0.0f);
+        trianglePath.lineTo(TEST_WIDTH, TEST_HEIGHT);
+        trianglePath.lineTo(0.0f, TEST_HEIGHT);
+        trianglePath.close();
+        outline.setPath(trianglePath);
+
+        blurRegionOne.setOutline(outline);
+        Assert.assertNotEquals(blurRegionOne, blurRegionTwo);
+
+        OutlineBlurRegion blurRegionThree = blurRegionOne.copy();
+        Assert.assertEquals(blurRegionOne, blurRegionThree);
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
                 "android.view.SurfaceView#setBlurRegions",
                 "android.view.SurfaceView#getBlurRegions"
             })
@@ -972,6 +1018,102 @@ public class SurfaceViewTests extends ActivityTestBase {
                     });
 
             // Verify after clearing blur regions
+            waitForScreenshottable();
+            BitmapAsserter.assertBitmapsAreSimilar(
+                    initialScreenshot,
+                    mScreenshotter.takeScreenshot(testInfo),
+                    new ExactComparer(),
+                    "");
+        } finally {
+            activity.reset();
+        }
+    }
+
+    @Test
+    @ApiTest(
+            apis = {
+                "android.view.SurfaceView#setBlurRegions",
+                "android.view.SurfaceView#getBlurRegions"
+            })
+    @RequiresFlagsEnabled(FLAG_BLUR_OUTLINE_REGIONS)
+    public void surfaceViewSetOutlineBlurRegions() throws InterruptedException {
+        SurfaceViewHelper helper =
+                new SurfaceViewHelper(
+                        (canvas, width, height) -> {
+                            Assert.assertNotNull(canvas);
+                            Paint redPaint = new Paint();
+                            redPaint.setColor(Color.RED);
+                            Paint bluePaint = new Paint();
+                            bluePaint.setColor(Color.BLUE);
+                            // Draw left half blue, right half red.
+                            canvas.drawRect(0.0f, 0.0f, width / 2.0f, height, bluePaint);
+                            canvas.drawRect(width / 2.0f, 0.0f, width, height, redPaint);
+                        });
+        DrawActivity activity = getActivity();
+        try {
+            TestPositionInfo testInfo =
+                    activity.enqueueRenderSpecAndWait(
+                            R.layout.frame_layout, null, helper, true, false);
+            assertTrue(helper.hasSurface());
+            waitForScreenshottable();
+            Bitmap initialScreenshot = mScreenshotter.takeScreenshot(testInfo);
+
+            int width = helper.getSurfaceView().getWidth();
+            int height = helper.getSurfaceView().getHeight();
+            float centerX = width / 2.0f;
+            float centerY = height / 2.0f;
+            float radius = 20.0f;
+            float blurRadius = 10.0f;
+
+            // Create an arbitrary polygon (triangle) outline positioned in the center to test
+            // arbitrary path blurring,
+            Outline outline = new Outline();
+            Path trianglePath = new Path();
+            trianglePath.moveTo(centerX, centerY - radius);
+            trianglePath.lineTo(centerX + radius, centerY + radius);
+            trianglePath.lineTo(centerX - radius, centerY + radius);
+            trianglePath.close();
+            outline.setPath(trianglePath);
+
+            OutlineBlurRegion blurRegionOne = new OutlineBlurRegion(outline, 1.0f, blurRadius);
+            ArrayList<BlurRegion> blurRegions = new ArrayList<>();
+            blurRegions.add(blurRegionOne);
+
+            activity.runOnUiThread(
+                    () -> {
+                        helper.getSurfaceView().setBlurRegions(blurRegions);
+                        List<BlurRegion> currentRegions = helper.getSurfaceView().getBlurRegions();
+                        Assert.assertEquals(1, currentRegions.size());
+                    });
+            waitForScreenshottable();
+
+            // Calculate an inner rectangle completely enclosed inside the triangular outline.
+            int innerRectOffset = (int) (radius * 0.3f);
+            Rect innerRect =
+                    new Rect(
+                            (int) (centerX - innerRectOffset),
+                            (int) (centerY + radius * 0.2f - innerRectOffset),
+                            (int) (centerX + innerRectOffset),
+                            (int) (centerY + radius * 0.2f + innerRectOffset));
+
+            // Verify the blurred region using BlurRegionVerifier on the inner rectangle.
+            Bitmap blurredScreenshot = mScreenshotter.takeScreenshot(testInfo);
+            BitmapAsserter.assertBitmapIsVerified(
+                    blurredScreenshot, new BlurRegionVerifier(innerRect, 10, 3), "");
+
+            // Verify that regions outside the centered blur triangle retain their original colors.
+            int offset = 10;
+            Assert.assertEquals(Color.BLUE, blurredScreenshot.getPixel(offset, offset));
+            Assert.assertEquals(Color.RED, blurredScreenshot.getPixel(TEST_WIDTH - offset, offset));
+
+            activity.runOnUiThread(
+                    () -> {
+                        helper.getSurfaceView().setBlurRegions(null);
+                        List<BlurRegion> currentRegions = helper.getSurfaceView().getBlurRegions();
+                        Assert.assertEquals(0, currentRegions.size());
+                    });
+
+            // Verify after clearing blur regions.
             waitForScreenshottable();
             BitmapAsserter.assertBitmapsAreSimilar(
                     initialScreenshot,
