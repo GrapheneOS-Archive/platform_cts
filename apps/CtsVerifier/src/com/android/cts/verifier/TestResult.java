@@ -42,6 +42,7 @@ public class TestResult {
     public static final int TEST_RESULT_PASSED = 1;
     public static final int TEST_RESULT_FAILED = 2;
     public static final String TEST_START_TIME = "start_time";
+    public static final String TEST_END_TIME = "end_time";
     public static final String TEST_IS_CONTAINER = "is_container";
 
     private static final String TEST_NAME = "name";
@@ -170,6 +171,9 @@ public class TestResult {
         Intent data = new Intent(activity, activity.getClass());
         if (activityIntent.hasExtra(TEST_START_TIME)) {
             data.putExtra(TEST_START_TIME, activityIntent.getLongExtra(TEST_START_TIME, 0));
+        }
+        if (activityIntent.hasExtra(TEST_END_TIME)) {
+            data.putExtra(TEST_END_TIME, activityIntent.getLongExtra(TEST_END_TIME, 0));
         }
         addResultData(data, testResult, testName, testDetails, reportLog, historyCollection);
         return data;
