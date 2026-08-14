@@ -27,9 +27,11 @@ import android.media.MediaSync;
 import android.media.MediaTimestamp;
 import android.media.PlaybackParams;
 import android.media.SyncParams;
+import android.media.cts.AudioHelper;
 import android.media.cts.MediaStubActivity;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresDevice;
 import android.test.ActivityInstrumentationTestCase2;
@@ -38,8 +40,8 @@ import android.view.Surface;
 
 import androidx.test.filters.SmallTest;
 
-import com.android.compatibility.common.util.MediaUtils;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
+import com.android.compatibility.common.util.MediaUtils;
 import com.android.compatibility.common.util.Preconditions;
 
 import java.io.IOException;
@@ -412,6 +414,9 @@ public class MediaSyncTest extends ActivityInstrumentationTestCase2<MediaStubAct
         final int limit = 5;
         String info = "";
         Preconditions.assertTestFileExists(inputResource);
+        if (AudioHelper.isRelaxedTimingDevice()) {
+            timeOutMs *= 2;
+        }
         for (int tries = 0; ; ++tries) {
             // Run test
             final AtomicBoolean completed = new AtomicBoolean();
@@ -423,9 +428,22 @@ public class MediaSyncTest extends ActivityInstrumentationTestCase2<MediaStubAct
                             audio, video, playbackRate, state));
                 }
             });
+            final long startTimeMs = SystemClock.elapsedRealtime();
             decodingThread.start();
-            decodingThread.join(timeOutMs);
-            assertTrue("timed out decoding to end-of-stream", completed.get());
+            decodingThread.join(timeOutMs * 2);
+            final long elapsedMs = SystemClock.elapsedRealtime() - startTimeMs;
+            if (completed.get()) {
+                if (elapsedMs <= timeOutMs) {
+                    Log.d(LOG_TAG, "playAV passed in " + elapsedMs + " ms (timeout: "
+                            + timeOutMs + " ms)");
+                } else {
+                    fail("Timing failure: decoding to end-of-stream took " + elapsedMs + " ms"
+                            + ", exceeding timeout " + timeOutMs + " ms");
+                }
+            } else {
+                fail("Timeout failure: timed out decoding to end-of-stream after " + elapsedMs
+                        + " ms (timeout: " + timeOutMs + " ms)");
+            }
 
             // Examine results
             if (!state.mTimeValid) return;
