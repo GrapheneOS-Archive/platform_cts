@@ -74,6 +74,7 @@ public abstract class InteractiveVerifierActivity extends PassFailButtons.Activi
     protected static final int WAIT_FOR_USER = 5;
     protected static final int RETEST_AFTER_LONG_DELAY = 6;
     protected static final int READY_AFTER_LONG_DELAY = 7;
+    protected static final int WAIT_FOR_ASYNC = 8;
 
     protected static final int NOTIFICATION_ID = 1001;
 
@@ -273,6 +274,7 @@ public abstract class InteractiveVerifierActivity extends PassFailButtons.Activi
             case SETUP:
             case READY:
             case RETEST:
+            case WAIT_FOR_ASYNC:
                 status.setImageResource(R.drawable.fs_clock);
                 break;
 
@@ -365,7 +367,8 @@ public abstract class InteractiveVerifierActivity extends PassFailButtons.Activi
                 break;
 
             case WAIT_FOR_USER:
-                Log.i(TAG, "waiting for user: " + mCurrentTest.getClass().getSimpleName());
+            case WAIT_FOR_ASYNC:
+                Log.i(TAG, "waiting for user/async: " + mCurrentTest.getClass().getSimpleName());
                 break;
 
             case READY_AFTER_LONG_DELAY:

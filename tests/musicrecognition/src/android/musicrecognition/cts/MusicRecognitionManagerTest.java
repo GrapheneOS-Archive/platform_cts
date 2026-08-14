@@ -15,8 +15,7 @@
  */
 package android.musicrecognition.cts;
 
-import static androidx.test.InstrumentationRegistry.getContext;
-import static androidx.test.InstrumentationRegistry.getInstrumentation;
+import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.compatibility.common.util.ShellUtils.runShellCommand;
 
@@ -33,6 +32,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import android.app.AppOpsManager;
 import android.content.Context;
@@ -52,7 +52,9 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.RequiredServiceRule;
+import com.android.compatibility.common.util.SystemUtil;
 
 import com.google.common.util.concurrent.MoreExecutors;
 
@@ -92,7 +94,7 @@ public class MusicRecognitionManagerTest {
         // Grant permission to call the api.
         escalateTestPermissions();
 
-        mManager = getContext().getSystemService(MusicRecognitionManager.class);
+        mManager = getInstrumentation().getContext().getSystemService(MusicRecognitionManager.class);
         mWatcher = CtsMusicRecognitionService.setWatcher();
         // Tell MusicRecognitionManagerService to use our no-op service instead.
         setService(CtsMusicRecognitionService.SERVICE_COMPONENT.flattenToString());
@@ -259,6 +261,42 @@ public class MusicRecognitionManagerTest {
                         anyInt(), anyString(), anyBoolean());
     }
 
+    @Test
+    @CddTest(requirement = "9.8.12")
+    public void testEgressRequiresUserConsent() throws Exception {
+        final AppOpsManager appOpsManager =
+                getInstrumentation().getContext().getSystemService(AppOpsManager.class);
+        final int uid = Process.myUid();
+
+        // Drop the app op explicitly without revoking the runtime permission to prevent instrument
+        // crash
+        SystemUtil.runWithShellPermissionIdentity(
+                () ->
+                        appOpsManager.setUidMode(
+                                AppOpsManager.OPSTR_RECORD_AUDIO, uid, AppOpsManager.MODE_IGNORED));
+
+        getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity(android.Manifest.permission.MANAGE_MUSIC_RECOGNITION);
+
+        try {
+            invokeMusicRecognitionApi();
+
+            verify(mCallback, timeout(VERIFY_TIMEOUT_MS))
+                    .onRecognitionFailed(
+                            any(),
+                            eq(MusicRecognitionManager.RECOGNITION_FAILED_AUDIO_UNAVAILABLE));
+
+            verifyNoMoreInteractions(mCallback);
+        } finally {
+            SystemUtil.runWithShellPermissionIdentity(
+                    () ->
+                            appOpsManager.setUidMode(
+                                    AppOpsManager.OPSTR_RECORD_AUDIO,
+                                    uid,
+                                    AppOpsManager.MODE_ALLOWED));
+        }
+    }
 
     private RecognitionRequest invokeMusicRecognitionApi() {
         Log.d(TAG, "Invoking service.");

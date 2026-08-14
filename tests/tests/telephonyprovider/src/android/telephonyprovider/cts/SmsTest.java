@@ -727,6 +727,11 @@ public class SmsTest {
             FLAG_REDACT_OTP_SMS, FLAG_REDACT_OTP_SMS_API, FLAG_REDACT_OTP_APP_COMPAT_API})
     @EnsureHasNoDeviceOwner
     public void testOtpSms_retrieverHashOwningAppCanRead() {
+        assumeTrue(
+                "Skipping test: SMS is not supported on this device",
+                mContext.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING));
+
         final String message =
                 SmsOtpTestHelper.TEST_OTP_SMS_BODY
                         + " "
@@ -1227,7 +1232,7 @@ public class SmsTest {
                         mRoleManager.addRoleHolderAsUser(
                                 roleName,
                                 packageName,
-                                0,
+                                RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
                                 android.os.Process.myUserHandle(),
                                 getContext().getMainExecutor(),
                                 success -> {
@@ -1247,7 +1252,7 @@ public class SmsTest {
                         mRoleManager.removeRoleHolderAsUser(
                                 roleName,
                                 packageName,
-                                0,
+                                RoleManager.MANAGE_HOLDERS_FLAG_DONT_KILL_APP,
                                 Process.myUserHandle(),
                                 getContext().getMainExecutor(),
                                 success -> {

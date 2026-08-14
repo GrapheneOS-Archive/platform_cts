@@ -78,6 +78,7 @@ android_test {
     ],
     data: [
         ":CompanionDeviceTestApp",
+        ":CompanionDeviceTestAppDifferentKey",
     ],
     per_testcase_directory: true,
     compile_multilib: "both",

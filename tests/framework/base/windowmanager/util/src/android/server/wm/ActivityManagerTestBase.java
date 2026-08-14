@@ -184,6 +184,7 @@ import com.android.compatibility.common.util.GestureNavSwitchHelper;
 import com.android.compatibility.common.util.SystemUtil;
 import com.android.compatibility.common.util.UserHelper;
 
+import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.rules.ErrorCollector;
 import org.junit.rules.ExternalResource;
@@ -1200,6 +1201,36 @@ public abstract class ActivityManagerTestBase {
                 FEATURE_LEANBACK, FEATURE_WATCH, FEATURE_EMBEDDED, FEATURE_AUTOMOTIVE)
                 && getSupportsInsecureLockScreen();
     }
+
+    @ClassRule
+    public static final ExternalResource sNavigationModeRule = new ExternalResource() {
+        private boolean mIsOriginalGestureMode = false;
+        private boolean mHasNavigationBar = false;
+
+        @Override
+        protected void before() throws Throwable {
+            if (sGestureNavSwitchHelper == null) {
+                sGestureNavSwitchHelper = new GestureNavSwitchHelper();
+            }
+            mHasNavigationBar = sGestureNavSwitchHelper.hasNavigationBar();
+            if (!mHasNavigationBar) {
+                return;
+            }
+            mIsOriginalGestureMode = sGestureNavSwitchHelper.isGestureMode();
+        }
+
+        @Override
+        protected void after() {
+            if (!mHasNavigationBar) {
+                return;
+            }
+            if (mIsOriginalGestureMode) {
+                sGestureNavSwitchHelper.enableGestureNavigationMode();
+            } else {
+                sGestureNavSwitchHelper.enableThreeButtonNavigationMode();
+            }
+        }
+    };
 
     /** Try to enable gesture navigation mode */
     protected void enableAndAssumeGestureNavigationMode() {

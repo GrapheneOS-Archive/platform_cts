@@ -51,6 +51,14 @@ public class AudioBandSpecs {
         mOffset = offset;
     }
 
+    public double getFreqStart() {
+        return mFreqStart;
+    }
+
+    public double getFreqStop() {
+        return mFreqStop;
+    }
+
     /**
      * Check if the given point is in bounds in this band.
      */

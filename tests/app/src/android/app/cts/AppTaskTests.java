@@ -17,7 +17,10 @@
 package android.app.cts;
 
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
-import static android.content.Context.ACTIVITY_SERVICE;
+import static android.app.cts.CtsAppTestUtils.getAppTask;
+import static android.app.cts.CtsAppTestUtils.getAppTasks;
+import static android.app.cts.CtsAppTestUtils.removeAllAppTasks;
+import static android.app.cts.CtsAppTestUtils.waitAndAssertCondition;
 import static android.content.Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS;
 import static android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK;
 import static android.content.Intent.FLAG_ACTIVITY_NEW_DOCUMENT;
@@ -25,7 +28,6 @@ import static android.content.Intent.FLAG_ACTIVITY_NEW_TASK;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import android.app.Activity;
 import android.app.ActivityManager;
@@ -37,12 +39,10 @@ import android.app.stubs.MockTopResumedReporterActivity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.os.SystemClock;
-import android.util.Log;
 
-import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.FlakyTest;
 import androidx.test.filters.MediumTest;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.rule.ActivityTestRule;
 import androidx.test.runner.AndroidJUnit4;
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
@@ -59,7 +59,6 @@ import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 
 /**
  * atest CtsAppTestCases:AppTaskTests
@@ -70,9 +69,6 @@ import java.util.function.BooleanSupplier;
 public class AppTaskTests {
 
     private static final String TAG = AppTaskTests.class.getSimpleName();
-
-    private static final long TIME_SLICE_MS = 1000;
-    private static final long WAIT_RETRIES = 5;
 
     private static final String EXTRA_KEY = "key";
     private static final String EXTRA_VALUE = "some_value";
@@ -100,7 +96,7 @@ public class AppTaskTests {
         mInstrumentation = InstrumentationRegistry.getInstrumentation();
         mLifecycleMonitor = ActivityLifecycleMonitorRegistry.getInstance();
         mTargetContext = mInstrumentation.getTargetContext();
-        removeAllAppTasks();
+        removeAllAppTasks(mTargetContext);
     }
 
     /**
@@ -109,7 +105,7 @@ public class AppTaskTests {
     @Test
     public void testSingleAppTask() throws Exception {
         final Activity a1 = mActivityRule.launchActivity(null);
-        final List<ActivityManager.AppTask> appTasks = getAppTasks();
+        final List<ActivityManager.AppTask> appTasks = getAppTasks(mTargetContext);
         assertTrue(appTasks.size() == 1);
         assertTrue(appTasks.get(0).getTaskInfo().topActivity.equals(a1.getComponentName()));
     }
@@ -123,7 +119,7 @@ public class AppTaskTests {
         for (int i = 0; i < 5; i++) {
             activities.add(mActivityRule.launchActivity(null));
         }
-        final List<ActivityManager.AppTask> appTasks = getAppTasks();
+        final List<ActivityManager.AppTask> appTasks = getAppTasks(mTargetContext);
         assertTrue(appTasks.size() == activities.size());
         for (int i = 0; i < appTasks.size(); i++) {
             assertTrue(appTasks.get(i).getTaskInfo().topActivity.equals(
@@ -137,9 +133,11 @@ public class AppTaskTests {
     @Test
     public void testFinishAndRemoveTask() throws Exception {
         final Activity a1 = mActivityRule.launchActivity(null);
-        waitAndAssertCondition(() -> getAppTasks().size() == 1, "Expected 1 running task");
-        getAppTask(a1).finishAndRemoveTask();
-        waitAndAssertCondition(() -> getAppTasks().isEmpty(), "Expected no running tasks");
+        waitAndAssertCondition(() -> getAppTasks(mTargetContext).size() == 1,
+                "Expected 1 running task");
+        getAppTask(mTargetContext, a1).finishAndRemoveTask();
+        waitAndAssertCondition(() -> getAppTasks(mTargetContext).isEmpty(),
+                "Expected no running tasks");
     }
 
     /**
@@ -174,7 +172,7 @@ public class AppTaskTests {
             }
         });
 
-        final ActivityManager.AppTask appTask = getAppTask(firstActivity);
+        final ActivityManager.AppTask appTask = getAppTask(mTargetContext, firstActivity);
         appTask.moveToFront();
         // Different form factors may force tasks to be multi-window (e.g. in freeform windowing
         // mode). a1 would still be resumed and visible without a lifecycle change even when
@@ -195,13 +193,14 @@ public class AppTaskTests {
     @Test
     public void testStartActivityInTask_NoNewTask() throws Exception {
         final Activity a1 = mActivityRule.launchActivity(null);
-        final ActivityManager.AppTask task = getAppTask(a1);
+        final ActivityManager.AppTask task = getAppTask(mTargetContext, a1);
         final Intent intent = new Intent();
         intent.setComponent(new ComponentName(mTargetContext, MockListActivity.class));
         task.startActivity(mTargetContext, intent, null);
-        waitAndAssertCondition(
-                () -> getAppTask(a1) != null && getAppTask(a1).getTaskInfo().numActivities == 2,
-                "Waiting for activity launch");
+        waitAndAssertCondition(() -> {
+            final ActivityManager.AppTask appTask = getAppTask(getAppTasks(mTargetContext), a1);
+            return appTask != null && appTask.getTaskInfo().numActivities == 2;
+        }, "Waiting for activity launch");
 
         final ActivityManager.RecentTaskInfo taskInfo = task.getTaskInfo();
         assertTrue(taskInfo.numActivities == 2);
@@ -216,7 +215,7 @@ public class AppTaskTests {
     @Test
     public void testStartActivityInTask_NewTask() throws Exception {
         final Activity a1 = mActivityRule.launchActivity(null);
-        final ActivityManager.AppTask task = getAppTask(a1);
+        final ActivityManager.AppTask task = getAppTask(mTargetContext, a1);
         final Intent intent = new Intent();
         intent.setComponent(new ComponentName(mTargetContext, MockActivity.class));
         intent.setFlags(FLAG_ACTIVITY_NEW_TASK);
@@ -233,7 +232,7 @@ public class AppTaskTests {
     @Test
     public void testSetExcludeFromRecents() throws Exception {
         final Activity a1 = mActivityRule.launchActivity(null);
-        final ActivityManager.AppTask t1 = getAppTask(a1);
+        final ActivityManager.AppTask t1 = getAppTask(mTargetContext, a1);
 
         t1.setExcludeFromRecents(true);
         assertTrue((t1.getTaskInfo().baseIntent.getFlags() & FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
@@ -250,69 +249,9 @@ public class AppTaskTests {
     @ApiTest(apis = {"android.app.ActivityManager.AppTask#getTaskInfo"})
     public void testBaseIntentHasExtras() throws Exception {
         final Activity a1 = mActivityRule.launchActivity(null);
-        final List<ActivityManager.AppTask> appTasks = getAppTasks();
+        final List<ActivityManager.AppTask> appTasks = getAppTasks(mTargetContext);
         final ActivityManager.AppTask t1 = appTasks.get(0);
         assertTrue(t1.getTaskInfo().baseIntent.getStringExtra(EXTRA_KEY).equals(EXTRA_VALUE));
-    }
-
-    /**
-     * @return all the {@param ActivityManager.AppTask}s for the current app.
-     */
-    private List<ActivityManager.AppTask> getAppTasks() {
-        ActivityManager am = (ActivityManager) mTargetContext.getSystemService(ACTIVITY_SERVICE);
-        return am.getAppTasks();
-    }
-
-    /**
-     * @return the {@param ActivityManager.AppTask} for the associated activity.
-     */
-    private ActivityManager.AppTask getAppTask(Activity activity) {
-        waitAndAssertCondition(() -> getAppTask(getAppTasks(), activity) != null,
-                "Waiting for app task");
-        return getAppTask(getAppTasks(), activity);
-    }
-
-    private ActivityManager.AppTask getAppTask(List<ActivityManager.AppTask> appTasks,
-            Activity activity) {
-        for (ActivityManager.AppTask task : appTasks) {
-            if (task.getTaskInfo().taskId == activity.getTaskId()) {
-                return task;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Removes all the app tasks the test app.
-     */
-    private void removeAllAppTasks() {
-        final List<ActivityManager.AppTask> appTasks = getAppTasks();
-        for (ActivityManager.AppTask task : appTasks) {
-            try {
-                task.finishAndRemoveTask();
-            } catch (IllegalArgumentException e) {
-                // There may be a timing issue that the task is removing.
-                Log.w(TAG, "Task=" + task + " does not exist.");
-            }
-        }
-        waitAndAssertCondition(() -> getAppTasks().isEmpty(),
-                "Expected no app tasks after all removed");
-    }
-
-    private void waitAndAssertCondition(BooleanSupplier condition, String failMsgContext) {
-        long count = 0;
-        while (true) {
-            if (condition.getAsBoolean()) {
-                // Condition passed
-                return;
-            } else if (count >= (WAIT_RETRIES)) {
-                // Timed out
-                fail("Timed out waiting for: " + failMsgContext);
-            } else {
-                count++;
-                SystemClock.sleep(TIME_SLICE_MS);
-            }
-        }
     }
 
     private class BooleanValue {

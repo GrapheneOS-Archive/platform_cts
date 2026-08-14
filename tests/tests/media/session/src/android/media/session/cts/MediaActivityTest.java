@@ -19,6 +19,7 @@ package android.media.session.cts;
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
@@ -29,7 +30,10 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.hardware.hdmi.HdmiControlManager;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceVolumeManager;
+import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioTrack;
 import android.media.session.MediaSession;
 import android.os.ConditionVariable;
 import android.os.Handler;
@@ -45,6 +49,8 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.UserType;
 import com.android.bedstead.harrier.annotations.UserTest;
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
 
 import org.junit.After;
@@ -102,7 +108,7 @@ public class MediaActivityTest {
 
         mContext = mInstrumentation.getContext();
         mAudioManager = (AudioManager) mContext.getSystemService(Context.AUDIO_SERVICE);
-        mUseFixedVolume = mAudioManager.isVolumeFixed();
+        mUseFixedVolume = isVolumeFixedOrFull();
 
         mStreamVolumeMap.clear();
         for (Integer stream : ALL_VOLUME_STREAMS) {
@@ -181,16 +187,61 @@ public class MediaActivityTest {
         }
     }
 
-    /** Tests whether volume key changes volume with the session's stream. */
+    /**
+     * Tests that volume keys change the session stream's volume while the session is alive and
+     * actively playing audio on that stream.
+     */
     @Test
     @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
-    public void testVolumeKey_whileSessionAlive() throws Exception {
+    public void testVolumeKey_sessionAliveWithAudioPlayback_controlsSessionStream()
+            throws Exception {
+        assumeFalse("Test skipped on automotive target", isAutomotive());
+        assumeFalse("Test skipped due to full volume device", mUseFixedVolume);
+
+        int sessionStream =
+                mSession.getController()
+                        .getPlaybackInfo()
+                        .getAudioAttributes()
+                        .getVolumeControlStream();
+        int testKeyCode =
+                mStreamVolumeMap.get(sessionStream)
+                                == mAudioManager.getStreamMinVolume(sessionStream)
+                        ? KeyEvent.KEYCODE_VOLUME_UP
+                        : KeyEvent.KEYCODE_VOLUME_DOWN;
+
+        AudioTrack track = null;
+        try {
+            track = createAndStartAudioTrack(sessionStream);
+            // The key event can be ignored and show volume panel instead. Use polling.
+            assertWithMessage("failed to adjust stream volume that foreground activity want")
+                    .that(
+                            pollingCheck(
+                                    () -> {
+                                        sendKeyEvent(testKeyCode);
+                                        return mStreamVolumeMap.get(sessionStream)
+                                                != mAudioManager.getStreamVolume(sessionStream);
+                                    }))
+                    .isTrue();
+        } finally {
+            if (track != null) {
+                track.stop();
+                track.release();
+            }
+        }
+    }
+
+    /**
+     * Tests that volume keys change the session stream's volume while the session is alive but not
+     * playing audio.
+     */
+    // TODO(b/544629480): This test enforces the buggy behaviour. Remove it when the bug is fixed.
+    @Test
+    @UserTest({UserType.INITIAL_USER, UserType.WORK_PROFILE, UserType.SECONDARY_USER})
+    public void testVolumeKey_sessionAliveWithoutAudioPlayback_stillControlsSessionStream()
+            throws Exception {
         assumeTrue(/* message= */ "Test skipped on automotive target",
                 !isAutomotive());
-        if (mUseFixedVolume) {
-            Log.i(TAG, "testVolumeKey_whileSessionAlive skipped due to full volume device");
-            return;
-        }
+        assumeFalse("Test skipped due to full volume device", mUseFixedVolume);
 
         final int testStream = mSession.getController().getPlaybackInfo().getAudioAttributes()
                 .getVolumeControlStream();
@@ -326,6 +377,54 @@ public class MediaActivityTest {
             }
         }
         return pollingCount >= 0;
+    }
+
+    private AudioTrack createAndStartAudioTrack(int streamType) {
+        int sampleRate = 44100;
+        int channelConfig = AudioFormat.CHANNEL_OUT_MONO;
+        int audioFormat = AudioFormat.ENCODING_PCM_16BIT;
+        int frameCount = 44100;
+        int bufferSize = frameCount * 2;
+        byte[] audioData = new byte[bufferSize];
+
+        AudioTrack track =
+                new AudioTrack.Builder()
+                        .setAudioAttributes(
+                                new AudioAttributes.Builder()
+                                        .setLegacyStreamType(streamType)
+                                        .build())
+                        .setAudioFormat(
+                                new AudioFormat.Builder()
+                                        .setSampleRate(sampleRate)
+                                        .setChannelMask(channelConfig)
+                                        .setEncoding(audioFormat)
+                                        .build())
+                        .setBufferSizeInBytes(bufferSize)
+                        .setTransferMode(AudioTrack.MODE_STATIC)
+                        .build();
+
+        track.write(audioData, 0, audioData.length);
+        track.setLoopPoints(0, frameCount, -1);
+        track.play();
+        return track;
+    }
+
+    private boolean isVolumeFixedOrFull() {
+        if (mAudioManager.isVolumeFixed()) {
+            return true;
+        }
+        AudioDeviceVolumeManager audioDeviceVolumeManager =
+                mContext.getSystemService(AudioDeviceVolumeManager.class);
+        if (audioDeviceVolumeManager == null) {
+            return false;
+        }
+        try (PermissionContext p =
+                TestApis.permissions()
+                        .withPermission(
+                                Manifest.permission.MODIFY_AUDIO_ROUTING,
+                                Manifest.permission.QUERY_AUDIO_STATE)) {
+            return audioDeviceVolumeManager.isFullVolumeDevice();
+        }
     }
 
     private boolean isAutomotive() {

@@ -15,6 +15,9 @@
  */
 package android.content.pm.cts.shortcutmanager;
 
+import static android.content.pm.cts.util.PackageTestUtils.setPackageAppLockEnabledScoped;
+import static android.content.pm.cts.util.PackageTestUtils.setLskfScoped;
+
 import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.assertWith;
@@ -22,15 +25,25 @@ import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.retryUntil;
 import static com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.setDefaultLauncher;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.appwidget.flags.Flags;
 import android.content.Context;
 import android.content.pm.LauncherApps;
+import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
+import android.content.pm.cts.util.AppLockSupportRule;
+import android.content.pm.cts.util.RequiresAppLockSupported;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.UserHandle;
+import android.platform.test.annotations.DisabledOnRavenwood;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
 import androidx.test.filters.SmallTest;
@@ -40,6 +53,7 @@ import androidx.test.runner.AndroidJUnit4;
 import com.android.compatibility.common.util.CddTest;
 import com.android.server.pm.shortcutmanagertest.ShortcutManagerTestUtils.ShortcutListAsserter;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -55,6 +69,12 @@ import java.util.function.Predicate;
 @SmallTest
 @RunWith(AndroidJUnit4.class)
 public class ShortcutManagerLauncherCallbackTest extends ShortcutManagerCtsTestsBase {
+
+    @Rule
+    public final AppLockSupportRule mAppLockSupportRule = new AppLockSupportRule();
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static class MyCallback extends LauncherApps.Callback {
         private final HashSet<String> mInterestedPackages = new HashSet<String>();
@@ -378,5 +398,73 @@ public class ShortcutManagerLauncherCallbackTest extends ShortcutManagerCtsTests
                 }
             });
         }
+    }
+
+    @Test
+    @DisabledOnRavenwood(blockedBy = PackageManager.class)
+    @RequiresAppLockSupported
+    @RequiresFlagsEnabled({
+        Flags.FLAG_APP_LOCK_WIDGET_REMOVAL,
+        android.security.Flags.FLAG_APP_LOCK_APIS
+    })
+    public void testShortcut_onAppLock_isRemovedAndThenRestored() throws Exception {
+        final String shortcutId = "app_lock_test_shortcut";
+        final String packageName = mPackageContext1.getPackageName();
+        final MyCallback launcherCallback = new MyCallback(packageName);
+        final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+        setDefaultLauncher(getInstrumentation(), mLauncherContext1);
+
+        try (AutoCloseable withCallback = registerLauncherCallbackScoped(mLauncherContext1,
+                launcherCallback, mainHandler);
+                AutoCloseable withLskf = setLskfScoped()) {
+            runWithCaller(mPackageContext1, () -> {
+                assertThat(getManager().setDynamicShortcuts(list(makeShortcut(shortcutId))))
+                        .isTrue();
+            });
+
+            runWithCaller(mLauncherContext1, () -> {
+                getLauncherApps().pinShortcuts(packageName, list(shortcutId), getUserHandle());
+            });
+
+            retryUntil(() -> launcherCallback.isShortcutById(shortcutId, ShortcutInfo::isEnabled),
+                    "Callback not called for initial setup.");
+            launcherCallback.assertCalled(mPackageContext1).haveIds(shortcutId);
+            launcherCallback.reset();
+
+            try (AutoCloseable withAppLock = setPackageAppLockEnabledScoped(packageName,
+                    mPackageContext1.getPackageManager())) {
+                retryUntil(() -> launcherCallback.isCalled() && launcherCallback.getList().isEmpty(),
+                        "Callback not called after enabling App Lock");
+
+                assertThat(launcherCallback.getList()).isEmpty();
+            }
+            launcherCallback.reset();
+
+            retryUntil(() -> launcherCallback.isShortcutById(shortcutId, ShortcutInfo::isEnabled),
+                    "Callback not called after disabling App Lock");
+
+            launcherCallback.assertCalled(mPackageContext1).haveIds(shortcutId);
+        }
+    }
+
+    /**
+     * Registers a launcher callback for the duration of the scope.
+     *
+     * @param context The context (launcher) to register the callback with.
+     * @param callback The callback to register.
+     * @param handler The handler for the callback.
+     * @return An AutoCloseable that unregisters the callback on close.
+     */
+    private AutoCloseable registerLauncherCallbackScoped(Context context,
+            LauncherApps.Callback callback, Handler handler) throws Exception {
+        runWithCaller(context, () -> {
+            getLauncherApps().registerCallback(callback, handler);
+        });
+        return () -> {
+            runWithCaller(context, () -> {
+                getLauncherApps().unregisterCallback(callback);
+            });
+        };
     }
 }

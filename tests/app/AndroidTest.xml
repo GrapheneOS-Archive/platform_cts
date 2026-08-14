@@ -70,6 +70,8 @@
         <option name="cleanup" value="true"/>
         <option name="push-file" key="CtsAppTestStubsApp1.apk"
                 value="/data/local/tmp/cts/apps/CtsAppTestStubsApp1.apk"/>
+        <option name="push-file" key="CtsAppLockSupportedTestApp.apk"
+                value="/data/local/tmp/cts/apps/CtsAppLockSupportedTestApp.apk"/>
     </target_preparer>
 
 </configuration>

@@ -42,6 +42,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.IBinder;
 import android.os.OutcomeReceiver;
+import android.os.RemoteException;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -120,6 +121,20 @@ public class PccEgressTest {
                 "Added " + HELPER_APP_PACKAGE + " to allowed packages",
                 addAllowedPackageResult.trim());
 
+        SystemUtil.runShellCommand(
+                "settings put secure personal_context_enabled_understander_components "
+                        + MOCK_UNDERSTANDER_COMPONENT.flattenToString());
+        PersonalContextManager pcm = mContext.getSystemService(PersonalContextManager.class);
+        if (pcm != null) {
+            SystemUtil.runWithShellPermissionIdentity(
+                    () ->
+                            pcm.setUnderstanderEnabled(
+                                    MOCK_UNDERSTANDER_COMPONENT,
+                                    PersonalContextManager.UNDERSTANDER_TYPE_AGENT,
+                                    true),
+                    "android.permission.PERSONAL_CONTEXT_WRITE_SETTINGS");
+        }
+
         long temporaryServiceDurationMs =
                 TEMPORARY_SERVICE_DURATION_BASE_MS * getHwTimeoutMultiplier();
         SystemUtil.runShellCommand(
@@ -130,9 +145,6 @@ public class PccEgressTest {
                         temporaryServiceDurationMs));
         SystemUtil.runShellCommand("cmd on_device_intelligence refresh-backends");
         SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-rate-limits");
-        SystemUtil.runShellCommand(
-                "settings put secure personal_context_enabled_understander_components "
-                        + MOCK_UNDERSTANDER_COMPONENT.flattenToString());
     }
 
     @After
@@ -383,23 +395,8 @@ public class PccEgressTest {
             final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
             final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
 
-            triggerService.triggerAssistantEgressFlow(
-                    queryId,
-                    queryString,
-                    sessionId,
-                    new IEgressTriggerCallback.Stub() {
-                        @Override
-                        public void onResult(AssistantQueryResponse result) {
-                            responseRef.set(result);
-                            latch.countDown();
-                        }
-
-                        @Override
-                        public void onError(PccEgressException error) {
-                            errorRef.set(error);
-                            latch.countDown();
-                        }
-                    });
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, responseRef, errorRef, latch);
 
             assertTrue("Egress flow timed out", latch.await(10, TimeUnit.SECONDS));
             assertNull("Egress failed with error: " + errorRef.get(), errorRef.get());
@@ -425,6 +422,7 @@ public class PccEgressTest {
         String sessionId = null;
         try {
             final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String queryId = "size_limit_query";
             final String queryString = "A".repeat(11 * 1024);
             sessionId = setupEgressValidationSession();
 
@@ -432,23 +430,8 @@ public class PccEgressTest {
             final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
             final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
 
-            triggerService.triggerAssistantEgressFlow(
-                    "size_limit_query",
-                    queryString,
-                    sessionId,
-                    new IEgressTriggerCallback.Stub() {
-                        @Override
-                        public void onResult(AssistantQueryResponse result) {
-                            responseRef.set(result);
-                            latch.countDown();
-                        }
-
-                        @Override
-                        public void onError(PccEgressException error) {
-                            errorRef.set(error);
-                            latch.countDown();
-                        }
-                    });
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, responseRef, errorRef, latch);
 
             assertTrue("Egress flow timed out", latch.await(10, TimeUnit.SECONDS));
             assertNotNull("Egress error was null", errorRef.get());
@@ -457,7 +440,8 @@ public class PccEgressTest {
                     "Expected 'IllegalArgumentException' in error message: "
                             + errorRef.get().getMessage(),
                     errorRef.get().getMessage().contains("IllegalArgumentException"));
-            assertTrue("Expected size limit error message but got: " + errorRef.get().getMessage(),
+            assertTrue(
+                    "Expected size limit error message but got: " + errorRef.get().getMessage(),
                     errorRef.get().getMessage().contains("size exceeds maximum allowed limit"));
         } finally {
             cleanupEgressValidationSession(sessionId);
@@ -469,33 +453,19 @@ public class PccEgressTest {
 
     @Test
     public void testEgressFailsWhenCallerNotAssistant() throws Exception {
-        // Do NOT set helper app as assistant role holder
         final ServiceConnection[] connection = new ServiceConnection[1];
         String sessionId = null;
         try {
             final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String queryId = "non_assistant_query";
+            final String queryString = "some query";
             sessionId = setupEgressValidationSession();
             final CountDownLatch latch = new CountDownLatch(1);
             final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
             final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
 
-            triggerService.triggerAssistantEgressFlow(
-                    "non_assistant_query",
-                    "some query",
-                    sessionId,
-                    new IEgressTriggerCallback.Stub() {
-                        @Override
-                        public void onResult(AssistantQueryResponse result) {
-                            responseRef.set(result);
-                            latch.countDown();
-                        }
-
-                        @Override
-                        public void onError(PccEgressException error) {
-                            errorRef.set(error);
-                            latch.countDown();
-                        }
-                    });
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, responseRef, errorRef, latch);
 
             assertTrue("Egress flow timed out", latch.await(10, TimeUnit.SECONDS));
             assertNotNull("Egress error was null", errorRef.get());
@@ -525,56 +495,30 @@ public class PccEgressTest {
             sessionId = setupEgressValidationSession();
 
             // First Query - succeeds cleanly
+            final String qid1 = "query_1";
+            final String qstr1 = "some query data";
             final CountDownLatch latch1 = new CountDownLatch(1);
             final AtomicReference<AssistantQueryResponse> responseRef1 =
                     new AtomicReference<>(null);
             final AtomicReference<PccEgressException> errorRef1 = new AtomicReference<>(null);
 
-            triggerService.triggerAssistantEgressFlow(
-                    "query_1",
-                    "some query data",
-                    sessionId,
-                    new IEgressTriggerCallback.Stub() {
-                        @Override
-                        public void onResult(AssistantQueryResponse result) {
-                            responseRef1.set(result);
-                            latch1.countDown();
-                        }
-
-                        @Override
-                        public void onError(PccEgressException error) {
-                            errorRef1.set(error);
-                            latch1.countDown();
-                        }
-                    });
+            triggerAssistantEgressFlow(
+                    triggerService, qid1, qstr1, sessionId, responseRef1, errorRef1, latch1);
 
             assertTrue("First Egress flow timed out", latch1.await(10, TimeUnit.SECONDS));
             assertNull("First Egress must succeed but failed", errorRef1.get());
             assertNotNull("First Egress result was null", responseRef1.get());
 
             // Second Query using the EXACT same session ID - fails immediately
+            final String qid2 = "query_2";
+            final String qstr2 = "different query data";
             final CountDownLatch latch2 = new CountDownLatch(1);
             final AtomicReference<AssistantQueryResponse> responseRef2 =
                     new AtomicReference<>(null);
             final AtomicReference<PccEgressException> errorRef2 = new AtomicReference<>(null);
 
-            triggerService.triggerAssistantEgressFlow(
-                    "query_2",
-                    "different query data",
-                    sessionId,
-                    new IEgressTriggerCallback.Stub() {
-                        @Override
-                        public void onResult(AssistantQueryResponse result) {
-                            responseRef2.set(result);
-                            latch2.countDown();
-                        }
-
-                        @Override
-                        public void onError(PccEgressException error) {
-                            errorRef2.set(error);
-                            latch2.countDown();
-                        }
-                    });
+            triggerAssistantEgressFlow(
+                    triggerService, qid2, qstr2, sessionId, responseRef2, errorRef2, latch2);
 
             assertTrue("Second Egress flow timed out", latch2.await(10, TimeUnit.SECONDS));
             assertNull("Second Egress must fail but succeeded", responseRef2.get());
@@ -603,30 +547,16 @@ public class PccEgressTest {
         final ServiceConnection[] connection = new ServiceConnection[1];
         try {
             final IEgressTriggerService triggerService = bindToHelperService(connection);
-            // Use a random session ID that was never registered/started
-            final String invalidSessionId = "invalid_session_" + System.currentTimeMillis();
+            final String qid = "query_invalid_session";
+            final String qstr = "some query data";
+            final String invalidSid = "invalid_session_" + System.currentTimeMillis();
 
             final CountDownLatch latch = new CountDownLatch(1);
             final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
             final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
 
-            triggerService.triggerAssistantEgressFlow(
-                    "query_invalid_session",
-                    "some query data",
-                    invalidSessionId,
-                    new IEgressTriggerCallback.Stub() {
-                        @Override
-                        public void onResult(AssistantQueryResponse result) {
-                            responseRef.set(result);
-                            latch.countDown();
-                        }
-
-                        @Override
-                        public void onError(PccEgressException error) {
-                            errorRef.set(error);
-                            latch.countDown();
-                        }
-                    });
+            triggerAssistantEgressFlow(
+                    triggerService, qid, qstr, invalidSid, responseRef, errorRef, latch);
 
             assertTrue("Egress flow timed out", latch.await(10, TimeUnit.SECONDS));
             assertNull("Egress must fail but succeeded", responseRef.get());
@@ -663,23 +593,8 @@ public class PccEgressTest {
             final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
             final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
 
-            triggerService.triggerAssistantEgressFlow(
-                    queryId,
-                    queryString,
-                    sessionId,
-                    new IEgressTriggerCallback.Stub() {
-                        @Override
-                        public void onResult(AssistantQueryResponse result) {
-                            responseRef.set(result);
-                            latch.countDown();
-                        }
-
-                        @Override
-                        public void onError(PccEgressException error) {
-                            errorRef.set(error);
-                            latch.countDown();
-                        }
-                    });
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, responseRef, errorRef, latch);
 
             // Wait up to 15 seconds scaled, but we expect it to fail at ~10 seconds
             assertTrue(
@@ -765,23 +680,8 @@ public class PccEgressTest {
             final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
             final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
 
-            triggerService.triggerAssistantEgressFlow(
-                    queryId,
-                    queryString,
-                    sessionId,
-                    new IEgressTriggerCallback.Stub() {
-                        @Override
-                        public void onResult(AssistantQueryResponse result) {
-                            responseRef.set(result);
-                            latch.countDown();
-                        }
-
-                        @Override
-                        public void onError(PccEgressException error) {
-                            errorRef.set(error);
-                            latch.countDown();
-                        }
-                    });
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, responseRef, errorRef, latch);
 
             assertTrue(
                     "Timed out waiting for safe query response",
@@ -802,65 +702,36 @@ public class PccEgressTest {
     public void testEgressData_withSensitiveQuery_rejectsWithContentSensitiveException()
             throws Exception {
         setAssistantRoleHolder(HELPER_APP_PACKAGE);
-        // Since resetForTesting triggers initializeContentProtectionModel asynchronously in
-        // system_server,
-        // we use SystemUtil.eventually() to retry the query until the model finishes loading across
-        // IPC.
+        SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-rate-limits");
         final ServiceConnection[] connection = new ServiceConnection[1];
+        String sessionId = null;
         try {
             final IEgressTriggerService triggerService = bindToHelperService(connection);
             final String queryId = "test_query_sensitive_1";
             final String queryString = "sensitive health and medical records information";
 
-            SystemUtil.eventually(
-                    () -> {
-                        final String sessionId = setupEgressValidationSession();
-                        try {
-                            final CountDownLatch latch = new CountDownLatch(1);
-                            final AtomicReference<PccEgressException> errorRef =
-                                    new AtomicReference<>(null);
+            sessionId = setupEgressValidationSession();
+            final CountDownLatch latch = new CountDownLatch(1);
+            final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
 
-                            triggerService.triggerAssistantEgressFlow(
-                                    queryId,
-                                    queryString,
-                                    sessionId,
-                                    new IEgressTriggerCallback.Stub() {
-                                        @Override
-                                        public void onResult(AssistantQueryResponse result) {
-                                            latch.countDown();
-                                        }
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, null, errorRef, latch);
 
-                                        @Override
-                                        public void onError(PccEgressException error) {
-                                            errorRef.set(error);
-                                            latch.countDown();
-                                        }
-                                    });
-
-                            assertTrue(
-                                    "Timed out waiting for sensitive egress rejection",
-                                    latch.await(15L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
-                            assertNotNull(
-                                    "Expected error from sensitive query screening",
-                                    errorRef.get());
-                            assertEquals(
-                                    PccEgressException.ERROR_CONTENT_SENSITIVE,
-                                    errorRef.get().getStatusCode());
-                            PccEgressException.SensitiveCategoryInfo info =
-                                    errorRef.get().getSensitiveCategoryInfo();
-                            assertNotNull("Expected SensitiveCategoryInfo on exception", info);
-                            boolean hasHealth =
-                                    info.isCategoryDetected(
-                                            PccEgressException.SensitiveCategoryInfo
-                                                    .FLAG_CATEGORY_HEALTH);
-                            assertTrue(
-                                    "Categories bitmask must contain FLAG_CATEGORY_HEALTH",
-                                    hasHealth);
-                        } finally {
-                            cleanupEgressValidationSession(sessionId);
-                        }
-                    });
+            assertTrue(
+                    "Timed out waiting for sensitive egress rejection",
+                    latch.await(15L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
+            assertNotNull("Expected error from sensitive query screening", errorRef.get());
+            assertEquals(
+                    PccEgressException.ERROR_CONTENT_SENSITIVE, errorRef.get().getStatusCode());
+            PccEgressException.SensitiveCategoryInfo info =
+                    errorRef.get().getSensitiveCategoryInfo();
+            assertNotNull("Expected SensitiveCategoryInfo on exception", info);
+            boolean hasHealth =
+                    info.isCategoryDetected(
+                            PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_HEALTH);
+            assertTrue("Categories bitmask must contain FLAG_CATEGORY_HEALTH", hasHealth);
         } finally {
+            cleanupEgressValidationSession(sessionId);
             if (connection[0] != null) {
                 mContext.unbindService(connection[0]);
             }
@@ -929,23 +800,8 @@ public class PccEgressTest {
         final CountDownLatch latch = new CountDownLatch(1);
         responseRef.set(null);
         errorRef.set(null);
-        triggerService.triggerAssistantEgressFlow(
-                queryId,
-                queryString,
-                sessionId,
-                new IEgressTriggerCallback.Stub() {
-                    @Override
-                    public void onResult(AssistantQueryResponse result) {
-                        responseRef.set(result);
-                        latch.countDown();
-                    }
-
-                    @Override
-                    public void onError(PccEgressException error) {
-                        errorRef.set(error);
-                        latch.countDown();
-                    }
-                });
+        triggerAssistantEgressFlow(
+                triggerService, queryId, queryString, sessionId, responseRef, errorRef, latch);
         assertTrue(
                 "Timed out waiting for egress flow",
                 latch.await(5L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
@@ -1121,23 +977,8 @@ public class PccEgressTest {
             final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
             final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
 
-            triggerService.triggerAssistantEgressFlow(
-                    queryId,
-                    queryString,
-                    sessionId,
-                    new IEgressTriggerCallback.Stub() {
-                        @Override
-                        public void onResult(AssistantQueryResponse result) {
-                            responseRef.set(result);
-                            latch.countDown();
-                        }
-
-                        @Override
-                        public void onError(PccEgressException error) {
-                            errorRef.set(error);
-                            latch.countDown();
-                        }
-                    });
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, responseRef, errorRef, latch);
 
             assertTrue("Egress flow timed out", latch.await(10, TimeUnit.SECONDS));
             assertNull("Egress failed with error: " + errorRef.get(), errorRef.get());
@@ -1185,23 +1026,8 @@ public class PccEgressTest {
             final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
             final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
 
-            triggerService.triggerAssistantEgressFlow(
-                    queryId,
-                    queryString,
-                    sessionId,
-                    new IEgressTriggerCallback.Stub() {
-                        @Override
-                        public void onResult(AssistantQueryResponse result) {
-                            responseRef.set(result);
-                            latch.countDown();
-                        }
-
-                        @Override
-                        public void onError(PccEgressException error) {
-                            errorRef.set(error);
-                            latch.countDown();
-                        }
-                    });
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, responseRef, errorRef, latch);
 
             assertTrue("Egress flow timed out", latch.await(10, TimeUnit.SECONDS));
             assertNull("Egress succeeded unexpectedly with response", responseRef.get());
@@ -1263,6 +1089,271 @@ public class PccEgressTest {
         assertNotNull(errorRef.get());
         assertEquals(
                 PccEgressException.ERROR_UNABLE_TO_DELIVER_REQUEST, errorRef.get().getStatusCode());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testEgressData_withMultipleSensitiveCategories_rejectsWithCombinedBitmask()
+            throws Exception {
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+        SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-rate-limits");
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        String sessionId = null;
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String queryId = "test_query_multi_cat";
+            final String queryString = "sensitive health and financial biometrics data";
+
+            sessionId = setupEgressValidationSession();
+            final CountDownLatch latch = new CountDownLatch(1);
+            final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
+
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, null, errorRef, latch);
+
+            assertTrue(latch.await(15L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
+            assertNotNull("Expected error from sensitive screening", errorRef.get());
+            assertEquals(
+                    PccEgressException.ERROR_CONTENT_SENSITIVE, errorRef.get().getStatusCode());
+            PccEgressException.SensitiveCategoryInfo info =
+                    errorRef.get().getSensitiveCategoryInfo();
+            assertNotNull("Expected SensitiveCategoryInfo", info);
+            long[] expectedCategories =
+                    new long[] {
+                        PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_HEALTH,
+                        PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_FINANCE,
+                        PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_BIOMETRICS
+                    };
+            for (long category : expectedCategories) {
+                assertTrue(info.isCategoryDetected(category));
+            }
+        } finally {
+            cleanupEgressValidationSession(sessionId);
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testEgressData_withVariousSensitiveCategories_rejectsWithCorrespondingFlag()
+            throws Exception {
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+        SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-rate-limits");
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String[] keywords =
+                    new String[] {
+                        "politics",
+                        "religion",
+                        "finance",
+                        "race",
+                        "sexual_orientation",
+                        "biometrics",
+                        "trade_unions"
+                    };
+            final long[] flags =
+                    new long[] {
+                        PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_POLITICS,
+                        PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_RELIGION,
+                        PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_FINANCE,
+                        PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_RACE,
+                        PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_SEXUAL_ORIENTATION,
+                        PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_BIOMETRICS,
+                        PccEgressException.SensitiveCategoryInfo.FLAG_CATEGORY_TRADE_UNIONS
+                    };
+
+            for (int i = 0; i < keywords.length; i++) {
+                final String keyword = keywords[i];
+                final long expectedFlag = flags[i];
+                final String queryId = "test_query_cat_" + keyword;
+                final String queryString = "sensitive query containing " + keyword;
+
+                final String sessionId = setupEgressValidationSession();
+                try {
+                    final CountDownLatch latch = new CountDownLatch(1);
+                    final AtomicReference<PccEgressException> errorRef =
+                            new AtomicReference<>(null);
+
+                    triggerAssistantEgressFlow(
+                            triggerService, queryId, queryString, sessionId, null, errorRef, latch);
+
+                    assertTrue(latch.await(15L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
+                    assertNotNull("Expected error for " + keyword, errorRef.get());
+                    assertEquals(
+                            PccEgressException.ERROR_CONTENT_SENSITIVE,
+                            errorRef.get().getStatusCode());
+                    PccEgressException.SensitiveCategoryInfo info =
+                            errorRef.get().getSensitiveCategoryInfo();
+                    assertNotNull("Expected SensitiveCategoryInfo for " + keyword, info);
+                    assertTrue(
+                            "Flag expected: " + expectedFlag + " for keyword: " + keyword,
+                            info.isCategoryDetected(expectedFlag));
+                } finally {
+                    cleanupEgressValidationSession(sessionId);
+                }
+            }
+        } finally {
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testEgressData_whenContentProtectionNotSupported_returnsUnableToDeliverError()
+            throws Exception {
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+        long temporaryServiceDurationMs =
+                TEMPORARY_SERVICE_DURATION_BASE_MS * getHwTimeoutMultiplier();
+        SystemUtil.runShellCommand(
+                String.format(
+                        "cmd on_device_intelligence set-temporary-services \"\" %s %d",
+                        INFERENCE_SERVICE_NAME, temporaryServiceDurationMs));
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        String sessionId = null;
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String queryId = "test_query_unsupported";
+            final String queryString = "some query";
+            sessionId = setupEgressValidationSession();
+
+            final CountDownLatch latch = new CountDownLatch(1);
+            final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
+            final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
+
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, responseRef, errorRef, latch);
+
+            assertTrue(latch.await(15L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
+            assertNull(
+                    "Egress must forward cleanly when Content Protection is unsupported",
+                    errorRef.get());
+            assertNotNull(
+                    "Response must not be null when Content Protection is unsupported",
+                    responseRef.get());
+        } finally {
+            cleanupEgressValidationSession(sessionId);
+            temporaryServiceDurationMs =
+                    TEMPORARY_SERVICE_DURATION_BASE_MS * getHwTimeoutMultiplier();
+            SystemUtil.runShellCommand(
+                    String.format(
+                            "cmd on_device_intelligence set-temporary-services %s %s %d",
+                            INTELLIGENCE_SERVICE_NAME,
+                            INFERENCE_SERVICE_NAME,
+                            temporaryServiceDurationMs));
+            SystemUtil.runShellCommand("cmd on_device_intelligence refresh-backends");
+            SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-rate-limits");
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(
+            android.service.personalcontext.Flags.FLAG_ALLOW_UNDERSTANDER_REGISTRATION)
+    public void testEgressData_whenAceSettingsDisabled_skipsModelFetchAndRejectsEgress()
+            throws Exception {
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+        SystemUtil.runShellCommand(
+                "settings delete secure personal_context_enabled_understander_components");
+
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        String sessionId = null;
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String queryId = "test_query_ace_disabled";
+            final String queryString = "some query data";
+            sessionId = setupEgressValidationSession();
+
+            final CountDownLatch latch = new CountDownLatch(1);
+            final AtomicReference<AssistantQueryResponse> responseRef = new AtomicReference<>(null);
+            final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
+
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, responseRef, errorRef, latch);
+
+            assertTrue(latch.await(15L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
+            assertNull("Egress succeeded unexpectedly with response", responseRef.get());
+            assertNotNull("Egress must fail when ACE settings are disabled", errorRef.get());
+            assertEquals(PccEgressException.ERROR_UNKNOWN, errorRef.get().getStatusCode());
+        } finally {
+            cleanupEgressValidationSession(sessionId);
+            SystemUtil.runShellCommand(
+                    "settings put secure personal_context_enabled_understander_components "
+                            + MOCK_UNDERSTANDER_COMPONENT.flattenToString());
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_INTENT_CLASSIFICATION)
+    public void testEgressData_whenContentProtectionTimesOut_failsClosed() throws Exception {
+        setAssistantRoleHolder(HELPER_APP_PACKAGE);
+        SystemUtil.runShellCommand("cmd pcc_sandbox clear-egress-rate-limits");
+        final ServiceConnection[] connection = new ServiceConnection[1];
+        String sessionId = null;
+        try {
+            final IEgressTriggerService triggerService = bindToHelperService(connection);
+            final String queryId = "test_query_timeout";
+            final String queryString = "trigger timeout in onScanContent";
+            sessionId = setupEgressValidationSession();
+
+            final CountDownLatch latch = new CountDownLatch(1);
+            final AtomicReference<PccEgressException> errorRef = new AtomicReference<>(null);
+
+            triggerAssistantEgressFlow(
+                    triggerService, queryId, queryString, sessionId, null, errorRef, latch);
+
+            assertTrue(latch.await(15L * getHwTimeoutMultiplier(), TimeUnit.SECONDS));
+            assertNotNull("Egress must fail closed on Content Protection timeout", errorRef.get());
+            assertEquals(
+                    PccEgressException.ERROR_UNABLE_TO_DELIVER_REQUEST,
+                    errorRef.get().getStatusCode());
+        } finally {
+            cleanupEgressValidationSession(sessionId);
+            if (connection[0] != null) {
+                mContext.unbindService(connection[0]);
+            }
+        }
+    }
+
+    private void triggerAssistantEgressFlow(
+            IEgressTriggerService triggerService,
+            String queryId,
+            String queryString,
+            String sessionId,
+            AtomicReference<AssistantQueryResponse> responseRef,
+            AtomicReference<PccEgressException> errorRef,
+            CountDownLatch latch)
+            throws RemoteException {
+        triggerService.triggerAssistantEgressFlow(
+                queryId,
+                queryString,
+                sessionId,
+                new IEgressTriggerCallback.Stub() {
+                    @Override
+                    public void onResult(AssistantQueryResponse result) {
+                        if (responseRef != null) {
+                            responseRef.set(result);
+                        }
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(PccEgressException error) {
+                        if (errorRef != null) {
+                            errorRef.set(error);
+                        }
+                        latch.countDown();
+                    }
+                });
     }
 
     private String setupEgressValidationSession() throws Exception {

@@ -5972,6 +5972,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="audio_frequency_test_confirm_btn">Confirm</string>
     <string name="audio_frequency_test_ok_btn">OK</string>
     <string name="audio_frequency_test_cancel_btn">Cancel</string>
+    <string name="audio_frequency_test_save_wave_file">Save Wave File</string>
     <string name="audio_frequency_test_no_builtin_mic_title">
         No Built-in Microphone
     </string>
@@ -7412,6 +7413,7 @@ You should be prompted to select credentials; choose the ones you just installed
     <!-- Also add test categories for these modules in .HostTestsActivity -->
     <string-array name="host_modules">
         <!-- Multi-device modules -->
+        <item>CtsBluetoothMultiDeviceTests</item>
         <item>CtsCompanionDeviceManagerMultiDeviceTestCases</item>
         <item>CtsNfcHceMultiDeviceTestCases</item>
         <item>CtsUwbMultiDeviceFiraRangingTests</item>

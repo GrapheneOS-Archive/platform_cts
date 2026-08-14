@@ -28,13 +28,17 @@ android_test {
         "android.test.base.stubs.test",
     ],
     static_libs: [
-        "permission-test-util-lib",
+        "android.appwidget.flags-aconfig-java",
+        "android.security.flags-aconfig-java",
+        "CtsContentPackageManagerUtils",
         "cts-wm-util",
         "android.content.pm.flags-aconfig-java",
         "android.security.flags-aconfig-java",
         "CtsContentPackageManagerUtils",
         "ravenwood-junit",
         "sts-device-util",
+        "permission-test-util-lib",
+        "platform-test-annotations",
     ],
     srcs: ["src/**/*.java"],
     test_suites: [

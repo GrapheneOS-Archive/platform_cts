@@ -16,10 +16,13 @@
 
 package android.app.cts;
 
+import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AppOpsManager;
 import android.app.Instrumentation;
 import android.app.KeyguardManager;
 import android.content.Context;
+import android.os.Build;
 import android.os.PowerManager;
 import android.os.Process;
 import android.util.Log;
@@ -28,11 +31,15 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.compatibility.common.util.AppOpsUtils;
 import com.android.compatibility.common.util.CommonTestUtils;
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public class CtsAppTestUtils {
+    private static final long APP_TASK_TIMEOUT_MS = 5000;
     private static final String TAG = CtsAppTestUtils.class.getName();
 
     public static String executeShellCmd(Instrumentation instrumentation, String cmd)
@@ -138,5 +145,69 @@ public class CtsAppTestUtils {
      */
     public static <T> T platformNull() {
         return null;
+    }
+
+    /**
+     * @return all the {@link ActivityManager.AppTask}s for the current app.
+     */
+    public static List<ActivityManager.AppTask> getAppTasks(Context context) {
+        ActivityManager am = context.getSystemService(ActivityManager.class);
+        return am.getAppTasks();
+    }
+
+    /**
+     * @return the {@link ActivityManager.AppTask} for the associated activity.
+     */
+    public static ActivityManager.AppTask getAppTask(
+            List<ActivityManager.AppTask> tasks, Activity activity) {
+        for (ActivityManager.AppTask task : tasks) {
+            final ActivityManager.RecentTaskInfo taskInfo = task.getTaskInfo();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                if (taskInfo.taskId == activity.getTaskId()) {
+                    return task;
+                }
+            } else {
+                if (taskInfo.id == activity.getTaskId()) {
+                    return task;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @return the {@link ActivityManager.AppTask} for the associated activity.
+     */
+    public static ActivityManager.AppTask getAppTask(Context context, Activity activity) {
+        PollingCheck.waitFor(APP_TASK_TIMEOUT_MS,
+                () -> getAppTask(getAppTasks(context), activity) != null,
+                "Waiting for app task");
+        return getAppTask(getAppTasks(context), activity);
+    }
+
+    /**
+     * Remove all {@link ActivityManager.AppTask}s for the current app.
+     */
+    public static void removeAllAppTasks(Context context) {
+        List<ActivityManager.AppTask> tasks = getAppTasks(context);
+        for (ActivityManager.AppTask task : tasks) {
+            try {
+                task.finishAndRemoveTask();
+            } catch (IllegalArgumentException e) {
+                // There may be a timing issue that the task is removing.
+                Log.w(TAG, "Task=" + task + " does not exist.");
+            }
+        }
+        PollingCheck.waitFor(APP_TASK_TIMEOUT_MS,
+                () -> getAppTasks(context).isEmpty(),
+                "Expected no app tasks after all removed");
+    }
+
+    /**
+     * Wait for a condition to be met, or fail the test.
+     */
+    public static void waitAndAssertCondition(BooleanSupplier condition, String failMsgContext) {
+        PollingCheck.waitFor(APP_TASK_TIMEOUT_MS, condition, "Timed out waiting for: "
+                + failMsgContext);
     }
 }

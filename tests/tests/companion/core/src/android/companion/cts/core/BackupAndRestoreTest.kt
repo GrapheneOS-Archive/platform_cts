@@ -260,6 +260,33 @@ class BackupAndRestoreTest : CoreTestBase() {
         assertRoleRevokedFromApp(targetApp, DEVICE_PROFILE_AUTOMOTIVE_PROJECTION)
     }
 
+    @Test
+    fun test_applyRestoredPayload_signatureMismatch() {
+        // Create a new association and back up
+        testApp.associate(MAC_ADDRESS_A)
+        assertAssociationsAddedFor(testApp, MAC_ADDRESS_A)
+        val payload = getBackupPayload(userId)
+
+        // Uninstall app and assert that associations are removed
+        testApp.uninstall()
+        assertAssociationsRemovedFor(testApp)
+
+        // Apply backup payload (restores as pending because package is not installed)
+        applyRestoredPayload(payload, userId)
+        assertAssociationsRemovedFor(testApp)
+
+        try {
+            // Re-install package signed with DIFFERENT key
+            testAppDifferentKey.install()
+
+            // Assert that association is NOT restored because of signature mismatch
+            // (The pending association should have been discarded when we tried to restore it on install)
+            assertAssociationsRemovedFor(testApp)
+        } finally {
+            testAppDifferentKey.uninstall()
+        }
+    }
+
     private fun getBackupPayload(userId: Int) =
             runShellCommand("cmd companiondevice get-backup-payload $userId")
 
