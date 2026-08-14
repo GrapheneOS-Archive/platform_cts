@@ -148,11 +148,18 @@ public final class PackageTestUtils {
      */
     public static ScopedSupervisedUser createSupervisedUserScoped(Context context) {
         final UserManager userManager = context.getSystemService(UserManager.class);
-        final UserHandle user = SystemUtil.runWithShellPermissionIdentity(() -> {
-            final UserInfo userInfo = userManager.createUser("Supervised",
-                    UserManager.USER_TYPE_PROFILE_SUPERVISING, 0);
-            return userInfo != null ? userInfo.getUserHandle() : null;
-        });
+        final UserHandle user =
+                SystemUtil.runWithShellPermissionIdentity(
+                        () -> {
+                            final UserInfo userInfo =
+                                    userManager.createProfileForUser(
+                                            "Supervised",
+                                            UserManager.USER_TYPE_PROFILE_SUPERVISING,
+                                            0,
+                                            context.getUserId(),
+                                            null);
+                            return userInfo != null ? userInfo.getUserHandle() : null;
+                        });
 
         if (user == null) {
             throw new IllegalStateException("Failed to create supervised user");
