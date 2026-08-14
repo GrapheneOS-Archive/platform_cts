@@ -688,9 +688,17 @@ public class UidAtomTests extends DeviceTestCase implements IBuildReceiver {
         try (AutoCloseable a = DeviceUtils.withActivity(getDevice(),
                 DeviceUtils.STATSD_ATOM_TEST_PKG, "ANRActivity", null, null)) {
             RunUtil.getDefault().sleep(AtomTestUtils.WAIT_TIME_LONG * 2);
-            getDevice().executeShellCommand(
-                    "am broadcast -a action_anr -p " + DeviceUtils.STATSD_ATOM_TEST_PKG);
-            RunUtil.getDefault().sleep(20_000);
+            // Send an unordered broadcast to the foreground queue (0x10000000 =
+            // FLAG_RECEIVER_FOREGROUND)
+            // to ensure it executes quickly. We use an unordered broadcast so the shell returns
+            // immediately.
+            getDevice()
+                    .executeShellCommand(
+                            "am broadcast -f 0x10000000 -a action_anr -p "
+                                    + DeviceUtils.STATSD_ATOM_TEST_PKG);
+            RunUtil.getDefault().sleep(3_000);
+            getDevice().executeShellCommand("input keyevent KEYCODE_BACK");
+            RunUtil.getDefault().sleep(17_000);
         }
 
         // Sorted list of events in order in which they occurred.
