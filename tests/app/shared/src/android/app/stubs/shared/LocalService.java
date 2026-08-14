@@ -38,6 +38,8 @@ public class LocalService extends Service {
             "android.app.cts.activity.SERVICE_LOCAL_GRANTED";
     public static final String SERVICE_LOCAL_DENIED =
             "android.app.cts.activity.SERVICE_LOCAL_DENIED";
+    public static final String ACTION_DELAY_BIND = "android.app.stubs.shared.ACTION_DELAY_BIND";
+    public static final String EXTRA_DELAY_MS = "delay_ms";
 
     public static final String REPORT_OBJ_NAME = "report";
 
@@ -162,6 +164,11 @@ public class LocalService extends Service {
     public IBinder onBind(Intent intent) {
         if (mServiceContext == null) {
             mServiceContext = this;
+        }
+        final String action = intent != null ? intent.getAction() : null;
+        if (ACTION_DELAY_BIND.equals(action)) {
+            long delayMs = intent.getLongExtra(EXTRA_DELAY_MS, 3000L);
+            android.os.SystemClock.sleep(delayMs);
         }
         return mBinder;
     }
