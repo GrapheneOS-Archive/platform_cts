@@ -59,6 +59,7 @@ import android.service.voice.HotwordDetector;
 import android.service.voice.HotwordRejectedResult;
 import android.service.voice.VoiceInteractionService;
 import android.service.voice.VoiceInteractionSession;
+import android.support.test.uiautomator.UiDevice;
 import android.util.Log;
 import android.voiceinteraction.common.Utils;
 import android.voiceinteraction.cts.activities.EmptyActivity;
@@ -299,8 +300,7 @@ public class VoiceInteractionServiceTest {
         assertThat(activityReference.events().activityResumed()).eventOccurred();
         // Give WindowManager time to register the work/private profile activity as the top
         // foreground window across user profile boundaries before showing session.
-        // Without this brief stabilization window, onShowArgs can be null in ~60% of runs.
-        SystemClock.sleep(1000L * Utils.getAdjustedOperationTimeoutMs() / 5000L);
+        UiDevice.getInstance(getInstrumentation()).waitForIdle();
         mService.showSession(
                 new Bundle(),
                 VoiceInteractionSession.SHOW_WITH_SCREENSHOT
