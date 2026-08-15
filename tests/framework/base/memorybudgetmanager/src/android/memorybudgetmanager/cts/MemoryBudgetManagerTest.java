@@ -20,21 +20,22 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
-import android.app.ActivityManager;
 import android.app.Flags;
 import android.app.MemoryBudgetManager;
 import android.content.Context;
+
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+
 import android.os.Process;
 import android.os.SystemClock;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
-import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -51,8 +52,12 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
@@ -62,26 +67,39 @@ import java.util.function.BooleanSupplier;
 public class MemoryBudgetManagerTest {
     private static final String TAG = "MemoryBudgetManagerTest";
 
+    private final List<ByteBuffer> allocatedBuffers = new CopyOnWriteArrayList<>();
+
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private static final int TIMEOUT_SECONDS = 7;
 
-    private long mBaselinePackageLimit;
-    private long mBaselineProcessLimit;
+    // The package budget and the process budget from the manifest.
+    // LINT.IfChange(budget_limits)
+    private static final long PACKAGE_BUDGET = 1024L * 1024 * 1024;
+    private static final long PROCESS_BUDGET = 1024L * 1024 * 1024;
+    // LINT.ThenChange(cts/tests/framework/base/memorybudgetmanager/AndroidManifest.xml)
+
+    // A small amount designed to exceed the budgets above.  100MB.
+    private static final long OVER_BUDGET = 1024L * 1024 * 100;
 
     @Before
     public void setUp() {
         MemoryBudgetManager manager = getMemoryBudgetManager();
-        // These may return MemoryBudgetManager.LIMIT_IS_DISABLED
-        mBaselinePackageLimit = manager.getPackageBudgetBytes();
-        Log.d(TAG, "Baseline package limit=" + mBaselinePackageLimit);
-        mBaselineProcessLimit = manager.getProcessBudgetBytes();
-        Log.d(TAG, "Baseline process limit=" + mBaselineProcessLimit);
+        manager.clearPackageBudget();
+        manager.clearProcessBudget();
+
+        // If the budgets to not return to the known values from the manifest, the test setup is
+        // invalid, and the test should be skipped.
+        assumeTrue(waitUntilPackageBudgetSet(manager, PACKAGE_BUDGET));
+        assumeTrue(waitUntilProcessBudgetSet(manager, PROCESS_BUDGET));
     }
 
     @After
     public void tearDown() throws Exception {
+        allocatedBuffers.clear();
+        System.gc();
+        System.runFinalization();
         // Tell MemoryLimiter to resume monitoring our test. This is always safe to run.
         runShellCommand("am memory-limiter ignore none");
     }
@@ -120,12 +138,16 @@ public class MemoryBudgetManagerTest {
 
     private static final long BUDGET_REACHED_TIMEOUT_MS = 5_000;
 
-    private static void waitUntilPackageBudgetSet(MemoryBudgetManager manager, long budgetBytes) {
-        waitUntil(() -> manager.getPackageBudgetBytes() == budgetBytes, BUDGET_REACHED_TIMEOUT_MS);
+    private static boolean waitUntilPackageBudgetSet(
+            MemoryBudgetManager manager, long budgetBytes) {
+        return waitUntil(
+                () -> manager.getPackageBudgetBytes() == budgetBytes, BUDGET_REACHED_TIMEOUT_MS);
     }
 
-    private static void waitUntilProcessBudgetSet(MemoryBudgetManager manager, long budgetBytes) {
-        waitUntil(() -> manager.getProcessBudgetBytes() == budgetBytes, BUDGET_REACHED_TIMEOUT_MS);
+    private static boolean waitUntilProcessBudgetSet(
+            MemoryBudgetManager manager, long budgetBytes) {
+        return waitUntil(
+                () -> manager.getProcessBudgetBytes() == budgetBytes, BUDGET_REACHED_TIMEOUT_MS);
     }
 
     private static MemoryBudgetManager getMemoryBudgetManager() {
@@ -225,6 +247,7 @@ public class MemoryBudgetManagerTest {
                 int toWrite = Math.min(alloc.remaining(), chunk.length);
                 alloc.put(chunk, 0, toWrite);
             }
+            allocatedBuffers.add(alloc);
 
             boolean triggered = latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             assertTrue(
@@ -239,7 +262,7 @@ public class MemoryBudgetManagerTest {
                         looper,
                         callbackLooper.get());
             }
-            alloc = null;
+
         } finally {
             if (looper == null) {
                 InstrumentationRegistry.getInstrumentation()
@@ -268,10 +291,10 @@ public class MemoryBudgetManagerTest {
             // Reset the budget
             if (isPackage) {
                 manager.clearPackageBudget();
-                waitUntilPackageBudgetSet(manager, mBaselinePackageLimit);
+                waitUntilPackageBudgetSet(manager, PACKAGE_BUDGET);
             } else {
                 manager.clearProcessBudget();
-                waitUntilProcessBudgetSet(manager, mBaselineProcessLimit);
+                waitUntilProcessBudgetSet(manager, PROCESS_BUDGET);
             }
         }
         // To prevent an OOM on repeated calls of this method, we hint to the system that
@@ -470,7 +493,7 @@ public class MemoryBudgetManagerTest {
     public void testSetPackageBudgetBytesExceedsLimitThrows() {
         Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
         MemoryBudgetManager manager = getMemoryBudgetManager();
-        long hugeBudget = getExceedLimitBudget();
+        long hugeBudget = PACKAGE_BUDGET + OVER_BUDGET;
         try {
             assertThrows(
                     IllegalArgumentException.class,
@@ -489,7 +512,7 @@ public class MemoryBudgetManagerTest {
     public void testSetProcessBudgetBytesExceedsLimitThrows() {
         Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
         MemoryBudgetManager manager = getMemoryBudgetManager();
-        long hugeBudget = getExceedLimitBudget();
+        long hugeBudget = PROCESS_BUDGET + OVER_BUDGET;
         try {
             assertThrows(
                     IllegalArgumentException.class,
@@ -499,11 +522,99 @@ public class MemoryBudgetManagerTest {
         }
     }
 
-    private static long getExceedLimitBudget() {
-        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        ActivityManager activityManager = context.getSystemService(ActivityManager.class);
-        ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
-        activityManager.getMemoryInfo(memoryInfo);
-        return memoryInfo.totalMem + 1024 * 1024 * 1024L; // totalMem + 1GB
+    private static void allocateDirectBytes(List<ByteBuffer> buffers, long amount) {
+        if (amount <= 0) return;
+        ByteBuffer alloc = ByteBuffer.allocateDirect(Math.toIntExact(amount));
+        byte[] chunk = new byte[64 * 1024];
+        Arrays.fill(chunk, (byte) 1);
+        while (alloc.hasRemaining()) {
+            int toWrite = Math.min(alloc.remaining(), chunk.length);
+            alloc.put(chunk, 0, toWrite);
+        }
+        buffers.add(alloc);
+    }
+
+    @Test
+    public void testWatcherCallbackDebouncingProcess() throws Exception {
+        Assume.assumeFalse("Isolated process cannot access cgroups", Process.isIsolated());
+
+        MemoryBudgetManager manager = getMemoryBudgetManager();
+
+        long usage = manager.getProcessCurrentUsageBytes();
+        long baselineBytes = usage > 0 ? usage : 30 * MB;
+        long limitBytes = Math.max(40 * MB, baselineBytes + 10 * MB);
+
+        List<Long> timestamps = new CopyOnWriteArrayList<>();
+        final CountDownLatch latch1 = new CountDownLatch(1);
+        final CountDownLatch latch2 = new CountDownLatch(2);
+        final AtomicInteger callbackCount = new AtomicInteger(0);
+
+        MemoryBudgetManager.OnOverBudgetListener watcher = new MemoryBudgetManager.OnOverBudgetListener() {
+            @Override
+            public void onOverBudget(long budget) {
+                long now = SystemClock.elapsedRealtime();
+                timestamps.add(now);
+                callbackCount.incrementAndGet();
+                latch1.countDown();
+                latch2.countDown();
+            }
+        };
+
+        HandlerThread watcherThread = null;
+
+        try {
+            watcherThread = new HandlerThread("WatcherThread");
+            watcherThread.start();
+            Looper watcherLooper = watcherThread.getLooper();
+
+            // Set budget ceiling
+            manager.setProcessBudgetBytes(limitBytes);
+            waitUntilProcessBudgetSet(manager, limitBytes);
+
+            // Register watcher and wait for it to complete
+            CountDownLatch regLatch = new CountDownLatch(1);
+            manager.registerProcessOverBudgetListener(watcherLooper, watcher);
+            new Handler(watcherLooper).post(() -> regLatch.countDown());
+            assertTrue("Timed out waiting for watcher registration", regLatch.await(5, TimeUnit.SECONDS));
+
+            // 1. First allocation: breach the limit by 30MB
+            allocateDirectBytes(allocatedBuffers, limitBytes + 30 * MB);
+            assertTrue("First watcher callback was not triggered", latch1.await(10, TimeUnit.SECONDS));
+            assertEquals("Callback count should be 1 after first breach", 1, callbackCount.get());
+
+            // 2. Second breach within debounce window (200ms sleep): lower budget to trigger kernel event
+            manager.setProcessBudgetBytes(limitBytes - 5 * MB);
+            waitUntilProcessBudgetSet(manager, limitBytes - 5 * MB);
+            SystemClock.sleep(200);
+            assertEquals("Callback count should STILL be 1 (suppressed by debouncing)", 1, callbackCount.get());
+
+            // 3. Clear buffers and sleep past the 1000ms debounce window
+            allocatedBuffers.clear();
+            System.gc();
+            SystemClock.sleep(1000);
+
+            // 4. Restore budget and allocate again to breach after debounce window
+            manager.setProcessBudgetBytes(limitBytes);
+            waitUntilProcessBudgetSet(manager, limitBytes);
+            allocateDirectBytes(allocatedBuffers, limitBytes + 30 * MB);
+            assertTrue("Second callback was not triggered after debounce window", latch2.await(10, TimeUnit.SECONDS));
+            assertEquals("Final callback count should be 2", 2, callbackCount.get());
+
+            long diff = timestamps.get(1) - timestamps.get(0);
+            assertTrue("Callbacks too close: " + diff + "ms (debouncing failed)", diff >= 1000);
+
+        } finally {
+            try {
+                manager.unregisterProcessOverBudgetListener(watcher);
+            } catch (Exception ignored) {}
+            try {
+                manager.clearProcessBudget();
+            } catch (Exception ignored) {}
+            if (watcherThread != null) {
+                watcherThread.quitSafely();
+            }
+            allocatedBuffers.clear();
+            System.gc();
+        }
     }
 }

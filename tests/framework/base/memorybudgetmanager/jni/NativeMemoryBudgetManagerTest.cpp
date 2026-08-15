@@ -20,8 +20,10 @@
 #include <gtest/gtest.h>
 #include <inttypes.h>
 #include <jni.h>
+#include <malloc.h>
 #include <nativehelper/scoped_local_ref.h>
 #include <nativetesthelper_jni/utils.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -30,6 +32,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #define LOG_TAG "NativeMemoryBudgetManagerTest"
 #define ALOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -50,10 +53,12 @@ struct WatcherTestContext {
     AMemoryBudgetWatcher* watcher = nullptr;
     std::thread looper_thread;
     std::atomic<bool> stop_requested = false;
+    bool watcher_ready = false;
     void* allocated_ptr = nullptr;
     size_t allocated_size = 0;
     uint32_t debounce_ms = 0;
     int32_t input_mask;
+    std::vector<std::pair<void*, size_t>> allocations;
 };
 
 static WatcherTestContext gContext;
@@ -84,6 +89,11 @@ static void looperThreadFunc(WatcherTestContext* ctx) {
     ctx->looper = ALooper_prepare(ALOOPER_PREPARE_ALLOW_NON_CALLBACKS);
     if (!ctx->looper) {
         ALOGE("ALooper_prepare failed");
+        {
+            std::unique_lock<std::mutex> lock(ctx->mutex);
+            ctx->watcher_ready = true;
+            ctx->cv.notify_all();
+        }
         return;
     }
 
@@ -92,7 +102,18 @@ static void looperThreadFunc(WatcherTestContext* ctx) {
 
     if (!ctx->watcher) {
         ALOGE("AMemoryBudgetWatcher_create failed");
+        {
+            std::unique_lock<std::mutex> lock(ctx->mutex);
+            ctx->watcher_ready = true;
+            ctx->cv.notify_all();
+        }
         return;
+    }
+
+    {
+        std::unique_lock<std::mutex> lock(ctx->mutex);
+        ctx->watcher_ready = true;
+        ctx->cv.notify_all();
     }
 
     while (!ctx->stop_requested) {
@@ -111,11 +132,13 @@ static void startWatcherTest(uint32_t debounceMs, int32_t input_mask) {
     gContext.callback_called = false;
     gContext.callback_count = 0;
     gContext.stop_requested = false;
+    gContext.watcher_ready = false;
     gContext.last_event_mask = 0;
     gContext.last_events = {};
     gContext.debounce_ms = debounceMs;
     gContext.input_mask = input_mask;
     gContext.looper_thread = std::thread(looperThreadFunc, &gContext);
+    gContext.cv.wait(lock, [] { return gContext.watcher_ready; });
 }
 
 /**
@@ -166,37 +189,38 @@ static int getCallbackCount() {
     return gContext.callback_count;
 }
 
-static void allocateMemory(int64_t bytes) {
+static void allocateMemoryAccumulate(int64_t bytes) {
     std::unique_lock<std::mutex> lock(gContext.mutex);
-    if (gContext.allocated_ptr) {
-        free(gContext.allocated_ptr);
-        gContext.allocated_ptr = nullptr;
-    }
-    void* ptr = malloc(bytes);
-    ASSERT_NE(ptr, nullptr) << "allocateMemory malloc of " << bytes << " failed";
+    void* ptr = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    ASSERT_NE(ptr, MAP_FAILED) << "mmap failed";
     memset(ptr, 1, bytes);
-    gContext.allocated_ptr = ptr;
-    gContext.allocated_size = bytes;
+    gContext.allocations.push_back({ptr, bytes});
 }
 
-static void freeMemory() {
+static void freeAllMemory() {
     std::unique_lock<std::mutex> lock(gContext.mutex);
-    if (gContext.allocated_ptr) {
-        free(gContext.allocated_ptr);
-        gContext.allocated_ptr = nullptr;
-        gContext.allocated_size = 0;
+    for (auto& alloc : gContext.allocations) {
+        munmap(alloc.first, alloc.second);
     }
+    gContext.allocations.clear();
 }
 
 class AllocatedMemoryWrapper {
+    int64_t mCurrentAllocated = 0;
+
 public:
     AllocatedMemoryWrapper() = default;
 
     explicit AllocatedMemoryWrapper(int64_t bytes) { allocate(bytes); }
 
-    ~AllocatedMemoryWrapper() { freeMemory(); }
+    ~AllocatedMemoryWrapper() { freeAllMemory(); }
 
-    void allocate(int64_t bytes) { allocateMemory(bytes); }
+    void allocate(int64_t bytes) {
+        if (bytes > mCurrentAllocated) {
+            allocateMemoryAccumulate(bytes - mCurrentAllocated);
+            mCurrentAllocated = bytes;
+        }
+    }
 };
 
 static JavaVM* gJavaVM = nullptr;
@@ -399,6 +423,7 @@ private:
 public:
     explicit SetMemoryBudgetWrapper(int reset_mask) {
         pid = getpid();
+        uid = gUid;
         if (reset_mask & RESET_PACKAGE) {
             resetPackage = true;
         }
@@ -498,6 +523,7 @@ class NativeMemoryBudgetManagerTest : public ::testing::Test {
 protected:
     // The GTEST_SKIP macro cannot be in the constructor, so it must be in the SetUp method.
     void SetUp() override {
+        mallopt(M_DECAY_TIME, 0);
         int64_t bytes = AMemoryBudgetManager_getProcessCurrentUsageBytes();
         if (bytes == -ENOTSUP) {
             GTEST_SKIP() << "Memory budget manager not supported on this device";
@@ -690,11 +716,11 @@ TEST_F(NativeMemoryBudgetManagerTest, testWatcherCallbackOnPackageAndProcessBudg
     }
 }
 
-constexpr int kWatcherDebounceMs = 10'000;
-constexpr int kDebounceInitialSleepMs = 2'000;
-constexpr int kDebounceBetweenChecksSleepMs = 10'000;
+constexpr int kWatcherDebounceMs = 1'000;
+constexpr int kDebounceInitialSleepMs = 200;
+constexpr int kDebounceBetweenChecksSleepMs = 1'000;
 constexpr int kDebouncePollIntervalSec = 1;
-constexpr int kDebounceMaxPollIterations = 20;
+constexpr int kDebounceMaxPollIterations = 5;
 
 /**
  * AMemoryBudgetWatcher_create() has a Looper callback which is responsbile for delivering
@@ -757,7 +783,7 @@ static void testWatcherCallbackDebouncing(int64_t baselineBytes, int32_t input_m
 
     std::this_thread::sleep_for(std::chrono::milliseconds(kDebounceBetweenChecksSleepMs));
 
-    int64_t thirdAllocBytes = secondAllocBytes + 10 * 1024 * 1024;
+    int64_t thirdAllocBytes = secondAllocBytes + 100 * 1024 * 1024;
     memoryWrapper.allocate(thirdAllocBytes);
 
     bool triggeredAgain =
@@ -926,7 +952,6 @@ TEST_F(NativeMemoryBudgetManagerTest, testSetAndGetProcessBudget) {
  * Test that we can set a package budget, and clear it.
  */
 TEST_F(NativeMemoryBudgetManagerTest, testSetAndClearPackageBudget) {
-
     if (isIsolatedProcess()) {
         return;
     }

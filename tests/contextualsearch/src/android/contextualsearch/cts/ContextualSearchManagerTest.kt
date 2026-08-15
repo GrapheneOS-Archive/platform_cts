@@ -16,6 +16,7 @@
 
 package android.contextualsearch.cts
 
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.WindowConfiguration
 import android.app.contextualsearch.CallbackToken
@@ -48,6 +49,7 @@ import com.android.bedstead.harrier.annotations.UserTest
 import com.android.bedstead.nene.TestApis
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.BroadcastMessenger.Receiver
+import com.android.compatibility.common.util.PollingCheck
 import com.android.compatibility.common.util.SystemUtil
 import com.google.common.collect.Range
 import com.google.common.truth.Truth
@@ -314,21 +316,22 @@ class ContextualSearchManagerTest {
         SystemClock.sleep(500)
 
         // Test startContextualSearch() from an out of process service with an overlay window.
-        try {
-            ctx.startService(
-                Intent().apply {
-                    setClassName(CALLER_PACKAGE, "$CALLER_PACKAGE.OverlayService")
-                    putExtra(ContextualSearchExtras.EXTRA_CONTEXTUAL_SEARCH_CONFIG, config)
-                }
-            )
-        } finally {
-            unwhitelistPackage(TEMPORARY_PACKAGE)
-            unwhitelistPackage(CALLER_PACKAGE)
-        }
-
-        // Verify that the caller (OverlayService) received RESULT_EXCEPTION.
-        // TODO(474429707): This should receive RESULT_OK because the window is in the foreground.
         Receiver<ContextualSearchMessage>(ctx, ContextualSearchMessage.TAG).use {
+            try {
+                ctx.startService(
+                    Intent().apply {
+                        setClassName(CALLER_PACKAGE, "$CALLER_PACKAGE.OverlayService")
+                        putExtra(ContextualSearchExtras.EXTRA_CONTEXTUAL_SEARCH_CONFIG, config)
+                    }
+                )
+            } finally {
+                unwhitelistPackage(TEMPORARY_PACKAGE)
+                unwhitelistPackage(CALLER_PACKAGE)
+            }
+
+            // Verify that the caller (OverlayService) received RESULT_EXCEPTION.
+            // TODO(474429707): This should receive RESULT_OK because the window is in the
+            // foreground.
             val message: ContextualSearchMessage = it.waitForNextMessage(TEST_LIFECYCLE_TIMEOUT_MS)
             assertThat(message.result).isEqualTo(ContextualSearchMessage.RESULT_EXCEPTION)
         }
@@ -387,40 +390,9 @@ class ContextualSearchManagerTest {
                 .build()
 
         val ctx = TestApis.context().instrumentedContext()
-        // Test startContextualSearch() from an out of process background activity.
-        ctx.startActivity(
-            Intent().apply {
-                setClassName(CALLER_PACKAGE, "$CALLER_PACKAGE.BackgroundCallerActivity")
-                setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra(ContextualSearchExtras.EXTRA_CONTEXTUAL_SEARCH_CONFIG, config)
-                putExtra(ContextualSearchExtras.EXTRA_USE_CONFIG_ONLY_API, true)
-            }
-        )
-        Receiver<ContextualSearchMessage>(ctx, BackgroundCallerActivity.RESUMED_TAG).use {
-            val message = it.waitForNextMessage(TEST_LIFECYCLE_TIMEOUT_MS)
-            Truth.assertWithMessage("Timeout waiting for BackgroundCallerActivity to be resumed.")
-                .that(message)
-                .isNotNull()
-            assertThat((message as ContextualSearchMessage).result)
-                .isEqualTo(ContextualSearchMessage.RESULT_OK)
-        }
-
-        // Start a new activity to push the test activity to the background.
-        val options = ActivityOptions.makeBasic()
-        options.setLaunchWindowingMode(WindowConfiguration.WINDOWING_MODE_FULLSCREEN)
-        ctx.startActivity(
-            Intent(ctx, OverlayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            options.toBundle()
-        )
-        await(OverlayActivity.WATCHER?.resumed, "Waiting for OverlayActivity to be resumed.")
-
-        // BackgroundCallerActivity attempts to startContextualSearch() in onStop().
-
-        // Verify that the caller (BackgroundCallerActivity) received a security exception.
-        Receiver<ContextualSearchMessage>(ctx, ContextualSearchMessage.TAG).use {
-            val message: ContextualSearchMessage = it.waitForNextMessage()
-            assertThat(message.result).isEqualTo(ContextualSearchMessage.RESULT_EXCEPTION)
-        }
+        startBackgroundCallerActivityAndWaitForResumed(ctx, config, useConfigOnlyApi = true)
+        pushBackgroundCallerToBackgroundAndWaitForStopped(ctx)
+        triggerBackgroundContextualSearchAndVerifyException(ctx)
 
         // And verify that the contextual search activity was not started.
         assertThat(mWatcher?.created?.count).isEqualTo(1)
@@ -799,38 +771,9 @@ class ContextualSearchManagerTest {
     )
     fun testContextualSearchFromOutOfProcessActivity_backgroundActivity() {
         val ctx = TestApis.context().instrumentedContext()
-        // Test startContextualSearch() from an out of process background activity.
-        ctx.startActivity(
-            Intent().apply {
-                setClassName(CALLER_PACKAGE, "$CALLER_PACKAGE.BackgroundCallerActivity")
-                setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        )
-        Receiver<ContextualSearchMessage>(ctx, BackgroundCallerActivity.RESUMED_TAG).use {
-            val message = it.waitForNextMessage(TEST_LIFECYCLE_TIMEOUT_MS)
-            Truth.assertWithMessage("Timeout waiting for BackgroundCallerActivity to be resumed.")
-                .that(message)
-                .isNotNull()
-            assertThat((message as ContextualSearchMessage).result)
-                .isEqualTo(ContextualSearchMessage.RESULT_OK)
-        }
-
-        // Start a new activity to push the test activity to the background.
-        val options = ActivityOptions.makeBasic()
-        options.setLaunchWindowingMode(WindowConfiguration.WINDOWING_MODE_FULLSCREEN)
-        ctx.startActivity(
-            Intent(ctx, OverlayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            options.toBundle()
-        )
-        await(OverlayActivity.WATCHER?.resumed, "Waiting for OverlayActivity to be resumed.")
-
-        // BackgroundCallerActivity attempts to startContextualSearch() in onStop().
-
-        // Verify that the caller (BackgroundCallerActivity) received a security exception.
-        Receiver<ContextualSearchMessage>(ctx, ContextualSearchMessage.TAG).use {
-            val message: ContextualSearchMessage = it.waitForNextMessage()
-            assertThat(message.result).isEqualTo(ContextualSearchMessage.RESULT_EXCEPTION)
-        }
+        startBackgroundCallerActivityAndWaitForResumed(ctx)
+        pushBackgroundCallerToBackgroundAndWaitForStopped(ctx)
+        triggerBackgroundContextualSearchAndVerifyException(ctx)
 
         // And verify that the contextual search activity was not started.
         assertThat(mWatcher?.created?.count).isEqualTo(1)
@@ -916,6 +859,83 @@ class ContextualSearchManagerTest {
 
         private fun waitForIdle() {
             InstrumentationRegistry.getInstrumentation().uiAutomation.syncInputTransactions()
+        }
+
+        private fun startBackgroundCallerActivityAndWaitForResumed(
+            ctx: Context,
+            config: ContextualSearchConfig? = null,
+            useConfigOnlyApi: Boolean = false,
+        ) {
+            Receiver<ContextualSearchMessage>(ctx, BackgroundCallerActivity.RESUMED_TAG).use {
+                resumedReceiver ->
+                ctx.startActivity(
+                    Intent().apply {
+                        setClassName(CALLER_PACKAGE, "$CALLER_PACKAGE.BackgroundCallerActivity")
+                        setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        if (config != null) {
+                            putExtra(ContextualSearchExtras.EXTRA_CONTEXTUAL_SEARCH_CONFIG, config)
+                        }
+                        if (useConfigOnlyApi) {
+                            putExtra(ContextualSearchExtras.EXTRA_USE_CONFIG_ONLY_API, true)
+                        }
+                    }
+                )
+                val message = resumedReceiver.waitForNextMessage(TEST_LIFECYCLE_TIMEOUT_MS)
+                Truth.assertWithMessage(
+                        "Timeout waiting for BackgroundCallerActivity to be resumed."
+                    )
+                    .that(message)
+                    .isNotNull()
+                assertThat((message as ContextualSearchMessage).result)
+                    .isEqualTo(ContextualSearchMessage.RESULT_OK)
+            }
+        }
+
+        private fun pushBackgroundCallerToBackgroundAndWaitForStopped(ctx: Context) {
+            Receiver<ContextualSearchMessage>(ctx, BackgroundCallerActivity.STOPPED_TAG).use {
+                stoppedReceiver ->
+                val options = ActivityOptions.makeBasic()
+                options.setLaunchWindowingMode(WindowConfiguration.WINDOWING_MODE_FULLSCREEN)
+                ctx.startActivity(
+                    Intent(ctx, OverlayActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    options.toBundle(),
+                )
+                await(
+                    OverlayActivity.WATCHER?.resumed,
+                    "Waiting for OverlayActivity to be resumed.",
+                )
+
+                val stoppedMessage = stoppedReceiver.waitForNextMessage(TEST_LIFECYCLE_TIMEOUT_MS)
+                Truth.assertWithMessage(
+                        "Timeout waiting for BackgroundCallerActivity to be stopped."
+                    )
+                    .that(stoppedMessage)
+                    .isNotNull()
+
+                val am = ctx.getSystemService(ActivityManager::class.java)!!
+                val uid = ctx.packageManager.getPackageUid(CALLER_PACKAGE, 0)
+                PollingCheck.waitFor(TEST_LIFECYCLE_TIMEOUT_MS) {
+                    SystemUtil.runWithShellPermissionIdentity<Boolean> {
+                        am.getUidProcessState(uid) > ActivityManager.PROCESS_STATE_TOP
+                    }
+                }
+            }
+        }
+
+        private fun triggerBackgroundContextualSearchAndVerifyException(ctx: Context) {
+            Receiver<ContextualSearchMessage>(ctx, ContextualSearchMessage.TAG).use { resultReceiver
+                ->
+                ctx.sendBroadcast(
+                    Intent(BackgroundCallerActivity.ACTION_START_SEARCH).apply {
+                        setPackage(CALLER_PACKAGE)
+                        addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                    }
+                )
+                val message: ContextualSearchMessage =
+                    resultReceiver.waitForNextMessage(TEST_LIFECYCLE_TIMEOUT_MS)
+                assertThat(message.result).isEqualTo(ContextualSearchMessage.RESULT_EXCEPTION)
+            }
         }
 
         private fun await(latch: CountDownLatch?, message: String) {

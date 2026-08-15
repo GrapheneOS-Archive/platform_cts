@@ -39,6 +39,7 @@ import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.with
 import static com.android.cts.input.inputeventmatchers.InputEventMatchersKt.withMotionAction;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.editorMatcher;
 import static com.android.cts.mockime.ImeEventStreamTestUtils.expectEvent;
+import static com.android.window.flags.Flags.FLAG_RESOLVE_EMBEDDED_WINDOW_DISPLAY;
 
 import static org.hamcrest.CoreMatchers.allOf;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -1051,6 +1052,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     }
 
     @Test
+    @RequiresFlagsEnabled(FLAG_RESOLVE_EMBEDDED_WINDOW_DISPLAY)
     public void testImeVisible() throws Throwable {
         assumeTrue(MSG_NO_MOCK_IME, supportsInstallableIme());
         EditText editText = new EditText(mActivity);
@@ -1076,6 +1078,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     }
 
     @Test
+    @RequiresFlagsEnabled(FLAG_RESOLVE_EMBEDDED_WINDOW_DISPLAY)
     public void testImeVisibleWithZBelowRequest() throws Throwable {
         assumeTrue(MSG_NO_MOCK_IME, supportsInstallableIme());
         EditText editText = new EditText(mActivity);
@@ -1114,6 +1117,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     }
 
     @Test
+    @RequiresFlagsEnabled(FLAG_RESOLVE_EMBEDDED_WINDOW_DISPLAY)
     public void testImeVisibleWithZBelowTouch() throws Throwable {
         assumeTrue(MSG_NO_MOCK_IME, supportsInstallableIme());
         EditText editText = new EditText(mActivity);
@@ -1158,6 +1162,7 @@ public class SurfaceControlViewHostTests extends ActivityManagerTestBase impleme
     // Verifies that IME is z-ordered above the embedded window when the embedded window
     // is in a child window.
     @Test
+    @RequiresFlagsEnabled(FLAG_RESOLVE_EMBEDDED_WINDOW_DISPLAY)
     public void testImeZOrderedAboveEmbeddedWindowInChildWindow() throws Throwable {
         assumeTrue(MSG_NO_MOCK_IME, supportsInstallableIme());
 

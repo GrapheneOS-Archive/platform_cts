@@ -204,7 +204,27 @@ public class SmartspaceManagerTest {
         assertEquals(arg.getValue().getSmartspaceTarget().getComponentName(), componentName);
         assertEquals(arg.getValue().getSmartspaceTarget().getUserHandle(), Process.myUserHandle());
         assertEquals(arg.getValue().getSmartspaceTarget().getSmartspaceTargetId(), "id");
+    }
 
+    @Test
+    public void testDump() {
+        // Verify dump with active session (created in setUp())
+        String dump = SystemUtil.runShellCommand("dumpsys smartspace");
+        assertWithMessage("dumpsys smartspace output").that(dump).isNotNull();
+        assertWithMessage("dumpsys smartspace output").that(dump)
+                .contains("Package policy flags:");
+        assertWithMessage("dumpsys smartspace output").that(dump).contains("Zombie: false");
+        assertWithMessage("dumpsys smartspace output").that(dump).contains("number sessions: 1");
+        assertWithMessage("dumpsys smartspace output").that(dump).contains("sessionId=");
+        assertWithMessage("dumpsys smartspace output").that(dump).contains("config=");
+        assertWithMessage("dumpsys smartspace output").that(dump).contains("callbacks=");
+
+        // Verify dump after destroying session
+        mClient.close();
+        await(mWatcher.destroyed, "Waiting for onDestroy()");
+        String dumpAfterClose = SystemUtil.runShellCommand("dumpsys smartspace");
+        assertWithMessage("dumpsys smartspace output after close").that(dumpAfterClose)
+                .contains("no sessions");
     }
 
     private void setService(String service) {

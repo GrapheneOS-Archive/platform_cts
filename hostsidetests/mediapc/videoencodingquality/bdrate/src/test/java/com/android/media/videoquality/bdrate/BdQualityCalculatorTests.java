@@ -58,15 +58,13 @@ public class BdQualityCalculatorTests {
                         // the Akima Interpolation used by this calculator requires 5 points.
                         .addPoint(RateDistortionPoint.create(78532.332, 41.8147))
                         .build();
-        BdRateCalculator bdRateCalculator = BdRateCalculator.create();
-
         double bdQuality =
                 BdQualityCalculator.create()
                         .calculate(
                                 RateDistortionCurvePair.createClusteredPair(
                                         baselineCurve, targetCurve));
 
-        assertThat(bdQuality).isWithin(0.00005).of(-0.00310);
+        assertThat(bdQuality).isWithin(0.00005).of(0.02524);
     }
 
     @Test
@@ -133,5 +131,43 @@ public class BdQualityCalculatorTests {
         // We have no ground-truth data, but we know that the target curve should have higher
         // quality than the baseline (and thus this should be greater than zero).
         assertThat(bdQuality).isGreaterThan(0);
+    }
+
+    @Test
+    public void calculate_asymmetricBitrateRanges_preservesAntisymmetry() {
+        // Curve A has a lower minimum bitrate (1000) and lower maximum bitrate (16000).
+        RateDistortionCurve curveA =
+                RateDistortionCurve.builder()
+                        .addPoint(RateDistortionPoint.create(1000, 50))
+                        .addPoint(RateDistortionPoint.create(2000, 60))
+                        .addPoint(RateDistortionPoint.create(4000, 70))
+                        .addPoint(RateDistortionPoint.create(8000, 80))
+                        .addPoint(RateDistortionPoint.create(16000, 90))
+                        .build();
+
+        // Curve B has a higher minimum bitrate (2000) and higher maximum bitrate (32000).
+        // It provides uniformly +5 higher quality over curve A at corresponding rate points.
+        RateDistortionCurve curveB =
+                RateDistortionCurve.builder()
+                        .addPoint(RateDistortionPoint.create(2000, 65))
+                        .addPoint(RateDistortionPoint.create(4000, 75))
+                        .addPoint(RateDistortionPoint.create(8000, 85))
+                        .addPoint(RateDistortionPoint.create(16000, 95))
+                        .addPoint(RateDistortionPoint.create(32000, 105))
+                        .build();
+
+        BdQualityCalculator calculator = BdQualityCalculator.create();
+
+        double bdQualityAB =
+                calculator.calculate(
+                        RateDistortionCurvePair.createClusteredPair(curveA, curveB));
+        double bdQualityBA =
+                calculator.calculate(
+                        RateDistortionCurvePair.createClusteredPair(curveB, curveA));
+
+        // Over the common bitrate range [2000, 16000], Curve B is 5 units higher quality.
+        assertThat(bdQualityAB).isWithin(0.00005).of(5.0);
+        assertThat(bdQualityBA).isWithin(0.00005).of(-5.0);
+        assertThat(bdQualityAB).isWithin(1e-9).of(-bdQualityBA);
     }
 }

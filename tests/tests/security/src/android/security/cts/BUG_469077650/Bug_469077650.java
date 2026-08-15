@@ -16,19 +16,13 @@
 
 package android.security.cts.BUG_469077650;
 
-import static android.multiuser.Flags.FLAG_CHECK_PERMISSION_CMD_IS_USER_VISIBLE;
-
 import static org.junit.Assert.assertThrows;
 
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.ResultReceiver;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
-import org.junit.Rule;
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -42,8 +36,6 @@ public final class Bug_469077650 {
 
     private static final String TAG = Bug_469077650.class.getSimpleName();
 
-    @Rule
-    public final CheckFlagsRule checkFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     // Doesn't need to exist, but cannot be current user
     private final String mUserId = "666";
@@ -57,7 +49,6 @@ public final class Bug_469077650 {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_CHECK_PERMISSION_CMD_IS_USER_VISIBLE)
     public void testIsUserVisibleByDisplay() throws Throwable {
         assertThrows(
                 "cmd user is-user-visible --display 0 " + mUserId + " is vulnerable",

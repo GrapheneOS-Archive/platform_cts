@@ -27,9 +27,11 @@ import android.media.MediaSync;
 import android.media.MediaTimestamp;
 import android.media.PlaybackParams;
 import android.media.SyncParams;
+import android.media.cts.AudioHelper;
 import android.media.cts.MediaStubActivity;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresDevice;
 import android.test.ActivityInstrumentationTestCase2;
@@ -38,8 +40,8 @@ import android.view.Surface;
 
 import androidx.test.filters.SmallTest;
 
-import com.android.compatibility.common.util.MediaUtils;
 import com.android.compatibility.common.util.FrameworkSpecificTest;
+import com.android.compatibility.common.util.MediaUtils;
 import com.android.compatibility.common.util.Preconditions;
 
 import java.io.IOException;
@@ -71,6 +73,7 @@ public class MediaSyncTest extends ActivityInstrumentationTestCase2<MediaStubAct
     private final int APPLICATION_AUDIO_PERIOD_MS = 200;
     private final int TEST_MAX_SPEED = 2;
     private static final float FLOAT_TOLERANCE = .00001f;
+    private static final int TIMEOUT_MARGIN_MS = 7000;
 
     private Context mContext;
 
@@ -342,7 +345,7 @@ public class MediaSyncTest extends ActivityInstrumentationTestCase2<MediaStubAct
      */
     public void testPlayVideo() throws Exception {
         playAV(INPUT_RESOURCE, 5000 /* lastBufferTimestampMs */,
-               false /* audio */, true /* video */, 10000 /* timeOutMs */);
+               false /* audio */, true /* video */, TIMEOUT_MARGIN_MS);
     }
 
     /**
@@ -356,7 +359,7 @@ public class MediaSyncTest extends ActivityInstrumentationTestCase2<MediaStubAct
         }
 
         playAV(INPUT_RESOURCE, 5000 /* lastBufferTimestampMs */,
-               true /* audio */, false /* video */, 10000 /* timeOutMs */);
+               true /* audio */, false /* video */, TIMEOUT_MARGIN_MS);
     }
 
     /**
@@ -364,7 +367,7 @@ public class MediaSyncTest extends ActivityInstrumentationTestCase2<MediaStubAct
      */
     public void testPlayAudioAndVideo() throws Exception {
         playAV(INPUT_RESOURCE, 5000 /* lastBufferTimestampMs */,
-               true /* audio */, true /* video */, 10000 /* timeOutMs */);
+               true /* audio */, true /* video */, TIMEOUT_MARGIN_MS);
     }
 
     /**
@@ -372,17 +375,17 @@ public class MediaSyncTest extends ActivityInstrumentationTestCase2<MediaStubAct
      */
     public void testPlaybackRateQuarter() throws Exception {
         playAV(INPUT_RESOURCE, 2000 /* lastBufferTimestampMs */,
-               true /* audio */, true /* video */, 10000 /* timeOutMs */,
+               true /* audio */, true /* video */, TIMEOUT_MARGIN_MS,
                0.25f /* playbackRate */);
     }
     public void testPlaybackRateHalf() throws Exception {
         playAV(INPUT_RESOURCE, 4000 /* lastBufferTimestampMs */,
-               true /* audio */, true /* video */, 10000 /* timeOutMs */,
+               true /* audio */, true /* video */, TIMEOUT_MARGIN_MS,
                0.5f /* playbackRate */);
     }
     public void testPlaybackRateDouble() throws Exception {
         playAV(INPUT_RESOURCE, 8000 /* lastBufferTimestampMs */,
-               true /* audio */, true /* video */, 10000 /* timeOutMs */,
+               true /* audio */, true /* video */, TIMEOUT_MARGIN_MS,
                (float)TEST_MAX_SPEED /* playbackRate */);
     }
 
@@ -391,8 +394,8 @@ public class MediaSyncTest extends ActivityInstrumentationTestCase2<MediaStubAct
             final long lastBufferTimestampMs,
             final boolean audio,
             final boolean video,
-            int timeOutMs) throws Exception {
-        playAV(inputResource, lastBufferTimestampMs, audio, video, timeOutMs, 1.0f);
+            int timeoutMarginMs) throws Exception {
+        playAV(inputResource, lastBufferTimestampMs, audio, video, timeoutMarginMs, 1.0f);
     }
 
     private class PlayAVState {
@@ -407,11 +410,17 @@ public class MediaSyncTest extends ActivityInstrumentationTestCase2<MediaStubAct
             final long lastBufferTimestampMs,
             final boolean audio,
             final boolean video,
-            int timeOutMs,
+            int timeoutMarginMs,
             final float playbackRate) throws Exception {
         final int limit = 5;
         String info = "";
         Preconditions.assertTestFileExists(inputResource);
+        final long expectedDurationMs = (long) (lastBufferTimestampMs / playbackRate);
+        if (AudioHelper.isRelaxedTimingDevice()) {
+            timeoutMarginMs *= 2;
+        }
+        final long timeOutMs = expectedDurationMs + timeoutMarginMs;
+        final String prefix = getName() + ": ";
         for (int tries = 0; ; ++tries) {
             // Run test
             final AtomicBoolean completed = new AtomicBoolean();
@@ -423,9 +432,22 @@ public class MediaSyncTest extends ActivityInstrumentationTestCase2<MediaStubAct
                             audio, video, playbackRate, state));
                 }
             });
+            final long startTimeMs = SystemClock.elapsedRealtime();
             decodingThread.start();
-            decodingThread.join(timeOutMs);
-            assertTrue("timed out decoding to end-of-stream", completed.get());
+            decodingThread.join(timeOutMs * 2L);
+            final long elapsedMs = SystemClock.elapsedRealtime() - startTimeMs;
+            if (completed.get()) {
+                if (elapsedMs <= timeOutMs) {
+                    Log.d(LOG_TAG, prefix + "passed in " + elapsedMs + " ms (timeout: "
+                            + timeOutMs + " ms)");
+                } else {
+                    fail(prefix + "timing failure: decoding to end-of-stream took "
+                            + elapsedMs + " ms, exceeding timeout " + timeOutMs + " ms");
+                }
+            } else {
+                fail(prefix + "timeout failure: timed out decoding to end-of-stream after "
+                        + elapsedMs + " ms (timeout: " + timeOutMs + " ms)");
+            }
 
             // Examine results
             if (!state.mTimeValid) return;
@@ -446,12 +468,12 @@ public class MediaSyncTest extends ActivityInstrumentationTestCase2<MediaStubAct
 
             // Good enough?
             if (Math.abs(diff) <= tolerance) {
-                Log.d(LOG_TAG, info);
+                Log.d(LOG_TAG, prefix + info);
                 return;
             }
-            assertTrue("bad playback\n" + info, tries < limit);
+            assertTrue(prefix + "bad playback\n" + info, tries < limit);
 
-            Log.d(LOG_TAG, "Trying again\n" + info);
+            Log.d(LOG_TAG, prefix + "trying again\n" + info);
 
             // Try again (may throw Exception)
             tearDown();

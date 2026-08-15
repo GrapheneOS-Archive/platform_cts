@@ -54,7 +54,7 @@ public class BdQualityCalculator {
         double minCommonRate =
                 Math.max(
                         curvePair.baseline().getMinLog10Bitrate(),
-                        curvePair.baseline().getMinLog10Bitrate());
+                        curvePair.target().getMinLog10Bitrate());
         double maxCommonRate =
                 Math.min(
                         curvePair.baseline().getMaxLog10Bitrate(),
