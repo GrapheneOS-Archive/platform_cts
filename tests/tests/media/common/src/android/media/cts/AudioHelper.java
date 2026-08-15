@@ -19,6 +19,7 @@ package android.media.cts;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -32,6 +33,7 @@ import android.media.AudioTrack;
 import android.os.Build;
 import android.os.Looper;
 import android.os.PersistableBundle;
+import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.util.Log;
 
@@ -48,6 +50,8 @@ import com.android.compatibility.common.util.ResultUnit;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 // Used for statistics and loopers in listener tests.
 // See AudioRecordTest.java and AudioTrack_ListenerTest.java.
@@ -817,5 +821,88 @@ public class AudioHelper {
             }
         }
         return null;
+    }
+
+    /**
+     * Waits for a value from {@code valueProducer} to reach {@code expectedValue} within
+     * {@code tolerance}.
+     *
+     * <p>Polls every max(50ms, timeout / 10) for the valueProducer() to return the value,
+     * logging the current status, and will do so until timeout * 2.
+     * If it reaches the expectedValue within timeout, the test passes and logs the time and value.
+     * If it reaches it within timeout * 2, the test fails with the abort message of failure based
+     * on time, with the value, target, tolerance, and time when the tolerance was reached.
+     * Otherwise it fails, and the last value, target, tolerance, and time is placed in the abort message.
+     *
+     * @param tag Logging tag to use.
+     * @param testName Optional test name prefix for log/failure messages.
+     * @param valueProducer Supplier producing the current value.
+     * @param expectedValue Expected target value.
+     * @param tolerance Allowed tolerance around expectedValue.
+     * @param timeoutMs Timeout in milliseconds.
+     */
+    public static <T extends Number> void waitForValue(
+            @Nullable String tag,
+            @Nullable String testName,
+            @NonNull Supplier<T> valueProducer,
+            @NonNull T expectedValue,
+            @NonNull T tolerance,
+            long timeoutMs) {
+        Objects.requireNonNull(valueProducer, "valueProducer must not be null");
+        Objects.requireNonNull(expectedValue, "expectedValue must not be null");
+        Objects.requireNonNull(tolerance, "tolerance must not be null");
+
+        final String logTag = (tag != null && !tag.isEmpty()) ? tag : TAG;
+        final String prefix = (testName != null && !testName.isEmpty()) ? testName + ": " : "";
+        final long pollIntervalMs = Math.max(50L, timeoutMs / 10L);
+        final long maxTimeoutMs = timeoutMs * 2;
+        final long startTimeMs = SystemClock.elapsedRealtime();
+        final double expectedDouble = expectedValue.doubleValue();
+        final double toleranceDouble = tolerance.doubleValue();
+        T lastValue = null;
+
+        while (true) {
+            lastValue = valueProducer.get();
+            final long elapsedMs = SystemClock.elapsedRealtime() - startTimeMs;
+
+            final double currentDouble =
+                    (lastValue != null) ? lastValue.doubleValue() : Double.NaN;
+            final boolean reached = Math.abs(currentDouble - expectedDouble) <= toleranceDouble;
+
+            Log.d(logTag, prefix + "waitForValue polling: current value = " + lastValue
+                    + ", target = " + expectedValue
+                    + ", tolerance = " + tolerance
+                    + ", elapsed = " + elapsedMs + " ms"
+                    + ", timeout = " + timeoutMs + " ms");
+
+            if (reached) {
+                if (elapsedMs <= timeoutMs) {
+                    Log.d(logTag, prefix + "waitForValue passed in " + elapsedMs
+                            + " ms with value " + lastValue + " (target: " + expectedValue
+                            + ", tolerance: " + tolerance + ")");
+                    return;
+                } else {
+                    fail(prefix + "Timing failure: value " + lastValue
+                            + " reached target " + expectedValue
+                            + " (tolerance: " + tolerance
+                            + ") at time " + elapsedMs + " ms"
+                            + ", exceeding timeout " + timeoutMs + " ms");
+                }
+            }
+
+            if (elapsedMs >= maxTimeoutMs) {
+                fail(prefix + "Timeout failure: failed to reach target " + expectedValue
+                        + " (tolerance: " + tolerance
+                        + ") within " + maxTimeoutMs + " ms"
+                        + " (timeout: " + timeoutMs + " ms"
+                        + ", last value: " + lastValue
+                        + ", elapsed time: " + elapsedMs + " ms)");
+            }
+
+            final long sleepMs = Math.min(pollIntervalMs, maxTimeoutMs - elapsedMs);
+            if (sleepMs > 0) {
+                SystemClock.sleep(sleepMs);
+            }
+        }
     }
 }
