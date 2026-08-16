@@ -18,7 +18,6 @@ package android.personalcontext.cts.testapp;
 
 import android.content.ComponentName;
 import android.personalcontext.cts.testapp.ITestAppComponentListener;
-import android.personalcontext.cts.testapp.ITestAppEventListener;
 
 /**
  * Controller API for the test app harness.
@@ -34,18 +33,4 @@ interface ITestAppController {
 
     void flush();
     void killProcess();
-
-    /**
-     * Sets the registration response code to be returned by the consent intro activity.
-     */
-    void setRegistrationResponseCode(int responseCode);
-
-    /**
-     * Gets the registration response code configured for the consent intro activity.
-     */
-    int getRegistrationResponseCode();
-
-    void registerEventListener(in ITestAppEventListener listener);
-    void unregisterEventListener(in ITestAppEventListener listener);
-    void publishEvent(int eventType);
 }

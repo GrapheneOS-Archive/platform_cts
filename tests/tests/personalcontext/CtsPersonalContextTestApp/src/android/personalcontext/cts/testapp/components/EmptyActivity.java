@@ -18,8 +18,8 @@ package android.personalcontext.cts.testapp.components;
 
 import android.app.Activity;
 import android.os.RemoteException;
-import android.personalcontext.cts.testapp.TestAppControllerClient;
 import android.personalcontext.cts.testapp.TestAppEvents;
+import android.personalcontext.cts.testapp.UnderstanderTestServiceClient;
 import android.util.Log;
 
 /** Empty activity used by tests to verify focus and resume lifecycle transitions. */
@@ -29,11 +29,11 @@ public class EmptyActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        TestAppControllerClient.runWithService(
+        UnderstanderTestServiceClient.runWithService(
                 this,
-                client -> {
+                service -> {
                     try {
-                        client.publishEvent(TestAppEvents.EVENT_EMPTY_ACTIVITY_RESUMED);
+                        service.publishEvent(TestAppEvents.EVENT_EMPTY_ACTIVITY_RESUMED);
                     } catch (RemoteException e) {
                         Log.e(TAG, "Failed to publish empty activity resumed event", e);
                     }

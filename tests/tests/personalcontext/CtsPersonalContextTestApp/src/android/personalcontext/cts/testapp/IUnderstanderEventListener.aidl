@@ -16,7 +16,7 @@
 
 package android.personalcontext.cts.testapp;
 
-/** Listener for generic test app events. */
-oneway interface ITestAppEventListener {
+/** Listener for events broadcasted during understander test flows. */
+oneway interface IUnderstanderEventListener {
     void onEvent(int eventType);
 }

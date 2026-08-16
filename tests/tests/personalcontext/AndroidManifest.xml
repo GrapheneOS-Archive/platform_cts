@@ -37,6 +37,9 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <service android:name="android.service.personalcontext.cts.UnderstanderTestService"
+            android:exported="true" />
     </application>
 
     <!-- This is a self-instrumenting test package. -->

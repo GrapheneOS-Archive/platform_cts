@@ -23,6 +23,7 @@ android_library {
         "src/**/*.aidl",
         "src/**/TestAppEvents.java",
         "src/**/TestAppControllerClient.java",
+        "src/**/UnderstanderTestServiceClient.java",
     ],
     platform_apis: true,
 }
@@ -36,6 +37,7 @@ android_test_helper_app {
     exclude_srcs: [
         "src/**/TestAppEvents.java",
         "src/**/TestAppControllerClient.java",
+        "src/**/UnderstanderTestServiceClient.java",
     ],
     static_libs: [
         "CtsTestPersonalContextControlLib",
