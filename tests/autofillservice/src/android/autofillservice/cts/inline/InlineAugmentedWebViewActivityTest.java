@@ -34,6 +34,7 @@ import android.autofillservice.cts.testcore.CtsAugmentedAutofillService.Augmente
 import android.autofillservice.cts.testcore.Helper;
 import android.autofillservice.cts.testcore.InlineUiBot;
 import android.autofillservice.cts.testcore.InstrumentedAutoFillService.FillRequest;
+import android.autofillservice.cts.testcore.Timeouts;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -81,9 +82,28 @@ public class InlineAugmentedWebViewActivityTest
     }
 
     @After
-    public void closeScenario() {
-        if (mScenario != null) {
-            mScenario.close();
+    public void closeScenario() throws Exception {
+        // WebViewActivity runs in its own task (FLAG_ACTIVITY_NEW_TASK, fullscreen on desktop),
+        // and ActivityScenario.close() only finish()es the activity -- leaking the task/desk onto
+        // display 0 for the next class. Remove the whole task instead.
+        final WebViewActivity activity = mActivity;
+        mActivity = null;
+        final ActivityScenario<WebViewActivity> scenario = mScenario;
+        mScenario = null;
+        try {
+            if (activity != null) {
+                activity.finishAndRemoveTask();
+                // finishAndRemoveTask() is async; block until destroyed so the next test doesn't
+                // start mid-teardown.
+                activity.waitUntilDestroyed(Timeouts.ACTIVITY_RESURRECTION);
+            }
+        } finally {
+            // Always run, even if the teardown above threw, so nothing leaks into the next test.
+            if (scenario != null) {
+                scenario.close();
+            }
+            // Let WM settle the removed task before the next test.
+            mUiBot.waitForIdleSync();
         }
     }
 
