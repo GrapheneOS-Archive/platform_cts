@@ -19,6 +19,7 @@ import logging
 import audio_rts_api_pb2
 import audio_rts_api_pb2_grpc
 import grpc
+from rig.rig_driver_base import RigDriverBase
 
 RigControlResponse = audio_rts_api_pb2.RigControlResponse
 
@@ -26,8 +27,14 @@ RigControlResponse = audio_rts_api_pb2.RigControlResponse
 class RigControlServicer(audio_rts_api_pb2_grpc.RigControlServiceServicer):
   """Implements the Host Rig Control gRPC Service for Audio RTS."""
 
-  def __init__(self, rig_capability_set: set[str]):
-    self._rig_capability_set = rig_capability_set
+  def __init__(
+      self,
+      rig_capability_set: set[str] | list[str],
+      rig_driver: RigDriverBase | None = None,
+  ):
+    self._rig_driver = rig_driver
+    self._rig_capability_set = set(rig_capability_set)
+
     logging.info("RigControlServicer initialized.")
 
   def SetPeripheralConnection(
@@ -75,7 +82,15 @@ class RigControlServicer(audio_rts_api_pb2_grpc.RigControlServiceServicer):
         connected,
     )
 
-    # TODO: b/493419675 - Implement physical audio rig switch relay hardware control
+    if self._rig_driver:
+      success = self._rig_driver.set_peripheral_connection(cap_val, connected)
+      if not success:
+        return RigControlResponse(
+            success=False,
+            error_message=(
+                f"Physical rig hardware switch execution failed for {cap_name}"
+            ),
+        )
 
     return RigControlResponse(success=True)
 
@@ -86,5 +101,13 @@ class RigControlServicer(audio_rts_api_pb2_grpc.RigControlServiceServicer):
   ) -> RigControlResponse:
     """Resets all physical audio rig switch peripherals back to clean disconnected defaults."""
     logging.info("RigControlServicer: Resetting rig state to clean defaults")
-    # TODO: b/493419675 - Implement physical audio rig switch relay hardware reset
+
+    if self._rig_driver:
+      success = self._rig_driver.reset_rig()
+      if not success:
+        return RigControlResponse(
+            success=False,
+            error_message="Physical rig hardware reset execution failed",
+        )
+
     return RigControlResponse(success=True)

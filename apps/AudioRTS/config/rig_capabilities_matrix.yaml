@@ -2,7 +2,7 @@
 # These capabilities match the required_rig_capabilities declared by DUT client tests (@AudioRTS).
 # Capabilities follow the RigCapability enum defined in audio_rts_api.proto:
 #   - RIG_CAPABILITY_USB_LOOPBACK
-#   - RIG_CAPABILITY_REFERENCE_MIC
+#   - RIG_CAPABILITY_USB_REFERENCE_MIC
 #   - RIG_CAPABILITY_HDMI
 #   - RIG_CAPABILITY_USB_HEADSET
 #   - RIG_CAPABILITY_BUILTIN_SPEAKER
@@ -10,9 +10,18 @@
 #
 # Examples:
 # audio_rts_rig_v1:
-#   - "RIG_CAPABILITY_USB_HEADSET"
-#   - "RIG_CAPABILITY_HDMI"
+#   driver: "teensy"
+#   capabilities:
+#     - "RIG_CAPABILITY_USB_HEADSET"
+#     - "RIG_CAPABILITY_HDMI"
 
-# Items will be added when the rig_v1 is finalized.
-audio_rts_rig_v1: []
+audio_rts_rig_v1:
+  driver: "teensy"
+  capabilities:
+    - "RIG_CAPABILITY_USB_LOOPBACK"
+    - "RIG_CAPABILITY_USB_REFERENCE_MIC"
+    - "RIG_CAPABILITY_HDMI"
+    - "RIG_CAPABILITY_USB_HEADSET"
+    - "RIG_CAPABILITY_BUILTIN_SPEAKER"
+    - "RIG_CAPABILITY_BUILTIN_MIC"
 
