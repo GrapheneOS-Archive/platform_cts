@@ -66,8 +66,6 @@ public class AdoptableHostTest extends BaseHostJUnit4Test {
         // Initial state of all volumes
         mListVolumesInitialState = getDevice().executeShellCommand("sm list-volumes");
 
-        getDevice().uninstallPackage(PKG);
-
         // Enable a virtual disk to give us the best shot at being able to pass
         // the various tests below. This helps verify devices that may not
         // currently have an SD card inserted.
