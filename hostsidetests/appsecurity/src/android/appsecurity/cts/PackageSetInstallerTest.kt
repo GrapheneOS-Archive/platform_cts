@@ -56,8 +56,8 @@ class PackageSetInstallerTest : BaseAppSecurityTest() {
         @JvmStatic
         @Parameterized.Parameters(name = "{1}")
         fun parameters() = arrayOf(
-                arrayOf(false, "throwException"),
-                arrayOf(true, "failSilently")
+                arrayOf<Any>(false, "throwException"),
+                arrayOf<Any>(true, "failSilently")
         )
     }
 
