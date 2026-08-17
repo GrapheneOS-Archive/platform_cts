@@ -30,7 +30,6 @@ cc_test {
         "poc.cpp",
     ],
     include_dirs: [
-        "frameworks/av/services/camera/libcameraservice",
         "system/media/private/camera/include",
     ],
     static_libs: [

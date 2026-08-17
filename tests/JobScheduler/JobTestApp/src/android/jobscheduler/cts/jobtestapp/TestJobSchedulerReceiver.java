@@ -68,6 +68,7 @@ public class TestJobSchedulerReceiver extends BroadcastReceiver {
     public static final String EXTRA_SLOW_START = PACKAGE_NAME + ".extra.SLOW_START";
     public static final String EXTRA_SLOW_STOP = PACKAGE_NAME + ".extra.SLOW_STOP";
     public static final String EXTRA_PENDING_REASONS = PACKAGE_NAME + ".extra.PENDING_REASONS";
+    public static final String EXTRA_CATEGORY = PACKAGE_NAME + ".extra.CATEGORY";
     public static final String ACTION_SCHEDULE_JOB = PACKAGE_NAME + ".action.SCHEDULE_JOB";
     public static final String ACTION_CANCEL_JOBS = PACKAGE_NAME + ".action.CANCEL_JOBS";
     public static final String ACTION_POST_UI_INITIATING_NOTIFICATION =
@@ -134,6 +135,10 @@ public class TestJobSchedulerReceiver extends BroadcastReceiver {
                 }
                 if (priority != NO_PRIORITY) {
                     jobBuilder.setPriority(priority);
+                }
+                final int category = intent.getIntExtra(EXTRA_CATEGORY, JobInfo.CATEGORY_NONE);
+                if (category != JobInfo.CATEGORY_NONE) {
+                    jobBuilder.setCategory(category);
                 }
                 final int result = jobScheduler.schedule(jobBuilder.build());
                 if (result != JobScheduler.RESULT_SUCCESS) {

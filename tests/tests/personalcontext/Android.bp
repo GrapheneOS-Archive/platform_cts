@@ -28,6 +28,7 @@ android_test {
         "cts_app_test_shared_lib",
         "ctstestrunner-axt",
         "cts-wm-util",
+        "androidx.test.uiautomator_uiautomator",
         "junit",
         "CtsTestPersonalContextControlLib",
     ],

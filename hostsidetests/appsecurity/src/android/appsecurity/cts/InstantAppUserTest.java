@@ -78,7 +78,6 @@ public class InstantAppUserTest extends BaseHostJUnit4Test {
         mStartingUserId = getDevice().getCurrentUser();
         mSecondaryUserId = Utils.getFirstNonSystemUserId(users);
         getDevice().switchUser(mSecondaryUserId);
-        uninstallTestPackages();
         installTestPackages();
     }
 

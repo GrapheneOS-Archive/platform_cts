@@ -22,7 +22,7 @@
     <option name="compatibility:include-filter" value="CtsAppExitAtomHostTestCases android.cts.statsdatom.appexit.AppExitHostTest#testLogStatsdOther_legacyProcName"/>
     <option name="compatibility:include-filter" value="CtsAppExitAtomHostTestCases android.cts.statsdatom.appexit.AppExitHostTest#testLogStatsdPermChanged"/>
     <!-- CtsAppStartAtomHostTestCases -->
-    <option name="compatibility:include-filter" value="CtsAppStartAtomHostTestCases android.cts.statsdatom.appstart.AppStartStatsTests#testHibernatingAppStartOccurred"/>
+    <option name="compatibility:include-filter" value="CtsAppStartAtomHostTestCases android.cts.statsdatom.appstart.AppStartStatsTests#testAppStartOccurredWarm"/>
     <!-- CtsBackportedFixesAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsBackportedFixesAtomHostTestCases android.cts.statsdatom.backportedfixes.BackportedFixesAtomsTests#getBackportedFixStatus_alwaysFixed"/>
     <!-- CtsBatteryStatsAtomHostTestCases -->
@@ -40,7 +40,7 @@
     <option name="compatibility:include-filter" value="CtsCredentialsAtomHostTestCases android.cts.statsdatom.credentials.CredentialsStatsTest#testInitialPhaseKnownCaller"/>
     <!-- CtsDisplayAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsDisplayAtomHostTestCases android.cts.statsdatom.display.DisplayEventOccurredStatsTests#testDisplayRefreshRateReported"/>
-    <option name="compatibility:include-filter" value="CtsDisplayAtomHostTestCases android.cts.statsdatom.display.DisplayInfoChangedStatsTests#testDisplayEventStateReported"/>
+    <option name="compatibility:include-filter" value="CtsDisplayAtomHostTestCases android.cts.statsdatom.display.DisplayInfoChangedStatsTests#testDisplayEventBrightnessReported"/>
     <option name="compatibility:include-filter" value="CtsDisplayAtomHostTestCases android.cts.statsdatom.display.DisplayWakeReportedStatsTests#testDisplayWakeReportedFromWakeLock"/>
     <!-- CtsGameManagerAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsGameManagerAtomHostTestCases android.cts.statsdatom.gamemanager.GameManagerStatsTests#testGameStateStatsd"/>
@@ -88,8 +88,7 @@
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_periodic"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_setAndGet"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testCategory_withTriggerContentUri"/>
-    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobInfoTest#testClipData"/>
-    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobParametersTest#testExpedited"/>
+    <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobParametersTest#testExtras"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobParametersTest#testStopReasonAbandonedJob"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobSchedulingTest#testPendingJobReason_thermal"/>
     <option name="compatibility:include-filter" value="CtsJobSchedulerTestCases android.jobscheduler.cts.JobSchedulingTest#testPendingJobReasons_connectivity"/>
@@ -106,10 +105,11 @@
     <option name="compatibility:include-filter" value="CtsMemoryAtomHostTestCases android.cts.statsdatom.memory.ProcessMemoryStatsTests#testProcessMemoryHighWaterMark"/>
     <!-- CtsNetAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsNetAtomHostTestCases android.cts.statsdatom.net.BytesTransferredTest#testBytesTransferByTagAndMetered"/>
+    <option name="compatibility:include-filter" value="CtsNetAtomHostTestCases android.cts.statsdatom.net.BytesTransferredTest#testDataUsageBytesTransfer"/>
     <option name="compatibility:include-filter" value="CtsNetAtomHostTestCases android.cts.statsdatom.net.BytesTransferredTest#testMobileBytesTransfer"/>
     <option name="compatibility:include-filter" value="CtsNetAtomHostTestCases android.cts.statsdatom.net.BytesTransferredTest#testMobileBytesTransferByFgBg"/>
     <!-- CtsNetTestCases -->
-    <option name="compatibility:include-filter" value="CtsNetTestCases android.net.ConnectivitySettingsManagerTest#testGetNetworkAvoidBadWifiWithCarrierConfig"/>
+    <option name="compatibility:include-filter" value="CtsNetTestCases android.net.ConnectivitySettingsManagerTest#testGetNetworkAvoidBadWifiWithSettings"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.ConnectivitySettingsManagerTest#testShouldShowAvoidBadWifiToggleWithCarrierConfig"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.NetworkCapabilitiesTest#testEquals"/>
     <option name="compatibility:include-filter" value="CtsNetTestCases android.net.cts.ApfApiTest#testApfCapabilities"/>
@@ -167,6 +167,7 @@
     <option name="compatibility:include-filter" value="CtsPermissionTestCases android.permission.cts.NotificationListenerCheckTest#notificationIsShownAgainAfterUninstallAndReinstall"/>
     <option name="compatibility:include-filter" value="CtsPermissionTestCases android.permission.cts.NotificationListenerCheckTest#notificationOnClick_opensSafetyCenter"/>
     <option name="compatibility:include-filter" value="CtsPermissionTestCases android.permission.cts.PermissionUpdateListenerTest#testVirtualDeviceUpdatePermissionFlagsNotifyListener"/>
+    <option name="compatibility:include-filter" value="CtsPermissionTestCases android.permission.cts.PrivateComputeCoreOnlyTest#testPccOnly_nativePermissionCachesInvalidateCorrectly"/>
     <option name="compatibility:include-filter" value="CtsPermissionTestCases android.permission.cts.PrivateComputeCoreOnlyTest#testPccOnly_packageUpdate_addsFlag_appOpBecomesIgnored"/>
     <option name="compatibility:include-filter" value="CtsPermissionTestCases android.permission.cts.PrivateComputeCoreOnlyTest#testPccOnly_packageUpdate_removesFlag_appOpBecomesAllowed"/>
     <option name="compatibility:include-filter" value="CtsPermissionTestCases android.permission.cts.PrivateComputeCoreOnlyTest#testPccOnly_requestsAllowedPermissionWithFlag_appOpIgnored"/>
@@ -200,7 +201,6 @@
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testRttRangingInitiator"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testStartOobInitiatorRangingSession_withUwb4abNbMmsFilter"/>
     <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testUwbProvisionedStsRangingSession"/>
-    <option name="compatibility:include-filter" value="CtsRangingTestCases android.ranging.cts.RangingManagerTest#testUwbRangingSession_withHwIdleOff"/>
     <!-- CtsSettingsStatsAtomHostTestCases -->
     <option name="compatibility:include-filter" value="CtsSettingsStatsAtomHostTestCases android.cts.statsdatom.settingsstats.SettingsStatsTests#testSettingsStatsReported"/>
     <!-- CtsSimRestrictedApisTestCases -->

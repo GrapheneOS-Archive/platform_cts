@@ -18,6 +18,9 @@ TestBeds:
       # 3. Hardware Rig Name (Must match a key in rig_capabilities_matrix.yaml)
       rig_name: "audio_rts_rig_v1"
 
-      # 4. Display Mode (Must be either 'unfolded' or 'folded')
+      # 4. Required Serial Port (e.g. '/dev/ttyUSB0' or '/dev/ttyACM0')
+      serial_port: "/dev/ttyUSB0"
+
+      # 5. Display Mode (Must be either 'unfolded' or 'folded')
       display_mode: "folded"
 

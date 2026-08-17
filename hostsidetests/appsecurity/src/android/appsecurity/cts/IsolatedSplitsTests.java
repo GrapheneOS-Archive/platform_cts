@@ -74,7 +74,6 @@ public class IsolatedSplitsTests extends BaseAppSecurityTest {
     @Before
     public void setUp() throws Exception {
         Utils.prepareSingleUser(getDevice());
-        getDevice().uninstallPackage(PKG);
     }
 
     @After

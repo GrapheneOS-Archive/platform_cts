@@ -197,6 +197,16 @@ public class RcsUceAdapterTest {
 
         // Initialize the test phone numbers
         initPhoneNumbers();
+
+        if (SubscriptionManager.isValidSubscriptionId(sTestSub)) {
+            SubscriptionManager sm = InstrumentationRegistry.getInstrumentation().getContext()
+                    .getSystemService(SubscriptionManager.class);
+            if (sm != null) {
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(sm,
+                        (m) -> m.setTs43PhoneNumber(sTestSub, sTestPhoneNumber),
+                        "android.permission.MODIFY_PHONE_STATE");
+            }
+        }
     }
 
     @AfterClass
@@ -204,6 +214,16 @@ public class RcsUceAdapterTest {
         if (!ImsUtils.shouldTestImsService()) {
             return;
         }
+        if (SubscriptionManager.isValidSubscriptionId(sTestSub)) {
+            SubscriptionManager sm = InstrumentationRegistry.getInstrumentation().getContext()
+                    .getSystemService(SubscriptionManager.class);
+            if (sm != null) {
+                ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(sm,
+                        (m) -> m.setTs43PhoneNumber(sTestSub, ""),
+                        "android.permission.MODIFY_PHONE_STATE");
+            }
+        }
+
         // // Restore all ImsService configurations that existed before the test.
         if (sServiceConnector != null) {
             sServiceConnector.disconnectServices();
@@ -237,7 +257,8 @@ public class RcsUceAdapterTest {
 
     @After
     public void afterTest() throws Exception {
-        if (!ImsUtils.shouldTestImsService()) {
+        if (!ImsUtils.shouldTestImsService() ||
+            !SubscriptionManager.isValidSubscriptionId(sTestSub)) {
             return;
         }
         // Unbind the ImsService after the test completes.
@@ -2040,9 +2061,8 @@ public class RcsUceAdapterTest {
             }
         };
 
-        // Must be default SMS app to block numbers
-        sServiceConnector.setDefaultSmsApp();
-        Uri blockedUri = BlockedNumberUtil.insertBlockedNumber(getContext(), sTestPhoneNumber);
+        Uri blockedUri = ShellIdentityUtils.invokeWithShellPermissions(
+                () -> BlockedNumberUtil.insertBlockedNumber(getContext(), sTestPhoneNumber));
         assertNotNull("could not block number", blockedUri);
         try {
             // Notify the remote capability request
@@ -2062,8 +2082,8 @@ public class RcsUceAdapterTest {
             assertTrue("this number is blocked, so API should report blocked",
                     capability.second);
         } finally {
-            BlockedNumberUtil.deleteBlockedNumber(getContext(), blockedUri);
-            sServiceConnector.restoreDefaultSmsApp();
+            ShellIdentityUtils.invokeWithShellPermissions(
+                    () -> BlockedNumberUtil.deleteBlockedNumber(getContext(), blockedUri));
         }
 
         overrideCarrierConfig(null);

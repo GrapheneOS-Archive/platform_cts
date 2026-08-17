@@ -185,7 +185,7 @@ public class RtsRigControllerTest {
 
         boolean result =
                 mRigController.setPeripheralConnection(
-                        RigCapability.RIG_CAPABILITY_REFERENCE_MIC, true);
+                        RigCapability.RIG_CAPABILITY_USB_REFERENCE_MIC, true);
 
         assertFalse(
                 "Expected setPeripheralConnection to return false after exhausting retries",

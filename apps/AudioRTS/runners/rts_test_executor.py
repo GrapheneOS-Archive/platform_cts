@@ -32,6 +32,8 @@ from mobly import signals
 from mobly import test_runner
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import adb
+from rig.rig_driver_base import RigDriverBase
+from rig.rig_driver_factory import RigDriverFactory
 from services import rig_control_servicer
 from services import test_sync_servicer
 from utils import rts_constants
@@ -43,7 +45,6 @@ from utils.ipc import RtsTestStatus
 from utils.ipc import TestResultEvent
 from utils.ipc import TestStatusChangeEvent
 import yaml
-
 
 # Types for audio test metrics
 TestStatus = audio_metrics.CtsVerifierAudioTestCases.TestStatus
@@ -94,7 +95,8 @@ class RtsTestExecutor(base_test.BaseTestClass):
 
   sync_servicer: test_sync_servicer.TestSyncServicer | None = None
   rig_servicer: rig_control_servicer.RigControlServicer | None = None
-  _rig_capabilities: set[str] = set()
+  rig_driver: RigDriverBase | None = None
+  _rig_info: dict[str, Any] = {}
   _pre_run_executed: bool = False
   _PACKAGE: str = "com.android.cts.verifier"
 
@@ -226,10 +228,8 @@ class RtsTestExecutor(base_test.BaseTestClass):
           original_fmt = "%(asctime)s - %(levelname)s - %(message)s"
         handler.setFormatter(ConsoleFormatter(original_fmt))
 
-    self._rig_capabilities = self._resolve_rig_capabilities(
-        self._capability_matrix
-    )
-    self._start_grpc_server_and_forwarding()
+    self._rig_info = self._resolve_rig_info(self._capability_matrix)
+    self._start_grpc_server_and_forwarding(self._rig_info)
 
     if self.user_params.get("sync_results"):
       logging.info("Result Sync mode enabled.")
@@ -240,7 +240,6 @@ class RtsTestExecutor(base_test.BaseTestClass):
         # clean up the gRPC server and ADB reverse rules before exiting.
         self.teardown_class()
       sys.exit(0)
-
     req_tests = self._get_requested_tests_from_params()
 
     # If FQCN targets are explicitly requested, skip discovery and execute them
@@ -310,7 +309,9 @@ class RtsTestExecutor(base_test.BaseTestClass):
     else:
       asserts.fail("No response received from host IPC server for result sync.")
 
-  def _start_grpc_server_and_forwarding(self) -> None:
+  def _start_grpc_server_and_forwarding(
+      self, rig_config: dict[str, Any]
+  ) -> None:
     """Spawns the local gRPC host server and sets up ADB reverse port forwarding."""
     requested_port = self.user_params.get("grpc_host_port", 0)
     self.device_grpc_port = self.user_params.get(
@@ -327,8 +328,10 @@ class RtsTestExecutor(base_test.BaseTestClass):
     )
     logging.info("TestSyncServicer registered.")
 
+    self.rig_driver = RigDriverFactory.create_driver(rig_config)
     self.rig_servicer = rig_control_servicer.RigControlServicer(
-        rig_capability_set=self._rig_capabilities
+        rig_driver=self.rig_driver,
+        rig_capability_set=rig_config["capabilities"],
     )
     audio_rts_api_pb2_grpc.add_RigControlServiceServicer_to_server(
         self.rig_servicer, self.server
@@ -454,10 +457,10 @@ class RtsTestExecutor(base_test.BaseTestClass):
           f" {list(invalid_tests)}"
       )
 
-  def _resolve_rig_capabilities(
+  def _resolve_rig_info(
       self, capability_matrix: dict[str, Any]
-  ) -> set[str]:
-    """Resolves the active hardware capabilities for the selected rig."""
+  ) -> dict[str, Any]:
+    """Resolves the active rig's hardware capabilities and connection info."""
     rig_name = self.user_params.get("rig_name")
     if not rig_name:
       raise ValueError("Missing 'rig_name' in Mobly TestParams configuration!")
@@ -469,7 +472,26 @@ class RtsTestExecutor(base_test.BaseTestClass):
           "rig_capabilities_matrix.yaml!"
       )
 
-    raw_caps = capability_matrix.get(rig_name) or []
+    rig_entry = capability_matrix.get(rig_name) or {}
+    if not isinstance(rig_entry, dict):
+      raise ValueError(
+          f"Rig entry '{rig_name}' must be defined as a dictionary in YAML!"
+      )
+
+    raw_caps = rig_entry.get("capabilities") or []
+    driver = rig_entry.get("driver")
+    serial_port = self.user_params.get("serial_port")
+
+    if not driver:
+      raise ValueError(
+          f"Missing required 'driver' definition for rig '{rig_name}' "
+          "in rig_capabilities_matrix.yaml!"
+      )
+    if driver == "teensy" and not serial_port:
+      raise ValueError(
+          "Missing required 'serial_port' in Mobly TestParams for teensy rig!"
+      )
+
     rig_capabilities_list = (
         [raw_caps] if isinstance(raw_caps, str) else list(raw_caps)
     )
@@ -480,7 +502,11 @@ class RtsTestExecutor(base_test.BaseTestClass):
         for capability in rig_capabilities_list
     }
 
-    return rig_caps_set
+    return {
+        "capabilities": rig_caps_set,
+        "serial_port": str(serial_port).strip() if serial_port else None,
+        "driver": str(driver).strip(),
+    }
 
   def _filter_targets_by_user_params(
       self, registered_entries: list[audio_rts_api_pb2.RtsTestEntry]
@@ -514,7 +540,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
     req_set = self._get_requested_tests_from_params()
     self._validate_requested_tests(req_set)
 
-    effective_rig_capabilities = self._rig_capabilities
+    effective_rig_capabilities = self._rig_info["capabilities"]
     hardware_param = self.user_params.get("hardware")
     if hardware_param:
       hw_items = (
@@ -527,7 +553,7 @@ class RtsTestExecutor(base_test.BaseTestClass):
           for item in hw_items
           if str(item).strip()
       }
-      effective_rig_capabilities = self._rig_capabilities & chosen_hw
+      effective_rig_capabilities = self._rig_info["capabilities"] & chosen_hw
       logging.info(
           "Applied 'hardware' user filter: %s (Effective capabilities: %s)",
           chosen_hw,
@@ -877,6 +903,13 @@ class RtsTestExecutor(base_test.BaseTestClass):
     if self.server:
       self.server.stop(grace=_GRPC_SHUTDOWN_GRACE_SEC)
       logging.debug("gRPC server stopped")
+
+    if self.rig_driver:
+      try:
+        self.rig_driver.close()
+        logging.debug("Rig driver successfully closed")
+      except Exception as e:  # pylint: disable=broad-except
+        logging.warning("Failed to close rig driver cleanly: %s", e)
 
 
 if __name__ == "__main__":

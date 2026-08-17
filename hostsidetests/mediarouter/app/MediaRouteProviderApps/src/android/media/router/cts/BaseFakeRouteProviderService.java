@@ -23,6 +23,8 @@ import android.media.MediaRoute2Info;
 import android.media.MediaRoute2ProviderService;
 import android.media.RouteDiscoveryPreference;
 import android.os.Bundle;
+
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -142,10 +144,16 @@ public abstract class BaseFakeRouteProviderService extends MediaRoute2ProviderSe
 
     @Override
     public void onDiscoveryPreferenceChanged(RouteDiscoveryPreference preference) {
-        if (preference.shouldPerformActiveScan()) {
-            notifyRoutes(mAllRoutes);
-        } else {
-            notifyRoutes(mPassiveScanRoutes);
-        }
+        List<MediaRoute2Info> unfilteredRoutes =
+                preference.shouldPerformActiveScan() ? mAllRoutes : mPassiveScanRoutes;
+        List<MediaRoute2Info> filteredRoutes =
+                unfilteredRoutes.stream()
+                        .filter(
+                                it ->
+                                        !Collections.disjoint(
+                                                it.getFeatures(),
+                                                preference.getPreferredFeatures()))
+                        .toList();
+        notifyRoutes(filteredRoutes);
     }
 }

@@ -139,7 +139,6 @@ public class EphemeralTest extends BaseAppSecurityTest {
             getDevice().executeShellCommand("pm clear " + IMPLICIT_PKG);
             getDevice().executeShellCommand("pm clear " + EPHEMERAL_2_PKG);
         }
-        uninstallPackage(EPHEMERAL_1_PKG);
         installEphemeralApp(EPHEMERAL_1_APK);
     }
 

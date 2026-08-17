@@ -348,6 +348,8 @@ public class AssistantStackTests extends ActivityManagerTestBase {
             waitForValidStateWithActivityType(ASSISTANT_ACTIVITY, ACTIVITY_TYPE_ASSISTANT);
             mWmState.waitAndAssertActivityState(ASSISTANT_ACTIVITY, STATE_RESUMED);
             assertAssistantStackExists();
+            // Wait for the transition to finish
+            mWmState.waitForAppTransitionIdleOnDisplay(mAssistantDisplayId);
             mWmState.assertVisibility(ASSISTANT_ACTIVITY, true);
             mWmState.assertFocusedRootTask("Expected assistant stack focused",
                     WINDOWING_MODE_UNDEFINED, ACTIVITY_TYPE_ASSISTANT);
@@ -372,6 +374,9 @@ public class AssistantStackTests extends ActivityManagerTestBase {
 
             final int testActivityWindowingMode =
                     mWmState.getTaskByActivity(ANIMATION_TEST_ACTIVITY).getWindowingMode();
+            // Wait for the transition to finish
+            mWmState.waitForAppTransitionIdleOnDisplay(mAssistantDisplayId);
+
             if (isAssistantOnTopOfDream()) {
                 mWmState.waitAndAssertActivityState(ASSISTANT_ACTIVITY, STATE_RESUMED);
                 mWmState.assertVisibility(ASSISTANT_ACTIVITY, true);
@@ -390,6 +395,8 @@ public class AssistantStackTests extends ActivityManagerTestBase {
                     mAssistantDisplayId);
             waitForValidStateWithActivityType(ASSISTANT_ACTIVITY, ACTIVITY_TYPE_ASSISTANT);
             assertAssistantStackExists();
+            // Wait for the transition to finish
+            mWmState.waitForAppTransitionIdleOnDisplay(mAssistantDisplayId);
             mWmState.assertVisibility(ASSISTANT_ACTIVITY, true);
             mWmState.assertFocusedRootTask("Expected assistant stack focused",
                     WINDOWING_MODE_UNDEFINED, ACTIVITY_TYPE_ASSISTANT);
@@ -422,6 +429,10 @@ public class AssistantStackTests extends ActivityManagerTestBase {
             waitForValidStateWithActivityType(
                     TRANSLUCENT_ASSISTANT_ACTIVITY, ACTIVITY_TYPE_ASSISTANT);
             assertAssistantStackExists();
+
+            // Wait for the asynchronous assistant launch transition to finish
+            mWmState.waitForAppTransitionIdleOnDisplay(mAssistantDisplayId);
+
             mWmState.assertVisibility(TRANSLUCENT_ASSISTANT_ACTIVITY, true);
             mWmState.assertVisibility(PIP_ACTIVITY, true);
             mWmState.assertVisibility(TEST_ACTIVITY, true);

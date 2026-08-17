@@ -142,6 +142,9 @@ public abstract class AbstractTestListActivity extends ListActivity {
                 // Better fail now than throwing a NPE later...
                 throw new IllegalStateException("Received RESULT_OK without an Intent");
             }
+            if (data.hasExtra(TestResult.TEST_END_TIME)) {
+                mEndTime = data.getLongExtra(TestResult.TEST_END_TIME, 0);
+            }
             // If subtest didn't set end time, set current time
             if (mEndTime == 0) {
                 mEndTime = System.currentTimeMillis();
