@@ -28,14 +28,20 @@ import android.app.AppInteractionManager.ACCESS_FLAG_USER_GRANTED
 import android.app.AppInteractionSession
 import android.app.OnAppInteractionAccessChangedListener
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.AgentHelperApp
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.AgentHelperAppTargetSdk37NoUserControl
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.AgentHelperAppTargetSdk37OmittedUserControlProperty
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.AgentHelperAppTargetSdk37WithUserControl
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.AppInteractionCtsTestApp
+import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.HelperApp
 import android.app.appfunctions.testutils.AppFunctionUtils
+import android.app.appfunctions.testutils.AppFunctionUtils.TestAllowlistPackage
 import android.content.Context
 import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.OutcomeReceiver
 import android.os.allowlist.AllowlistManager
 import android.permission.flags.Flags.FLAG_APP_INTERACTION_ACCESS_CONTROL_ENABLED
-import androidx.core.content.getSystemService
 import androidx.test.core.app.ApplicationProvider
 import com.android.bedstead.enterprise.annotations.EnsureHasWorkProfile
 import com.android.bedstead.enterprise.annotations.RequireRunOnWorkProfile
@@ -60,8 +66,6 @@ import com.android.compatibility.common.util.SystemUtil.callWithShellPermissionI
 import com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import java.security.MessageDigest
-import java.util.HexFormat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
@@ -91,19 +95,22 @@ class AppInteractionManagerTest {
     @Before
     fun setUp() {
         appInteractionManager = context.getSystemService(AppInteractionManager::class.java)!!
-        AppFunctionUtils.setInteractionAllowlistWithAgentMetadata(
-            AppFunctionMetadataTestHelper.AgentHelperApp.TEST_ALLOWLIST_PACKAGE,
-            AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED to true,
-            listOf(
-                AppFunctionMetadataTestHelper.HelperApp.TEST_ALLOWLIST_PACKAGE
-            ),
-        )
+        setAppFunctionInteractionAllowlist(AgentHelperApp.TEST_ALLOWLIST_PACKAGE)
     }
 
     @After
     fun tearDown() {
         setAppInteractionFlags(0)
-        setAppInteractionFlags(0, context.packageName)
+        setAppInteractionFlags(
+            0,
+            interactorPackageName = AgentHelperAppTargetSdk37NoUserControl.PACKAGE_NAME
+        )
+        setAppInteractionFlags(
+            0,
+            interactorPackageName = AgentHelperAppTargetSdk37WithUserControl.PACKAGE_NAME
+        )
+        setAppInteractionFlags(0, interactorPackageName = context.packageName)
+
         AppFunctionUtils.clearInteractionAllowlist()
     }
 
@@ -176,6 +183,104 @@ class AppInteractionManagerTest {
         )
         assertWithMessage("expected no flags for invalid interactor")
             .that(getAppInteractionFlags(INVALID_PKG_NAME, APP_FUNCTION_TARGET_PKG_NAME))
+            .isEqualTo(0)
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessFlags"])
+    @Test
+    fun getAccessFlags_targetSdk37_omittedUserControlProperty_returnsCompatGranted() {
+        setAppFunctionInteractionAllowlist(
+            AgentHelperAppTargetSdk37OmittedUserControlProperty.TEST_ALLOWLIST_PACKAGE
+        )
+        setAppInteractionFlags(
+            0,
+            interactorPackageName =
+                AgentHelperAppTargetSdk37OmittedUserControlProperty.PACKAGE_NAME,
+            targetPackageName = APP_FUNCTION_TARGET_PKG_NAME,
+        )
+        assertWithMessage(
+            "expected COMPAT_GRANTED for targetSdk 37 when no user control property present"
+        )
+            .that(
+                getAppInteractionFlags(
+                    AgentHelperAppTargetSdk37OmittedUserControlProperty.PACKAGE_NAME,
+                    APP_FUNCTION_TARGET_PKG_NAME
+                ) and AppInteractionManager.ACCESS_FLAG_COMPAT_GRANTED
+            )
+            .isEqualTo(AppInteractionManager.ACCESS_FLAG_COMPAT_GRANTED)
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessFlags"])
+    @Test
+    fun getAccessFlags_targetSdk37_noUserControlProperty_returnsCompatGranted() {
+        setAppFunctionInteractionAllowlist(
+            AgentHelperAppTargetSdk37NoUserControl.TEST_ALLOWLIST_PACKAGE
+        )
+        setAppInteractionFlags(
+            0,
+            interactorPackageName = AgentHelperAppTargetSdk37NoUserControl.PACKAGE_NAME,
+            targetPackageName = APP_FUNCTION_TARGET_PKG_NAME,
+        )
+        assertWithMessage(
+            "expected COMPAT_GRANTED for targetSdk 37 when user control property false"
+        )
+            .that(
+                getAppInteractionFlags(
+                    AgentHelperAppTargetSdk37NoUserControl.PACKAGE_NAME,
+                    APP_FUNCTION_TARGET_PKG_NAME
+                ) and AppInteractionManager.ACCESS_FLAG_COMPAT_GRANTED
+            )
+            .isEqualTo(AppInteractionManager.ACCESS_FLAG_COMPAT_GRANTED)
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessFlags"])
+    @Test
+    fun getAccessFlags_targetSdk37_noUserControlProperty_doesNotRemoveUserRevoked() {
+        setAppFunctionInteractionAllowlist(
+            AgentHelperAppTargetSdk37NoUserControl.TEST_ALLOWLIST_PACKAGE
+        )
+        setAppInteractionFlags(
+            AppInteractionManager.ACCESS_FLAG_USER_REVOKED,
+            interactorPackageName = AgentHelperAppTargetSdk37NoUserControl.PACKAGE_NAME,
+            targetPackageName = APP_FUNCTION_TARGET_PKG_NAME,
+        )
+        assertWithMessage(
+            "expected both USER_REVOKED and COMPAT_GRANTED for revoked state on SDK 37"
+        )
+            .that(
+                getAppInteractionFlags(
+                    AgentHelperAppTargetSdk37NoUserControl.PACKAGE_NAME,
+                    APP_FUNCTION_TARGET_PKG_NAME
+                ) and (AppInteractionManager.ACCESS_FLAG_USER_REVOKED or
+                    AppInteractionManager.ACCESS_FLAG_COMPAT_GRANTED)
+            )
+            .isEqualTo(
+                AppInteractionManager.ACCESS_FLAG_USER_REVOKED or
+                    AppInteractionManager.ACCESS_FLAG_COMPAT_GRANTED
+            )
+    }
+
+    @ApiTest(apis = ["android.app.AppInteractionManager#getAccessFlags"])
+    @Test
+    fun getAccessFlags_targetSdk37_withUserControlProperty_doesNotReturnCompatGranted() {
+        setAppFunctionInteractionAllowlist(
+            AgentHelperAppTargetSdk37WithUserControl.TEST_ALLOWLIST_PACKAGE
+        )
+        setAppInteractionFlags(
+            0,
+            interactorPackageName = AgentHelperAppTargetSdk37WithUserControl.PACKAGE_NAME,
+            targetPackageName = APP_FUNCTION_TARGET_PKG_NAME,
+        )
+        assertWithMessage(
+            "expected COMPAT_GRANTED not to be returned because user control is explicitly " +
+                "supported"
+        )
+            .that(
+                getAppInteractionFlags(
+                    AgentHelperAppTargetSdk37WithUserControl.PACKAGE_NAME,
+                    APP_FUNCTION_TARGET_PKG_NAME
+                ) and AppInteractionManager.ACCESS_FLAG_COMPAT_GRANTED
+            )
             .isEqualTo(0)
     }
 
@@ -547,7 +652,7 @@ class AppInteractionManagerTest {
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
     fun createSession_userAlreadyGranted_success() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
+        setAppFunctionInteractionAllowlist(AppInteractionCtsTestApp.TEST_ALLOWLIST_PACKAGE)
         setAppInteractionFlags(
             ACCESS_FLAG_USER_GRANTED,
             context.packageName,
@@ -577,7 +682,7 @@ class AppInteractionManagerTest {
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
     fun createSession_unrequestable_failWithAutoDenied() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
+        setAppFunctionInteractionAllowlist(AppInteractionCtsTestApp.TEST_ALLOWLIST_PACKAGE)
         setAppInteractionFlags(
             ACCESS_FLAG_UNREQUESTABLE,
             context.packageName,
@@ -612,7 +717,7 @@ class AppInteractionManagerTest {
     @IncludeRunOnPrimaryUser
     @IncludeRunOnSecondaryUser
     fun createSession_requiresUserConsent_receiveIntentSender() {
-        overrideAllowlistForCreateSessionTest()
+        setAppFunctionInteractionAllowlist(AppInteractionCtsTestApp.TEST_ALLOWLIST_PACKAGE)
         setAppInteractionFlags(0, context.packageName, APP_FUNCTION_TARGET_PKG_NAME)
         val latch = CountDownLatch(1)
         var receivedIntentSender: IntentSender? = null
@@ -649,7 +754,7 @@ class AppInteractionManagerTest {
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
     )
     fun createSession_inDifferentUser_fail() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
+        setAppFunctionInteractionAllowlist(AppInteractionCtsTestApp.TEST_ALLOWLIST_PACKAGE)
         val secondaryUser = sDeviceState.additionalUser()
         assumeTrue(
             "Test requires an additional user different from the primary user.",
@@ -682,7 +787,7 @@ class AppInteractionManagerTest {
     @RequireRunOnWorkProfile
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun createSession_runInWorkProfile_fail() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
+        setAppFunctionInteractionAllowlist(AppInteractionCtsTestApp.TEST_ALLOWLIST_PACKAGE)
         val params =
             AppInteractionSession.CreateParams.Builder()
                 .setOnStartIntentSenderCallback(Runnable::run, {})
@@ -699,7 +804,7 @@ class AppInteractionManagerTest {
     @RequireRunOnPrivateProfile
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun createSession_runInPrivateProfile_fail() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
+        setAppFunctionInteractionAllowlist(AppInteractionCtsTestApp.TEST_ALLOWLIST_PACKAGE)
         val params =
             AppInteractionSession.CreateParams.Builder()
                 .setOnStartIntentSenderCallback(Runnable::run, {})
@@ -719,7 +824,7 @@ class AppInteractionManagerTest {
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
     )
     fun createSession_crossUser_targetWorkProfile_fail() = doBlocking {
-        overrideAllowlistForCreateSessionTest()
+        setAppFunctionInteractionAllowlist(AppInteractionCtsTestApp.TEST_ALLOWLIST_PACKAGE)
         val workProfileUser = sDeviceState.workProfile()
         assumeTrue(
             "Work profile user must be different from the primary user.",
@@ -765,12 +870,14 @@ class AppInteractionManagerTest {
         }
     }
 
-    private fun overrideAllowlistForCreateSessionTest() {
+    private fun setAppFunctionInteractionAllowlist(
+        interactorTestAllowlistPackage: TestAllowlistPackage
+    ) {
         AppFunctionUtils.setInteractionAllowlistWithAgentMetadata(
-            AppFunctionMetadataTestHelper.AppInteractionCtsTestApp.TEST_ALLOWLIST_PACKAGE,
+            interactorTestAllowlistPackage,
             AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED to true,
             listOf(
-                AppFunctionMetadataTestHelper.HelperApp.TEST_ALLOWLIST_PACKAGE
+                HelperApp.TEST_ALLOWLIST_PACKAGE
             ),
         )
     }
@@ -836,10 +943,8 @@ class AppInteractionManagerTest {
     companion object {
         @JvmField @ClassRule @Rule val sDeviceState: DeviceState = DeviceState()
 
-        const val APP_FUNCTION_INTERACTOR_PKG_NAME =
-            AppFunctionMetadataTestHelper.AgentHelperApp.PACKAGE_NAME
-        const val APP_FUNCTION_TARGET_PKG_NAME =
-            AppFunctionMetadataTestHelper.HelperApp.PACKAGE_NAME
+        const val APP_FUNCTION_INTERACTOR_PKG_NAME = AgentHelperApp.PACKAGE_NAME
+        const val APP_FUNCTION_TARGET_PKG_NAME = HelperApp.PACKAGE_NAME
         const val INVALID_PKG_NAME = "invalid_pkg"
         const val INVALID_FLAGS = ACCESS_FLAG_MASK_ALL.inv()
         const val LATCH_TIMEOUT_MS = 2000L

@@ -47,6 +47,9 @@ android_test {
         ":CtsAppFunctionsTestAgentHelper",
         ":CtsAppFunctionsTestHelper",
         ":CtsAppFunctionsTestHelperDynamicSchema",
+        ":CtsAppFunctionsTestAgentHelperTargetSdk37NoUserControl",
+        ":CtsAppFunctionsTestAgentHelperTargetSdk37WithUserControl",
+        ":CtsAppFunctionsTestAgentHelperTargetSdk37OmittedUserControlProperty",
     ],
     srcs: [
         "src/**/*.java",

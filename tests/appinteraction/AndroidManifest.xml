@@ -19,6 +19,8 @@
 
     <application>
         <uses-library android:name="android.test.runner"/>
+        <property android:name="android.app.appfunctions.PROPERTY_SUPPORTS_APP_FUNCTION_USER_CONTROL"
+                  android:value="true" />
     </application>
 
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
