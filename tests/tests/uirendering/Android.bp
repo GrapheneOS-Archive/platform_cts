@@ -40,6 +40,7 @@ android_test {
         "hwui_flags_java_lib",
         "surfaceflinger_flags_java_lib",
         "android.view.flags-aconfig-java",
+        "modules-utils-native-coverage-listener",
     ],
     jni_libs: ["libctsuirendering_jni"],
 
