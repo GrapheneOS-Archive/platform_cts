@@ -129,7 +129,8 @@ public class ImsUtils {
             retryUntilTrue(() -> {
                 List<SubscriptionInfo> infos =
                     ShellIdentityUtils.invokeMethodWithShellPermissions(
-                        sm, SubscriptionManager::getActiveSubscriptionInfoList);
+                        sm, SubscriptionManager::getActiveSubscriptionInfoList,
+                        "android.permission.READ_PRIVILEGED_PHONE_STATE");
                 if (infos == null) {
                     return false;
                 }
