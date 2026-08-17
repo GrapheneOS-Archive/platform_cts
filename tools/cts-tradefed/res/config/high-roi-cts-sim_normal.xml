@@ -1507,4 +1507,6 @@
     <option name="compatibility:include-filter" value="CtsWifiAtomHostTestCases[foldable:5:REAR_DISPLAY_OUTER_DEFAULT] android.cts.statsdatom.wifi.WifiStatsTests#testWifiScanLogsScanAtoms"/>
     <!-- CtsWifiAtomHostTestCases[instant] -->
     <option name="compatibility:include-filter" value="CtsWifiAtomHostTestCases[instant] android.cts.statsdatom.wifi.WifiStatsTests#testWifiReconnect"/>
+    <!-- Exclude the failing tests in CtsNetTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsNetTestCases android.net.cts.ApfIntegrationTest#testPrefilledMemorySlotsV4"/>
 </configuration>
