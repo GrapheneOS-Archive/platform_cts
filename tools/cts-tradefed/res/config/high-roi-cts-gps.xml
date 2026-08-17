@@ -30,7 +30,6 @@
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases android.location.cts.gnss.GnssMeasurementsConstellationTest#testGnssMultiConstellationSupported"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases android.location.cts.gnss.GnssNavigationMessageRegistrationTest#testGnssNavigationMessageRegistration"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases android.location.cts.gnss.GnssPseudorangeVerificationTest#testPseudoPosition"/>
-    <option name="compatibility:include-filter" value="CtsLocationGnssTestCases android.location.cts.gnss.GnssStatusTest#testGnssStatusChanges"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases android.location.cts.gnss.GnssStatusTest#testGnssStatusValues"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases android.location.cts.gnss.GnssStatusTest#testGnssStatusValuesWithCodetype"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases android.location.cts.gnss.GnssTtffTests#testTtffWithNetwork"/>
@@ -41,6 +40,7 @@
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[foldable:2:OPENED] android.location.cts.gnss.GnssLocationUpdateIntervalTest#testTimeDriftBetweenUtcTimeAndElapsedRealtime"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[foldable:2:OPENED] android.location.cts.gnss.GnssMeasurementValuesTest#testListenForGnssMeasurements"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[foldable:2:OPENED] android.location.cts.gnss.GnssPseudorangeVerificationTest#testPseudoPosition"/>
+    <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[foldable:2:OPENED] android.location.cts.gnss.GnssStatusTest#testGnssStatusChanges"/>
     <!-- CtsLocationGnssTestCases[foldable:3:REAR_DISPLAY_STATE] -->
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[foldable:3:REAR_DISPLAY_STATE] android.location.cts.gnss.GnssLocationUpdateIntervalTest#testTimeDriftBetweenUtcTimeAndElapsedRealtime"/>
     <option name="compatibility:include-filter" value="CtsLocationGnssTestCases[foldable:3:REAR_DISPLAY_STATE] android.location.cts.gnss.GnssTtffTests#testTtffWithNetwork"/>
@@ -61,11 +61,11 @@
     <!-- CtsLocationPrivilegedTestCases -->
     <option name="compatibility:include-filter" value="CtsLocationPrivilegedTestCases android.location.cts.privileged.GnssLocationValuesTest#testLowPowerModeGnssLocation"/>
     <option name="compatibility:include-filter" value="CtsLocationPrivilegedTestCases android.location.cts.privileged.GnssMeasurementCorrectionsInjectionTest#testInjectGnssMeasurementCorrections"/>
-    <option name="compatibility:include-filter" value="CtsLocationPrivilegedTestCases android.location.cts.privileged.GnssMeasurementRegistrationTest#testGnssMeasurementRegistration_enableCorrelationOutputs"/>
     <option name="compatibility:include-filter" value="CtsLocationPrivilegedTestCases android.location.cts.privileged.GnssMeasurementRegistrationTest#testGnssMeasurementRegistration_enableFullTracking"/>
     <option name="compatibility:include-filter" value="CtsLocationPrivilegedTestCases android.location.cts.privileged.GnssMeasurementValuesTest#testListenForGnssMeasurements"/>
     <!-- CtsLocationPrivilegedTestCases[instant] -->
     <option name="compatibility:include-filter" value="CtsLocationPrivilegedTestCases[instant] android.location.cts.privileged.GnssLocationValuesTest#testLowPowerModeGnssLocation"/>
     <option name="compatibility:include-filter" value="CtsLocationPrivilegedTestCases[instant] android.location.cts.privileged.GnssMeasurementCorrectionsInjectionTest#testInjectGnssMeasurementCorrections"/>
+    <option name="compatibility:include-filter" value="CtsLocationPrivilegedTestCases[instant] android.location.cts.privileged.GnssMeasurementRegistrationTest#testGnssMeasurementRegistration_enableCorrelationOutputs"/>
     <option name="compatibility:include-filter" value="CtsLocationPrivilegedTestCases[instant] android.location.cts.privileged.GnssMeasurementValuesTest#testListenForGnssMeasurements"/>
 </configuration>

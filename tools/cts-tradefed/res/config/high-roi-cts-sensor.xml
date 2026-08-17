@@ -72,7 +72,7 @@
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorSupportTest#testSupportsGameRotationVector"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorTest#testBatchAndFlush"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorTest#testBatchAndFlushUidIdle"/>
-    <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorTest#testBatchAndFlushWithHandler"/>
+    <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SensorTest#testBatchAndFlushUseDefaultHandler"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SingleSensorTests#testGravity_200hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SingleSensorTests#testGyroscopeUncalibrated_5hz"/>
     <option name="compatibility:include-filter" value="CtsSensorTestCases[instant] android.hardware.cts.SingleSensorTests#testHeading_1hz"/>
