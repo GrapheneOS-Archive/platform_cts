@@ -37,7 +37,6 @@ import android.media.Image;
 import android.media.ImageReader;
 import android.os.Build;
 import android.os.SystemClock;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
@@ -147,7 +146,6 @@ public class CaptureResultTest extends Camera2AndroidTestCase {
      * Test that the {@link CaptureResult#INFO_DEVICE_TYPE} key is present in all results, and is a
      * valid value.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_CAMERA_DEVICE_TYPE_API)
     @Test
     public void testDeviceType() throws Exception {
         for (String id : getCameraIdsUnderTest()) {
@@ -1209,9 +1207,7 @@ public class CaptureResultTest extends Camera2AndroidTestCase {
         resultKeys.add(CaptureResult.TONEMAP_MODE);
         resultKeys.add(CaptureResult.TONEMAP_GAMMA);
         resultKeys.add(CaptureResult.TONEMAP_PRESET_CURVE);
-        if (Flags.cameraDeviceTypeApi()) {
-            resultKeys.add(CaptureResult.INFO_DEVICE_TYPE);
-        }
+        resultKeys.add(CaptureResult.INFO_DEVICE_TYPE);
         resultKeys.add(CaptureResult.BLACK_LEVEL_LOCK);
         resultKeys.add(CaptureResult.REPROCESS_EFFECTIVE_EXPOSURE_FACTOR);
         resultKeys.add(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID);

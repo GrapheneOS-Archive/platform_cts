@@ -33,16 +33,10 @@ import android.hardware.camera2.cts.testcases.Camera2AndroidTestCase;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.os.Build;
 import android.platform.test.annotations.DesktopTest;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 import android.util.Pair;
 import android.util.Size;
 
-import com.android.internal.camera.flags.Flags;
-
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -70,9 +64,6 @@ public class StaticMetadataTest extends Camera2AndroidTestCase {
     private static final String TAG = "StaticMetadataTest";
     private static final boolean VERBOSE = Log.isLoggable(TAG, Log.VERBOSE);
     private static final float MIN_FPS_FOR_FULL_DEVICE = 20.0f;
-
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private String mCameraId;
 
@@ -585,7 +576,6 @@ public class StaticMetadataTest extends Camera2AndroidTestCase {
     /**
      * Test device type.
      */
-    @RequiresFlagsEnabled(Flags.FLAG_CAMERA_DEVICE_TYPE_API)
     @Test
     public void testDeviceType() throws Exception {
         for (String id : getAllCameraIds()) {

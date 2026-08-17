@@ -49,7 +49,6 @@ import androidx.annotation.ChecksSdkIntAtLeast;
 
 import com.android.ex.camera2.blocking.BlockingCameraManager;
 import com.android.ex.camera2.blocking.BlockingStateCallback;
-import com.android.internal.camera.flags.Flags;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -468,11 +467,9 @@ public class ItsUtils {
                 }
 
                 // Skip devices that are VIRTUAL
-                if (Flags.cameraDeviceTypeApi()) {
-                    int deviceType = characteristics.get(CameraCharacteristics.INFO_DEVICE_TYPE);
-                    if (deviceType == CameraCharacteristics.INFO_DEVICE_TYPE_VIRTUAL) {
-                        continue;
-                    }
+                int deviceType = characteristics.get(CameraCharacteristics.INFO_DEVICE_TYPE);
+                if (deviceType == CameraCharacteristics.INFO_DEVICE_TYPE_VIRTUAL) {
+                    continue;
                 }
 
                 // Add logical / regular camera IDs to list
@@ -512,12 +509,10 @@ public class ItsUtils {
                         continue;
                     }
                     // Skip physical devices that are VIRTUAL
-                    if (Flags.cameraDeviceTypeApi()) {
-                        int deviceType =
-                                characteristics.get(CameraCharacteristics.INFO_DEVICE_TYPE);
-                        if (deviceType == CameraCharacteristics.INFO_DEVICE_TYPE_VIRTUAL) {
-                            continue;
-                        }
+                    int physicalDeviceType =
+                            physicalChar.get(CameraCharacteristics.INFO_DEVICE_TYPE);
+                    if (physicalDeviceType == CameraCharacteristics.INFO_DEVICE_TYPE_VIRTUAL) {
+                        continue;
                     }
 
                     // To reduce duplicate tests, only additionally test hidden physical cameras
