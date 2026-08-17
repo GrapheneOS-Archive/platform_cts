@@ -46,7 +46,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -74,6 +77,9 @@ public class NonDefaultDeviceForStrategyTest {
     private List<AudioProductStrategy> mStrategies;
     private AudioProductStrategy mStrategyForMedia;
     private AudioProductStrategy mStrategyForPhone;
+
+    private final Map<AudioProductStrategy, List<AudioDeviceAttributes>> mInitialNonDefaultDevices =
+            new HashMap<>();
 
     @ClassRule
     @Rule
@@ -106,24 +112,59 @@ public class NonDefaultDeviceForStrategyTest {
                 break;
             }
         }
+
+        mInitialNonDefaultDevices.clear();
+        for (AudioProductStrategy strategy : mStrategies) {
+            mInitialNonDefaultDevices.put(
+                    strategy,
+                    new ArrayList<>(mAudioManager.getNonDefaultDevicesForStrategy(strategy)));
+        }
     }
 
     /** Test teardown */
     @After
     public void tearDown() throws Exception {
-        List<AudioDeviceAttributes> devices =
-                mAudioManager.getNonDefaultDevicesForStrategy(mStrategyForMedia);
-        for (AudioDeviceAttributes device : devices) {
-            mAudioManager.removeDeviceAsNonDefaultForStrategy(mStrategyForMedia, device);
-        }
-
-        devices = mAudioManager.getNonDefaultDevicesForStrategy(mStrategyForPhone);
-        for (AudioDeviceAttributes device : devices) {
-            mAudioManager.removeDeviceAsNonDefaultForStrategy(mStrategyForPhone, device);
+        for (Map.Entry<AudioProductStrategy, List<AudioDeviceAttributes>> entry :
+                mInitialNonDefaultDevices.entrySet()) {
+            restoreNonDefaultDevices(entry.getKey(), entry.getValue());
         }
 
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation().dropShellPermissionIdentity();
+    }
+
+    private void restoreNonDefaultDevices(
+            AudioProductStrategy strategy, List<AudioDeviceAttributes> initialDevices) {
+        if (strategy == null) {
+            return;
+        }
+        List<AudioDeviceAttributes> currentDevices =
+                mAudioManager.getNonDefaultDevicesForStrategy(strategy);
+        // Remove devices that were added during the test
+        for (AudioDeviceAttributes device : currentDevices) {
+            if (!containsDevice(initialDevices, device)) {
+                mAudioManager.removeDeviceAsNonDefaultForStrategy(strategy, device);
+            }
+        }
+        // Re-add devices that were removed during the test
+        for (AudioDeviceAttributes device : initialDevices) {
+            if (!containsDevice(currentDevices, device)) {
+                mAudioManager.setDeviceAsNonDefaultForStrategy(strategy, device);
+            }
+        }
+    }
+
+    private static boolean containsDevice(
+            List<AudioDeviceAttributes> devices, AudioDeviceAttributes target) {
+        if (devices == null || target == null) {
+            return false;
+        }
+        for (AudioDeviceAttributes dev : devices) {
+            if (dev != null && dev.equalTypeAddress(target)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Test
@@ -171,35 +212,55 @@ public class NonDefaultDeviceForStrategyTest {
 
         List<AudioDeviceAttributes> devices =
                 mAudioManager.getNonDefaultDevicesForStrategy(badStrategy);
-        assertEquals("getNonDefaultDeviceForStrategy should return empty list on invalid strategy",
-                devices.size(), 0);
+        assertEquals(
+                "getNonDefaultDeviceForStrategy should return empty list on invalid strategy",
+                0,
+                devices.size());
     }
 
     @Test
     public void testSetNonDefaultDevice() throws Exception {
         AudioDeviceInfo[] devices = mAudioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
         assumeTrue("Skip test: no output devices", devices.length > 0);
-        AudioDeviceAttributes device = new AudioDeviceAttributes(devices[0]);
 
-        List<AudioDeviceAttributes> nonDefaultDevices =
+        List<AudioDeviceAttributes> initialNonDefaultDevices =
                 mAudioManager.getNonDefaultDevicesForStrategy(mStrategyForMedia);
-        assertEquals("getNonDefaultDeviceForStrategy should return empty list",
-                nonDefaultDevices.size(), 0);
+
+        AudioDeviceAttributes device = null;
+        for (AudioDeviceInfo devInfo : devices) {
+            AudioDeviceAttributes ada = new AudioDeviceAttributes(devInfo);
+            if (!containsDevice(initialNonDefaultDevices, ada)) {
+                device = ada;
+                break;
+            }
+        }
+        assumeTrue("Skip test: no available output device to set as non-default", device != null);
 
         assertTrue("Error calling setDeviceAsNonDefaultForStrategy",
                 mAudioManager.setDeviceAsNonDefaultForStrategy(mStrategyForMedia, device));
 
         // verify getter result
-        nonDefaultDevices = mAudioManager.getNonDefaultDevicesForStrategy(mStrategyForMedia);
-        assertEquals("Expected exactly 1 non-default device", nonDefaultDevices.size(), 1);
-        assertTrue("getNonDefaultDevicesForStrategy returns incorrect non-default device",
-                nonDefaultDevices.get(0).equalTypeAddress(device));
+        List<AudioDeviceAttributes> nonDefaultDevices =
+                mAudioManager.getNonDefaultDevicesForStrategy(mStrategyForMedia);
+        assertEquals(
+                "Expected non-default devices count to increment by 1",
+                initialNonDefaultDevices.size() + 1,
+                nonDefaultDevices.size());
+        assertTrue(
+                "getNonDefaultDevicesForStrategy returns incorrect non-default device",
+                containsDevice(nonDefaultDevices, device));
 
         assertTrue("Error calling removeDeviceAsNonDefaultForStrategy",
                 mAudioManager.removeDeviceAsNonDefaultForStrategy(mStrategyForMedia, device));
 
         nonDefaultDevices = mAudioManager.getNonDefaultDevicesForStrategy(mStrategyForMedia);
-        assertEquals("Expected no non-default device", nonDefaultDevices.size(), 0);
+        assertEquals(
+                "Expected non-default devices to return to initial count",
+                initialNonDefaultDevices.size(),
+                nonDefaultDevices.size());
+        assertFalse(
+                "Device should no longer be in non-default devices list",
+                containsDevice(nonDefaultDevices, device));
     }
 
     @Test
@@ -237,11 +298,23 @@ public class NonDefaultDeviceForStrategyTest {
         assumeTrue("Skip test: less than 2 available communication devices",
                 availableDevices.size() > 1);
 
+        List<AudioDeviceAttributes> initialNonDefaultDevices =
+                mAudioManager.getNonDefaultDevicesForStrategy(mStrategyForPhone);
+
         List<AudioDeviceAttributes> devices =
                 mAudioManager.getDevicesForAttributes(COMMUNICATION_ATTR);
         assertTrue("No device found for phone strategy", devices.size() > 0);
 
-        AudioDeviceAttributes device = devices.get(0);
+        AudioDeviceAttributes device = null;
+        for (AudioDeviceAttributes ada : devices) {
+            if (!containsDevice(initialNonDefaultDevices, ada)) {
+                device = ada;
+                break;
+            }
+        }
+        assumeTrue(
+                "Skip test: no available communication device to set as non-default",
+                device != null);
 
         NonDefDevListener listener = new NonDefDevListener();
         mAudioManager.addOnNonDefaultDevicesForStrategyChangedListener(
@@ -255,10 +328,13 @@ public class NonDefaultDeviceForStrategyTest {
         assertTrue("Non-default device listener wasn't called for set", listener.mCalled);
         assertEquals("Listener called with wrong strategy ID for set",
                 mStrategyForPhone.getId(), listener.mReceivedStrategy.getId());
-        assertEquals("Non-default devices list received is wrong size",
-                1, listener.mReceivedDevices.size());
-        assertTrue("Listener was called with wrong device for set",
-                listener.mReceivedDevices.get(0).equalTypeAddress(device));
+        assertEquals(
+                "Non-default devices list received is wrong size",
+                initialNonDefaultDevices.size() + 1,
+                listener.mReceivedDevices.size());
+        assertTrue(
+                "Listener was called with wrong device for set",
+                containsDevice(listener.mReceivedDevices, device));
 
         // Verify removeDeviceAsNonDefaultForStrategy triggers callback
         listener.reset();
@@ -269,11 +345,17 @@ public class NonDefaultDeviceForStrategyTest {
         assertTrue("Non-default device listener wasn't called for remove", listener.mCalled);
         assertEquals("Listener called with wrong strategy ID for remove",
                 mStrategyForPhone.getId(), listener.mReceivedStrategy.getId());
-        assertTrue("Listener was called with wrong device for remove",
-                listener.mReceivedDevices.isEmpty());
-        assertTrue(
-                "Non-default device list should be empty after removing",
-                mAudioManager.getNonDefaultDevicesForStrategy(mStrategyForPhone).isEmpty());
+        assertEquals(
+                "Non-default devices list received is wrong size after remove",
+                initialNonDefaultDevices.size(),
+                listener.mReceivedDevices.size());
+        assertFalse(
+                "Listener was called with removed device still present",
+                containsDevice(listener.mReceivedDevices, device));
+        assertEquals(
+                "Non-default device list should return to initial count after removing",
+                initialNonDefaultDevices.size(),
+                mAudioManager.getNonDefaultDevicesForStrategy(mStrategyForPhone).size());
 
         // Verify removing listener works
         listener.reset();
