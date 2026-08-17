@@ -16,6 +16,7 @@
 
 package com.android.server.appsearch.external.localstorage;
 
+
 import org.jspecify.annotations.NonNull;
 
 /**
@@ -119,7 +120,7 @@ public class LocalStorageIcingOptionsConfig implements IcingOptionsConfig {
     }
 
     @Override
-    public boolean enableRepeatedFieldJoins() {
+    public boolean getAllowRepeatedFieldJoins() {
         return true;
     }
 
