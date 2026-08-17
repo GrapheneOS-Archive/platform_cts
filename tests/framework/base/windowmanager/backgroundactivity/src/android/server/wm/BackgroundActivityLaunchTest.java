@@ -1542,6 +1542,10 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
     @RequireFeature(PackageManager.FEATURE_APP_WIDGETS)
     @RequireDoesNotHaveFeature(PackageManager.FEATURE_LEANBACK_ONLY)
     public void testAppWidgetConfigNoBalBypass() throws Exception {
+        // Bind to App A's test service to keep its process state elevated and prevent
+        // the system app freezer from suspending it during the 15-second wait.
+        getTestService(APP_A_TEST_SERVICE);
+
         // Click bind widget button and then go home screen so app A will enter background state
         // with bind widget ability.
         EventReceiver receiver = new EventReceiver(Event.APP_A_START_WIDGET_CONFIG_ACTIVITY);
