@@ -457,6 +457,9 @@ public class DragDropTest extends WindowManagerTestBase {
 
     @After
     public void tearDown() throws Exception {
+        if (mActivity != null && !mActivity.isDestroyed()) {
+            mActivity.finishAndRemoveTask();
+        }
         mActual.clear();
         mExpected.clear();
     }
