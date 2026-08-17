@@ -88,6 +88,28 @@ class ExtractTest(unittest.TestCase):
         self.assertEqual(setprop_mapping["method"], "set")
         self.assertEqual(setprop_mapping["parameters"], ["java.lang.String", "java.lang.String"])
 
+    def test_perfetto_extraction(self):
+        mappings, service_class = extract.extract_mappings("perfetto", self.root_dir)
+        self.assertEqual(service_class, "Trace")
+        self.assertIn("perfetto", mappings)
+
+        perfetto_mapping = mappings["perfetto"][0]
+        self.assertEqual(perfetto_mapping["package"], "android.os")
+        self.assertEqual(perfetto_mapping["class"], "Trace")
+        self.assertEqual(perfetto_mapping["method"], "registerWithPerfetto")
+        self.assertEqual(perfetto_mapping["parameters"], [])
+
+    def test_sensorservice_extraction(self):
+        mappings, service_class = extract.extract_mappings("sensorservice", self.root_dir)
+        self.assertEqual(service_class, "SensorService")
+        self.assertIn("sensorservice", mappings)
+
+        sensor_mapping = mappings["sensorservice"][0]
+        self.assertEqual(sensor_mapping["package"], "com.android.server.sensors")
+        self.assertEqual(sensor_mapping["class"], "SensorService")
+        self.assertEqual(sensor_mapping["method"], "onStart")
+        self.assertEqual(sensor_mapping["parameters"], [])
+
     def test_ime_extraction(self):
         ime_file = os.path.join(
             self.root_dir,
