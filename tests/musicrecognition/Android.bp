@@ -25,6 +25,7 @@ android_test {
         "compatibility-device-util-axt",
         "ctstestrunner-axt",
         "truth",
+        "Nene",
     ],
     srcs: ["src/**/*.java"],
     // Tag this module as a cts test artifact
