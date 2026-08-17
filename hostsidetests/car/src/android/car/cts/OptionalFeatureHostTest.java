@@ -154,7 +154,7 @@ public class OptionalFeatureHostTest extends CarHostJUnit4TestCase {
 
     private void disableFeatures(List<String> enabledFeaturesOrig) throws Exception {
         for (String feature : enabledFeaturesOrig) {
-            getDevice().executeShellCommand("cmd car_service disable-feature %s" + feature);
+            getDevice().executeShellCommand("cmd car_service disable-feature " + feature);
         }
     }
 
