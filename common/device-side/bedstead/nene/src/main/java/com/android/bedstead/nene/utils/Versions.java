@@ -36,7 +36,8 @@ public final class Versions {
     public static final int T = Build.VERSION_CODES.TIRAMISU;
     public static final int U = Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
     public static final int V = Build.VERSION_CODES.VANILLA_ICE_CREAM;
-    public static final int B = Build.VERSION_CODES.CUR_DEVELOPMENT;
+    public static final int B = Build.VERSION_CODES.BAKLAVA;
+    public static final int C = Build.VERSION_CODES.CINNAMON_BUN;
 
     /** Any version. */
     public static final int ANY = -1;
