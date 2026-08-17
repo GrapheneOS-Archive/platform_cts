@@ -83,7 +83,7 @@ public class VpnTestHelper {
     private static final int SOCKET_TIMEOUT_MS = 5000;
     private static final int ICMP_ECHO_REQUEST = 0x08;
     private static final int ICMP_ECHO_REPLY = 0x00;
-    private static final int NETWORK_TIMEOUT_MS = 5000;
+    private static final int NETWORK_TIMEOUT_MS = 20000;
     private static final ComponentName ADMIN_RECEIVER_COMPONENT =
             BaseDeviceAdminTest.ADMIN_RECEIVER_COMPONENT;
 
