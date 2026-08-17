@@ -52,6 +52,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.permissions.PermissionContext;
 import com.android.compatibility.common.util.CddTest;
 import com.android.compatibility.common.util.RequiredServiceRule;
 import com.android.compatibility.common.util.SystemUtil;
@@ -275,11 +277,8 @@ public class MusicRecognitionManagerTest {
                         appOpsManager.setUidMode(
                                 AppOpsManager.OPSTR_RECORD_AUDIO, uid, AppOpsManager.MODE_IGNORED));
 
-        getInstrumentation()
-                .getUiAutomation()
-                .adoptShellPermissionIdentity(android.Manifest.permission.MANAGE_MUSIC_RECOGNITION);
-
-        try {
+        try (PermissionContext p = TestApis.permissions().withPermission(
+                android.Manifest.permission.MANAGE_MUSIC_RECOGNITION)) {
             invokeMusicRecognitionApi();
 
             verify(mCallback, timeout(VERIFY_TIMEOUT_MS))
