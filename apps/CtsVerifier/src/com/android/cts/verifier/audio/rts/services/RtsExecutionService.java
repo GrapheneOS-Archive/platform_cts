@@ -43,6 +43,7 @@ import com.android.cts.verifier.audio.rts.base.RtsConstants;
 import com.android.cts.verifier.audio.rts.base.RtsHostConnection;
 import com.android.cts.verifier.audio.rts.base.RtsTestRunner;
 import com.android.cts.verifier.audio.rts.utils.RtsTestUtils;
+import com.android.cts.verifier.audio.rts.utils.TestLinkManager;
 
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.AudioMetricsRecord;
 import com.google.android.testmetrics.adl.proto.CtsVerifierAudioTestCases.TestStatus;
@@ -231,6 +232,13 @@ public class RtsExecutionService extends Service {
                                         startTimeMs,
                                         endTimeMs,
                                         /* isAutomated= */ true);
+                                TestLinkManager.syncResultAutoToManual(
+                                        getApplicationContext(),
+                                        testFqcn,
+                                        status,
+                                        displayMode,
+                                        startTimeMs,
+                                        endTimeMs);
 
                                 Intent broadcastIntent =
                                         new Intent(RtsConstants.ACTION_RTS_TEST_FINISHED);
@@ -412,17 +420,25 @@ public class RtsExecutionService extends Service {
                     continue;
                 }
 
-                TestStatus status = record.getTestInfo().getTestStatus();
-
+                final Context context = getApplicationContext();
+                final String testFqcn = rtsResult.getTestFqcn();
+                final TestStatus status = record.getTestInfo().getTestStatus();
                 RtsTestUtils.setCtsvTestResult(
-                        getApplicationContext(),
-                        rtsResult.getTestFqcn(),
+                        context,
+                        testFqcn,
                         status,
                         "Set from host execution",
                         targetDisplayMode,
                         rtsResult.getStartTimeMs(),
                         rtsResult.getEndTimeMs(),
                         /* isAutomated= */ true);
+                TestLinkManager.syncResultAutoToManual(
+                        context,
+                        testFqcn,
+                        status,
+                        targetDisplayMode,
+                        rtsResult.getStartTimeMs(),
+                        rtsResult.getEndTimeMs());
 
                 recordsToSubmit.add(record);
                 if (!rtsResult.getMpcReportLogJson().isEmpty()) {
