@@ -107,7 +107,7 @@ class NotificationSizeVerifierDeviceTest {
     @NotFullyAutomated(reason = "Manual notification UI verification required")
     fun uriOverLimit_ChangeEnabled() {
         poster.postUriNotification(NOTIFICATION_ID_URI_OVER, true, false)
-        val result = Step.execute(VerifyNotificationCustomContentStripped::class.java)
+        val result = Step.execute(VerifyNotificationCustomContentRendered::class.java)
         assertTrue("Tester indicated failure for URI Over Limit (Change Enabled)", result)
     }
 
