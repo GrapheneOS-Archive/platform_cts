@@ -52,6 +52,7 @@ import android.telephony.satellite.SatelliteSubscriberInfo;
 import android.telephony.satellite.SatelliteSubscriberProvisionStatus;
 import android.telephony.satellite.SelectedNbIotSatelliteSubscriptionCallback;
 import android.util.Log;
+import android.util.Pair;
 
 import com.android.internal.telephony.flags.Flags;
 
@@ -122,7 +123,11 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
             }
 
             sOriginalIsSatelliteEnabled = isSatelliteEnabled();
-            if (provisioned && !sOriginalIsSatelliteEnabled) {
+            Pair<Boolean, Integer> isCommunicationAllowed =
+                    requestIsCommunicationAllowedForCurrentLocation();
+            if (provisioned
+                    && !sOriginalIsSatelliteEnabled
+                    && Boolean.TRUE.equals(isCommunicationAllowed.first)) {
                 logd("Enable satellite");
 
                 SatelliteModemStateCallbackTest callback = new SatelliteModemStateCallbackTest();
@@ -640,6 +645,13 @@ public class SatelliteManagerTest extends SatelliteManagerTestBase {
 
         if (!isSatelliteProvisioned()) {
             Log.d(TAG, "Satellite is not provisioned yet");
+            return;
+        }
+
+        Pair<Boolean, Integer> isCommunicationAllowed =
+                requestIsCommunicationAllowedForCurrentLocation();
+        if (!Boolean.TRUE.equals(isCommunicationAllowed.first)) {
+            Log.d(TAG, "Satellite communication is not allowed for current location");
             return;
         }
 
