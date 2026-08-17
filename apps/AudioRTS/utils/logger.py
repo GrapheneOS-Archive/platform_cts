@@ -16,7 +16,7 @@
 
 import logging
 import sys
-from typing import TextIO
+from typing import Callable, TextIO
 
 
 class RtsLogFormatter(logging.Formatter):
@@ -151,3 +151,90 @@ def add_file_handler(
   )
   logging.getLogger().addHandler(file_handler)
   return file_handler
+
+
+def supports_unicode(stream: TextIO = sys.stdout) -> bool:
+  """Checks if the given stream supports UTF-8 box drawing characters."""
+  try:
+    encoding = getattr(stream, "encoding", None) or "ascii"
+    "╭─│".encode(encoding)
+  except Exception:
+    return False
+  return True
+
+
+class BoxedLogPrinter:
+  """Printer for recording and emitting unified 4-sided rounded boxed log sections."""
+
+  DIVIDER = "__BLOCK_LOGGER_DIVIDER__"
+  LINE = "__BLOCK_LOGGER_LINE__"
+
+  STYLES = {
+      "rounded": "╭╮├┤╰╯─│",
+      "double": "╔╗╠╣╚╝═║",
+      "ascii": "++++++-|",
+  }
+
+  def __init__(
+      self,
+      log_func: Callable[[int, str], None] | None = None,
+      min_width: int = 100,
+      style: str = "rounded",
+      padding_spaces: int = 1,
+      show_walls: bool = True,
+  ):
+    self.log_func = log_func or logging.log
+    self.min_width = min_width
+    self.style = style
+    self.padding_spaces = padding_spaces
+    self.entries: list[tuple[str, str, int] | tuple[str]] = []
+    self.show_walls = show_walls
+
+  def add_header(self, lines: list[str], level: int = logging.INFO) -> None:
+    for line in lines:
+      self.add_line(line, level)
+    self.add_divider()
+
+  def add_line(self, line: str, level: int = logging.INFO) -> None:
+    for subline in str(line).splitlines() or [""]:
+      self.entries.append((self.LINE, subline, level))
+
+  def add_divider(self) -> None:
+    self.entries.append((self.DIVIDER,))
+
+  def flush(self) -> None:
+    if not self.entries:
+      return
+
+    max_len = max(
+        (len(e[1]) for e in self.entries if e[0] == self.LINE), default=0
+    )
+    border_count = 2  # Left and right side border characters
+    total_padding = self.padding_spaces * 2
+    box_overhead = border_count + total_padding
+    outer_width = max(self.min_width, max_len + box_overhead)
+    inner_width = outer_width - border_count
+    text_width = inner_width - total_padding if self.show_walls else 0
+
+    style = self.STYLES.get(self.style, self.STYLES["ascii"])
+    top_l, top_r, mid_l, mid_r, bot_l, bot_r, horiz, vert = style
+    if not self.show_walls:
+      vert = mid_l = mid_r = " "
+
+    top_border = f"{top_l}{horiz * inner_width}{top_r}"
+    divider = f"{mid_l}{horiz * inner_width}{mid_r}"
+    bot_border = f"{bot_l}{horiz * inner_width}{bot_r}"
+
+    pad_str = " " * self.padding_spaces
+
+    self.log_func(logging.INFO, top_border)
+    for entry in self.entries:
+      if entry[0] == self.DIVIDER:
+        self.log_func(logging.INFO, divider)
+      elif entry[0] == self.LINE:
+        text, log_level = entry[1], entry[2]
+        padded = text.ljust(text_width)
+        self.log_func(log_level, f"{vert}{pad_str}{padded}{pad_str}{vert}")
+    self.log_func(logging.INFO, bot_border)
+
+    self.entries.clear()
