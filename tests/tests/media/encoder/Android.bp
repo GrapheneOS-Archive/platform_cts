@@ -18,7 +18,7 @@ package {
         "Android-Apache-2.0",
         "cts_tests_tests_media_license",
     ],
-    default_team: "trendy_team_android_video_image_codecs",
+    default_team: "trendy_team_android_media_codec_framework",
 }
 
 java_defaults {
