@@ -16,6 +16,8 @@
 
 package android.quickaccesswallet;
 
+import static com.google.common.truth.Truth.assertWithMessage;
+
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -33,6 +35,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -40,10 +43,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
-/**
- * Extends {@link QuickAccessWalletService} to allow for a different manifest configuration.
- */
-public class TestBaseQuickAccessWalletService extends QuickAccessWalletService{
+/** Extends {@link QuickAccessWalletService} to allow for a different manifest configuration. */
+public class TestBaseQuickAccessWalletService extends QuickAccessWalletService {
     private static final String TAG = "QAWalletServiceBase";
 
     private static GetWalletCardsError sWalletCardsError;
@@ -160,23 +161,67 @@ public class TestBaseQuickAccessWalletService extends QuickAccessWalletService{
         sRequestCountDownLatch = new CountDownLatch(countdown);
     }
 
-    public static void awaitRequests(long timeout, TimeUnit timeUnit) throws InterruptedException {
-        sRequestCountDownLatch.await(timeout, timeUnit);
+    /** Waits until the expected wallet requests are received, or until the timeout expires. */
+    public static void awaitRequests(Duration duration) throws InterruptedException {
+        assertWithMessage("Timeout waiting for wallet requests")
+                .that(awaitRequestsWithoutAssert(duration))
+                .isTrue();
+    }
+
+    /**
+     * Waits until the expected wallet requests are received, or until the timeout expires, without
+     * asserting that the count reached zero.
+     *
+     * @return {@code true} if the count reached zero and {@code false} if the waiting time elapsed
+     *     before the count reached zero.
+     */
+    public static boolean awaitRequestsWithoutAssert(Duration duration)
+            throws InterruptedException {
+        return sRequestCountDownLatch.await(duration.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     public static void setExpectedBindCount(int count) {
         sBindCounter = new CountDownLatch(count);
     }
 
-    public static void awaitBinding(long timeout, TimeUnit unit) throws InterruptedException {
-        sBindCounter.await(timeout, unit);
+    /** Waits until the service is bound, or until the timeout expires. */
+    public static void awaitBinding(Duration duration) throws InterruptedException {
+        assertWithMessage("Timeout waiting for service binding")
+                .that(awaitBindingWithoutAssert(duration))
+                .isTrue();
+    }
+
+    /**
+     * Waits until the service is bound, or until the timeout expires, without asserting that the
+     * count reached zero.
+     *
+     * @return {@code true} if the count reached zero and {@code false} if the waiting time elapsed
+     *     before the count reached zero.
+     */
+    public static boolean awaitBindingWithoutAssert(Duration duration) throws InterruptedException {
+        return sBindCounter.await(duration.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     public static void setExpectedUnbindCount(int count) {
         sUnbindCounter = new CountDownLatch(count);
     }
 
-    public static void awaitUnbinding(long timeout, TimeUnit unit) throws InterruptedException {
-        sUnbindCounter.await(timeout, unit);
+    /** Waits until the service is unbound, or until the timeout expires. */
+    public static void awaitUnbinding(Duration duration) throws InterruptedException {
+        assertWithMessage("Timeout waiting for service unbinding")
+                .that(awaitUnbindingWithoutAssert(duration))
+                .isTrue();
+    }
+
+    /**
+     * Waits until the service is unbound, or until the timeout expires, without asserting that the
+     * count reached zero.
+     *
+     * @return {@code true} if the count reached zero and {@code false} if the waiting time elapsed
+     *     before the count reached zero.
+     */
+    public static boolean awaitUnbindingWithoutAssert(Duration duration)
+            throws InterruptedException {
+        return sUnbindCounter.await(duration.toMillis(), TimeUnit.MILLISECONDS);
     }
 }
