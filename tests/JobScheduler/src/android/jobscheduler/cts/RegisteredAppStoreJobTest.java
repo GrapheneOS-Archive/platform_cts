@@ -35,11 +35,14 @@ import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.provider.DeviceConfig;
 
 import androidx.test.filters.LargeTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 import androidx.test.uiautomator.UiDevice;
+
+import com.android.compatibility.common.util.DeviceConfigStateHelper;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -74,6 +77,9 @@ public class RegisteredAppStoreJobTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
+    private final DeviceConfigStateHelper mDeviceConfigStateHelper =
+            new DeviceConfigStateHelper(DeviceConfig.NAMESPACE_JOB_SCHEDULER);
+
     private Context mContext;
     private UiDevice mUiDevice;
     private int mTestJobId;
@@ -84,6 +90,10 @@ public class RegisteredAppStoreJobTest {
         runShellCommand(
                 "cmd allowlist clear-shell-allowlist "
                         + AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE);
+        // Ensure allowlist state changes are propagated and fetched synchronously to avoid flakes
+        // on slow devices.
+        runShellCommand("pm wait-for-handler --timeout 2000");
+        runShellCommand("pm list registered-app-stores --force-fetch");
         ensurePlaceholderAllowlistEntry();
     }
 
@@ -93,6 +103,8 @@ public class RegisteredAppStoreJobTest {
         runShellCommand(
                 "cmd allowlist clear-shell-allowlist "
                         + AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE);
+        runShellCommand("pm wait-for-handler --timeout 2000");
+        runShellCommand("pm list registered-app-stores --force-fetch");
     }
 
     @Before
@@ -103,7 +115,17 @@ public class RegisteredAppStoreJobTest {
         mTestAppInterface = new TestAppInterface(mContext, mTestJobId);
 
         setScreenState(mUiDevice, false);
-        runShellCommand("cmd activity set-inactive " + TEST_APP_PACKAGE + " true");
+        // Ensure the test package UID is idle so JobStatus does not treat it as active (uidActive).
+        mUiDevice.executeShellCommand("am make-uid-idle --user current " + TEST_APP_PACKAGE);
+        // Disable QuotaController daily parole in RESTRICTED bucket
+        // (qc_max_session_count_restricted=0)
+        // and session coalescing so jobs in RESTRICTED bucket are strictly throttled.
+        mDeviceConfigStateHelper.set("qc_max_session_count_restricted", "0");
+        mDeviceConfigStateHelper.set("qc_timing_session_coalescing_duration_ms", "0");
+        // Disable batching and flexibility constraints to ensure deterministic job execution.
+        mDeviceConfigStateHelper.set("min_ready_non_active_jobs_count", "0");
+        mDeviceConfigStateHelper.set("conn_transport_batch_threshold", "");
+        mDeviceConfigStateHelper.set("fc_applied_constraints", "0");
     }
 
     @After
@@ -111,6 +133,8 @@ public class RegisteredAppStoreJobTest {
         removeAllowlistPackage(TEST_APP_PACKAGE);
         mTestAppInterface.cleanup();
         setTestPackageStandbyBucket(mUiDevice, JobThrottlingTest.Bucket.ACTIVE);
+        mDeviceConfigStateHelper.restoreOriginalValues();
+        mUiDevice.executeShellCommand("am make-uid-idle --user current " + TEST_APP_PACKAGE);
     }
 
     private static void ensurePlaceholderAllowlistEntry() {
@@ -127,6 +151,7 @@ public class RegisteredAppStoreJobTest {
                         + devUrlKey
                         + ":string:https://placeholder.example.com");
         runShellCommand("pm wait-for-handler --timeout 2000");
+        runShellCommand("pm list registered-app-stores --force-fetch");
     }
 
     private void allowlistPackageWithMetadata(String packageName, boolean isRestricted) {
@@ -185,6 +210,7 @@ public class RegisteredAppStoreJobTest {
     public void testAppUpdatesJob_restrictedStore_throttledByStandby() throws Exception {
         allowlistPackageWithMetadata(TEST_APP_PACKAGE, /* isRestricted= */ true);
         setTestPackageStandbyBucket(mUiDevice, JobThrottlingTest.Bucket.RESTRICTED);
+        mUiDevice.executeShellCommand("am make-uid-idle --user current " + TEST_APP_PACKAGE);
 
         mTestAppInterface.scheduleJob(
                 Collections.emptyMap(),
@@ -200,6 +226,7 @@ public class RegisteredAppStoreJobTest {
     public void testNormalJob_compliantStore_throttledByStandby() throws Exception {
         allowlistPackageWithMetadata(TEST_APP_PACKAGE, /* isRestricted= */ false);
         setTestPackageStandbyBucket(mUiDevice, JobThrottlingTest.Bucket.RESTRICTED);
+        mUiDevice.executeShellCommand("am make-uid-idle --user current " + TEST_APP_PACKAGE);
 
         mTestAppInterface.scheduleJob(Collections.emptyMap(), Collections.emptyMap());
         mTestAppInterface.runSatisfiedJob();
@@ -213,6 +240,7 @@ public class RegisteredAppStoreJobTest {
     public void testAppUpdatesJob_unallowlistedStore_throttledByStandby() throws Exception {
         removeAllowlistPackage(TEST_APP_PACKAGE);
         setTestPackageStandbyBucket(mUiDevice, JobThrottlingTest.Bucket.RESTRICTED);
+        mUiDevice.executeShellCommand("am make-uid-idle --user current " + TEST_APP_PACKAGE);
 
         mTestAppInterface.scheduleJob(
                 Collections.emptyMap(),
@@ -229,6 +257,7 @@ public class RegisteredAppStoreJobTest {
         // Start as restricted
         allowlistPackageWithMetadata(TEST_APP_PACKAGE, /* isRestricted= */ true);
         setTestPackageStandbyBucket(mUiDevice, JobThrottlingTest.Bucket.RESTRICTED);
+        mUiDevice.executeShellCommand("am make-uid-idle --user current " + TEST_APP_PACKAGE);
 
         mTestAppInterface.scheduleJob(
                 Collections.emptyMap(),
