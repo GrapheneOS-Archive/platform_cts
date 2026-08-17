@@ -34,12 +34,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.StrictMode;
 import android.os.SystemClock;
 import android.server.wm.backgroundactivity.common.TestService;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
+
+import java.util.Objects;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -127,7 +131,7 @@ public class ForegroundActivity extends Activity {
                 buildFullActionName(mAppPackageName, ACTION_LAUNCH_BACKGROUND_ACTIVITIES_SUFFIX);
         mActionFinishActivity = buildFullActionName(mAppPackageName, ACTION_FINISH_ACTIVITY_SUFFIX);
 
-        Intent intent = getIntent();
+        Intent intent = Objects.requireNonNull(getIntent());
         mRelaunch = intent.getBooleanExtra(RELAUNCH_FOREGROUND_ACTIVITY_EXTRA, false);
         mActivityId = intent.getIntExtra(ACTIVITY_ID, -1);
         TestService.onForegroundActivityCreated(mActivityId, this);
@@ -145,8 +149,13 @@ public class ForegroundActivity extends Activity {
 
         if (mRelaunch) {
             mRelaunch = false;
-            SystemClock.sleep(50);
-            startActivity(getIntent());
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    Intent relaunchIntent = new Intent(getIntent());
+                    relaunchIntent.removeExtra(RELAUNCH_FOREGROUND_ACTIVITY_EXTRA);
+                    startActivity(relaunchIntent);
+                }
+            }, 50);
         }
     }
 
