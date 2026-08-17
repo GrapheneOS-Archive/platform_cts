@@ -147,12 +147,7 @@ class JcaJpegRImageParityClassTest(its_base_test.ItsBaseTest):
       is_dut_tablet_or_desktop = its_device_utils.is_dut_tablet_or_desktop(
           self.dut.serial)
 
-      # close camera after props have been retrieved
-      cam.close_camera()
       device_id = self.dut.serial
-
-      # Set up gen2 rig
-      self._setup_gen2rig()
 
       camera_ids = cam.get_camera_ids()
       primary_rear_cam = camera_ids.get('primaryRearCameraId')
@@ -164,22 +159,9 @@ class JcaJpegRImageParityClassTest(its_base_test.ItsBaseTest):
       if camera_facing == 'rear':
         camera_properties_utils.skip_unless(self.camera_id == primary_rear_cam)
 
-      # Launch ItsTestActivity
-      its_device_utils.start_its_test_activity(device_id)
-      if self.dut.ui(text='OK').wait.exists(
-          timeout=ui_interaction_utils.WAIT_INTERVAL_FIVE_SECONDS
-      ):
-        self.dut.ui(text='OK').click.wait()
-
-      # Check if HDR is supported on JCA or not
-      supports_hdr = ui_interaction_utils.jca_hdr_supported(
-          self.dut, self.log_path, props['android.lens.facing'])
-      # Check if JPEG_R is supported by the device
-      supports_jpeg_r = camera_properties_utils.jpeg_r(props)
-
-      # Skip the test if camera is not primary or if it is a tablet and
-      # if HDR is not supported on JCA
+      # Skip the test if camera is not primary or if it is a tablet
       is_primary_camera = self.hidden_physical_id is None
+      supports_jpeg_r = camera_properties_utils.jpeg_r(props)
       camera_properties_utils.skip_unless(
           not is_dut_tablet_or_desktop and
           is_primary_camera and
@@ -187,9 +169,18 @@ class JcaJpegRImageParityClassTest(its_base_test.ItsBaseTest):
               first_api_level >= its_session_utils.ANDROID17_API_LEVEL or
               cam.is_backported_issue_resolved(_KNOWN_ISSUE_398591036)
           ) and
-          supports_hdr and
           supports_jpeg_r
       )
+
+      # Set up gen2 rig
+      self._setup_gen2rig()
+
+      # Launch ItsTestActivity
+      its_device_utils.start_its_test_activity(device_id)
+      if self.dut.ui(text='OK').wait.exists(
+          timeout=ui_interaction_utils.WAIT_INTERVAL_FIVE_SECONDS
+      ):
+        self.dut.ui(text='OK').click.wait()
 
       # Ensure that the device is orthogonal and then close camera
       if self.rotator_cntl != 'None' and self.lighting_cntl != 'None':
@@ -200,6 +191,11 @@ class JcaJpegRImageParityClassTest(its_base_test.ItsBaseTest):
           self.dut, its_device_utils.CTS_VERIFIER_PKG
       )
       time.sleep(_CLOSE_CAMERA_WAIT_TIME_SECONDS)
+
+      # Check if HDR is supported on JCA or not
+      supports_hdr = ui_interaction_utils.jca_hdr_supported(
+          self.dut, self.log_path, props['android.lens.facing'])
+      camera_properties_utils.skip_unless(supports_hdr)
 
       # Take HDR capture and preview snapshot on JCA
       jca_capture_path, jca_preview_path = (
