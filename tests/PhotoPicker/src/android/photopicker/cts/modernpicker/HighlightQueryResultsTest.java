@@ -18,12 +18,14 @@ package android.photopicker.cts;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.cts.photopicker.lib.FutureResultActivity;
 import android.cts.photopicker.lib.PhotoPickerTestRule;
 import android.os.Bundle;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -34,17 +36,19 @@ import android.provider.MediaStore;
 
 import androidx.test.espresso.intent.Intents;
 import androidx.test.espresso.intent.matcher.IntentMatchers;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 import androidx.test.uiautomator.UiDevice;
 
 import com.android.bedstead.nene.TestApis;
-import com.android.bedstead.nene.exceptions.PollValueFailedException;
 import com.android.bedstead.permissions.PermissionContext;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.flags.Flags;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
 import org.junit.After;
-import org.junit.Assert;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
@@ -57,6 +61,11 @@ public class HighlightQueryResultsTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
+    @Rule
+    public final PhotoPickerTestRule mPhotoPickerRule =
+            new PhotoPickerTestRule(
+                InstrumentationRegistry.getInstrumentation().getTargetContext());
+
     private final String READ_DEVICE_CONFIG_PERMISSION = "android.permission.READ_DEVICE_CONFIG";
     private Instrumentation mInstrumentation;
     private Context mContext;
@@ -64,7 +73,7 @@ public class HighlightQueryResultsTest {
 
     @Before
     public void setUp() throws Exception {
-        mInstrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
+        mInstrumentation = InstrumentationRegistry.getInstrumentation();
         UiDevice mDevice = UiDevice.getInstance(mInstrumentation);
         mContext = mInstrumentation.getTargetContext();
         mPackageManager = mContext.getPackageManager();
@@ -204,12 +213,12 @@ public class HighlightQueryResultsTest {
         // activity/package resolution.
         assertThat(resolvedActivityInfo.getPackageName()).isEqualTo(modernPickerPackageName);
         assertThat(resolvedActivityInfo.getClassName()).isEqualTo(modernPickerMainActivityName);
+        CompletableFuture<FutureResultActivity.Result> resultFuture =
+                mPhotoPickerRule.launchPhotoPicker(intent);
+        FutureResultActivity.Result result =
+                resultFuture.get(5, TimeUnit.SECONDS);
 
-        // Picker will throw IllegalArgumentException when TestApis() tries to launch it.
-        // TestApis() fails and throws its own error when it couldn't launch the activity
-        // which is a PollValueFailedException at the moment for their implementation.
-        Assert.assertThrows(
-                PollValueFailedException.class, () -> TestApis.activities().startActivity(intent));
+        assertThat(result.getResultCode()).isEqualTo(Activity.RESULT_CANCELED);
     }
 
     @Test
@@ -240,10 +249,11 @@ public class HighlightQueryResultsTest {
         assertThat(resolvedActivityInfo.getPackageName()).isEqualTo(modernPickerPackageName);
         assertThat(resolvedActivityInfo.getClassName()).isEqualTo(modernPickerMainActivityName);
 
-        // Picker will throw IllegalArgumentException when TestApis() tries to launch it.
-        // TestApis() fails and throws its own error when it couldn't launch the activity
-        // which is a PollValueFailedException at the moment for their implementation.
-        Assert.assertThrows(
-                PollValueFailedException.class, () -> TestApis.activities().startActivity(intent));
+        CompletableFuture<FutureResultActivity.Result> resultFuture =
+                mPhotoPickerRule.launchPhotoPicker(intent);
+        FutureResultActivity.Result result =
+                resultFuture.get(5, TimeUnit.SECONDS);
+
+        assertThat(result.getResultCode()).isEqualTo(Activity.RESULT_CANCELED);
     }
 }
