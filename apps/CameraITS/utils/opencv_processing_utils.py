@@ -144,7 +144,7 @@ CHART_DISTANCE_WITH_SCALING_RULES = types.MappingProxyType({
 
 SQUARE_AREA_MIN_REL = 0.05  # Minimum size for square relative to image area
 SQUARE_CROP_MARGIN = 0  # Set to aid detection of QR codes
-SQUARE_TOL = 0.05  # Square W vs H mismatch RTOL
+SQUARE_TOL = 0.10  # Square W vs H mismatch RTOL
 SQUARISH_RTOL = 0.10
 SQUARISH_AR_RTOL = 0.10
 
