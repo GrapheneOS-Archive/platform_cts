@@ -30,9 +30,11 @@ android_test {
         "android.content.pm.flags-aconfig-java",
         "androidx.test.ext.junit",
         "androidx.test.rules",
+        "androidx.test.uiautomator_uiautomator",
         "compatibility-device-util-axt",
         "ctstestrunner-axt",
         "flag-junit",
+        "Nene",
         "truth",
     ],
     srcs: ["src/**/*.java"],
@@ -46,6 +48,8 @@ android_test {
         ":CtsInstallerCujTestRegisteredAppStoreMissingSessionDetailsApp",
         ":CtsInstallerCujTestRegisteredAppStoreMissingPostNotificationsApp",
         ":CtsInstallerCujTestRegisteredAppStoreMissingInstallPermissionsApp",
+        ":CtsEmptyTestApp",
+        ":CtsEmptyTestAppV2",
     ],
 }
 
