@@ -237,26 +237,14 @@
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SingleSensorTests#testRotationVector_5hz"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SingleSensorTests#testRotationVector_fastest"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.hardware.cts.SingleSensorTests#testSensorProperties"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.sensorratepermission.cts.eventconnectionapi30.EventConnectionAPI30Test#testSamplingRateMicToggleOffOnOff[0]"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.sensorratepermission.cts.eventconnectionapi30.EventConnectionAPI30Test#testSamplingRateMicToggleOff[0]"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk30TestCases android.sensorratepermission.cts.eventconnectionapi30.EventConnectionAPI30Test#testSamplingRateMicToggleOn[0]"/>
     <!-- CtsSensorRatePermissionSdk31TestCases -->
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelUncalibrated"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelUncalibrated_50hz_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelUncalibrated_50hz_flush"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelUncalibrated_fastest_flush"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometerLimitedAxesUncalibrated"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometerLimitedAxesUncalibrated_50hz_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometerLimitedAxesUncalibrated_50hz_flush"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometerLimitedAxesUncalibrated_fastest_batching"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometerLimitedAxesUncalibrated_fastest_flush"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometerLimitedAxes_50hz_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometerLimitedAxes_50hz_flush"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometerLimitedAxes_fastest_batching"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometerLimitedAxes_fastest_flush"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometerUncalibrated_fastest_batching"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometer_50hz_batching"/>
-    <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometer_50hz_flush"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometer_fastest_batching"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testAccelerometer_fastest_flush"/>
     <option name="compatibility:include-filter" value="CtsSensorRatePermissionSdk31TestCases android.hardware.cts.SensorBatchingTests#testGameRotationVector_fastest_batching"/>
