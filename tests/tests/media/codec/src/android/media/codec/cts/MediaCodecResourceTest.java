@@ -282,7 +282,7 @@ public class MediaCodecResourceTest {
     private CodecInfo getFirstVideoHardwareDecoder() {
         MediaCodecList allMediaCodecList = new MediaCodecList(MediaCodecList.ALL_CODECS);
         for (MediaCodecInfo mediaCodecInfo : allMediaCodecList.getCodecInfos()) {
-            if (mediaCodecInfo.isSoftwareOnly()) {
+            if (!mediaCodecInfo.isHardwareAccelerated()) {
                 continue;
             }
             if (mediaCodecInfo.isEncoder()) {
