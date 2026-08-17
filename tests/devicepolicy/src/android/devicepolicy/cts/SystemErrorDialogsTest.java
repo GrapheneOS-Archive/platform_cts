@@ -23,7 +23,6 @@ import static com.android.bedstead.harrier.UserType.ADDITIONAL_USER;
 import static com.android.bedstead.harrier.UserType.INITIAL_USER;
 import static com.android.bedstead.nene.userrestrictions.CommonUserRestrictions.DISALLOW_SYSTEM_ERROR_DIALOGS;
 import static com.android.bedstead.testapps.TestAppsDeviceStateExtensionsKt.testApps;
-import static com.android.queryable.queries.ActivityQuery.activity;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -170,8 +169,8 @@ public final class SystemErrorDialogsTest {
         try (TestAppInstance t =
                 testApps(sDeviceState)
                         .query()
-                        .whereActivities()
-                        .contains(activity().where().exported().isTrue())
+                        .wherePackageName()
+                        .isEqualTo("com.android.bedstead.testapp.NotEmptyTestApp")
                         .get()
                         .install()) {
             t.activities().query().whereActivity().exported().isTrue().get().start();
@@ -200,8 +199,8 @@ public final class SystemErrorDialogsTest {
         try (TestAppInstance t =
                 testApps(sDeviceState)
                         .query()
-                        .whereActivities()
-                        .contains(activity().where().exported().isTrue())
+                        .wherePackageName()
+                        .isEqualTo("com.android.bedstead.testapp.NotEmptyTestApp")
                         .get()
                         .install()) {
             t.activities().query().whereActivity().exported().isTrue().get().start();
