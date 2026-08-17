@@ -18,6 +18,7 @@ package com.android.cts.content;
 
 import android.accounts.Account;
 import android.accounts.AccountManager;
+import android.accounts.AuthenticatorDescription;
 import android.accounts.AuthenticatorException;
 import android.accounts.OperationCanceledException;
 import android.app.Activity;
@@ -39,11 +40,13 @@ import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 
+import com.android.compatibility.common.util.PollingCheck;
 import com.android.compatibility.common.util.SystemUtil;
 
 import com.google.common.util.concurrent.SettableFuture;
 
 import java.io.IOException;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 
 public final class Utils {
@@ -163,8 +166,37 @@ public final class Utils {
         }
     }
 
+    /**
+     * Waits until the specified account type's authenticator is registered in
+     * {@link AccountManager#getAuthenticatorTypes()}.
+     *
+     * <p>This prevents race conditions when helper APKs providing authenticators are installed
+     * asynchronously before tests run.
+     *
+     * @param accountType the account type whose authenticator service should be registered
+     */
+    public static void waitForAuthenticatorRegistration(String accountType) {
+        AccountManager am = getContext().getSystemService(AccountManager.class);
+        Objects.requireNonNull(am, "AccountManager system service not available");
+        PollingCheck.waitFor(
+                SYNC_TIMEOUT_MILLIS,
+                () -> {
+                    for (AuthenticatorDescription desc : am.getAuthenticatorTypes()) {
+                        if (accountType.equals(desc.type)) {
+                            return true;
+                        }
+                    }
+                    return false;
+                },
+                "Timed out waiting for authenticator registration of type: " + accountType);
+    }
+
     public static ClosableAccount withAccount(@NonNull Activity activity)
             throws AuthenticatorException, OperationCanceledException, IOException {
+        // Ensure the authenticator service for SYNC_ACCOUNT_TYPE is registered in AccountManager
+        // before attempting to add the account. This prevents bind failures caused by race
+        // conditions during helper package installation.
+        waitForAuthenticatorRegistration(SYNC_ACCOUNT_TYPE);
         AccountManager accountManager = getContext().getSystemService(AccountManager.class);
         Bundle result =
                 accountManager

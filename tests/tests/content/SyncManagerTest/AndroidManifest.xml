@@ -18,6 +18,17 @@
     package="android.content.cts.syncmanager">
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
+
+    <!-- Declare package visibility for the stub package and
+         AccountAuthenticator services to ensure AccountManager and SyncManager
+         can discover and interact with them. -->
+    <queries>
+        <package android:name="com.android.cts.stub"/>
+        <intent>
+            <action android:name="android.accounts.AccountAuthenticator"/>
+        </intent>
+    </queries>
+
     <application>
         <uses-library android:name="android.test.runner"/>
         <activity android:name="com.android.cts.content.StubActivity"/>
