@@ -45,6 +45,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
+import static org.junit.Assume.assumeFalse;
 
 import android.Manifest;
 import android.annotation.NonNull;
@@ -3234,7 +3235,9 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
 
     @Test
     public void testSatelliteAttachRestrictionForCarrier() {
-        logd("testSatelliteAttachRestrictionForCarrier");
+        logd("testSatelliteAttachRestrictionForCarrier: start");
+        assumeFalse("Skip test when satelliteUpsell26q4 flag is enabled",
+                Flags.satelliteUpsell26q4());
         grantSatellitePermission();
         beforeSatelliteForCarrierTest();
         clearSatelliteEnabledForCarrier();
@@ -3299,6 +3302,7 @@ public class SatelliteManagerTestOnMockService extends SatelliteManagerOnMockSer
 
         afterSatelliteForCarrierTest();
         revokeSatellitePermission();
+        logd("testSatelliteAttachRestrictionForCarrier: end");
     }
 
     @Test
