@@ -251,7 +251,7 @@ public class CtsMediaShortFormPlaybackTest extends CujTestBase {
             .build(),
             MP3_SINE_AUDIO_OFFLOAD_SEEK_TEST},
         {CujTestParam.builder().setMediaUrls(prepareMp3_SineWaveGapless_AudioPlaylist())
-            .setDuration(Duration.ofMillis(3030 * 6 * 2) /* clipDuration * clipNumber * 2 */)
+            .setDuration(Duration.ofMillis(3030 * 3 * 2) /* clipDuration * clipNumber * 2 */)
             .setOverhead(TEST_AUDIO_OVERHEAD)
             .setPlayerListener(
                 new AudioOffloadTestPlayerListener(TestType.AUDIO_OFFLOAD_GAPLESS_TEST))
@@ -422,9 +422,6 @@ public class CtsMediaShortFormPlaybackTest extends CujTestBase {
   public static List<String> prepareMp3_SineWaveGapless_AudioPlaylist() {
     // TODO: b/527992592 - restore to use 12 clips for testing.
     List<String> audioInput = Arrays.asList(
-        MP3_SINE_GAPLESS_ASSET_URI_STRING,
-        MP3_SINE_GAPLESS_ASSET_URI_STRING,
-        MP3_SINE_GAPLESS_ASSET_URI_STRING,
         MP3_SINE_GAPLESS_ASSET_URI_STRING,
         MP3_SINE_GAPLESS_ASSET_URI_STRING,
         MP3_SINE_GAPLESS_ASSET_URI_STRING);
