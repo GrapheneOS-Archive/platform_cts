@@ -40,6 +40,8 @@ _TEENSY_COMMAND_MAP_REGISTRY: dict[str, dict[int, tuple[str, str]]] = {
         audio_rts_api_pb2.RIG_CAPABILITY_BUILTIN_SPEAKER: ("F01", "F00"),
         # RIG_CAPABILITY_BUILTIN_MIC (6) -> Pin 38 PDM Mic (F04 8s FFT)
         audio_rts_api_pb2.RIG_CAPABILITY_BUILTIN_MIC: ("F04", "F00"),
+        # RIG_CAPABILITY_USB_AUX (7) -> Pin 37 ON/OFF (AUX0)
+        audio_rts_api_pb2.RIG_CAPABILITY_USB_AUX: ("E10", "E00"),
     }
 }
 
