@@ -23,15 +23,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.platform.test.annotations.AppModeFull;
-import android.platform.test.annotations.RequiresFlagsDisabled;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -49,13 +44,9 @@ public class AllowComponentAccessTest {
 
     private static final int TIMEOUT_SECONDS = 3;
 
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
-
     // --- Egress Tests (Source Constraints) ---
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_sourceAllow_targetNoTag_bindSucceed() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -66,7 +57,6 @@ public class AllowComponentAccessTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_sourceBlock_targetNoTag_bindBlocked() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -77,7 +67,6 @@ public class AllowComponentAccessTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_sourceNoTag_targetNoTag_bindSucceed() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -90,7 +79,6 @@ public class AllowComponentAccessTest {
     // --- Ingress Tests (Target Constraints) ---
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_sourceNoTag_targetAllow_bindSucceed() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -101,7 +89,6 @@ public class AllowComponentAccessTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_sourceNoTag_targetBlock_bindBlocked() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -114,7 +101,6 @@ public class AllowComponentAccessTest {
     // --- Interaction Tests (Both sides have tags) ---
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_sourceAllow_targetAllow_bindSucceed() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -125,7 +111,6 @@ public class AllowComponentAccessTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_sourceAllow_targetBlock_bindBlocked() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -136,7 +121,6 @@ public class AllowComponentAccessTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_sourceBlock_targetBlock_bindBlocked() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -147,7 +131,6 @@ public class AllowComponentAccessTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_sourceBlock_targetAllow_bindBlocked() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -160,7 +143,6 @@ public class AllowComponentAccessTest {
     // --- Broadcast Tests ---
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBroadcast_sourceNoTag_targetBlock_broadcastBlocked() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -171,7 +153,6 @@ public class AllowComponentAccessTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBroadcast_sourceNoTag_targetAllow_broadcastSucceed() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -182,7 +163,6 @@ public class AllowComponentAccessTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBroadcast_sourceBlock_targetNoTag_broadcastBlocked() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -192,25 +172,9 @@ public class AllowComponentAccessTest {
         assertThat(success).isFalse();
     }
 
-    // --- Legacy / Flag Disabled Test ---
-
-    @Test
-    @RequiresFlagsDisabled(
-            android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
-    public void testBindService_flagDisabled_sourceAllow_targetNoTag_bindSucceed()
-            throws Exception {
-        boolean success =
-                triggerSourceAction(
-                        Constants.PKG_SOURCE_ALLOW,
-                        Constants.PKG_TARGET_NO_TAG,
-                        Constants.ACTION_TYPE_BIND);
-        assertThat(success).isTrue();
-    }
-
     // --- Certificate Tests ---
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_sourceAllowCertAdditional_targetAllow_bindSucceed()
             throws Exception {
         boolean success =
@@ -222,7 +186,6 @@ public class AllowComponentAccessTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_sourceBlockCertWrong_targetAllow_bindBlocked() throws Exception {
         // Association should be DENIED because the certDigest in the manifest is incorrect
         boolean success =
@@ -234,7 +197,6 @@ public class AllowComponentAccessTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_preinstalledTargetNoCert_Allowed() throws Exception {
         boolean success =
                 triggerSourceAction(
@@ -245,7 +207,6 @@ public class AllowComponentAccessTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.app.privatecompute.flags.Flags.FLAG_ENABLE_ALLOW_COMPONENT_ACCESS)
     public void testBindService_nonPreinstalledTargetNoCert_bindBlocked() throws Exception {
         boolean success =
                 triggerSourceAction(
