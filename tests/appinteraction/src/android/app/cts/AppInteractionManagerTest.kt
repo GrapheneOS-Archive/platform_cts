@@ -772,8 +772,16 @@ class AppInteractionManagerTest {
     private fun getAppInteractionFlags(
         interactorPackageName: String = APP_FUNCTION_INTERACTOR_PKG_NAME,
         targetPackageName: String = APP_FUNCTION_TARGET_PKG_NAME,
-    ): Int = callWithShellPermissionIdentity {
-        appInteractionManager.getAccessFlags(interactorPackageName, targetPackageName)
+    ): Int {
+        TestApis
+            .permissions()
+            .withPermission(Manifest.permission.MANAGE_APP_INTERACTION_ACCESS)
+            .use {
+                return appInteractionManager.getAccessFlags(
+                    interactorPackageName,
+                    targetPackageName
+                )
+            }
     }
 
     private fun updateFlags(
@@ -781,13 +789,18 @@ class AppInteractionManagerTest {
         flags: Int,
         interactorPackageName: String = APP_FUNCTION_INTERACTOR_PKG_NAME,
         targetPackageName: String = APP_FUNCTION_TARGET_PKG_NAME,
-    ) = callWithShellPermissionIdentity {
-        appInteractionManager.updateAccessFlags(
-            interactorPackageName,
-            targetPackageName,
-            flagMask,
-            flags,
-        )
+    ) {
+        TestApis
+            .permissions()
+            .withPermission(Manifest.permission.MANAGE_APP_INTERACTION_ACCESS)
+            .use {
+                appInteractionManager.updateAccessFlags(
+                    interactorPackageName,
+                    targetPackageName,
+                    flagMask,
+                    flags,
+                )
+            }
     }
 
     /** Install an existing package to the user. */
