@@ -14,6 +14,7 @@
      limitations under the License.
 -->
 <configuration description="Config for CTS Batterymanager test cases">
+    <option name="not-shardable" value="true" />
     <option name="test-suite-tag" value="cts" />
     <option name="config-descriptor:metadata" key="component" value="framework" />
     <option name="config-descriptor:metadata" key="parameter" value="not_instant_app" />
