@@ -21,8 +21,8 @@ import android.app.personalcontext.understander.RegistrationRequest;
 import android.app.personalcontext.understander.RegistrationResponse;
 import android.os.Bundle;
 import android.os.RemoteException;
-import android.personalcontext.cts.testapp.TestAppControllerClient;
 import android.personalcontext.cts.testapp.TestAppEvents;
+import android.personalcontext.cts.testapp.UnderstanderTestServiceClient;
 import android.service.personalcontext.PersonalContextManager;
 import android.util.Log;
 
@@ -50,12 +50,12 @@ public class ConsentIntroActivity extends Activity {
             return;
         }
 
-        TestAppControllerClient.runWithService(
+        UnderstanderTestServiceClient.runWithService(
                 this,
-                controller -> {
+                service -> {
                     try {
-                        controller.publishEvent(TestAppEvents.EVENT_CONSENT_INTRO_LAUNCHED);
-                        final int responseCode = controller.getRegistrationResponseCode();
+                        service.publishEvent(TestAppEvents.EVENT_CONSENT_INTRO_LAUNCHED);
+                        final int responseCode = service.getRegistrationResponseCode();
                         final PersonalContextManager manager =
                                 getSystemService(PersonalContextManager.class);
                         if (manager != null) {
