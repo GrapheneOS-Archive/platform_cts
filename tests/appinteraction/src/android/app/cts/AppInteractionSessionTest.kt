@@ -38,6 +38,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
+import com.android.bedstead.harrier.annotations.RequireNotAutomotive
+import com.android.bedstead.harrier.annotations.RequireNotTv
+import com.android.bedstead.harrier.annotations.RequireNotWatch
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.ApiTest
 import com.android.compatibility.common.util.SystemUtil
@@ -397,6 +400,9 @@ class AppInteractionSessionTest {
         }
     }
 
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun updateSession_additionalTargetPackagesRequestable_receivesIntentSender() = doBlocking {
@@ -501,6 +507,9 @@ class AppInteractionSessionTest {
             }
     }
 
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     fun createSession_allowThisTime_updatesWithoutDialogOnSecondRequest() = doBlocking {
         val intentSenderDeferred = CompletableDeferred<IntentSender>()
@@ -509,18 +518,14 @@ class AppInteractionSessionTest {
             AppInteractionSession.CreateParams.Builder()
                 .setOnStartIntentSenderCallback(
                     { it.run() },
-                    { sender ->
-                        intentSenderDeferred.complete(sender)
-                    },
+                    { sender -> intentSenderDeferred.complete(sender) },
                 )
                 .setTargetPackages(listOf(ADDITIONAL_TARGET_PKG_NAME))
                 .build()
 
         val sessionDeferred = async { manager.createSession(createParams) }
 
-        val intentSender = withTimeout(LONG_TIMEOUT_SECOND * 1000) {
-            intentSenderDeferred.await()
-        }
+        val intentSender = withTimeout(LONG_TIMEOUT_SECOND * 1000) { intentSenderDeferred.await() }
         assertThat(intentSender).isNotNull()
         context.startIntentSender(
             intentSender,
@@ -530,7 +535,7 @@ class AppInteractionSessionTest {
             0,
             0,
             0,
-            null
+            null,
         )
         val allowThisTimeButton =
             UiAutomatorUtils2.waitFindObject(
