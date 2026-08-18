@@ -98,6 +98,10 @@ STABILIZATION_DESC_ON = 'On'
 STABILIZATION_DESC_OPTICAL = 'Optical'
 # JCA_PATH feature/settings/src/main/res/values/strings.xml
 
+# JCA does not have a CONSTANT for the following strings.
+DEBUG_OVERLAY_SET_ZOOM_RATIO_SET_BUTTON_TEXT = 'Confirm'
+# JCA does not have a CONSTANT for the preceding strings.
+
 # Module-specific JCA constants
 ACTION_ITS_DO_JCA_CAPTURE = (
     'com.android.cts.verifier.camera.its.ACTION_ITS_DO_JCA_CAPTURE'
@@ -147,6 +151,7 @@ RATIO_TO_UI_DESCRIPTION = {
 SETTINGS_BUTTON_RESOURCE_ID = 'SettingsButton'
 SETTINGS_CLOSE_TEXT = 'Close'
 UI_OBJECT_WAIT_TIME_SECONDS = datetime.timedelta(seconds=3)
+UI_IMAGE_CAPTURE_SUCCESS_WAIT_TIME_SECONDS = datetime.timedelta(seconds=7)
 VIEWFINDER_NOT_VISIBLE_PREFIX = 'viewfinder_not_visible'
 VIEWFINDER_VISIBLE_PREFIX = 'viewfinder_visible'
 
@@ -182,6 +187,7 @@ WAIT_INTERVAL_FIVE_SECONDS = datetime.timedelta(seconds=5)
 WATCH_WAIT_TIME_SECONDS = 2
 ZOOM_RATIO_STR = 'zoomRatio'
 ZOOM_RATIO_TEXT_FIELD_VISIBLE_ATTEMPTS = 10
+ZOOM_RATIO_UPDATE_WAIT_TIME = datetime.timedelta(seconds=0.5)
 MORE_BUTTON_TXT = 'More'
 JCA_HIDE_COMPONENTS_RES_ID = 'btn_debug_hide_components'
 
@@ -225,8 +231,6 @@ def open_jca_viewfinder(dut, log_path, request_video_capture=False):
     dut: An Android controller device object.
     log_path: str; Log path to save screenshots.
     request_video_capture: boolean; True if requesting video capture.
-  Raises:
-    AssertionError: If JCA viewfinder is not visible.
   """
   its_device_utils.start_its_test_activity(dut.serial)
   call_on_fail = lambda: dut.take_screenshot(log_path, prefix='its_not_found')
@@ -439,25 +443,23 @@ def jca_ui_zoom(dut, zoom_ratio, log_path):
 
   text_field.set_text(str(zoom_ratio))
   set_zoom_ratio_set_button = dut.ui(
-      res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_SET_BUTTON_RESOURCE_ID)
+      res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_SET_BUTTON_RESOURCE_ID
+  )
+  if not set_zoom_ratio_set_button.exists:
+    set_zoom_ratio_set_button = dut.ui(
+        text=DEBUG_OVERLAY_SET_ZOOM_RATIO_SET_BUTTON_TEXT
+    )
   if not set_zoom_ratio_set_button.wait.exists(UI_OBJECT_WAIT_TIME_SECONDS):
     dut.take_screenshot(
         log_path, prefix='cannot_find_set_zoom_ratio_set_button')
     logging.debug('JCA UI dump: %s', dut.ui.dump())
     raise AssertionError('Set Zoom Ratio Set button not found!')
   set_zoom_ratio_set_button.click()
-  if text_field.exists:
+  time.sleep(ZOOM_RATIO_UPDATE_WAIT_TIME.total_seconds())
+  if dut.ui(res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_BUTTON_RESOURCE_ID).exists:
+    logging.debug('Dismissing debug overlay menu via back key.')
     dut.ui.press.back()
-  debug_button = dut.ui(res=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID)
-  if not debug_button.exists:
-    debug_button = dut.ui(desc=UI_DEBUG_OVERLAY_BUTTON_RESOURCE_ID)
-  set_zoom_button = dut.ui(res=UI_DEBUG_OVERLAY_SET_ZOOM_RATIO_BUTTON_RESOURCE_ID)
-  if set_zoom_button.exists or text_field.exists:
-    if debug_button.exists:
-      logging.debug('Toggling debug overlay off by clicking debug button.')
-      debug_button.click()
-    else:
-      dut.ui.press.back()
+  # Wait for zoom ratio text to update to target zoom ratio
   dut.ui(res=UI_ZOOM_RATIO_TEXT_RESOURCE_ID).wait.exists(
       UI_OBJECT_WAIT_TIME_SECONDS
   )
