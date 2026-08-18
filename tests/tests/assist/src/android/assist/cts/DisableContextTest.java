@@ -20,6 +20,7 @@ import static android.service.voice.VoiceInteractionSession.KEY_FOREGROUND_ACTIV
 
 import static com.google.common.truth.Truth.assertThat;
 
+import android.assist.common.AutoResetLatch;
 import android.assist.common.Utils;
 import android.content.pm.PackageManager;
 import android.util.Log;
@@ -56,7 +57,9 @@ public class DisableContextTest extends AssistTestBase {
         Log.i(TAG, "DisableContext: Screenshot OFF, Context OFF");
         setFeaturesEnabled(StructureEnabled.FALSE, ScreenshotEnabled.FALSE);
         startTest(TEST_CASE_TYPE);
-        waitForContext(mAssistDataReceivedLatch);
+        waitForAssistantToBeReady();
+        final AutoResetLatch latch = startSession();
+        waitForContext(latch);
 
         logContextAndScreenshotSetting();
         verifyAssistDataNullness(true, true, true, true);
@@ -76,7 +79,9 @@ public class DisableContextTest extends AssistTestBase {
         Log.i(TAG, "DisableContext: Screenshot OFF, Context ON");
         setFeaturesEnabled(StructureEnabled.TRUE, ScreenshotEnabled.FALSE);
         startTest(TEST_CASE_TYPE);
-        waitForContext(mAssistDataReceivedLatch);
+        waitForAssistantToBeReady();
+        final AutoResetLatch latch = startSession();
+        waitForContext(latch);
 
         logContextAndScreenshotSetting();
         verifyAssistDataNullness(false, false, false, true);
@@ -96,7 +101,9 @@ public class DisableContextTest extends AssistTestBase {
         Log.i(TAG, "DisableContext: Screenshot ON, Context OFF");
         setFeaturesEnabled(StructureEnabled.FALSE, ScreenshotEnabled.TRUE);
         startTest(TEST_CASE_TYPE);
-        waitForContext(mAssistDataReceivedLatch);
+        waitForAssistantToBeReady();
+        final AutoResetLatch latch = startSession();
+        waitForContext(latch);
 
         logContextAndScreenshotSetting();
         verifyAssistDataNullness(true, true, true, true);
