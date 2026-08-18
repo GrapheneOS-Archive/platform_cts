@@ -63,3 +63,31 @@ android_test_helper_app {
         "--rename-manifest-package android.server.wm.backgroundactivity.appa33",
     ],
 }
+
+android_test_helper_app {
+    name: "CtsBackgroundActivityAppASdkSandbox",
+    defaults: ["cts_support_defaults"],
+
+    static_libs: [
+        "cts-wm-app-base",
+        "cts-background-activity-common",
+        "cts_window-sidecar",
+        "cts_window-extensions",
+        "cts_window_jetpack_utils",
+    ],
+
+    srcs: ["src/**/*.java"],
+
+    target_sdk_version: "current",
+
+    test_suites: [
+        "cts",
+        "general-tests",
+    ],
+
+    certificate: ":sdksandbox-test",
+    manifest: "AndroidManifestSdkSandbox.xml",
+    aaptflags: [
+        "--rename-manifest-package android.server.wm.backgroundactivity.appasdk",
+    ],
+}

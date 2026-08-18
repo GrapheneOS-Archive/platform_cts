@@ -42,11 +42,13 @@ android_test {
 
     test_suites: [
         "cts",
+        "sts",
         "general-tests",
     ],
     data: [
         ":CtsBackgroundActivityAppA",
         ":CtsBackgroundActivityAppA33",
+        ":CtsBackgroundActivityAppASdkSandbox",
         ":CtsBackgroundActivityAppB",
         ":CtsBackgroundActivityAppB33",
         ":CtsBackgroundActivityAppC",
