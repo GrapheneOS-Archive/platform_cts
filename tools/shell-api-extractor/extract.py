@@ -69,7 +69,9 @@ SERVICE_NAME_OVERRIDES = {
     "InputManager": "input",
     "Input": "input",
     "Ime": "ime",
-    "input_method": "ime"
+    "input_method": "ime",
+    "SensorService": "sensorservice",
+    "Trace": "perfetto"
 }
 
 _CLASS_FILE_CACHE = {}
@@ -401,6 +403,34 @@ def extract_mappings(file_path, root_dir):
                 }]
             }, "SystemProperties"
         raise FileNotFoundError("SystemProperties.java not found")
+
+    if file_path in ["perfetto", "Trace"] or class_name_default == "Trace":
+        trace_file = find_class_file(root_dir, "", "Trace")
+        if trace_file and os.path.exists(trace_file):
+            pkg, params = parse_class_details(trace_file, "registerWithPerfetto", root_dir)
+            return {
+                "perfetto": [{
+                    "package": pkg or "android.os",
+                    "class": "Trace",
+                    "method": "registerWithPerfetto",
+                    "parameters": params or []
+                }]
+            }, "Trace"
+        raise FileNotFoundError("Trace.java not found")
+
+    if file_path in ["sensorservice", "SensorService"] or class_name_default == "SensorService":
+        sensor_file = find_class_file(root_dir, "", "SensorService")
+        if sensor_file and os.path.exists(sensor_file):
+            pkg, params = parse_class_details(sensor_file, "onStart", root_dir)
+            return {
+                "sensorservice": [{
+                    "package": pkg or "com.android.server.sensors",
+                    "class": "SensorService",
+                    "method": "onStart",
+                    "parameters": params or []
+                }]
+            }, "SensorService"
+        raise FileNotFoundError("SensorService.java not found")
 
     if not os.path.exists(file_path):
         raise FileNotFoundError(f"File not found: {file_path}")
@@ -1043,6 +1073,26 @@ def main():
             except Exception as e:
                 print(f"Error: {e}", file=sys.stderr)
                 sys.exit(1)
+        elif args.service == "perfetto" or (args.file and (args.file in ["perfetto", "Trace"] or os.path.basename(args.file).replace(".java", "") == "Trace")):
+            try:
+                mappings, _ = extract_mappings("perfetto", root_dir)
+                output = {
+                    "perfetto": mappings["perfetto"]
+                }
+                print(json.dumps(output, indent=2))
+            except Exception as e:
+                print(f"Error: {e}", file=sys.stderr)
+                sys.exit(1)
+        elif args.service == "sensorservice" or (args.file and (args.file in ["sensorservice", "SensorService"] or os.path.basename(args.file).replace(".java", "") == "SensorService")):
+            try:
+                mappings, _ = extract_mappings("sensorservice", root_dir)
+                output = {
+                    "sensorservice": mappings["sensorservice"]
+                }
+                print(json.dumps(output, indent=2))
+            except Exception as e:
+                print(f"Error: {e}", file=sys.stderr)
+                sys.exit(1)
         elif args.file:
             try:
                 mappings, _ = extract_mappings(args.file, root_dir)
@@ -1054,7 +1104,7 @@ def main():
                 print(f"Error: {e}", file=sys.stderr)
                 sys.exit(1)
         else:
-            print(f"Error: Single service mode requires both service and file arguments (unless service is 'setprop')", file=sys.stderr)
+            print(f"Error: Single service mode requires both service and file arguments (unless service is 'setprop', 'perfetto', or 'sensorservice')", file=sys.stderr)
             sys.exit(1)
     else:
         # Default mode: Discover all handlers and resolve service names
@@ -1090,6 +1140,20 @@ def main():
                 setprop_map, _ = extract_mappings("setprop", root_dir)
                 if "setprop" in setprop_map:
                     consolidated_output["setprop"] = setprop_map["setprop"]
+            except Exception as e:
+                pass
+        if "perfetto" not in consolidated_output:
+            try:
+                perfetto_map, _ = extract_mappings("perfetto", root_dir)
+                if "perfetto" in perfetto_map:
+                    consolidated_output["perfetto"] = perfetto_map["perfetto"]
+            except Exception as e:
+                pass
+        if "sensorservice" not in consolidated_output:
+            try:
+                sensor_map, _ = extract_mappings("sensorservice", root_dir)
+                if "sensorservice" in sensor_map:
+                    consolidated_output["sensorservice"] = sensor_map["sensorservice"]
             except Exception as e:
                 pass
         if "settings" not in consolidated_output:
