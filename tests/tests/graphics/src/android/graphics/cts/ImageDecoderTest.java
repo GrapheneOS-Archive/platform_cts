@@ -1624,6 +1624,41 @@ public class ImageDecoderTest {
         }
     }
 
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_IMAGE_DECODER_SANDBOX)
+    public void testParcelFileDescriptorSourceDecodeBitmap(
+                    @TestParameter(valuesProvider = RecordProvider.class) Record record)
+                    throws IOException {
+        File file = getAsFile(record.resId);
+        try (ParcelFileDescriptor pfd = ParcelFileDescriptor.open(file,
+                ParcelFileDescriptor.MODE_READ_ONLY)) {
+            ImageDecoder.Source src = ImageDecoder.createSource(pfd, 0, file.length());
+            assertNotNull(src);
+
+            Bitmap bm = ImageDecoder.decodeBitmap(src);
+            assertEquals(record.width,  bm.getWidth());
+            assertEquals(record.height, bm.getHeight());
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_IMAGE_DECODER_SANDBOX)
+    public void testParcelFileDescriptorSourceDecodeDrawable(
+                    @TestParameter(valuesProvider = RecordProvider.class) Record record)
+                    throws IOException {
+        File file = getAsFile(record.resId);
+        try (ParcelFileDescriptor pfd = ParcelFileDescriptor.open(file,
+                ParcelFileDescriptor.MODE_READ_ONLY)) {
+            ImageDecoder.Source src = ImageDecoder.createSource(pfd, 0, file.length());
+            assertNotNull(src);
+
+            Drawable drawable = ImageDecoder.decodeDrawable(src);
+            assertNotNull(drawable);
+            assertEquals(record.width, drawable.getIntrinsicWidth());
+            assertEquals(record.height, drawable.getIntrinsicHeight());
+        }
+    }
+
     private void setDefaultProcessListener50x50() {
         ImageDecoder.OnHeaderDecodedListener processListener =
                 new ImageDecoder.OnHeaderDecodedListener() {
