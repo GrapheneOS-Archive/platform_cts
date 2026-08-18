@@ -230,6 +230,11 @@ public class AudioDataPathsUSBMultichannelActivity extends AudioDataPathsBaseAct
                                 AudioDeviceInfo.TYPE_USB_DEVICE,
                                 TEST_SAMPLE_RATE,
                                 TEST_IN_CHANNEL_COUNT); // Input is usually Stereo
+                // MMAP NOIRQ hardware paths are typically only supported for mono/stereo streams
+                // in Android audio architecture and are not supported for multichannel
+                // (> 2 channels). Disable MMAP test modes to test multichannel paths exclusively
+                // via Legacy modes.
+                testModule.setCanRunMMAP(false);
                 if (channelCount > 2) {
                     testModule.setChannelMask(channelMask);
                 }

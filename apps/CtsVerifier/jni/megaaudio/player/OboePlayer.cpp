@@ -162,14 +162,21 @@ StreamBase::Result OboePlayer::openStream() {
                 TAG,
                 "openStream() failed. Error: %s",convertToText(result));
     } else {
-        // Reduce stream latency by setting the buffer size to a multiple of the burst size
-        // Note: this will fail with ErrorUnimplemented if we are using a callback with
-        //  OpenSL ES. See oboe::AudioStreamBuffered::setBufferSizeInFrames
-        // This doesn't affect the success of opening the stream.
-        int32_t desiredSize = mAudioStream->getFramesPerBurst() * kBufferSizeInBursts;
-        mAudioStream->setBufferSizeInFrames(desiredSize);
+        int32_t bufferCapacity = mAudioStream->getBufferCapacityInFrames();
+        // Only clamp buffer size to a multiple of burst size for mono/stereo streams.
+        // For multichannel streams (> 2 channels), do not clamp buffer size to 2 bursts,
+        // so that the shared buffer uses its full capacity and does not underrun on outputs
+        // with larger mixer periods (e.g. 2048 frames).
+        if (mNumExchangeChannels <= 2) {
+            // Reduce stream latency by setting the buffer size to a multiple of the burst size
+            // Note: this will fail with ErrorUnimplemented if we are using a callback with
+            //  OpenSL ES. See oboe::AudioStreamBuffered::setBufferSizeInFrames
+            // This doesn't affect the success of opening the stream.
+            int32_t desiredSize = mAudioStream->getFramesPerBurst() * kBufferSizeInBursts;
+            mAudioStream->setBufferSizeInFrames(desiredSize);
+        }
 
-        mAudioSource->init(desiredSize, mNumExchangeChannels);
+        mAudioSource->init(bufferCapacity, mNumExchangeChannels);
     }
 
     if (LOG) {
