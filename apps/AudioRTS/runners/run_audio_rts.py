@@ -70,6 +70,12 @@ class EquivalenceGroup:
   group_id: str
   device_metadata: DeviceMetadata
   testbeds: list[str] = dataclasses.field(default_factory=list)
+  requested_tests_by_mode: dict[str, set[str]] = dataclasses.field(
+      default_factory=dict
+  )
+  undispatched_by_mode: dict[str, list[str]] = dataclasses.field(
+      default_factory=dict
+  )
 
 
 class TestbedProgressState(NamedTuple):
@@ -1007,7 +1013,7 @@ def _dispatch_group_workload(
     requested_mapping: dict[str, list[str]],
     has_cli_tests: bool,
     tb_states: dict[str, TestbedProgressState],
-) -> None:
+) -> EquivalenceGroup:
   """Dispatches targets for an Equivalence Group grouped by display_mode capability.
 
   Test Dispatch Decision Table:
@@ -1023,6 +1029,11 @@ def _dispatch_group_workload(
   |               |                  | tests evenly among unassigned testbeds  |
   +---------------+------------------+-----------------------------------------+
   """
+  logging.info(
+      "Dispatching tests for Equivalence Group [%s] with testbeds: %s",
+      group.group_id,
+      group.testbeds,
+  )
   # Group member testbeds by display_mode capability
   mode_subgroups: dict[str, list[str]] = {}
   for tb_name in group.testbeds:
@@ -1047,6 +1058,10 @@ def _dispatch_group_workload(
 
     # Case 1: CLI override (--tests) -> split CLI targets equally across subgroup
     if has_cli_tests:
+      logging.info(
+          "  Dispatch strategy for [%s]: Distribute CLI tests across testbeds",
+          mode,
+      )
       cli_req = set(requested_mapping.get(mode_testbeds[0], []))
       discovered_names = set(discovered_list) | {
           _get_test_shortname(t) for t in discovered_list
@@ -1071,11 +1086,21 @@ def _dispatch_group_workload(
         bool(requested_mapping.get(tb)) for tb in mode_testbeds
     )
     if not mode_has_config:
+      logging.info(
+          "  Dispatch strategy for [%s]: Distribute all"
+          " discovered tests across testbeds",
+          mode,
+      )
       _distribute_targets_evenly(tb_states, mode_testbeds, discovered_list)
       continue
 
     # Case 3: Explicit config tests -> assign config tests to specified testbeds;
     # split remaining tests equally across unassigned testbeds in subgroup
+    logging.info(
+        "  Dispatch strategy for [%s]: Assign configured"
+        " tests and distribute remaining tests across testbeds",
+        mode,
+    )
     assigned_in_config: set[str] = set()
     unassigned_testbeds: list[str] = []
 
@@ -1110,6 +1135,66 @@ def _dispatch_group_workload(
     ]
     _distribute_targets_evenly(tb_states, unassigned_testbeds, remaining_tests)
 
+  group = _record_group_requested_and_undispatched_tests(
+      group, mode_subgroups, requested_mapping, has_cli_tests, tb_states
+  )
+  return group
+
+
+def _record_group_requested_and_undispatched_tests(
+    group: EquivalenceGroup,
+    mode_subgroups: dict[str, list[str]],
+    requested_mapping: dict[str, list[str]],
+    has_cli_tests: bool,
+    tb_states: dict[str, TestbedProgressState],
+) -> EquivalenceGroup:
+  """Calculates and returns an updated Equivalence Group with requested and undispatched tests per display_mode subgroup.
+
+  Undispatched Target Strategy:
+  - When CLI requested tests exist (`has_cli_tests == True`):
+    Target pool = CLI requested tests. Undispatched tests report only CLI
+    requested tests that failed to be assigned.
+  - When no CLI requested tests exist (`has_cli_tests == False`):
+    Target pool = all discovered tests for the subgroup. Undispatched tests
+    report discovered tests that were not assigned to any testbed by config or
+    default dispatch.
+  """
+  requested_by_mode: dict[str, set[str]] = {}
+  undispatched_by_mode: dict[str, list[str]] = {}
+  for mode, mode_testbeds in mode_subgroups.items():
+    mode_discovered: set[str] = set()
+    mode_assigned: set[str] = set()
+    mode_requested: set[str] = set()
+
+    for tb_name in mode_testbeds:
+      state = tb_states.get(tb_name, TestbedProgressState.create_empty())
+      mode_discovered.update(state.discovered_tests)
+      mode_assigned.update(state.assigned_tests)
+      tb_req = set(requested_mapping.get(tb_name, []))
+      mode_requested.update(tb_req)
+    requested_by_mode[mode] = mode_requested
+
+    assigned_shortnames = {
+        _get_test_shortname(a) for a in mode_assigned
+    } | mode_assigned
+
+    target_pool = mode_requested if has_cli_tests else mode_discovered
+    mode_undispatched: set[str] = set()
+    for t in target_pool:
+      if (
+          t not in mode_assigned
+          and _get_test_shortname(t) not in assigned_shortnames
+      ):
+        mode_undispatched.add(t)
+
+    undispatched_by_mode[mode] = sorted(list(mode_undispatched))
+
+  return dataclasses.replace(
+      group,
+      requested_tests_by_mode=requested_by_mode,
+      undispatched_by_mode=undispatched_by_mode,
+  )
+
 
 def _dispatch_workload_phase(
     temp_configs: list[tuple[str, str]],
@@ -1128,13 +1213,10 @@ def _dispatch_workload_phase(
   has_cli_tests = bool(args.tests)
   requested_mapping = _get_requested_tests_mapping(temp_configs, args)
 
-  for group in groups:
-    logging.info(
-        "Dispatching tests for Equivalence Group [%s] with testbeds: %s",
-        group.group_id,
-        group.testbeds,
-    )
-    _dispatch_group_workload(group, requested_mapping, has_cli_tests, tb_states)
+  groups = [
+      _dispatch_group_workload(g, requested_mapping, has_cli_tests, tb_states)
+      for g in groups
+  ]
 
   logging.info("Target Testbeds and Assigned Tests:")
   for tb_name, _ in temp_configs:
@@ -1146,9 +1228,11 @@ def _dispatch_workload_phase(
     else:
       capabilities = capabilities_matrix.get(rig_name, [])
     logging.info(
-        "  - %s (%d assigned tests, Rig: %s, Capabilities: %s):",
+        "  - %s (%d assigned tests, Display Mode: %s, Rig: %s, Capabilities:"
+        " %s):",
         tb_name,
         len(tests),
+        state.display_mode,
         rig_name,
         capabilities,
     )
@@ -1534,10 +1618,10 @@ def execute_rts_pipeline(
   consolidate_reports(log_dir, temp_configs, tb_states)
   _write_and_log_execution_summary(
       log_dir,
-      temp_configs,
       start_run_time,
       tb_durations,
       tb_states,
+      groups,
   )
 
   failures = [name for name, code in exit_codes.items() if code != 0]
@@ -1608,24 +1692,36 @@ def _get_test_duration_sec(summary_path: str, test_fqcn: str) -> float:
 
 
 def _write_and_log_testbed_summary(
+    printer: logger.BoxedLogPrinter,
     log_dir: str,
     tb_name: str,
     tb_duration: float,
     tests: list[str],
     tb_state: TestbedProgressState,
-) -> None:
+) -> dict[str, int]:
   """Builds, writes, and logs the execution summary for a single testbed."""
   tb_log_dir = get_testbed_log_dir(log_dir, tb_name)
   tb_summary_lines: list[str] = []
 
   def log(msg: str, level: int = logging.INFO) -> None:
+    printer.add_line(msg, level=level)
     tb_summary_lines.append(msg)
-    logging.log(level, msg)
 
-  header_line = f"{'=' * 16} Testbed Execution Summary ({tb_name}) {'=' * 16}"
-  log(header_line)
-  log(f"Testbed: {tb_name}")
+  log(f"Testbed Execution Summary: {tb_name}")
   log(f"Output Directory: {tb_log_dir}")
+  if tb_state.display_mode:
+    log(f"Display Mode: {tb_state.display_mode}")
+
+  meta = tb_state.device_metadata
+  ctsv_meta = meta.ctsv_metadata
+  vname = ctsv_meta.version_name if ctsv_meta else "unknown"
+  vcode = ctsv_meta.version_code if ctsv_meta else 0
+  log("Device Metadata:")
+  log(f"  Build Fingerprint: {meta.build_fingerprint or 'unknown'}")
+  log(f"  CTS-V Version:     {vname} (code: {vcode})")
+
+  passed_count = failed_count = skipped_count = pending_count = 0
+  total_tests = 0
 
   if not tests:
     if tb_state.exit_code is None or tb_state.exit_code != 0:
@@ -1657,7 +1753,6 @@ def _write_and_log_testbed_summary(
       })
 
     max_name_len = max_status_len = max_runtime_len = 0
-    passed_count = failed_count = skipped_count = pending_count = 0
     for s in summaries:
       max_name_len = max(max_name_len, len(s["name"]))
       max_status_len = max(max_status_len, len(s["status"]))
@@ -1715,8 +1810,6 @@ def _write_and_log_testbed_summary(
       else:
         log(line_msg, level=logging.INFO)
 
-  log("=" * len(header_line))
-
   # Write summary to file
   summary_txt_path = os.path.join(tb_log_dir, "testbed_execution_summary.txt")
   try:
@@ -1728,27 +1821,110 @@ def _write_and_log_testbed_summary(
         "Failed to write testbed summary to %s: %s", summary_txt_path, e
     )
 
+  return {
+      "passed": passed_count,
+      "failed": failed_count,
+      "skipped": skipped_count,
+      "pending": pending_count,
+      "total": total_tests,
+  }
+
+
+def _write_and_log_group_summary(
+    printer: logger.BoxedLogPrinter,
+    log_dir: str,
+    group: EquivalenceGroup,
+    tb_durations: dict[str, float],
+    tb_states: dict[str, TestbedProgressState],
+) -> dict[str, int]:
+  """Builds, writes, and logs the execution summary for a single Equivalence Group in a single unified box."""
+
+  has_undispatched = False
+  for mode, u_tests in group.undispatched_by_mode.items():
+    if u_tests:
+      has_undispatched = True
+      printer.add_line(f"Undispatched Tests [{mode}] ({len(u_tests)}):")
+      for u_test in u_tests:
+        printer.add_line(f"  - [{_get_test_shortname(u_test)}]")
+
+  if has_undispatched:
+    printer.add_divider()
+
+  group_passed = group_failed = group_skipped = group_pending = group_total = 0
+
+  for tb_name in group.testbeds:
+    tb_duration = tb_durations.get(tb_name, 0.0)
+    tb_state = tb_states.get(tb_name, TestbedProgressState.create_empty())
+    tb_assigned_tests = tb_state.assigned_tests
+    stats = _write_and_log_testbed_summary(
+        printer, log_dir, tb_name, tb_duration, tb_assigned_tests, tb_state
+    )
+    group_passed += stats["passed"]
+    group_failed += stats["failed"]
+    group_skipped += stats["skipped"]
+    group_pending += stats["pending"]
+    group_total += stats["total"]
+    printer.add_divider()
+
+  # Equivalence Group Summary Statistics
+  group_pass_ratio = (
+      (group_passed / group_total * 100.0) if group_total > 0 else 0.0
+  )
+  pending_str = f", Pending: {group_pending}" if group_pending > 0 else ""
+  summary_level = (
+      logging.ERROR
+      if (group_failed > 0 or group_pending > 0)
+      else logging.INFO
+  )
+  printer.add_line("Group Summary:")
+  printer.add_line(f"  Total Testbeds: {len(group.testbeds)}")
+  printer.add_line(
+      f"  Total: {group_total}, Passed: {group_passed}, Failed: {group_failed},"
+      f" Skipped: {group_skipped}{pending_str}, Compatibility Score"
+      f" (Passed/Total): {group_pass_ratio:.1f}%",
+      level=summary_level,
+  )
+
+  return {
+      "passed": group_passed,
+      "failed": group_failed,
+      "skipped": group_skipped,
+      "pending": group_pending,
+      "total": group_total,
+  }
+
 
 def _write_and_log_execution_summary(
     log_dir: str,
-    temp_configs: list[tuple[str, str]],
     start_run_time: float,
     tb_durations: dict[str, float],
     tb_states: dict[str, TestbedProgressState],
+    groups: list[EquivalenceGroup],
 ) -> None:
-  """Builds, writes, and logs the execution summary for all testbeds."""
-  header_line = "=============== Execution Summary ==============="
-  logging.info(header_line)
-  for tb_name, _ in temp_configs:
-    tb_duration = tb_durations.get(tb_name, 0.0)
-    tb_state = tb_states.get(tb_name, TestbedProgressState.create_empty())
-    _write_and_log_testbed_summary(
-        log_dir, tb_name, tb_duration, tb_state.assigned_tests, tb_state
-    )
+  """Builds, writes, and logs the execution summary for all testbeds grouped by Equivalence Groups."""
+  rule = "=" * 80
+  logging.info(rule)
+  logging.info("ARTS Execution Summary")
+  logging.info(rule)
+
+  border_style = (
+      "ascii"
+      if not logger.supports_unicode(console_handler.stream)
+      else "rounded"
+  )
+  printer = logger.BoxedLogPrinter(log_func=logging.log, style=border_style)
+  for group_idx, group in enumerate(groups, 1):
+    printer.add_header([
+        f"Equivalence Group ({group_idx}/{len(groups)})",
+        f"Group ID: {group.group_id}",
+    ])
+    _write_and_log_group_summary(printer, log_dir, group, tb_durations, tb_states)
+    printer.flush()
+    logging.info("")
 
   total_elapsed = int(time.monotonic() - start_run_time)
-  logging.info("Total suite execution time: %ds", total_elapsed)
-  logging.info("=" * len(header_line))
+  logging.info("Total ARTS Execution Time: %ds", total_elapsed)
+  logging.info(rule)
 
 
 def main() -> int:
