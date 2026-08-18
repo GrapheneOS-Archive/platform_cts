@@ -3540,13 +3540,15 @@ public class SatelliteManagerTestBase {
     }
 
     protected static void overrideCarrierConfig(int subId, PersistableBundle bundle) {
-        logd("overrideCarrierConfig() subId:" + subId + " bundle:" + bundle);
+        logd("overrideCarrierConfig() START subId:" + subId + " bundle:" + bundle);
         try {
             CarrierConfigManager carrierConfigManager = InstrumentationRegistry.getInstrumentation()
                     .getContext().getSystemService(CarrierConfigManager.class);
+            logd("overrideCarrierConfig() setting subId on receiver");
             sCarrierConfigReceiver.setSubId(subId);
             ShellIdentityUtils.invokeMethodWithShellPermissionsNoReturn(carrierConfigManager,
                     (m) -> m.overrideConfig(subId, bundle));
+            logd("overrideCarrierConfig() waiting for change");
             assertTrue(
                     "Timed out waiting for carrier config change",
                     sCarrierConfigReceiver.waitForCarrierConfigChanged());
@@ -3554,6 +3556,7 @@ public class SatelliteManagerTestBase {
             loge("overrideCarrierConfig(), ex=" + ex);
         } finally {
             grantSatellitePermission();
+            logd("overrideCarrierConfig() END");
         }
     }
 

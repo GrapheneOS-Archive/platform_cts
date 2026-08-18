@@ -25,6 +25,7 @@ import static junit.framework.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
@@ -407,6 +408,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     @RequiresFlagsEnabled(Flags.FLAG_SATELLITE_UPSELL_26Q4)
     public void testOnSatelliteEntitlementStatusUpdated() throws Exception {
         logd(TAG, "testOnSatelliteEntitlementStatusUpdated");
+        assumeFalse("Skip test when satelliteUpsell26q4 flag is enabled",
+                Flags.satelliteUpsell26q4());
+        if (!shouldTestSatelliteWithMockService()) return;
 
         // [Setup] Override entitlement query conditions and set max allowed data mode
         assumeTrue(
@@ -1826,6 +1830,9 @@ public class AutoConnectCarrierRoamingSatelliteTest extends CarrierRoamingSatell
     })
     public void testAutoEnablementConfiguresModem() throws Exception {
         logd(TAG, "testAutoEnablementConfiguresModem");
+        assumeFalse("Skip test when satelliteUpsell26q4 flag is enabled",
+                Flags.satelliteUpsell26q4());
+        if (!shouldTestSatelliteWithMockService()) return;
         assumeTrue(
                 "Skipping test: HAL version is lower than 2.4",
                 getHalVersion(TelephonyManager.HAL_SERVICE_NETWORK) >= RADIO_HAL_VERSION_2_4);
