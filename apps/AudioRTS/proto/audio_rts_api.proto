@@ -46,6 +46,8 @@ enum RigCapability {
   RIG_CAPABILITY_USB_HEADSET = 4;
   RIG_CAPABILITY_BUILTIN_SPEAKER = 5;
   RIG_CAPABILITY_BUILTIN_MIC = 6;
+  // Capability for a generic USB audio device for testing purposes
+  RIG_CAPABILITY_USB_AUX = 7;
 }
 
 // ---------------------- Test Sync Messages ----------------------
