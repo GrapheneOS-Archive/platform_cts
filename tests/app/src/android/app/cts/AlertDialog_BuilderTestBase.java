@@ -73,4 +73,18 @@ public abstract class AlertDialog_BuilderTestBase {
                 () -> !listView.isInTouchMode());
         mActivityRule.getScenario().onActivity(a -> listView.setAdapter(adapter[0]));
     }
+
+    /**
+     * Disables touch mode for the instrumentation and waits for the change to propagate to the
+     * activity's window.
+     *
+     * <p>This is useful for tests that require non-touch mode behavior, such as item selection in
+     * {@link ListView} on layout, which does not occur when the device is in touch mode.
+     */
+    void disableTouchMode() {
+        mInstrumentation.setInTouchMode(false);
+        PollingCheck.waitFor(
+                TOUCH_MODE_PROPAGATION_TIMEOUT_MILLIS,
+                () -> !mDialogActivity.getWindow().getDecorView().isInTouchMode());
+    }
 }
