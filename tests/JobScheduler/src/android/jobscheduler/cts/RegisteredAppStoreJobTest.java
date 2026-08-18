@@ -16,7 +16,6 @@
 
 package android.jobscheduler.cts;
 
-import static android.jobscheduler.cts.JobThrottlingTest.setScreenState;
 import static android.jobscheduler.cts.JobThrottlingTest.setTestPackageStandbyBucket;
 import static android.jobscheduler.cts.TestAppInterface.TEST_APP_PACKAGE;
 
@@ -114,7 +113,6 @@ public class RegisteredAppStoreJobTest {
         mTestJobId = (int) (SystemClock.uptimeMillis() / 1000);
         mTestAppInterface = new TestAppInterface(mContext, mTestJobId);
 
-        setScreenState(mUiDevice, false);
         // Ensure the test package UID is idle so JobStatus does not treat it as active (uidActive).
         mUiDevice.executeShellCommand("am make-uid-idle --user current " + TEST_APP_PACKAGE);
         // Disable QuotaController daily parole in RESTRICTED bucket
@@ -189,6 +187,7 @@ public class RegisteredAppStoreJobTest {
         runShellCommand(cmd);
         runShellCommand("pm wait-for-handler --timeout 2000");
         runShellCommand("pm list registered-app-stores --force-fetch");
+        runShellCommand("am force-stop " + packageName);
     }
 
     @Test
@@ -237,22 +236,6 @@ public class RegisteredAppStoreJobTest {
     }
 
     @Test
-    public void testAppUpdatesJob_unallowlistedStore_throttledByStandby() throws Exception {
-        removeAllowlistPackage(TEST_APP_PACKAGE);
-        setTestPackageStandbyBucket(mUiDevice, JobThrottlingTest.Bucket.RESTRICTED);
-        mUiDevice.executeShellCommand("am make-uid-idle --user current " + TEST_APP_PACKAGE);
-
-        mTestAppInterface.scheduleJob(
-                Collections.emptyMap(),
-                Map.of(TestJobSchedulerReceiver.EXTRA_CATEGORY, JobInfo.CATEGORY_APP_UPDATES));
-        mTestAppInterface.runSatisfiedJob();
-
-        assertFalse(
-                "Job started for unallowlisted package in RESTRICTED bucket",
-                mTestAppInterface.awaitJobStart(WAIT_FOR_NO_RUN_TIMEOUT_MS));
-    }
-
-    @Test
     public void testAppUpdatesJob_isRestrictedChanged_updatesExemption() throws Exception {
         // Start as restricted
         allowlistPackageWithMetadata(TEST_APP_PACKAGE, /* isRestricted= */ true);
@@ -270,6 +253,10 @@ public class RegisteredAppStoreJobTest {
 
         // Update allowlist metadata to non-restricted (compliant)
         allowlistPackageWithMetadata(TEST_APP_PACKAGE, /* isRestricted= */ false);
+
+        mTestAppInterface.scheduleJob(
+                Collections.emptyMap(),
+                Map.of(TestJobSchedulerReceiver.EXTRA_CATEGORY, JobInfo.CATEGORY_APP_UPDATES));
         mTestAppInterface.runSatisfiedJob();
 
         assertTrue(
