@@ -125,6 +125,7 @@ public abstract class CarHostJUnit4TestCase extends BaseHostJUnit4Test {
                 CLog.e("Failed to parse the userId for " + RUN_TESTS_AS_USER_KEY + " due to " + e);
             }
         }
+        ensureAppInstalledForUser(APP_PKG, mTestRunningUserId);
     }
 
     /**
@@ -547,6 +548,16 @@ public abstract class CarHostJUnit4TestCase extends BaseHostJUnit4Test {
             String name = matcher.group(2);
             CLog.e("Removing user with %s prefix (id=%d, name='%s')", prefix, userId, name);
             removeUser(userId);
+        }
+    }
+
+    /**
+     * Ensures an app is installed for a given user, activating existing package if necessary.
+     */
+    protected void ensureAppInstalledForUser(String packageName, int userId) throws Exception {
+        if (!isAppInstalledForUser(packageName, userId)) {
+            CLog.i("Package %s not installed for user %d, activating...", packageName, userId);
+            executeCommand("cmd package install-existing --user %d %s", userId, packageName);
         }
     }
 

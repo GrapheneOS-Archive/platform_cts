@@ -23,6 +23,8 @@
             key="parameter" value="secondary_user_on_secondary_display" />
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
+        <option name="install-arg" value="--user" />
+        <option name="install-arg" value="all" />
         <option name="test-file-name" value="CtsCarApp.apk" />
         <option name="test-file-name" value="CtsCarWatchdogSharedApp.apk" />
         <option name="test-file-name" value="CtsCarWatchdogSecondSharedApp.apk" />
