@@ -68,36 +68,39 @@ public class CallDiagnosticServiceTest extends BaseTelecomTestWithMockServices {
         if (!shouldTestTelecom(mContext) || !TestUtils.hasTelephonyFeature(mContext)) {
             return;
         }
-        if (mConnection != null ) {
-            mConnection.setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
-            mConnection.destroy();
-            mConnection = null;
-        }
-        for (android.telecom.Connection c : CtsConnectionService.getAllConnectionsFromTelecom()) {
-            c.setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
-            c.destroy();
-        }
-        if (mService != null) {
-            waitUntilConditionIsTrueOrTimeout(new Condition() {
-                @Override
-                public Object expected() {
-                    return 0;
-                }
+        try {
+            if (mConnection != null) {
+                mConnection.setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
+                mConnection.destroy();
+                mConnection = null;
+            }
+            for (android.telecom.Connection c : CtsConnectionService.getAllConnectionsFromTelecom()) {
+                c.setDisconnected(new DisconnectCause(DisconnectCause.LOCAL));
+                c.destroy();
+            }
+            if (mService != null) {
+                waitUntilConditionIsTrueOrTimeout(new Condition() {
+                    @Override
+                    public Object expected() {
+                        return 0;
+                    }
 
-                @Override
-                public Object actual() {
-                    return mService.getCalls().size();
-                }
-            }, TestUtils.WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, "Calls cleared");
-            mService.getCalls().clear();
+                    @Override
+                    public Object actual() {
+                        return mService.getCalls().size();
+                    }
+                }, TestUtils.WAIT_FOR_STATE_CHANGE_TIMEOUT_MS, "Calls cleared");
+                mService.getCalls().clear();
+            }
+        } finally {
+            runWithShellPermissionIdentity(() -> {
+                // Make sure it is unregistered as well.
+                mTelecomManager.unregisterPhoneAccount(
+                        TestUtils.TEST_SIM_PHONE_ACCOUNT.getAccountHandle());
+            });
+            TestUtils.setCallDiagnosticService(getInstrumentation(), "default");
+            super.tearDown();
         }
-        runWithShellPermissionIdentity(() -> {
-            // Make sure it is unregistered as well.
-            mTelecomManager.unregisterPhoneAccount(
-                    TestUtils.TEST_SIM_PHONE_ACCOUNT.getAccountHandle());
-        });
-        TestUtils.setCallDiagnosticService(getInstrumentation(), "default");
-        super.tearDown();
     }
 
     /**
@@ -397,10 +400,27 @@ public class CallDiagnosticServiceTest extends BaseTelecomTestWithMockServices {
         mService = CtsCallDiagnosticService.getInstance();
         assertNotNull(mService);
         if (mService.getCalls().size() > 1) {
-            CtsCallDiagnosticService.CtsCallDiagnostics lastCall =
-                    mService.getCalls().get(mService.getCalls().size() - 1);
-            mService.getCalls().clear();
-            mService.getCalls().add(lastCall);
+            CtsCallDiagnosticService.CtsCallDiagnostics targetCall = null;
+            for (CtsCallDiagnosticService.CtsCallDiagnostics diagCall : mService.getCalls()) {
+                if (diagCall.getCallDetails() != null
+                        && mCall != null
+                        && mCall.getDetails() != null
+                        && mCall.getDetails().getHandle() != null
+                        && mCall.getDetails().getHandle().equals(
+                                diagCall.getCallDetails().getHandle())) {
+                    targetCall = diagCall;
+                    break;
+                }
+            }
+            if (targetCall != null) {
+                mService.getCalls().clear();
+                mService.getCalls().add(targetCall);
+            } else {
+                CtsCallDiagnosticService.CtsCallDiagnostics lastCall =
+                        mService.getCalls().get(mService.getCalls().size() - 1);
+                mService.getCalls().clear();
+                mService.getCalls().add(lastCall);
+            }
         }
         waitUntilConditionIsTrueOrTimeout(new Condition() {
             @Override
