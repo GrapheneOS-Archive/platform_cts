@@ -127,8 +127,12 @@ public class ScreenRecordTest {
                     "Activity window not visible",
                     CtsWindowInfoUtils.waitForWindowVisible(decorView[0]));
 
-            // Run screenrecord
-            String command = "screenrecord --time-limit 2 " + VIDEO_PATH;
+            // Run screenrecord. If the default AVC encoder does not support the native
+            // resolution/rate, explicitly specify the 720p fallback resolution to avoid
+            // runtime encoder initialization failures on high-resolution/high-refresh displays.
+            String sizeOption =
+                    !sizeAndRateSupported ? " --size " + fallbackWidth + "x" + fallbackHeight : "";
+            String command = "screenrecord --time-limit 2" + sizeOption + " " + VIDEO_PATH;
             SystemUtil.runShellCommand(command);
 
             // Verify file exists
