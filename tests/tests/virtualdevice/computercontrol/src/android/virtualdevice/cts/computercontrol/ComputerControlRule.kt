@@ -41,6 +41,11 @@ import android.service.voice.VoiceInteractionSessionService
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiScrollable
+import androidx.test.uiautomator.UiSelector
+import androidx.test.uiautomator.Until
 import com.android.bedstead.nene.TestApis
 import com.android.bedstead.permissions.PermissionContextImpl
 import com.android.extensions.computercontrol.AutomatedPackageListener
@@ -48,6 +53,7 @@ import com.android.extensions.computercontrol.ComputerControlExtensions
 import com.android.extensions.computercontrol.ComputerControlSession
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.google.common.util.concurrent.MoreExecutors.directExecutor
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -82,6 +88,8 @@ class ComputerControlRule(
     )
 
     val context: Context = InstrumentationRegistry.getInstrumentation().context
+    private val uiDevice: UiDevice =
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     val extension: ComputerControlExtensions by lazy {
         ComputerControlExtensions.getInstance(context, ComputerControlExtensions.getVersion())!!
     }
@@ -104,7 +112,7 @@ class ComputerControlRule(
         object : ExternalResource() {
             override fun after() {
                 sessions.toList().forEach { session ->
-                    session.clearLifecycleCallback()
+                    runCatching { session.clearLifecycleCallback() }
                     awaitSessionToBeClosed(session)
                 }
 
@@ -208,21 +216,31 @@ class ComputerControlRule(
         }
     }
 
-    /** Sets user consent to granted for the test interactor and the given target packages. */
-    fun grantConsent(targetPackageNames: List<String>) {
+    /** Sets user consent flags for the test interactor and the given target packages. */
+    fun setConsent(
+        targetPackageNames: List<String>,
+        flags: Int,
+        mask: Int =
+            AppInteractionManager.ACCESS_FLAG_MASK_USER or
+                AppInteractionManager.ACCESS_FLAG_UNREQUESTABLE,
+    ) {
+        if (targetPackageNames.isEmpty()) {
+            return
+        }
         targetPackagesToResetConsent.addAll(targetPackageNames)
         val appInteractionManager =
-            context.getSystemService(AppInteractionManager::class.java) ?: return
+            checkNotNull(context.getSystemService(AppInteractionManager::class.java)) {
+                "AppInteractionManager system service not found"
+            }
 
         runWithTemporaryPermission(
             {
-                val mask = AppInteractionManager.ACCESS_FLAG_MASK_USER
                 for (targetPackageName in targetPackageNames) {
                     appInteractionManager.updateAccessFlags(
                         context.packageName,
                         targetPackageName,
                         mask,
-                        AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+                        flags,
                     )
                 }
             },
@@ -232,26 +250,65 @@ class ComputerControlRule(
 
     /** Resets user consent flags to 0 for the test interactor and the given target packages. */
     fun resetConsent(targetPackageNames: List<String>) {
-        if (targetPackageNames.isEmpty()) {
-            return
-        }
-        val appInteractionManager =
-            context.getSystemService(AppInteractionManager::class.java) ?: return
+        setConsent(targetPackageNames, flags = 0)
+    }
 
-        runWithTemporaryPermission(
-            {
-                val mask = AppInteractionManager.ACCESS_FLAG_MASK_USER
-                for (targetPackageName in targetPackageNames) {
-                    appInteractionManager.updateAccessFlags(
-                        context.packageName,
-                        targetPackageName,
-                        mask,
-                        0,
-                    )
-                }
-            },
-            android.Manifest.permission.MANAGE_APP_INTERACTION_ACCESS,
-        )
+    /**
+     * Sends the consent [intentSender] and clicks "Allow" on the consent dialog using UI Automator.
+     */
+    fun acceptConsentPrompt(
+        intentSender: IntentSender,
+        timeoutMs: Long = DEFAULT_UI_TIMEOUT_MS,
+    ) {
+        respondToConsentPrompt(intentSender, "allow_button", timeoutMs)
+    }
+
+    /**
+     * Sends the consent [intentSender] and clicks "Only this time" on the consent dialog using UI Automator.
+     */
+    fun acceptConsentPromptOnce(
+        intentSender: IntentSender,
+        timeoutMs: Long = DEFAULT_UI_TIMEOUT_MS,
+    ) {
+        respondToConsentPrompt(intentSender, "only_this_time_button", timeoutMs)
+    }
+
+    /**
+     * Sends the consent [intentSender] and clicks "Don't allow" on the consent dialog using UI Automator.
+     */
+    fun denyConsentPrompt(
+        intentSender: IntentSender,
+        timeoutMs: Long = DEFAULT_UI_TIMEOUT_MS,
+    ) {
+        respondToConsentPrompt(intentSender, "dont_allow_button", timeoutMs)
+    }
+
+    private fun respondToConsentPrompt(
+        intentSender: IntentSender,
+        buttonResId: String,
+        timeoutMs: Long,
+    ) {
+        intentSender.sendIntent(context, 0, null, null, null)
+        val button = uiDevice.wait(
+            Until.findObject(By.res(PERMISSION_CONTROLLER_PACKAGE, buttonResId)),
+            timeoutMs,
+        ) ?: run {
+            val scrollable = UiScrollable(UiSelector().scrollable(true))
+            runCatching {
+                scrollable.scrollIntoView(
+                    UiSelector().resourceIdMatches(".*:id/$buttonResId")
+                )
+            }
+            uiDevice.wait(
+                Until.findObject(By.res(PERMISSION_CONTROLLER_PACKAGE, buttonResId)),
+                timeoutMs,
+            )
+        }
+        assertWithMessage("Expected to find consent dialog button $buttonResId")
+            .that(button)
+            .isNotNull()
+        button.click()
+        uiDevice.waitForIdle()
     }
 
     private val notificationRule =
@@ -334,7 +391,10 @@ class ComputerControlRule(
         block: (ComputerControlSession) -> Unit = {},
     ) {
         if (autoGrantConsent) {
-            grantConsent(params.targetPackageNames)
+            setConsent(
+                params.targetPackageNames,
+                AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+            )
         }
         val callback = ComputerControlSessionCallbackImpl()
         extension.requestSession(params, Executors.newSingleThreadExecutor(), callback)
@@ -367,7 +427,10 @@ class ComputerControlRule(
         extension: ComputerControlExtensions = this.extension,
     ): Int {
         if (autoGrantConsent) {
-            grantConsent(params.targetPackageNames)
+            setConsent(
+                params.targetPackageNames,
+                AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+            )
         }
         val callback = ComputerControlSessionCallbackImpl()
         extension.requestSession(params, Executors.newSingleThreadExecutor(), callback)
@@ -384,7 +447,10 @@ class ComputerControlRule(
         extension: ComputerControlExtensions = this.extension,
     ): TestAppAgent {
         if (autoGrantConsent) {
-            grantConsent(packageNames)
+            setConsent(
+                packageNames,
+                AppInteractionManager.ACCESS_FLAG_USER_GRANTED,
+            )
         }
         val params = createParamsBuilder(context).setTargetPackageNames(packageNames).build()
         val callback = ComputerControlSessionCallbackImpl()
@@ -405,6 +471,68 @@ class ComputerControlRule(
         listener: AutomatedPackageListener
     ) {
         extension.unregisterAutomatedPackageListener(context, listener)
+    }
+
+    /**
+     * Adds packages for automation to the [session] and automatically registers them
+     * for consent reset in [trackingRule].
+     */
+    fun addPackagesForAutomation(
+        session: ComputerControlSession,
+        packageNames: List<String>,
+        executor: Executor = directExecutor(),
+        callback: ComputerControlSession.TargetPackagesAdditionCallback,
+    ) {
+        targetPackagesToResetConsent.addAll(packageNames)
+        session.addPackagesForAutomation(packageNames, executor, callback)
+    }
+
+    /**
+     * Reusable callback helper for [addPackagesForAutomation].
+     */
+    class TargetPackagesAdditionCallbackHelper(
+        private val timeoutSeconds: Long = SESSION_CREATION_TIMEOUT_SECONDS,
+    ) : ComputerControlSession.TargetPackagesAdditionCallback {
+        private val pendingIntentFuture = CompletableFuture<IntentSender>()
+        private val successFuture = CompletableFuture<Void>()
+        private val errorFuture = CompletableFuture<Int>()
+
+        override fun onTargetPackagesAdditionPending(intentSender: IntentSender) {
+            pendingIntentFuture.complete(intentSender)
+        }
+
+        override fun onTargetPackagesAdditionSuccess() {
+            successFuture.complete(null)
+        }
+
+        override fun onTargetPackagesAdditionFailure(errorCode: Int) {
+            val error = AssertionError("Target packages addition failed with errorCode=$errorCode")
+            pendingIntentFuture.completeExceptionally(error)
+            successFuture.completeExceptionally(error)
+            errorFuture.complete(errorCode)
+        }
+
+        fun awaitPendingIntentSender(): IntentSender =
+            pendingIntentFuture.getWithMessage(
+                timeoutSeconds,
+                TimeUnit.SECONDS,
+                "pending intent sender",
+            )
+
+        fun awaitSuccess() {
+            successFuture.getWithMessage(
+                timeoutSeconds,
+                TimeUnit.SECONDS,
+                "target packages addition success",
+            )
+        }
+
+        fun awaitError(): Int =
+            errorFuture.getWithMessage(
+                timeoutSeconds,
+                TimeUnit.SECONDS,
+                "target packages addition failure",
+            )
     }
 
     private inner class ComputerControlSessionCallbackImpl : ComputerControlSession.Callback {
@@ -503,6 +631,7 @@ class ComputerControlRule(
     }
 
     companion object {
+        private const val PERMISSION_CONTROLLER_PACKAGE = "com.android.permissioncontroller"
         private const val NOTIFICATION_CHANNEL_ID = "channel"
         private const val NOTIFICATION_CHANNEL_NAME = "Test Channel"
         private const val NOTIFICATION_ID = 123
@@ -510,6 +639,7 @@ class ComputerControlRule(
 
         private val HW_TIMEOUT_MULTIPLIER =
             android.os.SystemProperties.getInt("ro.hw_timeout_multiplier", 1)
+        private val DEFAULT_UI_TIMEOUT_MS = 10000L * HW_TIMEOUT_MULTIPLIER
         private val SESSION_CREATION_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
         private val SESSION_CLOSE_TIMEOUT_SECONDS = 5L * HW_TIMEOUT_MULTIPLIER
 
