@@ -6832,6 +6832,31 @@ public class ImsServiceTest {
         assertEquals("The slot specified for the test (" + sTestSlot + ") does not match the "
                         + "assigned slot (" + serviceSlot + "+ for the associated MmTelFeature",
                 sTestSlot, serviceSlot);
+
+        // Like production applications, wait for the telephony framework to receive the
+        // onAvailable event (FEATURE_STATE_READY) via ImsStateCallback before proceeding
+        // with tests. This ensures that the framework's internal ImsManager cache and connection
+        // are fully initialized and ready, preventing race conditions.
+        LinkedBlockingQueue<Integer> stateQueue = new LinkedBlockingQueue<>();
+        ImsStateCallback callback = buildImsStateCallback(stateQueue);
+        ImsManager imsManager = getContext().getSystemService(ImsManager.class);
+        ImsMmTelManager mmTelManager = imsManager.getImsMmTelManager(sTestSub);
+        final UiAutomation automan = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        final Set<String> adoptedPermissions = automan.getAdoptedShellPermissions();
+        try {
+            automan.adoptShellPermissionIdentity();
+            mmTelManager.registerImsStateCallback(getContext().getMainExecutor(), callback);
+            assertTrue(
+                    "Timed out waiting for framework to connect to MmTelFeature",
+                    waitForParam(stateQueue, FEATURE_STATE_READY));
+        } finally {
+            mmTelManager.unregisterImsStateCallback(callback);
+            if (adoptedPermissions.isEmpty()) {
+                automan.dropShellPermissionIdentity();
+            } else if (adoptedPermissions != UiAutomation.ALL_PERMISSIONS) {
+                automan.adoptShellPermissionIdentity(adoptedPermissions.toArray(new String[0]));
+            }
+        }
     }
 
     private ImsStateCallback buildImsStateCallback(final LinkedBlockingQueue<Integer> stateQueue) {
