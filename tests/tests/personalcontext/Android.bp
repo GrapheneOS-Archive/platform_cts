@@ -22,6 +22,7 @@ android_test {
     defaults: ["cts_defaults"],
     static_libs: [
         "android.service.personalcontext.flags-aconfig-java",
+        "android.view.contentcapture.flags-aconfig-java",
         "bedstead",
         "bedstead-testapps",
         "compatibility-device-util-axt",
