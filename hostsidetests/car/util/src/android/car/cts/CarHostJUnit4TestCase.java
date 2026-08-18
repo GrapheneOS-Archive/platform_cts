@@ -50,11 +50,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Base class for all test cases.
@@ -674,19 +674,19 @@ public abstract class CarHostJUnit4TestCase extends BaseHostJUnit4Test {
                 public void evaluate() throws Throwable {
                     boolean hasFeature = false;
                     try {
-                        hasFeature = mReceiver.getTestInformation().getDevice()
-                                .hasFeature(mFeature);
+                        hasFeature =
+                                mReceiver.getTestInformation().getDevice().hasFeature(mFeature);
                     } catch (DeviceNotAvailableException e) {
-                        CLog.e("Could not check if device has feature %s: %e", mFeature, e);
-                        return;
+                        CLog.e("Could not check if device has feature %s: %s", mFeature, e);
+                        throw e;
                     }
 
                     if (!hasFeature) {
-                        CLog.d("skipping %s#%s"
-                                + " because device does not have feature '%s'",
+                        CLog.d(
+                                "skipping %s#%s because device does not have feature '%s'",
                                 description.getClassName(), description.getMethodName(), mFeature);
-                        throw new AssumptionViolatedException("Device does not have feature '"
-                                + mFeature + "'");
+                        throw new AssumptionViolatedException(
+                                "Device does not have feature '" + mFeature + "'");
                     }
                     base.evaluate();
                 }
