@@ -48,6 +48,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.Until;
 
 import com.android.compatibility.common.util.AdoptShellPermissionsRule;
 import com.android.compatibility.common.util.ApiTest;
@@ -64,6 +65,7 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class TextViewMouseInteractionTest {
     private static final String CUSTOM_FLOATING_TOOLBAR_LABEL = "@B(DE";
+    private static final long TIMEOUT = 10000;
 
     @Rule(order = 0)
     public AdoptShellPermissionsRule mAdoptShellPermissionsRule = new AdoptShellPermissionsRule(
@@ -137,7 +139,8 @@ public class TextViewMouseInteractionTest {
                 Tap.LONG, GeneralLocation.CENTER, Press.PINPOINT, InputDevice.SOURCE_TOUCHSCREEN,
                 MotionEvent.BUTTON_PRIMARY));
 
-        assertThat(sDevice.hasObject(By.text(CUSTOM_FLOATING_TOOLBAR_LABEL))).isTrue();
+        assertThat(sDevice.wait(Until.hasObject(By.text(CUSTOM_FLOATING_TOOLBAR_LABEL)), TIMEOUT))
+                .isTrue();
     }
 
     @Test
