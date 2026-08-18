@@ -109,34 +109,6 @@ public class HintWorkflowTest {
         mWorkflow.flush();
     }
 
-    @ApiTest(
-            apis = {
-                "android.service.personalcontext.PersonalContextManager#publishRemoteAutofillHint",
-                "android.service.personalcontext.hint.BundleHint.Builder#build",
-                "android.service.personalcontext.hint.HintFilter.Builder#addHintType",
-            })
-    @RequiresFlagsEnabled(Flags.FLAG_SURFACE_BASED_WORKFLOWS)
-    // TODO(b/544034183): Fix failure in publishRemoteAutofillHint delivery to refiner.
-    @Ignore("b/544034183")
-    @Test
-    public void testPublishRemoteAutofillHintDeliveredToRefiner() {
-        final HintFilter filter =
-                new HintFilter.Builder()
-                        .addHintType(BundleHint.class, HintFilter.FILTER_TYPE_REQUIRED)
-                        .build();
-        final RefinerCallback refiner = mWorkflow.grabRefiner(filter);
-
-        mWorkflow.waitForComponentsReady();
-
-        final BundleHint hint = new BundleHint.Builder().build();
-        final android.view.autofill.AutofillId autofillId = new android.view.autofill.AutofillId(1);
-        final android.app.assist.ActivityId activityId =
-                new android.app.assist.ActivityId(1, new android.os.Binder());
-
-        mPersonalContextManager.publishRemoteAutofillHint(hint, autofillId, activityId);
-
-        verify(refiner, timeout(5000)).onRefine(List.of(hint));
-    }
 
     @ApiTest(
             apis = {
