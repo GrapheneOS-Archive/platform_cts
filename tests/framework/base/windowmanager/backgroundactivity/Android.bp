@@ -42,6 +42,7 @@ android_test {
         "cts_window-extensions",
         "cts_window-sidecar",
         "cts_window_jetpack_utils",
+        "sts-device-util",
     ],
 
     test_suites: [
