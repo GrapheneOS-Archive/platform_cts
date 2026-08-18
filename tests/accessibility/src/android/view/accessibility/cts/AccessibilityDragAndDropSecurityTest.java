@@ -122,7 +122,9 @@ public class AccessibilityDragAndDropSecurityTest extends StsExtraBusinessLogicT
                                 view.cancelDragAndDrop();
                             }
                         });
-        mInstrumentation.waitForIdleSync();
+        if (mInstrumentation != null) {
+            mInstrumentation.waitForIdleSync();
+        }
     }
 
     @Test

@@ -28,6 +28,7 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioProfile;
+import android.media.cts.AudioHelper;
 import android.os.SystemClock;
 import android.platform.test.annotations.AppModeFull;
 import android.util.Log;
@@ -43,6 +44,7 @@ import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestName;
 import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
@@ -62,6 +64,13 @@ public class MuteAwaitConnectionTest {
     @Rule
     public static final DeviceState sDeviceState = new DeviceState();
 
+    @Rule
+    public TestName mTestName = new TestName();
+
+    private String testName() {
+        return mTestName.getMethodName();
+    }
+
     private static final AudioDeviceAttributes TEST_DEVICE = new AudioDeviceAttributes(
             AudioDeviceAttributes.ROLE_OUTPUT, AudioDeviceInfo.TYPE_AUX_LINE, "bla");
     // arguments to create a device similar in type and address to TEST_DEVICE, but with
@@ -76,11 +85,13 @@ public class MuteAwaitConnectionTest {
             Arrays.asList(FAKE_PROFILE), new ArrayList<>());
 
     private static final int[] TEST_USAGES = { AudioAttributes.USAGE_MEDIA };
-    private static final long TEST_MUTE_TIMEOUT_MS = 1000;
+    private static final long TEST_MUTE_TIMEOUT_MS =
+            AudioHelper.isRelaxedTimingDevice() ? 4000 : 1000;
     /**
      * timing tolerance for receiving an expected callback
      */
-    private static final long TEST_CALLBACK_TOLERANCE_MS = 400;
+    private static final long TEST_CALLBACK_TOLERANCE_MS =
+            AudioHelper.isRelaxedTimingDevice() ? 2000 : 400;
 
     private AudioManager mAudioManager;
 
@@ -174,14 +185,15 @@ public class MuteAwaitConnectionTest {
         mAudioManager.registerMuteAwaitConnectionCallback(
                 Executors.newCachedThreadPool(), mCallback);
 
-        execute(() -> mAudioManager.muteAwaitConnection(
-                TEST_USAGES, TEST_DEVICE, TEST_MUTE_TIMEOUT_MS, TimeUnit.MILLISECONDS));
+        mAudioManager.muteAwaitConnection(
+                TEST_USAGES, TEST_DEVICE, TEST_MUTE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         // wait until the onMutedUntilConnection callback is called
-        mCallback.await(true/*mute*/, TEST_MUTE_TIMEOUT_MS);
+        mCallback.await(testName(), true/*mute*/, TEST_MUTE_TIMEOUT_MS);
         assertTrue("onMutedUntilConnection wasn't called", mCallback.mMutedCalled);
         assertEquals("onMutedUntilConnection wrong device", TEST_DEVICE, mCallback.mOnMutedDevice);
         // wait until the onUnmutedEvent callback is called with EVENT_TIMEOUT
-        mCallback.await(false/*mute*/, TEST_MUTE_TIMEOUT_MS + TEST_CALLBACK_TOLERANCE_MS);
+        mCallback.await(testName(), false/*mute*/,
+                TEST_MUTE_TIMEOUT_MS + TEST_CALLBACK_TOLERANCE_MS);
         assertTrue("mute didn't timeout", mCallback.mUnmutedCalled);
         assertTrue("timeout wasn't signaled as expected, got " + mCallback.mUnmutedEvent,
                 (mCallback.mUnmutedEvent == AudioManager.MuteAwaitConnectionCallback.EVENT_TIMEOUT)
@@ -202,13 +214,15 @@ public class MuteAwaitConnectionTest {
         Log.i(TAG, "testMuteCancelCallback start");
         mAudioManager.registerMuteAwaitConnectionCallback(
                 Executors.newCachedThreadPool(), mCallback);
-        execute(() -> mAudioManager.muteAwaitConnection(
-                TEST_USAGES, TEST_DEVICE, TEST_MUTE_TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        // wait before cancelling
-        SystemClock.sleep(TEST_MUTE_TIMEOUT_MS / 2);
-        execute(() -> mAudioManager.cancelMuteAwaitConnection(TEST_DEVICE_REAL));
+        mAudioManager.muteAwaitConnection(
+                TEST_USAGES, TEST_DEVICE, TEST_MUTE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        // wait until the onMutedUntilConnection callback is called
+        mCallback.await(testName(), true/*mute*/, TEST_MUTE_TIMEOUT_MS);
+        assertTrue("onMutedUntilConnection wasn't called", mCallback.mMutedCalled);
+
+        mAudioManager.cancelMuteAwaitConnection(TEST_DEVICE_REAL);
         // wait until the onUnmutedEvent callback is called with EVENT_CANCEL
-        mCallback.await(false/*mute*/, (TEST_MUTE_TIMEOUT_MS / 2) + TEST_CALLBACK_TOLERANCE_MS);
+        mCallback.await(testName(), false/*mute*/, TEST_CALLBACK_TOLERANCE_MS);
         assertTrue("unmute wasn't signalled", mCallback.mUnmutedCalled);
         assertEquals("cancel wasn't signalled",
                 mCallback.mUnmutedEvent, AudioManager.MuteAwaitConnectionCallback.EVENT_CANCEL);
@@ -229,14 +243,16 @@ public class MuteAwaitConnectionTest {
         Log.i(TAG, "testMuteConnectionCallback start");
         mAudioManager.registerMuteAwaitConnectionCallback(
                 Executors.newCachedThreadPool(), mCallback);
-        execute(() -> mAudioManager.muteAwaitConnection(
-                TEST_USAGES, TEST_DEVICE, TEST_MUTE_TIMEOUT_MS, TimeUnit.MILLISECONDS));
-        // wait before connecting the device
-        SystemClock.sleep(TEST_MUTE_TIMEOUT_MS / 2);
-        execute(() -> mAudioManager.setTestDeviceConnectionState(TEST_DEVICE_REAL,
-                true /*connected*/));
+        mAudioManager.muteAwaitConnection(
+                TEST_USAGES, TEST_DEVICE, TEST_MUTE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        // wait until the onMutedUntilConnection callback is called
+        mCallback.await(testName(), true/*mute*/, TEST_MUTE_TIMEOUT_MS);
+        assertTrue("onMutedUntilConnection wasn't called", mCallback.mMutedCalled);
+
+        mAudioManager.setTestDeviceConnectionState(TEST_DEVICE_REAL,
+                true /*connected*/);
         // wait until the onUnmutedEvent callback is called with EVENT_CONNECTION
-        mCallback.await(false/*mute*/, (TEST_MUTE_TIMEOUT_MS / 2) + TEST_CALLBACK_TOLERANCE_MS);
+        mCallback.await(testName(), false/*mute*/, TEST_CALLBACK_TOLERANCE_MS);
         assertTrue("unmute wasn't signalled", mCallback.mUnmutedCalled);
         assertEquals("connection wasn't signalled",
                 mCallback.mUnmutedEvent, AudioManager.MuteAwaitConnectionCallback.EVENT_CONNECTION);
@@ -252,6 +268,8 @@ public class MuteAwaitConnectionTest {
         private int mUnmutedEvent = -1;
         private AudioDeviceAttributes mOnMutedDevice = null;
         private AudioDeviceAttributes mOnUnmutedDevice = null;
+        private long mMutedDeliveryTimeMs;
+        private long mUnmutedDeliveryTimeMs;
 
         MyMuteAwaitConnectionCallback() {
             reset();
@@ -261,6 +279,7 @@ public class MuteAwaitConnectionTest {
         public void onMutedUntilConnection(AudioDeviceAttributes device, int[] mutedUsages) {
             Log.i(TAG, "onMutedUntilConnection dev:" + device);
             mMutedCalled = true;
+            mMutedDeliveryTimeMs = SystemClock.elapsedRealtime();
             mOnMutedDevice = device;
             mMutedCountDownLatch.countDown();
         }
@@ -270,19 +289,64 @@ public class MuteAwaitConnectionTest {
                 int[] mutedUsages) {
             Log.i(TAG, "onUnmutedEvent event:" + unmuteEvent + " dev:" + device);
             mUnmutedCalled = true;
+            mUnmutedDeliveryTimeMs = SystemClock.elapsedRealtime();
             mUnmutedEvent = unmuteEvent;
             mOnUnmutedDevice = device;
             mUnmutedCountDownLatch.countDown();
         }
 
-        void await(boolean mute, long timeoutMs) {
+        /**
+         * Waits for the callback on the CountDownLatch.
+         *
+         * <p>Waits for twice the timeout but fails at timeout in order to have accurate event
+         * logging telemetry for marginal failures.
+         *
+         * @param testName name of the calling test for log/failure prefixes
+         * @param mute {@code true} for onMutedUntilConnection, {@code false} for onUnmutedEvent
+         * @param timeoutMs timeout in milliseconds for the callback to arrive
+         */
+        void await(String testName, boolean mute, long timeoutMs) {
+            final CountDownLatch latch = mute ? mMutedCountDownLatch : mUnmutedCountDownLatch;
+            final String eventName = mute ? "onMutedUntilConnection" : "onUnmutedEvent";
+            final String prefix = (testName != null && !testName.isEmpty()) ? testName + ": " : "";
+            final long maxTimeoutMs = timeoutMs * 2;
+            final long startTimeMs = SystemClock.elapsedRealtime();
+            boolean reached = false;
+            boolean interrupted = false;
             try {
-                if (mute) {
-                    mMutedCountDownLatch.await(timeoutMs, TimeUnit.MILLISECONDS);
-                } else {
-                    mUnmutedCountDownLatch.await(timeoutMs, TimeUnit.MILLISECONDS);
-                }
+                reached = latch.await(maxTimeoutMs, TimeUnit.MILLISECONDS);
             } catch (InterruptedException e) {
+                interrupted = true;
+                Log.w(TAG, prefix + "Interrupted while waiting for " + eventName, e);
+                Thread.currentThread().interrupt();
+            }
+            final long wakeElapsedMs = SystemClock.elapsedRealtime() - startTimeMs;
+            final long deliveryTimeMs = mute ? mMutedDeliveryTimeMs : mUnmutedDeliveryTimeMs;
+            final long elapsedMs = (reached && deliveryTimeMs >= startTimeMs)
+                    ? deliveryTimeMs - startTimeMs : wakeElapsedMs;
+
+            Log.i(TAG, prefix + "await(" + eventName + ") elapsed: " + elapsedMs + " ms"
+                    + " (timeout: " + timeoutMs + " ms, max: " + maxTimeoutMs
+                    + " ms, reached: " + reached + ")");
+
+            if (interrupted) {
+                fail(prefix + "Interrupted while waiting for " + eventName
+                        + " (timeout: " + timeoutMs + " ms, elapsed: " + elapsedMs + " ms)");
+            } else if (reached) {
+                if (elapsedMs <= timeoutMs) {
+                    Log.d(TAG, prefix + eventName + " passed in " + elapsedMs + " ms"
+                            + " (timeout: " + timeoutMs + " ms)");
+                    return;
+                } else {
+                    fail(prefix + "Timing failure: " + eventName + " reached at time "
+                            + elapsedMs + " ms, exceeding timeout " + timeoutMs + " ms"
+                            + " (arrived within 2x timeout " + maxTimeoutMs + " ms)");
+                }
+            } else {
+                fail(prefix + "Timeout failure: failed to receive " + eventName
+                        + " within " + maxTimeoutMs + " ms"
+                        + " (timeout: " + timeoutMs + " ms"
+                        + ", elapsed: " + elapsedMs + " ms)");
             }
         }
 
@@ -292,23 +356,10 @@ public class MuteAwaitConnectionTest {
             mMutedCalled = false;
             mUnmutedCalled = false;
             mUnmutedEvent = -1;
+            mMutedDeliveryTimeMs = 0;
+            mUnmutedDeliveryTimeMs = 0;
             mOnMutedDevice = null;
             mOnUnmutedDevice = null;
         }
     }
-
-    /**
-     * Utility to run a command delayed and from a different thread.
-     * Used to avoid race conditions from callbacks being called right away before even having
-     * a chance to wait on a CountDownLatch.
-     * @param command the command to run from a new thread after a delay
-     */
-    private void execute(Runnable command) {
-        Thread executionThread = new Thread(() -> {
-            SystemClock.sleep(50);
-            command.run();
-        });
-        executionThread.start();
-    }
-
 }

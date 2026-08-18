@@ -89,11 +89,32 @@ public class TestService extends Service {
         sForegroundActivities.remove(id, activity);
     }
 
+    /**
+     * Notify that a secondary test activity has been created.
+     * Only registers when an explicit (non-default) activity ID was provided to prevent
+     * overwriting DEFAULT_ACTIVITY_ID (-1).
+     */
+    public static void onSecondaryActivityCreated(int id, Activity activity) {
+        if (id != DEFAULT_ACTIVITY_ID) {
+            sForegroundActivities.put(id, activity);
+        }
+    }
+
+    /**
+     * Notify that a secondary test activity has been destroyed.
+     * Only unregisters when an explicit (non-default) activity ID was provided.
+     */
+    public static void onSecondaryActivityDestroyed(int id, Activity activity) {
+        if (id != DEFAULT_ACTIVITY_ID) {
+            sForegroundActivities.remove(id, activity);
+        }
+    }
+
     @NonNull
     private static Activity getActivity(int id) {
         Activity activity = sForegroundActivities.get(id);
         if (activity == null) {
-            throw new IllegalArgumentException("No running Activity.");
+            throw new IllegalArgumentException("Activity for " + id + " not found");
         }
         return activity;
     }
@@ -248,63 +269,46 @@ public class TestService extends Service {
 
         @Override
         public void startActivityIntent(int activityId, Intent intent, Bundle options) {
-            try {
-                if (activityId == BROADCAST_ID) {
-                    if (sBroadcastReceiverContext == null) {
-                        throw new IllegalArgumentException(
-                                "startActivityIntent("
-                                        + intent
-                                        + ") in broadcast context, but no broadcast received.");
-                    }
-                    sBroadcastReceiverContext.startActivity(intent, options);
-                    return;
+            if (activityId == BROADCAST_ID) {
+                if (sBroadcastReceiverContext == null) {
+                    throw new IllegalArgumentException(
+                            "startActivityIntent("
+                                    + intent
+                                    + ") in broadcast context, but no broadcast received.");
                 }
-                Activity activity = sForegroundActivities.get(activityId);
-                if (activityId == DEFAULT_ACTIVITY_ID && activity == null) {
-                    if ((intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) == 0) {
-                        throw new IllegalArgumentException(
-                                "startActivityIntent("
-                                        + intent
-                                        + ") without FLAG_ACTIVITY_NEW_TASK and no running"
-                                        + " Activity.");
-                    }
-                    mContext.startActivity(intent, options);
-                } else {
-                    activity.startActivity(intent, options);
+                sBroadcastReceiverContext.startActivity(intent, options);
+                return;
+            }
+            Activity activity = sForegroundActivities.get(activityId);
+            if (activityId == DEFAULT_ACTIVITY_ID && activity == null) {
+                if ((intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) == 0) {
+                    throw new IllegalArgumentException(
+                            "startActivityIntent("
+                                    + intent
+                                    + ") without FLAG_ACTIVITY_NEW_TASK and no running"
+                                    + " Activity.");
                 }
-            } catch (IllegalArgumentException e) {
-                Log.w(TAG, "startActivityIntent(" + intent + ") failed", e);
-                throw e;
-            } catch (Exception e) {
-                Log.e(TAG, "startActivityIntent failed", e);
-                throw new AssertionError(e);
+                mContext.startActivity(intent, options);
+            } else if (activity != null) {
+                activity.startActivity(intent, options);
+            } else {
+                throw new IllegalArgumentException("Activity for " + activityId + " not found");
             }
         }
 
         @Override
         public void finishActivity(int activityId) {
-            try {
-                getActivity(activityId).finish();
-            } catch (IllegalArgumentException e) {
-                Log.w(TAG, "finishActivity failed", e);
-                throw e;
-            } catch (Exception e) {
-                Log.e(TAG, "finishActivity failed", e);
-                throw new AssertionError(e);
-            }
+            getActivity(activityId).finish();
+        }
+
+        @Override
+        public boolean moveTaskToBack(int activityId) {
+            return getActivity(activityId).moveTaskToBack(/* nonRoot= */ true);
         }
 
         @Override
         public void sendBroadcast(Intent intent, Bundle bundle) {
-            try {
-                mContext.getApplicationContext().sendBroadcast(intent, null, bundle);
-            } catch (IllegalArgumentException e) {
-                Log.w(TAG, "sendBroadcast failed", e);
-                throw e;
-            } catch (Exception e) {
-                Log.e(TAG, "sendBroadcast failed", e);
-                throw new AssertionError(e);
-            }
+            mContext.getApplicationContext().sendBroadcast(intent, null, bundle);
         }
 
         @Override

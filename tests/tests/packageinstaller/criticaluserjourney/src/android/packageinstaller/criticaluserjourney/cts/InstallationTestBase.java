@@ -880,6 +880,16 @@ public class InstallationTestBase extends PackageInstallerCujTestBase {
         assertInstallButton();
     }
 
+    /** Assert the update dialog for updating the test app store. */
+    public static void assertTestRegisteredAppStoreUpdateDialog() throws Exception {
+        if (sUsePiaV2) {
+            assertTitleIncludes(APP_STORE_UPDATE_CONFIRM_LABEL);
+        } else {
+            assertTitleIsTestAppLabel();
+        }
+        assertUpdateButton();
+    }
+
     /**
      * Assert the update dialog for installing the test app.
      */

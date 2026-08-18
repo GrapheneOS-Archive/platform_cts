@@ -148,6 +148,14 @@ public class TestServiceClient implements ITestService {
         mTestService.finishActivity(DEFAULT_ACTIVITY_ID);
     }
 
+    public boolean moveTaskToBack(int activityId) throws RemoteException {
+        return mTestService.moveTaskToBack(activityId);
+    }
+
+    public boolean moveTaskToBack() throws RemoteException {
+        return mTestService.moveTaskToBack(DEFAULT_ACTIVITY_ID);
+    }
+
     @Override
     public void sendBroadcast(Intent intent, Bundle bundle) throws RemoteException {
         mTestService.sendBroadcast(intent, bundle);

@@ -37,6 +37,28 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <service android:name="android.service.personalcontext.cts.UnderstanderTestService"
+            android:exported="true" />
+
+        <activity android:name="android.app.personalcontext.cts.RecentViewActivity"
+            android:label="RecentViewActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service android:name="android.service.personalcontext.cts.TestConfigurationProviderService"
+            android:label="TestConfigurationProviderService"
+            android:permission="android.permission.BIND_CONTENT_CAPTURE_PROCESSING_CONFIGURATION_PROVIDER"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.contentcapture.ContentCaptureProcessingConfigurationProviderService" />
+            </intent-filter>
+        </service>
     </application>
 
     <!-- This is a self-instrumenting test package. -->

@@ -139,6 +139,8 @@ java_genrule_host {
     tools: [
         "soong_zip",
         "d8",
+        "java",
+        "zipsync",
     ],
     srcs: [
         "src/**/*",
@@ -153,8 +155,7 @@ java_genrule_host {
         ":vmtests-mains",
     ],
     cmd: "echo Generating BuildDalvikSuite tests" +
-        " && mkdir -p $(genDir)/classes" +
-        " && unzip -bq $(location :cts-tf-dalvik-buildutil) -d $(genDir)/classes" +
+        " && $(location zipsync) -d $(genDir)/classes $(location :cts-tf-dalvik-buildutil)" +
         " && mkdir -p $(genDir)/tests" +
         " && java" +
         "     -cp $(location :cts-tf-dalvik-buildutil):$(location :junit):$(location :d8):$(location :android-smali):$(location :cts-vmtests-dot)" +
@@ -177,7 +178,7 @@ java_genrule_host {
         "         -D $(genDir)/dexcore" +
         " && echo Combining tests" +
         " && mkdir -p $(genDir)/out" +
-        " && unzip -bq $(location :vmtests-generated-resources) -d $(genDir)/generated-resources" +
+        " && $(location zipsync) -d $(genDir)/generated-resources $(location :vmtests-generated-resources)" +
         " && cp $(location :vmtests-mains) $(genDir)/mains.jar" +
         " && $(location soong_zip) -o $(out)" +
         "     -C $(genDir)/generated-resources" +

@@ -43,6 +43,7 @@ import com.sun.jdi.request.ClassPrepareRequest;
 import com.sun.jdi.request.EventRequest;
 import com.sun.jdi.request.EventRequestManager;
 
+import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
@@ -53,7 +54,6 @@ import java.io.OutputStream;
 import java.net.Socket;
 import java.time.Instant;
 import java.util.Map;
-
 
 /**
  * Host-side tests for setting up a JDWP connection to an app.
@@ -82,13 +82,19 @@ public class JdwpTunnelTest extends BaseHostJUnit4Test {
     private static final String DDMS_TEST_APP_ACTIVITY_CLASS_NAME = "DdmsSampleDeviceActivity";
 
     private ITestDevice mDevice;
+    private String mCurrentPackageName;
 
     @Before
     public void setUp() throws Exception {
-        installPackage("CtsJdwpTunnelDebuggableSampleApp.apk");
-        installPackage("CtsJdwpTunnelProfileableSampleApp.apk");
-        installPackage("CtsJdwpTunnelDdmsSampleApp.apk");
         mDevice = getDevice();
+        mCurrentPackageName = null;
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        if (mCurrentPackageName != null) {
+            mDevice.executeShellCommand("am force-stop " + mCurrentPackageName);
+        }
     }
 
     private void moveToHomeScreen() throws Exception {
@@ -136,6 +142,7 @@ public class JdwpTunnelTest extends BaseHostJUnit4Test {
 
     private String startupForwarding(String packageName, String shortClassName, boolean debug,
             boolean startSuspended) throws Exception {
+        mCurrentPackageName = packageName;
         moveToHomeScreen();
         new Thread(() -> {
             try {

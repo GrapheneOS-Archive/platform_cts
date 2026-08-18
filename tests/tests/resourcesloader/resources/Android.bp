@@ -67,32 +67,36 @@ android_test_helper_app {
 java_genrule {
     name: "CtsResourcesLoaderTests_ProviderOne_ARSC",
     srcs: [":CtsResourcesLoaderTests_ProviderOne"],
-    cmd: "unzip $(in) resources.arsc -d $(genDir) && " +
-        " mv $(genDir)/resources.arsc $(genDir)/CtsResourcesLoaderTests_ProviderOne.arsc",
+    tools: ["zipsync"],
+    cmd: "$(location zipsync) -d $(genDir)/extracted -f resources.arsc $(in) && " +
+        " mv $(genDir)/extracted/resources.arsc $(genDir)/CtsResourcesLoaderTests_ProviderOne.arsc",
     out: ["CtsResourcesLoaderTests_ProviderOne.arsc"],
 }
 
 java_genrule {
     name: "CtsResourcesLoaderTests_ProviderTwo_ARSC",
     srcs: [":CtsResourcesLoaderTests_ProviderTwo"],
-    cmd: "unzip $(in) resources.arsc -d $(genDir) && " +
-        " mv $(genDir)/resources.arsc $(genDir)/CtsResourcesLoaderTests_ProviderTwo.arsc",
+    tools: ["zipsync"],
+    cmd: "$(location zipsync) -d $(genDir)/extracted -f resources.arsc $(in) && " +
+        " mv $(genDir)/extracted/resources.arsc $(genDir)/CtsResourcesLoaderTests_ProviderTwo.arsc",
     out: ["CtsResourcesLoaderTests_ProviderTwo.arsc"],
 }
 
 java_genrule {
     name: "CtsResourcesLoaderTests_ProviderThree_ARSC",
     srcs: [":CtsResourcesLoaderTests_ProviderThree"],
-    cmd: "unzip $(in) resources.arsc -d $(genDir) && " +
-        " mv $(genDir)/resources.arsc $(genDir)/CtsResourcesLoaderTests_ProviderThree.arsc",
+    tools: ["zipsync"],
+    cmd: "$(location zipsync) -d $(genDir)/extracted -f resources.arsc $(in) && " +
+        " mv $(genDir)/extracted/resources.arsc $(genDir)/CtsResourcesLoaderTests_ProviderThree.arsc",
     out: ["CtsResourcesLoaderTests_ProviderThree.arsc"],
 }
 
 java_genrule {
     name: "CtsResourcesLoaderTests_ProviderFour_ARSC",
     srcs: [":CtsResourcesLoaderTests_ProviderFour"],
-    cmd: "unzip $(in) resources.arsc -d $(genDir) && " +
-        " mv $(genDir)/resources.arsc $(genDir)/CtsResourcesLoaderTests_ProviderFour.arsc",
+    tools: ["zipsync"],
+    cmd: "$(location zipsync) -d $(genDir)/extracted -f resources.arsc $(in) && " +
+        " mv $(genDir)/extracted/resources.arsc $(genDir)/CtsResourcesLoaderTests_ProviderFour.arsc",
     out: ["CtsResourcesLoaderTests_ProviderFour.arsc"],
 }
 

@@ -723,14 +723,15 @@ java_genrule {
     tools: [
         "soong_zip",
         "apksigner",
+        "zipsync",
     ],
     tool_files: [
         ":cts_testkey1_files",
     ],
     out: ["HelloWorldLarge5GB.apk"],
     cmd: "in_files=($(in)) && " +
+        "$(location zipsync) -d $(genDir)/unzip $${in_files[0]} && " +
         "mkdir -p $(genDir)/unzip/assets && " +
-        "unzip -q $${in_files[0]} -d $(genDir)/unzip && " +
         "truncate -s 5000M $(genDir)/unzip/assets/large_dummy_file.dat && " +
         "$(location soong_zip) -L 0 -d -C $(genDir)/unzip -D $(genDir)/unzip -o $(genDir)/unaligned.apk && " +
         "inputs=($(locations :cts_testkey1_files)) && " +

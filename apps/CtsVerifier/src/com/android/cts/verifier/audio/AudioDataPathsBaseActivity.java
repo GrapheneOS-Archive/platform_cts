@@ -346,6 +346,8 @@ public abstract class AudioDataPathsBaseActivity
 
         private String mSavedFileMessage; // OK if null
 
+        private boolean mCanRunMMAP = true;
+
         private static final String PLAYER_FAILED_TO_GET_STRING = "Player failed to get ";
         private static final String RECORDER_FAILED_TO_GET_STRING = "Recorder failed to get ";
 
@@ -607,6 +609,14 @@ public abstract class AudioDataPathsBaseActivity
 
         void setTransferType(int type) {
             mTransferType = type;
+        }
+
+        boolean canRunMMAP() {
+            return mCanRunMMAP;
+        }
+
+        void setCanRunMMAP(boolean canRunMMAP) {
+            mCanRunMMAP = canRunMMAP;
         }
 
         boolean canRun() {
@@ -1301,7 +1311,7 @@ public abstract class AudioDataPathsBaseActivity
             try {
                 // Legacy, NONE
                 TestModule clonedModule = module.clone();
-                module.setTransferType(TestModule.TRANSFER_LEGACY);
+                clonedModule.setTransferType(TestModule.TRANSFER_LEGACY);
                 // Test Performance Mode LowLatency for both Output and Input
                 clonedModule.mOutPerformanceMode =
                         clonedModule.mInPerformanceMode = BuilderBase.PERFORMANCE_MODE_NONE;
@@ -1313,7 +1323,7 @@ public abstract class AudioDataPathsBaseActivity
             try {
                 // Legacy, LOW_LATENCY
                 TestModule clonedModule = module.clone();
-                module.setTransferType(TestModule.TRANSFER_LEGACY);
+                clonedModule.setTransferType(TestModule.TRANSFER_LEGACY);
                 // Test Performance Mode LowLatency for both Output and Input
                 clonedModule.mOutPerformanceMode = clonedModule.mInPerformanceMode =
                         BuilderBase.PERFORMANCE_MODE_LOWLATENCY;
@@ -1325,7 +1335,7 @@ public abstract class AudioDataPathsBaseActivity
 
             // MMAP Modes - BuilderBase.PERFORMANCE_MODE_LOWLATENCY
             // Note: Java API doesn't support MMAP Modes
-            if (mSupportsMMAP && mApi == TEST_API_NATIVE) {
+            if (mSupportsMMAP && mApi == TEST_API_NATIVE && module.canRunMMAP()) {
                 try {
                     // MMAP LOW_LATENCY, SHARED
                     TestModule moduleMMAP = module.clone();
@@ -1341,7 +1351,7 @@ public abstract class AudioDataPathsBaseActivity
             }
 
             // Note: Java API doesn't support MMAP Modes
-            if (mSupportsMMAPExclusive && mApi == TEST_API_NATIVE) {
+            if (mSupportsMMAPExclusive && mApi == TEST_API_NATIVE && module.canRunMMAP()) {
                 try {
                     // MMAP LOW_LATENCY, EXCLUSIVE
                     TestModule moduleExclusive = module.clone();

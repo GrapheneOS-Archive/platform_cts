@@ -40,6 +40,9 @@
     </application>
 
     <queries>
+        <intent>
+            <action android:name="com.android.cts.allowcomponentaccess.PING" />
+        </intent>
         <package android:name="com.android.cts.allowcomponentaccess.target_notag" />
         <package android:name="com.android.cts.allowcomponentaccess.target_allow" />
         <package android:name="com.android.cts.allowcomponentaccess.target_block" />

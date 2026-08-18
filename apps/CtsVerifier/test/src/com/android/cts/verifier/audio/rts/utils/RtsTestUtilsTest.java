@@ -27,6 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.content.ContentInterface;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -35,7 +36,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.mediapc.cts.common.RequiredMeasurement;
 import android.mediapc.cts.common.Requirement;
-import android.net.Uri;
+import android.os.RemoteException;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -312,12 +313,19 @@ public class RtsTestUtilsTest {
         RtsTestUtils.getCtsvMetadata(null);
     }
 
-    @Test
-    public void testSetCtsvTestResult_passedStatus_verifiesContentValues() {
+    private Context createMockContext(ContentInterface mockInterface) throws RemoteException {
         Context mockContext = mock(Context.class);
-        ContentResolver mockResolver = mock(ContentResolver.class);
-        when(mockContext.getContentResolver()).thenReturn(mockResolver);
+        ContentResolver resolver = ContentResolver.wrap(mockInterface);
+        when(mockContext.getContentResolver()).thenReturn(resolver);
         when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+        when(mockInterface.update(any(), any(), any())).thenReturn(1);
+        return mockContext;
+    }
+
+    @Test
+    public void testSetCtsvTestResult_passedStatus_verifiesContentValues() throws Exception {
+        ContentInterface mockInterface = mock(ContentInterface.class);
+        Context mockContext = createMockContext(mockInterface);
 
         RtsTestUtils.setCtsvTestResult(
                 mockContext,
@@ -330,7 +338,7 @@ public class RtsTestUtilsTest {
                 /* isAutomated= */ true);
 
         ArgumentCaptor<ContentValues> captor = ArgumentCaptor.forClass(ContentValues.class);
-        verify(mockResolver).update(any(Uri.class), captor.capture(), any(), any());
+        verify(mockInterface).update(any(), captor.capture(), any());
         ContentValues values = captor.getValue();
         assertEquals(
                 Integer.valueOf(TestResult.TEST_RESULT_PASSED), values.getAsInteger("testresult"));
@@ -341,11 +349,9 @@ public class RtsTestUtilsTest {
     }
 
     @Test
-    public void testSetCtsvTestResult_failedStatus_verifiesContentValues() {
-        Context mockContext = mock(Context.class);
-        ContentResolver mockResolver = mock(ContentResolver.class);
-        when(mockContext.getContentResolver()).thenReturn(mockResolver);
-        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+    public void testSetCtsvTestResult_failedStatus_verifiesContentValues() throws Exception {
+        ContentInterface mockInterface = mock(ContentInterface.class);
+        Context mockContext = createMockContext(mockInterface);
 
         RtsTestUtils.setCtsvTestResult(
                 mockContext,
@@ -358,7 +364,7 @@ public class RtsTestUtilsTest {
                 /* isAutomated= */ true);
 
         ArgumentCaptor<ContentValues> captor = ArgumentCaptor.forClass(ContentValues.class);
-        verify(mockResolver).update(any(Uri.class), captor.capture(), any(), any());
+        verify(mockInterface).update(any(), captor.capture(), any());
         ContentValues values = captor.getValue();
         assertEquals(
                 Integer.valueOf(TestResult.TEST_RESULT_FAILED), values.getAsInteger("testresult"));
@@ -370,12 +376,9 @@ public class RtsTestUtilsTest {
 
     @Test
     public void testSetCtsvTestResult_preservesAndMergesExistingHistory() throws Exception {
-        Context mockContext = mock(Context.class);
-        ContentResolver mockResolver = mock(ContentResolver.class);
+        ContentInterface mockInterface = mock(ContentInterface.class);
+        Context mockContext = createMockContext(mockInterface);
         Cursor mockCursor = mock(Cursor.class);
-
-        when(mockContext.getContentResolver()).thenReturn(mockResolver);
-        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
 
         // 1. Prepare existing history collection with a previous run
         String ctsvTestId = "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity";
@@ -390,7 +393,7 @@ public class RtsTestUtilsTest {
         byte[] historyBytes = bos.toByteArray();
 
         // 2. Mock ContentResolver query cursor returning existing history blob
-        when(mockResolver.query(any(Uri.class), any(), any(), any(), any())).thenReturn(mockCursor);
+        when(mockInterface.query(any(), any(), any(), any())).thenReturn(mockCursor);
         when(mockCursor.moveToFirst()).thenReturn(true);
         when(mockCursor.getColumnIndex(TestResultsProvider.COLUMN_TEST_RESULT_HISTORY))
                 .thenReturn(0);
@@ -409,7 +412,7 @@ public class RtsTestUtilsTest {
 
         // 4. Verify updated history collection in captured ContentValues
         ArgumentCaptor<ContentValues> captor = ArgumentCaptor.forClass(ContentValues.class);
-        verify(mockResolver).update(any(Uri.class), captor.capture(), any(), any());
+        verify(mockInterface).update(any(), captor.capture(), any());
 
         byte[] updatedBlob =
                 captor.getValue().getAsByteArray(TestResultsProvider.COLUMN_TEST_RESULT_HISTORY);
@@ -425,11 +428,8 @@ public class RtsTestUtilsTest {
     @Test
     public void testSetCtsvTestResult_withoutTimestamps_doesNotAddExecutionRecord()
             throws Exception {
-        Context mockContext = mock(Context.class);
-        ContentResolver mockResolver = mock(ContentResolver.class);
-
-        when(mockContext.getContentResolver()).thenReturn(mockResolver);
-        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+        ContentInterface mockInterface = mock(ContentInterface.class);
+        Context mockContext = createMockContext(mockInterface);
 
         String ctsvTestId = "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity";
 
@@ -444,7 +444,7 @@ public class RtsTestUtilsTest {
                 /* isAutomated= */ true);
 
         ArgumentCaptor<ContentValues> captor = ArgumentCaptor.forClass(ContentValues.class);
-        verify(mockResolver).update(any(Uri.class), captor.capture(), any(), any());
+        verify(mockInterface).update(any(), captor.capture(), any());
 
         ContentValues values = captor.getValue();
         assertEquals(
@@ -454,11 +454,8 @@ public class RtsTestUtilsTest {
 
     @Test
     public void testSetCtsvTestResult_withIsAutomated_setsExecutionRecordFlag() throws Exception {
-        Context mockContext = mock(Context.class);
-        ContentResolver mockResolver = mock(ContentResolver.class);
-
-        when(mockContext.getContentResolver()).thenReturn(mockResolver);
-        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
+        ContentInterface mockInterface = mock(ContentInterface.class);
+        Context mockContext = createMockContext(mockInterface);
 
         String ctsvTestId = "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity";
 
@@ -473,7 +470,7 @@ public class RtsTestUtilsTest {
                 /* isAutomated= */ false);
 
         ArgumentCaptor<ContentValues> captor = ArgumentCaptor.forClass(ContentValues.class);
-        verify(mockResolver).update(any(Uri.class), captor.capture(), any(), any());
+        verify(mockInterface).update(any(), captor.capture(), any());
 
         byte[] updatedBlob =
                 captor.getValue().getAsByteArray(TestResultsProvider.COLUMN_TEST_RESULT_HISTORY);
@@ -487,14 +484,12 @@ public class RtsTestUtilsTest {
     }
 
     @Test
-    public void testFetchExistingHistoryFromDb_notFound_returnsEmptyCollection() {
-        Context mockContext = mock(Context.class);
-        ContentResolver mockResolver = mock(ContentResolver.class);
+    public void testFetchExistingHistoryFromDb_notFound_returnsEmptyCollection() throws Exception {
+        ContentInterface mockInterface = mock(ContentInterface.class);
+        Context mockContext = createMockContext(mockInterface);
         Cursor mockCursor = mock(Cursor.class);
 
-        when(mockContext.getContentResolver()).thenReturn(mockResolver);
-        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
-        when(mockResolver.query(any(Uri.class), any(), any(), any(), any())).thenReturn(mockCursor);
+        when(mockInterface.query(any(), any(), any(), any())).thenReturn(mockCursor);
         when(mockCursor.moveToFirst()).thenReturn(false);
 
         String ctsvTestId = "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity";
@@ -508,12 +503,9 @@ public class RtsTestUtilsTest {
     @Test
     public void testFetchExistingHistoryFromDb_validBlob_returnsDeserializedCollection()
             throws Exception {
-        Context mockContext = mock(Context.class);
-        ContentResolver mockResolver = mock(ContentResolver.class);
+        ContentInterface mockInterface = mock(ContentInterface.class);
+        Context mockContext = createMockContext(mockInterface);
         Cursor mockCursor = mock(Cursor.class);
-
-        when(mockContext.getContentResolver()).thenReturn(mockResolver);
-        when(mockContext.getPackageName()).thenReturn("com.android.cts.verifier");
 
         String ctsvTestId = "com.android.cts.verifier.audio.rts.tests.RtsLoopbackLatencyActivity";
         TestResultHistoryCollection originalHistory = new TestResultHistoryCollection();
@@ -527,7 +519,7 @@ public class RtsTestUtilsTest {
         oos.flush();
         byte[] historyBytes = bos.toByteArray();
 
-        when(mockResolver.query(any(Uri.class), any(), any(), any(), any())).thenReturn(mockCursor);
+        when(mockInterface.query(any(), any(), any(), any())).thenReturn(mockCursor);
         when(mockCursor.moveToFirst()).thenReturn(true);
         when(mockCursor.getColumnIndex(TestResultsProvider.COLUMN_TEST_RESULT_HISTORY))
                 .thenReturn(0);

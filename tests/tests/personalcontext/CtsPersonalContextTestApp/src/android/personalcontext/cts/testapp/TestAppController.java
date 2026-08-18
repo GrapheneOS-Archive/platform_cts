@@ -17,12 +17,10 @@
 package android.personalcontext.cts.testapp;
 
 import android.app.Service;
-import android.app.personalcontext.understander.RegistrationResponse;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.IBinder;
-import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.personalcontext.cts.testapp.components.Refiner1;
 import android.personalcontext.cts.testapp.components.Refiner2;
@@ -162,62 +160,10 @@ public class TestAppController extends Service {
             }
         }
 
-        private volatile int mRegistrationResponseCode = RegistrationResponse.RESPONSE_PROCEED;
-        private final RemoteCallbackList<ITestAppEventListener> mEventListeners =
-                new RemoteCallbackList<>();
-
         @Override
         public void killProcess() {
             Log.w(TAG, "killProcess()");
             android.os.Process.killProcess(android.os.Process.myPid());
-        }
-
-        /**
-         * Sets the registration response code (e.g. {@link RegistrationResponse#RESPONSE_PROCEED}
-         * or {@link RegistrationResponse#RESPONSE_CANCEL}) to be returned by
-         * {@link android.personalcontext.cts.testapp.components.ConsentIntroActivity}.
-         */
-        @Override
-        public void setRegistrationResponseCode(int responseCode) {
-            mRegistrationResponseCode = responseCode;
-        }
-
-        /**
-         * Gets the registration response code configured for
-         * {@link android.personalcontext.cts.testapp.components.ConsentIntroActivity}.
-         */
-        @Override
-        public int getRegistrationResponseCode() {
-            return mRegistrationResponseCode;
-        }
-
-        @Override
-        public void registerEventListener(ITestAppEventListener listener) {
-            Log.w(TAG, "registerEventListener()");
-            mEventListeners.register(listener);
-        }
-
-        @Override
-        public void unregisterEventListener(ITestAppEventListener listener) {
-            Log.w(TAG, "unregisterEventListener()");
-            mEventListeners.unregister(listener);
-        }
-
-        @Override
-        public void publishEvent(int eventType) {
-            Log.w(TAG, "publishEvent(" + eventType + ")");
-            final int count = mEventListeners.beginBroadcast();
-            try {
-                for (int i = 0; i < count; i++) {
-                    try {
-                        mEventListeners.getBroadcastItem(i).onEvent(eventType);
-                    } catch (RemoteException e) {
-                        Log.w(TAG, "Failed to deliver event " + eventType, e);
-                    }
-                }
-            } finally {
-                mEventListeners.finishBroadcast();
-            }
         }
 
         private void updateComponentState(boolean enabled, Collection<ComponentName>... components)

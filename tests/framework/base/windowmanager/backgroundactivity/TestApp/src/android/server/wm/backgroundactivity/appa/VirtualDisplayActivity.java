@@ -19,6 +19,7 @@ package android.server.wm.backgroundactivity.appa;
 import static android.server.wm.backgroundactivity.appa.Components.VirtualDisplayActivityExtra.USE_PUBLIC_PRESENTATION;
 
 import android.app.Presentation;
+import android.content.Intent;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.os.Bundle;
@@ -26,13 +27,19 @@ import android.os.StrictMode;
 
 import androidx.annotation.Nullable;
 
+import java.util.Objects;
+
 public class VirtualDisplayActivity extends RelaunchingActivity {
+
+    private VirtualDisplay mVirtualDisplay;
+    private Presentation mPresentation;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         StrictMode.enableDefaults();
-        boolean usePublicPresentation = getIntent().getBooleanExtra(USE_PUBLIC_PRESENTATION, false);
+        Intent intent = Objects.requireNonNull(getIntent());
+        boolean usePublicPresentation = intent.getBooleanExtra(USE_PUBLIC_PRESENTATION, false);
         if (usePublicPresentation) {
             createPublicVirtualDisplayAndShowPresentation();
         } else {
@@ -40,18 +47,41 @@ public class VirtualDisplayActivity extends RelaunchingActivity {
         }
     }
 
+    @Override
+    protected void onDestroy() {
+        if (mPresentation != null) {
+            try {
+                mPresentation.dismiss();
+            } catch (Exception ignored) {
+                // Ignore failure if presentation is already dismissed or detached.
+            }
+            mPresentation = null;
+        }
+        if (mVirtualDisplay != null) {
+            try {
+                mVirtualDisplay.release();
+            } catch (Exception ignored) {
+                // Ignore failure if virtual display is already released.
+            }
+            mVirtualDisplay = null;
+        }
+        super.onDestroy();
+    }
+
     private void createPublicVirtualDisplayAndShowPresentation() {
-        VirtualDisplay virtualDisplay = getSystemService(DisplayManager.class).createVirtualDisplay(
+        mVirtualDisplay = getSystemService(DisplayManager.class).createVirtualDisplay(
                 "VirtualDisplay1", 10, 10, 10, null,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
                         + DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
                         + DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
-        new Presentation(getBaseContext(), virtualDisplay.getDisplay()).show();
+        mPresentation = new Presentation(getBaseContext(), mVirtualDisplay.getDisplay());
+        mPresentation.show();
     }
 
     private void createVirtualDisplayAndShowPresentation() {
-        VirtualDisplay virtualDisplay = getSystemService(DisplayManager.class).createVirtualDisplay(
+        mVirtualDisplay = getSystemService(DisplayManager.class).createVirtualDisplay(
                 "VirtualDisplay1", 10, 10, 10, null, 0);
-        new Presentation(getBaseContext(), virtualDisplay.getDisplay()).show();
+        mPresentation = new Presentation(getBaseContext(), mVirtualDisplay.getDisplay());
+        mPresentation.show();
     }
 }

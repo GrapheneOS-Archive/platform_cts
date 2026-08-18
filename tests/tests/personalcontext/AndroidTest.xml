@@ -53,6 +53,8 @@
     <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
          <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.app.personalcontext.cts.app" />
          <option name="run-command" value="am compat enable ALLOW_TEST_API_ACCESS android.personalcontext.cts.testapp" />
+         <option name="run-command" value="cmd pcc_sandbox enable-trust-instrumented-clients android.personalcontext.cts" />
+         <option name="teardown-command" value="cmd pcc_sandbox disable-trust-instrumented-clients android.personalcontext.cts" />
     </target_preparer>
 
 

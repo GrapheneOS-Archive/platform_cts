@@ -25,37 +25,27 @@ import android.os.RemoteException;
 import android.util.Log;
 
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-/**
- * Client wrapper for {@link ITestAppController} providing convenient Consumer-based listeners and
- * lifecycle-managed service connections.
- */
+/** Client helper for components to connect to {@link TestAppController}. */
 public class TestAppControllerClient implements ITestAppController, AutoCloseable {
     private static final String TAG = "TestAppControllerClient";
     private static final long DEFAULT_TIMEOUT_SECONDS = 5;
-    private static final java.util.concurrent.Executor sExecutor =
-            java.util.concurrent.Executors.newCachedThreadPool();
+    private static final Executor sExecutor = Executors.newCachedThreadPool();
 
-    /** Package name where the test app controller service resides. */
-    public static final String SERVICE_PACKAGE = "android.personalcontext.cts.testapp";
-
-    /** Component name of the test app controller service. */
     public static final ComponentName SERVICE_COMPONENT =
             new ComponentName(
-                    SERVICE_PACKAGE, "android.personalcontext.cts.testapp.TestAppController");
+                    "android.personalcontext.cts.testapp",
+                    "android.personalcontext.cts.testapp.TestAppController");
 
     private final Context mContext;
     private final ServiceConnection mConnection;
     private volatile ITestAppController mController;
-    private final Map<Consumer<Integer>, ITestAppEventListener> mListeners =
-            new ConcurrentHashMap<>();
 
-    /** Creates a new client wrapping the given {@link ITestAppController}. */
     public TestAppControllerClient(ITestAppController controller) {
         this(null, null, controller);
     }
@@ -134,7 +124,11 @@ public class TestAppControllerClient implements ITestAppController, AutoCloseabl
                         try {
                             action.accept(client);
                         } finally {
-                            client.close();
+                            try {
+                                appContext.unbindService(this);
+                            } catch (Exception e) {
+                                Log.w(TAG, "Error unbinding service", e);
+                            }
                         }
                     }
 
@@ -154,17 +148,6 @@ public class TestAppControllerClient implements ITestAppController, AutoCloseabl
 
     @Override
     public void close() {
-        final ITestAppController controller = mController;
-        if (controller != null) {
-            for (ITestAppEventListener listener : mListeners.values()) {
-                try {
-                    controller.unregisterEventListener(listener);
-                } catch (RemoteException e) {
-                    Log.w(TAG, "Error unregistering listener during close", e);
-                }
-            }
-        }
-        mListeners.clear();
         if (mContext != null && mConnection != null) {
             try {
                 mContext.unbindService(mConnection);
@@ -181,40 +164,6 @@ public class TestAppControllerClient implements ITestAppController, AutoCloseabl
             throw new RemoteException("TestAppController service is not connected");
         }
         return controller;
-    }
-
-    /**
-     * Registers a Consumer as an event listener, handling the AIDL stub internally.
-     *
-     * @return an {@link AutoCloseable} that automatically unregisters the listener when closed.
-     */
-    public AutoCloseable registerEventListener(Consumer<Integer> consumer) throws RemoteException {
-        unregisterEventListener(consumer);
-        final ITestAppEventListener listener =
-                new ITestAppEventListener.Stub() {
-                    @Override
-                    public void onEvent(int eventType) {
-                        consumer.accept(eventType);
-                    }
-                };
-        mListeners.put(consumer, listener);
-        getControllerOrThrow().registerEventListener(listener);
-        return () -> unregisterEventListener(consumer);
-    }
-
-    /** Unregisters a previously registered event consumer. */
-    public void unregisterEventListener(Consumer<Integer> consumer) {
-        final ITestAppEventListener listener = mListeners.remove(consumer);
-        if (listener != null) {
-            try {
-                final ITestAppController controller = mController;
-                if (controller != null) {
-                    controller.unregisterEventListener(listener);
-                }
-            } catch (RemoteException e) {
-                Log.w(TAG, "Failed to unregister event listener", e);
-            }
-        }
     }
 
     @Override
@@ -256,38 +205,6 @@ public class TestAppControllerClient implements ITestAppController, AutoCloseabl
     @Override
     public void killProcess() throws RemoteException {
         getControllerOrThrow().killProcess();
-    }
-
-    /**
-     * Sets the registration response code (e.g. {@link
-     * android.app.personalcontext.understander.RegistrationResponse#RESPONSE_PROCEED} or {@link
-     * android.app.personalcontext.understander.RegistrationResponse#RESPONSE_CANCEL}) to be
-     * returned by the consent intro activity.
-     */
-    @Override
-    public void setRegistrationResponseCode(int responseCode) throws RemoteException {
-        getControllerOrThrow().setRegistrationResponseCode(responseCode);
-    }
-
-    /** Gets the registration response code configured for the consent intro activity. */
-    @Override
-    public int getRegistrationResponseCode() throws RemoteException {
-        return getControllerOrThrow().getRegistrationResponseCode();
-    }
-
-    @Override
-    public void registerEventListener(ITestAppEventListener listener) throws RemoteException {
-        getControllerOrThrow().registerEventListener(listener);
-    }
-
-    @Override
-    public void unregisterEventListener(ITestAppEventListener listener) throws RemoteException {
-        getControllerOrThrow().unregisterEventListener(listener);
-    }
-
-    @Override
-    public void publishEvent(int eventType) throws RemoteException {
-        getControllerOrThrow().publishEvent(eventType);
     }
 
     @Override

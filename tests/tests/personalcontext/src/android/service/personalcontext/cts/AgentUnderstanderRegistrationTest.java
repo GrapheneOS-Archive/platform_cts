@@ -30,8 +30,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Resources;
-import android.personalcontext.cts.testapp.TestAppControllerClient;
 import android.personalcontext.cts.testapp.TestAppEvents;
+import android.personalcontext.cts.testapp.UnderstanderTestServiceClient;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
@@ -52,7 +52,6 @@ import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.RequiredServiceRule;
 import com.android.compatibility.common.util.SettingsStateChangerRule;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -85,7 +84,7 @@ public class AgentUnderstanderRegistrationTest {
     private static final ComponentName AGENT_UNDERSTANDER_COMPONENT =
             new ComponentName(
                     TEST_APP_PACKAGE_NAME,
-                    "android.personalcontext.cts.testapp.components.AgentUnderstanderService");
+                    "android.personalcontext.cts.testapp.components.TestUnderstanderService");
 
     private static final ComponentName EMPTY_ACTIVITY_COMPONENT =
             new ComponentName(
@@ -129,7 +128,6 @@ public class AgentUnderstanderRegistrationTest {
     private Context mContext;
     private PersonalContextManager mPersonalContextManager;
     private UiDevice mUiDevice;
-    private TestAppControllerClient mTestAppController;
 
     private static final long TIMEOUT_DIALOG_MS = 10000;
     private static final long TIMEOUT_CALLBACK_SECONDS = 5;
@@ -140,15 +138,6 @@ public class AgentUnderstanderRegistrationTest {
         mContext = mInstrumentation.getTargetContext();
         mPersonalContextManager = mContext.getSystemService(PersonalContextManager.class);
         mUiDevice = UiDevice.getInstance(mInstrumentation);
-        mTestAppController = TestAppControllerClient.connect(mContext);
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        if (mTestAppController != null) {
-            mTestAppController.close();
-            mTestAppController = null;
-        }
     }
 
     @ApiTest(
@@ -162,13 +151,15 @@ public class AgentUnderstanderRegistrationTest {
     })
     @Test
     public void testRequestUnderstanderEnabled_showsConsentDialog() throws Exception {
-        // Set the registration response code to PROCEED
-        setRegistrationResponseCode(RegistrationResponse.RESPONSE_PROCEED);
-
-        // 1. Request enabling the agent understander and assert that the consent intro activity
-        // is launched
         final Consumer<Integer> listener = mock(Consumer.class);
-        try (AutoCloseable unused = mTestAppController.registerEventListener(listener)) {
+        try (UnderstanderTestServiceClient testServiceClient =
+                        UnderstanderTestServiceClient.connect(mContext);
+                AutoCloseable unused = testServiceClient.registerEventListener(listener)) {
+            // Set the registration response code to PROCEED
+            testServiceClient.setRegistrationResponseCode(RegistrationResponse.RESPONSE_PROCEED);
+
+            // 1. Request enabling the agent understander and assert that the consent intro activity
+            // is launched
             try (PermissionContext unusedPerm =
                     TestApis.permissions()
                             .withPermission(android.Manifest.permission.INTERACT_ACROSS_USERS)) {
@@ -213,11 +204,13 @@ public class AgentUnderstanderRegistrationTest {
     @Test
     public void testRequestUnderstanderEnabled_consentIntroCancel_doesNotShowConsentDialog()
             throws Exception {
-        // Set the registration response code to CANCEL
-        setRegistrationResponseCode(RegistrationResponse.RESPONSE_CANCEL);
-
         final Consumer<Integer> listener = mock(Consumer.class);
-        try (AutoCloseable unused = mTestAppController.registerEventListener(listener)) {
+        try (UnderstanderTestServiceClient testServiceClient =
+                        UnderstanderTestServiceClient.connect(mContext);
+                AutoCloseable unused = testServiceClient.registerEventListener(listener)) {
+            // Set the registration response code to CANCEL
+            testServiceClient.setRegistrationResponseCode(RegistrationResponse.RESPONSE_CANCEL);
+
             // 1. Launch the dummy activity and wait for it to resume
             final Intent activityIntent =
                     new Intent()
@@ -261,9 +254,5 @@ public class AgentUnderstanderRegistrationTest {
         assertThat(allowButton).isNotNull();
 
         allowButton.click();
-    }
-
-    private void setRegistrationResponseCode(int responseCode) throws Exception {
-        mTestAppController.setRegistrationResponseCode(responseCode);
     }
 }

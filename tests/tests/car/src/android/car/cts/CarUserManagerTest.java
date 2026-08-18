@@ -41,6 +41,7 @@ import static java.lang.Math.max;
 
 import android.car.CarOccupantZoneManager;
 import android.car.SyncResultCallback;
+import android.car.feature.Flags;
 import android.car.test.PermissionsCheckerRule.EnsureHasPermission;
 import android.car.test.util.AndroidHelper;
 import android.car.test.util.UserTestingHelper;
@@ -53,9 +54,12 @@ import android.car.user.UserRemovalResult;
 import android.car.user.UserStartRequest;
 import android.car.user.UserStopRequest;
 import android.os.Bundle;
+import android.os.NewUserRequest;
+import android.os.NewUserResponse;
 import android.os.Process;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.util.Log;
 import android.view.Display;
 
@@ -499,5 +503,55 @@ public final class CarUserManagerTest extends AbstractCarTestCase {
         }
 
         return UserHandle.of(++newUserId);
+    }
+
+    @Test
+    @ApiTest(apis = {"android.car.user.CarUserManager#isSlimProfile(UserHandle)"})
+    @EnsureHasPermission({CREATE_USERS, MANAGE_USERS})
+    @RequiresFlagsEnabled({
+        Flags.FLAG_MANAGE_SLIM_PROFILE,
+        android.multiuser.Flags.FLAG_ADD_USER_PROPERTY_ACCEPT_SHARED_TOKENS
+    })
+    public void testIsSlimProfile_returnsFalseForEphemeralGuest() throws Exception {
+        // Create ephemeral guest (should never be a slim profile)
+        NewUserResponse guestResponse =
+                mUserManager.createUser(
+                        new NewUserRequest.Builder()
+                                .setName(getNewUserName("cts_ephemeral_guest"))
+                                .setUserType(UserManager.USER_TYPE_FULL_GUEST)
+                                .setEphemeral()
+                                .build());
+        assertWithMessage("Create guest user success").that(guestResponse.isSuccessful()).isTrue();
+        UserHandle ephemeralGuest = guestResponse.getUser();
+        mUsersToRemove.add(ephemeralGuest);
+
+        assertWithMessage("Ephemeral guest should not be identified as slim profile")
+                .that(mCarUserManager.isSlimProfile(ephemeralGuest))
+                .isFalse();
+    }
+
+    @Test
+    @ApiTest(apis = {"android.car.user.CarUserManager#isSlimProfile(UserHandle)"})
+    @EnsureHasPermission({CREATE_USERS, MANAGE_USERS})
+    @RequiresFlagsEnabled({
+        Flags.FLAG_MANAGE_SLIM_PROFILE,
+        android.multiuser.Flags.FLAG_ADD_USER_PROPERTY_ACCEPT_SHARED_TOKENS
+    })
+    public void testIsSlimProfile_returnsFalseForRegularUser() throws Exception {
+        // Create regular user (should never be a slim profile)
+        NewUserResponse regularResponse =
+                mUserManager.createUser(
+                        new NewUserRequest.Builder()
+                                .setName(getNewUserName("cts_regular_user"))
+                                .build());
+        assertWithMessage("Create regular user success")
+                .that(regularResponse.isSuccessful())
+                .isTrue();
+        UserHandle regularUser = regularResponse.getUser();
+        mUsersToRemove.add(regularUser);
+
+        assertWithMessage("Regular user should not be identified as slim profile")
+                .that(mCarUserManager.isSlimProfile(regularUser))
+                .isFalse();
     }
 }

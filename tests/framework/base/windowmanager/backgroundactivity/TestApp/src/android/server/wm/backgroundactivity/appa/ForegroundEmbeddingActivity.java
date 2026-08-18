@@ -32,6 +32,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Bundle;
 import android.os.StrictMode;
+import android.server.wm.backgroundactivity.common.TestService;
 import android.server.wm.jetpack.extensions.util.TestValueCountConsumer;
 import android.server.wm.jetpack.utils.WindowManagerJetpackTestBase;
 
@@ -41,6 +42,7 @@ import androidx.window.extensions.embedding.SplitInfo;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 public class ForegroundEmbeddingActivity extends Activity {
     private String mActionLaunchEmbeddedActivity;
@@ -79,19 +81,21 @@ public class ForegroundEmbeddingActivity extends Activity {
                 buildFullActionName(appPackageName, ACTION_LAUNCH_EMBEDDED_ACTIVITY_SUFFIX);
         mActionFinishActivity = buildFullActionName(appPackageName, ACTION_FINISH_ACTIVITY_SUFFIX);
 
-        Intent intent = getIntent();
+        Intent intent = Objects.requireNonNull(getIntent());
         mActivityId = intent.getIntExtra(ACTIVITY_ID, -1);
 
         IntentFilter filter = new IntentFilter();
         filter.addAction(mActionLaunchEmbeddedActivity);
         // TODO(hanikazmi) Move this (and others) to onStart/onStop
         registerReceiver(mReceiver, filter, Context.RECEIVER_EXPORTED);
+        TestService.onSecondaryActivityCreated(mActivityId, this);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         unregisterReceiver(mReceiver);
+        TestService.onSecondaryActivityDestroyed(mActivityId, this);
     }
 
     void startActivityInSplit(Intent[] intents) {

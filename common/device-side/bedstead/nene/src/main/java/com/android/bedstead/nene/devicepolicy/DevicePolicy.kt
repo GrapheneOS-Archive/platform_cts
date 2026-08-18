@@ -71,9 +71,7 @@ object DevicePolicy {
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS")
     }
     private val mProvisioningContextFlagEnabled: Boolean by lazy {
-        if (Versions.meetsMinimumSdkVersionRequirement(Versions.B)) {
-            true
-        } else if (Versions.meetsMinimumSdkVersionRequirement(Versions.V)) {
+        if (Versions.meetsMinimumSdkVersionRequirement(Versions.V)) {
             val adbCommand = "device_config get enterprise android.app.admin.flags.provisioning_context_parameter"
             try {
                 ShellCommand.builder(adbCommand).execute().trim().toBoolean()

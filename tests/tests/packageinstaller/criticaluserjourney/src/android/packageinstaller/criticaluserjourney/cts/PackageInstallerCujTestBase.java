@@ -113,6 +113,7 @@ public class PackageInstallerCujTestBase {
     public static final String APP_UPDATED_LABEL = "App updated";
     public static final String APP_INSTALL_CONFIRM_LABEL = "Install this app";
     public static final String APP_STORE_INSTALL_CONFIRM_LABEL = "Install this app store?";
+    public static final String APP_STORE_UPDATE_CONFIRM_LABEL = "Update this app store?";
     public static final String APP_UPDATE_CONFIRM_LABEL = "Update this app";
     public static final String APP_NOT_INSTALLED_LABEL = "App not installed";
     public static final String BUTTON_CANCEL_LABEL = "Cancel";

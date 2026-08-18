@@ -102,7 +102,7 @@
             </intent-filter>
         </service>
 
-        <service android:name="android.personalcontext.cts.testapp.components.AgentUnderstanderService"
+        <service android:name="android.personalcontext.cts.testapp.components.TestUnderstanderService"
             android:permission="android.permission.BIND_CONTEXT_COMPONENT_SERVICE"
             android:exported="true"
             android:enabled="false"

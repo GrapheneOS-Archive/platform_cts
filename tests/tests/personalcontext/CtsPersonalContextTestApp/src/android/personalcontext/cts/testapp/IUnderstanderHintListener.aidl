@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-package android.personalcontext.cts.testapp.components;
+package android.personalcontext.cts.testapp;
 
-import android.service.personalcontext.understander.ContextUnderstanderService;
+import android.app.personalcontext.hint.ContextHintWrapper;
 
-/**
- * A custom context understander service implementation extending ContextUnderstanderService
- * directly.
- */
-public class AgentUnderstanderService extends ContextUnderstanderService {}
+/** Listener for hints received by understanders in the test app. */
+oneway interface IUnderstanderHintListener {
+    void onHintsReceived(in List<ContextHintWrapper> hints);
+}

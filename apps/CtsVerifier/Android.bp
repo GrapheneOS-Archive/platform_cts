@@ -142,7 +142,7 @@ android_test {
         "test/src/org/hyphonate/megaaudio/**/*.java",
     ],
     exclude_srcs: select(release_flag("RELEASE_AUDIO_RTS_ENABLED"), {
-        true: [],
+        true: ["test/src/com/android/cts/verifier/audio/rts/processor/**/*.java"],
         default: ["test/src/com/android/cts/verifier/audio/rts/**/*.java"],
     }),
     static_libs: [
@@ -343,11 +343,13 @@ genrule {
         ":android-cts-verifier",
         ":cts-v-host",
     ],
-    tools: ["soong_zip"],
+    tools: [
+        "soong_zip",
+        "zipsync",
+    ],
     out: ["android-cts-verifier.zip"],
-    cmd: "mkdir $(genDir)/cts-verifier &&" +
-        " unzip -q -d $(genDir)/cts-verifier $(location :android-cts-verifier) &&" +
-        " unzip -q -d $(genDir)/cts-verifier/android-cts-verifier $(location :cts-v-host) &&" +
+    cmd: "$(location zipsync) -d $(genDir)/cts-verifier $(location :android-cts-verifier) &&" +
+        " $(location zipsync) -d $(genDir)/cts-verifier/android-cts-verifier $(location :cts-v-host) &&" +
         " $(location soong_zip) -d -o $(out) -C $(genDir)/cts-verifier -D $(genDir)/cts-verifier/android-cts-verifier",
     dist: {
         targets: ["cts"],
@@ -395,6 +397,7 @@ android_ravenwood_test {
     name: "CtsVerifierAudioRtsRavenwoodTest",
     srcs: [
         "src/com/android/cts/verifier/audio/rts/base/*.java",
+        "src/com/android/cts/verifier/audio/rts/tests/*.java",
         "src/com/android/cts/verifier/audio/rts/utils/*.java",
         "src/com/android/cts/verifier/audio/rts/services/RtsHostBridgeService.java",
         "test/src/com/android/cts/verifier/audio/rts/base/*.java",

@@ -52,9 +52,8 @@ public class OboeRecorder extends Recorder {
         //
         // This can be bigger than it needs to be and it will not affect latency
         // because input FIFOs are kept near empty.
-        // Allocate enough for 100 msec of data in a stereo buffer at 48000 Hz.
-        // TODO b/418840924 use channelCount and sampleRate in build() method.
-        int capacityInFloats = 2 * 48000 / 10;
+        // Allocate enough for at least 500 msec of data across 8 channels at 192000 Hz.
+        int capacityInFloats = (int) (8 * 192000 * 0.5f);
         mUpFifo = new JavaNativeFloatFifo(JavaNativeFloatFifo.FROM_NATIVE, capacityInFloats);
         if (LOG) {
             Log.d(TAG, "OboeRecorder() JavaNativeFloatFifo capacity = " + capacityInFloats);
