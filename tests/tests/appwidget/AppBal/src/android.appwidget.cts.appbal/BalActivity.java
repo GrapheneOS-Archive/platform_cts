@@ -37,6 +37,9 @@ public class BalActivity extends Activity {
         super.onResume();
         if (!mHasRequestedAppWidget) {
             mHasRequestedAppWidget = requestAppWidget();
+            if (mHasRequestedAppWidget) {
+                finish();
+            }
         }
     }
 
