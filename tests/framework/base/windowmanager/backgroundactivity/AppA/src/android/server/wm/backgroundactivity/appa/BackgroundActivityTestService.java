@@ -18,48 +18,57 @@ package android.server.wm.backgroundactivity.appa;
 
 import android.app.PendingIntent;
 import android.app.Service;
+import android.app.sdksandbox.LoadSdkException;
+import android.app.sdksandbox.SandboxedSdk;
+import android.app.sdksandbox.SdkSandboxManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Binder;
+import android.os.Bundle;
 import android.os.IBinder;
+import android.os.OutcomeReceiver;
 import android.os.storage.StorageManager;
 
-public class BackgroundActivityTestService extends Service {
-    private final IBackgroundActivityTestService mBinder = new MyBinder();
-    private Components mA;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
-    @Override
-    public void onCreate() {
-        mA = Components.get(getApplicationContext());
-    }
+public class BackgroundActivityTestService extends Service {
+    private final MyBinder mBinder = new MyBinder(this);
 
     @Override
     public IBinder onBind(Intent intent) {
-        return createBinder(this);
+        return mBinder;
     }
 
-    static IBinder createBinder(Context context) {
-        BackgroundActivityTestService service = new BackgroundActivityTestService();
-        service.attachBaseContext(context);
-        return service.mBinder.asBinder();
+    /** Creates a binder instance for testing. */
+    public static IBinder createBinder(Context context) {
+        return new MyBinder(context);
     }
 
-    private class MyBinder extends IBackgroundActivityTestService.Stub {
+    /** Binder implementation of IBackgroundActivityTestService. */
+    public static class MyBinder extends IBackgroundActivityTestService.Stub {
+        private final Context mContext;
+
+        public MyBinder(Context context) {
+            mContext = context;
+        }
+
         @Override
         public PendingIntent generatePendingIntent(boolean isBroadcast) {
+            Components mA = Components.get(mContext);
             if (isBroadcast) {
                 // Create a pendingIntent to launch send broadcast to appA and appA will start
                 // background activity.
                 Intent newIntent = new Intent();
                 newIntent.setComponent(mA.START_ACTIVITY_RECEIVER);
-                return PendingIntent.getBroadcast(BackgroundActivityTestService.this, 0, newIntent,
+                return PendingIntent.getBroadcast(mContext, 0, newIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             } else {
                 // Create a pendingIntent to launch appA's BackgroundActivity
                 Intent newIntent = new Intent();
                 newIntent.setComponent(mA.BACKGROUND_ACTIVITY);
                 newIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                return PendingIntent.getActivity(BackgroundActivityTestService.this, 0, newIntent,
+                return PendingIntent.getActivity(mContext, 0, newIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             }
         }
@@ -68,8 +77,8 @@ public class BackgroundActivityTestService extends Service {
         public void getAndStartManageSpaceActivity() {
             final long token = Binder.clearCallingIdentity();
             try {
-                StorageManager stm = getSystemService(StorageManager.class);
-                PendingIntent pi = stm.getManageSpaceActivityIntent(getPackageName(), 0);
+                StorageManager stm = mContext.getSystemService(StorageManager.class);
+                PendingIntent pi = stm.getManageSpaceActivityIntent(mContext.getPackageName(), 0);
                 pi.send();
             } catch (PendingIntent.CanceledException e) {
                 e.printStackTrace();
@@ -82,7 +91,52 @@ public class BackgroundActivityTestService extends Service {
         @Override
         public void startActivity(Intent intent) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            BackgroundActivityTestService.this.startActivity(intent);
+            mContext.startActivity(intent);
+        }
+
+        @Override
+        public IBinder loadSdk(String sdkName) {
+            SdkSandboxManager sdkSandboxManager =
+                    mContext.getSystemService(SdkSandboxManager.class);
+            if (sdkSandboxManager == null) {
+                return null;
+            }
+            for (SandboxedSdk sdk : sdkSandboxManager.getSandboxedSdks()) {
+                if (sdk.getSharedLibraryInfo().getName().equals(sdkName)) {
+                    return sdk.getInterface();
+                }
+            }
+            CompletableFuture<SandboxedSdk> future = new CompletableFuture<>();
+            sdkSandboxManager.loadSdk(
+                    sdkName,
+                    new Bundle(),
+                    Runnable::run,
+                    new OutcomeReceiver<SandboxedSdk, LoadSdkException>() {
+                        @Override
+                        public void onResult(SandboxedSdk result) {
+                            future.complete(result);
+                        }
+
+                        @Override
+                        public void onError(LoadSdkException error) {
+                            if (error.getLoadSdkErrorCode()
+                                    == SdkSandboxManager.LOAD_SDK_ALREADY_LOADED) {
+                                for (SandboxedSdk sdk : sdkSandboxManager.getSandboxedSdks()) {
+                                    if (sdk.getSharedLibraryInfo().getName().equals(sdkName)) {
+                                        future.complete(sdk);
+                                        return;
+                                    }
+                                }
+                            }
+                            future.completeExceptionally(error);
+                        }
+                    });
+            try {
+                SandboxedSdk sandboxedSdk = future.get(15, TimeUnit.SECONDS);
+                return sandboxedSdk != null ? sandboxedSdk.getInterface() : null;
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
         }
     }
 }

@@ -17,18 +17,29 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
           package="android.server.wm.backgroundactivity.cts">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application>
         <uses-library android:name="androidx.window.extensions"
             android:required="false" />
+        <uses-sdk-library
+            android:name="com.android.sdksandbox"
+            android:versionMajor="1"
+            android:certDigest="0B:44:2D:88:FA:A7:B3:AD:23:8D:DE:29:8A:A1:9B:D5:62:03:92:0B:BF:D8:D3:EB:C8:99:33:2C:8E:E1:15:99" />
     </application>
 
     <queries>
         <package android:name="android.server.wm.backgroundactivity.appa" />
+        <package android:name="android.server.wm.backgroundactivity.appasdkhost" />
+        <package android:name="android.server.wm.backgroundactivity.appasdk" />
         <package android:name="android.server.wm.backgroundactivity.appa33" />
         <package android:name="android.server.wm.backgroundactivity.appb" />
         <package android:name="android.server.wm.backgroundactivity.appb33" />
         <package android:name="android.server.wm.backgroundactivity.appc" />
         <package android:name="android.server.wm.backgroundactivity.appc33" />
+        <package android:name="com.android.sdksandbox" />
     </queries>
 
     <instrumentation
