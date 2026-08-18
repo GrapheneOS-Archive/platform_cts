@@ -43,6 +43,9 @@ import static org.junit.Assume.assumeTrue;
 import android.Manifest;
 import android.app.PendingIntent;
 import android.app.UiAutomation;
+import android.app.sdksandbox.LoadSdkException;
+import android.app.sdksandbox.SandboxedSdk;
+import android.app.sdksandbox.SdkSandboxManager;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
@@ -52,7 +55,9 @@ import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.pm.UserInfo;
+import android.os.Bundle;
 import android.os.IBinder;
+import android.os.OutcomeReceiver;
 import android.os.ResultReceiver;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -82,6 +87,7 @@ import org.junit.Ignore;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -1170,5 +1176,139 @@ public class BackgroundActivityLaunchTest extends BackgroundActivityTestBase {
         }
         intent.putExtra(EVENT_NOTIFIER_EXTRA, eventNotifier);
         mContext.sendBroadcast(intent);
+    }
+
+    private static final ComponentName APP_A_TEST_SERVICE =
+            new ComponentName(
+                    "android.server.wm.backgroundactivity.appa",
+                    "android.server.wm.backgroundactivity.appa.BackgroundActivityTestService");
+    private static final ComponentName APP_A_BACKGROUND_ACTIVITY =
+            new ComponentName(
+                    "android.server.wm.backgroundactivity.appa",
+                    "android.server.wm.backgroundactivity.appa.BackgroundActivity");
+    private static final ComponentName APP_A_SDK_TEST_SERVICE =
+            new ComponentName(
+                    "android.server.wm.backgroundactivity.appasdk",
+                    "android.server.wm.backgroundactivity.appa.BackgroundActivityTestService");
+    private static final ComponentName APP_A_SDK_FOREGROUND_ACTIVITY =
+            new ComponentName(
+                    "android.server.wm.backgroundactivity.appasdk",
+                    "android.server.wm.backgroundactivity.appa.ForegroundActivity");
+
+    private boolean isSdkSandboxAvailable() {
+        SdkSandboxManager sdkSandboxManager = mContext.getSystemService(SdkSandboxManager.class);
+        return sdkSandboxManager != null
+                && SdkSandboxManager.getSdkSandboxState()
+                        == SdkSandboxManager.SDK_SANDBOX_STATE_ENABLED_PROCESS_ISOLATION;
+    }
+
+    private IBackgroundActivityTestService loadSdkClient() throws Exception {
+        SdkSandboxManager sdkSandboxManager = mContext.getSystemService(SdkSandboxManager.class);
+        CompletableFuture<SandboxedSdk> future = new CompletableFuture<>();
+        sdkSandboxManager.loadSdk(
+                "com.android.sdksandbox",
+                new Bundle(),
+                Runnable::run,
+                new OutcomeReceiver<SandboxedSdk, LoadSdkException>() {
+                    @Override
+                    public void onResult(SandboxedSdk result) {
+                        future.complete(result);
+                    }
+
+                    @Override
+                    public void onError(LoadSdkException error) {
+                        future.completeExceptionally(error);
+                    }
+                });
+        SandboxedSdk sandboxedSdk = future.get(15, TimeUnit.SECONDS);
+        return IBackgroundActivityTestService.Stub.asInterface(sandboxedSdk.getInterface());
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 527036109)
+    public void testSdkSandbox_whenVisible_allowed() throws Exception {
+        assumeTrue("SDK Sandbox not available on device", isSdkSandboxAvailable());
+
+        Intent intent = new Intent();
+        intent.setComponent(APP_A_SDK_FOREGROUND_ACTIVITY);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mContext.startActivity(intent);
+        mWmState.waitForValidState(APP_A_SDK_FOREGROUND_ACTIVITY);
+
+        IBackgroundActivityTestService sdkService = loadSdkClient();
+        Intent bgIntent = new Intent();
+        bgIntent.setComponent(APP_A_BACKGROUND_ACTIVITY);
+        sdkService.startActivity(bgIntent);
+
+        boolean result =
+                mWmState.waitForWithAmState(
+                        amState -> amState.containsActivity(APP_A_BACKGROUND_ACTIVITY),
+                        "AppA background activity launched from SDK Sandbox when visible");
+        assertTrue(
+                "AppA background activity should be launched from SDK Sandbox when visible",
+                result);
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 527036109)
+    public void testSdkSandbox_whenPip_blocked() throws Exception {
+        assumeTrue("SDK Sandbox not available on device", isSdkSandboxAvailable());
+        assumeTrue("Picture-in-picture not supported", supportsPip());
+
+        Intent intent = new Intent();
+        intent.setComponent(APP_A_SDK_FOREGROUND_ACTIVITY);
+        intent.putExtra("enter_pip", true);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mContext.startActivity(intent);
+        mWmState.waitForValidState(APP_A_SDK_FOREGROUND_ACTIVITY);
+        WindowManagerState.Task task = mWmState.getTaskByActivity(APP_A_SDK_FOREGROUND_ACTIVITY);
+        assertWithMessage("Pinned Window expected")
+                .that(
+                        task != null
+                                ? task.getWindowingMode()
+                                : android.app.WindowConfiguration.WINDOWING_MODE_UNDEFINED)
+                .isEqualTo(android.app.WindowConfiguration.WINDOWING_MODE_PINNED);
+
+        IBackgroundActivityTestService sdkService = loadSdkClient();
+        Intent bgIntent = new Intent();
+        bgIntent.setComponent(APP_A_BACKGROUND_ACTIVITY);
+        sdkService.startActivity(bgIntent);
+
+        boolean result =
+                mWmState.waitForWithAmState(
+                        amState -> amState.containsActivity(APP_A_BACKGROUND_ACTIVITY),
+                        "AppA background activity launched from SDK Sandbox when in PiP");
+        assertFalse(
+                "AppA background activity should not be launched from SDK Sandbox when in PiP",
+                result);
+    }
+
+    @Test
+    @AsbSecurityTest(cveBugId = 527036109)
+    public void testSdkSandbox_whenBackground_blocked() throws Exception {
+        assumeTrue("SDK Sandbox not available on device", isSdkSandboxAvailable());
+
+        Intent intent = new Intent();
+        intent.setComponent(APP_A_SDK_FOREGROUND_ACTIVITY);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mContext.startActivity(intent);
+        mWmState.waitForValidState(APP_A_SDK_FOREGROUND_ACTIVITY);
+
+        pressHomeButton();
+        mWmState.waitForAppTransitionIdleOnDisplay(DEFAULT_DISPLAY);
+
+        IBackgroundActivityTestService sdkService = loadSdkClient();
+        Intent bgIntent = new Intent();
+        bgIntent.setComponent(APP_A_BACKGROUND_ACTIVITY);
+        sdkService.startActivity(bgIntent);
+
+        boolean result =
+                mWmState.waitForWithAmState(
+                        amState -> amState.containsActivity(APP_A_BACKGROUND_ACTIVITY),
+                        "AppA background activity launched from SDK Sandbox when in background");
+        assertFalse(
+                "AppA background activity should not be launched from SDK Sandbox when in"
+                    + " background",
+                result);
     }
 }
