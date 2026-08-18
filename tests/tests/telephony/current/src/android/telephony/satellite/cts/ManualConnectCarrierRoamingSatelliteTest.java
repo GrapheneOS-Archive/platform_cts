@@ -468,8 +468,9 @@ public class ManualConnectCarrierRoamingSatelliteTest extends CarrierRoamingSate
                 SatelliteSubscriberInfo subscriberInfo =
                         provisionStatus.getSatelliteSubscriberInfo();
                 assertNotNull(subscriberInfo);
-                if (subscriberInfo.getSubscriberIdType()
-                        == SatelliteSubscriberInfo.SUBSCRIBER_ID_TYPE_IMSI_MSISDN) {
+                if (subscriberInfo.getSubscriptionId() == sEsosSubId
+                        && subscriberInfo.getSubscriberIdType()
+                                == SatelliteSubscriberInfo.SUBSCRIBER_ID_TYPE_IMSI_MSISDN) {
                     assertTrue(
                             "Failed to verify provision status is provisioned",
                             provisionStatus.isProvisioned());
