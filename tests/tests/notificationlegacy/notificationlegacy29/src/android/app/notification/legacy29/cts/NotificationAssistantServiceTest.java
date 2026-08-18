@@ -1978,62 +1978,7 @@ public class NotificationAssistantServiceTest {
     @Test
     @EnsureHasPermission(INTERACT_ACROSS_USERS)
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
-    public void testReceiveEnqueuedProfileNotification_flagOn() throws Exception {
-        setUpListeners();
-        UserReference profile = workProfile(sDeviceState);
-        assertThat(profile).isNotNull();
-        int profileId = profile.userHandle().getIdentifier();
-        try {
-            // Set up profile's notification manager & context to be able to send a notification for
-            // the profile user
-            setUpForProfile(profileId);
-
-            // Send one notification for profile & one notification for the parent user. We expect
-            // the assistant to see both.
-            CountDownLatch enqueuedLatch = mAssistant.setEnqueuedLatch(2);
-            sendNotificationAsProfile(1);
-            sendNotification(2, null, ICON_ID);
-            enqueuedLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
-
-            assertThat(mAssistant.mEnqueued).hasSize(2);
-        } finally {
-            tearDownForProfile(profileId);
-        }
-    }
-
-    @Test
-    @EnsureHasPermission(INTERACT_ACROSS_USERS)
-    @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
-    public void testReceiveProfileNotification_flagOn() throws Exception {
-        setUpListeners();
-        UserReference profile = workProfile(sDeviceState);
-        assertThat(profile).isNotNull();
-        int profileId = profile.userHandle().getIdentifier();
-        try {
-            // Set up profile's notification manager & context to be able to send a notification for
-            // the profile user
-            setUpForProfile(profileId);
-
-            // Send one notification for profile & one notification for the parent user. We expect
-            // the assistant to see both.
-            CountDownLatch postedLatch = mAssistant.setPostedLatch(2);
-            sendNotificationAsProfile(1);
-            sendNotification(2, null, ICON_ID);
-            postedLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
-
-            assertThat(mAssistant.mPosted).hasSize(2);
-        } finally {
-            tearDownForProfile(profileId);
-        }
-    }
-
-    @Test
-    @EnsureHasPermission(INTERACT_ACROSS_USERS)
-    @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
-    @RequiresFlagsDisabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
-    public void testDoesNotReceiveProfileNotification_flagOff() throws Exception {
+    public void testDoesNotReceiveProfileNotification() throws Exception {
         setUpListeners();
         UserReference profile = workProfile(sDeviceState);
         assertThat(profile).isNotNull();
@@ -2063,70 +2008,7 @@ public class NotificationAssistantServiceTest {
     @Test
     @EnsureHasPermission(INTERACT_ACROSS_USERS)
     @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
-    @RequiresFlagsEnabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
-    public void testCanAdjustProfileNotification_flagOn() throws Exception {
-        setUpListeners();
-        UserReference profile = workProfile(sDeviceState);
-        assertThat(profile).isNotNull();
-        int profileId = profile.userHandle().getIdentifier();
-
-        // default for this adjustment is true, don't reset unless we gain some evidence otherwise
-        boolean hadImportanceAdjustment = true;
-        try {
-            // Set up profile's notification manager & context to be able to send a notification for
-            // the profile user
-            setUpForProfile(profileId);
-
-            // allow assistant adjustment for profile if needed
-            hadImportanceAdjustment = mProfileNm.getAllowedAssistantAdjustments().contains(
-                    KEY_IMPORTANCE);
-            if (!hadImportanceAdjustment) {
-                mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
-                mProfileNm.allowAssistantAdjustment(KEY_IMPORTANCE);
-                mUi.dropShellPermissionIdentity();
-            }
-            assertThat(mProfileNm.getAllowedAssistantAdjustments()).contains(KEY_IMPORTANCE);
-
-            CountDownLatch postedLatch = mAssistant.setPostedLatch(1);
-            sendNotificationAsProfile(1);
-            postedLatch.await(SLEEP_TIME, TimeUnit.MILLISECONDS);
-
-            StatusBarNotification sbn = mHelper.findPostedNotification(
-                    null, 1, NotificationHelper.SEARCH_TYPE.POSTED);
-            NotificationListenerService.Ranking out = new NotificationListenerService.Ranking();
-            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
-
-            int currentImportance = out.getImportance();
-            int newImportance = currentImportance == NotificationManager.IMPORTANCE_DEFAULT
-                    ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT;
-
-            Bundle signals = new Bundle();
-            signals.putInt(KEY_IMPORTANCE, newImportance);
-            Adjustment adjustment = new Adjustment(sbn.getPackageName(), sbn.getKey(), signals, "",
-                    sbn.getUser());
-
-            mAssistant.adjustNotification(adjustment);
-            Thread.sleep(SLEEP_TIME); // wait for adjustment to be processed
-
-            mNotificationListenerService.mRankingMap.getRanking(sbn.getKey(), out);
-
-            // adjustment for profile notification should be allowed
-            assertEquals(newImportance, out.getImportance());
-        } finally {
-            if (!hadImportanceAdjustment) {
-                mUi.adoptShellPermissionIdentity("android.permission.STATUS_BAR_SERVICE");
-                mProfileNm.disallowAssistantAdjustment(KEY_IMPORTANCE);
-                mUi.dropShellPermissionIdentity();
-            }
-            tearDownForProfile(profileId);
-        }
-    }
-
-    @Test
-    @EnsureHasPermission(INTERACT_ACROSS_USERS)
-    @EnsureHasWorkProfile(installInstrumentedApp = TRUE)
-    @RequiresFlagsDisabled(android.app.Flags.FLAG_NM_CONTEXTUAL_DISPLAY_LAUNCH)
-    public void testCannotAdjustProfileNotification_flagOff() throws Exception {
+    public void testCannotAdjustProfileNotification() throws Exception {
         setUpListeners();
         UserReference profile = workProfile(sDeviceState);
         assertThat(profile).isNotNull();
