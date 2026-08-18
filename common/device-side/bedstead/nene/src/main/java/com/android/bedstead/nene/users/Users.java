@@ -550,12 +550,10 @@ public final class Users {
         }
     }
 
-    /** Checks if private profile usertupe is supported on the device */
+    /** Checks if private profile user type is supported on the device */
     public boolean canAddPrivateProfile() {
         if (Versions.meetsMinimumSdkVersionRequirement(VANILLA_ICE_CREAM)) {
-            try (PermissionContext p = TestApis.permissions().withPermission(CREATE_USERS)) {
-                return TestApisReflectionKt.canAddPrivateProfile(sUserManager);
-            }
+            return supportedType(UserType.PRIVATE_PROFILE_TYPE_NAME) != null;
         }
         return false;
     }

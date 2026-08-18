@@ -32,7 +32,7 @@ import java.lang.annotation.Target;
  * Mark that a test method should run only if private space is supported on the device.
  *
  * <p>Your test configuration may be configured so that this test is only run on a user which
- * supports private space. The annotation uses {@code android.os.UserManager#canAddPrivateProfile()}
+ * supports private space. The annotation uses {@code com.android.bedstead.nene.users.Users#canAddPrivateProfile()}
  * to check if private space is supported.
  */
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE, ElementType.TYPE})
