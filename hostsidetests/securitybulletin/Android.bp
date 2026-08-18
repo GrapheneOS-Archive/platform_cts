@@ -35,6 +35,7 @@ java_test_host {
         "tradefed",
     ],
     device_common_data: [
+        ":CVE_2026_58899",
         ":CtsHostLaunchAnyWhereApp",
         ":MainlineModuleDetector",
         ":hotspot",
