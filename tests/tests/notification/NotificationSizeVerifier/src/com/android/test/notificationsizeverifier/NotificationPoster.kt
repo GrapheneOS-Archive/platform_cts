@@ -27,6 +27,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import android.util.Log
+import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.core.content.FileProvider
 import java.io.File
@@ -214,7 +215,7 @@ class NotificationPoster(private val context: Context, private val stripSizeByte
      */
     fun postUriNotification(notificationId: Int, shouldExceed: Boolean, shouldStrip: Boolean) {
         val targetBitmapBytes =
-        if (shouldExceed) stripSizeBytes.toLong() * 2L else stripSizeBytes.toLong() / 4L
+            if (shouldExceed) stripSizeBytes.toLong() * 2L else stripSizeBytes.toLong() / 4L
         val color = Color.RED
         val fileName = "test_image_$notificationId.png"
 
@@ -225,8 +226,23 @@ class NotificationPoster(private val context: Context, private val stripSizeByte
         }
 
         val remoteViews =
-                RemoteViews(context.packageName, R.layout.custom_notification_image)
-        remoteViews.setImageViewUri(R.id.custom_notification_imageView, imageUri)
+                RemoteViews(context.packageName, R.layout.custom_notification_image_list)
+
+        // RemoteViews will downscale images, so we need to make sure to exceed the size anyway.
+        // We ensure that we generate enough images to exceed the limit.
+        val maxImageWidth = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            200f,
+            context.resources.displayMetrics
+        )
+        val byteSizeOfMaxImage = maxImageWidth * maxImageWidth * 4f
+        val numImages = ceil((targetBitmapBytes / byteSizeOfMaxImage).coerceAtLeast(1f)).toInt()
+        Log.i("NotificationPoster", "Rendering $numImages into notification.")
+        repeat(numImages) {
+            val imageViews = RemoteViews(context.packageName, R.layout.custom_notification_image)
+            imageViews.setImageViewUri(R.id.custom_notification_imageView, imageUri)
+            remoteViews.addView(R.id.custom_notification_imageLayout, imageViews)
+        }
 
         val title = "Test Notification (Expand it)"
         val contentText = if (shouldStrip) {
