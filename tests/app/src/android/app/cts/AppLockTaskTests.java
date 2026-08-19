@@ -231,9 +231,12 @@ public class AppLockTaskTests {
             final Intent intentA2 = new Intent(mTargetContext, MockActivity.class);
             task.startActivity(mTargetContext, intentA2, null);
 
+            // Wait for activity b to be stopped to ensure activity a2 has fully launched and taken
+            // over the foreground before navigating away.
+            mWmState.waitForActivityState(APP_LOCK_SUPPORTED_COMPONENT_NAME, STATE_STOPPED);
+
             mDevice.pressHome();
-            mWmState.waitForActivityState(new ComponentName(mTargetContext, MockActivity.class),
-                    STATE_STOPPED);
+            mWmState.waitForHomeActivityVisible();
 
             // Enable App Lock to App B.
             try (AutoCloseable withLockScreen = new LockSettingsUtil(mTargetContext)
@@ -242,6 +245,9 @@ public class AppLockTaskTests {
                             APP_LOCK_SUPPORTED_PACKAGE_NAME, mTargetContext.getPackageManager())) {
                 // Verify, with App Lock enabled to App B, biometric authentication should not be
                 // required for activity a2 of App A, when the task is moved to the front.
+                // A brief delay is needed to ensure the App Lock state is propagated from the
+                // package manager to the system before bringing the task to the front.
+                SystemClock.sleep(APP_LOCK_PROCESSING_TIME_MS);
                 task.moveToFront();
                 final ComponentName activityA2 = new ComponentName(mTargetContext,
                         MockActivity.class);
