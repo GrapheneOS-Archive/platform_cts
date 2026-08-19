@@ -35,6 +35,7 @@ import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTO
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_MARK_MEDIA_AS_FAV_API_CALL;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_QUERY_DELETED_FILES_CALL;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_QUERY_DELETED_FILES_VALUE;
+import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIASTORE_QUERY_MEDIA_CALL;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.MEDIA_PROVIDER_INTENT_EXCEPTION;
 import static src.android.provider.cts.media.modern.MediaStoreTestUtils.QUERY_TYPE;
 
@@ -78,6 +79,9 @@ public class ModernMediaProviderTestHelper extends Activity {
                     returnIntent = callQueryDeletedFiles(queryType);
                     break;
                 }
+                case MEDIASTORE_QUERY_MEDIA_CALL:
+                    returnIntent = callQueryMedia(queryType);
+                    break;
                 case "null":
                 default:
                     throw new IllegalStateException(
@@ -227,6 +231,25 @@ public class ModernMediaProviderTestHelper extends Activity {
         } catch (Exception ex) {
             intent.putExtra(IS_CALL_SUCCESSFUL, false);
             intent.putExtra(MEDIASTORE_MARK_FILE_AS_RESTORE_EXCEPTION, ex);
+        }
+        return intent;
+    }
+
+    private Intent callQueryMedia(String queryType) {
+        final Intent intent = new Intent(queryType);
+        final Uri uri = getIntent().getParcelableExtra(Intent.EXTRA_STREAM);
+        final String[] projection = getIntent().getStringArrayExtra(Intent.EXTRA_INDEX);
+
+        try (Cursor c = getContentResolver().query(uri, projection, null, null)) {
+            intent.putExtra(IS_CALL_SUCCESSFUL, c != null);
+            if (c != null && c.moveToFirst()) {
+                for (int i = 0; i < c.getColumnCount(); i++) {
+                    intent.putExtra(c.getColumnName(i), c.getString(i));
+                }
+            }
+        } catch (Exception ex) {
+            intent.putExtra(IS_CALL_SUCCESSFUL, false);
+            intent.putExtra(MEDIA_PROVIDER_INTENT_EXCEPTION, ex);
         }
         return intent;
     }

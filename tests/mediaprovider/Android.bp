@@ -57,6 +57,24 @@ android_test_helper_app {
     ],
 }
 
+android_test_helper_app {
+    name: "CtsMediaProviderTestAppLegacy",
+    manifest: "MediaProviderTestHelper/MediaProviderTestAppLegacy.xml",
+    sdk_version: "test_current",
+    target_sdk_version: "28",
+    min_sdk_version: "28",
+    srcs: ["MediaProviderTestHelper/src/**/*.java"],
+    static_libs: [
+        "mediaprovider_flags_java_lib",
+        "cts-media-provider-lib",
+    ],
+    // Tag as a CTS artifact
+    test_suites: [
+        "general-tests",
+        "mts-mediaprovider",
+    ],
+}
+
 android_test {
     name: "CtsMediaProviderTestCases",
     defaults: ["cts_defaults"],

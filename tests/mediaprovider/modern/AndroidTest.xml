@@ -36,6 +36,7 @@
         <option name="test-file-name" value="CtsMediaProviderTestAppA.apk" />
         <option name="test-file-name" value="CtsMediaProviderTestAppB.apk" />
         <option name="test-file-name" value="CtsMediaProviderTestAppC.apk" />
+        <option name="test-file-name" value="CtsMediaProviderTestAppLegacy.apk" />
     </target_preparer>
     <test class="com.android.tradefed.testtype.AndroidJUnitTest" >
         <option name="package" value="android.provider.cts.media.modern" />
