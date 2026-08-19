@@ -31,6 +31,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -10202,6 +10203,8 @@ public class TextViewTest {
     @Test
     @RequiresFlagsEnabled(android.widget.flags.Flags.FLAG_ENABLE_CONTEXT_MENU_LOOK_UP)
     public void testLookUpTextContextMenu() throws Throwable {
+        assumeFalse("Look up context menu is not supported on Watch", isWatch());
+
         // Initialize TextView with some text
         initTextViewForTypingOnUiThread();
         final String text = "Search text";

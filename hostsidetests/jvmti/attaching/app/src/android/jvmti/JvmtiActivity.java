@@ -18,18 +18,8 @@ package android.jvmti;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.util.Log;
-import android.net.LocalSocket;
-import android.net.LocalSocketAddress;
 import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
-import java.lang.Override;
-
 import java.io.PrintStream;
-import java.nio.charset.Charset;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 
 /**
  * A specialized activity. This is separate from the other agent tests as we can't use
@@ -37,45 +27,21 @@ import java.net.InetSocketAddress;
  */
 public class JvmtiActivity extends Activity {
 
-    private static final String SOCK_NAME = "CtsJvmtiAttachingHostTestCases_SOCKET";
+    public static volatile String sResult = null;
     private final static String APP_DESCRIPTOR = "Landroid/jvmti/JvmtiApplication;";
+
     @Override
     public void onCreate(Bundle icicle) {
         super.onCreate(icicle);
         try {
-          runTest();
-          returnResult("SUCCESS");
+            runTest();
+            sResult = "SUCCESS";
         } catch (Throwable e) {
-          ByteArrayOutputStream baos = new ByteArrayOutputStream();
-          e.printStackTrace(new PrintStream(baos));
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            e.printStackTrace(new PrintStream(baos));
 
-          returnResult("FAILED: " + baos.toString());
+            sResult = "FAILED: " + baos.toString();
         }
-    }
-
-    void returnResult(final String s) {
-      // Annoying, well-intentioned, 'initial' checks prevent us from performing network actions on
-      // the current thread. Create another one and wait for it.
-      Thread t = new Thread(() -> {
-          try (LocalSocket ls = new LocalSocket()) {
-              // LocalSocket doesn't support timeout. It doesn't really matter since the host-side
-              // has one.
-              ls.connect(new LocalSocketAddress(SOCK_NAME));
-              DataOutputStream dos = new DataOutputStream(ls.getOutputStream());
-              dos.writeUTF(s);
-              dos.flush();
-              // Wait for the other end to close the connection.
-              while (-1 != ls.getInputStream().read()) {}
-          } catch (IOException e) {
-              ByteArrayOutputStream baos = new ByteArrayOutputStream();
-              e.printStackTrace(new PrintStream(baos));
-              Log.wtf("JvmtiActivity", "Could not connect to result socket! " + e + baos.toString());
-          }
-      });
-      t.start();
-      try {
-        t.join();
-      } catch (Exception e) {}
     }
 
     public void runTest() throws Exception {

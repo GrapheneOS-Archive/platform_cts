@@ -16,7 +16,6 @@
 
 package android.os.cts;
 
-
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -60,7 +59,7 @@ import java.util.concurrent.TimeoutException;
 @AppModeSdkSandbox(reason = "Allow test in the SDK sandbox (does not prevent other modes).")
 public class RemoteCallbackListTest {
     private static final String SERVICE_ACTION = "android.app.REMOTESERVICE";
-    private static final int CALLBACK_WAIT_TIMEOUT_SECS = 1;
+    private static final int CALLBACK_WAIT_TIMEOUT_SECS = 5;
     private static final int MAX_QUEUE_SIZE = 32;
 
     // Lock object

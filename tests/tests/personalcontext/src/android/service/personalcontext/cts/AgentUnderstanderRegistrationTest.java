@@ -26,6 +26,7 @@ import android.Manifest;
 import android.app.Instrumentation;
 import android.app.personalcontext.PersonalContextManager;
 import android.app.personalcontext.understander.RegistrationResponse;
+import android.app.role.RoleManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -46,6 +47,7 @@ import androidx.test.uiautomator.Until;
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
 import com.android.bedstead.nene.TestApis;
+import com.android.bedstead.nene.roles.RoleContext;
 import com.android.bedstead.permissions.PermissionContext;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
@@ -56,7 +58,9 @@ import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TestRule;
 import org.junit.runner.RunWith;
+import org.junit.runners.model.Statement;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -91,10 +95,6 @@ public class AgentUnderstanderRegistrationTest {
                     TEST_APP_PACKAGE_NAME,
                     "android.personalcontext.cts.testapp.components.EmptyActivity");
 
-    private static final String TEST_ASSISTANT_COMPONENT =
-            TEST_APP_PACKAGE_NAME
-                    + "/android.personalcontext.cts.testapp.components.MyVoiceInteractionService";
-
     @Rule
     public final EnableComponentRule mEnableUnderstanderRule =
             new EnableComponentRule(AGENT_UNDERSTANDER_COMPONENT);
@@ -104,25 +104,33 @@ public class AgentUnderstanderRegistrationTest {
             new AllowlistPccPackageRule(TEST_APP_PACKAGE_NAME);
 
     @Rule
-    public final SettingsStateChangerRule mAssistantRule =
-            new SettingsStateChangerRule(
-                    InstrumentationRegistry.getInstrumentation().getTargetContext(),
-                    "assistant",
-                    TEST_ASSISTANT_COMPONENT);
+    public final TestRule mAssistantRoleRule =
+            (base, description) ->
+                    new Statement() {
+                        @Override
+                        public void evaluate() throws Throwable {
+                            try (RoleContext unusedRole =
+                                    TestApis.packages()
+                                            .find(TEST_APP_PACKAGE_NAME)
+                                            .setAsRoleHolder(RoleManager.ROLE_ASSISTANT)) {
+                                base.evaluate();
+                            }
+                        }
+                    };
 
     @Rule
     public final SettingsStateChangerRule mEnabledUnderstandersRule =
             new SettingsStateChangerRule(
                     InstrumentationRegistry.getInstrumentation().getTargetContext(),
                     "personal_context_enabled_understander_components",
-                    null);
+                    "");
 
     @Rule
     public final SettingsStateChangerRule mPreviouslyEnabledUnderstandersRule =
             new SettingsStateChangerRule(
                     InstrumentationRegistry.getInstrumentation().getTargetContext(),
                     "personal_context_previously_enabled_understander_components",
-                    null);
+                    "");
 
     private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
     private Context mContext;

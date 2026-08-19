@@ -45,6 +45,9 @@ import com.android.bedstead.enterprise.workProfile
 import com.android.bedstead.flags.annotations.RequireFlagsEnabled
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
+import com.android.bedstead.harrier.annotations.RequireNotAutomotive
+import com.android.bedstead.harrier.annotations.RequireNotTv
+import com.android.bedstead.harrier.annotations.RequireNotWatch
 import com.android.bedstead.multiuser.additionalUser
 import com.android.bedstead.multiuser.annotations.EnsureHasAdditionalUser
 import com.android.bedstead.multiuser.annotations.RequireRunOnPrivateProfile
@@ -600,6 +603,9 @@ class AppInteractionManagerTest {
         }
     }
 
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @ApiTest(apis = ["android.app.AppInteractionManager#createSession"])
     @Test
     @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
@@ -772,8 +778,16 @@ class AppInteractionManagerTest {
     private fun getAppInteractionFlags(
         interactorPackageName: String = APP_FUNCTION_INTERACTOR_PKG_NAME,
         targetPackageName: String = APP_FUNCTION_TARGET_PKG_NAME,
-    ): Int = callWithShellPermissionIdentity {
-        appInteractionManager.getAccessFlags(interactorPackageName, targetPackageName)
+    ): Int {
+        TestApis
+            .permissions()
+            .withPermission(Manifest.permission.MANAGE_APP_INTERACTION_ACCESS)
+            .use {
+                return appInteractionManager.getAccessFlags(
+                    interactorPackageName,
+                    targetPackageName
+                )
+            }
     }
 
     private fun updateFlags(
@@ -781,13 +795,18 @@ class AppInteractionManagerTest {
         flags: Int,
         interactorPackageName: String = APP_FUNCTION_INTERACTOR_PKG_NAME,
         targetPackageName: String = APP_FUNCTION_TARGET_PKG_NAME,
-    ) = callWithShellPermissionIdentity {
-        appInteractionManager.updateAccessFlags(
-            interactorPackageName,
-            targetPackageName,
-            flagMask,
-            flags,
-        )
+    ) {
+        TestApis
+            .permissions()
+            .withPermission(Manifest.permission.MANAGE_APP_INTERACTION_ACCESS)
+            .use {
+                appInteractionManager.updateAccessFlags(
+                    interactorPackageName,
+                    targetPackageName,
+                    flagMask,
+                    flags,
+                )
+            }
     }
 
     /** Install an existing package to the user. */

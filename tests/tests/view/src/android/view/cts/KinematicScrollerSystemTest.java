@@ -47,27 +47,36 @@ public class KinematicScrollerSystemTest {
     private static final long INITIAL_TIME_MILLIS = 0;
 
     // Default configurations for testing
-    private static final float LAMINAR_DECELERATION = 1.8f;
+    private static final float FAST_LAMINAR_DECELERATION = 1.6f;
+    private static final float SLOW_LAMINAR_DECELERATION = 2.3f;
+    private static final float FAST_FLING_VELOCITY_THRESHOLD = 7000f;
+    private static final float SLOW_FLING_VELOCITY_THRESHOLD = 1000f;
     private static final float FINAL_APPROACH_DECELERATION = 50f;
     private static final float VELOCITY_DECELERATION_THRESHOLD = 600f;
-    private static final float SLOW_FLING_VELOCITY_THRESHOLD = 300f;
+    private static final float MICRO_FLING_VELOCITY_THRESHOLD = 300f;
     private static final float VELOCITY_ACCUMULATION_THRESHOLD = 400f;
     private static final float MAXIMUM_ACCUMULATED_VELOCITY = 5000f;
     private static final long VELOCITY_ACCUMULATION_TIME_MILLIS = 50;
 
     private KinematicScrollerSystem mUnderTest;
 
+    private KinematicScrollerSystem createScroller() {
+        return KinematicScrollerSystem.createDefaultScroller(
+                FAST_LAMINAR_DECELERATION,
+                SLOW_LAMINAR_DECELERATION,
+                FAST_FLING_VELOCITY_THRESHOLD,
+                SLOW_FLING_VELOCITY_THRESHOLD,
+                FINAL_APPROACH_DECELERATION,
+                VELOCITY_DECELERATION_THRESHOLD,
+                MICRO_FLING_VELOCITY_THRESHOLD,
+                VELOCITY_ACCUMULATION_THRESHOLD,
+                MAXIMUM_ACCUMULATED_VELOCITY,
+                VELOCITY_ACCUMULATION_TIME_MILLIS);
+    }
+
     @Before
     public void setUp() {
-        mUnderTest =
-                KinematicScrollerSystem.createDefaultScroller(
-                        LAMINAR_DECELERATION,
-                        FINAL_APPROACH_DECELERATION,
-                        VELOCITY_DECELERATION_THRESHOLD,
-                        SLOW_FLING_VELOCITY_THRESHOLD,
-                        VELOCITY_ACCUMULATION_THRESHOLD,
-                        MAXIMUM_ACCUMULATED_VELOCITY,
-                        VELOCITY_ACCUMULATION_TIME_MILLIS);
+        mUnderTest = createScroller();
     }
 
     @Test
@@ -272,15 +281,7 @@ public class KinematicScrollerSystemTest {
     public void copyFrom_copiesOriginalState() {
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
 
-        KinematicScrollerSystem copy =
-                KinematicScrollerSystem.createDefaultScroller(
-                        LAMINAR_DECELERATION,
-                        FINAL_APPROACH_DECELERATION,
-                        VELOCITY_DECELERATION_THRESHOLD,
-                        SLOW_FLING_VELOCITY_THRESHOLD,
-                        VELOCITY_ACCUMULATION_THRESHOLD,
-                        MAXIMUM_ACCUMULATED_VELOCITY,
-                        VELOCITY_ACCUMULATION_TIME_MILLIS);
+        KinematicScrollerSystem copy = createScroller();
 
         copy.copyFrom(mUnderTest);
         assertEquals(
@@ -302,15 +303,7 @@ public class KinematicScrollerSystemTest {
     @Test
     public void copyFrom_onStateChangeInCopy_originalDoesNotChange() {
         mUnderTest.setInitialState(INITIAL_POSITION, INITIAL_VELOCITY, INITIAL_TIME_MILLIS);
-        KinematicScrollerSystem copy =
-                KinematicScrollerSystem.createDefaultScroller(
-                        LAMINAR_DECELERATION,
-                        FINAL_APPROACH_DECELERATION,
-                        VELOCITY_DECELERATION_THRESHOLD,
-                        SLOW_FLING_VELOCITY_THRESHOLD,
-                        VELOCITY_ACCUMULATION_THRESHOLD,
-                        MAXIMUM_ACCUMULATED_VELOCITY,
-                        VELOCITY_ACCUMULATION_TIME_MILLIS);
+        KinematicScrollerSystem copy = createScroller();
         copy.copyFrom(mUnderTest);
 
         copy.advanceTo(INITIAL_TIME_MILLIS + 100L);
@@ -366,5 +359,30 @@ public class KinematicScrollerSystemTest {
                 multiplier,
                 mUnderTest.getDragMultiplier(),
                 0.0f);
+    }
+
+    @Test
+    public void higherVelocityFling_travelsFurtherPerVelocityUnit() {
+        float slowVelocity = SLOW_FLING_VELOCITY_THRESHOLD - 100f;
+        float fastVelocity = FAST_FLING_VELOCITY_THRESHOLD + 100f;
+        long targetTime = INITIAL_TIME_MILLIS + 100L;
+
+        KinematicScrollerSystem slowFlingScroller = createScroller();
+        slowFlingScroller.setInitialState(INITIAL_POSITION, slowVelocity, INITIAL_TIME_MILLIS);
+        slowFlingScroller.advanceTo(targetTime);
+
+        KinematicScrollerSystem fastFlingScroller = createScroller();
+        fastFlingScroller.setInitialState(INITIAL_POSITION, fastVelocity, INITIAL_TIME_MILLIS);
+        fastFlingScroller.advanceTo(targetTime);
+
+        float slowRelativeDistance =
+                (slowFlingScroller.getCurrentPosition() - INITIAL_POSITION) / slowVelocity;
+        float fastRelativeDistance =
+                (fastFlingScroller.getCurrentPosition() - INITIAL_POSITION) / fastVelocity;
+
+        assertTrue(
+                "A faster fling should experience less relative drag per unit of velocity than a"
+                        + " slower fling",
+                fastRelativeDistance > slowRelativeDistance);
     }
 }

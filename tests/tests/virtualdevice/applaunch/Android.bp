@@ -32,6 +32,7 @@ android_test {
         "android.multiuser.flags-aconfig-java",
         "CtsVirtualDeviceCommonLib",
         "CtsDefaultCameraAccessTestBaseLib",
+        "com.android.window.flags.window-aconfig-java",
     ],
 
     srcs: [

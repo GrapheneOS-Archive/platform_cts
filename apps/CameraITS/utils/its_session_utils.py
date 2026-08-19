@@ -166,6 +166,7 @@ _BIT_HLG10 = 0x01  # bit 1 for feature mask
 _BIT_STABILIZATION = 0x02  # bit 2 for feature mask
 _CAMERA_RESTART_DELAY_SEC = 10
 _CAMERA_SERVER_START_DELAY_SEC = 2
+_CAMERA_SWITCH_DELAY_SEC = 3
 
 
 class TestPassingStatus(enum.Enum):
@@ -1829,11 +1830,21 @@ class ItsSession(object):
       except ValueError:
         physical_camera_id = None
       physical_camera_ids.append(physical_camera_id)
+      # Pause for JCA preview stabilization
+      time.sleep(_CAMERA_SWITCH_DELAY_SEC)
       # Take capture
       dut.ui(res=ui_interaction_utils.CAPTURE_BUTTON_RESOURCE_ID).click()
-      dut.ui(
+      capture_success = dut.ui(
           text=ui_interaction_utils.UI_IMAGE_CAPTURE_SUCCESS_TEXT).wait.exists(
-              ui_interaction_utils.UI_OBJECT_WAIT_TIME_SECONDS)
+              ui_interaction_utils.UI_IMAGE_CAPTURE_SUCCESS_WAIT_TIME_SECONDS)
+      if not capture_success:
+        dut.take_screenshot(
+            log_path, prefix='capture_failed_image_capture_success_not_found')
+        logging.debug('JCA UI dump on capture failure: %s', dut.ui.dump())
+        raise AssertionError(
+            'JCA capture failed: "Image Capture Success" text not found '
+            'after capture click!'
+        )
       dut.ui(text=ui_interaction_utils.UI_IMAGE_CAPTURE_SUCCESS_TEXT).wait.gone(
           ui_interaction_utils.UI_OBJECT_WAIT_TIME_SECONDS)
     # TODO: b/404350495 - Handle the case where the image is still not saved.

@@ -73,8 +73,11 @@ public class RegisteredAppStoreTransitionUiTest extends ActivityManagerTestBase 
     private static final String ALLOWLIST_STORE_URL = "https://example.com/store";
     private static final String PLACEHOLDER_PACKAGE_NAME = "com.example.placeholder.store";
 
+    private static final String TEST_APK_DIR = "/data/local/tmp/cts/registeredappstore/";
     private static final String TEST_APK_PATH =
-            "/data/local/tmp/cts/registeredappstore/CtsInstallerCujTestRegisteredAppStoreApp.apk";
+            TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreApp.apk";
+    private static final String TEST_MISSING_CANDIDATE_APK_PATH =
+            TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreMissingShowAppInfoApp.apk";
 
     private RoleManager mRoleManager;
 
@@ -184,6 +187,61 @@ public class RegisteredAppStoreTransitionUiTest extends ActivityManagerTestBase 
         assertThat(mWmState.isWindowSurfaceShown(GAINED_DIALOG_WINDOW)).isFalse();
     }
 
+    @Test
+    public void testUpdateGainsCandidateDisplaysGainedDialog() throws Exception {
+        // 1. Allowlist the package first
+        allowlistPackage(ALLOWLIST_DEV_NAME, ALLOWLIST_STORE_URL);
+
+        // 2. Install missing candidate version initially (does NOT qualify for role)
+        installMissingCandidatePackage();
+
+        // 3. Launch activity and assert NO warning dialog is displayed
+        launchActivity(TEST_ACTIVITY);
+        mWmState.assertActivityDisplayed(TEST_ACTIVITY);
+        assertThat(mWmState.isWindowSurfaceShown(GAINED_DIALOG_WINDOW)).isFalse();
+
+        // 4. Update the package to the qualified version and wait for role status to update (gains
+        // role)
+        executeAndWaitForRoleHolderStatus(this::installPackage, true);
+
+        // 5. Force-stop and launch activity, assert GAINED warning dialog is displayed
+        forceStopPackage();
+        launchActivityAndAssertWindowDisplayed(GAINED_DIALOG_WINDOW);
+
+        // 6. Dismiss dialog and verify transition state is cleared on relaunch
+        pressBackButton();
+        mWmState.waitForWindowSurfaceShown(GAINED_DIALOG_WINDOW, false);
+        forceStopPackage();
+        launchActivity(TEST_ACTIVITY);
+        mWmState.assertActivityDisplayed(TEST_ACTIVITY);
+        assertThat(mWmState.isWindowSurfaceShown(GAINED_DIALOG_WINDOW)).isFalse();
+    }
+
+    @Test
+    public void testUpdateLosesCandidateDisplaysLostDialog() throws Exception {
+        // 1. Allowlist the package first
+        allowlistPackage(ALLOWLIST_DEV_NAME, ALLOWLIST_STORE_URL);
+
+        // 2. Install qualified version and wait for role status to update (holds role)
+        executeAndWaitForRoleHolderStatus(this::installPackage, true);
+
+        // 3. Update the package to the missing candidate version and wait for role status to update
+        // (loses role)
+        executeAndWaitForRoleHolderStatus(this::installMissingCandidatePackage, false);
+
+        // 4. Force-stop and launch activity, assert LOST warning dialog is displayed
+        forceStopPackage();
+        launchActivityAndAssertWindowDisplayed(LOST_DIALOG_WINDOW);
+
+        // 5. Dismiss dialog and verify transition state is cleared on relaunch
+        pressBackButton();
+        mWmState.waitForWindowSurfaceShown(LOST_DIALOG_WINDOW, false);
+        forceStopPackage();
+        launchActivity(TEST_ACTIVITY);
+        mWmState.assertActivityDisplayed(TEST_ACTIVITY);
+        assertThat(mWmState.isWindowSurfaceShown(LOST_DIALOG_WINDOW)).isFalse();
+    }
+
     private void allowlistPackage(String devName, String devUrl) {
         String devNameKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME;
         String devUrlKey = AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL;
@@ -227,7 +285,11 @@ public class RegisteredAppStoreTransitionUiTest extends ActivityManagerTestBase 
     }
 
     private void installPackage() {
-        executeShellCommand("pm install -t -g " + TEST_APK_PATH);
+        executeShellCommand("pm install -r -t -g " + TEST_APK_PATH);
+    }
+
+    private void installMissingCandidatePackage() {
+        executeShellCommand("pm install -r -t -g " + TEST_MISSING_CANDIDATE_APK_PATH);
     }
 
     private void uninstallPackage() {

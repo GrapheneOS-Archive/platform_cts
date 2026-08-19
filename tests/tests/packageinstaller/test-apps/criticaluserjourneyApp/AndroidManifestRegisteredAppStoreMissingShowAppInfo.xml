@@ -22,12 +22,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application android:allowBackup="true"
-         android:hasCode="false"
+         android:hasCode="true"
          android:debuggable="true"
          android:label="Installer CUJ Test App Missing Show App Info"
          android:supportsRtl="true">
          <activity
-            android:name=".MainActivity"
+            android:name="android.packageinstaller.cts.cuj.app.MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

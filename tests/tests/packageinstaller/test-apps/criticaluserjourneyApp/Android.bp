@@ -130,6 +130,7 @@ android_test_helper_app {
     name: "CtsInstallerCujTestRegisteredAppStoreMissingShowAppInfoApp",
     defaults: ["cts_defaults"],
     manifest: "AndroidManifestRegisteredAppStoreMissingShowAppInfo.xml",
+    srcs: ["src/**/*.java"],
     sdk_version: "current",
     target_sdk_version: "current",
     test_suites: ["general-tests"],

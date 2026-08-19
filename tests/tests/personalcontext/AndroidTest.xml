@@ -46,6 +46,7 @@
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
         <option name="cleanup-apks" value="true" />
         <option name="install-arg" value="-t" />
+        <option name="test-file-name" value="CtsMockInputMethod.apk" />
         <option name="test-file-name" value="CtsPersonalContextTestApp.apk" />
         <option name="test-file-name" value="CtsPersonalContextTestCases.apk" />
     </target_preparer>

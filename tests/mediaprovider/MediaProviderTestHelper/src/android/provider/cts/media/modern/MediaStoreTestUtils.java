@@ -88,7 +88,19 @@ public class MediaStoreTestUtils {
     public static final String MEDIASTORE_QUERY_DELETED_FILES_VALUE =
             "tests.mediaprovider.modern.query.deleted.files.value";
 
+    public static final String MEDIASTORE_QUERY_MEDIA_CALL =
+            "tests.mediaprovider.modern.query.media.call";
+
     private static final long POLLING_TIMEOUT_MILLIS = TimeUnit.SECONDS.toMillis(20);
+
+    /** Queries MediaStore with a specified projection using the given {@code testApp}. */
+    public static Bundle queryMedia(TestApp testApp, Uri uri, String[] projection)
+            throws Exception {
+        final Intent intent = new Intent(Intent.ACTION_MAIN);
+        intent.putExtra(Intent.EXTRA_STREAM, uri);
+        intent.putExtra(Intent.EXTRA_INDEX, projection);
+        return launchTestApp(testApp, MEDIASTORE_QUERY_MEDIA_CALL, intent);
+    }
 
     /** Queries for deleted files using the given {@code testApp}. */
     public static long[] queryDeletedFiles(TestApp testApp) throws Exception {

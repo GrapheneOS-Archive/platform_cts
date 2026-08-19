@@ -33,12 +33,10 @@ import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
-import com.android.bedstead.harrier.DeviceState;
 import com.android.compatibility.common.util.RequiredServiceRule;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.runner.RunWith;
 
@@ -54,8 +52,6 @@ import java.util.concurrent.TimeUnit;
 @RunWith(BedsteadJUnit4.class)
 public abstract class ContextHintFlowTestBase {
     protected static final long DEFAULT_TIMEOUT_SECONDS = 15;
-
-    @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();

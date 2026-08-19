@@ -34,6 +34,7 @@
 
     <target_preparer class="com.android.tradefed.targetprep.PushFilePreparer">
         <option name="push-file" key="CtsInstallerCujTestRegisteredAppStoreApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsInstallerCujTestRegisteredAppStoreApp.apk" />
+        <option name="push-file" key="CtsInstallerCujTestRegisteredAppStoreMissingShowAppInfoApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsInstallerCujTestRegisteredAppStoreMissingShowAppInfoApp.apk" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">

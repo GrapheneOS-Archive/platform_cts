@@ -20,6 +20,7 @@ import static android.content.pm.PackageManager.FEATURE_AUTOMOTIVE;
 import static android.server.wm.activity.CarDisplayCompatConfig.FEATURE_CAR_DISPLAY_COMPATIBILITY;
 import static android.server.wm.activity.CarDisplayCompatConfig.getAutomotiveDisplayCompatScalingFactor;
 import static androidx.test.InstrumentationRegistry.getInstrumentation;
+import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -336,7 +337,8 @@ public class ActivityManagerGetConfigTests {
         assertArrayEquals("Expected opengl extensions does not match",
                 glExtensions, deviceConfig.openglExtensions);
 
-        List<SharedLibraryInfo> slibs = mPm.getSharedLibraries(0);
+        List<SharedLibraryInfo> slibs = runWithShellPermissionIdentity(
+                () -> mPm.getSharedLibraries(0));
         Collections.sort(slibs, Comparator.comparing(SharedLibraryInfo::getName));
         String[] slibNames = new String[slibs.size()];
         for (int i = 0; i < slibs.size(); i++) {

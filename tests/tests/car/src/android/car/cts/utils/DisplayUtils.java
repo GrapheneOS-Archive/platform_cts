@@ -101,19 +101,27 @@ public class DisplayUtils {
         }
 
         /**
-         * Creates a virtual display having same size with default display and waits until it's
-         * in display list. The density of the virtual display is based on
-         * {@link DisplayMetrics#xdpi} so that the threshold of gesture detection is same as
-         * the default display's.
+         * @see #createDisplayWithDefaultDisplayMetricsAndWait(Context, boolean, boolean)
+         */
+        public Display createDisplayWithDefaultDisplayMetricsAndWait(
+                Context context, boolean isPrivate) {
+            return createDisplayWithDefaultDisplayMetricsAndWait(
+                    context, isPrivate, /* isTrusted= */ false);
+        }
+
+        /**
+         * Creates a virtual display having same size with default display and waits until it's in
+         * display list. The density of the virtual display is based on {@link DisplayMetrics#xdpi}
+         * so that the threshold of gesture detection is same as the default display's.
          *
          * @param context
          * @param isPrivate if this display is a private display.
+         * @param isTrusted if this display is a trusted display.
          * @return virtual display.
-         *
          * @throws IllegalStateException if called from main thread.
          */
-        public Display createDisplayWithDefaultDisplayMetricsAndWait(Context context,
-                boolean isPrivate) {
+        public Display createDisplayWithDefaultDisplayMetricsAndWait(
+                Context context, boolean isPrivate, boolean isTrusted) {
             if (Looper.myLooper() == Looper.getMainLooper()) {
                 throw new IllegalStateException("Should not call from main thread");
             }
@@ -152,6 +160,9 @@ public class DisplayUtils {
 
             int flags = isPrivate ? 0
                     : (VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY | VIRTUAL_DISPLAY_FLAG_PUBLIC);
+            if (isTrusted) {
+                flags |= VIRTUAL_DISPLAY_FLAG_TRUSTED;
+            }
 
             mVirtualDisplay = displayManager.createVirtualDisplay(CONTEXT_HELPER_CTS_DISPLAY_NAME,
                     metrics.widthPixels, metrics.heightPixels, (int) metrics.xdpi,

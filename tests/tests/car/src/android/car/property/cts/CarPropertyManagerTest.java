@@ -33,6 +33,7 @@ import static org.junit.Assume.assumeTrue;
 import android.car.Car;
 import android.car.VehicleAreaType;
 import android.car.VehiclePropertyIds;
+import android.car.VehicleUnit;
 import android.car.cts.AbstractCarTestCase;
 import android.car.cts.utils.CarSvcPropsParser;
 import android.car.cts.utils.ShellPermissionUtils;
@@ -3659,6 +3660,25 @@ public final class CarPropertyManagerTest extends AbstractCarTestCase {
 
                         List<? extends AreaIdConfig<?>> areaIdConfigs = cfg.getAreaIdConfigs();
                         int propId = cfg.getPropertyId();
+                        // For HVAC_TEMPERATURE_VALUE_SUGGESTION, setPropertiesAsync will throw an
+                        // exception if waitForPropertyUpdate is true.
+                        if (propId == VehiclePropertyIds.HVAC_TEMPERATURE_VALUE_SUGGESTION
+                                && waitForPropertyUpdate) {
+                            CarPropertyManager.SetPropertyRequest<Float[]> spr =
+                                    mCarPropertyManager.generateSetPropertyRequest(
+                                            propId,
+                                            0,
+                                            new Float[] {20f, (float) VehicleUnit.CELSIUS, 0f, 0f});
+                            assertThrows(
+                                    IllegalArgumentException.class,
+                                    () ->
+                                            mCarPropertyManager.setPropertiesAsync(
+                                                    List.of(spr),
+                                                    /* cancellationSignal= */ null,
+                                                    /* callbackExecutor= */ null,
+                                                    new TestPropertyAsyncCallback(Set.of())));
+                            continue;
+                        }
                         for (AreaIdConfig<?> areaIdConfig : areaIdConfigs) {
                             if (areaIdConfig.getAccess()
                                     != CarPropertyConfig.VEHICLE_PROPERTY_ACCESS_READ_WRITE) {

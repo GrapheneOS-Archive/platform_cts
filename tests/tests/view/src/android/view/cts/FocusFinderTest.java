@@ -116,6 +116,48 @@ public class FocusFinderTest {
         verifyNextFocus(mLayout, View.FOCUS_FORWARD, mTopLeft);
     }
 
+    @Test
+    @UiThreadTest
+    public void findNextFocus_focusedNodeNotFocusableRelativeDirection_returnsFallback() {
+        View unfocusableView = new View(mLayout.getContext());
+        unfocusableView.setFocusable(false);
+        mLayout.addView(unfocusableView);
+
+        View nextForward = mFocusFinder.findNextFocus(
+                mLayout, unfocusableView, View.FOCUS_FORWARD);
+        View nextBackward = mFocusFinder.findNextFocus(
+                mLayout, unfocusableView, View.FOCUS_BACKWARD);
+
+        // FORWARD fallback should return the very first focusable view in the layout.
+        assertSame(mTopLeft, nextForward);
+        // BACKWARD fallback should return the very last focusable view in the layout.
+        assertSame(mBottomRight, nextBackward);
+    }
+
+    @Test
+    @UiThreadTest
+    public void findNextFocus_focusedNodeNotFocusableAbsoluteDirection_usesGeometricBounds() {
+        // Test LEFT and DOWN starting from the top-right view.
+        mTopRight.setFocusable(false);
+        View nextLeft = mFocusFinder.findNextFocus(
+                mLayout, mTopRight, View.FOCUS_LEFT);
+        View nextDown = mFocusFinder.findNextFocus(
+                mLayout, mTopRight, View.FOCUS_DOWN);
+
+        assertSame(mTopLeft, nextLeft);
+        assertSame(mBottomRight, nextDown);
+
+        // Test RIGHT and UP starting from the bottom-left view.
+        mBottomLeft.setFocusable(false);
+        View nextRight = mFocusFinder.findNextFocus(
+                mLayout, mBottomLeft, View.FOCUS_RIGHT);
+        View nextUp = mFocusFinder.findNextFocus(
+                mLayout, mBottomLeft, View.FOCUS_UP);
+
+        assertSame(mBottomRight, nextRight);
+        assertSame(mTopLeft, nextUp);
+    }
+
     private void verifyNextFocus(View currentFocus, int direction, View expectedNextFocus) {
         View actualNextFocus = mFocusFinder.findNextFocus(mLayout, currentFocus, direction);
         assertEquals(expectedNextFocus, actualNextFocus);

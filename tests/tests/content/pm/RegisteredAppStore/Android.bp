@@ -72,5 +72,6 @@ android_test {
     ],
     data: [
         ":CtsInstallerCujTestRegisteredAppStoreApp",
+        ":CtsInstallerCujTestRegisteredAppStoreMissingShowAppInfoApp",
     ],
 }

@@ -16,6 +16,7 @@
 
 package com.android.cts.verifier.audio.base;
 
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.mediapc.cts.common.PerformanceClassEvaluator;
 import android.os.Bundle;
@@ -23,6 +24,7 @@ import android.util.Log;
 
 import com.android.cts.verifier.PassFailButtons;
 import com.android.cts.verifier.TestListActivity;
+import com.android.cts.verifier.TestResult;
 import com.android.cts.verifier.audio.reportlog.AudioArtifactReporter;
 import com.android.cts.verifier.audio.reportlog.AudioMetricsRepository;
 import com.android.cts.verifier.audio.reportlog.AudioTestInfoManager;
@@ -179,6 +181,54 @@ public abstract class AudioTestBaseActivity extends PassFailButtons.Activity
             }
         }
 
+        Intent intent = getIntent();
+        long startTimeMs =
+                intent != null ? intent.getLongExtra(TestResult.TEST_START_TIME, 0) : 0;
+        long endTimeMs = System.currentTimeMillis();
+        if (intent != null) {
+            intent.putExtra(TestResult.TEST_END_TIME, endTimeMs);
+        }
+
+        syncResultManualToAutoViaReflection(
+                getTestId(),
+                passed,
+                getTestInfo().getDisplayMode(),
+                startTimeMs,
+                endTimeMs);
         super.setTestResultAndFinish(passed);
+    }
+
+    /**
+     * TODO(jijielin): Replace with direct invocation of TestLinkManager.syncResultManualToAuto
+     * once the Audio RTS is released.
+     *
+     * Workaround: safely invokes TestLinkManager.syncResultManualToAuto via reflection to support
+     * build configurations where Audio RTS is disabled via RELEASE_AUDIO_RTS_ENABLED.
+     */
+    private void syncResultManualToAutoViaReflection(
+            String manualTestId,
+            boolean passed,
+            String displayMode,
+            long startTimeMs,
+            long endTimeMs) {
+        try {
+            Class<?> clazz =
+                    Class.forName("com.android.cts.verifier.audio.rts.utils.TestLinkManager");
+            java.lang.reflect.Method method =
+                    clazz.getMethod(
+                            "syncResultManualToAuto",
+                            android.content.Context.class,
+                            String.class,
+                            boolean.class,
+                            String.class,
+                            long.class,
+                            long.class);
+            method.invoke(
+                    null, this, manualTestId, passed, displayMode, startTimeMs, endTimeMs);
+        } catch (ClassNotFoundException e) {
+            // Audio RTS is disabled in build via RELEASE_AUDIO_RTS_ENABLED release flag.
+        } catch (Exception e) {
+            Log.e(TAG, "Error invoking TestLinkManager via reflection", e);
+        }
     }
 }
