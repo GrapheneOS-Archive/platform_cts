@@ -110,9 +110,35 @@ public class MuteAwaitConnectionTest {
     public void tearDown() throws Exception {
         try {
             mAudioManager.unregisterMuteAwaitConnectionCallback(mCallback);
-        } catch (IllegalArgumentException e) { }
-        // disconnect test device
-        mAudioManager.setTestDeviceConnectionState(TEST_DEVICE, false /*connected*/);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to unregister callback", e);
+        }
+
+        // Cancel any lingering mute-await state from failed tests
+        try {
+            mAudioManager.cancelMuteAwaitConnection(TEST_DEVICE);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to cancel muteAwaitConnection for TEST_DEVICE", e);
+        }
+        try {
+            mAudioManager.cancelMuteAwaitConnection(TEST_DEVICE_REAL);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to cancel muteAwaitConnection for TEST_DEVICE_REAL", e);
+        }
+
+        // Disconnect test devices
+        try {
+            mAudioManager.setTestDeviceConnectionState(
+                    TEST_DEVICE_REAL, false /*connected*/);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to disconnect TEST_DEVICE_REAL", e);
+        }
+        try {
+            mAudioManager.setTestDeviceConnectionState(
+                    TEST_DEVICE, false /*connected*/);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to disconnect TEST_DEVICE", e);
+        }
     }
 
 
@@ -225,7 +251,8 @@ public class MuteAwaitConnectionTest {
         mCallback.await(testName(), false/*mute*/, TEST_CALLBACK_TOLERANCE_MS);
         assertTrue("unmute wasn't signalled", mCallback.mUnmutedCalled);
         assertEquals("cancel wasn't signalled",
-                mCallback.mUnmutedEvent, AudioManager.MuteAwaitConnectionCallback.EVENT_CANCEL);
+                AudioManager.MuteAwaitConnectionCallback.EVENT_CANCEL,
+                mCallback.mUnmutedEvent);
         assertTrue("onUnmutedEvent wrong device",
                 TEST_DEVICE.equalTypeAddress(mCallback.mOnUnmutedDevice));
         Log.i(TAG, "testMuteCancelCallback end");
@@ -255,7 +282,8 @@ public class MuteAwaitConnectionTest {
         mCallback.await(testName(), false/*mute*/, TEST_CALLBACK_TOLERANCE_MS);
         assertTrue("unmute wasn't signalled", mCallback.mUnmutedCalled);
         assertEquals("connection wasn't signalled",
-                mCallback.mUnmutedEvent, AudioManager.MuteAwaitConnectionCallback.EVENT_CONNECTION);
+                AudioManager.MuteAwaitConnectionCallback.EVENT_CONNECTION,
+                mCallback.mUnmutedEvent);
         assertEquals("onUnmutedEvent wrong device", TEST_DEVICE, mCallback.mOnUnmutedDevice);
         Log.i(TAG, "testMuteConnectionCallback end");
     }
