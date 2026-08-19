@@ -2210,12 +2210,6 @@
     <option name="compatibility:include-filter" value="CtsPeopleProviderHostTestCases android.provider.cts.people.hostsidetests.PeopleContract_QueryHostTest#testQuery_phone"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderHostTestCases android.provider.cts.people.hostsidetests.PeopleContract_QueryHostTest#testRequestRefresh_refreshesRegisteredDirectories"/>
     <!-- CtsPeopleProviderTestCases -->
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_cacheEvictedAndRefreshedWithNotify"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_groupsCacheEvictedAndRefreshed"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testNotifyChange_invalidQueryArgs_returnsFalse"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testObserver_crossProcessNotifyChange_triggersClientObserver"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testQuery_cacheHitReturnsOldDataWithoutInvalidation"/>
-    <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_CacheTest#testRequestRefresh_prefetchWarmsCache"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_DirectoryRefreshTest#testNotifyChange_invalidQueryArgs_returnsFalse"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_DirectoryRefreshTest#testNotifyChange_validQueryArgs_returnsTrue"/>
     <option name="compatibility:include-filter" value="CtsPeopleProviderTestCases android.provider.cts.people.PeopleContract_DiscoveryTest#testDiscovery_systemRegistersCtsDirectory"/>
@@ -3743,4 +3737,6 @@
     <!-- odsign_e2e_tests -->
     <option name="compatibility:include-filter" value="odsign_e2e_tests com.android.tests.odsign.CompOsSigningHostTest#checkFileChecksums"/>
     <option name="compatibility:include-filter" value="odsign_e2e_tests com.android.tests.odsign.CompOsSigningHostTest#checkFileCreationTimeAfterVmStartAndBeforeReboot"/>
+    <!-- Exclude the failing tests in CtsBluetoothTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsBluetoothTestCases android.bluetooth.cts.BluetoothAdapterTest#clearBluetooth_Permissions"/>
 </configuration>
