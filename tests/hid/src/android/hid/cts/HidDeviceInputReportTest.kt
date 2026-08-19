@@ -106,7 +106,9 @@ class HidDeviceInputReportTest {
             fakeDevice.close()
         }
         executor.shutdownNow()
-        waitForLingeringVirtualDevicesToDisconnect()
+        if (::hidManager.isInitialized) {
+            waitForLingeringVirtualDevicesToDisconnect()
+        }
     }
 
     private fun waitForFocusPropagation(listener: TestEventListener) {
