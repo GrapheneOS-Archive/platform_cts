@@ -40,6 +40,8 @@ android_test {
         "MetricsRecorder",
         "statsdprotolite",
         "Interactive",
+        "flag-junit",
+        "telephony_flags_core_java_lib",
     ],
     srcs: ["src/**/*.java"],
     test_suites: [
