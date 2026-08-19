@@ -502,6 +502,7 @@ class AppInteractionSessionTest {
     }
 
     @Test
+    @EnsureHasPermission(Manifest.permission.EXECUTE_APP_FUNCTIONS)
     fun createSession_allowThisTime_updatesWithoutDialogOnSecondRequest() = doBlocking {
         val intentSenderDeferred = CompletableDeferred<IntentSender>()
 
