@@ -48,6 +48,7 @@ import android.content.pm.verify.developer.IDeveloperVerifierService;
 import android.net.Uri;
 import android.os.Parcel;
 import android.os.PersistableBundle;
+import android.os.UserHandle;
 import android.platform.test.annotations.AppModeFull;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
@@ -262,7 +263,8 @@ public class DeveloperVerifierServiceTest {
                         DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
                         (IDeveloperVerificationSessionInterface)
                                 new TesIDeveloperVerificationSessionInterface(),
-                        verificationFlags);
+                        verificationFlags,
+                        UserHandle.of(UserHandle.myUserId()));
         // Test parcel
         Parcel parcel = Parcel.obtain();
         session.writeToParcel(parcel, 0);
@@ -304,6 +306,9 @@ public class DeveloperVerifierServiceTest {
         sessionFromParcel.reportVerificationBypassed(/* bypassReason= */ 20);
         if (android.content.pm.Flags.verificationServiceAdb()) {
             assertThat(sessionFromParcel.getVerificationFlags()).isEqualTo(verificationFlags);
+        }
+        if (android.content.pm.Flags.verificationServiceMultiuser()) {
+            assertThat(sessionFromParcel.getUser()).isEqualTo(UserHandle.of(UserHandle.myUserId()));
         }
     }
 
@@ -396,10 +401,24 @@ public class DeveloperVerifierServiceTest {
         assertThat(onPackageNameAvailableCalled.get(ASYNC_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                 .isEqualTo(EMPTY_APP_PACKAGE_NAME);
 
+        if (android.content.pm.Flags.verificationServiceMultiuser()) {
+            binder.onPackageNameAvailableForUser(
+                    EMPTY_APP_PACKAGE_NAME, UserHandle.of(UserHandle.myUserId()));
+            assertThat(onPackageNameAvailableCalled.get(ASYNC_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    .isEqualTo(EMPTY_APP_PACKAGE_NAME);
+        }
+
         // Test onVerificationCancelled
         binder.onVerificationCancelled(EMPTY_APP_PACKAGE_NAME);
         assertThat(onVerificationCancelledCalled.get(ASYNC_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                 .isEqualTo(EMPTY_APP_PACKAGE_NAME);
+
+        if (android.content.pm.Flags.verificationServiceMultiuser()) {
+            binder.onVerificationCancelledForUser(
+                    EMPTY_APP_PACKAGE_NAME, UserHandle.of(UserHandle.myUserId()));
+            assertThat(onVerificationCancelledCalled.get(ASYNC_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    .isEqualTo(EMPTY_APP_PACKAGE_NAME);
+        }
 
         // Test onVerificationRequired
         DeveloperVerificationSession sessionForRequired =
@@ -413,7 +432,8 @@ public class DeveloperVerifierServiceTest {
                         null,
                         DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
                         null,
-                        0);
+                        0,
+                        UserHandle.of(UserHandle.myUserId()));
         binder.onVerificationRequired(sessionForRequired);
         assertThat(onVerificationRequiredCalled.get(ASYNC_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                 .isEqualTo(sessionForRequired);
@@ -430,7 +450,8 @@ public class DeveloperVerifierServiceTest {
                         null,
                         DEVELOPER_VERIFICATION_POLICY_BLOCK_FAIL_OPEN,
                         null,
-                        0);
+                        0,
+                        UserHandle.of(UserHandle.myUserId()));
         binder.onVerificationRetry(sessionForRetry);
         assertThat(onVerificationRetryCalled.get(ASYNC_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                 .isEqualTo(sessionForRetry);
@@ -440,6 +461,13 @@ public class DeveloperVerifierServiceTest {
         binder.onVerificationTimeout(testVerificationId);
         assertThat(onVerificationTimeoutCalled.get(ASYNC_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                 .isEqualTo(testVerificationId);
+
+        if (android.content.pm.Flags.verificationServiceMultiuser()) {
+            binder.onVerificationTimeoutForUser(
+                    testVerificationId, UserHandle.of(UserHandle.myUserId()));
+            assertThat(onVerificationTimeoutCalled.get(ASYNC_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    .isEqualTo(testVerificationId);
+        }
     }
 
     private static class TestDeveloperVerifierService extends DeveloperVerifierService {
