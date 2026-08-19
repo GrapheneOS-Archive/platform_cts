@@ -777,6 +777,19 @@ public class MediaMetadataRetrieverTest {
     public void testThumbnailHDR10() {
         if (!MediaUtils.check(mIsAtLeastR, "test needs Android 11")) return;
 
+        DisplayManager displayManager = getContext().getSystemService(DisplayManager.class);
+        int numberOfSupportedHdrTypes =
+                displayManager
+                        .getDisplay(Display.DEFAULT_DISPLAY)
+                        .getHdrCapabilities()
+                        .getSupportedHdrTypes()
+                        .length;
+
+        if (numberOfSupportedHdrTypes == 0) {
+            MediaUtils.skipTest("No supported HDR display type");
+            return;
+        }
+
         testThumbnail("video_1280x720_hevc_hdr10_static_3mbps.mp4", 1280, 720);
     }
 
