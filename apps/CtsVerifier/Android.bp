@@ -349,7 +349,7 @@ genrule {
     ],
     out: ["android-cts-verifier.zip"],
     cmd: "$(location zipsync) -d $(genDir)/cts-verifier $(location :android-cts-verifier) &&" +
-        " $(location zipsync) -d $(genDir)/cts-verifier/android-cts-verifier $(location :cts-v-host) &&" +
+        " $(location zipsync) -d $(genDir)/cts-verifier/android-cts-verifier --keep-existing-files $(location :cts-v-host) &&" +
         " $(location soong_zip) -d -o $(out) -C $(genDir)/cts-verifier -D $(genDir)/cts-verifier/android-cts-verifier",
     dist: {
         targets: ["cts"],
