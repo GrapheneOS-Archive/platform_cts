@@ -104,8 +104,6 @@ public class CarActivityManagerTest {
                 // for CAM.getCarTaskViewController
                 Manifest.permission.INTERACT_ACROSS_USERS,
                 Car.PERMISSION_MANAGE_CAR_SYSTEM_UI,
-                // to launch an Activity in the virtual display
-                Manifest.permission.ACTIVITY_EMBEDDING,
                 Manifest.permission.MANAGE_ACTIVITY_TASKS, /* for CAM.getVisibleTasks */
                 // for CAM.moveTaskToDisplay which requires a trusted VirtualDisplay
                 Manifest.permission.ADD_TRUSTED_DISPLAY);
@@ -139,7 +137,8 @@ public class CarActivityManagerTest {
         try (VirtualDisplaySession session = new VirtualDisplaySession()) {
             // create a secondary virtual display
             Display secondaryDisplay =
-                    session.createDisplayWithDefaultDisplayMetricsAndWait(mContext, true);
+                    session.createDisplayWithDefaultDisplayMetricsAndWait(
+                            mContext, /* isPrivate= */ true, /* isTrusted= */ true);
             assertThat(secondaryDisplay).isNotNull();
             int secondaryDisplayId = secondaryDisplay.getDisplayId();
 
@@ -224,7 +223,8 @@ public class CarActivityManagerTest {
         try (VirtualDisplaySession session = new VirtualDisplaySession()) {
             // create a secondary virtual display
             Display secondaryDisplay = session.createDisplay(mContext,
-                    /* width= */ 400, /* height= */ 300, /* density= */ 120, /* private= */ true);
+                    /* width= */ 400, /* height= */ 300, /* density= */ 120,
+                    /* isPrivate= */ true, /* isTrusted= */ true);
             assertThat(secondaryDisplay).isNotNull();
             int secondaryDisplayId = secondaryDisplay.getDisplayId();
 
@@ -316,7 +316,8 @@ public class CarActivityManagerTest {
         try (VirtualDisplaySession session = new VirtualDisplaySession()) {
             // create a secondary virtual display
             Display virtualDisplay = session.createDisplay(mContext,
-                    /* width= */ 400, /* height= */ 300, /* density= */ 120, /* private= */ true);
+                    /* width= */ 400, /* height= */ 300, /* density= */ 120,
+                    /* isPrivate= */ true, /* isTrusted= */ true);
             assertThat(virtualDisplay).isNotNull();
             int displayId = virtualDisplay.getDisplayId();
 
