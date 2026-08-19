@@ -46,7 +46,7 @@ public class HandlerThreadTest {
         // new the HandlerThread instance
         new HandlerThread("test");
         // new the HandlerThread instance
-        new HandlerThread("test", Thread.MAX_PRIORITY);
+        new HandlerThread("test", Process.THREAD_PRIORITY_FOREGROUND);
     }
 
     @Test
