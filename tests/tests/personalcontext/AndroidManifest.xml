@@ -62,6 +62,16 @@
             </intent-filter>
         </activity>
 
+        <activity android:name="android.app.personalcontext.cts.UserInputActivity"
+            android:label="UserInputActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <service android:name="android.service.personalcontext.cts.TestConfigurationProviderService"
             android:label="TestConfigurationProviderService"
             android:permission="android.permission.BIND_CONTENT_CAPTURE_PROCESSING_CONFIGURATION_PROVIDER"
