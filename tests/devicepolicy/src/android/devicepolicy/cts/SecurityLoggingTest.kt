@@ -931,6 +931,9 @@ class SecurityLoggingTest {
             localDpm.setAuditLogEnabled(true)
             remoteDpm.setSecurityLoggingEnabled(who, true)
 
+            // Generate an event so the security log buffer is not empty before forcing logs
+            makeUniqueEvent()
+
             // Ensure security logging is working initially.
             TestApis.devicePolicy().forceSecurityLogs()
             assertThat(dpc.events().securityLogsAvailable().poll()).isNotNull()
