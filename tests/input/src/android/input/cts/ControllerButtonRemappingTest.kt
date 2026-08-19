@@ -20,6 +20,7 @@ import android.hardware.input.InputDeviceIdentifier
 import android.hardware.input.InputManager
 import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -107,11 +108,11 @@ class ControllerButtonRemappingTest {
                     testData.fromKey,
                     testData.toKey
                 )
-                // Wait for remapping: getKeycodeForKeyLocation checks if the remapping is applied
-                // at KL level
-                PollingCheck.waitFor {
-                    testData.toKey == inputDevice.getKeyCodeForKeyLocation(testData.fromKey)
-                }
+                waitForKeyCodeForKeyLocation(
+                    inputDevice.identifier,
+                    testData.fromKey,
+                    testData.toKey
+                )
                 verifyKeyPress(gamepadDevice, testData.fromScanCode, testData.toKey)
 
                 // Get remapping
@@ -123,12 +124,14 @@ class ControllerButtonRemappingTest {
                     inputDevice.identifier,
                     testData.fromKey
                 )
-                PollingCheck.waitFor {
-                    // Assuming there is no default KL mapping defined otherwise removing the custom
-                    // remapping will fallback to default KL remapping for the device, which can be
-                    // different from the fromKeyCode (i.e. mapping in generic.kl)
-                    testData.fromKey == inputDevice.getKeyCodeForKeyLocation(testData.fromKey)
-                }
+                // Assuming there is no default KL mapping defined otherwise removing the custom
+                // remapping will fallback to default KL remapping for the device, which can be
+                // different from the fromKeyCode (i.e. mapping in generic.kl)
+                waitForKeyCodeForKeyLocation(
+                    inputDevice.identifier,
+                    testData.fromKey,
+                    testData.fromKey
+                )
                 verifyKeyPress(gamepadDevice, testData.fromScanCode, testData.fromKey)
             }
         }
@@ -147,24 +150,56 @@ class ControllerButtonRemappingTest {
                 )
             }
             for (testData in keyRemappingData) {
-                // Wait for remapping at KL level
-                PollingCheck.waitFor {
-                    testData.toKey == inputDevice.getKeyCodeForKeyLocation(testData.fromKey)
-                }
+                waitForKeyCodeForKeyLocation(
+                    inputDevice.identifier,
+                    testData.fromKey,
+                    testData.toKey
+                )
             }
 
             // Clear all remapping
             clearAllControllerButtonRemappings(inputDevice.identifier)
 
             for (testData in keyRemappingData) {
-                PollingCheck.waitFor {
-                    // Assuming there is no default KL mapping defined otherwise removing the custom
-                    // remapping will fallback to default KL remapping for the device, which can be
-                    // different from the fromKeyCode (i.e. mapping in generic.kl)
-                    testData.fromKey == inputDevice.getKeyCodeForKeyLocation(testData.fromKey)
-                }
+                // Assuming there is no default KL mapping defined otherwise removing the custom
+                // remapping will fallback to default KL remapping for the device, which can be
+                // different from the fromKeyCode (i.e. mapping in generic.kl)
+                waitForKeyCodeForKeyLocation(
+                    inputDevice.identifier,
+                    testData.fromKey,
+                    testData.fromKey
+                )
                 verifyKeyPress(gamepadDevice, testData.fromScanCode, testData.fromKey)
             }
+        }
+    }
+
+    private fun getInputDevice(identifier: InputDeviceIdentifier): InputDevice? {
+        for (deviceId in inputManager.inputDeviceIds) {
+            val device = inputManager.getInputDevice(deviceId)
+            if (device?.identifier == identifier) {
+                return device
+            }
+        }
+        return null
+    }
+
+    /**
+     * Waits for remapping at the KL level by checking if
+     * [InputDevice.getKeyCodeForKeyLocation] returns the expected key code.
+     *
+     * Key layout mappings update asynchronously, so re-query InputDevice in case the previous
+     * instance holds stale mappings.
+     */
+    private fun waitForKeyCodeForKeyLocation(
+        identifier: InputDeviceIdentifier,
+        fromKey: Int,
+        expectedKeyCode: Int,
+    ) {
+        PollingCheck.waitFor {
+            val currentDevice = getInputDevice(identifier)
+            currentDevice != null &&
+                expectedKeyCode == currentDevice.getKeyCodeForKeyLocation(fromKey)
         }
     }
 
