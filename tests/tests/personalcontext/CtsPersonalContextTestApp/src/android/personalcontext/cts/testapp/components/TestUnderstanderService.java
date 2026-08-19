@@ -17,11 +17,15 @@
 package android.personalcontext.cts.testapp.components;
 
 import android.annotation.NonNull;
+import android.app.personalcontext.PersonalContextManager;
+import android.app.personalcontext.insight.ContextInsight;
 import android.personalcontext.cts.testapp.UnderstanderTestServiceClient;
 import android.service.personalcontext.understander.ContextUnderstanderService;
 import android.service.personalcontext.understander.UnderstandRequest;
 import android.service.personalcontext.understander.UnderstandResult;
 import android.util.Log;
+
+import java.util.List;
 
 /**
  * A context understander service in the test app that binds to {@code UnderstanderTestService} in
@@ -36,7 +40,27 @@ public class TestUnderstanderService extends ContextUnderstanderService {
         Log.w(
                 TAG,
                 "onUnderstand(UnderstandRequest) received " + request.getHints().size() + " hints");
-        UnderstanderTestServiceClient.publishHints(this, request.getHints());
-        return new UnderstandResult.Builder(request).build();
+        final UnderstandResult.Builder builder = new UnderstandResult.Builder(request);
+        try (UnderstanderTestServiceClient client = UnderstanderTestServiceClient.connect(this)) {
+            client.publishHints(request.getHints());
+            for (int destination :
+                    List.of(
+                            PersonalContextManager.DESTINATION_UNIVERSAL,
+                            PersonalContextManager.DESTINATION_NOTIFICATION,
+                            PersonalContextManager.DESTINATION_SCREEN_WHISPER,
+                            PersonalContextManager.DESTINATION_REMOTE_AUTOFILL,
+                            PersonalContextManager.DESTINATION_AUGMENTED_AUTOFILL,
+                            PersonalContextManager.DESTINATION_EMBEDDED)) {
+                if ((request.getDestinations() & destination) != 0) {
+                    final ContextInsight insight = client.getResponseInsight(destination);
+                    if (insight != null) {
+                        builder.setResponseForDestination(destination, insight);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Error in onUnderstand communicating with test service", e);
+        }
+        return builder.build();
     }
 }
