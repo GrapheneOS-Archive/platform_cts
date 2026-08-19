@@ -20,6 +20,7 @@ import android.service.contentcapture.ContentCaptureAllowlistEntry;
 import android.service.contentcapture.ContentCaptureProcessingConfigurationProviderService;
 import android.service.contentcapture.ContentCaptureProcessingRule;
 import android.service.contentcapture.MemoryRecentViewRule;
+import android.service.contentcapture.MemoryUserInputRule;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -49,7 +50,9 @@ public class TestConfigurationProviderService
     public List<ContentCaptureProcessingRule> onGetRules() {
         Log.d(TAG, "onGetRules called");
         try {
-            return List.of(new MemoryRecentViewRule(PACKAGE_NAME));
+            return List.of(
+                    new MemoryRecentViewRule(PACKAGE_NAME),
+                    new MemoryUserInputRule(PACKAGE_NAME, PACKAGE_NAME + "/id:search_input"));
         } finally {
             if (sRulesFetchedLatch != null) {
                 sRulesFetchedLatch.countDown();
