@@ -52,6 +52,7 @@ import com.android.bedstead.permissions.PermissionContext;
 import com.android.bedstead.permissions.annotations.EnsureHasPermission;
 import com.android.compatibility.common.util.ApiTest;
 import com.android.compatibility.common.util.RequiredServiceRule;
+import com.android.compatibility.common.util.SettingsStateChangerRule;
 
 import org.junit.Before;
 import org.junit.ClassRule;
@@ -116,6 +117,20 @@ public class AgentUnderstanderRegistrationTest {
                             }
                         }
                     };
+
+    @Rule
+    public final SettingsStateChangerRule mEnabledUnderstandersRule =
+            new SettingsStateChangerRule(
+                    InstrumentationRegistry.getInstrumentation().getTargetContext(),
+                    "personal_context_enabled_understander_components",
+                    "");
+
+    @Rule
+    public final SettingsStateChangerRule mPreviouslyEnabledUnderstandersRule =
+            new SettingsStateChangerRule(
+                    InstrumentationRegistry.getInstrumentation().getTargetContext(),
+                    "personal_context_previously_enabled_understander_components",
+                    "");
 
     private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
     private Context mContext;
