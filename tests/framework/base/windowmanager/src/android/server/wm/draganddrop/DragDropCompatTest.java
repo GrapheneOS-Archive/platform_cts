@@ -27,7 +27,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.android.compatibility.common.util.UserHelper;
 
 import org.junit.After;
+import org.junit.AfterClass;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.runner.RunWith;
 
 /** Build/Install/Run: atest CtsWindowManagerDeviceDragAndDrop:DragDropCompatTest */
@@ -37,6 +39,18 @@ public class DragDropCompatTest extends DragDropTest {
     static final String TAG = "DragDropCompatTest";
     static final String PACKAGE_NAME = "android.server.wm.cts";
 
+    @BeforeClass
+    public static void setUpClass() throws Exception {
+        executeShellCommand("am compat enable --no-kill DOWNSCALED " + PACKAGE_NAME);
+        executeShellCommand("am compat enable --no-kill DOWNSCALE_50 " + PACKAGE_NAME);
+    }
+
+    @AfterClass
+    public static void tearDownClass() throws Exception {
+        executeShellCommand("am compat disable --no-kill DOWNSCALED " + PACKAGE_NAME);
+        executeShellCommand("am compat disable --no-kill DOWNSCALE_50 " + PACKAGE_NAME);
+    }
+
     @Before
     @Override
     public void setUp() throws Exception {
@@ -44,8 +58,6 @@ public class DragDropCompatTest extends DragDropTest {
                 "Drag and Drop is blocked for visible background users",
                 new UserHelper().isVisibleBackgroundUser());
 
-        executeShellCommand("am compat enable --no-kill DOWNSCALED" + " " + PACKAGE_NAME);
-        executeShellCommand("am compat enable --no-kill DOWNSCALE_50" + " " + PACKAGE_NAME);
         mInvCompatScale = 1 / 0.5f;
         super.setUp();
     }
@@ -54,7 +66,5 @@ public class DragDropCompatTest extends DragDropTest {
     public void tearDown() throws Exception {
         super.tearDown();
         mInvCompatScale = 1.0f;
-        executeShellCommand("am compat disable --no-kill DOWNSCALED " + PACKAGE_NAME);
-        executeShellCommand("am compat disable --no-kill DOWNSCALE_50" + " " + PACKAGE_NAME);
     }
 }
