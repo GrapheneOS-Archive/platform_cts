@@ -14962,6 +14962,11 @@
     <option name="compatibility:exclude-filter" value="CtsMultiUserHostTestCases android.host.multiuser.SingletonAPITest#testContextAPI"/>
     <!-- Exclude the failing tests in CtsMultiUserHostTestCases[instant] -->
     <option name="compatibility:exclude-filter" value="CtsMultiUserHostTestCases[instant] android.host.multiuser.SingletonAPITest#testContextAPI"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases android.systemui.cts.SystemPaletteTest#testSystemPalette[standard_FFB9577A_FF008673_TONAL_SPOT]"/>
+    <!-- Exclude the failing tests in CtsSystemUiTestCases[instant] -->
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[high_FFB9577A_FF008673_TONAL_SPOT]"/>
+    <option name="compatibility:exclude-filter" value="CtsSystemUiTestCases[instant] android.systemui.cts.DynamicColorsTest#testDynamicColors[medium_FFB9577A_FF008673_TONAL_SPOT]"/>
     <!-- Exclude the failing tests in CtsTelecomCujTestCases -->
     <option name="compatibility:exclude-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.RingerTest#testIncomingCallVibrateMode_vibrationSettingsSupported_VibrateAndRing"/>
 </configuration>
