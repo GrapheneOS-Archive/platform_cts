@@ -21,7 +21,6 @@ import static android.telephony.cts.util.DefaultSmsAppHelper.assumeTelephony;
 
 import static androidx.test.InstrumentationRegistry.getInstrumentation;
 
-import static com.android.internal.telephony.flags.Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -112,7 +111,6 @@ public class SmsConversationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void testQueryConversation_usingRestrictedInWhereClause_returnsCorrectMessages() {
         saveToTelephony(TEST_SMS_BODY, TEST_ADDRESS, /* isRestricted= */ false);
         saveToTelephony(TEST_SMS_BODY, TEST_ADDRESS, /* isRestricted= */ false);
@@ -142,7 +140,6 @@ public class SmsConversationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void testQueryConversation_usingSmsConversationIdPath_returnsRestrictedMessages() {
         saveToTelephony(TEST_SMS_BODY, TEST_ADDRESS, /* isRestricted= */ false);
         saveToTelephony(TEST_SMS_BODY_RESTRICTED, TEST_ADDRESS, /* isRestricted= */ true);
@@ -189,7 +186,6 @@ public class SmsConversationTest {
      * after inserting an unrestricted sms.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void testQueryConversation_threadBecomesNonRestrictedAfterInsertingNonRestrictedSms() {
         saveToTelephony(TEST_SMS_BODY, TEST_ADDRESS, /* isRestricted= */ true);
 
@@ -229,7 +225,6 @@ public class SmsConversationTest {
      * after inserting an unrestricted sms.
      */
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void queryConversation_threadIsEmptyForNonDefaultSmsAppAfterRemovingUnrestrictedSms() {
         saveToTelephony(TEST_SMS_BODY, TEST_ADDRESS, /* isRestricted= */ true);
         Uri unrestricted = saveToTelephony(TEST_SMS_BODY, TEST_ADDRESS, /* isRestricted= */ false);
@@ -277,7 +272,6 @@ public class SmsConversationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void queryNonExistingThreadId_nonDefaultSmsApp_returnsEmptyCursor() {
         {
             try {
@@ -294,7 +288,6 @@ public class SmsConversationTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void queryNonExistingThreadId_defaultSmsApp_createsNewThread() {
             Cursor conversationCursor = mContentResolver.query(
                     Uri.parse("content://mms-sms/threadID?recipient=" + TEST_ADDRESS),

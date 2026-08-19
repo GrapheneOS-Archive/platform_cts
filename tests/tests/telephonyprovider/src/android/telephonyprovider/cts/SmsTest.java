@@ -33,7 +33,6 @@ import static com.android.compatibility.common.util.SystemUtil.runWithShellPermi
 import static com.android.internal.telephony.flags.Flags.FLAG_MESSAGE_PROMOTION;
 import static com.android.internal.telephony.flags.Flags.FLAG_REDACT_OTP_SMS;
 import static com.android.internal.telephony.flags.Flags.FLAG_REDACT_OTP_SMS_API;
-import static com.android.internal.telephony.flags.Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -898,7 +897,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void insertUnrestrictedSms_verifyRestrictedBitIsUnset() {
         Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
                 TEST_THREAD_ID_1, /* isRestricted= */ false);
@@ -908,7 +906,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void insertRestrictedSms_verifyRestrictedBitIsSet() {
         Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
                 TEST_THREAD_ID_1, /* isRestricted= */ true);
@@ -918,7 +915,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void insertRestrictedSms_mixedCaseKeys_verifyRestrictedBitIsSet() {
       ContentValues values = new ContentValues();
         values.put("restrictED", true);
@@ -932,7 +928,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void updateRestrictedSms_toUnrestricted_verifyRestrictionBitIsUnset() {
         Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
                 TEST_THREAD_ID_1, /* isRestricted= */ true);
@@ -946,7 +941,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void updateRestrictedSms_toUnrestricted_moreThanOneRowAtOnce_throwsException() {
         mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY, TEST_THREAD_ID_1,
                 /* isRestricted= */ true);
@@ -960,7 +954,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void updateRestrictedSms_toUnrestricted_mixedCaseKeys_throwsException() {
         mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY, TEST_THREAD_ID_1,
                 /* isRestricted= */ true);
@@ -974,7 +967,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void updateUnRestrictedSms_toRestricted_failsWithUnsupportedOperation() {
         Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
                 TEST_THREAD_ID_1, /* isRestricted= */ false);
@@ -987,7 +979,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void insertSms_messageRestricted_verifyRestrictionBitIsSet() {
         Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
                 TEST_THREAD_ID_1, /* isRestricted= */ true);
@@ -997,7 +988,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void queryRestrictedSms_byNonDefaultSmsApp_returnsEmptyCursor() {
         Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
                 TEST_THREAD_ID_1, /* isRestricted= */ true);
@@ -1011,7 +1001,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void queryRestrictedSms_byDefaultSmsApp_returnsTheMessage() {
         Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
                 TEST_THREAD_ID_1, /* isRestricted= */ true);
@@ -1158,7 +1147,6 @@ public class SmsTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
     public void querySms_byDefaultSmsApp_readRestrictionColumnIsHidden() {
         Uri inserted = mSmsTestHelper.insertTestSmsWithThread(TEST_ADDRESS, TEST_SMS_BODY,
                 TEST_THREAD_ID_1, /* isRestricted= */ true);

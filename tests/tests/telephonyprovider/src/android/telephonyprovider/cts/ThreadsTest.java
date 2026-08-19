@@ -92,7 +92,6 @@ public class ThreadsTest {
     }
 
    @Test
-   @RequiresFlagsEnabled(Flags.FLAG_SECURE_ACCESS_TO_RESTRICTED_RCS_MESSAGES)
    public void testThreadRestriction() {
        Set<Uri> restrictedMmsUris = new HashSet<>();
        Set<Uri> unrestrictedMmsUris = new HashSet<>();
