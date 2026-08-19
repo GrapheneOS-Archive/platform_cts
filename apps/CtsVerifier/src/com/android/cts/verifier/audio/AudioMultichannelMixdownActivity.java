@@ -974,6 +974,20 @@ public class AudioMultichannelMixdownActivity
             mAudioSource.setMask(1 << testPhase.mOutputChannel);
 
             mTimer = new Timer();
+
+            if (stateChangeDelay > 0.0f) {
+                mTimer.schedule(
+                        new TimerTask() {
+                            @Override
+                            public void run() {
+                                mAnalyzers[IN_CHANNEL_LEFT].reset();
+                                mAnalyzers[IN_CHANNEL_RIGHT].reset();
+                                mWaveView.resetPersistentMaxMagnitude();
+                            }
+                        },
+                        (int) (stateChangeDelay * MS_PER_SEC));
+            }
+
             mTimer.schedule(
                     new TimerTask() {
                         @Override
