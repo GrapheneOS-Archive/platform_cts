@@ -250,7 +250,10 @@ class AllowlistManagerTest {
     }
 
     @ApiTest(
-        apis = ["android.os.allowlist.AllowlistManager#queryAllowlist"]
+        apis = [
+            "android.os.allowlist.AllowlistManager#queryAllowlist",
+            "android.os.allowlist.AllowlistManager#RESPONSE_KEY_REGISTERED_STORE_REGION_SUPPORTED"
+        ]
     )
     @Test
     @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
@@ -673,7 +676,12 @@ class AllowlistManagerTest {
     }
 
     @ApiTest(
-        apis = ["android.os.allowlist.AllowlistManager#queryAllowlist"]
+        apis = [
+            "android.os.allowlist.AllowlistManager#queryAllowlist",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_REGISTERED_STORE_IS_RESTRICTED"
+        ]
     )
     @Test
     @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
@@ -791,7 +799,8 @@ class AllowlistManagerTest {
     @ApiTest(
         apis = [
             "android.os.allowlist.AllowlistManager#ALLOWLIST_ID_COMPUTER_CONTROL_INTERACTOR",
-            "android.os.allowlist.AllowlistManager#ALLOWLIST_ID_COMPUTER_CONTROL_DENIED_TARGETS"
+            "android.os.allowlist.AllowlistManager#ALLOWLIST_ID_COMPUTER_CONTROL_DENIED_TARGETS",
+            "android.os.allowlist.AllowlistManager#ALLOWLIST_ID_REGISTERED_STORE"
         ]
     )
     @Test
@@ -801,43 +810,56 @@ class AllowlistManagerTest {
             .isEqualTo(4)
         assertThat(AllowlistManager.ALLOWLIST_ID_COMPUTER_CONTROL_DENIED_TARGETS)
             .isEqualTo(5)
+        assertThat(AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE)
+            .isEqualTo(6)
     }
 
     @ApiTest(
         apis = [
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED",
+            "android.os.allowlist."
+            + "AllowlistManager#METADATA_KEY_COMPUTER_CONTROL_EXPIRATION_TIME_MILLIS",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_COMPUTER_CONTROL_TYPE_DEVELOPMENT",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_COMPUTER_CONTROL_TYPE_DOWNLOADED",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_COMPUTER_CONTROL_TYPE_PREINSTALLED",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL",
+            "android.os.allowlist.AllowlistManager#METADATA_KEY_REGISTERED_STORE_IS_RESTRICTED",
             "android.os.allowlist.AllowlistManager#RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA",
             "android.os.allowlist."
-            + "AllowlistManager#RESPONSE_KEY_ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP",
-            "android.os.allowlist.AllowlistManager#METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED",
-            "android.os.allowlist.AllowlistManager#METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED",
-            "android.os.allowlist.AllowlistManager#METADATA_KEY_COMPUTER_CONTROL_TYPE_DEVELOPMENT",
-            "android.os.allowlist.AllowlistManager#METADATA_KEY_COMPUTER_CONTROL_TYPE_PREINSTALLED",
-            "android.os.allowlist.AllowlistManager#METADATA_KEY_COMPUTER_CONTROL_TYPE_DOWNLOADED"
+            + "AllowlistManager#RESPONSE_KEY_ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP"
         ]
     )
     @Test
     @RequiresFlagsEnabled(FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
     fun testEntryLevelMetadataKeys_constants() {
         // These metadata keys should always remain for backward compatibility.
+        assertThat(AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED)
+            .isEqualTo("android.allowlist.metadata.key.APP_FUNCTION_TYPE_DOWNLOADED")
+        assertThat(AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED)
+            .isEqualTo("android.allowlist.metadata.key.APP_FUNCTION_TYPE_PREINSTALLED")
+
+        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_EXPIRATION_TIME_MILLIS)
+            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_EXPIRATION_TIME_MILLIS")
+        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_TYPE_DEVELOPMENT)
+            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_DEVELOPMENT")
+        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_TYPE_DOWNLOADED)
+            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_DOWNLOADED")
+        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_TYPE_PREINSTALLED)
+            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_PREINSTALLED")
+
+        assertThat(AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME)
+            .isEqualTo("android.allowlist.metadata.key.REGISTERED_STORE_DEVELOPER_NAME")
+        assertThat(AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL)
+            .isEqualTo("android.allowlist.metadata.key.REGISTERED_STORE_DEVELOPER_URL")
+        assertThat(AllowlistManager.METADATA_KEY_REGISTERED_STORE_IS_RESTRICTED)
+            .isEqualTo("android.allowlist.metadata.key.REGISTERED_STORE_IS_RESTRICTED")
+
         assertThat(AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA)
             .isEqualTo("android.allowlist.response.key.ALLOWED_PACKAGES_WITH_METADATA")
         assertThat(AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP)
             .isEqualTo("android.allowlist.response.key.ALLOWED_PACKAGE_WITH_METADATA_MULTI_MAP")
-
-        // TODO(b/532270673): add additional metadata keys to this test.
-        assertThat(AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_PREINSTALLED)
-            .isEqualTo("android.allowlist.metadata.key.APP_FUNCTION_TYPE_PREINSTALLED")
-        assertThat(AllowlistManager.METADATA_KEY_APP_FUNCTION_TYPE_DOWNLOADED)
-            .isEqualTo("android.allowlist.metadata.key.APP_FUNCTION_TYPE_DOWNLOADED")
-
-        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_TYPE_DEVELOPMENT)
-            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_DEVELOPMENT")
-        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_TYPE_PREINSTALLED)
-            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_PREINSTALLED")
-        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_TYPE_DOWNLOADED)
-            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_TYPE_DOWNLOADED")
-        assertThat(AllowlistManager.METADATA_KEY_COMPUTER_CONTROL_EXPIRATION_TIME_MILLIS)
-            .isEqualTo("android.allowlist.metadata.key.COMPUTER_CONTROL_EXPIRATION_TIME_MILLIS")
     }
 
     @ApiTest(
