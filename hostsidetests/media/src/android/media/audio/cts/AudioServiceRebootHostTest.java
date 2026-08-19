@@ -43,6 +43,7 @@ public class AudioServiceRebootHostTest extends BaseHostJUnit4Test {
     // As such, give a wide margin to allow handlers to flush/pending work to complete
     // etc. to avoid flake.
     private static final int SETTINGS_WRITE_TIMEOUT_MS = 5_000;
+    private static final long DEVICE_UNAVAILABLE_TIMEOUT_MS = 30_000;
 
     @Before
     public void setUp() throws Exception {
@@ -60,7 +61,7 @@ public class AudioServiceRebootHostTest extends BaseHostJUnit4Test {
         assumeTrue("Automotive not supported due to volume handling", !isAutomotiveDevice());
         runDeviceTests(TEST_PKG, TEST_CLASS, "testVolumePersistence_preReboot");
         waitForSettingsWrite();
-        getDevice().reboot();
+        rebootViaSvc();
         runDeviceTests(TEST_PKG, TEST_CLASS, "testVolumePersistence_postReboot");
     }
 
@@ -69,8 +70,14 @@ public class AudioServiceRebootHostTest extends BaseHostJUnit4Test {
         assumeTrue("Automotive not supported due to volume handling", !isAutomotiveDevice());
         runDeviceTests(TEST_PKG, TEST_CLASS, "testRingerModeImpliedMute_preReboot");
         waitForSettingsWrite();
-        getDevice().reboot();
+        rebootViaSvc();
         runDeviceTests(TEST_PKG, TEST_CLASS, "testRingerModeImpliedMute_postReboot");
+    }
+
+    private void rebootViaSvc() throws Exception {
+        getDevice().executeShellCommand("svc power reboot");
+        getDevice().waitForDeviceNotAvailable(DEVICE_UNAVAILABLE_TIMEOUT_MS);
+        getDevice().waitForDeviceAvailable();
     }
 
     private void waitForSettingsWrite() {
