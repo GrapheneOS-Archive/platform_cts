@@ -31,6 +31,7 @@ android_test {
         "cts-wm-util",
         "androidx.test.uiautomator_uiautomator",
         "junit",
+        "CtsMockInputMethodLib",
         "CtsTestPersonalContextControlLib",
     ],
     libs: [
@@ -48,6 +49,7 @@ android_test {
     data: [
         ":CtsPersonalContextTestApp",
         ":CtsAppTestStubs",
+        ":CtsMockInputMethod",
     ],
     instrumentation_for: "CtsAppTestStubs",
     lint: {
