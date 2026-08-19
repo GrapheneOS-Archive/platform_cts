@@ -226,8 +226,9 @@ public class MediaProjectionActivity extends Activity {
     /** Perform the steps required to pass the MediaProjection consent flow */
     public void performMediaProjectionConsent(String displayName, String... targetTags)
             throws InterruptedException {
-        // If MediaProjection consent was skipped, instantly return
-        if (mCountDownLatch.getCount() == 0) {
+        // If MediaProjection consent was skipped, check if the latch is already counted down
+        // or await briefly with a short timeout to handle the async onActivityResult delivery.
+        if (mCountDownLatch.await(PERMISSION_DIALOG_WAIT_MS, TimeUnit.MILLISECONDS)) {
             return;
         }
 
@@ -255,6 +256,13 @@ public class MediaProjectionActivity extends Activity {
             @Nullable String displayName,
             String... targetTags) {
         uiDevice.waitForIdle();
+
+        boolean isWatch =
+                context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH);
+        String systemUiPackage = isWatch ? SYSTEM_UI_PACKAGE_WEAR : SYSTEM_UI_PACKAGE;
+
+        // Ensure the permission dialog window has appeared before querying child elements
+        uiDevice.wait(Until.hasObject(By.pkg(systemUiPackage)), PERMISSION_DIALOG_WAIT_MS);
 
         BySelector shareTabSelector = By.res(SHARE_TAB_TEST_TAG);
         BySelector shareAppSelector = By.res(SHARE_APP_WINDOW_TEST_TAG);
@@ -400,17 +408,16 @@ public class MediaProjectionActivity extends Activity {
 
         // If the View is not found on the current screen. Try scrolling around to find it.
         if (obj == null) {
-            Log.w(TAG, "Couldn't find " + selector + ", now scrolling to it.");
-            scrollToGivenResource(uiSelector);
-            obj = waitForObject(uiDevice, selector);
-        }
-        if (obj == null) {
-            Log.w(TAG, "Still couldn't find " + selector + ", now scrolling screen height.");
+            Log.w(TAG, "Couldn't find " + selector + ", now scrolling to find it.");
             try {
-                obj = UiAutomatorUtils2.waitFindObjectOrNull(selector);
+                obj = UiAutomatorUtils2.waitFindObjectOrNull(selector, PERMISSION_DIALOG_WAIT_MS);
             } catch (UiObjectNotFoundException e) {
                 Log.e(TAG, "Error in looking for " + selector, e);
             }
+        }
+        if (obj == null) {
+            scrollToGivenResource(uiSelector);
+            obj = waitForObject(uiDevice, selector);
         }
 
         if (obj == null) {
@@ -438,7 +445,16 @@ public class MediaProjectionActivity extends Activity {
         uiDevice.waitForWindowUpdate(null, PERMISSION_DIALOG_WAIT_MS);
         UiObject2 optionItem = waitForObject(uiDevice, By.text(optionString));
         if (optionItem == null) {
-            Log.e(TAG, "Couldn't find entire screen option");
+            try {
+                optionItem =
+                        UiAutomatorUtils2.waitFindObjectOrNull(
+                                By.text(optionString), PERMISSION_DIALOG_WAIT_MS);
+            } catch (UiObjectNotFoundException e) {
+                Log.e(TAG, "Error looking for optionItem: " + optionString, e);
+            }
+        }
+        if (optionItem == null) {
+            Log.e(TAG, "Couldn't find entire screen option: " + optionString);
             uiDevice.pressBack();
             return false;
         }
