@@ -928,8 +928,8 @@ class SecurityLoggingTest {
 
         try {
             // Enable both mechanisms
-            localDpm.setAuditLogEnabled(true)
             remoteDpm.setSecurityLoggingEnabled(who, true)
+            localDpm.setAuditLogEnabled(true)
 
             // Generate an event so the security log buffer is not empty before forcing logs
             makeUniqueEvent()
