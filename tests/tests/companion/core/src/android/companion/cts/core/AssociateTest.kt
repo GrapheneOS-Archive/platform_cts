@@ -422,4 +422,14 @@ class AssociateTest : CoreTestBase() {
     private fun createDeviceId(id: String?, macAddress: MacAddress?): DeviceId {
         return DeviceId.Builder().setCustomId(id).setMacAddress(macAddress).build()
     }
+
+    @Test
+    fun test_associate_withInvalidPermissions_throwsException() {
+        assertFailsWith(IllegalArgumentException::class) {
+            val request = AssociationRequest.Builder()
+                .setExtraPermissions(setOf("INVALID_PERMISSION"))
+                .build()
+            cdm.associate(request, SIMPLE_EXECUTOR, RecordingCallback())
+        }
+    }
 }
