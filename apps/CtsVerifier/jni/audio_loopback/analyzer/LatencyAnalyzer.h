@@ -451,8 +451,8 @@ public:
 
     void reset() override {
         LoopbackProcessor::reset();
-        mState = STATE_MEASURE_BACKGROUND;
-        mDownCounter = (int32_t) (getSampleRate() * kBackgroundMeasurementLengthSeconds);
+        mState = STATE_IN_PULSE;
+        mDownCounter = 0;
         mLoopCounter = 0;
 
         mPulseCursor = 0;
@@ -629,7 +629,7 @@ protected:
     AudioRecording     mAudioRecording; // contains only the input after starting the pulse
     LatencyReport      mLatencyReport;
 
-    static constexpr int32_t kPulseLengthMillis = 500;
+    static constexpr int32_t kPulseLengthMillis = 1000;
     float              mPulseAmplitude = 0.5f;
     double             mBackgroundRMS = 0.0;
     double             mSignalRMS = 0.0;
@@ -700,6 +700,13 @@ protected:
     }
 
     void measureLatency() override {
+        // Calculate background RMS from the silent tail:
+        // Use the last 500ms of the recording (from 1.5s to 2.0s)
+        int32_t tailStart = getSampleRate() * 1.5;
+        int32_t tailLength = getSampleRate() * 0.5;
+        mBackgroundRMS = calculateRootMeanSquare(
+                &mAudioRecording.getData()[tailStart], tailLength);
+
         measureLatencyFromPulse(mAudioRecording,
                                 mPulse,
                                 &mLatencyReport);
@@ -755,6 +762,11 @@ protected:
     }
 
     void measureLatency() override {
+        int32_t tailStart = getSampleRate() * 1.5;
+        int32_t tailLength = getSampleRate() * 0.5;
+        mBackgroundRMS = calculateRootMeanSquare(
+                &mAudioRecording.getData()[tailStart], tailLength);
+
         // Smooth out the noise so we see rectangular blocks.
         // This improves immunity against phase cancellation and distortion.
         static constexpr float decay = 0.99f; // just under 1.0, lower numbers decay faster
