@@ -1222,6 +1222,9 @@ public class JobThrottlingTest {
     @Test
     public void testRestrictingStopReason_RestrictedBucket_idle() throws Exception {
         assumeTrue("app standby not enabled", mAppStandbyEnabled);
+        // Visible background users might not enter sleep mode with KEYCODE_SLEEP.
+        assumeFalse("Test does not support visible background users",
+                mUserHelper.isVisibleBackgroundUser());
 
         setTestPackageStandbyBucket(Bucket.RESTRICTED);
 
