@@ -31,8 +31,8 @@ import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.CtsApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.DynamicSchemaHelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.HelperApp
 import android.app.appfunctions.testutils.AppFunctionMetadataTestHelper.MultiServicesHelperApp
-import android.app.appfunctions.testutils.AppFunctionUtils.runWithInteractionAllowlisted
 import android.app.appfunctions.testutils.AppFunctionUtils.installPackage
+import android.app.appfunctions.testutils.AppFunctionUtils.runWithInteractionAllowlisted
 import android.app.appfunctions.testutils.AppFunctionUtils.uninstallPackage
 import android.app.appfunctions.testutils.SetTemporaryCallerRule
 import android.app.appsearch.GenericDocument
@@ -49,13 +49,15 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import com.android.bedstead.harrier.BedsteadJUnit4
 import com.android.bedstead.harrier.DeviceState
+import com.android.bedstead.harrier.annotations.RequireNotAutomotive
+import com.android.bedstead.harrier.annotations.RequireNotTv
+import com.android.bedstead.harrier.annotations.RequireNotWatch
 import com.android.bedstead.permissions.annotations.EnsureHasPermission
 import com.android.compatibility.common.util.UiAutomatorUtils2
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
-import kotlin.test.Ignore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -85,11 +87,7 @@ class AppInteractionSessionExecutionTest {
         manager = checkNotNull(context.getSystemService(AppFunctionManager::class.java))
         appInteractionManager =
             checkNotNull(context.getSystemService(AppInteractionManager::class.java))
-        appInteractionManager.setAppInteractionFlags(
-            0,
-            CtsApp.PACKAGE_NAME,
-            HelperApp.PACKAGE_NAME,
-        )
+        appInteractionManager.setAppInteractionFlags(0, CtsApp.PACKAGE_NAME, HelperApp.PACKAGE_NAME)
         appInteractionManager.setAppInteractionFlags(
             0,
             CtsApp.PACKAGE_NAME,
@@ -206,6 +204,9 @@ class AppInteractionSessionExecutionTest {
         }
     }
 
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -246,6 +247,9 @@ class AppInteractionSessionExecutionTest {
         }
     }
 
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -293,6 +297,9 @@ class AppInteractionSessionExecutionTest {
         }
     }
 
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
@@ -349,6 +356,9 @@ class AppInteractionSessionExecutionTest {
         }
     }
 
+    @RequireNotAutomotive(reason = "User consent UI is not supported on Automotive")
+    @RequireNotTv(reason = "User consent UI is not supported on TV")
+    @RequireNotWatch(reason = "User consent UI is not supported on Watch")
     @Test
     @EnsureHasPermission(
         Manifest.permission.EXECUTE_APP_FUNCTIONS,
