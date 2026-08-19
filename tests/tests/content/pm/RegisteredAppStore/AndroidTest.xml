@@ -23,6 +23,18 @@
     <option name="config-descriptor:metadata" key="parameter" value="secondary_user_on_secondary_display" />
     <option name="config-descriptor:metadata" key="parameter" value="no_foldable_states" />
 
+    <target_preparer class="com.android.tradefed.targetprep.RunCommandTargetPreparer">
+        <option name="run-command" value="input keyevent KEYCODE_WAKEUP" />
+        <option name="run-command" value="wm dismiss-keyguard" />
+    </target_preparer>
+
+    <target_preparer class="com.android.tradefed.targetprep.DeviceSetup">
+        <option name="force-skip-system-props" value="true" />
+        <option name="set-global-setting" key="verifier_engprod" value="1" />
+        <option name="set-global-setting" key="verifier_verify_adb_installs" value="0" />
+        <option name="restore-settings" value="true" />
+    </target_preparer>
+
     <target_preparer class="com.android.tradefed.targetprep.PushFilePreparer">
         <option name="push-file" key="CtsInstallerCujTestRegisteredAppStoreApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsInstallerCujTestRegisteredAppStoreApp.apk" />
         <option name="push-file" key="CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsInstallerCujTestRegisteredAppStoreMissingPermissionApp.apk" />
@@ -33,6 +45,9 @@
         <option name="push-file" key="CtsInstallerCujTestRegisteredAppStoreMissingSessionDetailsApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsInstallerCujTestRegisteredAppStoreMissingSessionDetailsApp.apk" />
         <option name="push-file" key="CtsInstallerCujTestRegisteredAppStoreMissingPostNotificationsApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsInstallerCujTestRegisteredAppStoreMissingPostNotificationsApp.apk" />
         <option name="push-file" key="CtsInstallerCujTestRegisteredAppStoreMissingInstallPermissionsApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsInstallerCujTestRegisteredAppStoreMissingInstallPermissionsApp.apk" />
+        <option name="push-file" key="CtsEmptyTestApp.apk" value="/data/local/tmp/cts/registeredappstore/CtsEmptyTestApp.apk" />
+        <option name="push-file" key="CtsEmptyTestAppV2.apk" value="/data/local/tmp/cts/registeredappstore/CtsEmptyTestAppV2.apk" />
+        <option name="post-push" value="chmod -R 777 /data/local/tmp/cts/registeredappstore" />
     </target_preparer>
 
     <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
