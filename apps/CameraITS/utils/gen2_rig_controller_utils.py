@@ -86,6 +86,11 @@ _ORTHOGONAL_ANGLE = 90  # degrees
 _ORTHOGONAL_CAPTURE_FORMAT_STR = 'yuv'
 _ORTHOGONAL_POSITION_MAX_TRIES = 5
 _ROTATION_WAIT_TIME = 3  # seconds
+_QR_CROP_PADDING = 10  # pixels
+_FULL_CIRCLE_DEGREES = 360
+_HALF_CIRCLE_DEGREES = 180
+_MAX_8BIT_VALUE = 255
+
 
 class LightingStartByte(enum.IntEnum):
   """Start byte for gen2 rig lighting."""
@@ -145,14 +150,84 @@ def _rotator_write(serial_port, channel, command, value=None):
 
 
 def _get_angle_from_qr_code(qr_code):
-  """Get the correction angle from the QR code."""
+  """Get the correction angle from the QR code.
+
+  Determines the orientation angle of the QR code feature and returns the
+  angular correction (in degrees) needed to return the QR code to upright
+  orientation (0 degrees).
+
+  Args:
+    qr_code: BGRA color space image of the extracted QR code feature.
+  Returns:
+    Correction angle in degrees between -180 exclusive and 180 inclusive.
+  Raises:
+    ValueError if no valid points are found in the QR code feature image.
+  """
   alpha = qr_code[:, :, 3]
   y, x = np.nonzero(alpha > 0)
-  points = np.column_stack((x, y))
-  if not points.any():
+  if y.size == 0:
     raise ValueError('No points found in QR code.')
-  _, _, angle = cv2.minAreaRect(points)
-  logging.debug('Using alpha channel angle %.2f', angle)
+
+  # Crop to the bounding box of the QR code with padding
+  ymin = max(0, y.min() - _QR_CROP_PADDING)
+  ymax = min(qr_code.shape[0], y.max() + _QR_CROP_PADDING + 1)
+  xmin = max(0, x.min() - _QR_CROP_PADDING)
+  xmax = min(qr_code.shape[1], x.max() + _QR_CROP_PADDING + 1)
+
+  cropped = qr_code[ymin:ymax, xmin:xmax]
+  alpha_crop = cropped[:, :, 3] / float(_MAX_8BIT_VALUE)
+  bgr_crop = cropped[:, :, :3]
+  # Composite over white background for QR code detection
+  img_crop = np.clip(
+      bgr_crop * alpha_crop[:, :, None]
+      + _MAX_8BIT_VALUE * (1.0 - alpha_crop[:, :, None]),
+      0,
+      _MAX_8BIT_VALUE,
+  ).astype(np.uint8)
+
+  # Try OpenCV QR code detector (QRCodeDetectorAruco, then QRCodeDetector)
+  points = None
+  ret_val = False
+  if hasattr(cv2, 'QRCodeDetectorAruco'):
+    detector = cv2.QRCodeDetectorAruco()
+    ret_val, points = detector.detect(img_crop)
+  if not ret_val or points is None:
+    detector = cv2.QRCodeDetector()
+    ret_val, points = detector.detect(img_crop)
+
+  if ret_val and points is not None:
+    # points[0] returns [Top-Left, Top-Right, Bottom-Right, Bottom-Left]
+    p0 = points[0][0]  # Top-Left
+    p1 = points[0][1]  # Top-Right
+    angle = np.degrees(np.arctan2(p1[1] - p0[1], p1[0] - p0[0]))
+    angle = (
+        (angle + _HALF_CIRCLE_DEGREES) %
+        _FULL_CIRCLE_DEGREES - _HALF_CIRCLE_DEGREES
+    )
+    logging.debug('Detected QR code orientation angle %.2f', angle)
+    return -angle
+
+  # Fallback to SIFT homography against reference upright qr_code.png
+  pattern_res = pd.detect_pattern(img_crop)
+  if pattern_res is not None:
+    _, homography, _ = pattern_res
+    p0 = homography @ np.array([0, 0, 1])
+    p1 = homography @ np.array([1, 0, 1])
+    p0_cart = p0[:2] / p0[2]
+    p1_cart = p1[:2] / p1[2]
+    angle = np.degrees(
+        np.arctan2(p1_cart[1] - p0_cart[1], p1_cart[0] - p0_cart[0]))
+    angle = (
+        (angle + _HALF_CIRCLE_DEGREES) %
+        _FULL_CIRCLE_DEGREES - _HALF_CIRCLE_DEGREES
+    )
+    logging.debug('Detected QR code angle from SIFT homography %.2f', angle)
+    return -angle
+
+  # Final fallback using alpha channel bounding rectangle
+  pts = np.column_stack((x, y))
+  _, _, angle = cv2.minAreaRect(pts)
+  logging.debug('Fallback to alpha channel minAreaRect angle %.2f', angle)
   return round(angle / _ORTHOGONAL_ANGLE) * _ORTHOGONAL_ANGLE - angle
 
 
