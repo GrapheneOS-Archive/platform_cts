@@ -18,6 +18,7 @@ package android.input.cts
 
 import android.hardware.input.InputDeviceIdentifier
 import android.hardware.input.InputManager
+import android.input.cts.ControllerRemappingApi.Companion.AXIS_DISABLED
 import android.os.Handler
 import android.os.Looper
 import android.platform.test.annotations.RequiresFlagsEnabled
@@ -42,7 +43,6 @@ import com.android.cts.input.EvdevInputEventCodes.Companion.EV_ABS
 import com.android.cts.input.EvdevInputEventCodes.Companion.EV_SYN
 import com.android.cts.input.EvdevInputEventCodes.Companion.SYN_REPORT
 import com.android.cts.input.UinputGamepad
-import android.input.cts.ControllerRemappingApi.Companion.AXIS_DISABLED
 import com.android.cts.input.inputeventmatchers.withAxisValue
 import com.android.cts.input.inputeventmatchers.withMotionAction
 import com.android.input.flags.Flags.FLAG_DEVICE_ASSOCIATIONS
@@ -108,7 +108,7 @@ class ControllerAxisRemappingTest {
     fun testControllerAxisRemapping_forCenteredAxis() {
         UinputGamepad(instrumentation).use { device ->
             gamepadDevice = inputManager.getInputDevice(device.deviceId)!!
-            val listener = TestInputDeviceListener(device.deviceId)
+            val listener = TestInputDeviceListener(inputManager, gamepadDevice.identifier)
             inputManager.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
             remapControllerAxis(
                 gamepadDevice.identifier,
@@ -151,7 +151,7 @@ class ControllerAxisRemappingTest {
     fun testControllerAxisRemapping_forNonCenteredAxis() {
         UinputGamepad(instrumentation).use { device ->
             gamepadDevice = inputManager.getInputDevice(device.deviceId)!!
-            val listener = TestInputDeviceListener(device.deviceId)
+            val listener = TestInputDeviceListener(inputManager, gamepadDevice.identifier)
             inputManager.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
             remapControllerAxis(
                 gamepadDevice.identifier,
@@ -194,7 +194,7 @@ class ControllerAxisRemappingTest {
     fun testControllerAxisRemapping_fromCenteredAxis_toNonCenteredAxis() {
         UinputGamepad(instrumentation).use { device ->
             gamepadDevice = inputManager.getInputDevice(device.deviceId)!!
-            val listener = TestInputDeviceListener(device.deviceId)
+            val listener = TestInputDeviceListener(inputManager, gamepadDevice.identifier)
             inputManager.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
             remapControllerAxis(
                 gamepadDevice.identifier,
@@ -237,7 +237,7 @@ class ControllerAxisRemappingTest {
     fun testControllerAxisRemapping_fromNonCentredAxis_toCenteredAxis() {
         UinputGamepad(instrumentation).use { device ->
             gamepadDevice = inputManager.getInputDevice(device.deviceId)!!
-            val listener = TestInputDeviceListener(device.deviceId)
+            val listener = TestInputDeviceListener(inputManager, gamepadDevice.identifier)
             inputManager.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
             remapControllerAxis(
                 gamepadDevice.identifier,
@@ -280,7 +280,7 @@ class ControllerAxisRemappingTest {
     fun testControllerAxisRemapping_toUnknown_disablesAxis() {
         UinputGamepad(instrumentation).use { device ->
             gamepadDevice = inputManager.getInputDevice(device.deviceId)!!
-            val listener = TestInputDeviceListener(device.deviceId)
+            val listener = TestInputDeviceListener(inputManager, gamepadDevice.identifier)
             inputManager.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
             remapControllerAxis(
                 gamepadDevice.identifier,
@@ -312,7 +312,7 @@ class ControllerAxisRemappingTest {
     fun testControllerAxisRemapping_multipleAxes_notTransitive() {
         UinputGamepad(instrumentation).use { device ->
             gamepadDevice = inputManager.getInputDevice(device.deviceId)!!
-            val listener = TestInputDeviceListener(device.deviceId)
+            val listener = TestInputDeviceListener(inputManager, gamepadDevice.identifier)
             inputManager.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
 
             remapControllerAxis(
@@ -375,7 +375,7 @@ class ControllerAxisRemappingTest {
     fun testRemoveControllerAxisRemapping() {
         UinputGamepad(instrumentation).use { device ->
             gamepadDevice = inputManager.getInputDevice(device.deviceId)!!
-            val listener = TestInputDeviceListener(device.deviceId)
+            val listener = TestInputDeviceListener(inputManager, gamepadDevice.identifier)
             inputManager.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
             remapControllerAxis(
                 gamepadDevice.identifier,
@@ -444,12 +444,15 @@ class ControllerAxisRemappingTest {
         )
     }
 
-    private class TestInputDeviceListener(val deviceId: Int) : InputManager.InputDeviceListener {
+    private class TestInputDeviceListener(
+        private val inputManager: InputManager,
+        private val identifier: InputDeviceIdentifier,
+    ) : InputManager.InputDeviceListener {
         private var latch = CountDownLatch(1)
         override fun onInputDeviceAdded(deviceId: Int) {}
         override fun onInputDeviceRemoved(deviceId: Int) {}
         override fun onInputDeviceChanged(deviceId: Int) {
-            if (deviceId == this.deviceId) {
+            if (inputManager.getInputDevice(deviceId)?.identifier == identifier) {
                 latch.countDown()
             }
         }
