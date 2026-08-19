@@ -51,6 +51,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
@@ -66,6 +67,7 @@ import org.mockito.Mockito;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -73,11 +75,15 @@ import java.util.function.Supplier;
 @RunWith(AndroidJUnit4.class)
 @SmallTest
 public class MediaQualityTest {
+    private static final String USER_ISOLATION_TEST_PROFILE_NAME = "user_isolation_test_profile";
+    private static final String FAKE_HANDLE_ID = "fake_handle_id";
+
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private MediaQualityManager mManager;
     private static final String PACKAGE_NAME = "android.media.mediaquality.cts";
+    private static final String OTHER_PACKAGE = "com.android.providers.settings";
     private AmbientBacklightSettings mAmbientBacklightSettings;
     private static final int POLLING_TIMEOUT_MS = 5000; // 5 seconds max wait
     private static final int POLLING_INTERVAL_MS = 100; // Check every 0.1 seconds
@@ -2001,6 +2007,543 @@ public class MediaQualityTest {
         }
     }
 
+    @Test
+    public void testCreateSystemPictureProfile_withoutPermission_fails() throws Exception {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
+
+        try {
+            PictureProfile systemProfile =
+                    new PictureProfile.Builder("unprivileged_system_profile")
+                            .setProfileType(PictureProfile.TYPE_SYSTEM)
+                            .setPackageName(PACKAGE_NAME)
+                            .setParameters(getPictureTestParams(50, 50, 50))
+                            .build();
+
+            mManager.createPictureProfile(systemProfile);
+
+            PictureProfile fetched =
+                    mManager.getPictureProfile(
+                            PictureProfile.TYPE_SYSTEM,
+                            "unprivileged_system_profile",
+                            includeParams(false));
+            Assert.assertNull("Unprivileged app must not create TYPE_SYSTEM profile", fetched);
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    public void testCreateNullInputIdPictureProfile_withoutPermission_fails() throws Exception {
+        // Drop shell permissions to ensure a truly unprivileged environment
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
+
+        try {
+            PictureProfile nullInputIdProfile =
+                    new PictureProfile.Builder("unprivileged_null_input_id_profile")
+                            .setProfileType(PictureProfile.TYPE_APPLICATION)
+                            // A null inputId makes this a panel-wide profile applicable across all
+                            // inputs,
+                            // which requires the MODIFY_TV_MEDIA_QUALITY permission.
+                            .setInputId(null)
+                            .setPackageName(PACKAGE_NAME)
+                            .setParameters(getPictureTestParams(50, 50, 50))
+                            .build();
+
+            CountDownLatch errorLatch = new CountDownLatch(1);
+            MediaQualityManager.PictureProfileCallback callback =
+                    new MediaQualityManager.PictureProfileCallback() {
+                        @Override
+                        public void onError(@NonNull String profileId, int err) {
+                            if (err == PictureProfile.ERROR_NO_PERMISSION) {
+                                errorLatch.countDown();
+                            }
+                        }
+                    };
+            mManager.registerPictureProfileCallback(Executors.newSingleThreadExecutor(), callback);
+
+            mManager.createPictureProfile(nullInputIdProfile);
+
+            boolean receivedError =
+                    errorLatch.await(
+                            POLLING_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            mManager.unregisterPictureProfileCallback(callback);
+
+            Assert.assertTrue(
+                    "Unprivileged app must receive ERROR_NO_PERMISSION via callback",
+                    receivedError);
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    public void testSetDefaultPictureProfile_withoutPermission_fails() throws Exception {
+        PictureProfile originalProfile = mManager.getDefaultPictureProfile();
+        String originalDefaultProfileHandle =
+                originalProfile != null ? originalProfile.getProfileId() : null;
+
+        // Drop shell permissions to ensure a truly unprivileged environment
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
+
+        try {
+            boolean success = mManager.setDefaultPictureProfile(FAKE_HANDLE_ID);
+            Assert.assertFalse(
+                    "Unprivileged app must fail setting default picture profile", success);
+        } catch (SecurityException | IllegalArgumentException expected) {
+            // Expected security rejection
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+            if (originalDefaultProfileHandle != null
+                    && !originalDefaultProfileHandle.equals(
+                            mManager.getDefaultPictureProfile() != null
+                                    ? mManager.getDefaultPictureProfile().getProfileId()
+                                    : null)) {
+                mManager.setDefaultPictureProfile(originalDefaultProfileHandle);
+            }
+        }
+    }
+
+    @Test
+    public void testPictureProfileCallback_receivesOwnPackageEvents() throws Exception {
+        String myPackage =
+                InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName();
+
+        PictureProfile myProfile =
+                new PictureProfile.Builder(USER_ISOLATION_TEST_PROFILE_NAME + "_my")
+                        .setProfileType(PictureProfile.TYPE_APPLICATION)
+                        .setPackageName(myPackage)
+                        .setParameters(getPictureTestParams(50, 50, 50))
+                        .build();
+        mManager.createPictureProfile(myProfile);
+
+        final PictureProfile[] fetchedMyHolder = new PictureProfile[1];
+        boolean myFound =
+                waitForCondition(
+                        () -> {
+                            List<PictureProfile> profiles =
+                                    mManager.getPictureProfilesByPackage(
+                                            myPackage, includeParams(false));
+                            for (PictureProfile p : profiles) {
+                                if (p.getName().equals(USER_ISOLATION_TEST_PROFILE_NAME + "_my")
+                                        && p.getProfileType() == PictureProfile.TYPE_APPLICATION) {
+                                    fetchedMyHolder[0] = p;
+                                    return true;
+                                }
+                            }
+                            return false;
+                        });
+        Assert.assertTrue("Failed to create baseline for our own profile", myFound);
+        String myProfileId = fetchedMyHolder[0].getProfileId();
+
+        CountDownLatch myPackageLatch = new CountDownLatch(1);
+
+        MediaQualityManager.PictureProfileCallback callback =
+                new MediaQualityManager.PictureProfileCallback() {
+                    @Override
+                    public void onPictureProfileUpdated(
+                            @NonNull String profileId, @NonNull PictureProfile profile) {
+                        if (profile.getPackageName().equals(myPackage)) {
+                            myPackageLatch.countDown();
+                        }
+                    }
+                };
+
+        try {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+
+            mManager.registerPictureProfileCallback(Executors.newSingleThreadExecutor(), callback);
+
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+
+            PictureProfile myUpdatedProfile =
+                    new PictureProfile.Builder(myProfile)
+                            .setParameters(getPictureTestParams(60, 60, 60))
+                            .build();
+            mManager.updatePictureProfile(myProfileId, myUpdatedProfile);
+
+            boolean myTriggered =
+                    myPackageLatch.await(
+                            POLLING_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            Assert.assertTrue("Failed to receive callback for our own package", myTriggered);
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+            mManager.unregisterPictureProfileCallback(callback);
+            mManager.removePictureProfile(myProfileId);
+        }
+    }
+
+    @Test
+    public void testPictureProfileCallback_isolatedFromOtherPackageEvents() throws Exception {
+        PictureProfile otherProfile =
+                new PictureProfile.Builder(USER_ISOLATION_TEST_PROFILE_NAME)
+                        .setProfileType(PictureProfile.TYPE_APPLICATION)
+                        .setPackageName(OTHER_PACKAGE)
+                        .setParameters(getPictureTestParams(50, 50, 50))
+                        .build();
+        mManager.createPictureProfile(otherProfile);
+
+        final PictureProfile[] fetchedOtherHolder = new PictureProfile[1];
+        boolean found =
+                waitForCondition(
+                        () -> {
+                            List<PictureProfile> profiles =
+                                    mManager.getPictureProfilesByPackage(
+                                            OTHER_PACKAGE, includeParams(false));
+                            for (PictureProfile p : profiles) {
+                                if (p.getName().equals(USER_ISOLATION_TEST_PROFILE_NAME)
+                                        && p.getProfileType() == PictureProfile.TYPE_APPLICATION) {
+                                    fetchedOtherHolder[0] = p;
+                                    return true;
+                                }
+                            }
+                            return false;
+                        });
+        Assert.assertTrue("Failed to create baseline other profile", found);
+        String otherProfileId = fetchedOtherHolder[0].getProfileId();
+
+        java.util.concurrent.atomic.AtomicBoolean otherPackageTriggered =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+
+        MediaQualityManager.PictureProfileCallback callback =
+                new MediaQualityManager.PictureProfileCallback() {
+                    @Override
+                    public void onPictureProfileUpdated(
+                            @NonNull String profileId, @NonNull PictureProfile profile) {
+                        if (profile.getPackageName().equals(OTHER_PACKAGE)) {
+                            otherPackageTriggered.set(true);
+                        }
+                    }
+                };
+
+        try {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+
+            mManager.registerPictureProfileCallback(Executors.newSingleThreadExecutor(), callback);
+
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+
+            PictureProfile updatedProfile =
+                    new PictureProfile.Builder(otherProfile)
+                            .setParameters(getPictureTestParams(60, 60, 60))
+                            .build();
+            mManager.updatePictureProfile(otherProfileId, updatedProfile);
+
+            boolean updateProcessed =
+                    waitForCondition(
+                            () -> {
+                                List<PictureProfile> profiles =
+                                        mManager.getPictureProfilesByPackage(
+                                                OTHER_PACKAGE, includeParams(true));
+                                for (PictureProfile p : profiles) {
+                                    if (p.getProfileId().equals(otherProfileId)
+                                            && p.getParameters() != null
+                                            && p.getParameters()
+                                                            .getDouble(
+                                                                    PictureQuality
+                                                                            .PARAMETER_BRIGHTNESS)
+                                                    == 60) {
+                                        return true;
+                                    }
+                                }
+                                return false;
+                            });
+            Assert.assertTrue("Failed to update profile on server", updateProcessed);
+
+            Assert.assertFalse(
+                    "Callback received unauthorized cross-package events",
+                    otherPackageTriggered.get());
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+            mManager.unregisterPictureProfileCallback(callback);
+            mManager.removePictureProfile(otherProfileId);
+        }
+    }
+
+    @Test
+    public void testCreateSystemSoundProfile_withoutPermission_fails() throws Exception {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
+
+        try {
+            SoundProfile systemProfile =
+                    new SoundProfile.Builder("unprivileged_system_sound_profile")
+                            .setProfileType(SoundProfile.TYPE_SYSTEM)
+                            .setPackageName(PACKAGE_NAME)
+                            .setParameters(getSoundTestParams())
+                            .build();
+            mManager.createSoundProfile(systemProfile);
+
+            SoundProfile fetched =
+                    mManager.getSoundProfile(
+                            SoundProfile.TYPE_SYSTEM,
+                            "unprivileged_system_sound_profile",
+                            includeParams(false));
+            Assert.assertNull(
+                    "Unprivileged app must not create TYPE_SYSTEM sound profile", fetched);
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    public void testCreateNullInputIdSoundProfile_withoutPermission_fails() throws Exception {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
+
+        try {
+            SoundProfile nullInputIdProfile =
+                    new SoundProfile.Builder("unprivileged_null_input_id_sound_profile")
+                            .setProfileType(SoundProfile.TYPE_APPLICATION)
+                            // A null inputId makes this a panel-wide profile applicable across all
+                            // inputs,
+                            // which requires the MODIFY_TV_MEDIA_QUALITY permission.
+                            .setInputId(null)
+                            .setPackageName(PACKAGE_NAME)
+                            .setParameters(getSoundTestParams())
+                            .build();
+
+            CountDownLatch errorLatch = new CountDownLatch(1);
+            MediaQualityManager.SoundProfileCallback callback =
+                    new MediaQualityManager.SoundProfileCallback() {
+                        @Override
+                        public void onError(@NonNull String profileId, int err) {
+                            if (err == SoundProfile.ERROR_NO_PERMISSION) {
+                                errorLatch.countDown();
+                            }
+                        }
+                    };
+            mManager.registerSoundProfileCallback(Executors.newSingleThreadExecutor(), callback);
+
+            mManager.createSoundProfile(nullInputIdProfile);
+
+            boolean receivedError =
+                    errorLatch.await(
+                            POLLING_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            mManager.unregisterSoundProfileCallback(callback);
+
+            Assert.assertTrue(
+                    "Unprivileged app must receive ERROR_NO_PERMISSION via callback",
+                    receivedError);
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+        }
+    }
+
+    @Test
+    public void testSetDefaultSoundProfile_withoutPermission_fails() throws Exception {
+        SoundProfile originalProfile = mManager.getDefaultSoundProfile();
+        String originalDefaultProfileHandle =
+                originalProfile != null ? originalProfile.getProfileId() : null;
+
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
+
+        try {
+            boolean success = mManager.setDefaultSoundProfile(FAKE_HANDLE_ID);
+            Assert.assertFalse("Unprivileged app must fail setting default sound profile", success);
+        } catch (SecurityException | IllegalArgumentException expected) {
+            // Expected security rejection
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+            if (originalDefaultProfileHandle != null) {
+                mManager.setDefaultSoundProfile(originalDefaultProfileHandle);
+            }
+        }
+    }
+
+    @Test
+    public void testSoundProfileCallback_receivesOwnPackageEvents() throws Exception {
+        String myPackage =
+                InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName();
+
+        SoundProfile myProfile =
+                new SoundProfile.Builder("user_isolation_test_sound_profile_my")
+                        .setProfileType(SoundProfile.TYPE_APPLICATION)
+                        .setPackageName(myPackage)
+                        .setParameters(getSoundTestParams())
+                        .build();
+        mManager.createSoundProfile(myProfile);
+
+        final SoundProfile[] fetchedMyHolder = new SoundProfile[1];
+        boolean myFound =
+                waitForCondition(
+                        () -> {
+                            List<SoundProfile> profiles =
+                                    mManager.getSoundProfilesByPackage(
+                                            myPackage, includeParams(false));
+                            for (SoundProfile p : profiles) {
+                                if (p.getName().equals("user_isolation_test_sound_profile_my")
+                                        && p.getProfileType() == SoundProfile.TYPE_APPLICATION) {
+                                    fetchedMyHolder[0] = p;
+                                    return true;
+                                }
+                            }
+                            return false;
+                        });
+        Assert.assertTrue("Failed to create baseline for our own sound profile", myFound);
+        String myProfileId = fetchedMyHolder[0].getProfileId();
+
+        CountDownLatch myPackageLatch = new CountDownLatch(1);
+
+        MediaQualityManager.SoundProfileCallback callback =
+                new MediaQualityManager.SoundProfileCallback() {
+                    @Override
+                    public void onSoundProfileUpdated(
+                            @NonNull String profileId, @NonNull SoundProfile profile) {
+                        if (profile.getPackageName().equals(myPackage)) {
+                            myPackageLatch.countDown();
+                        }
+                    }
+                };
+
+        try {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+
+            mManager.registerSoundProfileCallback(Executors.newSingleThreadExecutor(), callback);
+
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+
+            SoundProfile myUpdatedProfile =
+                    new SoundProfile.Builder(myProfile).setParameters(getSoundTestParams()).build();
+            mManager.updateSoundProfile(myProfileId, myUpdatedProfile);
+
+            boolean myTriggered =
+                    myPackageLatch.await(
+                            POLLING_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            Assert.assertTrue("Failed to receive callback for our own package", myTriggered);
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+            mManager.unregisterSoundProfileCallback(callback);
+            mManager.removeSoundProfile(myProfileId);
+        }
+    }
+
+    @Test
+    public void testSoundProfileCallback_isolatedFromOtherPackageEvents() throws Exception {
+        SoundProfile otherProfile =
+                new SoundProfile.Builder("user_isolation_test_sound_profile")
+                        .setProfileType(SoundProfile.TYPE_APPLICATION)
+                        .setPackageName(OTHER_PACKAGE)
+                        .setParameters(getSoundTestParams())
+                        .build();
+        mManager.createSoundProfile(otherProfile);
+
+        final SoundProfile[] fetchedOtherHolder = new SoundProfile[1];
+        boolean found =
+                waitForCondition(
+                        () -> {
+                            List<SoundProfile> profiles =
+                                    mManager.getSoundProfilesByPackage(
+                                            OTHER_PACKAGE, includeParams(false));
+                            for (SoundProfile p : profiles) {
+                                if (p.getName().equals("user_isolation_test_sound_profile")
+                                        && p.getProfileType() == SoundProfile.TYPE_APPLICATION) {
+                                    fetchedOtherHolder[0] = p;
+                                    return true;
+                                }
+                            }
+                            return false;
+                        });
+        Assert.assertTrue("Failed to create baseline other sound profile", found);
+        String otherProfileId = fetchedOtherHolder[0].getProfileId();
+
+        java.util.concurrent.atomic.AtomicBoolean otherPackageTriggered =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+
+        MediaQualityManager.SoundProfileCallback callback =
+                new MediaQualityManager.SoundProfileCallback() {
+                    @Override
+                    public void onSoundProfileUpdated(
+                            @NonNull String profileId, @NonNull SoundProfile profile) {
+                        if (profile.getPackageName().equals(OTHER_PACKAGE)) {
+                            otherPackageTriggered.set(true);
+                        }
+                    }
+                };
+
+        try {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .dropShellPermissionIdentity();
+
+            mManager.registerSoundProfileCallback(Executors.newSingleThreadExecutor(), callback);
+
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+
+            mManager.updateSoundProfile(otherProfileId, otherProfile);
+
+            boolean updateProcessed =
+                    waitForCondition(
+                            () -> {
+                                List<SoundProfile> profiles =
+                                        mManager.getSoundProfilesByPackage(
+                                                OTHER_PACKAGE, includeParams(true));
+                                for (SoundProfile p : profiles) {
+                                    if (p.getProfileId().equals(otherProfileId)
+                                            && p.getParameters() != null
+                                            && p.getParameters()
+                                                            .getInt(SoundQuality.PARAMETER_BALANCE)
+                                                    == 12) {
+                                        return true;
+                                    }
+                                }
+                                return false;
+                            });
+            Assert.assertTrue("Failed to update profile on server", updateProcessed);
+
+            Assert.assertFalse(
+                    "Sound callback received unauthorized cross-package events",
+                    otherPackageTriggered.get());
+        } finally {
+            InstrumentationRegistry.getInstrumentation()
+                    .getUiAutomation()
+                    .adoptShellPermissionIdentity();
+            mManager.unregisterSoundProfileCallback(callback);
+            mManager.removeSoundProfile(otherProfileId);
+        }
+    }
+
     /**
      * Waits for a condition to become true, polling at a regular interval.
      *
@@ -2028,6 +2571,14 @@ public class MediaQualityTest {
         bundle.putDouble(PictureQuality.PARAMETER_BRIGHTNESS, b);
         bundle.putInt(PictureQuality.PARAMETER_SATURATION, s);
         bundle.putInt(PictureQuality.PARAMETER_CONTRAST, c);
+        return bundle;
+    }
+
+    private PersistableBundle getSoundTestParams() {
+        PersistableBundle bundle = new PersistableBundle();
+        bundle.putInt(SoundQuality.PARAMETER_BALANCE, 12);
+        bundle.putInt(SoundQuality.PARAMETER_BASS, 24);
+        bundle.putInt(SoundQuality.PARAMETER_TREBLE, 36);
         return bundle;
     }
 }
