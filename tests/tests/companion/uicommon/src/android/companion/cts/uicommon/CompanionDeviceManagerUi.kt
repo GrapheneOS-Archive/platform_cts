@@ -109,9 +109,9 @@ open class CompanionDeviceManagerUi(private val ui: UiDevice) {
         "The test app has not appeared."
     )
 
-    fun waitUntilPositiveButtonAppeared() = ui.waitLongAndFind(
-        Until.findObject(POSITIVE_BUTTON),
-        "Positive button"
+    fun waitUntilNegativeButtonAppeared() = ui.waitLongAndFind(
+        Until.findObject(NEGATIVE_BUTTON),
+        "Negative button"
     )
 
     fun scrollToBottom(selector: BySelector = CONFIRMATION_UI) {
@@ -146,7 +146,7 @@ open class CompanionDeviceManagerUi(private val ui: UiDevice) {
             ui.wait(Until.findObject(SCROLLABLE_PERMISSION_LIST), 2.seconds.inWholeMilliseconds)
         ) {
             ui.hasObject(POSITIVE_BUTTON) &&
-                    ui.hasObject(NEGATIVE_BUTTON) && waitUntilPositiveButtonAppeared().isEnabled
+                    ui.hasObject(NEGATIVE_BUTTON) && waitUntilNegativeButtonAppeared().isEnabled
         }
     }
 
