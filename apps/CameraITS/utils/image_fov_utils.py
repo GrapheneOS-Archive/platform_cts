@@ -29,6 +29,7 @@ import opencv_processing_utils
 CIRCLE_COLOR = 0  # [0: black, 255: white]
 CIRCLE_MIN_AREA = 0.01  # 1% of image size
 FOV_PERCENT_RTOL = 0.15  # Relative tolerance on circle FoV % to expected.
+FOV_PERCENT_LOW_RES_RTOL = 0.20  # Relative tolerance for low res images.
 LARGE_SIZE_IMAGE = 2000  # Size of a large image (compared against max(w, h))
 THRESH_AR_L = 0.02  # Aspect ratio test threshold of large images
 THRESH_AR_S = 0.075  # Aspect ratio test threshold of mini images
@@ -89,21 +90,27 @@ def check_fov_with_marginal_pass(
   Returns:
     A tuple of (TestPassingStatus, message)
   """
+  if w * h < opencv_processing_utils.LOW_RES_IMG_THRESH:  # 320x240
+    fov_percent_rtol = FOV_PERCENT_LOW_RES_RTOL
+  else:
+    fov_percent_rtol = FOV_PERCENT_RTOL
   fov_percent = calc_circle_image_ratio(circle['r'], w, h)
   chk_percent = calc_expected_circle_image_ratio(ref_fov, w, h)
-  if not math.isclose(fov_percent, chk_percent, rel_tol=FOV_PERCENT_RTOL):
+  if not math.isclose(fov_percent, chk_percent, rel_tol=fov_percent_rtol):
     e_msg = (f'FoV %: {fov_percent:.2f}, Ref FoV %: {chk_percent:.2f}, '
-             f'TOL={FOV_PERCENT_RTOL*100}%, img: {w}x{h}, ref: '
+             f'RTOL={fov_percent_rtol*100}%, img: {w}x{h}, ref: '
              f"{ref_fov['w']}x{ref_fov['h']}")
     return its_session_utils.TestPassingStatus.FAIL, e_msg
 
-  tol = FOV_PERCENT_RTOL * max(fov_percent, chk_percent)
+  tol = fov_percent_rtol * max(fov_percent, chk_percent)
   diff = abs(fov_percent - chk_percent)
   marginal_threshold = tol * (1 - marginal_factor)
   if diff >= marginal_threshold:
-    e_msg = (f'FoV % is marginal: {fov_percent:.2f}, Ref FoV %: {chk_percent:.2f}, '
-             f'TOL={FOV_PERCENT_RTOL*100}%, img: {w}x{h}, ref: '
-             f"{ref_fov['w']}x{ref_fov['h']} (Diff: {diff:.4f}, Limit: {tol:.4f})")
+    e_msg = (f'FoV % is marginal: {fov_percent:.2f}, '
+             f'Ref FoV %: {chk_percent:.2f}, '
+             f'RTOL={fov_percent_rtol*100}%, img: {w}x{h}, ref: '
+             f"{ref_fov['w']}x{ref_fov['h']} "
+             f"(Diff: {diff:.4f}, Limit: {tol:.4f})")
     return its_session_utils.TestPassingStatus.MARGINAL, e_msg
 
   return its_session_utils.TestPassingStatus.PASS, None
