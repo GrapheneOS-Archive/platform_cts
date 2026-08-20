@@ -33,6 +33,7 @@ public class DisableContextActivity extends BaseRemoteCallbackActivity {
         RemoteCallback remoteCallback = getIntent().getParcelableExtra(Utils.EXTRA_REMOTE_CALLBACK);
         Intent intent = new Intent();
         intent.setComponent(new ComponentName(this, MainInteractionService.class));
+        intent.putExtra(Utils.EXTRA_REGISTER_RECEIVER, true);
         intent.putExtra(Utils.EXTRA_REMOTE_CALLBACK, remoteCallback);
         Log.i(TAG, "Starting service.");
         finish();
