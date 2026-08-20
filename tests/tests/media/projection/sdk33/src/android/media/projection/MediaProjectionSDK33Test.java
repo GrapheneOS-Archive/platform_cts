@@ -18,6 +18,7 @@ package android.media.projection;
 import static android.app.Activity.RESULT_OK;
 import static android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR;
 import static android.media.cts.MediaProjectionActivity.ACCEPT_RESOURCE_ID;
+import static android.media.cts.MediaProjectionActivity.CANCEL_RESOURCE_ID;
 import static android.media.cts.MediaProjectionActivity.ENTIRE_SCREEN_STRING_RES_NAME;
 import static android.media.cts.MediaProjectionActivity.SCREEN_SHARE_OPTIONS_RES_PATTERN;
 import static android.media.cts.MediaProjectionActivity.getResourceString;
@@ -62,6 +63,7 @@ import org.junit.Test;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
  * Test {@link MediaProjection} detecting when the consent token is re-used by an app with target
@@ -257,6 +259,166 @@ public class MediaProjectionSDK33Test {
                 + " ms", firstBufferLatch.await(mTimeoutMs, TimeUnit.MILLISECONDS));
     }
 
+    /**
+     * Test that an app re-using the user's consent token is stopped when the user cancels the
+     * re-shown permission dialog.
+     */
+    @ApiTest(apis = "android.media.projection.MediaProjection#createVirtualDisplay")
+    @Test
+    public void testCreateVirtualDisplay_reusedResultData_cancelPermissionDialog()
+            throws Exception {
+        assumeFalse(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH));
+
+        // Navigate the dialog and retrieve the first projection instance.
+        MediaProjection mediaProjection = mMediaProjectionRule.startMediaProjection();
+        assertNotNull(
+                "MediaProjection should be a non-null object if projection started "
+                        + "successfully",
+                mediaProjection);
+
+        // Re-use the result data to retrieve a new media projection instance.
+        Intent resultWithConsent = mMediaProjectionRule.getActivity().getResultData();
+        final MediaProjection anotherProjection =
+                mMediaProjectionRule
+                        .getMediaProjectionManager()
+                        .getMediaProjection(RESULT_OK, resultWithConsent);
+        assertNotNull(
+                "MediaProjection should be a non-null object if projection started "
+                        + "successfully",
+                anotherProjection);
+
+        // Prepare latches to validate that nothing is captured before the user reviews the second
+        // permission dialog.
+        final CountDownLatch firstBufferLatch = new CountDownLatch(1);
+        final CountDownLatch onStopLatch = new CountDownLatch(1);
+
+        // Prepare for capturing a single buffer from the entire screen.
+        final MediaProjection.Callback testCallback =
+                new MediaProjection.Callback() {
+                    @Override
+                    public void onStop() {
+                        onStopLatch.countDown();
+                        cleanupImageReader(mSecondImageReader);
+                        cleanupVirtualDisplay(mSecondVirtualDisplay);
+                    }
+                };
+        mediaProjection.registerCallback(testCallback, new Handler(Looper.getMainLooper()));
+        anotherProjection.registerCallback(testCallback, new Handler(Looper.getMainLooper()));
+
+        mSecondImageReader =
+                ImageReader.newInstance(
+                        RECORDING_WIDTH,
+                        RECORDING_HEIGHT,
+                        PixelFormat.RGBA_8888,
+                        /* maxImages= */ 1);
+        mSecondImageReader.setOnImageAvailableListener(
+                (ImageReader imageReader) -> firstBufferLatch.countDown(),
+                new Handler(Looper.getMainLooper()));
+
+        // The permission dialog should be launched again when trying to start capture on the second
+        // projection.
+        mSecondVirtualDisplay =
+                anotherProjection.createVirtualDisplay(
+                        TAG + "VirtualDisplay",
+                        RECORDING_WIDTH,
+                        RECORDING_HEIGHT,
+                        RECORDING_DENSITY,
+                        VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                        mSecondImageReader.getSurface(),
+                        /* VirtualDisplay.Callback= */ null,
+                        new Handler(Looper.getMainLooper()));
+
+        // Find the cancel button on the re-shown permission dialog.
+        final UiObject2 cancelButton = findCancelButton();
+        assertNotNull(
+                "Cancel button should be present on the re-shown permission dialog", cancelButton);
+
+        // No image buffers should have arrived before we dismiss the dialog.
+        assertThat(firstBufferLatch.getCount()).isEqualTo(1);
+        cancelButton.click();
+
+        // Validate that onStop is called after the user cancels the permission dialog.
+        assertTrue(
+                "onStop callback was not called after cancelling permission dialog",
+                onStopLatch.await(5L * mTimeoutMs, TimeUnit.MILLISECONDS));
+
+        // Validate that no buffers arrived.
+        assertThat(firstBufferLatch.getCount()).isEqualTo(1);
+    }
+
+    /**
+     * Test that an app re-using the user's consent token by invoking createVirtualDisplay more than
+     * once on the same MediaProjection instance is stopped when the user cancels the re-shown
+     * permission dialog.
+     */
+    @ApiTest(apis = "android.media.projection.MediaProjection#createVirtualDisplay")
+    @Test
+    public void testCreateVirtualDisplay_reusedMediaProjection_cancelPermissionDialog()
+            throws Exception {
+        assumeFalse(mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH));
+
+        // Start capture once.
+        MediaProjection mediaProjection = mMediaProjectionRule.startMediaProjection();
+        mMediaProjectionRule.createVirtualDisplay();
+
+        // Prepare latches to validate that nothing is captured before the user reviews the second
+        // permission dialog.
+        final CountDownLatch firstBufferLatch = new CountDownLatch(1);
+        final CountDownLatch onStopLatch = new CountDownLatch(1);
+
+        // Now try to capture again on the same mMediaProjection instance; this should re-show the
+        // permission dialog.
+        // Prepare for capturing a single buffer from the entire screen.
+        mediaProjection.registerCallback(
+                new MediaProjection.Callback() {
+                    @Override
+                    public void onStop() {
+                        onStopLatch.countDown();
+                        cleanupImageReader(mSecondImageReader);
+                        cleanupVirtualDisplay(mSecondVirtualDisplay);
+                    }
+                },
+                new Handler(Looper.getMainLooper()));
+
+        mSecondImageReader =
+                ImageReader.newInstance(
+                        RECORDING_WIDTH,
+                        RECORDING_HEIGHT,
+                        PixelFormat.RGBA_8888,
+                        /* maxImages= */ 1);
+        mSecondImageReader.setOnImageAvailableListener(
+                (ImageReader imageReader) -> firstBufferLatch.countDown(),
+                new Handler(Looper.getMainLooper()));
+
+        mSecondVirtualDisplay =
+                mediaProjection.createVirtualDisplay(
+                        TAG + "VirtualDisplay",
+                        RECORDING_WIDTH,
+                        RECORDING_HEIGHT,
+                        RECORDING_DENSITY,
+                        VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                        mSecondImageReader.getSurface(),
+                        /* VirtualDisplay.Callback= */ null,
+                        new Handler(Looper.getMainLooper()));
+
+        // Find the cancel button on the re-shown permission dialog.
+        final UiObject2 cancelButton = findCancelButton();
+        assertNotNull(
+                "Cancel button should be present on the re-shown permission dialog", cancelButton);
+
+        // No image buffers should have arrived before we dismiss the dialog.
+        assertThat(firstBufferLatch.getCount()).isEqualTo(1);
+        cancelButton.click();
+
+        // Validate that onStop is called after the user cancels the permission dialog.
+        assertTrue(
+                "onStop callback was not called after cancelling permission dialog",
+                onStopLatch.await(5L * mTimeoutMs, TimeUnit.MILLISECONDS));
+
+        // Validate that no buffers arrived.
+        assertThat(firstBufferLatch.getCount()).isEqualTo(1);
+    }
+
     private static void cleanupImageReader(ImageReader imageReader) {
         if (imageReader != null) {
             imageReader.close();
@@ -333,6 +495,44 @@ public class MediaProjectionSDK33Test {
             Log.d(TAG, "This is a watch; we finished scrolling down to the ui elements");
         } catch (UiObjectNotFoundException e) {
             Log.d(TAG, "This is a watch, but there was no scrolling (UI may not be scrollable");
+        }
+    }
+
+    /**
+     * Finds the cancel button on the permission dialog, handling both old and new UIs.
+     *
+     * @return The cancel button (`UiObject2`), or `null` if not found.
+     */
+    private UiObject2 findCancelButton() {
+        mUiDevice.waitForIdle();
+        UiObject2 cancelButton = waitForObject(By.res(CANCEL_RESOURCE_ID));
+        if (cancelButton == null) {
+            cancelButton = waitForObject(By.text(Pattern.compile("(?i)cancel")));
+        }
+        if (cancelButton == null) {
+            // Scroll down to find the cancel button if it's below the fold in ScrollView
+            scrollToCancelButton();
+            cancelButton = waitForObject(By.res(CANCEL_RESOURCE_ID));
+        }
+        if (cancelButton == null) {
+            cancelButton = waitForObject(By.text(Pattern.compile("(?i)cancel")));
+        }
+        if (cancelButton == null) {
+            cancelButton = waitForObject(By.desc(Pattern.compile("(?i)close|cancel")));
+        }
+        return cancelButton;
+    }
+
+    /** Scrolls to the Cancel button if it is in a scrollable view. */
+    private void scrollToCancelButton() {
+        final UiScrollable scrollable = new UiScrollable(new UiSelector().scrollable(true));
+        try {
+            if (!scrollable.scrollIntoView(new UiSelector().resourceId(CANCEL_RESOURCE_ID))) {
+                scrollable.scrollIntoView(new UiSelector().textMatches("(?i)cancel"));
+            }
+            Log.d(TAG, "Finished scrolling down to cancel button");
+        } catch (UiObjectNotFoundException e) {
+            Log.d(TAG, "ScrollView not found or not scrollable");
         }
     }
 
