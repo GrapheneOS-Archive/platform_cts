@@ -17,7 +17,6 @@
 package android.media.audio.cts;
 
 import static android.media.AudioManager.ADJUST_RAISE;
-import static android.media.audio.Flags.FLAG_DEVICE_VOLUME_APIS;
 import static android.media.audio.Flags.FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT;
 import static android.media.audio.Flags.unifyAbsoluteVolumeManagement;
 
@@ -263,7 +262,6 @@ public class AudioDeviceVolumeManagerTest {
                 "android.media.AudioDeviceVolumeManager#adjustVolumeForDevice"
             })
     @Test
-    @RequiresFlagsEnabled(FLAG_DEVICE_VOLUME_APIS)
     public void testNullability_newApi() throws Exception {
         assertThrows(
                 "Able to call setVolumeForDevice with null VolumeInfo",
@@ -319,7 +317,6 @@ public class AudioDeviceVolumeManagerTest {
      */
     @ApiTest(apis = {"android.media.AudioDeviceVolumeManager#setVolumeForDevice"})
     @Test
-    @RequiresFlagsEnabled(FLAG_DEVICE_VOLUME_APIS)
     public void testVolumeInfoArguments_setVolumeForDevice() throws Exception {
         VolumeInfo defVolInfo = VolumeInfo.getDefaultVolumeInfo();
         VolumeInfo vi =
@@ -431,7 +428,7 @@ public class AudioDeviceVolumeManagerTest {
         testSetDeviceAbsoluteVolumeBehavior_noMatchingStreamType(/* useVolumeForDevice= */ false);
     }
 
-    @RequiresFlagsEnabled({FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT, FLAG_DEVICE_VOLUME_APIS})
+    @RequiresFlagsEnabled(FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT)
     @ApiTest(
             apis = {
                 "android.media.AudioDeviceVolumeManager#setDeviceAbsoluteVolumeBehavior",
@@ -479,7 +476,7 @@ public class AudioDeviceVolumeManagerTest {
         testSetDeviceAbsoluteVolumeBehavior_matchingStreamType(/* useVolumeForDevice= */ false);
     }
 
-    @RequiresFlagsEnabled({FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT, FLAG_DEVICE_VOLUME_APIS})
+    @RequiresFlagsEnabled(FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT)
     @ApiTest(
             apis = {
                 "android.media.AudioDeviceVolumeManager#setDeviceAbsoluteVolumeBehavior",
@@ -520,7 +517,7 @@ public class AudioDeviceVolumeManagerTest {
                 listener.waitForVolumeChanged(VOLUME_UPDATE_TIME_MAX_MS, TimeUnit.MILLISECONDS));
     }
 
-    @RequiresFlagsEnabled({FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT, FLAG_DEVICE_VOLUME_APIS})
+    @RequiresFlagsEnabled(FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT)
     @ApiTest(
             apis = {
                 "android.media.AudioDeviceVolumeManager#setDeviceAbsoluteVolumeBehavior",
@@ -579,7 +576,7 @@ public class AudioDeviceVolumeManagerTest {
         testSetDeviceAbsoluteMultiVolumeBehavior(/* useVolumeForDevice= */ false);
     }
 
-    @RequiresFlagsEnabled({FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT, FLAG_DEVICE_VOLUME_APIS})
+    @RequiresFlagsEnabled(FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT)
     @ApiTest(
             apis = {
                 "android.media.AudioDeviceVolumeManager#setDeviceAbsoluteVolumeBehavior",
@@ -756,7 +753,7 @@ public class AudioDeviceVolumeManagerTest {
         testCallbackForSameTypeDifferentVolumeBehaviour(/* useVolumeForDevice= */ false);
     }
 
-    @RequiresFlagsEnabled({FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT, FLAG_DEVICE_VOLUME_APIS})
+    @RequiresFlagsEnabled(FLAG_UNIFY_ABSOLUTE_VOLUME_MANAGEMENT)
     @ApiTest(
             apis = {
                 "android.media.AudioDeviceVolumeManager#setDeviceAbsoluteVolumeBehavior",
