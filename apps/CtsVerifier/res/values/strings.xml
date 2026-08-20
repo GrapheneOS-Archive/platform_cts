@@ -7536,4 +7536,36 @@ You should be prompted to select credentials; choose the ones you just installed
     <string name="auto_sim_pin_unenroll">4. Unenroll from Automatic SIM PIN management</string>
     <string name="auto_sim_pin_unenroll_instruction">Navigate to Settings -> Security and privacy -> More security and privacy -> SIM protection, or search for \'SIM protection\' in Settings. Toggle off \"Require SIM PIN\".</string>
 
+    <!-- Strings for HomeScreenFeatureTestActivity -->
+    <string name="home_screen_feature_test">Home Screen Feature Test</string>
+    <string name="home_screen_feature_test_info">This test verifies the behavior of the device regarding PackageManager.FEATURE_HOME_SCREEN.</string>
+    <string name="home_screen_launch_settings">Launch Home Settings</string>
+    <string name="home_screen_feature_test_instructions_positive">
+        This device reports that it supports FEATURE_HOME_SCREEN.\n\n
+        Please follow these steps to verify:\n
+        1. Press the \"Launch Home Settings\" button below (or run \"adb shell am start -a android.settings.HOME_SETTINGS\"). Verify it opens the Home app settings. Note the name of the currently selected home app.\n
+        2. Install the helper app using adb:\n
+           \"adb install -r -t /path/to/CtsVerifierHomeApp.apk\"\n
+        3. Press the HOME button on the device (or run \"adb shell input keyevent KEYCODE_HOME\").\n
+        4. Verify that a dialog/picker appears allowing you to select the home app. Select \"CTS Verifier Home App\".\n
+        5. Verify that the screen displays \"%1$s\".\n
+        6. Launch Home Settings again (via button or adb). Verify it shows the same UI as step 1.\n
+        7. Select the original home app (noted in step 1) to restore it.\n
+        8. Press HOME button and verify the original launcher is shown.\n
+        9. Launch Home Settings again, select \"CTS Verifier Home App\". Verify it shows \"%1$s\".\n
+        10. Launch Home Settings one last time to restore the default launcher.\n\n
+        If all steps behaved as expected, pass the test. Otherwise, fail.
+    </string>
+    <string name="home_screen_feature_test_instructions_negative">
+        This device reports that it DOES NOT support FEATURE_HOME_SCREEN.\n\n
+        Please follow these steps to verify:\n
+        1. The test automatically verified that Home Settings either fails to open or closes immediately. See status below.\n
+        2. Install the helper app using adb:\n
+           \"adb install -r -t /path/to/CtsVerifierHomeApp.apk\"\n
+        3. Press the HOME button on the device (or run \"adb shell input keyevent KEYCODE_HOME\").\n
+        4. Verify that NO dialog appears to select the home app, and the device goes to its default screen (or does nothing if no home screen).\n
+        5. Uninstall the helper app: \"adb uninstall com.android.cts.verifierhomeapp\".\n\n
+        If all steps behaved as expected, pass the test. Otherwise, fail.
+    </string>
+
 </resources>

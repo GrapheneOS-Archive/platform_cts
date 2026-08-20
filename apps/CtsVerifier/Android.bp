@@ -293,6 +293,7 @@ filegroup {
         ":CtsVpnFirewallAppApi24",
         ":CtsVpnFirewallAppNotAlwaysOn",
         ":jetpack-camera-app",
+        ":CtsVerifierHomeApp",
     ],
 }
 
@@ -429,4 +430,9 @@ java_test_host {
     test_suites: [
         "general-tests",
     ],
+}
+
+filegroup {
+    name: "cts-verifier-home-constants",
+    srcs: ["src/com/android/cts/verifier/features/HomeTestConstants.java"],
 }
