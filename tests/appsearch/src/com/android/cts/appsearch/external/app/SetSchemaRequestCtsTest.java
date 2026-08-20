@@ -1292,7 +1292,7 @@ public class SetSchemaRequestCtsTest {
                 .hasMessageThat()
                 .contains(
                         "The property path of: account is not the required property type:"
-                                + " builtin:Account");
+                            + " builtin:Account");
 
         exception =
                 assertThrows(
@@ -1311,7 +1311,7 @@ public class SetSchemaRequestCtsTest {
                 .hasMessageThat()
                 .contains(
                         "The property path of: nested is not the required property type:"
-                                + " builtin:Account");
+                            + " builtin:Account");
 
         exception =
                 assertThrows(

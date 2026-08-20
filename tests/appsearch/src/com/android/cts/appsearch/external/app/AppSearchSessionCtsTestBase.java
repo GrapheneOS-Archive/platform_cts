@@ -1635,7 +1635,7 @@ public abstract class AppSearchSessionCtsTestBase {
             //   platform schema, platform SDK AppSearchSchema.StringPropertyConfig.Builder#build
             //   will throw this exception.
             // - New behavior in platform SDK does not throw IllegalStateException. If this test
-            //   runs against newer builds on Android C+ devices (with enableRepeatedFieldJoins()
+            //   runs against newer builds on Android C+ devices (with getAllowRepeatedFieldJoins()
             //   ON), then:
             //   - AppSearch and Icing WON't throw exception or return an error anymore.
             //   - Normally, this test should've been skipped since the feature is enabled, but
@@ -1651,7 +1651,7 @@ public abstract class AppSearchSessionCtsTestBase {
                     .hasMessageThat()
                     .contains(
                             "Cannot set JOINABLE_VALUE_TYPE_QUALIFIED_ID with"
-                                    + " CARDINALITY_REPEATED.");
+                                + " CARDINALITY_REPEATED.");
         }
     }
 
@@ -2030,7 +2030,7 @@ public abstract class AppSearchSessionCtsTestBase {
         }
     }
 
-    @SdkSuppress(minSdkVersion = 24) // b/441557822
+    @SdkSuppress(minSdkVersion = 25) // b/441557822
     @Test
     public void testPutHugeDocumentInBatch() throws Exception {
         // Schema registration
@@ -14527,7 +14527,7 @@ public abstract class AppSearchSessionCtsTestBase {
                                                 .setScorablePropertyRankingEnabled(true)
                                                 .setRankingStrategy(
                                                         "sum(getScorableProperty(\"Gmail\","
-                                                                + " \"invalid\"))")
+                                                            + " \"invalid\"))")
                                                 .build()));
         assertThat(exception)
                 .hasMessageThat()
