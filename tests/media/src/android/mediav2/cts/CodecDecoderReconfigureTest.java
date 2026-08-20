@@ -24,7 +24,6 @@ import static android.mediav2.common.cts.CodecTestBase.SupportClass.CODEC_OPTION
 import static android.mediav2.cts.DolbyVisionDecoderParamPreparer.getDvTestParams;
 
 import static com.android.media.extractor.flags.Flags.extractorMp4EnableApv;
-import static com.android.media.extractor.flags.Flags.extractorMp4EnableIamf;
 
 import static org.junit.Assert.fail;
 
@@ -225,7 +224,7 @@ public class CodecDecoderReconfigureTest extends CodecDecoderTestBase {
                         "audio/7_1_4_PCM16_48000_no_video.mp4",
                         isRequired ? CODEC_ALL : CODEC_OPTIONAL});
         } else if (IS_B) {
-            if (iamfDefinitionsApi() && extractorMp4EnableIamf()) {
+            if (iamfDefinitionsApi()) {
                 exhaustiveArgsList.add(
                     new Object[] {MediaFormat.MIMETYPE_AUDIO_IAMF, "audio/7_1_4_Opus_no_video.mp4",
                             "audio/7_1_4_PCM16_48000_no_video.mp4",
