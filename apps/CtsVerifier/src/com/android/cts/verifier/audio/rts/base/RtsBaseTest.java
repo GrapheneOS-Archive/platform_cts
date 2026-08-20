@@ -40,7 +40,8 @@ import java.util.Objects;
  * thread-safe teardown consolidations.
  */
 public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifactReporter {
-    private static final String TAG = "RtsBaseTest";
+    private static final String BASE_TAG = "RtsBaseTest";
+    protected final String TAG = getClass().getSimpleName();
 
     private final Context mContext;
 
@@ -66,32 +67,34 @@ public abstract class RtsBaseTest implements AudioTestInfoReporter, AudioArtifac
 
     protected void writeArtifact(String fileName, byte[] content) {
         if (fileName == null || content == null) {
-            Log.e(TAG, "writeArtifact called with null fileName or content");
+            Log.e(BASE_TAG, "[" + TAG + "] writeArtifact called with null fileName or content");
             return;
         }
         File dir = getArtifactDir(getTestInfo());
         if (dir == null) {
-            Log.e(TAG, "Artifact directory is null");
+            Log.e(BASE_TAG, "[" + TAG + "] Artifact directory is null");
             return;
         }
         if (!dir.exists()) {
             if (!dir.mkdirs()) {
-                Log.e(TAG, "Failed to create directory: " + dir.getAbsolutePath());
+                Log.e(
+                        BASE_TAG,
+                        "[" + TAG + "] Failed to create directory: " + dir.getAbsolutePath());
                 return;
             }
         }
         File file = new File(dir, fileName);
         try (FileOutputStream fos = new FileOutputStream(file)) {
             fos.write(content);
-            Log.i(TAG, "Saved artifact: " + file.getAbsolutePath());
+            Log.i(BASE_TAG, "[" + TAG + "] Saved artifact: " + file.getAbsolutePath());
         } catch (IOException e) {
-            Log.e(TAG, "Failed to write artifact: " + fileName, e);
+            Log.e(BASE_TAG, "[" + TAG + "] Failed to write artifact: " + fileName, e);
         }
     }
 
     protected void writeArtifact(String fileName, String content) {
         if (fileName == null || content == null) {
-            Log.e(TAG, "writeArtifact called with null fileName or content");
+            Log.e(BASE_TAG, "[" + TAG + "] writeArtifact called with null fileName or content");
             return;
         }
         writeArtifact(fileName, content.getBytes(StandardCharsets.UTF_8));
