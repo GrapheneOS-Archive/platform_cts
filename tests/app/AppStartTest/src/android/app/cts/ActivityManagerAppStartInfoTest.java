@@ -34,7 +34,6 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.UserHandle;
-import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.util.Log;
@@ -153,7 +152,8 @@ public final class ActivityManagerAppStartInfoTest {
                 ApplicationStartInfo.STARTUP_STATE_FIRST_FRAME_DRAWN,
                 ApplicationStartInfo.START_COMPONENT_ACTIVITY);
 
-        verifyIds(info, 0, mStubPackageUid, mStubPackageUid, mStubPackageUid);
+        int pid = getProcessPid(STUB_PACKAGE_NAME);
+        verifyIds(info, pid, mStubPackageUid, mStubPackageUid, mStubPackageUid);
     }
 
     @Test
@@ -177,7 +177,8 @@ public final class ActivityManagerAppStartInfoTest {
                 ApplicationStartInfo.STARTUP_STATE_FIRST_FRAME_DRAWN,
                 ApplicationStartInfo.START_COMPONENT_ACTIVITY);
 
-        verifyIds(info, 0, mStubPackageUid, mStubPackageUid, mStubPackageUid);
+        int pid = getProcessPid(STUB_PACKAGE_NAME);
+        verifyIds(info, pid, mStubPackageUid, mStubPackageUid, mStubPackageUid);
     }
 
     /** Test that the wasForceStopped state is accurate in force stopped case. */
@@ -504,6 +505,14 @@ public final class ActivityManagerAppStartInfoTest {
         String result = SystemUtil.runShellCommand(mInstrumentation, cmd);
         Log.d(TAG, String.format("Output for '%s': %s", cmd, result));
         return result;
+    }
+
+    private int getProcessPid(String processName) throws Exception {
+        String output = executeShellCmd("pidof %s", processName).trim();
+        if (!output.isEmpty()) {
+            return Integer.parseInt(output.split("\\s+")[0]);
+        }
+        return 0;
     }
 
     private void verifyIds(ApplicationStartInfo info,
