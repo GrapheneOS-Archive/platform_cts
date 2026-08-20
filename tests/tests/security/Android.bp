@@ -40,6 +40,7 @@ android_test {
         "NeneInternal",
         "Harrier",
         "TestParameterInjector",
+        "CtsMockInputMethodLib",
     ],
     libs: [
         "android.test.runner",
@@ -84,6 +85,7 @@ android_test {
     per_testcase_directory: true,
     data: [
         ":DynamicPermissionTestAttackerApp",
+        ":CtsMockInputMethod",
         ":CtsDeviceInfo",
         ":RolePermissionOverrideTestApp",
         ":ForceStopAssistantTestApp",
