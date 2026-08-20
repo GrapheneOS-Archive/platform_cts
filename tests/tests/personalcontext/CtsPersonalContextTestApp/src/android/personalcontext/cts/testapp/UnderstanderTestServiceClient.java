@@ -18,6 +18,8 @@ package android.personalcontext.cts.testapp;
 
 import android.app.personalcontext.hint.ContextHint;
 import android.app.personalcontext.hint.ContextHintWrapper;
+import android.app.personalcontext.insight.ContextInsight;
+import android.app.personalcontext.insight.ContextInsightWrapper;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -282,10 +284,33 @@ public class UnderstanderTestServiceClient implements AutoCloseable {
         getServiceOrThrow().publishHint(hint != null ? new ContextHintWrapper(hint) : null);
     }
 
+    /** Configures a response insight to return for a specific destination. */
+    public void setResponseInsight(int destination, ContextInsight insight) throws RemoteException {
+        getServiceOrThrow()
+                .setResponseInsight(
+                        destination, insight != null ? new ContextInsightWrapper(insight) : null);
+    }
+
+    /** Gets the configured response insight for a specific destination. */
+    public ContextInsight getResponseInsight(int destination) throws RemoteException {
+        final ContextInsightWrapper wrapper = getServiceOrThrow().getResponseInsight(destination);
+        return wrapper != null ? wrapper.getContextInsight() : null;
+    }
+
+    /** Clears all configured response insights. */
+    public void clearResponseInsights() throws RemoteException {
+        getServiceOrThrow().clearResponseInsights();
+    }
+
     @Override
     public void close() {
         final IUnderstanderTestService service = mService;
         if (service != null) {
+            try {
+                service.clearResponseInsights();
+            } catch (RemoteException e) {
+                Log.w(TAG, "Failed to clear response insights during close", e);
+            }
             for (IUnderstanderEventListener listener : mEventListeners.values()) {
                 try {
                     service.unregisterEventListener(listener);

@@ -157,6 +157,57 @@ android_test_helper_app {
 }
 
 android_test_helper_app {
+    name: "CtsAppFunctionsTestAgentHelperTargetSdk37NoUserControl",
+    defaults: ["cts_defaults"],
+    static_libs: [
+        "androidx.test.ext.junit",
+        "androidx.test.rules",
+        "compatibility-device-util-axt",
+        "testng",
+    ],
+    test_suites: [
+        "general-tests",
+    ],
+    certificate: ":cts-appsearch-helper-cert-a",
+    manifest: "helper-agent-app-target-sdk-37-no-user-control/AndroidManifest.xml",
+    target_sdk_version: "37",
+}
+
+android_test_helper_app {
+    name: "CtsAppFunctionsTestAgentHelperTargetSdk37WithUserControl",
+    defaults: ["cts_defaults"],
+    static_libs: [
+        "androidx.test.ext.junit",
+        "androidx.test.rules",
+        "compatibility-device-util-axt",
+        "testng",
+    ],
+    test_suites: [
+        "general-tests",
+    ],
+    certificate: ":cts-appsearch-helper-cert-a",
+    manifest: "helper-agent-app-target-sdk-37-with-user-control/AndroidManifest.xml",
+    target_sdk_version: "37",
+}
+
+android_test_helper_app {
+    name: "CtsAppFunctionsTestAgentHelperTargetSdk37OmittedUserControlProperty",
+    defaults: ["cts_defaults"],
+    static_libs: [
+        "androidx.test.ext.junit",
+        "androidx.test.rules",
+        "compatibility-device-util-axt",
+        "testng",
+    ],
+    test_suites: [
+        "general-tests",
+    ],
+    certificate: ":cts-appsearch-helper-cert-a",
+    manifest: "helper-agent-app-target-sdk-37-omitted-user-control-property/AndroidManifest.xml",
+    target_sdk_version: "37",
+}
+
+android_test_helper_app {
     name: "CtsAppFunctionsTestHelperDynamicSchema",
     defaults: ["cts_defaults"],
     static_libs: [

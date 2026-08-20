@@ -22,12 +22,18 @@ import static com.android.compatibility.common.util.SystemUtil.runShellCommand;
 import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
 
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertThrows;
 
 import android.app.role.OnRoleHoldersChangedListener;
 import android.app.role.RoleManager;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.InstallSourceInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageInstaller.InstallInfo;
@@ -49,6 +55,8 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.bedstead.nene.TestApis;
+
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -58,6 +66,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -93,6 +102,21 @@ public class RegisteredAppStoreTest {
             TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreMissingPostNotificationsApp.apk";
     private static final String TEST_APK_MISSING_INSTALL_PERMISSIONS_PATH =
             TEST_APK_DIR + "CtsInstallerCujTestRegisteredAppStoreMissingInstallPermissionsApp.apk";
+
+    private static final String EMPTY_TEST_APP_PACKAGE_NAME =
+            "android.packageinstaller.emptytestapp.cts";
+    private static final String TEST_EMPTY_APK_PATH = TEST_APK_DIR + "CtsEmptyTestApp.apk";
+    private static final String TEST_EMPTY_APK_V2_PATH = TEST_APK_DIR + "CtsEmptyTestAppV2.apk";
+
+    private static final String ACTION_INSTALL_PACKAGE =
+            "android.packageinstaller.cts.cuj.registeredappstore.action.INSTALL_PACKAGE";
+    private static final String ACTION_INSTALL_RESULT =
+            "android.content.pm.cts.registeredappstore.INSTALL_RESULT";
+    private static final String EXTRA_APK_PATH = "extra_apk_path";
+    private static final String EXTRA_PACKAGE_NAME = "extra_package_name";
+    private static final String EXTRA_REQUEST_UPDATE_OWNERSHIP = "extra_request_update_ownership";
+    private static final String EXTRA_APK_BYTES = "extra_apk_bytes";
+    private static final String EXTRA_CALLBACK_ACTION = "extra_callback_action";
 
     private static final String ALLOWLIST_DEVELOPER_NAME = "CTS_Developer";
     private static final String ALLOWLIST_STORE_URL = "https://example.com/store";
@@ -131,6 +155,7 @@ public class RegisteredAppStoreTest {
     @After
     public void tearDown() throws Exception {
         removeAllowlistPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+        uninstallPackage(EMPTY_TEST_APP_PACKAGE_NAME);
         uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
     }
 
@@ -493,5 +518,114 @@ public class RegisteredAppStoreTest {
                         + Process.myUserHandle().getIdentifier()
                         + " "
                         + packageName);
+    }
+
+    @Test
+    public void testReinstalledRegisteredAppStore_reclaimsUpdateOwnership() throws Exception {
+        // 1. Allowlist and install the registered app store
+        allowlistPackageWithMetadata(
+                REGISTERED_APP_STORE_PACKAGE_NAME, ALLOWLIST_DEVELOPER_NAME, ALLOWLIST_STORE_URL);
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+
+        // 2. Initial installation of EmptyTestApp by Registered App Store with update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ true);
+
+        // Verify that EmptyTestApp is installed and Registered App Store is the update owner
+        InstallSourceInfo installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        // 3. Uninstall the Registered App Store
+        uninstallPackage(REGISTERED_APP_STORE_PACKAGE_NAME);
+
+        // Verify that update owner and installing package are cleared
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName()).isNull();
+        assertThat(installSourceInfo.getInstallingPackageName()).isNull();
+
+        // 4. Reinstall the Registered App Store
+        installPackage(TEST_APK_PATH);
+        assertThat(hasRegisteredAppStoreRole(REGISTERED_APP_STORE_PACKAGE_NAME)).isTrue();
+
+        // 5. Update EmptyTestApp to V2 requesting update ownership
+        installAppViaRegisteredAppStore(
+                TEST_EMPTY_APK_V2_PATH,
+                EMPTY_TEST_APP_PACKAGE_NAME,
+                /* requestUpdateOwnership= */ true);
+        PackageInfo packageInfo =
+                mContext.getPackageManager().getPackageInfo(EMPTY_TEST_APP_PACKAGE_NAME, 0);
+        assertThat(packageInfo.getLongVersionCode()).isEqualTo(2);
+
+        // 6. Verify that update ownership is reclaimed by the reinstalled Registered App Store
+        installSourceInfo =
+                mContext.getPackageManager().getInstallSourceInfo(EMPTY_TEST_APP_PACKAGE_NAME);
+        assertThat(installSourceInfo.getInstallingPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+        assertThat(installSourceInfo.getUpdateOwnerPackageName())
+                .isEqualTo(REGISTERED_APP_STORE_PACKAGE_NAME);
+    }
+
+    private void installAppViaRegisteredAppStore(
+            String apkPath, String packageName, boolean requestUpdateOwnership) throws Exception {
+        final CountDownLatch latch = new CountDownLatch(1);
+        final int[] resultStatus = new int[] {PackageInstaller.STATUS_FAILURE_INVALID};
+        final String[] resultMessage = new String[1];
+
+        BroadcastReceiver receiver =
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        int status =
+                                intent.getIntExtra(
+                                        PackageInstaller.EXTRA_STATUS,
+                                        PackageInstaller.STATUS_FAILURE_INVALID);
+                        resultStatus[0] = status;
+                        resultMessage[0] =
+                                intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                        latch.countDown();
+                    }
+                };
+
+        mContext.registerReceiver(
+                receiver, new IntentFilter(ACTION_INSTALL_RESULT), Context.RECEIVER_EXPORTED);
+
+        try {
+            Intent launchIntent = new Intent();
+            launchIntent.setComponent(
+                    new ComponentName(
+                            REGISTERED_APP_STORE_PACKAGE_NAME,
+                            "android.packageinstaller.cts.cuj.app.MainActivity"));
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            TestApis.activities().startActivity(launchIntent);
+
+            byte[] apkBytes = Files.readAllBytes(new File(apkPath).toPath());
+            Intent intent = new Intent(ACTION_INSTALL_PACKAGE);
+            intent.setComponent(
+                    new ComponentName(
+                            REGISTERED_APP_STORE_PACKAGE_NAME,
+                            "android.packageinstaller.cts.cuj.app.InstallReceiver"));
+            intent.putExtra(EXTRA_APK_BYTES, apkBytes);
+            intent.putExtra(EXTRA_PACKAGE_NAME, packageName);
+            intent.putExtra(EXTRA_REQUEST_UPDATE_OWNERSHIP, requestUpdateOwnership);
+            intent.putExtra(EXTRA_CALLBACK_ACTION, ACTION_INSTALL_RESULT);
+            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+            mContext.sendBroadcast(intent);
+
+            boolean finished = latch.await(30, TimeUnit.SECONDS);
+            assertWithMessage("Install finished within timeout").that(finished).isTrue();
+            assertWithMessage("Install status: " + resultMessage[0])
+                    .that(resultStatus[0])
+                    .isEqualTo(PackageInstaller.STATUS_SUCCESS);
+        } finally {
+            mContext.unregisterReceiver(receiver);
+        }
     }
 }

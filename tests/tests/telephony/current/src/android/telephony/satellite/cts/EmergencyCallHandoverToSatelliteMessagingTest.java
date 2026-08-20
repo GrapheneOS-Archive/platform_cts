@@ -1669,7 +1669,6 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_EMERGENCY_MESSAGING_ROUTING_FOR_INTERNATIONAL_ROAMING)
     public void testE911ToT911Handover_AutoConnect_ConciergeWithRedirectionNumber()
             throws Exception {
         /*
@@ -1834,7 +1833,6 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_EMERGENCY_MESSAGING_ROUTING_FOR_INTERNATIONAL_ROAMING)
     public void testE911ToT911Handover_AutoConnect_ConciergeWithoutRedirectionNumber()
             throws Exception {
         /*
@@ -1997,7 +1995,6 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_EMERGENCY_MESSAGING_ROUTING_FOR_INTERNATIONAL_ROAMING)
     public void testE911ToT911Handover_AutoConnect_LocalPSAP() throws Exception {
         /*
          * Test scenario:
@@ -2158,7 +2155,6 @@ public class EmergencyCallHandoverToSatelliteMessagingTest extends SatelliteImsC
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_EMERGENCY_MESSAGING_ROUTING_FOR_INTERNATIONAL_ROAMING)
     @Ignore("b/508274704 - Need to fix and re-enable this test.")
     public void testE911ToT911Handover_AutoConnect_Unsupported() throws Exception {
         /*

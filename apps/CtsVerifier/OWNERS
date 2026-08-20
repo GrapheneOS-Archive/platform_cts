@@ -1,5 +1,6 @@
-per-file AndroidManifest*.xml = rossyeh@google.com,robinjacob@google.com,samgarg@google.com,slotus@google.com,kgui@google.com
+per-file AndroidManifest*.xml = rossyeh@google.com,robinjacob@google.com,samgarg@google.com,slotus@google.com,zhangxh@google.com,kgui@google.com
 per-file AndroidManifest*.xml = normancheung@google.com #{LAST_RESORT_SUGGESTION}
+per-file Android.bp = slotus@google.com,zhangxh@google.com,kgui@google.com
 
 # Wear
 per-file res/*-watch/* = file:platform/frameworks/base:/WEAR_OWNERS

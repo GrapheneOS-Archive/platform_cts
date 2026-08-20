@@ -158,6 +158,22 @@ public class BaseAppVerifier {
                     .addSupportedUriScheme(PhoneAccount.SCHEME_VOICEMAIL)
                     .build();
 
+    public static final PhoneAccountHandle MANAGED_CLONE_HANDLE_2 =
+            new PhoneAccountHandle(MANAGED_CLONE_APP_CN, MANAGED_CLONE_APP_ID + "_2");
+    private static final PhoneAccount MANAGED_CLONE_DEFAULT_ACCOUNT_2 =
+            PhoneAccount.builder(MANAGED_CLONE_HANDLE_2, MANAGED_APP_CLONE_LABEL)
+                    .setAddress(Uri.parse(MANAGED_CLONE_ADDRESS + "_2"))
+                    .setSubscriptionAddress(Uri.parse(MANAGED_CLONE_ADDRESS + "_2"))
+                    .setCapabilities(
+                            PhoneAccount.CAPABILITY_VIDEO_CALLING
+                                    /* needed in order to be default sub */
+                                    | PhoneAccount.CAPABILITY_CALL_PROVIDER
+                                    /* needed to place ECC */
+                                    | PhoneAccount.CAPABILITY_PLACE_EMERGENCY_CALLS)
+                    .setHighlightColor(Color.RED)
+                    .addSupportedUriScheme(PhoneAccount.SCHEME_TEL)
+                    .build();
+
     private static final Map<PhoneAccountHandle, PhoneAccount> MANAGED_PHONE_ACCOUNTS =
             new HashMap<>();
     static {
@@ -181,7 +197,7 @@ public class BaseAppVerifier {
                 new BaseAppVerifierImpl(
                         InstrumentationRegistry.getInstrumentation(),
                         Arrays.asList(MANAGED_DEFAULT_ACCOUNT_1, MANAGED_DEFAULT_ACCOUNT_2),
-                        Arrays.asList(MANAGED_CLONE_DEFAULT_ACCOUNT_1),
+                        Arrays.asList(MANAGED_CLONE_DEFAULT_ACCOUNT_1, MANAGED_CLONE_DEFAULT_ACCOUNT_2),
                         new InCallServiceMethods() {
 
                             @Override

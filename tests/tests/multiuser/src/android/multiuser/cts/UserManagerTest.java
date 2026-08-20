@@ -492,8 +492,12 @@ public final class UserManagerTest {
         try {
             if (userInfo == null) {
                 userInfo =
-                        mUserManager.createUser(
-                                "Supervising profile", USER_TYPE_PROFILE_SUPERVISING, 0);
+                        mUserManager.createProfileForUser(
+                                "Supervising profile",
+                                USER_TYPE_PROFILE_SUPERVISING,
+                                0,
+                                sContext.getUserId(),
+                                null);
                 // Bypass the test if the supervising profile is not supported.
                 assumeNotNull(userInfo);
                 createdUsers.add(userInfo.getUserHandle());
@@ -507,7 +511,12 @@ public final class UserManagerTest {
 
             // Ensure that a second supervising profile cannot be created
             final UserInfo secondUser =
-                    mUserManager.createUser("Second supervising", USER_TYPE_PROFILE_SUPERVISING, 0);
+                    mUserManager.createProfileForUser(
+                            "Second supervising",
+                            USER_TYPE_PROFILE_SUPERVISING,
+                            0,
+                            sContext.getUserId(),
+                            null);
             if (secondUser != null) {
                 createdUsers.add(secondUser.getUserHandle());
             }

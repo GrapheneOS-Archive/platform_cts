@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2013 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,17 +14,15 @@
  * limitations under the License.
  */
 
-package com.android.cts.verifier.camera.fov;
+package android.security.cts.cve_2026_49899;
 
-/**
- * Simple immutable class for keeping a size.
- */
-public class Size {
-    public final int width;
-    public final int height;
+import android.app.Service;
+import android.content.Intent;
+import android.os.IBinder;
 
-    public Size(int width, int height) {
-        this.width = width;
-        this.height = height;
-    }
+public class DummyService extends Service {
+  @Override
+  public IBinder onBind(Intent intent) {
+    return null;
+  }
 }

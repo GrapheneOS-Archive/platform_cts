@@ -2839,57 +2839,6 @@
                                android.hardware.Camera#takePicture" />
         </activity>
 
-        <activity
-            android:name=".camera.fov.PhotoCaptureActivity"
-            android:configChanges="orientation|screenSize"
-            android:label="@string/camera_fov_calibration"
-            android:exported="true"
-            android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen" >
-            <intent-filter android:label="@string/camera_fov_calibration" >
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.cts.intent.category.MANUAL_TEST" />
-            </intent-filter>
-            <meta-data android:name="test_category" android:value="@string/test_category_camera" />
-            <meta-data android:name="test_required_features" android:value="android.hardware.camera.any"/>
-            <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.automotive"/>
-            <meta-data android:name="display_mode"
-                       android:value="single_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.hardware.Camera#getNumberOfCameras|
-                               android.hardware.Camera#open|
-                               android.hardware.Camera#startPreview|
-                               android.hardware.Camera#stopPreview|
-                               android.hardware.Camera#takePicture|
-                               android.hardware.Camera#setParameters|
-                               android.hardware.Camera#setDisplayOrientation|
-                               android.hardware.Camera.Parameters#setHorizontalViewAngle|
-                               android.hardware.Camera.Parameters#setVerticalViewAngle" />
-        </activity>
-        <activity
-            android:name=".camera.fov.DetermineFovActivity"
-            android:label="@string/camera_fov_calibration"
-            android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen" >
-            <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.automotive"/>
-            <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
-            <meta-data android:name="ApiTest"
-                       android:value="android.media.ExifInterface#TAG_ORIENTATION|
-                               android.media.ExifInterface#ORIENTATION_ROTATE_90|
-                               android.media.ExifInterface#ORIENTATION_ROTATE_180|
-                               android.media.ExifInterface#ORIENTATION_ROTATE_270" />
-        </activity>
-        <activity
-            android:name=".camera.fov.CalibrationPreferenceActivity"
-            android:label="@string/camera_fov_label_options" >
-            <meta-data android:name="test_excluded_features"
-                       android:value="android.hardware.type.automotive"/>
-            <meta-data android:name="display_mode"
-                       android:value="multi_display_mode" />
-        </activity>
-
-
         <activity android:name=".camera.video.CameraVideoActivity"
                  android:label="@string/camera_video"
                  android:exported="true">

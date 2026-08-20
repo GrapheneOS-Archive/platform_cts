@@ -41,6 +41,30 @@ class AppFunctionMetadataTestHelper {
         val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
     }
 
+    object AgentHelperAppTargetSdk37OmittedUserControlProperty {
+        const val PACKAGE_NAME =
+            "android.app.appfunctions.cts.agent.helper.targetsdk37.omittedusercontrolproperty"
+        const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
+
+        val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
+    }
+
+    object AgentHelperAppTargetSdk37NoUserControl {
+        const val PACKAGE_NAME =
+            "android.app.appfunctions.cts.agent.helper.targetsdk37.nousercontrol"
+        const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
+
+        val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
+    }
+
+    object AgentHelperAppTargetSdk37WithUserControl {
+        const val PACKAGE_NAME =
+            "android.app.appfunctions.cts.agent.helper.targetsdk37.withusercontrol"
+        const val CERTIFICATE = "a90b80bd307b71bb4029674c5c4fe18066994e352eac933b7b68266210cafb53"
+
+        val TEST_ALLOWLIST_PACKAGE = TestAllowlistPackage(PACKAGE_NAME, CERTIFICATE)
+    }
+
     object HelperApp {
         const val PACKAGE_NAME = "android.app.appfunctions.cts.helper"
         const val APK_PATH = TEST_APP_ROOT_FOLDER + "CtsAppFunctionTestHelper.apk"
@@ -209,7 +233,6 @@ class AppFunctionMetadataTestHelper {
             val CONTEXT_CHECK_ATTRIBUTION = AppFunctionName(PACKAGE_NAME, "contextCheckAttribution")
             val DYNAMIC_ADD_SYSTEM = AppFunctionName(PACKAGE_NAME, "dynamicAddSystem")
             val DYNAMIC_ADD_SELF = AppFunctionName(PACKAGE_NAME, "dynamicAddSelf")
-
 
             val APP_LEVEL_FUNCTIONS: Set<AppFunctionName> =
                 setOf(
@@ -648,7 +671,10 @@ class AppFunctionMetadataTestHelper {
                                     true,
                                 )
                                 .setPropertyString("functionId", "addSystem")
-                                .setPropertyString(AppFunctionMetadata.PROPERTY_ACCESS_LEVEL, AppFunctionMetadata.PROPERTY_VALUE_ACCESS_LEVEL_SYSTEM)
+                                .setPropertyString(
+                                    AppFunctionMetadata.PROPERTY_ACCESS_LEVEL,
+                                    AppFunctionMetadata.PROPERTY_VALUE_ACCESS_LEVEL_SYSTEM
+                                )
                                 .setPropertyString("scope", "global")
                                 .setPropertyString("serviceName", TEST_SERVICE_NAME)
                                 .build(),
@@ -674,7 +700,10 @@ class AppFunctionMetadataTestHelper {
                                     true,
                                 )
                                 .setPropertyString("functionId", "addSelf")
-                                .setPropertyString(AppFunctionMetadata.PROPERTY_ACCESS_LEVEL, AppFunctionMetadata.PROPERTY_VALUE_ACCESS_LEVEL_SELF)
+                                .setPropertyString(
+                                    AppFunctionMetadata.PROPERTY_ACCESS_LEVEL,
+                                    AppFunctionMetadata.PROPERTY_VALUE_ACCESS_LEVEL_SELF
+                                )
                                 .setPropertyString("scope", "global")
                                 .setPropertyString("serviceName", TEST_SERVICE_NAME)
                                 .build(),
@@ -683,7 +712,8 @@ class AppFunctionMetadataTestHelper {
                         .build()
             }
 
-            val ALL_FUNCTIONS = setOf(FunctionMetadata.ADD, FunctionMetadata.ADD_SYSTEM, FunctionMetadata.ADD_SELF)
+            val ALL_FUNCTIONS =
+                setOf(FunctionMetadata.ADD, FunctionMetadata.ADD_SYSTEM, FunctionMetadata.ADD_SELF)
         }
 
         object Service2 {

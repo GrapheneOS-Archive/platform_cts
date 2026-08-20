@@ -29,6 +29,9 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Process;
 import android.platform.test.annotations.DisabledOnRavenwood;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.platform.test.ravenwood.RavenwoodRule;
 import android.text.SpannableString;
 import android.text.style.UnderlineSpan;
@@ -48,6 +51,7 @@ import com.android.compatibility.common.util.FeatureUtil;
 import com.google.common.collect.Range;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -61,6 +65,9 @@ import java.util.Calendar;
 @RunWith(AndroidJUnit4.class)
 //@AppModeFull // TODO(Instant) Should clip board data be visible?
 public class ClipDescriptionTest {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
     private UiDevice mUiDevice;
     private Context mContext;
 
@@ -268,6 +275,60 @@ public class ClipDescriptionTest {
         assertThat(clipDescription.getSourceDeviceName()).isNull();
         clipDescription.setSourceDeviceName("TestDevice");
         assertThat(clipDescription.getSourceDeviceName()).isEqualTo("TestDevice");
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.content.flags.Flags.FLAG_CLIP_DESCRIPTION_HAS_CONTENT_URI)
+    public void testhasContentUri_whenConstructedWithContentUri() {
+        final ClipData clipData = ClipData.newRawUri("label", Uri.parse("content://foo"));
+        assertThat(clipData.getDescription().hasContentUri()).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.content.flags.Flags.FLAG_CLIP_DESCRIPTION_HAS_CONTENT_URI)
+    public void testhasContentUri_whenConstructedWithNonContentUri() {
+        final ClipData clipData = ClipData.newRawUri("label", Uri.parse("https://foo"));
+        assertThat(clipData.getDescription().hasContentUri()).isFalse();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.content.flags.Flags.FLAG_CLIP_DESCRIPTION_HAS_CONTENT_URI)
+    public void testhasContentUri_whenConstructedWithNonUri() {
+        final ClipData clipData = ClipData.newPlainText("label", "text");
+        assertThat(clipData.getDescription().hasContentUri()).isFalse();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.content.flags.Flags.FLAG_CLIP_DESCRIPTION_HAS_CONTENT_URI)
+    public void testhasContentUri_whenAddingContentUri() {
+        final ClipData clipData = ClipData.newPlainText("label", "text");
+        clipData.addItem(new ClipData.Item(Uri.parse("content://foo")));
+        assertThat(clipData.getDescription().hasContentUri()).isTrue();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.content.flags.Flags.FLAG_CLIP_DESCRIPTION_HAS_CONTENT_URI)
+    public void testhasContentUri_whenAddingNonContentUri() {
+        final ClipData clipData = ClipData.newPlainText("label", "text");
+        clipData.addItem(new ClipData.Item(Uri.parse("https://foo")));
+        assertThat(clipData.getDescription().hasContentUri()).isFalse();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.content.flags.Flags.FLAG_CLIP_DESCRIPTION_HAS_CONTENT_URI)
+    public void testhasContentUri_whenAddingNonUri() {
+        final ClipData clipData = ClipData.newPlainText("label", "text");
+        clipData.addItem(new ClipData.Item("text"));
+        assertThat(clipData.getDescription().hasContentUri()).isFalse();
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.content.flags.Flags.FLAG_CLIP_DESCRIPTION_HAS_CONTENT_URI)
+    public void testhasContentUri_afterCopy() {
+        final ClipData clipData = ClipData.newRawUri("label", Uri.parse("content://foo"));
+        assertThat(clipData.getDescription().hasContentUri()).isTrue();
+        ClipDescription copy = new ClipDescription(clipData.getDescription());
+        assertThat(copy.hasContentUri()).isTrue();
     }
 
     private float getHighestConfidence(String entity, TextLinks textLinks) {

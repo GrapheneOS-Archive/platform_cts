@@ -29,6 +29,7 @@
     <!-- b/17989532 -->
     <option name="compatibility:exclude-filter" value="CtsCameraTestCases android.hardware.camera2.cts.SurfaceViewPreviewTest#testPreparePerformance" />
     <option name="compatibility:exclude-filter" value="CtsCameraTestCases android.hardware.camera2.cts.SurfaceViewPreviewTest#testPreparePerformance[adoptShellPerm=false]" />
+    <option name="compatibility:exclude-filter" value="CtsCameraTestCases[instant] android.hardware.camera2.cts.SurfaceViewPreviewTest#testPreparePerformance[adoptShellPerm=false]" />
     <option name="compatibility:exclude-filter" value="CtsCameraTestCases[instant] android.hardware.camera2.cts.SurfaceViewPreviewTest#testPreparePerformance" />
 
     <!-- b/23776893 -->
@@ -497,6 +498,9 @@
 
     <!-- b/496083272: ConnectivitySlicingTest failure on automotive -->
     <option name="compatibility:exclude-filter" value="CtsTelecomTestCases android.telecom.cts.ConnectivitySlicingTest" />
+
+    <!-- b/546071434: Failure in certain SIM configurations -->
+    <option name="compatibility:exclude-filter" value="CtsTelecomCujTestCases android.telecom.cts.cuj.app.integration.CallSequencingBasicCallTest#testHoldAfterSelectPhoneAccount" />
 
     <!-- b/507645286: The underneath service is deprecating and killswitch will be on -->
     <option name="compatibility:exclude-filter" value="CtsAdServicesHostTests com.android.adservices.cts.AppSearchDataMigrationHostTest#testAppSearchConsentMigration" />

@@ -30,6 +30,7 @@ import android.autofillservice.cts.commontests.AugmentedAutofillAutoActivityLaun
 import android.autofillservice.cts.testcore.AutofillActivityTestRule;
 import android.autofillservice.cts.testcore.CannedAugmentedFillResponse;
 import android.autofillservice.cts.testcore.CtsAugmentedAutofillService;
+import android.autofillservice.cts.testcore.Helper;
 import android.autofillservice.cts.testcore.InlineUiBot;
 import android.content.IntentSender;
 import android.platform.test.annotations.Presubmit;
@@ -40,6 +41,9 @@ import android.widget.EditText;
 
 import androidx.test.filters.FlakyTest;
 
+import com.android.compatibility.common.util.Timeout;
+
+import org.junit.After;
 import org.junit.Test;
 import org.junit.rules.TestRule;
 
@@ -49,8 +53,15 @@ public class InlineAugmentedAuthTest
 
     protected AugmentedLoginActivity mActivity;
 
+    // Augmented inline suggestions are gated by the framework's fixed 5s "Personal context
+    // autofill request" timeout, and validDataset waits for two in series, so the critical path
+    // can exceed the default UI_TIMEOUT under IME re-init jitter in back-to-back runs. Scoped to
+    // this class's InlineUiBot only; the shared UI_TIMEOUT is untouched. See b/546104350.
+    private static final Timeout AUGMENTED_INLINE_TIMEOUT =
+            new Timeout("AUGMENTED_INLINE_TIMEOUT", 30_000, 2F, 60_000);
+
     public InlineAugmentedAuthTest() {
-        super(getInlineUiBot());
+        super(new InlineUiBot(Helper.getContext(), AUGMENTED_INLINE_TIMEOUT));
     }
 
     @Override
@@ -66,6 +77,15 @@ public class InlineAugmentedAuthTest
     @Override
     public TestRule getMainTestRule() {
         return InlineUiBot.annotateRule(super.getMainTestRule());
+    }
+
+    @After
+    public void cancelAuthPendingIntents() {
+        // The base preTestCleanup() cancels the shared auth PendingIntent in @Before, but
+        // PendingIntent.cancel() is async: under back-to-back runs the next test's recreate can
+        // race it and get back the stale cached intent with the previous test's extras. Evicting
+        // here in @After moves the cancel a full @Before chain earlier, closing the race.
+        AugmentedAuthActivity.resetStaticState();
     }
 
     @FlakyTest(
@@ -108,7 +128,7 @@ public class InlineAugmentedAuthTest
         assertBasicRequestInfo(request1, mActivity, unFieldId, unValue);
 
         // Confirm suggestions
-        mUiBot.assertDatasets("John");
+        ((InlineUiBot) mUiBot).assertDatasetsOnStableStrip("John");
 
         // Tap on suggestion
         mUiBot.selectDataset("John");
@@ -157,7 +177,7 @@ public class InlineAugmentedAuthTest
         assertBasicRequestInfo(request1, mActivity, unFieldId, unValue);
 
         // Confirm suggestions
-        mUiBot.assertDatasets("John");
+        ((InlineUiBot) mUiBot).assertDatasetsOnStableStrip("John");
 
         // Tap on suggestion
         mUiBot.selectDataset("John");
@@ -208,7 +228,7 @@ public class InlineAugmentedAuthTest
         assertBasicRequestInfo(request1, mActivity, unFieldId, unValue);
 
         // Confirm suggestions
-        mUiBot.assertDatasets("John");
+        ((InlineUiBot) mUiBot).assertDatasetsOnStableStrip("John");
 
         // Tap on suggestion
         mUiBot.selectDataset("John");

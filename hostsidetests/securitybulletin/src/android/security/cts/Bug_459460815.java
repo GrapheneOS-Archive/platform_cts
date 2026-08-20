@@ -18,6 +18,7 @@ package android.security.cts;
 
 import static com.google.common.truth.TruthJUnit.assume;
 
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeNoException;
 import static org.junit.Assume.assumeTrue;
 
@@ -52,6 +53,9 @@ public class Bug_459460815 extends NonRootSecurityTestCase {
             assumeTrue(
                     "Device does not support device admin",
                     device.hasFeature(FEATURE_DEVICE_ADMIN));
+            assumeFalse(
+                    "Device is running Headless System User Mode (HSUM)",
+                    device.isHeadlessSystemUserMode());
 
             // Install helper app
             installPackage("Bug_459460815_Helper.apk", "-t");

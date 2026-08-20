@@ -628,14 +628,53 @@ public class ActivityLifecycleTests extends ActivityLifecycleClientTestBase {
         waitAndAssertActivityStates(state(NoRecreateLaunchForwardResultActivity.class,
                 ON_TOP_POSITION_GAINED));
 
-        // verify the result have sent back to original activity
+        // Verify that the result is sent back to the original activity
         final List<String> expectedSequence =
-                Arrays.asList(ON_CREATE, ON_START, ON_POST_CREATE, ON_RESUME,
-                        ON_TOP_POSITION_GAINED, ON_TOP_POSITION_LOST, ON_PAUSE, ON_STOP,
-                        ON_RESTART, ON_START, ON_ACTIVITY_RESULT, ON_RESUME,
+                Arrays.asList(
+                        ON_CREATE,
+                        ON_START,
+                        ON_POST_CREATE,
+                        ON_RESUME,
+                        ON_TOP_POSITION_GAINED,
+                        ON_TOP_POSITION_LOST,
+                        ON_PAUSE,
+                        ON_STOP,
+                        ON_RESTART,
+                        ON_START,
+                        ON_ACTIVITY_RESULT,
+                        ON_RESUME,
                         ON_TOP_POSITION_GAINED);
-        assertSequence(NoRecreateLaunchForwardResultActivity.class, getTransitionLog(),
-                expectedSequence, "becomingVisibleResumed");
+        final List<String> sequenceWithoutTopResumedBeforePause =
+                Arrays.asList(
+                        ON_CREATE,
+                        ON_START,
+                        ON_POST_CREATE,
+                        ON_RESUME,
+                        ON_PAUSE,
+                        ON_STOP,
+                        ON_RESTART,
+                        ON_START,
+                        ON_ACTIVITY_RESULT,
+                        ON_RESUME,
+                        ON_TOP_POSITION_GAINED);
+
+        // When NoRecreateLaunchForwardResultActivity starts TrampolineActivity in onCreate(),
+        // TrampolineActivity immediately launches ResultActivity.
+        // Both lifecycle sequences are possible depending on transaction scheduling:
+        // 1) expectedSequence: If top-resumed state callbacks are dispatched before the next
+        //    activity causes NoRecreateLaunchForwardResultActivity to pause, it observes
+        //    ON_TOP_POSITION_GAINED and ON_TOP_POSITION_LOST before ON_PAUSE.
+        // 2) sequenceWithoutTopResumedBeforePause: If the next activity launch is processed
+        //    quickly, NoRecreateLaunchForwardResultActivity transitions to PAUSING before
+        //    top-resumed callbacks arrive. The top-resumed callbacks are suppressed while
+        //    pausing, transitioning directly from ON_RESUME to ON_PAUSE.
+        // Both sequences are possible and correct. The sequenceWithoutTopResumedBeforePause is
+        // possible more on slower devices which could directly transition to the paused state.
+        assertSequenceMatchesOneOf(
+                NoRecreateLaunchForwardResultActivity.class,
+                getTransitionLog(),
+                Arrays.asList(expectedSequence, sequenceWithoutTopResumedBeforePause),
+                "becomingVisibleResumed");
     }
 
     @Test

@@ -353,7 +353,6 @@ public class ImageReaderTest extends Camera2AndroidTestCase {
     }
 
     @Test
-    @RequiresFlagsEnabled(android.media.codec.Flags.FLAG_P210_FORMAT_SUPPORT)
     public void testP210() throws Exception {
         for (String id : getCameraIdsUnderTest()) {
             try {
