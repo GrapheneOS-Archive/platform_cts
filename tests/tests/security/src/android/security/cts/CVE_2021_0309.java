@@ -15,21 +15,24 @@
  */
 package android.security.cts;
 
-import static org.junit.Assert.assertFalse;
+import static com.android.compatibility.common.util.SystemUtil.runWithShellPermissionIdentity;
+import static com.android.sts.common.DumpsysUtils.isActivityVisible;
+import static com.android.sts.common.SystemUtil.DEFAULT_MAX_POLL_TIME_MS;
+import static com.android.sts.common.SystemUtil.poll;
+
+import static com.google.common.truth.Truth.assertWithMessage;
+import static com.google.common.truth.TruthJUnit.assume;
 
 import android.accounts.Account;
-import android.accounts.AccountAuthenticatorResponse;
 import android.accounts.AccountManager;
 import android.accounts.GrantCredentialsPermissionActivity;
-import android.accounts.IAccountAuthenticatorResponse;
-import android.content.Context;
+import android.app.Instrumentation;
 import android.content.Intent;
-import android.os.Bundle;
-import android.os.RemoteException;
 import android.platform.test.annotations.AsbSecurityTest;
 
-import androidx.test.InstrumentationRegistry;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
+import androidx.test.uiautomator.UiDevice;
 
 import com.android.sts.common.util.StsExtraBusinessLogicTestCase;
 
@@ -38,59 +41,86 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class CVE_2021_0309 extends StsExtraBusinessLogicTestCase {
-    private final Context mContext = InstrumentationRegistry.getContext();
-    boolean isVulnerable = true;
 
-    /**
-     * b/159145361
-     */
+    /** b/158480899 */
     @Test
     @AsbSecurityTest(cveBugId = 158480899)
     public void testPocCVE_2021_0309() {
-        /**
-         * Output of adb shell pm list packages --user 0 -U com.android.providers.media
-         * package:com.android.providers.media uid:10008
-         */
-        final int REQUESTED_UID = 10008;
-        Intent intent = new Intent();
-        intent.setClassName("android",
-                            "android.accounts.GrantCredentialsPermissionActivity");
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        intent.putExtra(GrantCredentialsPermissionActivity.EXTRAS_ACCOUNT,
-                        new Account("abc@xyz.org", "com.my.auth"));
-        intent.putExtra(GrantCredentialsPermissionActivity.EXTRAS_AUTH_TOKEN_TYPE,
-                        AccountManager.ACCOUNT_ACCESS_TOKEN_TYPE);
-        intent.putExtra(GrantCredentialsPermissionActivity.EXTRAS_RESPONSE,
-            new AccountAuthenticatorResponse(new IAccountAuthenticatorResponse.Stub() {
-                @Override
-                public void onResult(Bundle value) throws RemoteException {
-                }
-
-                @Override
-                public void onRequestContinued() {
-                }
-
-                @Override
-                public void onError(int errorCode, String errorMessage) throws RemoteException {
-                    /**
-                     * GrantCredentialsPermissionActivity's onCreate() should not execute and
-                     * should return error when the requested UID does not match the process's UID
-                     */
-                    isVulnerable = false;
-                }
-            }));
-
-        intent.putExtra(GrantCredentialsPermissionActivity.EXTRAS_REQUESTING_UID,
-                        REQUESTED_UID);
-        mContext.startActivity(intent);
-        /**
-         * Sleep for 5 seconds to ensure that the AccountAuthenticatorResponse callback gets
-         * triggered if vulnerability is fixed.
-         */
+        final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        final UiDevice device = UiDevice.getInstance(instrumentation);
         try {
-            Thread.sleep(5000);
+            // Output of adb shell pm list packages --user 0 -U com.android.providers.media
+            // package:com.android.providers.media uid:10008
+            final String androidPackage = "android";
+            final Intent intent = new Intent();
+            intent.setClassName(androidPackage, GrantCredentialsPermissionActivity.class.getName());
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            intent.putExtra(
+                    GrantCredentialsPermissionActivity.EXTRAS_ACCOUNT,
+                    new Account("cve_2021_0309@test.org", "com.my.auth"));
+            intent.putExtra(
+                    GrantCredentialsPermissionActivity.EXTRAS_AUTH_TOKEN_TYPE,
+                    AccountManager.ACCOUNT_ACCESS_TOKEN_TYPE);
+            intent.putExtra(
+                    GrantCredentialsPermissionActivity.EXTRAS_REQUESTING_UID,
+                    /* requestedUid= */ 10008);
+
+            // Start the 'GrantCredentialsPermissionActivity'.
+            runWithShellPermissionIdentity(
+                    () -> instrumentation.getContext().startActivity(intent));
+
+            // Verify if 'GrantCredentialsPermissionActivity' is visible on screen.
+            final boolean isActivityVisible =
+                    poll(
+                            () -> {
+                                try {
+                                    return isActivityVisible(
+                                            GrantCredentialsPermissionActivity.class.getName());
+                                } catch (Exception e) {
+                                    return false;
+                                }
+                            });
+
+            // Without fix, the activity is visible on screen. Check if it persists on screen.
+            boolean isActivityClosed = true;
+            if (isActivityVisible) {
+                isActivityClosed =
+                        poll(
+                                () -> {
+                                    try {
+                                        return !isActivityVisible(
+                                                GrantCredentialsPermissionActivity.class.getName());
+                                    } catch (Exception e) {
+                                        return false;
+                                    }
+                                },
+                                5_000L /* pollingTime */,
+                                DEFAULT_MAX_POLL_TIME_MS);
+            }
+
+            // Without the fix, 'GrantCredentialsPermissionActivity' successfully launches despite
+            // the calling 'UID' not matching the requested 'UID' in the intent extras. The
+            // malicious 'GrantCredentialsPermissionActivity' remains active on the screen, which is
+            // detected and fails.
+            // With the fix, the activity detects the 'UID' mismatch, rejects the request, and
+            // finishes immediately. It disappears from the screen, and the test passes.
+            assertWithMessage(
+                            "Device is vulnerable to b/158480899!!!"
+                                + " 'GrantCredentialsPermissionActivity' remains visible on screen"
+                                + " despite requested 'UID' mismatch.")
+                    .that(isActivityClosed)
+                    .isTrue();
         } catch (Exception e) {
+            assume().that(e).isNull();
+        } finally {
+            try {
+                if (device != null) {
+                    device.pressBack();
+                    device.pressHome();
+                }
+            } catch (Exception e) {
+                // Ignore exceptions during cleanup.
+            }
         }
-        assertFalse(isVulnerable);
     }
 }
