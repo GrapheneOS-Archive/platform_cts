@@ -45,22 +45,25 @@ public class TestUnderstanderService extends ContextUnderstanderService {
                         request.getHints().size(), request.getDestinations()));
         final UnderstandResult.Builder builder = new UnderstandResult.Builder(request);
         try (UnderstanderTestServiceClient client = UnderstanderTestServiceClient.connect(this)) {
-            UnderstanderTestServiceClient.publishUnderstand(
-                    this, request.getHints(), request.getDestinations());
+            client.publishUnderstand(request.getHints(), request.getDestinations());
             for (int destination :
                     List.of(
                             PersonalContextManager.DESTINATION_UNIVERSAL,
                             PersonalContextManager.DESTINATION_NOTIFICATION,
                             PersonalContextManager.DESTINATION_SCREEN_WHISPER,
                             PersonalContextManager.DESTINATION_REMOTE_AUTOFILL,
-                            PersonalContextManager.DESTINATION_AUGMENTED_AUTOFILL,
-                            PersonalContextManager.DESTINATION_EMBEDDED)) {
+                            PersonalContextManager.DESTINATION_AUGMENTED_AUTOFILL)) {
                 if ((request.getDestinations() & destination) != 0) {
                     final ContextInsight insight = client.getResponseInsight(destination);
                     if (insight != null) {
                         builder.setResponseForDestination(destination, insight);
                     }
                 }
+            }
+
+            if ((request.getDestinations() & PersonalContextManager.DESTINATION_EMBEDDED) != 0) {
+                Log.i(TAG, "onUnderstand() handling DESTINATION_EMBEDDED");
+                builder.setVisualizerSession(new CtsVisualizerSession(this));
             }
         } catch (Exception e) {
             Log.w(TAG, "Error in onUnderstand communicating with test service", e);
