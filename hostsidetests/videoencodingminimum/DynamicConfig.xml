@@ -1,6 +1,6 @@
 <dynamicConfig>
     <entry key="media_files_url">
-        <value>https://dl.google.com/android/xts/cts/hostsidetests/videoqualityfloor/CtsVideoQualityFloorHostTestCases-1.1.zip</value>
+        <value>https://dl.google.com/android/xts/cts/hostsidetests/videoqualityfloor/CtsVideoQualityFloorHostTestCases-1.2.zip</value>
     </entry>
 </dynamicConfig>
 
