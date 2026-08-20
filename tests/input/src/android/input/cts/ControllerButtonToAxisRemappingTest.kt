@@ -87,9 +87,9 @@ class ControllerButtonToAxisRemappingTest {
     @After
     fun tearDown() {
         if (this::inputDevice.isInitialized) {
-            remappingApi.clearAllControllerButtonRemappings(inputDevice.identifier)
-            remappingApi.clearAllControllerButtonToAxisRemappings(inputDevice.identifier)
-            remappingApi.clearAllControllerAxisRemappings(inputDevice.identifier)
+            remappingApi.clearAllControllerButtonRemappings()
+            remappingApi.clearAllControllerButtonToAxisRemappings()
+            remappingApi.clearAllControllerAxisRemappings()
         }
     }
 
@@ -97,9 +97,8 @@ class ControllerButtonToAxisRemappingTest {
     fun mappedToNonExistingAxis_generatesMotionAndKeyEvents() {
         UinputGamepad(instrumentation).use { gamepadDevice ->
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
-            remappingApi = ControllerRemappingApi(inputManager, gamepadDevice.deviceId)
+            remappingApi = ControllerRemappingApi(inputManager, inputDevice.identifier)
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 MotionEvent.AXIS_LTRIGGER,
             )
@@ -129,7 +128,6 @@ class ControllerButtonToAxisRemappingTest {
             )
 
             remappingApi.removeControllerButtonToAxisRemappingAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
             )
 
@@ -152,9 +150,8 @@ class ControllerButtonToAxisRemappingTest {
     fun mappedToExistingAxis_generatesMotionAndKeyEvents() {
         UinputGamepad(instrumentation).use { gamepadDevice ->
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
-            remappingApi = ControllerRemappingApi(inputManager, gamepadDevice.deviceId)
+            remappingApi = ControllerRemappingApi(inputManager, inputDevice.identifier)
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_B,
                 MotionEvent.AXIS_X,
             )
@@ -184,7 +181,6 @@ class ControllerButtonToAxisRemappingTest {
             )
 
             remappingApi.removeControllerButtonToAxisRemappingAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_B,
             )
 
@@ -208,14 +204,12 @@ class ControllerButtonToAxisRemappingTest {
     fun buttonToBothButtonAndAxis_generatesMotionAndKeyEvents() {
         UinputGamepad(instrumentation).use { gamepadDevice ->
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
-            remappingApi = ControllerRemappingApi(inputManager, gamepadDevice.deviceId)
+            remappingApi = ControllerRemappingApi(inputManager, inputDevice.identifier)
             remappingApi.remapControllerButtonAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 KeyEvent.KEYCODE_BUTTON_B,
             )
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 MotionEvent.AXIS_LTRIGGER,
             )
@@ -249,14 +243,12 @@ class ControllerButtonToAxisRemappingTest {
     fun buttonToButtonToAxis_doesNotApplyTransitiveRemappings() {
         UinputGamepad(instrumentation).use { gamepadDevice ->
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
-            remappingApi = ControllerRemappingApi(inputManager, gamepadDevice.deviceId)
+            remappingApi = ControllerRemappingApi(inputManager, inputDevice.identifier)
             remappingApi.remapControllerButtonAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 KeyEvent.KEYCODE_BUTTON_B,
             )
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_B,
                 MotionEvent.AXIS_LTRIGGER,
             )
@@ -281,14 +273,12 @@ class ControllerButtonToAxisRemappingTest {
     fun buttonToAxisToAxis_doesNotApplyTransitiveRemappings() {
         UinputGamepad(instrumentation).use { gamepadDevice ->
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
-            remappingApi = ControllerRemappingApi(inputManager, gamepadDevice.deviceId)
+            remappingApi = ControllerRemappingApi(inputManager, inputDevice.identifier)
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 MotionEvent.AXIS_LTRIGGER,
             )
             remappingApi.remapControllerAxisAndWait(
-                inputDevice.identifier,
                 MotionEvent.AXIS_LTRIGGER,
                 MotionEvent.AXIS_HAT_Y,
             )
@@ -325,10 +315,9 @@ class ControllerButtonToAxisRemappingTest {
     fun updateButtonToAxisRemapping_generatesCorrectEvents() {
         UinputGamepad(instrumentation).use { gamepadDevice ->
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
-            remappingApi = ControllerRemappingApi(inputManager, gamepadDevice.deviceId)
+            remappingApi = ControllerRemappingApi(inputManager, inputDevice.identifier)
             // Remap Button A to LTRIGGER
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 MotionEvent.AXIS_LTRIGGER,
             )
@@ -359,7 +348,6 @@ class ControllerButtonToAxisRemappingTest {
 
             // Now, update the remapping for the same button to a different axis
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 MotionEvent.AXIS_RTRIGGER,
             )
@@ -396,15 +384,13 @@ class ControllerButtonToAxisRemappingTest {
     fun multipleButtonsAndPhysicalAxis_generatesCorrectEvents() {
         UinputGamepad(instrumentation).use { gamepadDevice ->
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
-            remappingApi = ControllerRemappingApi(inputManager, gamepadDevice.deviceId)
+            remappingApi = ControllerRemappingApi(inputManager, inputDevice.identifier)
             // Remap Button A to LTRIGGER and Button B to RTRIGGER
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 MotionEvent.AXIS_LTRIGGER,
             )
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_B,
                 MotionEvent.AXIS_RTRIGGER,
             )
@@ -490,16 +476,14 @@ class ControllerButtonToAxisRemappingTest {
     fun clearAllControllerButtonToAxisRemappings_clearsRemappings() {
         UinputGamepad(instrumentation).use { gamepadDevice ->
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
-            remappingApi = ControllerRemappingApi(inputManager, gamepadDevice.deviceId)
+            remappingApi = ControllerRemappingApi(inputManager, inputDevice.identifier)
 
             // Remap Button A to LTRIGGER and Button B to RTRIGGER
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 MotionEvent.AXIS_LTRIGGER,
             )
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_B,
                 MotionEvent.AXIS_RTRIGGER,
             )
@@ -548,7 +532,7 @@ class ControllerButtonToAxisRemappingTest {
                 )
             )
 
-            remappingApi.clearAllControllerButtonToAxisRemappingsAndWait(inputDevice.identifier)
+            remappingApi.clearAllControllerButtonToAxisRemappingsAndWait()
 
             gamepadDevice.injectKeyDown(BTN_SOUTH)
             verifier.assertReceivedKey(

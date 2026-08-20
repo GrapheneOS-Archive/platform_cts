@@ -75,9 +75,9 @@ class MotionRangeTest {
     @After
     fun tearDown() {
         if (this::inputDevice.isInitialized) {
-            remappingApi.clearAllControllerButtonRemappings(inputDevice.identifier)
-            remappingApi.clearAllControllerButtonToAxisRemappings(inputDevice.identifier)
-            remappingApi.clearAllControllerAxisRemappings(inputDevice.identifier)
+            remappingApi.clearAllControllerButtonRemappings()
+            remappingApi.clearAllControllerButtonToAxisRemappings()
+            remappingApi.clearAllControllerAxisRemappings()
         }
     }
 
@@ -89,28 +89,24 @@ class MotionRangeTest {
             assertNull(inputDevice.getMotionRange(MotionEvent.AXIS_HAT_Y))
             assertNotNull(inputDevice.getMotionRange(MotionEvent.AXIS_X))
             assertNotNull(inputDevice.getMotionRange(MotionEvent.AXIS_THROTTLE))
-            remappingApi = ControllerRemappingApi(inputManager, gamepadDevice.deviceId)
+            remappingApi = ControllerRemappingApi(inputManager, inputDevice.identifier)
             // Non existing trigger axis.
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 MotionEvent.AXIS_LTRIGGER,
             )
             // Non existing centered axis.
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_B,
                 MotionEvent.AXIS_HAT_Y,
             )
             // Existing trigger axis.
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_Y,
                 MotionEvent.AXIS_THROTTLE,
             )
             // Existing centered axis.
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_X,
                 MotionEvent.AXIS_X,
             )
@@ -141,7 +137,6 @@ class MotionRangeTest {
             assertEquals(1f, xRange.max)
 
             remappingApi.removeControllerButtonToAxisRemappingAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
             )
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
@@ -149,21 +144,18 @@ class MotionRangeTest {
             assertNull(inputDevice.getMotionRange(MotionEvent.AXIS_LTRIGGER))
 
             remappingApi.removeControllerButtonToAxisRemappingAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_B,
             )
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
             assertNull(inputDevice.getMotionRange(MotionEvent.AXIS_HAT_Y))
 
             remappingApi.removeControllerButtonToAxisRemappingAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_Y,
             )
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
             assertNotNull(inputDevice.getMotionRange(MotionEvent.AXIS_THROTTLE))
 
             remappingApi.removeControllerButtonToAxisRemappingAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_X,
             )
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
@@ -175,10 +167,9 @@ class MotionRangeTest {
     fun updateButtonToAxisRemapping_updatesMotionRanges() {
         UinputGamepad(instrumentation).use { gamepadDevice ->
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
-            remappingApi = ControllerRemappingApi(inputManager, gamepadDevice.deviceId)
+            remappingApi = ControllerRemappingApi(inputManager, inputDevice.identifier)
             // Remap Button A to LTRIGGER
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 MotionEvent.AXIS_LTRIGGER,
             )
@@ -188,7 +179,6 @@ class MotionRangeTest {
 
             // Now, update the remapping for the same button to a different axis
             remappingApi.remapControllerButtonToAxisAndWait(
-                inputDevice.identifier,
                 KeyEvent.KEYCODE_BUTTON_A,
                 MotionEvent.AXIS_RTRIGGER,
             )
@@ -202,13 +192,12 @@ class MotionRangeTest {
     fun axisRemappedToUnknown_removedFromMotionRanges_reappearsWhenRemappedAgain() {
         UinputGamepad(instrumentation).use { gamepadDevice ->
             inputDevice = inputManager.getInputDevice(gamepadDevice.deviceId)!!
-            remappingApi = ControllerRemappingApi(inputManager, gamepadDevice.deviceId)
+            remappingApi = ControllerRemappingApi(inputManager, inputDevice.identifier)
 
             assertNotNull(inputDevice.getMotionRange(MotionEvent.AXIS_X))
 
             // Remap AXIS_X to AXIS_DISABLED
             remappingApi.remapControllerAxisAndWait(
-                inputDevice.identifier,
                 MotionEvent.AXIS_X,
                 ControllerRemappingApi.AXIS_DISABLED,
             )
@@ -218,7 +207,6 @@ class MotionRangeTest {
 
             // Remap another axis to AXIS_X, which should make AXIS_X reappear in motion ranges
             remappingApi.remapControllerAxisAndWait(
-                inputDevice.identifier,
                 MotionEvent.AXIS_Y,
                 MotionEvent.AXIS_X,
             )
