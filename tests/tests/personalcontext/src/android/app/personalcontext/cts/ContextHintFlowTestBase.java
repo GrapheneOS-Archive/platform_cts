@@ -18,6 +18,7 @@ package android.app.personalcontext.cts;
 
 import android.app.personalcontext.PersonalContextManager;
 import android.app.personalcontext.hint.ContextHint;
+import android.app.personalcontext.hint.ContextHintWrapper;
 import android.content.ComponentName;
 import android.content.Context;
 import android.os.RemoteException;
@@ -40,6 +41,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.runner.RunWith;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -151,11 +153,17 @@ public abstract class ContextHintFlowTestBase {
             throws RemoteException {
         final CompletableFuture<T> future = new CompletableFuture<>();
         final AutoCloseable listenerRegistration =
-                mTestServiceClient.registerHintListener(
-                        hints -> {
-                            for (ContextHint hint : hints) {
-                                if (hintClass.isInstance(hint)) {
-                                    future.complete(hintClass.cast(hint));
+                mTestServiceClient.registerEventListener(
+                        new UnderstanderTestServiceClient.EventListener() {
+                            @Override
+                            public void onUnderstand(
+                                    List<ContextHintWrapper> hints, int destinations) {
+                                for (ContextHintWrapper wrapper : hints) {
+                                    final ContextHint hint = wrapper.getContextHint();
+                                    if (hintClass.isInstance(hint)) {
+                                        future.complete(hintClass.cast(hint));
+                                        return;
+                                    }
                                 }
                             }
                         });
