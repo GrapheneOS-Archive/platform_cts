@@ -112,7 +112,6 @@ android_library {
         "CtsTelecomUtilLib",
         "telecom_flags_core_java_lib",
         "telephony_flags_core_java_lib",
-        "telecom_module_bugfix_flags-java",
         "telecom_module_flags-export-java",
         "TelecomTestAppUtilsLib",
         "flag-junit",
