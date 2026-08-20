@@ -1830,6 +1830,118 @@ public class AudioRecordTest {
         return;
     }
 
+    @Test
+    public void testSetPreferredMicrophoneFieldDimensionDuringRecording() throws Exception {
+        if (!hasMicrophone()) {
+            return;
+        }
+
+        final int bytesPerSample =
+                mAudioRecord.getAudioFormat() == AudioFormat.ENCODING_PCM_16BIT ? 2 : 4;
+        final int frameSize = mAudioRecord.getChannelCount() * bytesPerSample;
+        final int bufferSize = (mAudioRecord.getSampleRate() / 10) * frameSize; // 100ms buffer
+        byte[] byteData = new byte[bufferSize];
+        mAudioRecord.startRecording();
+        assertEquals(AudioRecord.RECORDSTATE_RECORDING, mAudioRecord.getRecordingState());
+
+        // Ensure rapid calls during recording do not stall the calling thread or capture.
+        final int numSteps = 20;
+        final long maxSingleCallDurationMs = 50;
+        final long maxTotalDurationMs = numSteps * maxSingleCallDurationMs;
+        final long totalStart = SystemClock.elapsedRealtime();
+
+        try {
+            // Rapidly adjust zoom / field dimension while actively capturing audio
+            for (int step = 0; step <= numSteps; step++) {
+                float zoom = (float) step / numSteps;
+                long callStart = SystemClock.elapsedRealtime();
+                // Ignore return value because HAL may not have implemented it.
+                mAudioRecord.setPreferredMicrophoneFieldDimension(zoom);
+                long callDuration = SystemClock.elapsedRealtime() - callStart;
+                assertTrue(
+                        "setPreferredMicrophoneFieldDimension stalled ("
+                                + callDuration
+                                + "ms > "
+                                + maxSingleCallDurationMs
+                                + "ms)",
+                        callDuration < maxSingleCallDurationMs);
+
+                int bytesRead =
+                        mAudioRecord.read(byteData, 0, bufferSize, AudioRecord.READ_NON_BLOCKING);
+                assertTrue(bytesRead >= 0);
+            }
+
+            long totalDuration = SystemClock.elapsedRealtime() - totalStart;
+            assertTrue(
+                    "Total zoom sweep stalled ("
+                            + totalDuration
+                            + "ms > "
+                            + maxTotalDurationMs
+                            + "ms)",
+                    totalDuration < maxTotalDurationMs);
+        } finally {
+            mAudioRecord.stop();
+        }
+        assertEquals(AudioRecord.RECORDSTATE_STOPPED, mAudioRecord.getRecordingState());
+    }
+
+    @Test
+    public void testSetPreferredMicrophoneDirectionDuringRecording() throws Exception {
+        if (!hasMicrophone()) {
+            return;
+        }
+
+        final int bytesPerSample =
+                mAudioRecord.getAudioFormat() == AudioFormat.ENCODING_PCM_16BIT ? 2 : 4;
+        final int frameSize = mAudioRecord.getChannelCount() * bytesPerSample;
+        final int bufferSize = (mAudioRecord.getSampleRate() / 10) * frameSize; // 100ms buffer
+        byte[] byteData = new byte[bufferSize];
+        mAudioRecord.startRecording();
+        assertEquals(AudioRecord.RECORDSTATE_RECORDING, mAudioRecord.getRecordingState());
+
+        final int[] directions = {
+            MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED,
+            MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER,
+            MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER,
+            MicrophoneDirection.MIC_DIRECTION_EXTERNAL
+        };
+        final long maxSingleCallDurationMs = 50;
+        final long maxTotalDurationMs = directions.length * maxSingleCallDurationMs;
+        final long totalStart = SystemClock.elapsedRealtime();
+
+        try {
+            for (int direction : directions) {
+                long callStart = SystemClock.elapsedRealtime();
+                // Ignore return value because HAL may not have implemented it.
+                mAudioRecord.setPreferredMicrophoneDirection(direction);
+                long callDuration = SystemClock.elapsedRealtime() - callStart;
+                assertTrue(
+                        "setPreferredMicrophoneDirection stalled ("
+                                + callDuration
+                                + "ms > "
+                                + maxSingleCallDurationMs
+                                + "ms)",
+                        callDuration < maxSingleCallDurationMs);
+
+                int bytesRead =
+                        mAudioRecord.read(byteData, 0, bufferSize, AudioRecord.READ_NON_BLOCKING);
+                assertTrue(bytesRead >= 0);
+            }
+
+            long totalDuration = SystemClock.elapsedRealtime() - totalStart;
+            assertTrue(
+                    "Total direction sweep stalled ("
+                            + totalDuration
+                            + "ms > "
+                            + maxTotalDurationMs
+                            + "ms)",
+                    totalDuration < maxTotalDurationMs);
+        } finally {
+            mAudioRecord.stop();
+        }
+        assertEquals(AudioRecord.RECORDSTATE_STOPPED, mAudioRecord.getRecordingState());
+    }
+
     /**
      * Test AudioRecord Builder error handling.
      *
