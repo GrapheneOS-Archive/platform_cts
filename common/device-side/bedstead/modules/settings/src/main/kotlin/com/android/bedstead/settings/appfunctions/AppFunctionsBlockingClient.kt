@@ -34,6 +34,8 @@ import com.android.bedstead.nene.utils.ShellCommand
 import com.android.bedstead.settings.LOG_TAG
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 
 /**
  * A blocking wrapper of [AppFunctionManager].
@@ -155,7 +157,7 @@ internal class AppFunctionsBlockingClient(private val packageName: String) {
             ).use {
                 appFunctionManager.executeAppFunction(
                     request,
-                    context.mainExecutor,
+                    Dispatchers.IO.asExecutor(),
                     CancellationSignal(),
                     object : OutcomeReceiver<ExecuteAppFunctionResponse, AppFunctionException> {
                         override fun onResult(result: ExecuteAppFunctionResponse) {
