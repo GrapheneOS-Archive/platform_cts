@@ -357,6 +357,23 @@ public class UiBot {
     }
 
     /**
+     * Asserts the picker's datasets, surfacing a stale mid-read instead of masking it.
+     *
+     * <p>Like {@link #assertDatasets(UiObject2, String...)}, but reads children via
+     * {@link #getChildrenAsTextOrThrow(UiObject2)} so a child recycled mid-read surfaces as a
+     * {@link androidx.test.uiautomator.StaleObjectException} for the caller to retry, rather than
+     * being masked as a "<stale object: ...>" placeholder that then fails the name check.
+     *
+     * @throws androidx.test.uiautomator.StaleObjectException if a picker child is recycled mid-read
+     * @throws AssertionError if the picker's children don't match {@code names}
+     */
+    protected UiObject2 assertDatasetsOrThrow(UiObject2 picker, String...names) {
+        assertWithMessage("wrong dataset names").that(getChildrenAsTextOrThrow(picker))
+                .containsExactlyElementsIn(Arrays.asList(names)).inOrder();
+        return picker;
+    }
+
+    /**
      * Asserts the dataset chooser is shown and contains the given datasets.
      *
      * @return the dataset picker object.
@@ -408,6 +425,21 @@ public class UiBot {
         } catch (Exception e) {
             list.add("<stale object: " + e.getClass().getSimpleName() + ">");
         }
+        return list;
+    }
+
+    /**
+     * Gets the text of this object's children, propagating a stale read instead of masking it.
+     *
+     * <p>Like {@link #getChildrenAsText(UiObject2)}, but propagates exceptions (notably
+     * {@link androidx.test.uiautomator.StaleObjectException}) instead of swallowing them into a
+     * "<stale object: ...>" placeholder, so callers can detect a recycled view and retry.
+     *
+     * @throws androidx.test.uiautomator.StaleObjectException if a child view is recycled mid-read
+     */
+    public List<String> getChildrenAsTextOrThrow(UiObject2 object) {
+        final List<String> list = new ArrayList<>();
+        getChildrenAsText(object, list);
         return list;
     }
 
