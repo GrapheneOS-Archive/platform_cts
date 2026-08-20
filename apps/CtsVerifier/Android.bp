@@ -111,6 +111,8 @@ android_library {
         "gson",
     ],
 
+    jarjar_rename: ["android.security.Flags"],
+
     libs: [
         "telephony-common",
         "android.test.runner.stubs",
@@ -236,6 +238,7 @@ android_library {
         "compatibility-common-util-devicesidelib",
         "compatibility-device-util-axt",
     ],
+    jarjar_rename: ["android.security.Flags"],
     lint: {
         baseline_filename: "lint-baseline2.xml",
     },
