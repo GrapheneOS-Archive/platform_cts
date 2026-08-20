@@ -35,6 +35,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS"/>
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR"/>
+    <uses-permission android:name="android.permission.INJECT_EVENTS"/>
 
     <!-- For FileIntegrityManager -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
@@ -376,6 +377,13 @@
 
         <activity android:name="android.security.cts.BUG_406243581.EmptyActivity"
              android:exported="true" />
+
+        <activity android:name="android.security.cts.BUG_493560718$TestActivity"
+             android:exported="true"
+             android:windowSoftInputMode="stateVisible"
+             android:screenOrientation="locked"
+             android:configChanges="keyboard|keyboardHidden"/>
+
     </application>
 
     <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"

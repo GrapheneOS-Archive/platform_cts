@@ -1007,6 +1007,9 @@ public final class MockIme extends InputMethodService {
                                     v, left, top, right, bottom, oldLeft, oldTop, oldRight,
                                     oldBottom));
             this.addOnLayoutChangeListener(mLayoutListener);
+            this.setOnTouchListener(
+                    (view, motionEvent) ->
+                            mMockIme.getTracer().onTouchEvent(motionEvent, () -> false));
         }
 
         private void setHeight(int height) {
@@ -1567,6 +1570,14 @@ public final class MockIme extends InputMethodService {
             arguments.putInt("keyCode", keyCode);
             arguments.putParcelable("event", event);
             return recordEventInternal("onKeyDown", supplier::getAsBoolean, arguments);
+        }
+
+        boolean onTouchEvent(MotionEvent event, @NonNull BooleanSupplier supplier) {
+            final Bundle arguments = new Bundle();
+            arguments.putInt("action", event.getAction());
+            arguments.putFloat("x", event.getX());
+            arguments.putFloat("y", event.getY());
+            return recordEventInternal("onTouchEvent", supplier::getAsBoolean, arguments);
         }
 
         void onUpdateCursorAnchorInfo(CursorAnchorInfo cursorAnchorInfo,
