@@ -26,6 +26,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.role.RoleManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.DataSetObserver;
 import android.os.Bundle;
 import android.util.Log;
@@ -151,13 +152,15 @@ public class CaptureContentForNotesVerifierActivity extends PassFailButtons.Test
             setDefaultNotesButton.setOnClickListener(this);
             setDefaultNotesButton.setVisibility(View.VISIBLE);
 
-            Button setupDeviceOwner = findViewById(R.id.setup_device_owner);
-            setupDeviceOwner.setOnClickListener(this);
-            setupDeviceOwner.setVisibility(View.VISIBLE);
+            if (isDeviceAdminAvailable()) {
+                Button setupDeviceOwner = findViewById(R.id.setup_device_owner);
+                setupDeviceOwner.setOnClickListener(this);
+                setupDeviceOwner.setVisibility(View.VISIBLE);
 
-            Button clearDeviceOwner = findViewById(R.id.clear_device_owner);
-            clearDeviceOwner.setOnClickListener(this);
-            clearDeviceOwner.setVisibility(View.VISIBLE);
+                Button clearDeviceOwner = findViewById(R.id.clear_device_owner);
+                clearDeviceOwner.setOnClickListener(this);
+                clearDeviceOwner.setVisibility(View.VISIBLE);
+            }
         } else {
             // Notes role is unavailable, let the verifier skip this test altogether.
             getPassButton().setEnabled(true);
@@ -188,6 +191,11 @@ public class CaptureContentForNotesVerifierActivity extends PassFailButtons.Test
         return roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_NOTES);
     }
 
+    /** Returns {@code true} if the {@link PackageManager#FEATURE_DEVICE_ADMIN} is available. */
+    private boolean isDeviceAdminAvailable() {
+        return getPackageManager().hasSystemFeature(PackageManager.FEATURE_DEVICE_ADMIN);
+    }
+
     /** Shows an {@link AlertDialog} with provided title an msg. */
     private void showAlertDialog(int titleId, int msgId) {
         new AlertDialog.Builder(this)
@@ -200,7 +208,11 @@ public class CaptureContentForNotesVerifierActivity extends PassFailButtons.Test
 
     /** Adds the tests from {@link #TEST_INFOS} into the {@link ArrayTestListAdapter}. */
     private void addTestsToAdapter(ArrayTestListAdapter adapter) {
+        boolean isDeviceAdminAvailable = isDeviceAdminAvailable();
         for (TestInfo info : TEST_INFOS) {
+            if (!isDeviceAdminAvailable && isDeviceAdminTest(info)) {
+                continue;
+            }
             int title = info.getTitle();
             String testId = info.getTestId();
             Intent intent = IntentDrivenTestActivity.newIntent(this, testId, title,
@@ -212,5 +224,10 @@ public class CaptureContentForNotesVerifierActivity extends PassFailButtons.Test
                             .setIntent(intent)
                             .build());
         }
+    }
+
+    private static boolean isDeviceAdminTest(TestInfo info) {
+        return LAUNCH_BLOCKED_BY_ADMIN.equals(info.getTestId())
+                || CALL_CAN_USE_API_BLOCKED_BY_ADMIN.equals(info.getTestId());
     }
 }
