@@ -17,6 +17,7 @@
 package android.personalcontext.cts.testapp;
 
 import android.app.personalcontext.hint.ContextHintWrapper;
+import android.app.personalcontext.insight.ContextInsightWrapper;
 import android.personalcontext.cts.testapp.IUnderstanderEventListener;
 import android.personalcontext.cts.testapp.IUnderstanderHintListener;
 
@@ -34,4 +35,8 @@ interface IUnderstanderTestService {
     void unregisterHintListener(in IUnderstanderHintListener listener);
     void publishHints(in List<ContextHintWrapper> hints);
     void publishHint(in ContextHintWrapper hint);
+
+    void setResponseInsight(int destination, in ContextInsightWrapper insight);
+    ContextInsightWrapper getResponseInsight(int destination);
+    void clearResponseInsights();
 }

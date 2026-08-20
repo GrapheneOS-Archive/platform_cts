@@ -18,6 +18,7 @@ package android.service.personalcontext.cts;
 
 import android.app.Service;
 import android.app.personalcontext.hint.ContextHintWrapper;
+import android.app.personalcontext.insight.ContextInsightWrapper;
 import android.app.personalcontext.understander.RegistrationResponse;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -30,6 +31,8 @@ import android.personalcontext.cts.testapp.IUnderstanderTestService;
 import android.util.Log;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Test service hosted in the CTS runner process providing IPC communication for understander
@@ -51,6 +54,7 @@ public class UnderstanderTestService extends Service {
             new RemoteCallbackList<>();
     private final RemoteCallbackList<IUnderstanderHintListener> mHintListeners =
             new RemoteCallbackList<>();
+    private final Map<Integer, ContextInsightWrapper> mResponseInsights = new ConcurrentHashMap<>();
 
     private final IUnderstanderTestService.Stub mBinder =
             new IUnderstanderTestService.Stub() {
@@ -121,6 +125,25 @@ public class UnderstanderTestService extends Service {
                     if (hint != null) {
                         publishHints(List.of(hint));
                     }
+                }
+
+                @Override
+                public void setResponseInsight(int destination, ContextInsightWrapper insight) {
+                    if (insight != null) {
+                        mResponseInsights.put(destination, insight);
+                    } else {
+                        mResponseInsights.remove(destination);
+                    }
+                }
+
+                @Override
+                public ContextInsightWrapper getResponseInsight(int destination) {
+                    return mResponseInsights.get(destination);
+                }
+
+                @Override
+                public void clearResponseInsights() {
+                    mResponseInsights.clear();
                 }
             };
 
