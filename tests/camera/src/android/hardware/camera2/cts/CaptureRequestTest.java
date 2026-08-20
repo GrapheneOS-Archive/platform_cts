@@ -61,6 +61,7 @@ import com.android.compatibility.common.util.PropertyUtil;
 import com.android.cts.backportedfixes.BackportedFixRule;
 import com.android.cts.backportedfixes.BackportedFixTest;
 import com.android.ex.camera2.blocking.BlockingSessionCallback;
+import com.android.internal.camera.flags.Flags;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -2887,6 +2888,21 @@ public class CaptureRequestTest extends Camera2SurfaceViewTestCase {
             // Verify AWB mode in capture result.
             verifyCaptureResultForKey(CaptureResult.CONTROL_AWB_MODE, mode, listener,
                     NUM_FRAMES_VERIFIED);
+
+            if (mode == CameraMetadata.CONTROL_AWB_MODE_AUTO
+                    && mStaticInfo.isCctModeSupported()
+                    && Flags.cctResultsForAutoAwb()
+                    && PropertyUtil.getFirstApiLevel() > Build.VERSION_CODES.CINNAMON_BUN) {
+                CaptureResult autoResult = listener.getCaptureResult(WAIT_FOR_RESULT_TIMEOUT_MS);
+                mCollector.expectKeyValueNotNull(
+                        "Color temperature result null for AWB auto mode",
+                        autoResult,
+                        CaptureResult.COLOR_CORRECTION_COLOR_TEMPERATURE);
+                mCollector.expectKeyValueNotNull(
+                        "Color tint result null for AWB auto mode",
+                        autoResult,
+                        CaptureResult.COLOR_CORRECTION_COLOR_TINT);
+            }
 
             if (mode == CameraMetadata.CONTROL_AWB_MODE_AUTO && canSetAwbLock) {
                 // Verify color correction transform and gains stay unchanged after a lock.

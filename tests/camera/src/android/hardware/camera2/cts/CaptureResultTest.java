@@ -45,6 +45,7 @@ import android.util.Pair;
 import android.util.Size;
 import android.view.Surface;
 
+import com.android.compatibility.common.util.PropertyUtil;
 import com.android.internal.camera.flags.Flags;
 
 import org.junit.Rule;
@@ -703,9 +704,15 @@ public class CaptureResultTest extends Camera2AndroidTestCase {
             waiverKeys.add(CaptureResult.FLASH_STRENGTH_LEVEL);
         }
 
-        // Only present when COLOR_CORRECTION_MODE_CCT is on
-        waiverKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TEMPERATURE);
-        waiverKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TINT);
+        // Only present when COLOR_CORRECTION_MODE_CCT is supported
+        boolean isCctAutoResultsRequired =
+                Flags.cctResultsForAutoAwb()
+                        && staticInfo.isCctModeSupported()
+                        && PropertyUtil.getFirstApiLevel() > Build.VERSION_CODES.CINNAMON_BUN;
+        if (!isCctAutoResultsRequired) {
+            waiverKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TEMPERATURE);
+            waiverKeys.add(CaptureResult.COLOR_CORRECTION_COLOR_TINT);
+        }
 
         // Only present in devices supporting ae priority mode
         waiverKeys.add(CaptureResult.CONTROL_AE_PRIORITY_MODE);
