@@ -46,6 +46,7 @@ import androidx.test.uiautomator.Until;
 
 import com.android.bedstead.harrier.BedsteadJUnit4;
 import com.android.bedstead.harrier.DeviceState;
+import com.android.bedstead.harrier.annotations.EnsureUnlocked;
 import com.android.bedstead.nene.TestApis;
 import com.android.bedstead.nene.roles.RoleContext;
 import com.android.bedstead.permissions.PermissionContext;
@@ -70,6 +71,8 @@ import java.util.function.Consumer;
     Flags.FLAG_ENABLE_PERSONAL_CONTEXT_SERVICE,
     Flags.FLAG_ALLOW_UNDERSTANDER_REGISTRATION
 })
+// Not necessary in automation, but helps ensure the test passes on local dev devices.
+@EnsureUnlocked
 @RunWith(BedsteadJUnit4.class)
 public class AgentUnderstanderRegistrationTest {
     @ClassRule @Rule public static final DeviceState sDeviceState = new DeviceState();
@@ -123,14 +126,14 @@ public class AgentUnderstanderRegistrationTest {
             new SettingsStateChangerRule(
                     InstrumentationRegistry.getInstrumentation().getTargetContext(),
                     "personal_context_enabled_understander_components",
-                    "");
+                    null);
 
     @Rule
     public final SettingsStateChangerRule mPreviouslyEnabledUnderstandersRule =
             new SettingsStateChangerRule(
                     InstrumentationRegistry.getInstrumentation().getTargetContext(),
                     "personal_context_previously_enabled_understander_components",
-                    "");
+                    null);
 
     private final Instrumentation mInstrumentation = InstrumentationRegistry.getInstrumentation();
     private Context mContext;
