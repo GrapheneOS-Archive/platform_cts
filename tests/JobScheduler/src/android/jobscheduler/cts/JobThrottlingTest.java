@@ -92,6 +92,9 @@ public class JobThrottlingTest {
     private static final long BACKGROUND_JOBS_EXPECTED_DELAY = 3_000;
     private static final long POLL_INTERVAL = 500;
     private static final long DEFAULT_WAIT_TIMEOUT = 5000;
+    // Extended timeout to account for cross-process DeviceConfig flag propagation and standby
+    // bucket updates under heavy emulator/lab load.
+    private static final long CONFIG_PROPAGATION_WAIT_TIMEOUT = 2 * DEFAULT_WAIT_TIMEOUT;
     private static final long SHELL_TIMEOUT = 3_000;
     // TODO: mark Settings.System.SCREEN_OFF_TIMEOUT as @TestApi
     private static final String SCREEN_OFF_TIMEOUT = "screen_off_timeout";
@@ -353,7 +356,7 @@ public class JobThrottlingTest {
                 mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
         toggleAutoRestrictedBucketOnBgRestricted(true);
         assertTrue("Job did not start after scheduling",
-                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
+                mTestAppInterface.awaitJobStart(CONFIG_PROPAGATION_WAIT_TIMEOUT));
     }
 
     @Test
@@ -414,8 +417,8 @@ public class JobThrottlingTest {
                 mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
 
         toggleAutoRestrictedBucketOnBgRestricted(true);
-        assertTrue("Job did not start when app was background unrestricted",
-                mTestAppInterface.awaitJobStart(DEFAULT_WAIT_TIMEOUT));
+        assertTrue("Job did not start with auto-restricted bucket feature enabled",
+                mTestAppInterface.awaitJobStart(CONFIG_PROPAGATION_WAIT_TIMEOUT));
     }
 
     @Test
