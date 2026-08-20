@@ -521,13 +521,13 @@ public final class AlertDialog_BuilderTest extends AlertDialog_BuilderTestBase {
 
     @Test
     public void testSetOnItemSelectedListener() {
+        disableTouchMode();
         mActivityRule.getScenario().onActivity(activity -> {
             mBuilder = new AlertDialog.Builder(activity);
             mBuilder.setOnItemSelectedListener(mOnItemSelectedListener);
             mBuilder.setItems(R.array.difficultyLevel, mOnClickListener);
             mDialog = mBuilder.show();
             mListView = mDialog.getListView();
-            mListView.pointToPosition(0, 0);
         });
         mInstrumentation.waitForIdleSync();
         verify(mOnItemSelectedListener, times(1)).onItemSelected(eq(mListView), any(View.class),
