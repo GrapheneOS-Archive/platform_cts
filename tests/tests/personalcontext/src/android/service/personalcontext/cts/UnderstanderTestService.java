@@ -22,13 +22,16 @@ import android.app.personalcontext.insight.ContextInsightWrapper;
 import android.app.personalcontext.understander.RegistrationResponse;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.os.Bundle;
 import android.os.IBinder;
+import android.os.IInterface;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.personalcontext.cts.testapp.IUnderstanderEventListener;
-import android.personalcontext.cts.testapp.IUnderstanderHintListener;
 import android.personalcontext.cts.testapp.IUnderstanderTestService;
+import android.service.personalcontext.insight.interaction.InsightEvent;
 import android.util.Log;
+import android.widget.RemoteViews;
 
 import java.util.List;
 import java.util.Map;
@@ -52,12 +55,33 @@ public class UnderstanderTestService extends Service {
     private int mRegistrationResponseCode = RegistrationResponse.RESPONSE_PROCEED;
     private final RemoteCallbackList<IUnderstanderEventListener> mEventListeners =
             new RemoteCallbackList<>();
-    private final RemoteCallbackList<IUnderstanderHintListener> mHintListeners =
-            new RemoteCallbackList<>();
+
+    private RemoteViews mVisualizerRemoteViews = null;
     private final Map<Integer, ContextInsightWrapper> mResponseInsights = new ConcurrentHashMap<>();
 
     private final IUnderstanderTestService.Stub mBinder =
             new IUnderstanderTestService.Stub() {
+                @FunctionalInterface
+                private interface RemoteConsumer<T extends IInterface> {
+                    void accept(T listener) throws RemoteException;
+                }
+
+                private static <T extends IInterface> void broadcast(
+                        RemoteCallbackList<T> list, RemoteConsumer<T> action, String description) {
+                    final int count = list.beginBroadcast();
+                    try {
+                        for (int i = 0; i < count; i++) {
+                            try {
+                                action.accept(list.getBroadcastItem(i));
+                            } catch (RemoteException e) {
+                                Log.w(TAG, String.format("Failed to deliver %s", description), e);
+                            }
+                        }
+                    } finally {
+                        list.finishBroadcast();
+                    }
+                }
+
                 @Override
                 public int getRegistrationResponseCode() {
                     return mRegistrationResponseCode;
@@ -80,51 +104,55 @@ public class UnderstanderTestService extends Service {
 
                 @Override
                 public void publishEvent(int eventType) {
-                    final int count = mEventListeners.beginBroadcast();
-                    try {
-                        for (int i = 0; i < count; i++) {
-                            try {
-                                mEventListeners.getBroadcastItem(i).onEvent(eventType);
-                            } catch (RemoteException e) {
-                                Log.w(TAG, "Failed to deliver remote event", e);
-                            }
-                        }
-                    } finally {
-                        mEventListeners.finishBroadcast();
-                    }
+                    broadcast(mEventListeners, l -> l.onEvent(eventType), "remote event");
                 }
 
                 @Override
-                public void registerHintListener(IUnderstanderHintListener listener) {
-                    mHintListeners.register(listener);
+                public void publishUnderstand(List<ContextHintWrapper> hints, int destinations) {
+                    broadcast(
+                            mEventListeners,
+                            l -> l.onUnderstand(hints, destinations),
+                            "understand event");
                 }
 
                 @Override
-                public void unregisterHintListener(IUnderstanderHintListener listener) {
-                    mHintListeners.unregister(listener);
+                public void publishInsightEvent(String packageName, InsightEvent event) {
+                    broadcast(
+                            mEventListeners,
+                            l -> l.onInsightEvent(packageName, event),
+                            "insight event");
                 }
 
                 @Override
-                public void publishHints(List<ContextHintWrapper> hints) {
-                    final int count = mHintListeners.beginBroadcast();
-                    try {
-                        for (int i = 0; i < count; i++) {
-                            try {
-                                mHintListeners.getBroadcastItem(i).onHintsReceived(hints);
-                            } catch (RemoteException e) {
-                                Log.w(TAG, "Failed to deliver remote hints", e);
-                            }
-                        }
-                    } finally {
-                        mHintListeners.finishBroadcast();
-                    }
+                public void publishVisualizerCreateRemoteViews(
+                        int maxWidth, int maxHeight, int backgroundColor, Bundle extras) {
+                    broadcast(
+                            mEventListeners,
+                            l ->
+                                    l.onVisualizerCreateRemoteViews(
+                                            maxWidth, maxHeight, backgroundColor, extras),
+                            "visualizer create remote views");
                 }
 
                 @Override
-                public void publishHint(ContextHintWrapper hint) {
-                    if (hint != null) {
-                        publishHints(List.of(hint));
-                    }
+                public void publishVisualizerClose(int reason) {
+                    broadcast(
+                            mEventListeners, l -> l.onVisualizerClose(reason), "visualizer close");
+                }
+
+                @Override
+                public void setVisualizerRemoteViews(RemoteViews remoteViews) {
+                    mVisualizerRemoteViews = remoteViews;
+                }
+
+                @Override
+                public RemoteViews getVisualizerRemoteViews() {
+                    return mVisualizerRemoteViews;
+                }
+
+                @Override
+                public void clearVisualizerRemoteViews() {
+                    mVisualizerRemoteViews = null;
                 }
 
                 @Override

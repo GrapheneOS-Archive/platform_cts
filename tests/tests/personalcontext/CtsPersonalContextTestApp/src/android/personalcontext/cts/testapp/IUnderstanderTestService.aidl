@@ -18,8 +18,10 @@ package android.personalcontext.cts.testapp;
 
 import android.app.personalcontext.hint.ContextHintWrapper;
 import android.app.personalcontext.insight.ContextInsightWrapper;
+import android.os.Bundle;
 import android.personalcontext.cts.testapp.IUnderstanderEventListener;
-import android.personalcontext.cts.testapp.IUnderstanderHintListener;
+import android.service.personalcontext.insight.interaction.InsightEvent;
+import android.widget.RemoteViews;
 
 /**
  * Controller API implemented for Understander test flows.
@@ -30,13 +32,16 @@ interface IUnderstanderTestService {
     void registerEventListener(in IUnderstanderEventListener listener);
     void unregisterEventListener(in IUnderstanderEventListener listener);
     void publishEvent(int eventType);
-
-    void registerHintListener(in IUnderstanderHintListener listener);
-    void unregisterHintListener(in IUnderstanderHintListener listener);
-    void publishHints(in List<ContextHintWrapper> hints);
-    void publishHint(in ContextHintWrapper hint);
+    void publishUnderstand(in List<ContextHintWrapper> hints, int destinations);
+    void publishInsightEvent(String packageName, in InsightEvent event);
+    void publishVisualizerCreateRemoteViews(int maxWidth, int maxHeight, int backgroundColor, in Bundle extras);
+    void publishVisualizerClose(int reason);
 
     void setResponseInsight(int destination, in ContextInsightWrapper insight);
     ContextInsightWrapper getResponseInsight(int destination);
     void clearResponseInsights();
+
+    void setVisualizerRemoteViews(in RemoteViews remoteViews);
+    RemoteViews getVisualizerRemoteViews();
+    void clearVisualizerRemoteViews();
 }
