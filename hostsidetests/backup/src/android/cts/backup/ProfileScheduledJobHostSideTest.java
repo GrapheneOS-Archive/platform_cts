@@ -40,14 +40,8 @@ public class ProfileScheduledJobHostSideTest extends BaseMultiUserBackupHostSide
     /** From {@link com.android.server.backup.KeyValueBackupJob}. */
     private static final int KEY_VALUE_MIN_JOB_ID = 52417896;
 
-    private static final String KEY_VALUE_JOB_NAME =
-            "android/com.android.server.backup.KeyValueBackupJob";
-
     /** From {@link com.android.server.backup.FullBackupJob}. */
     private static final int FULL_BACKUP_MIN_JOB_ID = 52418896;
-
-    private static final String FULL_BACKUP_JOB_NAME =
-            "android/com.android.server.backup.FullBackupJob";
 
     private static final String TAG = "ProfileScheduledJobHostSideTest";
     private static final String LOGCAT_FILTER =
@@ -97,7 +91,7 @@ public class ProfileScheduledJobHostSideTest extends BaseMultiUserBackupHostSide
     @Test
     public void testKeyValueBackupJobScheduled() throws Exception {
         int jobId = getJobIdForUser(KEY_VALUE_MIN_JOB_ID, mProfileUserId.get());
-        assertThat(isSystemJobScheduled(jobId, KEY_VALUE_JOB_NAME)).isTrue();
+        assertThat(isSystemJobScheduled(jobId)).isTrue();
     }
 
     /**
@@ -134,7 +128,7 @@ public class ProfileScheduledJobHostSideTest extends BaseMultiUserBackupHostSide
                 LOGCAT_FILTER, TIMEOUT_FOR_KEY_VALUE_SECONDS, startLog, KEY_VALUE_SUCCESS_LOG);
 
         // Check job rescheduled.
-        assertThat(isSystemJobScheduled(jobId, KEY_VALUE_JOB_NAME)).isTrue();
+        assertThat(isSystemJobScheduled(jobId)).isTrue();
 
         mBackupUtils.executeShellCommandSync(LOGCAT_BUFFER_SIZE_SET_COMMAND + previousBufferSize);
     }
@@ -144,18 +138,18 @@ public class ProfileScheduledJobHostSideTest extends BaseMultiUserBackupHostSide
     public void testKeyValueBackupJobCancelled() throws Exception {
         int profileUserId = mProfileUserId.get();
         int jobId = getJobIdForUser(KEY_VALUE_MIN_JOB_ID, profileUserId);
-        assertThat(isSystemJobScheduled(jobId, KEY_VALUE_JOB_NAME)).isTrue();
+        assertThat(isSystemJobScheduled(jobId)).isTrue();
 
         mDevice.stopUser(profileUserId, /* waitFlag */ true, /* forceFlag */ true);
 
-        assertThat(isSystemJobScheduled(jobId, KEY_VALUE_JOB_NAME)).isFalse();
+        assertThat(isSystemJobScheduled(jobId)).isFalse();
     }
 
     /** Assert that the full backup job for the profile is scheduled. */
     @Test
     public void testFullBackupJobScheduled() throws Exception {
         int jobId = getJobIdForUser(FULL_BACKUP_MIN_JOB_ID, mProfileUserId.get());
-        assertThat(isSystemJobScheduled(jobId, FULL_BACKUP_JOB_NAME)).isTrue();
+        assertThat(isSystemJobScheduled(jobId)).isTrue();
     }
 
     /**
@@ -194,7 +188,7 @@ public class ProfileScheduledJobHostSideTest extends BaseMultiUserBackupHostSide
                 LOGCAT_FILTER, TIMEOUT_FOR_FULL_BACKUP_SECONDS, startLog, FULL_BACKUP_SUCCESS_LOG);
 
         // Check job rescheduled.
-        assertThat(isSystemJobScheduled(jobId, FULL_BACKUP_JOB_NAME)).isTrue();
+        assertThat(isSystemJobScheduled(jobId)).isTrue();
 
         mBackupUtils.executeShellCommandSync(LOGCAT_BUFFER_SIZE_SET_COMMAND + previousBufferSize);
     }
@@ -204,27 +198,35 @@ public class ProfileScheduledJobHostSideTest extends BaseMultiUserBackupHostSide
     public void testFullBackupJobCancelled() throws Exception {
         int profileUserId = mProfileUserId.get();
         int jobId = getJobIdForUser(FULL_BACKUP_MIN_JOB_ID, profileUserId);
-        assertThat(isSystemJobScheduled(jobId, FULL_BACKUP_JOB_NAME)).isTrue();
+        assertThat(isSystemJobScheduled(jobId)).isTrue();
 
         mDevice.stopUser(profileUserId, /* waitFlag */ true, /* forceFlag */ true);
 
-        assertThat(isSystemJobScheduled(jobId, FULL_BACKUP_JOB_NAME)).isFalse();
+        assertThat(isSystemJobScheduled(jobId)).isFalse();
     }
 
     private int getJobIdForUser(int minJobId, int userId) {
         return minJobId + userId;
     }
 
-    /** Returns {@code true} if there is a system job scheduled with the specified parameters. */
-    private boolean isSystemJobScheduled(int jobId, String jobName) throws Exception {
-        final String dump = mDevice.executeShellCommand("dumpsys jobscheduler android");
-        final String expectedIdSuffix = "1000/" + jobId + ":";
-        for (String line : dump.split("\\r?\\n")) {
-            if (line.contains("JOB ") && line.contains(expectedIdSuffix)
-                    && line.contains(jobName)) {
-                return true;
-            }
+    /**
+     * Returns {@code true} if there is a system backup job scheduled for the specified job ID.
+     *
+     * <p>Note: {@code cmd jobscheduler get-job-state} implicitly queries the system user (User 0).
+     * This is intentional because BackupManagerService runs in the system server and schedules
+     * profile backup jobs under package {@code android} on User 0, encoding the profile user ID
+     * directly into the {@code jobId}.
+     */
+    private boolean isSystemJobScheduled(int jobId) throws Exception {
+        final String output =
+                mDevice.executeShellCommand("cmd jobscheduler get-job-state android " + jobId);
+        if (output == null) {
+            return false;
         }
-        return false;
+        final String trimmed = output.trim();
+        return trimmed.contains("waiting")
+                || trimmed.contains("ready")
+                || trimmed.contains("active")
+                || trimmed.contains("pending");
     }
 }
