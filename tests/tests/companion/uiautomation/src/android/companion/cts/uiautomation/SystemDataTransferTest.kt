@@ -281,7 +281,7 @@ class SystemDataTransferTest : UiAutomationTestBase(null, null) {
         confirmationUi.scrollToBottom()
         callback.assertInvokedByActions {
             // User "approves" the request.
-            confirmationUi.clickPositiveButton()
+            confirmationUi.waitUntilPositiveButtonIsEnabledAndClick()
         }
         // Wait until the Confirmation UI goes away.
         confirmationUi.waitUntilGone()
