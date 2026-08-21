@@ -283,6 +283,16 @@ public class CallComposerTest {
                 || sPreviousDefaultDialer.equals(context.getPackageName())) {
             return;
         }
+
+        // Remove CTS first with DONT_KILL_APP to avoid eviction kill
+        TelephonyUtils.executeShellCommand(
+                InstrumentationRegistry.getInstrumentation(),
+                "cmd role remove-role-holder --user "
+                        + UserHandle.myUserId()
+                        + " android.app.role.DIALER "
+                        + context.getPackageName()
+                        + " 1");
+
         if ("null".equals(sPreviousDefaultDialer)
                 || sPreviousDefaultDialer.contains("No default dialer")
                 || sPreviousDefaultDialer.contains(" ")) {
