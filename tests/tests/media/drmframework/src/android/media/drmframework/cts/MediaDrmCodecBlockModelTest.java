@@ -63,15 +63,26 @@ public class MediaDrmCodecBlockModelTest {
 
     private String mCodecName;
     private String mTestFile;
+    private boolean mObtainBlockForEachBuffer;
+    private boolean mSendEosSeparately;
 
-    public MediaDrmCodecBlockModelTest(String codecName, String testFile) {
+    public MediaDrmCodecBlockModelTest(
+            String codecName,
+            String testFile,
+            boolean obtainBlockForEachBuffer,
+            boolean sendEosSeparately) {
         mCodecName = codecName;
         mTestFile = mInpPrefix + testFile;
+        mObtainBlockForEachBuffer = obtainBlockForEachBuffer;
+        mSendEosSeparately = sendEosSeparately;
     }
 
     private static List<Object[]> prepareParamList(List<Object[]> exhaustiveArgsList) {
         final List<Object[]> argsList = new ArrayList<>();
-        int argLength = exhaustiveArgsList.get(0).length;
+        boolean[] sendEosSeparately =
+                Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2
+                        ? new boolean[] {true, false}
+                        : new boolean[] {false};
         for (Object[] arg : exhaustiveArgsList) {
             String mediaType = (String) arg[0];
             String testFile = (String) arg[1];
@@ -80,16 +91,23 @@ public class MediaDrmCodecBlockModelTest {
                 if (TestArgs.shouldSkipCodec(codec)) {
                     continue;
                 }
-                Object[] testArgs = new Object[argLength];
-                testArgs[0] = codec;
-                testArgs[1] = testFile;
-                argsList.add(testArgs);
+                for (boolean obtainBlock : new boolean[] {true, false}) {
+                    for (boolean sendEosSep : sendEosSeparately) {
+                        Object[] testArgs = new Object[4];
+                        testArgs[0] = codec;
+                        testArgs[1] = testFile;
+                        testArgs[2] = obtainBlock;
+                        testArgs[3] = sendEosSep;
+                        argsList.add(testArgs);
+                    }
+                }
             }
         }
         return argsList;
     }
 
-    @Parameterized.Parameters(name = "{index}_{0}_{2}")
+    /** Parameter Map: 0: codecName 1: testFile 2: obtainBlockForEachBuffer 3: sendEosSeparately */
+    @Parameterized.Parameters(name = "{index}_{0}_{2}_{3}")
     public static Collection<Object[]> input() {
         final List<Object[]> exhaustiveArgsList = new ArrayList<>(Arrays.asList(new Object[][]{
                 {MediaFormat.MIMETYPE_VIDEO_AVC, "llama_h264_main_720p_8000.mp4"},
@@ -117,31 +135,16 @@ public class MediaDrmCodecBlockModelTest {
     }
 
     /**
-     * Tests whether decoding a short encrypted group-of-pictures succeeds.
-     * The test queues a few encrypted video frames by obtaining new block for each frame
-     * then signals end-of-stream. The test fails if the decoder doesn't output the queued frames.
+     * Tests whether decoding a short encrypted group-of-pictures succeeds. The test queues a few
+     * encrypted video frames and signals end-of-stream. The test fails if the decoder doesn't
+     * output the queued frames.
      */
     @SmallTest
     @ApiTest(apis = "MediaCodec#CONFIGURE_FLAG_USE_BLOCK_MODEL")
     @Test
-    public void testDecodeShortEncryptedVideoWithBlockPerBuffer() throws InterruptedException {
+    public void testDecodeShortEncryptedVideo() throws InterruptedException {
         assumeTrue("Test needs Android 11", mIsAtLeastR);
-        MediaCodecBlockModelHelper.runThread(() -> runDecodeShortEncryptedVideo(
-                true /* obtainBlockForEachBuffer */));
-    }
-
-    /**
-     * Tests whether decoding a short encrypted group-of-pictures succeeds.
-     * The test queues a few encrypted video frames by reusing the existing block
-     * then signals end-of-stream. The test fails if the decoder doesn't output the queued frames.
-     */
-    @SmallTest
-    @ApiTest(apis = "MediaCodec#CONFIGURE_FLAG_USE_BLOCK_MODEL")
-    @Test
-    public void testDecodeShortEncryptedVideoWithSharedBlock() throws InterruptedException {
-        assumeTrue("Test needs Android 11", mIsAtLeastR);
-        MediaCodecBlockModelHelper.runThread(() -> runDecodeShortEncryptedVideo(
-                false /* obtainBlockForEachBuffer */));
+        MediaCodecBlockModelHelper.runThread(() -> runDecodeShortEncryptedVideo());
     }
 
     private static final UUID CLEARKEY_SCHEME_UUID =
@@ -178,8 +181,7 @@ public class MediaDrmCodecBlockModelTest {
         return byteArray;
     }
 
-    private MediaCodecBlockModelHelper.Result runDecodeShortEncryptedVideo(
-            boolean obtainBlockForEachBuffer) {
+    private MediaCodecBlockModelHelper.Result runDecodeShortEncryptedVideo() {
         MediaExtractor extractor = new MediaExtractor();
 
         try (final MediaDrm drm = new MediaDrm(CLEARKEY_SCHEME_UUID)) {
@@ -202,9 +204,15 @@ public class MediaDrmCodecBlockModelTest {
                     drm, "cenc", sessionId, DRM_INIT_DATA, MediaDrm.KEY_TYPE_STREAMING,
                     new byte[][] { CLEAR_KEY_CENC });
             MediaCodecBlockModelHelper.Result result =
-                MediaCodecBlockModelHelper.runDecodeShortVideo(mCodecName, extractor,
-                        ENCRYPTED_CONTENT_LAST_BUFFER_TIMESTAMP_US, obtainBlockForEachBuffer,
-                        null /* format */, null /* events */, sessionId);
+                    MediaCodecBlockModelHelper.runDecodeShortVideo(
+                            mCodecName,
+                            extractor,
+                            ENCRYPTED_CONTENT_LAST_BUFFER_TIMESTAMP_US,
+                            mObtainBlockForEachBuffer,
+                            null /* format */,
+                            null /* events */,
+                            sessionId,
+                            mSendEosSeparately);
             drm.closeSession(sessionId);
             return result;
         } catch (Exception e) {
