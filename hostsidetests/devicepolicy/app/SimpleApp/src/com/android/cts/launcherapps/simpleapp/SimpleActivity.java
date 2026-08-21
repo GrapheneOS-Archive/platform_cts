@@ -16,10 +16,12 @@
 
 package com.android.cts.launcherapps.simpleapp;
 
+import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.CMD_ENTERED_PIP;
 import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.CMD_WINDOW_FOCUSED;
 import static com.android.cts.launcherapps.simpleapp.AnrWarningListenerService.EXTRA_MESSENGER;
 
 import android.app.Activity;
+import android.app.PictureInPictureParams;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Message;
@@ -38,6 +40,7 @@ public class SimpleActivity extends Activity {
             "com.android.cts.launchertests.LauncherAppsTests.LAUNCHED_ACTION";
     private static final int ACTION_ANR = 3;
     private static final int ACTION_NONE = 0;
+    private static final int ACTION_ENTER_PIP = 9;
     private static final String EXTRA_ACTION = "action";
     private Messenger mMessenger;
 
@@ -64,6 +67,11 @@ public class SimpleActivity extends Activity {
         Intent reply = new Intent();
         reply.setAction(ACTIVITY_LAUNCHED_ACTION);
         sendBroadcast(reply);
+
+        int action = getIntent().getIntExtra(EXTRA_ACTION, ACTION_NONE);
+        if (action == ACTION_ENTER_PIP) {
+            enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
+        }
 
         final WindowInsetsController insetsController = getWindow().getInsetsController();
         if (insetsController != null) {
@@ -94,6 +102,25 @@ public class SimpleActivity extends Activity {
             mMessenger.send(msg);
         } catch (RemoteException exception) {
             Log.e(TAG, "Failed to send window focused message", exception);
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(
+            boolean isInPictureInPictureMode, android.content.res.Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (isInPictureInPictureMode && mMessenger != null) {
+            sendEnteredPipMessage();
+        }
+    }
+
+    private void sendEnteredPipMessage() {
+        Message msg = Message.obtain();
+        msg.what = CMD_ENTERED_PIP;
+        try {
+            mMessenger.send(msg);
+        } catch (RemoteException exception) {
+            Log.e(TAG, "Failed to send entered PIP message", exception);
         }
     }
 

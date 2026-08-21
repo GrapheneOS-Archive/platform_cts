@@ -25,6 +25,7 @@
 
     <application>
         <activity android:name=".SimpleActivity"
+             android:supportsPictureInPicture="true"
              android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
